@@ -1019,6 +1019,13 @@ async fn a_wait_holds_while_a_message_awaits_its_reply() {
     f.ask(&id, "sent", None).await;
     let held = f.wait(&f.a, &[&ack], 300).await;
     assert_eq!(held.outcome, WaitOutcome::NothingYet, "{held:?}");
+    // Answered but not yet kept for its author: the reply is still on its way.
+    sqlx::query("UPDATE run_agent_messages SET state = 'replied', reply = 'Because.'")
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    let answered = f.wait(&f.a, &[], 300).await;
+    assert_eq!(answered.outcome, WaitOutcome::NothingYet, "{answered:?}");
     sqlx::query(
         "UPDATE run_agent_messages SET state = 'failed', reason = 'no reply',
            delivered_at = '2026-11-28T00:00:01Z'",

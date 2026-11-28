@@ -2538,15 +2538,15 @@ export interface components {
         AttemptState: "running" | "committed" | "stopped" | "interrupted" | "failed";
         /** @description One report kept for an external author, as a wait answers it. */
         AuthorReport: {
-            attempt_id: components["schemas"]["AttemptId"];
-            /** @description `ended` or `conflict`. */
+            attempt_id?: null | components["schemas"]["AttemptId"];
+            /** @description `ended`, `conflict`, `reply` or `recheck`. */
             kind: string;
             report: string;
             /** @description Stable across every answer of this report; the author acknowledges it by this id. */
             report_id: string;
             /** Format: int32 */
-            task: number;
-            workflow_id: components["schemas"]["WorkflowId"];
+            task?: number | null;
+            workflow_id?: null | components["schemas"]["WorkflowId"];
         };
         /** @description An external author's wait: its outcome and the reports it answers, oldest first. */
         AuthorWait: {

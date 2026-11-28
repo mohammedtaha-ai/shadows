@@ -258,14 +258,7 @@ impl RunsStore {
                 Box::pin(async move {
                     let kept = Runs::keep_for_author_in(conn, &row, &at).await?;
                     Self::finish_batch_in(conn, &batch, None).await?;
-                    sqlx::query(
-                        "UPDATE run_rechecks SET notice_sent_at=COALESCE(notice_sent_at,?)
-                         WHERE id=?",
-                    )
-                    .bind(&at)
-                    .bind(&batch)
-                    .execute(&mut *conn)
-                    .await?;
+                    Self::recheck_sent_in(conn, &batch, &at).await?;
                     Ok(kept)
                 })
             })
@@ -275,14 +268,15 @@ impl RunsStore {
     /// The plans of `project` with an attempt still pending: running, or ended with its
     /// report not yet settled (a committed one's checks not yet run, or an ended one's row
     /// not yet kept) and not continued by a later attempt of its task; or with a question to
-    /// an executor that has neither a reply nor a no-reply reason yet.
+    /// an executor whose reply (or no-reply reason) is not yet delivered: a reply saved but
+    /// not yet kept for its author still holds the wait.
     pub async fn pending_workflows(&self, project: &str) -> Result<Vec<WorkflowId>, RunsError> {
         let rows: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT a.workflow_id FROM run_attempts a
              WHERE a.project_id = ?
                AND (a.state = ?
                     OR EXISTS (SELECT 1 FROM run_agent_messages m
-                               WHERE m.attempt_id = a.id AND m.state IN ('waiting', 'sent'))
+                               WHERE m.attempt_id = a.id AND m.delivered_at IS NULL)
                     OR (a.notice_sent_at IS NULL
                         AND COALESCE(a.conflict_delivery, '') <> ?
                         AND NOT EXISTS (SELECT 1 FROM run_attempts n

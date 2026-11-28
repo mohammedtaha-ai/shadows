@@ -550,22 +550,29 @@ impl RunsStore {
     }
 
     pub async fn recheck_sent(&self, id: &str) -> Result<(), RunsError> {
-        let id = id.to_string();
+        let (id, at) = (id.to_string(), Storage::now());
         self.storage
             .write_txn_as(move |conn| {
-                Box::pin(async move {
-                    sqlx::query(
-                        "UPDATE run_rechecks SET notice_sent_at=COALESCE(notice_sent_at,?)
-                WHERE id=?",
-                    )
-                    .bind(Storage::now())
-                    .bind(id)
-                    .execute(&mut *conn)
-                    .await?;
-                    Ok(())
-                })
+                Box::pin(async move { Self::recheck_sent_in(conn, &id, &at).await })
             })
             .await
+    }
+
+    /// Settles batch `id`'s notice inside `conn`; a second settle keeps the first time.
+    pub(super) async fn recheck_sent_in(
+        conn: &mut Tx,
+        id: &str,
+        at: &str,
+    ) -> Result<(), RunsError> {
+        sqlx::query(
+            "UPDATE run_rechecks SET notice_sent_at=COALESCE(notice_sent_at,?)
+             WHERE id=?",
+        )
+        .bind(at)
+        .bind(id)
+        .execute(&mut *conn)
+        .await?;
+        Ok(())
     }
 
     /// The batches of `project` still running.
