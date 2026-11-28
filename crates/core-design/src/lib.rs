@@ -40,9 +40,9 @@ pub use model::{
 };
 pub use model::{
     ContractHead, DecisionInput, DecisionRecord, DecisionState, DesignAnchor, DesignChange,
-    DesignRevision, Outcome, OutcomeContent, OutcomeId, OutcomePage, Part, PartContent, PartId,
-    PartLayer, PartPage, PartWaiver, VisionContent, VisionField, VisionItem, VisionView,
-    WorkspaceView,
+    DesignRevision, KindNeed, LayerNeed, MapNeeds, Outcome, OutcomeContent, OutcomeId, OutcomePage,
+    Part, PartContent, PartId, PartLayer, PartPage, PartWaiver, VisionContent, VisionField,
+    VisionItem, VisionView, WorkspaceView,
 };
 
 #[derive(Clone)]

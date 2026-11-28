@@ -179,3 +179,26 @@ pub struct ElementView {
     pub element: DesignElement,
     pub state: ElementState,
 }
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct AgentStateView {
+    #[serde(flatten)]
+    pub state: ProjectStateView,
+    pub next: Vec<NextStep>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct NextStep {
+    pub tool: Option<String>,
+    pub by: Actor,
+    pub what: String,
+    pub page: Option<String>,
+    pub needs: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Actor {
+    Agent,
+    Person,
+}

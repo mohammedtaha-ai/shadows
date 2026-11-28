@@ -1,6 +1,6 @@
 mod app;
 pub use core_runs::LiveAttempt;
-pub use core_runs::{AuthorReport, AuthorWait, WaitOutcome};
+pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};
 pub use core_runs::{Chooser, ExecutorChoice, ExecutorInput};
 pub use core_runs::{LastRecheck, RecheckBegan, RecheckCounts};
 pub use core_runs::{ProjectRecheck, RecheckFailure, RecheckNotice};
@@ -32,10 +32,10 @@ pub use core_design::ElementSeed;
 pub use core_design::{
     AgreementContent, AgreementId, AgreementIssue, AgreementParty, AgreementRole, AgreementState,
     AgreementVersion, AgreementWriter, ContractHead, Design, DesignAnchor, DesignChange,
-    DesignRevision, MapAction, MapProposal, MapPropose, Outcome, OutcomeContent, OutcomeId,
-    OutcomePage, Part, PartContent, PartId, PartLayer, PartPage, PartWaiver, ProposedPart,
-    ProposedWaiver, Stage, StageView, VisionContent, VisionField, VisionItem, VisionView,
-    WorkspaceView,
+    DesignRevision, KindNeed, LayerNeed, MapAction, MapNeeds, MapProposal, MapPropose, Outcome,
+    OutcomeContent, OutcomeId, OutcomePage, Part, PartContent, PartId, PartLayer, PartPage,
+    PartWaiver, ProposedPart, ProposedWaiver, Stage, StageView, VisionContent, VisionField,
+    VisionItem, VisionView, WorkspaceView,
 };
 pub use core_design::{
     ColumnRef, DesignElement, ElementContent, ElementDelete, ElementInput, ElementKind,
@@ -68,12 +68,12 @@ pub use core_person::{Person, PersonPatch, PersonSettings, Theme};
 pub use core_plans::UiSignal;
 pub use core_plans::{
     AcceptanceItem, AgreementBinding, AgreementParticipantImpact, AgreementPartyReview,
-    AgreementReview, Approved, BindingParticipant, ContractValue, DesignOp, DraftStart,
-    DraftStarted, EditOutcome, FileAction, FileWork, Focus, LastEdit, Link, LinkKind, LinkedTask,
-    MapLink, MapPlan, OutcomeView, PartView, Place, Plan, PlanContent, PlanEdit, PlanId,
-    PlanListing, PlanMap, PlanOp, PlanShow, PlanShown, PlanState, PlanTask, PlanVersions, Plans,
-    Problem, SymbolKind, SymbolWork, TaskCheck, TaskContent, TaskContract, TaskId, TaskParent,
-    TaskPreview, VersionLine, WorkflowId, WorkflowState, WrittenBy,
+    AgreementReview, Approved, BindingParticipant, ContractValue, DesignOp, DraftReadiness,
+    DraftStart, DraftStarted, EditOutcome, FileAction, FileWork, Focus, LastEdit, Link, LinkKind,
+    LinkedTask, MapLink, MapPlan, OutcomeView, PartView, Place, Plan, PlanContent, PlanEdit,
+    PlanId, PlanListing, PlanMap, PlanOp, PlanShow, PlanShown, PlanState, PlanTask, PlanVersions,
+    Plans, Problem, SymbolKind, SymbolWork, TaskCheck, TaskContent, TaskContract, TaskId,
+    TaskParent, TaskPreview, VersionLine, WorkflowId, WorkflowState, WrittenBy,
 };
 pub use core_plans::{
     ConsumerRef, ContractFacts, ContractSelector, ContractSource, ContractTarget, ContractUse,
@@ -147,9 +147,10 @@ pub use core_project_lifecycle::ProjectLifecycleError;
 pub use core_events::EventsError;
 
 pub use project_state::{
-    ElementGap, ElementView, OutcomeDelivery, OutcomePlanProgress, OutcomeProgress, PartDetail,
-    PartState, PlanProgress, PlanTasks, ProjectState, ProjectStateError, ProjectStateView,
-    ScopeAccess, StateCounts, TaskCounts, TaskLine,
+    Actor as NextActor, AgentStateView, ElementGap, ElementView, NextStep, OutcomeDelivery,
+    OutcomePlanProgress, OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks,
+    ProjectState, ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts,
+    TaskLine,
 };
 
 pub use code_record::{

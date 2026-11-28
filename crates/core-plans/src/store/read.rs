@@ -451,3 +451,21 @@ impl crate::Plans {
         Ok(found.is_some())
     }
 }
+
+impl crate::Plans {
+    /// Reads the content and delivery links under one snapshot.
+    pub async fn draft_readiness(
+        &self,
+        workflow: &WorkflowId,
+    ) -> Result<crate::DraftReadiness, crate::PlansError> {
+        let mut snapshot = self.store.storage.reader().begin().await?;
+        let plan = ReadRows::load_plan(&mut snapshot, workflow, None).await?;
+        let (readiness, binding) =
+            Self::draft_readiness_in(&mut snapshot, &plan.project_id, &plan).await?;
+        if readiness.bindings.is_empty() {
+            binding?;
+        }
+        snapshot.commit().await?;
+        Ok(readiness)
+    }
+}

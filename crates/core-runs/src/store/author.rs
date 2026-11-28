@@ -265,16 +265,57 @@ impl RunsStore {
             .await
     }
 
+    /// Whether the ended `attempt`'s report is not yet settled, by the rule
+    /// `pending_workflows` holds a wait on.
+    pub async fn attempt_reporting(
+        &self,
+        project: &str,
+        attempt: &AttemptId,
+    ) -> Result<bool, RunsError> {
+        self.report_phases(project, Some(attempt))
+            .await?
+            .into_iter()
+            .next()
+            .map(|(_, reporting)| reporting)
+            .ok_or(RunsError::NotFound)
+    }
+
     /// The plans of `project` with an attempt still pending: running, or ended with its
     /// report not yet settled (a committed one's checks not yet run, or an ended one's row
     /// not yet kept) and not continued by a later attempt of its task; or with a question to
     /// an executor whose reply (or no-reply reason) is not yet delivered: a reply saved but
     /// not yet kept for its author still holds the wait.
     pub async fn pending_workflows(&self, project: &str) -> Result<Vec<WorkflowId>, RunsError> {
-        let rows: Vec<String> = sqlx::query_scalar(
-            "SELECT DISTINCT a.workflow_id FROM run_attempts a
-             WHERE a.project_id = ?
-               AND (a.state = ?
+        let mut workflows: Vec<_> = self
+            .report_phases(project, None)
+            .await?
+            .into_iter()
+            .map(|(workflow, _)| workflow)
+            .collect();
+        workflows.dedup();
+        Ok(workflows
+            .into_iter()
+            .map(WorkflowId::from_recorded)
+            .collect())
+    }
+
+    /// One reading of "not yet settled" for the wait and for `attempt_reporting`: no end
+    /// notice sent and no conflict delivered. With `attempt`, only that attempt's row,
+    /// whatever its state; without, the pending attempts of `pending_workflows`.
+    async fn report_phases(
+        &self,
+        project: &str,
+        attempt: Option<&AttemptId>,
+    ) -> Result<Vec<(String, bool)>, RunsError> {
+        let id = attempt.map(AttemptId::as_str);
+        let delivered = ConflictDelivery::Delivered.as_str();
+        Ok(sqlx::query_as(
+            "SELECT a.workflow_id,
+                    a.notice_sent_at IS NULL AND COALESCE(a.conflict_delivery, '') <> ?
+             FROM run_attempts a
+             WHERE a.project_id = ? AND (? IS NULL OR a.id = ?)
+               AND (? IS NOT NULL
+                    OR a.state = ?
                     OR EXISTS (SELECT 1 FROM run_agent_messages m
                                WHERE m.attempt_id = a.id AND m.delivered_at IS NULL)
                     OR (a.notice_sent_at IS NULL
@@ -285,11 +326,14 @@ impl RunsStore {
                                           AND n.number > a.number)))
              ORDER BY a.workflow_id",
         )
+        .bind(delivered)
         .bind(project)
+        .bind(id)
+        .bind(id)
+        .bind(id)
         .bind(AttemptState::Running.as_str())
-        .bind(ConflictDelivery::Delivered.as_str())
+        .bind(delivered)
         .fetch_all(self.storage.reader())
-        .await?;
-        Ok(rows.into_iter().map(WorkflowId::from_recorded).collect())
+        .await?)
     }
 }

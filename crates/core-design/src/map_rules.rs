@@ -1,6 +1,6 @@
 //! Pure map ownership, dependency and coverage rules.
-use super::{PartContent, VisionContent};
-use core_standards::EffectiveStandards;
+use super::{KindNeed, LayerNeed, MapNeeds, PartContent, VisionContent};
+use core_standards::{EffectiveStandards, Presence};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -224,6 +224,16 @@ fn cyclic<'a>(index: &BTreeMap<&'a str, &MapPart<'a>>) -> BTreeSet<&'a str> {
 }
 
 impl MapRules {
+    pub(crate) fn rule_ids(standards: &EffectiveStandards) -> BTreeSet<&str> {
+        standards
+            .base
+            .rules
+            .iter()
+            .chain(standards.additions.iter().flat_map(|a| &a.content.rules))
+            .map(|rule| rule.id.as_str())
+            .collect()
+    }
+
     pub fn check_shape(
         parts: &[MapPart<'_>],
         written: &[&str],
@@ -233,13 +243,7 @@ impl MapRules {
         let mut findings = Vec::new();
         let mut keys = BTreeSet::new();
         let mut identities = BTreeMap::new();
-        let rules: BTreeSet<_> = standards
-            .base
-            .rules
-            .iter()
-            .chain(standards.additions.iter().flat_map(|a| &a.content.rules))
-            .map(|r| r.id.as_str())
-            .collect();
+        let rules = Self::rule_ids(standards);
         let index = index(parts);
         let cyclic = cyclic(&index);
         for (i, part) in parts.iter().enumerate() {
@@ -277,7 +281,8 @@ impl MapRules {
                         "duplicate_sibling",
                         format!("parts[{affected}].content.title"),
                         format!(
-                            "part {:?} repeats a sibling title. Rename it or choose another parent.",
+                            "part {:?} repeats a sibling title. \
+                             Rename it or choose another parent.",
                             part.content.title
                         ),
                     ));
@@ -664,6 +669,46 @@ impl MapRules {
             })
             .map(|k| k.to_string())
             .collect()
+    }
+
+    /// What a map proposal must carry: each mandatory kind, its layers and the rule ids,
+    /// read from the standards `check_shape`, `check_layers` and `missing_kinds` check.
+    pub(crate) fn needs(parts: &[PartContent], standards: &EffectiveStandards) -> MapNeeds {
+        let kinds = standards
+            .mandatory_parts()
+            .into_iter()
+            .map(|kind| {
+                let waivable = standards
+                    .base
+                    .parts
+                    .iter()
+                    .any(|part| part.name == kind && part.presence == Presence::Waivable);
+                let present = parts
+                    .iter()
+                    .any(|part| part.kind.as_deref().is_some_and(|k| k.trim() == kind));
+                let layers = standards
+                    .layers(kind)
+                    .iter()
+                    .map(|layer| LayerNeed {
+                        id: layer.id.clone(),
+                        role: layer.role.clone(),
+                        required: layer.required,
+                    })
+                    .collect();
+                KindNeed {
+                    kind: kind.into(),
+                    required: !waivable,
+                    waivable,
+                    present,
+                    layers,
+                }
+            })
+            .collect();
+        let rules = Self::rule_ids(standards)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        MapNeeds { kinds, rules }
     }
 }
 

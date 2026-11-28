@@ -244,6 +244,12 @@ functions:
     map_proposals:
       signature: "(&self, project: &ProjectId) -> Result<Vec<MapProposal>, DesignError>"
       # Reads the proposal grant's current connection id in the same snapshot.
+    map_needs:
+      signature: "(&self, project: &ProjectId) -> Result<MapNeeds, DesignError>"
+      # MapNeeds { kinds: [KindNeed { kind, required, waivable, present, layers: [LayerNeed { id, role, required }] }], rules }:
+      # MapRules::needs over the live map and the effective standards, read in one snapshot;
+      # each mandatory kind in declared order, waivable as the base catalog says, present by
+      # the same kind match missing_kinds uses, and the rule ids check_shape accepts.
     approve_map_proposal:
       signature: "(&self, command_id: String, project: &ProjectId, proposal: &str) -> Result<DesignChange, DesignError>"
       # Rechecks the whole candidate map against the live map; a refusal writes nothing.
@@ -365,6 +371,8 @@ functions:
       signature: "(&self, ctx: &CommandContext, writer: &Writer, project: &ProjectId, turn: Option<&OperationId>, args: MapPropose) -> Result<MapProposal, DesignError>"
     list_map_proposals:
       signature: "(&self, project: &ProjectId) -> Result<Vec<MapProposal>, DesignError>"
+    map_needs:
+      signature: "(&self, project: &ProjectId) -> Result<MapNeeds, DesignError>"
     approve_map_proposal_in:
       signature: "(&self, ctx: &CommandContext, project: &ProjectId, proposal: &str, approver: &Approver) -> Result<DesignChange, DesignError>"
     seed_map_for_tests:

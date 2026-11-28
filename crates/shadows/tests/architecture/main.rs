@@ -93,6 +93,7 @@ const DEPENDENCY_POLICY: &[(&str, &[&str])] = &[
         &[
             "code-record",
             "core-design",
+            "core-grants",
             "core-plans",
             "core-projects",
             "core-runs",

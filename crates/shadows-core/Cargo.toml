@@ -70,6 +70,7 @@ sha2 = { workspace = true }
 uuid = { workspace = true }
 yaml-rust2 = { workspace = true }
 axum = { workspace = true }
+tower = { workspace = true }
 shadows-mcp = { path = "../shadows-mcp" }
 tempfile = { workspace = true }
 # `tests/contracts.rs` (spec §14.7): the contracts are YAML, the sources Rust.

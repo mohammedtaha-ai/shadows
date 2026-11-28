@@ -675,3 +675,13 @@ pub struct AuthorWait {
     pub outcome: WaitOutcome,
     pub reports: Vec<AuthorReport>,
 }
+
+/// The latest attempt's report and review position.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResultPhase {
+    Running,
+    Reporting,
+    ReportWaiting,
+    Review { amendable: bool },
+    NoCommit,
+}

@@ -17,14 +17,16 @@ modules:
   lib.rs: the ProjectState service
   error.rs: project state refusals
   model.rs: the project's state as its readers receive it
+  next.rs: the agent's available project steps
   state.rs: composing the project's state from its owners' reads
 
 dependencies:
-  design: "crates/core-design/contract.yaml # stage, layout, elements"
-  plans: "crates/core-plans/contract.yaml # live_versions"
-  runs: "crates/core-runs/contract.yaml # progress"
+  design: "crates/core-design/contract.yaml # stage, layout, elements; next: vision, map_needs, outcomes, the three proposal lists"
+  plans: "crates/core-plans/contract.yaml # live_versions; next: draft_readiness"
+  runs: "crates/core-runs/contract.yaml # progress; next: task, result_phase, hears"
   code_record: "crates/code-record/contract.yaml # element_states"
   projects: "crates/core-projects/contract.yaml # ProjectId only"
+  grants: "crates/core-grants/contract.yaml # agent grant identity"
 
 shapes:
   ProjectState:
@@ -34,6 +36,8 @@ shapes:
     runs: Runs
     code_record: CodeRecord
   ProjectStateView: "{ project_id, stage, missing, map_revision, parts: [PartState] (map order, at most 200), parts_more, unassigned: [PlanProgress] (at most 20), unassigned_more, gaps: [ElementGap] (at most 100), gaps_more, part?: PartDetail (only when asked), outcomes: [OutcomeProgress] (by outcome id, at most 100), outcomes_more, task_totals: TaskCounts (each live task once), outcome?: OutcomeDelivery (only when asked) }"
+  AgentStateView: "ProjectStateView (flattened) plus next: [NextStep]; the MCP project_state answer only, never the HTTP state view"
+  NextStep: "{ tool: string|null, by: agent|person, what, page: string|null, needs: JSON }: a step with no tool and by agent is a note (who hears, why a start is blocked)"
   OutcomeProgress: "{ outcome_id, title, tasks: TaskCounts }: the live tasks of the Active plans serving it; a plan serving two outcomes counts in each"
   OutcomeDelivery: "{ outcome_id, title, plans: [OutcomePlanProgress] (at most 50, in the plans' list order), plans_more, tasks: TaskCounts }"
   OutcomePlanProgress: "{ plan: PlanProgress, tasks: [TaskLine] }: a Draft-only plan has an empty task list"
@@ -60,6 +64,28 @@ functions:
     new:
       signature: "(design: Design, plans: Plans, runs: Runs, code_record: CodeRecord) -> ProjectState"
   reads:
+    agent_state_for:
+      signature: "(&self, grant: &Grant, part: Option<&PartId>, outcome: Option<&OutcomeId>) -> Result<AgentStateView, ProjectStateError>"
+      rule: >
+        state_for on grant.project_id, plus next, composed from the same facts and writing
+        nothing. First each pending, not outdated vision, map or roadmap proposal: the person on
+        its page. At map (or later with kinds missing), map_propose first with Design::map_needs
+        (kinds, layers, rule ids) and the vision items, or add per missing kind. At idea and
+        vision, vision_propose per empty field; at roadmap, roadmap_propose first with the
+        parts; at plans, draft_start with the parts and every outcome, then per Active plan's
+        Draft Plans::draft_readiness (blockers or bindings: plan_edit; a missing part: plan_edit
+        and the person on the map page; a missing outcome: the person on the roadmap page; none:
+        the person on the plan page), then per unfinished live task Runs::task. With no attempt,
+        start.code maps to the tool that clears it (not_git: project_git_init;
+        no_executor_choice: executor_catalog and task_executor_set; allowed: task_start); other
+        codes add nothing. With one, Runs::result_phase: Running, Reporting, ReportWaiting give
+        the hearing step by Runs::hears (an external grant that hears: task_wait; a thread grant
+        that hears: a note that Shadows reports it in this conversation; one that does not: a
+        note naming another author's attempt); Review gives task_checks, task_diff, task_done,
+        then task_amend when amendable, else task_start or the start's reason; NoCommit gives
+        task_runs then task_start or the start's reason. project_git_init, executor_catalog and
+        task_wait appear once. The ten-step limit counts only steps with a tool or the person,
+        after this mapping, so the task that unblocks the others is kept.
     state:
       signature: "(&self, project: &ProjectId, part: Option<&PartId>) -> Result<ProjectStateView, ProjectStateError>"
       rule: state_for with no outcome.
@@ -115,6 +141,9 @@ obligations:
   - rule: The project_state MCP tool answers the method's JSON.
     tested_by: [project_state_tool_answers_the_method]
     note: The tests live in crates/shadows-core/tests/runs_attempts/project_state.rs and crates/shadows/tests/element_mcp.rs.
+  - rule: next leads each stage to its step, a draft to its approval, a task from its first start through its report to done, keeps the task that unblocks the others, and differs between grants only in who hears an attempt; the HTTP state view has no next.
+    tested_by: [project_state_next, next_leads_a_draft_to_approval, next_leads_from_a_report_to_done, next_waits_while_checks_run, next_does_not_review_an_attempt_without_a_commit, next_reviews_an_attempt_past_its_additions, next_keeps_the_task_that_unblocks, next_leads_from_an_approved_plan_to_a_start, next_names_who_hears_an_attempt]
+    note: The tests live in crates/shadows-core/tests/project_state_next.rs.
 
 not_the_caller's:
   - Count a part's tasks or elements, or judge an element's state, outside this service.

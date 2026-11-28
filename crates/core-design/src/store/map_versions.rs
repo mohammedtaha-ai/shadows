@@ -185,3 +185,19 @@ impl DesignStore {
 }
 
 pub(crate) struct MapVersionsRows;
+
+impl super::DesignStore {
+    /// The live map and the effective standards a proposal is checked against, in one
+    /// snapshot.
+    pub async fn map_needs(
+        &self,
+        project: &ProjectId,
+    ) -> Result<crate::MapNeeds, crate::DesignError> {
+        let mut tx = self.storage.reader().begin().await?;
+        core_projects::Projects::require_live_in(&mut tx, project).await?;
+        let standards = MapVersionsRows::effective(&mut tx, project).await?;
+        let parts = MapVersionsRows::contents(&MapVersionsRows::rows(&mut tx, project).await?)?;
+        tx.commit().await?;
+        Ok(map_rules::MapRules::needs(&parts, &standards))
+    }
+}

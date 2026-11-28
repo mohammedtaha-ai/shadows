@@ -382,6 +382,7 @@ pattern to follow, not merely an example.
 | `crates/project-state/src/` | the project's state as Shadows knows it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/error.rs` | project state refusals | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/model.rs` | the project's state as its readers receive it | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/next.rs` | the agent's available project steps | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/state.rs` | composing the project's state from its owners' reads | `crates/project-state/contract.yaml` |
 | `crates/core-events/src/` | what clients watch live | `crates/core-events/src/lib.rs` |
 | `crates/core-events/src/model.rs` | journal replay cursor | `crates/core-events/src/model.rs` |
@@ -481,7 +482,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-plans/src/design_views.rs` | design views boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/error.rs` | error boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/project_links.rs` | project links boundary | `crates/core-plans/contract.yaml` |
-| `crates/core-plans/src/roadmap_approval.rs` | roadmap approval over plan-linked outcomes | `crates/core-plans/contract.yaml` |
+| `crates/core-plans/src/roadmap_approval.rs` | roadmap writes over plan-linked outcomes | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/design_links.rs` | design links boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/design_parts.rs` | design parts boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/project_links.rs` | project links boundary | `crates/core-plans/contract.yaml` |

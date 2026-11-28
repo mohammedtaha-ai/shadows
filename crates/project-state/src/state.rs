@@ -4,14 +4,15 @@ use std::collections::{BTreeMap, HashMap};
 
 use code_record::{BuildState, ElementState, PlannedPin};
 use core_design::{DesignElement, OutcomeId, PartId, ProjectLayout, StageView};
+use core_grants::Grant;
 use core_plans::{LiveTask, LiveVersion};
 use core_projects::ProjectId;
 use core_runs::TaskProgress;
 
 use crate::model::{
-    ElementGap, ElementView, OutcomeDelivery, OutcomePlanProgress, OutcomeProgress, PartDetail,
-    PartState, PlanProgress, PlanTasks, ProjectStateView, ScopeAccess, StateCounts, TaskCounts,
-    TaskLine,
+    AgentStateView, ElementGap, ElementView, OutcomeDelivery, OutcomePlanProgress, OutcomeProgress,
+    PartDetail, PartState, PlanProgress, PlanTasks, ProjectStateView, ScopeAccess, StateCounts,
+    TaskCounts, TaskLine,
 };
 use crate::{ProjectState, ProjectStateError};
 
@@ -27,13 +28,13 @@ const DETAIL_PLANS_MAX: usize = 50;
 const OUTCOMES_MAX: usize = 100;
 
 /// What every read of the state is composed from, read in one fixed order.
-struct Facts {
-    stage: StageView,
-    layout: ProjectLayout,
+pub(super) struct Facts {
+    pub(super) stage: StageView,
+    pub(super) layout: ProjectLayout,
     elements: Vec<DesignElement>,
-    live: Vec<LiveVersion>,
+    pub(super) live: Vec<LiveVersion>,
     /// The progress of `live[i]`'s live version; empty for a plan with only a Draft.
-    progress: Vec<Vec<TaskProgress>>,
+    pub(super) progress: Vec<Vec<TaskProgress>>,
     /// The state of `elements[i]`.
     states: Vec<ElementState>,
 }
@@ -57,6 +58,27 @@ impl ProjectState {
         part: Option<&PartId>,
         outcome: Option<&OutcomeId>,
     ) -> Result<ProjectStateView, ProjectStateError> {
+        Ok(self.read_state(project, part, outcome).await?.0)
+    }
+
+    /// The agent menu is composed from the same state facts as the summary.
+    pub async fn agent_state_for(
+        &self,
+        grant: &Grant,
+        part: Option<&PartId>,
+        outcome: Option<&OutcomeId>,
+    ) -> Result<AgentStateView, ProjectStateError> {
+        let (state, facts) = self.read_state(&grant.project_id, part, outcome).await?;
+        let next = self.next(grant, &facts).await?;
+        Ok(AgentStateView { state, next })
+    }
+
+    async fn read_state(
+        &self,
+        project: &ProjectId,
+        part: Option<&PartId>,
+        outcome: Option<&OutcomeId>,
+    ) -> Result<(ProjectStateView, Facts), ProjectStateError> {
         if part.is_some() && outcome.is_some() {
             return Err(ProjectStateError::ConflictingSelectors);
         }
@@ -133,10 +155,10 @@ impl ProjectState {
         let outcomes_more = Self::more(summary.len(), OUTCOMES_MAX);
         let outcomes = summary.into_iter().take(OUTCOMES_MAX).collect();
         let outcome = selected.map(|view| Self::outcome_detail(&facts, &plans, view));
-        Ok(ProjectStateView {
+        let view = ProjectStateView {
             project_id: project.clone(),
             stage: facts.stage.stage,
-            missing: facts.stage.missing,
+            missing: facts.stage.missing.clone(),
             map_revision: facts.stage.map_revision,
             parts,
             parts_more,
@@ -149,7 +171,8 @@ impl ProjectState {
             outcomes_more,
             task_totals,
             outcome,
-        })
+        };
+        Ok((view, facts))
     }
 
     /// Every outcome an Active plan serves, by outcome id, with those plans' live tasks.

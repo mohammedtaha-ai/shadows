@@ -818,7 +818,7 @@ Rules for every task here:
 
 ### B-271 · `project_state` answers the stage's next steps
 
-- Status: todo
+- Status: done
 - Owner: `ProjectState` (`crates/project-state/contract.yaml`); Design answers what a map
   proposal needs.
 - Read: `crates/project-state/src/{lib.rs,model.rs,state.rs}` (`state_for`, `facts`),

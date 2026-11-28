@@ -37,6 +37,7 @@ agreements:
 
 map_refusals: 'MAP_REFUSED preserves the code-prefixed message and carries structured findings with code, path, message and allowed values.'
 roadmap_proposal: 'roadmap_propose calls Plans so Design can check planned outcomes inside the write.'
+project_state_next: 'Calls ProjectState::agent_state_for for the existing state fields and next. next is available on MCP.'
 map_layers: 'map_propose describes the single folder and layer places; the typed schema comes from Core. Tested by planner_mcp::the_map_tool_names_layers.'
 map_change_parent: 'A map_propose change carries parent: the current one keeps the part, another moves it, none moves it to the top. Tested by design_parts::map::proposals::a_map_change_moves_a_part_under_another.'
 decision_tools: 'Planner only (thread grant policy): decision_propose (DecisionInput plus command_id) calls Design::propose_decision; decision_list (the grant''s project) calls Design::decisions. No tool accepts a decision. Tested by mcp_server::the_discover_lifecycle_works_without_a_session and design_decisions::only_a_planner_proposes.'

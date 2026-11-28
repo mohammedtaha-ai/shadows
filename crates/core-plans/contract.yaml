@@ -462,6 +462,17 @@ functions:
     edit_bindings:
       signature: "(&self, command_id: String, workflow: &WorkflowId, expected_revision: i64, ops: Vec<PlanOp>) -> Result<EditOutcome, PlansError>"
   reads:
+    draft_readiness:
+      signature: "(&self, workflow: &WorkflowId) -> Result<DraftReadiness, PlansError>"
+      rule: >
+        DraftReadiness { blockers, bindings, missing } of a draft, read in one snapshot through
+        draft_readiness_in, the same private method approve calls on its write: blockers are
+        the plan's blockers (Rules::approval_problems and the dependency graph's problems),
+        bindings the refusal of BindingsRows::validate over the agreement bindings as a
+        Problem, missing missing_delivery_requirements over effective_parts and
+        plan_outcome_ids_in. Approval keeps its answers in that order (STAGE_BLOCKED for the
+        first missing link, the bindings error, PlanInvalid), so the menu never offers an
+        approval approve would refuse.
     map: "(&self, project: &ProjectId) -> Result<PlanMap, PlansError>"
     list:
       signature: "(&self, project: &ProjectId, archived: bool) -> Result<Vec<PlanListing>, PlansError>"

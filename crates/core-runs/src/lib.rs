@@ -54,8 +54,8 @@ pub use model::{
     AttemptId, AttemptNotice, AttemptOrigin, AttemptState, CheckOutcome, CheckResult,
     ConflictDelivery, ConflictEvidence, ConflictInput, DoneMark, FileDiff, LessonAttempt,
     LessonCommand, LiveAttempt, Need, ReadyGroup, ReadyTask, RecheckFailure, RecheckNotice,
-    RecoverReport, ReportedCheck, ReportedOutcome, StartAnswer, TaskConflict, TaskLesson,
-    TaskProgress, TaskRun,
+    RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer, TaskConflict,
+    TaskLesson, TaskProgress, TaskRun,
 };
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};

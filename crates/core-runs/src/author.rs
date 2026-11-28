@@ -6,14 +6,14 @@
 //! Planner's notice carries.
 //! A report is delivered once its author acknowledges it by id on a later wait; an answer
 //! that never reached the session is answered again once its claim lapses.
-use crate::model::{Attempt, AuthorWait, WaitOutcome};
+use crate::model::{Attempt, AttemptState, AuthorWait, ResultPhase, WaitOutcome};
 use crate::store::RunsStore;
 use crate::store::author::AuthorRow;
 use crate::store::messages::MessageRecord;
 use crate::{Runs, RunsError};
 use core_db::Tx;
 use core_grants::{Grant, GrantId, GrantKind};
-use core_plans::{Plan, WrittenBy};
+use core_plans::{Plan, WorkflowId, WrittenBy};
 use std::time::Duration;
 
 /// How long a wait's answer holds its reports before a later wait may answer them again.
@@ -33,7 +33,14 @@ impl Runs {
         &self,
         attempt: &Attempt,
     ) -> Result<Option<(Plan, GrantId)>, RunsError> {
-        let plan = match self.read_plan(&attempt.workflow_id).await {
+        self.external_author_for(&attempt.workflow_id).await
+    }
+
+    async fn external_author_for(
+        &self,
+        workflow: &WorkflowId,
+    ) -> Result<Option<(Plan, GrantId)>, RunsError> {
+        let plan = match self.read_plan(workflow).await {
             Ok(plan) => plan,
             Err(RunsError::NotFound) => return Ok(None),
             Err(error) => return Err(error),
@@ -43,6 +50,58 @@ impl Runs {
         };
         let grant = grant_id.clone();
         Ok(Some((plan, grant)))
+    }
+
+    /// Whether `grant` hears the result of an attempt on `workflow`: the author of that
+    /// version, read as the reports are delivered (`external_author`, `recipient_for`).
+    pub async fn hears(&self, grant: &Grant, workflow: &WorkflowId) -> Result<bool, RunsError> {
+        match grant.kind {
+            GrantKind::Project => {
+                Ok(self
+                    .external_author_for(workflow)
+                    .await?
+                    .is_some_and(|(plan, author)| {
+                        plan.project_id == grant.project_id && author == grant.id
+                    }))
+            }
+            GrantKind::Thread => Ok(self
+                .recipient_for(workflow)
+                .await?
+                .is_some_and(|recipient| {
+                    recipient.plan.project_id == grant.project_id
+                        && Some(&recipient.thread) == grant.thread_id.as_ref()
+                })),
+            _ => Ok(false),
+        }
+    }
+
+    /// Where `attempt`'s result stands, read by the rules the wait and `amend` use, so a
+    /// step it leads to is one they accept.
+    pub async fn result_phase(&self, attempt: &Attempt) -> Result<ResultPhase, RunsError> {
+        if attempt.state == AttemptState::Running {
+            return Ok(ResultPhase::Running);
+        }
+        let store = &self.inner.store;
+        if store
+            .attempt_reporting(attempt.project_id.as_str(), &attempt.id)
+            .await?
+        {
+            return Ok(ResultPhase::Reporting);
+        }
+        if store.author_report_open(&attempt.id).await? {
+            return Ok(ResultPhase::ReportWaiting);
+        }
+        if attempt.state != AttemptState::Committed {
+            return Ok(ResultPhase::NoCommit);
+        }
+        let (workflow, version, task) = (&attempt.workflow_id, attempt.version, attempt.task);
+        let amendable = store
+            .awaiting(workflow, version, task)
+            .await?
+            .is_some_and(|(id, _)| id == attempt.id)
+            && store.additions_since_start(workflow, version, task).await?
+                < crate::amend::ADDITIONS;
+        Ok(ResultPhase::Review { amendable })
     }
 
     /// Keeps the attempt's `conflict` or `ended` report for `grant`, once, in the write that
