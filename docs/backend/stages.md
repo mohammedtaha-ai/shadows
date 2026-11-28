@@ -852,15 +852,18 @@ Rules for every task here:
     `pending_workflows` already holds (an ended attempt's report not yet settled: a
     committed one's checks not yet run, or an ended one's row not yet kept):
     `Runs::result_phase(&self, attempt: &Attempt) -> Result<ResultPhase, RunsError>`,
-    `enum ResultPhase { Running, Reporting, ReportWaiting, Review, NoCommit }`:
+    `enum ResultPhase { Running, Reporting, ReportWaiting, Review { amendable: bool },
+    NoCommit }`:
     - `Running`: the attempt runs.
     - `Reporting`: it ended and its report is not yet settled (checks running, or the row
       not yet kept).
     - `ReportWaiting`: its `ended` / `conflict` report is kept and not yet acknowledged
       (`author_report_open`).
     - `Review`: settled and acknowledged (or settled as a Planner's notice), and the attempt
-      is `Committed` and still holds its scope (the attempt `RunsStore::awaiting` answers),
-      so `task_checks` and `task_diff` read this attempt and `task_amend` accepts it.
+      is `Committed`, so `task_checks` and `task_diff` read this attempt. `amendable` is
+      whether it still holds its scope (the attempt `RunsStore::awaiting` answers), which is
+      what `task_amend` needs; after the third addition Runs releases the scope and the
+      attempt stays `Committed` with `amendable: false`.
     - `NoCommit`: settled and acknowledged, and the attempt ended `Stopped`, `Interrupted`
       or `Failed` with no commit.
     `TaskRun.author_waiting` keeps its meaning; `next` does not read it.
@@ -869,9 +872,11 @@ Rules for every task here:
       hears → `task_wait` (during `Reporting` it waits until the report is kept); the
       Planner that hears → no tool, `what` "Shadows reports it in this conversation"; a
       grant that does not hear → no tool, `what` "another author's attempt".
-    - `Review` → `task_checks` and `task_diff`, then `task_done` or `task_amend`, all
-      `by: agent`. `task_done` is itself the judgment (it marks the task and judges the
-      latest committed attempt), so nothing waits for a "judged" state.
+    - `Review` → `task_checks` and `task_diff`, then `task_done`, and `task_amend` only when
+      `amendable`; when not, `task_start` for a fresh attempt if `TaskRun.start.allowed`,
+      else its `start.reason`. All `by: agent`. `task_done` is itself the judgment (it
+      marks the task and judges the latest committed attempt), so nothing waits for a
+      "judged" state.
     - `NoCommit` → `task_runs` (the attempt's `report` says why it ended), then
       `task_start` for a new attempt when `TaskRun.start.allowed`; when it is not, no tool
       and `what` gives `start.reason`. Never `task_checks` or `task_diff`, which would read
@@ -939,6 +944,10 @@ Rules for every task here:
   `next` names `task_runs` and `task_start`, and names none of `task_checks`, `task_diff`
   and `task_amend`; with its start blocked (a dirty scope), `next` names `task_runs` and
   the start's reason, with no `task_start`.
+  `next_reviews_an_attempt_past_its_additions` (the fixture of
+  `the_fourth_addition_stops_the_task` in runs_attempts/planner.rs): the fourth attempt is
+  `Committed` with its scope released; it is `Review { amendable: false }`, and `next` names
+  `task_checks`, `task_diff`, `task_done` and `task_start`, never `task_amend`.
   `next_keeps_the_task_that_unblocks`: a plan with twelve tasks where T1 to T10 need T11,
   `next` names `task_start` for T11.
   `next_leads_from_an_approved_plan_to_a_start`: with no git and no executor chosen, `next`
