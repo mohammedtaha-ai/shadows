@@ -232,7 +232,7 @@ impl MapRules {
     ) -> Result<(), MapRefusal> {
         let mut findings = Vec::new();
         let mut keys = BTreeSet::new();
-        let mut identities = BTreeSet::new();
+        let mut identities = BTreeMap::new();
         let rules: BTreeSet<_> = standards
             .base
             .rules
@@ -260,15 +260,28 @@ impl MapRules {
                     ),
                 ));
             }
-            if !identities.insert((part.parent, part.content.title.trim().to_lowercase())) {
-                findings.push(Finding::new(
-                    "duplicate_sibling",
-                    format!("parts[{i}].content.title"),
-                    format!(
-                        "part {:?} repeats a sibling title. Rename it or choose another parent.",
-                        part.content.title
-                    ),
-                ));
+            let identity = (part.parent, part.content.title.trim().to_lowercase());
+            match identities.entry(identity) {
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    entry.insert(i);
+                }
+                std::collections::btree_map::Entry::Occupied(entry) => {
+                    let earlier = *entry.get();
+                    let affected =
+                        if written.contains(&parts[earlier].key) && !written.contains(&part.key) {
+                            earlier
+                        } else {
+                            i
+                        };
+                    findings.push(Finding::new(
+                        "duplicate_sibling",
+                        format!("parts[{affected}].content.title"),
+                        format!(
+                            "part {:?} repeats a sibling title. Rename it or choose another parent.",
+                            part.content.title
+                        ),
+                    ));
+                }
             }
             if let Some(parent) = part.parent
                 && (!index.contains_key(parent) || cyclic.contains(part.key))

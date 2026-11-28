@@ -16,7 +16,7 @@ impl DesignStore {
         writer: &Writer,
         p: &ProjectId,
         turn: Option<&OperationId>,
-        mut args: MapPropose,
+        args: MapPropose,
     ) -> Result<MapProposal, crate::DesignError> {
         let (ctx, writer, p, turn, ts) = (
             ctx.clone(),
@@ -70,12 +70,25 @@ impl DesignStore {
                         Some(turn) => shape::MapProposalShapeRows::pinned(conn, &p, turn).await?,
                         None => maps::MapVersionsRows::effective(conn, &p).await?,
                     };
-                    shape::MapProposalShapeRows::validate_args(&mut args, &standards)?;
+                    let mut findings =
+                        shape::MapProposalShapeRows::validate_args(&args, &standards)?;
                     let rows = maps::MapVersionsRows::rows(conn, &p).await?;
                     let old = shape::MapProposalShapeRows::old_content(&args, &rows)?;
                     let old_parent = shape::MapProposalShapeRows::old_parent(&args, &rows);
                     let proposed_rows = shape::MapProposalShapeRows::result(&args, &rows)?;
-                    shape::MapProposalShapeRows::check(&args, &proposed_rows, &vision, &standards)?;
+                    match shape::MapProposalShapeRows::check(
+                        &args,
+                        &proposed_rows,
+                        &vision,
+                        &standards,
+                    ) {
+                        Ok(()) => {}
+                        Err(crate::DesignError::MapRefused(refusal)) => {
+                            findings.extend(refusal.findings);
+                        }
+                        Err(error) => return Err(error),
+                    }
+                    crate::MapRefusal::check(findings).map_err(crate::DesignError::MapRefused)?;
                     let findings = shape::MapProposalShapeRows::approvable_in(
                         conn,
                         &p,

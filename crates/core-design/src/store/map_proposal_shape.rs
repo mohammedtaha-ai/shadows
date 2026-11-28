@@ -1,7 +1,7 @@
 //! Assemble a proposed map against current parts without writing.
 use super::map_versions::MapRow;
 use super::map_versions::MapVersionsRows;
-use crate::{MapAction, MapPropose, map_rules};
+use crate::{Finding, MapAction, MapPropose, map_rules};
 use crate::{PartContent, ProjectId, StorageError, VisionContent};
 use core_standards::{EffectiveStandards, Presence, Standards};
 
@@ -24,9 +24,9 @@ impl MapProposalShapeRows {
 
 impl MapProposalShapeRows {
     pub(super) fn validate_args(
-        args: &mut MapPropose,
+        args: &MapPropose,
         standards: &EffectiveStandards,
-    ) -> Result<(), crate::DesignError> {
+    ) -> Result<Vec<Finding>, crate::DesignError> {
         let bad = |s: &str| crate::DesignError::InvalidCommand(s.into());
         if args.parts.is_empty() || (args.action != MapAction::First && args.parts.len() != 1) {
             return Err(bad("first needs parts; add/change needs exactly one part"));
@@ -41,23 +41,40 @@ impl MapProposalShapeRows {
         {
             return Err(bad("part_id must be a UUID"));
         }
+        let mut findings = Vec::new();
         let mut waivers = std::collections::BTreeSet::new();
-        for waiver in &args.waivers {
-            if args.action != MapAction::First
-                || !waivers.insert(&waiver.part)
-                || !standards
-                    .base
-                    .parts
-                    .iter()
-                    .any(|p| p.name == waiver.part && p.presence == Presence::Waivable)
-                || waiver.reason.trim().is_empty()
-            {
-                return Err(bad(
-                    "a first-map waiver needs a unique waivable kind and a reason",
+        let allowed: Vec<_> = standards
+            .base
+            .parts
+            .iter()
+            .filter(|kind| kind.presence == Presence::Waivable)
+            .map(|kind| kind.name.clone())
+            .collect();
+        let message = "a first-map waiver needs a unique waivable kind and a reason";
+        for (i, waiver) in args.waivers.iter().enumerate() {
+            if args.action != MapAction::First {
+                findings.push(Finding::new(
+                    "invalid_waiver",
+                    format!("waivers[{i}]"),
+                    message,
+                ));
+                continue;
+            }
+            if !waivers.insert(&waiver.part) || !allowed.contains(&waiver.part) {
+                let mut finding =
+                    Finding::new("invalid_waiver", format!("waivers[{i}].part"), message);
+                finding.allowed.clone_from(&allowed);
+                findings.push(finding);
+            }
+            if waiver.reason.trim().is_empty() {
+                findings.push(Finding::new(
+                    "invalid_waiver",
+                    format!("waivers[{i}].reason"),
+                    message,
                 ));
             }
         }
-        for part in &mut args.parts {
+        for part in &args.parts {
             match args.action {
                 MapAction::First
                     if part.parent.is_some()
@@ -78,7 +95,7 @@ impl MapProposalShapeRows {
                 _ => {}
             }
         }
-        Ok(())
+        Ok(findings)
     }
 }
 

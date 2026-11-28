@@ -850,6 +850,8 @@ map_refusals:
   type: MapRefusal holds every Finding, with stable code, request field path, actionable message and allowed values when available.
   error: DesignError::MapRefused displays every finding on its own code-prefixed line.
   paths: Map proposal findings use the submitted part index or map.<part_id> for a stored part. Roadmap findings use the submitted outcome index.
+  shape: Safe envelope findings on waivers are collected with candidate part findings. The proposal must identify an action's candidate before validation.
+  sibling_title: A collision between a submitted part and a stored sibling points to the submitted title.
   roadmap: Roadmap request shape violations use the same finding type.
   approvability: Map requirements and roadmap tree checks run at proposal and again at approval. Approval retains its existing error mapping.
   rules: [duplicate_part, duplicate_sibling, missing_parent, one_folder, folder_outside_parent, unknown_vision_item, unknown_rule, folder_claimed_twice, invalid_path, invalid_part, missing_layer, unknown_layer, layer_place_shared, layer_not_used_without_reason]

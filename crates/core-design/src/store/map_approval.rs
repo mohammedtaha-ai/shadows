@@ -69,7 +69,7 @@ impl DesignStore {
                     }
                     shape::MapProposalShapeRows::complete(&vision)?;
                     let old_parent = proposal.old_parent;
-                    let mut args = MapPropose {
+                    let args = MapPropose {
                         command_id: None,
                         action: proposal.action,
                         parts: proposal.parts,
@@ -78,7 +78,10 @@ impl DesignStore {
                         replaces: None,
                     };
                     let standards = maps::MapVersionsRows::effective(conn, &p).await?;
-                    shape::MapProposalShapeRows::validate_args(&mut args, &standards)?;
+                    let findings = shape::MapProposalShapeRows::validate_args(&args, &standards)?;
+                    if let Some(finding) = findings.into_iter().next() {
+                        return Err(crate::DesignError::InvalidCommand(finding.message));
+                    }
                     let old_rows = maps::MapVersionsRows::rows(conn, &p).await?;
                     let new_rows = shape::MapProposalShapeRows::result(&args, &old_rows)?;
                     shape::MapProposalShapeRows::check(&args, &new_rows, &vision, &standards)?;
