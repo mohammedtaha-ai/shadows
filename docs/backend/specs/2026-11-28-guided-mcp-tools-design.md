@@ -40,7 +40,7 @@ tool or the person's button, and `needs`:
 | idea, vision | `vision_propose` per missing field | the fields still empty |
 | map | `map_propose` `first`, or `add` for a missing kind | each required kind and each waivable kind, with its layers (id, role, required) and the standards' rule ids |
 | roadmap | `roadmap_propose` `first` | the approved part ids and titles |
-| plans | `draft_start`; a draft: `plan_edit` until it is complete, then the person's approval on the plan's page; per task, what clears its start: `project_git_init`, `executor_catalog` and `task_executor_set`, then `task_start`, hearing the result, `task_done` | the roadmap's outcomes and the approved parts; a draft's problems and missing links; each unfinished task and the code that blocks its start |
+| plans | `draft_start`; a draft: `plan_edit` or the Roadmap page until it is complete, then the person's approval on the plan's page; per task, what clears its start: `project_git_init`, `executor_catalog` and `task_executor_set`, then `task_start`, hearing the result, `task_checks` and `task_diff`, `task_done` | the roadmap's outcomes and the approved parts; a draft's problems and missing links; each unfinished task and the code that blocks its start |
 | any | the person's approval | each pending proposal and the page that approves it |
 
 - Every step but one is the same for any grant. An approval step is always `by: person` with
@@ -48,8 +48,16 @@ tool or the person's button, and `needs`:
 - Hearing an attempt's result depends on who hears it: the author of the attempt's version
   (Runs' rule, the one the reports use). An external author gets `task_wait`; the Planner is
   told Shadows reports in its conversation; any other grant sees another author's attempt.
-- Whether a draft is complete is Plans' answer, from the checks its approval runs, so `next`
-  repeats no plan rule.
+- Whether a draft is complete is Plans' answer, from the same method its approval calls
+  (missing links, agreement bindings, the plan's blockers and dependency graph), so `next`
+  never offers an approval the approval would refuse. A problem in the content goes to
+  `plan_edit`; a missing part to `plan_edit` (a task writing into the part) or the Project
+  map page; a missing outcome to the person on the Roadmap page, since no agent tool links
+  one to an existing draft.
+- After an attempt ends and its report has reached its author, the next steps are the review:
+  `task_checks`, `task_diff`, then `task_done` (which is the judgment) or `task_amend`.
+- The step limit counts steps an agent or the person can take, after blocked tasks are
+  dropped, so the task that unblocks the others is never cut.
 - `ProjectState` builds `next` from the owners that hold each fact: Design (stage, vision,
   outcomes, pending proposals, and what a map proposal needs), Plans and Runs (plans and ready
   tasks). It writes nothing.

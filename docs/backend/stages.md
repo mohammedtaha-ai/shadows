@@ -847,24 +847,42 @@ Rules for every task here:
   - Hearing a result depends on who hears it, which is Runs' rule (the author of the
     attempt's own version): `Runs::hears(&self, grant: &Grant, workflow: &WorkflowId) ->
     Result<bool, RunsError>`, public, built on `recipient_for` and `external_author`, the
-    same reading the reports use. For a running or ended attempt: the external grant that
-    hears → `task_wait`; the Planner that hears → no tool, `what` "Shadows reports it in this
-    conversation"; a grant that does not hear → no tool, `what` "another author's attempt".
-  - A draft: `Plans::draft_readiness(&self, workflow: &WorkflowId) ->
-    Result<DraftReadiness, PlansError>`, `DraftReadiness { problems: Vec<Problem>,
-    approval_missing: Vec<DeliveryRequirement> }`, built from the checks `plan_approve` runs
-    (`Rules::edit_problems` and the title, task, goal and acceptance checks) and
-    `plan_delivery_in`'s `approval_missing`, so `next` repeats no rule. For each active plan's
-    Draft (`PlanProgress.draft`): problems or missing → `plan_edit` with them in `needs`;
-    neither → `by: person`, `page: "plan"` with the `plan_id` in `needs`, "approve".
+    same reading the reports use. The hearing step applies to a running attempt, and to an
+    ended one whose report its author has not yet acknowledged (`TaskRun.author_waiting`):
+    the external grant that hears → `task_wait`; the Planner that hears → no tool, `what`
+    "Shadows reports it in this conversation"; a grant that does not hear → no tool, `what`
+    "another author's attempt".
+  - Reviewing a result: the task's latest attempt has ended, its report is not waiting
+    (`author_waiting` false), and the task is not marked done. `task_done` is itself the
+    judgment (it marks the task and judges the latest committed attempt), so there is no
+    "judged" state to wait for. Steps: `task_checks` and `task_diff`, then `task_done` or
+    `task_amend`, all `by: agent`.
+  - A draft: approval's preconditions in `edit.rs` (`missing_delivery_requirements` over
+    `effective_parts` and `plan_outcome_ids_in`, `BindingsRows::validate` over the plan's
+    agreement bindings, and `plan.blockers`, which holds `Rules::approval_problems` and the
+    dependency graph's problems) move into one method approval and the read both call:
+    `Plans::draft_readiness(&self, workflow: &WorkflowId) -> Result<DraftReadiness,
+    PlansError>`, `DraftReadiness { blockers: Vec<Problem>, bindings: Vec<Problem>,
+    missing: Vec<DeliveryRequirement> }`. Approval keeps its answers (`STAGE_BLOCKED` for the
+    first missing link, the bindings error, `PlanInvalid`), so nothing on the wire changes.
+    For each active plan's Draft (`PlanProgress.draft`), in this order:
+    - `blockers` or `bindings` → `plan_edit` with them in `needs`;
+    - `missing` holds `Part` → `plan_edit` (a task writing into a part's folder ties the
+      plan to that part) with the approved parts' ids and folders in `needs`, or the person
+      on `page: "map"`;
+    - `missing` holds `Outcome` → `by: person`, `page: "roadmap"`, "link this plan to an
+      outcome": no agent tool links an outcome to an existing draft (B-272's `outcomes`
+      applies when a draft starts);
+    - none → `by: person`, `page: "plan"` with the `plan_id` in `needs`, "approve".
   - At plans, for the live version of each active plan, each unfinished task's `TaskRun`
-    from `Runs::task(workflow, version, task)` (the task page's reader; its `start.code` and
-    `latest`), first unfinished first and at most ten. Runs checks the folder before the
-    executor choice, so the codes come in that order: `not_git` → `project_git_init`;
-    `no_executor_choice` → `executor_catalog` then `task_executor_set` for that task;
-    `allowed` → `task_start`; an attempt running or ended unjudged → the hearing step above;
-    an attempt ended and judged → `task_done` (or `task_amend`). `waiting` and the other
-    codes name the code and add no step. Runs keeps the rule of what blocks a start; `next`
+    from `Runs::task(workflow, version, task)` (the task page's reader; its `start.code`,
+    `latest` and `author_waiting`). Runs checks the folder before the executor choice, so
+    the codes come in that order: `not_git` → `project_git_init`; `no_executor_choice` →
+    `executor_catalog` then `task_executor_set` for that task; `allowed` → `task_start`; a
+    running attempt or a waiting report → the hearing step; an ended attempt with no report
+    waiting → reviewing. `waiting` and the other codes add no step. The ten-step limit is
+    applied after this mapping, over the steps that have a tool or a person to act, so a task
+    that clears the others is never cut. Runs keeps the rule of what blocks a start; `next`
     only maps its code to the tool that clears it.
   - The MCP `project_state` tool calls `agent_state_for`; its description says to read `next`
     before each step. The HTTP route keeps `state_for` and `ProjectStateView`.
@@ -873,7 +891,8 @@ Rules for every task here:
   `crates/core-design/src/{map_rules.rs,map_proposals.rs,model.rs,lib.rs}`,
   `crates/core-design/contract.yaml`, `crates/core-runs/src/{author.rs,lib.rs}` (`hears`),
   `crates/core-runs/contract.yaml`, `crates/core-plans/src/{lib.rs,model.rs}` and
-  `store/design_parts.rs` (`draft_readiness`), `crates/core-plans/contract.yaml`,
+  `store/{design_parts.rs,edit.rs,read.rs}` (`draft_readiness`, approval calling it),
+  `crates/core-plans/contract.yaml`,
   `crates/project-state/Cargo.toml` (`core-grants` for `Grant`, if not yet a dependency),
   `crates/shadows-core/src/lib.rs` (re-exports),
   `crates/shadows-mcp/src/state_tools.rs`, `crates/shadows-mcp/src/contract.yaml`,
@@ -883,8 +902,16 @@ Rules for every task here:
   fields; at map it names `map_propose` `first` with `database` `required: true` and its
   layers; with a pending map proposal it names the person and the Project map page; at
   roadmap the approved part ids; at plans the outcomes.
-  `next_leads_a_draft_to_approval`: an empty draft names `plan_edit` with its problems; once
-  complete with a part and an outcome, the person and the plan's page.
+  `next_leads_a_draft_to_approval`: an empty draft names `plan_edit` with its problems; a
+  complete draft tied to a part but to no outcome names the person on the Roadmap page, not
+  `plan_edit`; once linked, the person and the plan's page; and a draft whose agreement
+  bindings approval would refuse names `plan_edit`, never the approval.
+  `next_leads_from_a_report_to_done`: after an external author's `task_wait` answers an
+  ended attempt and the next wait acknowledges it, `next` names `task_checks`, `task_diff`
+  and `task_done` / `task_amend`, not `task_wait`; after `task_done` the task is gone from
+  `next`.
+  `next_keeps_the_task_that_unblocks`: a plan with twelve tasks where T1 to T10 need T11,
+  `next` names `task_start` for T11.
   `next_leads_from_an_approved_plan_to_a_start`: with no git and no executor chosen, `next`
   names `project_git_init`; after it, `executor_catalog` and `task_executor_set`; after the
   choice, `task_start`.
@@ -999,7 +1026,9 @@ Rules for every task here:
   task as an external Claude Code agent, reading `project_state`'s `next` before each step:
   `draft_start`, `plan_edit` until `next` names the person's approval on the plan's page,
   the approval, `project_git_init`, the executor choice, `task_start`, the attempt's report
-  on `task_wait`, and `task_done`.
+  on `task_wait`, then, with the report acknowledged, `task_checks` and `task_diff`, and
+  `task_done`. Once, the draft is started without `outcomes`, so `next` sends the person to
+  the Roadmap page before the approval.
 - Needs: B-269 to B-274.
 - Done when: `docs/evidence/<date>-guided-mcp-tools-live.md` records the run, and no refusal
   came that `next` did not foresee.
