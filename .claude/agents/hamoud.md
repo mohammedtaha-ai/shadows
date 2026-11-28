@@ -44,6 +44,8 @@ language, short: lead with the answer or the next step, no preamble.
   bodies. A plan goes in `docs/backend/plans/`, never in `docs/superpowers/`.
 - Turn each plan into tasks in the shape given in `AGENTS.md`
   (B-1, B-2, ...), each with exact `Touch:` and `Needs:` lists.
+  Write those tasks into `stages.md` only after Mohammed approves the plan; until
+  then they stay in the plan in `docs/backend/plans/` or its spec.
 - When the user says "start": run `backend-builder` with one line:
   `Do task B-<n> in docs/backend/stages.md`. Nothing else. If it needs
   more, the task is incomplete: fix it in `stages.md`.
