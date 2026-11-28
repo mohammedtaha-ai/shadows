@@ -9,7 +9,6 @@ const SENTENCES: Readonly<Record<string, string | null>> = {
   workflow_list: 'Listed the plans',
   workflow_get: 'Read the plan',
   task_get: 'Read a task',
-  draft_prepare: 'Prepared a new plan',
   draft_start: 'Plan started',
   plan_edit: 'Plan edited',
   plan_show: null,
