@@ -698,120 +698,214 @@ Each fixed at its root by `backend-fixer`, one commit each, with only the tests 
 ## Guided MCP tools (B-269 to B-275)
 
 Spec: [guided MCP tools](specs/2026-11-28-guided-mcp-tools-design.md), proposed by the controller
-on 2026-11-28 at Mohammed's request; Hamoud reviews this section and the spec before any build.
-Evidence: [live run and elicitation probe](../evidence/2026-11-28-external-agent-live-and-elicitation.md).
+on 2026-11-28 at Mohammed's request and reviewed by Hamoud the same day. Evidence:
+[live run and elicitation probe](../evidence/2026-11-28-external-agent-live-and-elicitation.md).
 
 Rules for every task here:
+- Start at `crates/shadows-core/src/app.rs`; each task names its owner there.
 - One method answers each question for the Planner and an external agent alike; an adapter
-  shapes it and holds no rule.
+  calls one method, shapes its answer and holds no rule.
 - Values in an answer come from the project's own records and effective standards, never a
   list written into a tool's description.
-- No web change: these are MCP answers.
+- No web change: the HTTP state view, `MAP_REFUSED`'s code and status, and every HTTP body keep
+  their shape, so `api/openapi.json` does not change. If a task finds it must, it stops.
+- Run only the tests each task names, plus the tests it changes.
 
-### B-269 · Map and roadmap checks collect every finding
+### B-269 · Map and roadmap shape checks collect every finding
 
 - Status: todo
-- Owner: `Design`.
-- Read: `crates/core-design/src/map_rules.rs`, `store/map_proposal_shape.rs`,
-  `store/map_approval.rs`, `roadmap_proposals.rs`, `crates/core-design/contract.yaml`.
-- Interfaces: `MapRefusal` becomes a list of findings, each `{ code, path, message, allowed }`
-  (`path` such as `parts[0].layers`; `allowed` the values this project accepts when the finding
-  has them). The checks run to the end and return every finding. The roadmap's shape checks do
-  the same.
-- Touch: those files, `crates/core-design/src/error.rs`, the MCP refusal shaping in
-  `crates/shadows-mcp/src/refusal.rs`, `crates/core-design/contract.yaml`, the design tests
-  that read a refusal's text.
+- Owner: `Design` (`crates/core-design/contract.yaml`).
+- Read: `crates/core-design/src/map_rules.rs` (`MapRefusal`, `check_shape`, `check_places_in`,
+  `check_folder_claims`, `check_layers`), `store/map_proposal_shape.rs` (`validate_args`,
+  `check`), `store/roadmap_shape.rs` (`validate`, `check_parent_keys`), `error.rs`,
+  `ops.rs` and `store/vision.rs` (other `MapRefused` callers),
+  `crates/shadows-http/src/failure/cases.rs`, `crates/shadows-mcp/src/refusal.rs`.
+- Interfaces:
+  - `pub struct Finding { pub code: &'static str, pub path: String, pub message: String,
+    pub allowed: Vec<String> }` in `map_rules.rs`. `path` names the field (`parts[0].layers`,
+    `outcomes[1].parent`); `allowed` holds the values this project accepts when the finding
+    has them (layer ids of the part's kind, rule ids), else empty.
+  - `MapRefusal` becomes `pub struct MapRefusal { pub findings: Vec<Finding> }`; its `Display`
+    writes one line per finding, `<code>: <message>`, so `MAP_REFUSED` over HTTP stays 422
+    with a code-prefixed message.
+  - Every check in `MapRules` and `RoadmapShapeRows::validate` pushes to the list and runs to
+    the end; the caller returns `DesignError::MapRefused` when the list is not empty. Roadmap
+    shape findings move from `STORAGE_CONSTRAINT_VIOLATION` to `MAP_REFUSED` (MCP only:
+    `roadmap_propose` has no HTTP route).
+  - Over MCP, `refusal.rs` answers `MAP_REFUSED` with `findings` as data beside the message.
+- Touch: `crates/core-design/src/{map_rules.rs,error.rs,ops.rs,map_proposals.rs,lib.rs}`,
+  `crates/core-design/src/store/{map_proposal_shape.rs,roadmap_shape.rs,roadmap_proposals.rs,vision.rs}`,
+  `crates/core-design/contract.yaml`, `crates/core-design/tests/{map_rules.rs,roadmap_shape.rs}`,
+  `crates/shadows-core/src/lib.rs` (re-export `Finding`),
+  `crates/shadows-core/tests/design_parts/{map_proposals.rs,roadmap.rs}`,
+  `crates/shadows-http/src/failure/cases.rs`, `crates/shadows-http/src/contract.yaml`
+  (`map_refusals`), `crates/shadows-mcp/src/refusal.rs`, `crates/shadows-mcp/src/contract.yaml`
+  (`map_refusals`), `crates/shadows/tests/design_routes.rs` if it reads a refusal's text.
 - Needs: nothing.
-- Done when: a first map with an invalid folder, an unknown rule and two missing layers is
-  refused once with four findings (`a_map_proposal_names_every_finding`).
+- Done when: `a_map_proposal_names_every_finding` (design_parts/map_proposals.rs) proposes a
+  first map with `folder: "."`, an unknown rule and a part missing two required layers, and is
+  refused once with four findings: the folder's, `unknown_rule` and two
+  `missing_layer`, each with its `path`, the layer findings' `allowed` holding the kind's
+  layer ids; and `a_roadmap_proposal_names_every_finding` (design_parts/roadmap.rs) gets two
+  findings from one proposal with two bad outcomes.
 
 ### B-270 · A proposal is checked as its approval will be
 
 - Status: todo
 - Owner: `Design`.
-- Read: `store/map_approval.rs` (missing kinds, waivers, unserved goals), the roadmap
-  approval's checks, `map_rules.rs`.
-- Interfaces: one private method per proposal kind holds the whole-map (and whole-roadmap)
-  checks approval runs today; `map_propose` / `roadmap_propose` and their approvals both call
-  it. A proposal approval would refuse is refused with B-269's findings.
-- Touch: `store/map_approval.rs`, `map_rules.rs`, `map_proposals.rs`, `roadmap_proposals.rs`,
-  their store files, `crates/core-design/contract.yaml`, design tests.
+- Read: `store/map_approval.rs` (`approve_map_proposal_in`: missing kinds against the old map,
+  waivers, unserved goals, legacy parts), `store/map_proposals.rs`, `map_proposals.rs`,
+  `store/roadmap_approval.rs` (`remove`: children or plans), `store/roadmap_proposals.rs`.
+- Interfaces:
+  - `MapProposalShapeRows::approvable_in(conn, project, args: &MapPropose, vision,
+    standards) -> Result<Vec<Finding>, StorageError>` in `store/map_proposal_shape.rs`: the
+    missing-kind, unserved-goal and legacy-part checks `approve_map_proposal_in` runs today,
+    moved here and called by both. Findings: `missing_kind` (`allowed` the waivable kinds),
+    `unserved_goal`, `legacy_parts`. `map_propose` refuses them as `MAP_REFUSED`; the approval
+    keeps today's answer over HTTP (`STAGE_BLOCKED` "missing part: …" / "unserved goals: …",
+    the legacy-part `Constraint`), so the web's approve button sees no change.
+  - `roadmap_approval.rs`'s outcome-has-children-or-plans check becomes one private method
+    both `roadmap_propose` (for a remove) and the approval call.
+  - Approver and status checks stay in approval only: the Planner's first map with waivers,
+    and a superseded or outdated proposal.
+- Touch: `crates/core-design/src/store/{map_approval.rs,map_proposal_shape.rs,map_proposals.rs,roadmap_approval.rs,roadmap_proposals.rs}`,
+  `crates/core-design/src/map_rules.rs`, `crates/core-design/contract.yaml`,
+  `crates/shadows-core/tests/design_parts/{map_proposals.rs,map.rs,roadmap_changes.rs}`.
 - Needs: B-269.
-- Done when: a first map with no `database` part is refused by `map_propose`
-  (`a_map_proposal_approval_would_refuse_is_refused`), and an approvable one still approves.
+- Done when: `a_map_proposal_approval_would_refuse_is_refused` (design_parts/map_proposals.rs):
+  a first map with no `database` part is refused by `map_propose` with a `missing_kind`
+  finding for `database`, and the same map with a `database` part is proposed and approved;
+  `a_roadmap_remove_of_a_planned_outcome_is_refused` (design_parts/roadmap_changes.rs) is
+  refused at proposal.
 
-### B-271 · `project_state` answers the stage's next steps with the project's values
+### B-271 · `project_state` answers the stage's next steps
 
 - Status: todo
-- Owner: `ProjectState` (`crates/project-state`).
-- Read: `crates/project-state/src/`, its contract, `crates/core-standards` (effective catalog),
-  Design's stage and pending proposals, Plans' ready tasks, the spec's table.
-- Interfaces: `next: Vec<NextStep>` on the state view; `NextStep { tool: Option<String>,
-  by: agent | person, what: String, page: Option<String>, needs: JSON }`. `needs` per stage as
-  the spec's table says: for `map`, each required and waivable kind with its layers (`id`,
-  `role`, `required`) and the standards' rule ids; for `roadmap`, the approved parts; for
-  `plans`, the approved outcomes and parts and the plans with ready tasks; at any stage, each
-  pending proposal with the page that approves it. Built from the owners' public methods;
-  nothing written.
-- Touch: `crates/project-state/src/*`, its `contract.yaml`, the `project_state` description in
-  `crates/shadows-mcp/src/state_tools.rs`, a new `crates/shadows-core/tests/project_state_next.rs`,
-  `api/openapi.json` if the HTTP view shares the type.
+- Owner: `ProjectState` (`crates/project-state/contract.yaml`); Design answers what a map
+  proposal needs.
+- Read: `crates/project-state/src/{lib.rs,model.rs,state.rs}` (`state_for`, `facts`),
+  `crates/core-design/src/map_rules.rs` (`missing_kinds`, `check_layers`),
+  `crates/core-standards/src/model.rs` (`mandatory_parts`, `layers`),
+  `crates/core-design/src/{proposals.rs,map_proposals.rs,roadmap_proposals.rs}`
+  (`vision_proposals`, `map_proposals`, `roadmap_proposals`),
+  `crates/core-runs/src/ready_group.rs` (`ready_for`), `crates/shadows-mcp/src/state_tools.rs`.
+- Interfaces:
+  - `Design::map_needs(&self, project: &ProjectId) -> Result<MapNeeds, DesignError>`:
+    `MapNeeds { kinds: Vec<KindNeed>, rules: Vec<String> }`,
+    `KindNeed { kind: String, required: bool, waivable: bool, present: bool,
+    layers: Vec<LayerNeed> }`, `LayerNeed { id: String, role: String, required: bool }`, from
+    the project's effective standards and current map, the same reading `MapRules` checks.
+  - In `project-state`: `NextStep { tool: Option<String>, by: Actor, what: String,
+    page: Option<String>, needs: serde_json::Value }`, `enum Actor { Agent, Person }`
+    (serialised `agent`/`person`), and
+    `AgentStateView { #[serde(flatten)] state: ProjectStateView, next: Vec<NextStep> }`.
+  - `ProjectState::agent_state_for(&self, project, part: Option<&PartId>,
+    outcome: Option<&OutcomeId>) -> Result<AgentStateView, ProjectStateError>`: `state_for`
+    plus `next` per the spec's table. No grant argument: a step names only tools both
+    inventories hold, and an approval is `by: person` with its page.
+  - The MCP `project_state` tool calls `agent_state_for`; its description says to read `next`
+    before each step. The HTTP route keeps `state_for` and `ProjectStateView`.
+- Touch: `crates/project-state/src/{lib.rs,model.rs,state.rs}` and a new
+  `crates/project-state/src/next.rs`, `crates/project-state/contract.yaml`,
+  `crates/core-design/src/{map_rules.rs,map_proposals.rs,model.rs,lib.rs}`,
+  `crates/core-design/contract.yaml`, `crates/shadows-core/src/lib.rs` (re-exports),
+  `crates/shadows-mcp/src/state_tools.rs`, `crates/shadows-mcp/src/contract.yaml`,
+  new `crates/shadows-core/tests/project_state_next.rs`.
 - Needs: nothing.
-- Done when: `project_state_next` passes for a project at idea, vision, map, roadmap and plans,
-  equal for a Planner grant and an external grant.
+- Done when: `project_state_next` passes: at idea `next` names `vision_propose` with the empty
+  fields; at map it names `map_propose` `first` with `database` `required: true` and its
+  layers; with a pending map proposal it names the person and the Project map page; at
+  roadmap the approved part ids; at plans the outcomes and a ready task. The answers for a
+  Planner grant and an external grant are equal, and `GET /api/projects/{id}/state` has no
+  `next` (`git diff --exit-code api/` clean).
 
 ### B-272 · `draft_start` links the outcomes it serves
 
 - Status: todo
-- Owner: `Plans`.
-- Read: `crates/core-plans/src/scope.rs` (`draft_start`, `external_draft`),
-  `store/design_links.rs` (`apply_design_links_in`), `store/design_parts.rs`
-  (`approval_missing`).
-- Interfaces: `DraftStart.outcomes: Vec<OutcomeId>`; each must be an approved outcome of the
-  project; the links are written in the draft's write through the method the Roadmap page's
-  link already uses. The command fingerprint includes them.
-- Touch: `crates/core-plans/src/lib.rs`, `scope.rs`, `store/design_links.rs`,
-  `crates/core-plans/contract.yaml`, `crates/shadows-mcp/src/plan_tools.rs` (argument and
-  description), plans tests.
+- Owner: `Plans` (`crates/core-plans/contract.yaml`); Design checks an outcome is the project's.
+- Read: `crates/core-plans/src/scope.rs` (`draft_start`'s two paths, `with_parts`),
+  `store/draft.rs` (`start_draft`), `store/design_parts.rs` (`link_plan_parts_in`,
+  `plan_delivery_in`'s `approval_missing`), `store/design_links.rs`,
+  `crates/core-design/src/store/outcomes.rs` (`design_outcome_in`), `store/parts.rs`
+  (`require_part_in`).
+- Interfaces:
+  - `DraftStart.outcomes: Vec<OutcomeId>`, on both the Planner's and the external path.
+  - `Design::require_outcome_in(conn, project, &OutcomeId) -> Result<(), StorageError>` in
+    `store/outcomes.rs`, as `require_part_in` is for parts.
+  - `Plans::link_plan_outcomes_in(conn, project, plan, &[OutcomeId])` in
+    `store/design_links.rs`, called by `start_draft` beside `link_plan_parts_in`, writing
+    `design_outcome_plan` rows; `start_draft` takes `outcomes: &[OutcomeId]`.
+  - The fingerprint names `outcomes` only when given, as `with_parts` does, so older starts
+    replay unchanged.
+  - MCP `draft_start` gains `outcomes`, described as "the roadmap outcome ids this plan serves;
+    `project_state` lists them".
+- Touch: `crates/core-plans/src/{lib.rs,scope.rs}`,
+  `crates/core-plans/src/store/{draft.rs,design_links.rs}`, `crates/core-plans/contract.yaml`,
+  `crates/core-design/src/store/outcomes.rs`, `crates/core-design/contract.yaml`,
+  `crates/shadows-mcp/src/plan_tools.rs`, every `DraftStart { .. }` literal the build names
+  in `crates/shadows/tests/` and `crates/shadows-core/tests/`, and
+  `crates/shadows-core/tests/cross_plan_links.rs` for the test.
 - Needs: nothing.
-- Done when: a draft started with one outcome reports no `approval_missing` outcome
-  (`a_draft_names_the_outcomes_it_serves`); an unknown outcome is refused.
+- Done when: `a_draft_names_the_outcomes_it_serves` (cross_plan_links.rs): a draft started
+  with one roadmap outcome and one part reports `approval_missing` without `outcome`; an
+  unknown outcome id is refused and no draft is written.
 
 ### B-273 · An external `draft_start` takes `command_id`; `draft_prepare` goes
 
 - Status: todo
-- Owner: `Plans`; the tool lists are Core Grants'.
-- Read: `scope.rs` (`external_draft`, `Anchor::DraftRef`), `lib.rs` (`draft_prepare`),
-  `crates/core-grants/src/tools.rs`, `crates/shadows-mcp/src/plan_tools.rs`.
-- Interfaces: an external `draft_start` requires `command_id`, as its other writes do, and
-  anchors its idempotency on it; `plan_id` with `reason` alone starts a plan's next version.
-  `draft_prepare` and `draft_ref` are removed from Plans, the MCP server and `PROJECT_TOOLS`.
+- Owner: `Plans`; the draft ref and its table are `Grants`'; the derived-id anchor is
+  `core-db`'s.
+- Read: `crates/core-plans/src/scope.rs` (`external_draft`), `lib.rs` (`prepare_draft`,
+  `DraftStart.draft_ref`), `store/draft.rs` (`bind_draft_ref` call),
+  `crates/core-grants/src/{lib.rs,testing.rs,tools.rs}` and `store/mod.rs` (`prepare_draft`,
+  `bind_draft_ref`), `crates/core-db/src/derive.rs` (`Anchor::DraftRef`),
+  `crates/shadows-mcp/src/{plan_tools.rs,refusal.rs}`.
+- Interfaces:
+  - `DraftStart.draft_ref` becomes `command_id: Option<String>`. `external_draft` requires it
+    (`GRANT_SCOPE` "an external agent names a command_id") and uses it as the command id;
+    the same id with the same arguments replays, with others is `CommandConflict`. The
+    Planner's path keeps its `Anchor::Operation` and ignores `command_id`.
+  - A next version: `plan_id` and `reason` with a `command_id`, no other argument.
+  - Removed: `Plans::prepare_draft`, `Grants::prepare_draft`, `Grants::bind_draft_ref`,
+    `prepare_draft_for_test`, `Anchor::DraftRef`, the `draft_ref` argument of `start_draft`,
+    the MCP tool `draft_prepare` and its `PROJECT_TOOLS` entry (inventory 44 → 43, MCP list
+    45 → 44).
+  - Migration `crates/core-db/migrations/0087_drop_draft_intent.sql` drops `draft_intent`:
+    nothing references it.
+  - The external connections spec's draft-reference sentences ("Scope and alternatives",
+    "Setup and verification") are replaced by "a `command_id` replays one draft start".
 - Touch: those files, `crates/core-plans/contract.yaml`, `crates/core-grants/contract.yaml`,
-  `crates/shadows-mcp/src/contract.yaml`, `crates/shadows/tests/mcp_server.rs` (tool count),
-  plans tests that used `draft_ref`.
-- Needs: B-272 (same argument type).
-- Done when: an external `draft_start` and its replay answer the same plan, and a next version
-  starts with `plan_id` and `reason` (`an_external_agent_starts_a_next_version`).
+  `crates/core-db/contract.yaml`, `crates/shadows-mcp/src/contract.yaml`, the migration,
+  `docs/backend/specs/2026-11-18-external-agent-connections-design.md`, and the tests that
+  name a draft ref: `crates/shadows/tests/{core_plans.rs,fixtures/plan.rs,grants.rs,mcp_server.rs,mcp_tools.rs,plan_grants.rs,plan_storage.rs,project_plans.rs}`,
+  `crates/shadows-core/tests/{contracts.rs,cross_plan_links.rs,cross_plan_views.rs,design_parts.rs,design_parts/roadmap_changes.rs,design_parts/roadmap_gate.rs,executor_session.rs}`,
+  `crates/core-plans/src/testing.rs`.
+- Needs: B-272 (both change `DraftStart` and `start_draft`).
+- Done when: `an_external_agent_starts_a_next_version` (crates/shadows/tests/plan_grants.rs):
+  an external `draft_start` and its replay with the same `command_id` answer the same plan;
+  after approval, `plan_id` and `reason` with a new `command_id` start version 2; the MCP
+  tool list has no `draft_prepare` and `mcp_server` counts 44.
 
-### B-274 · A write's answer says what follows
+### B-274 · A write's description points to the menu
 
 - Status: todo
-- Owner: `ProjectState` builds the step; each write's adapter adds it to its answer.
-- Read: B-271's type; the `vision_propose`, `map_propose`, `roadmap_propose`, `draft_start`,
-  `plan_edit` and `task_start` answers.
-- Interfaces: those answers gain `next: Vec<NextStep>` for the step after them, built by the
-  same `ProjectState` method B-271 adds, so the two cannot disagree.
-- Touch: the MCP tool files that shape those answers, `crates/project-state/src/*`, contracts.
+- Owner: the MCP adapter's tool descriptions; no service changes.
+- Read: the spec's "After a write"; the descriptions of `vision_propose`, `map_propose`,
+  `roadmap_propose`, `draft_start`, `plan_edit`, `task_start`.
+- Interfaces: each of those descriptions ends with "Then read `project_state`: its `next`
+  says the step after this one." No answer changes.
+- Touch: `crates/shadows-mcp/src/{workspace_tools.rs,plan_tools.rs,run_tools.rs}`,
+  `crates/shadows-mcp/src/contract.yaml`.
 - Needs: B-271.
-- Done when: a map proposal's answer names the person's approval on the Project map page and
-  then `roadmap_propose` (`a_write_names_its_next_step`).
+- Done when: `write_tools_point_to_project_state` (crates/shadows/tests/mcp_tools.rs) finds
+  that sentence in the six tools' listed descriptions.
 
 ### B-275 · Acceptance: the `testing10` path with no guessed refusal
 
 - Status: todo
 - Owner: the controller with Mohammed; no code.
-- Run: a fresh project from idea to a done task as an external Claude Code agent, reading `next`
-  before each step.
+- Run: a fresh project from idea to a done task as an external Claude Code agent, reading
+  `project_state`'s `next` before each step.
 - Needs: B-269 to B-274.
 - Done when: `docs/evidence/<date>-guided-mcp-tools-live.md` records the run, and no refusal
   came that `next` did not foresee.
