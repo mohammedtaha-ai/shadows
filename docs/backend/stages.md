@@ -1065,7 +1065,7 @@ Rules for every task here:
 
 ### B-275 · Acceptance: the `testing10` path with no guessed refusal
 
-- Status: todo
+- Status: done ([evidence](../evidence/2026-11-29-guided-mcp-tools-live.md))
 - Owner: the controller with Mohammed; no code.
 - Run: a fresh project, its folder with no git and no executor chosen, from idea to a done
   task as an external Claude Code agent, reading `project_state`'s `next` before each step:
