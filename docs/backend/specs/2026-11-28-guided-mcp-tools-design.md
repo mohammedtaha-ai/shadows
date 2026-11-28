@@ -40,12 +40,16 @@ tool or the person's button, and `needs`:
 | idea, vision | `vision_propose` per missing field | the fields still empty |
 | map | `map_propose` `first`, or `add` for a missing kind | each required kind and each waivable kind, with its layers (id, role, required) and the standards' rule ids |
 | roadmap | `roadmap_propose` `first` | the approved part ids and titles |
-| plans | `draft_start`; per task, what clears its start: `executor_catalog` and `task_executor_set`, `project_git_init`, then `task_start`, `task_wait`, `task_done` | the roadmap's outcomes and the approved parts; each unfinished task and the code that blocks its start |
+| plans | `draft_start`; a draft: `plan_edit` until it is complete, then the person's approval on the plan's page; per task, what clears its start: `project_git_init`, `executor_catalog` and `task_executor_set`, then `task_start`, hearing the result, `task_done` | the roadmap's outcomes and the approved parts; a draft's problems and missing links; each unfinished task and the code that blocks its start |
 | any | the person's approval | each pending proposal and the page that approves it |
 
-- A step names only tools both the Planner and an external connection hold, so the answer does
-  not depend on the grant. An approval step is always `by: person` with its page; the
-  Planner's approval at the person's request (§24.2) stays in its instructions.
+- Every step but one is the same for any grant. An approval step is always `by: person` with
+  its page; the Planner's approval at the person's request (§24.2) stays in its instructions.
+- Hearing an attempt's result depends on who hears it: the author of the attempt's version
+  (Runs' rule, the one the reports use). An external author gets `task_wait`; the Planner is
+  told Shadows reports in its conversation; any other grant sees another author's attempt.
+- Whether a draft is complete is Plans' answer, from the checks its approval runs, so `next`
+  repeats no plan rule.
 - `ProjectState` builds `next` from the owners that hold each fact: Design (stage, vision,
   outcomes, pending proposals, and what a map proposal needs), Plans and Runs (plans and ready
   tasks). It writes nothing.
@@ -53,8 +57,9 @@ tool or the person's button, and `needs`:
   already applies those rules over the project's effective standards (`MapRules`), so it
   answers them too, and `ProjectState` does not read Standards itself.
 - A task is never ready without a chosen executor, and Start refuses a folder with no git.
-  Runs already answers each task's blocker (`TaskRun.start.code`); `next` maps that code to
-  the tool that clears it, so an agent reaches its first attempt from a plan just approved.
+  Runs already answers each task's blocker (`TaskRun.start.code`), the folder before the
+  executor; `next` maps that code to the tool that clears it, so an agent reaches its first
+  attempt from a plan just approved.
 - `next` is on the MCP answer only. The HTTP view the web reads
   (`GET /api/projects/{id}/state`) does not change, so the web needs no request.
 
@@ -134,7 +139,8 @@ Shadows conversation.
 ## Tests
 
 1. `project_state` over MCP on a project at each stage answers the steps and values the table
-   lists, the same for a Planner grant and an external grant; the HTTP state view is unchanged.
+   lists, the same for a Planner grant and an external grant except hearing a result; the
+   HTTP state view is unchanged.
 2. A first map with an invalid folder, an unknown rule and two missing layers is refused once
    with four findings.
 3. A first map with no `database` part is refused by `map_propose`; an approvable one still
@@ -146,7 +152,9 @@ Shadows conversation.
 6. A roadmap remove of a planned outcome, and a change placing an outcome under its child, are
    refused when proposed; a remove whose outcome gained a plan after it was proposed is
    refused at approval.
-7. From a plan just approved, with no executor chosen and no git, `next` leads to
-   `task_start`.
+7. A draft leads through `plan_edit` to the person's approval; from a plan just approved,
+   with no executor chosen and no git, `next` leads to `task_start`; a running attempt gives
+   its external author `task_wait`, a second external grant nothing to do, and the Planner
+   no tool.
 8. A live rerun of the `testing10` path from idea to done task needs no refusal the `next` answer
    did not prevent.

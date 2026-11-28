@@ -753,7 +753,7 @@ Rules for every task here:
   `missing_layer`, each with its `path`, the layer findings' `allowed` holding the kind's
   layer ids; `an_added_part_finding_names_the_request_field` (same file): an `add` of one
   part with an unknown rule over an approved map of three parts is refused with `path`
-  `parts[0].contract.rules[0]`; and `a_roadmap_proposal_names_every_finding`
+  `parts[0].content.contract.rules[0]`; and `a_roadmap_proposal_names_every_finding`
   (design_parts/roadmap.rs) gets two findings from one proposal with two bad outcomes.
 
 ### B-270 · A proposal is checked as its approval will be
@@ -840,36 +840,60 @@ Rules for every task here:
     page: Option<String>, needs: serde_json::Value }`, `enum Actor { Agent, Person }`
     (serialised `agent`/`person`), and
     `AgentStateView { #[serde(flatten)] state: ProjectStateView, next: Vec<NextStep> }`.
-  - `ProjectState::agent_state_for(&self, project, part: Option<&PartId>,
+  - `ProjectState::agent_state_for(&self, grant: &Grant, part: Option<&PartId>,
     outcome: Option<&OutcomeId>) -> Result<AgentStateView, ProjectStateError>`: `state_for`
-    plus `next` per the spec's table. No grant argument: a step names only tools both
-    inventories hold, and an approval is `by: person` with its page.
-  - At plans, `next` takes the agent from an approved plan to a closed task, using each
-    unfinished task's `TaskRun` from `Runs::task(workflow, version, task)` (the reader the
-    task page uses; its `start.code` and `latest`), for the live version of each active
-    plan, first unfinished tasks first and at most ten: `no_executor_choice` → `executor_catalog` then `task_executor_set`
-    for that task; `not_git` → `project_git_init`; `allowed` → `task_start`; an attempt
-    running → `task_wait`; an attempt ended and judged → `task_done` (or `task_amend`).
-    `waiting` and the other codes name the code and add no step. Runs keeps the rule of
-    what blocks a start; `next` only maps its code to the tool that clears it.
+    on `grant.project_id` plus `next` per the spec's table. Every step but hearing an
+    attempt's result is the same for any grant; an approval is `by: person` with its page.
+  - Hearing a result depends on who hears it, which is Runs' rule (the author of the
+    attempt's own version): `Runs::hears(&self, grant: &Grant, workflow: &WorkflowId) ->
+    Result<bool, RunsError>`, public, built on `recipient_for` and `external_author`, the
+    same reading the reports use. For a running or ended attempt: the external grant that
+    hears → `task_wait`; the Planner that hears → no tool, `what` "Shadows reports it in this
+    conversation"; a grant that does not hear → no tool, `what` "another author's attempt".
+  - A draft: `Plans::draft_readiness(&self, workflow: &WorkflowId) ->
+    Result<DraftReadiness, PlansError>`, `DraftReadiness { problems: Vec<Problem>,
+    approval_missing: Vec<DeliveryRequirement> }`, built from the checks `plan_approve` runs
+    (`Rules::edit_problems` and the title, task, goal and acceptance checks) and
+    `plan_delivery_in`'s `approval_missing`, so `next` repeats no rule. For each active plan's
+    Draft (`PlanProgress.draft`): problems or missing → `plan_edit` with them in `needs`;
+    neither → `by: person`, `page: "plan"` with the `plan_id` in `needs`, "approve".
+  - At plans, for the live version of each active plan, each unfinished task's `TaskRun`
+    from `Runs::task(workflow, version, task)` (the task page's reader; its `start.code` and
+    `latest`), first unfinished first and at most ten. Runs checks the folder before the
+    executor choice, so the codes come in that order: `not_git` → `project_git_init`;
+    `no_executor_choice` → `executor_catalog` then `task_executor_set` for that task;
+    `allowed` → `task_start`; an attempt running or ended unjudged → the hearing step above;
+    an attempt ended and judged → `task_done` (or `task_amend`). `waiting` and the other
+    codes name the code and add no step. Runs keeps the rule of what blocks a start; `next`
+    only maps its code to the tool that clears it.
   - The MCP `project_state` tool calls `agent_state_for`; its description says to read `next`
     before each step. The HTTP route keeps `state_for` and `ProjectStateView`.
 - Touch: `crates/project-state/src/{lib.rs,model.rs,state.rs}` and a new
   `crates/project-state/src/next.rs`, `crates/project-state/contract.yaml`,
   `crates/core-design/src/{map_rules.rs,map_proposals.rs,model.rs,lib.rs}`,
-  `crates/core-design/contract.yaml`, `crates/shadows-core/src/lib.rs` (re-exports),
+  `crates/core-design/contract.yaml`, `crates/core-runs/src/{author.rs,lib.rs}` (`hears`),
+  `crates/core-runs/contract.yaml`, `crates/core-plans/src/{lib.rs,model.rs}` and
+  `store/design_parts.rs` (`draft_readiness`), `crates/core-plans/contract.yaml`,
+  `crates/project-state/Cargo.toml` (`core-grants` for `Grant`, if not yet a dependency),
+  `crates/shadows-core/src/lib.rs` (re-exports),
   `crates/shadows-mcp/src/state_tools.rs`, `crates/shadows-mcp/src/contract.yaml`,
   new `crates/shadows-core/tests/project_state_next.rs`.
 - Needs: nothing.
 - Done when: `project_state_next` passes: at idea `next` names `vision_propose` with the empty
   fields; at map it names `map_propose` `first` with `database` `required: true` and its
   layers; with a pending map proposal it names the person and the Project map page; at
-  roadmap the approved part ids; at plans the outcomes. From a plan just approved, with no
-  executor chosen and a folder with no git: `next` names `executor_catalog` and
-  `task_executor_set`; after the choice, `project_git_init`; after it, `task_start`
-  (`next_leads_from_an_approved_plan_to_a_start`). The answers for a Planner grant and an
-  external grant are equal, and `GET /api/projects/{id}/state` has no `next`
-  (`git diff --exit-code api/` clean).
+  roadmap the approved part ids; at plans the outcomes.
+  `next_leads_a_draft_to_approval`: an empty draft names `plan_edit` with its problems; once
+  complete with a part and an outcome, the person and the plan's page.
+  `next_leads_from_an_approved_plan_to_a_start`: with no git and no executor chosen, `next`
+  names `project_git_init`; after it, `executor_catalog` and `task_executor_set`; after the
+  choice, `task_start`.
+  `next_names_who_hears_an_attempt`: with an attempt running on an externally written
+  version, the author's grant gets `task_wait`, a second external grant on the same project
+  gets "another author's attempt", and on a Planner-written version the Planner's grant
+  gets "Shadows reports it in this conversation" with no tool.
+  Every other step is equal for a Planner grant and an external grant, and
+  `GET /api/projects/{id}/state` has no `next` (`git diff --exit-code api/` clean).
 
 ### B-272 · `draft_start` links the outcomes it serves
 
@@ -973,8 +997,9 @@ Rules for every task here:
 - Owner: the controller with Mohammed; no code.
 - Run: a fresh project, its folder with no git and no executor chosen, from idea to a done
   task as an external Claude Code agent, reading `project_state`'s `next` before each step:
-  through the plan's approval, the executor choice, `project_git_init`, `task_start`, the
-  attempt's report on `task_wait`, and `task_done`.
+  `draft_start`, `plan_edit` until `next` names the person's approval on the plan's page,
+  the approval, `project_git_init`, the executor choice, `task_start`, the attempt's report
+  on `task_wait`, and `task_done`.
 - Needs: B-269 to B-274.
 - Done when: `docs/evidence/<date>-guided-mcp-tools-live.md` records the run, and no refusal
   came that `next` did not foresee.
