@@ -1,46 +1,61 @@
 //! Checking a proposed roadmap against its action and the parts and outcomes it names.
 use super::outcomes::OutcomesRows;
+use crate::{Finding, MapRefusal, ProjectId, StorageError};
 use crate::{Outcome, OutcomeId, RoadmapAction, RoadmapPropose};
-use crate::{ProjectId, StorageError};
 use sqlx::SqliteConnection;
 use std::collections::{BTreeMap, BTreeSet};
 
-fn bad(message: &str) -> StorageError {
-    StorageError::Constraint(message.into())
-}
-
 /// Shape rules that need no database: counts, names, keys, parents and parts per action.
 impl RoadmapShapeRows {
-    pub(super) fn validate(args: &mut RoadmapPropose) -> Result<(), StorageError> {
+    pub(super) fn validate(args: &mut RoadmapPropose) -> Result<(), MapRefusal> {
+        let mut findings = Vec::new();
         let count_ok = match args.action {
             RoadmapAction::First => !args.outcomes.is_empty(),
             RoadmapAction::Add | RoadmapAction::Change => args.outcomes.len() == 1,
             RoadmapAction::Remove => args.outcomes.is_empty(),
         };
         if !count_ok {
-            return Err(bad(
+            findings.push(Finding::new(
+                "invalid_outcome_count",
+                "outcomes",
                 "first needs outcomes; add/change needs exactly one; remove needs none",
             ));
         }
         let names = matches!(args.action, RoadmapAction::Change | RoadmapAction::Remove);
         if names != args.outcome_id.is_some() {
-            return Err(bad("only a change or remove names outcome_id"));
+            findings.push(Finding::new(
+                "invalid_outcome_id",
+                "outcome_id",
+                "only a change or remove names outcome_id",
+            ));
         }
         if args
             .outcome_id
             .as_ref()
             .is_some_and(|id| uuid::Uuid::parse_str(id.as_str()).is_err())
         {
-            return Err(bad("outcome_id must be a UUID"));
+            findings.push(Finding::new(
+                "invalid_outcome_id",
+                "outcome_id",
+                "outcome_id must be a UUID",
+            ));
         }
         let mut keys = BTreeSet::new();
-        for outcome in &mut args.outcomes {
+        for (i, outcome) in args.outcomes.iter_mut().enumerate() {
             outcome.content.title = outcome.content.title.trim().to_owned();
             if outcome.content.title.is_empty() {
-                return Err(bad("an outcome needs a title"));
+                findings.push(Finding::new(
+                    "missing_title",
+                    format!("outcomes[{i}].content.title"),
+                    "an outcome needs a title",
+                ));
             }
             if outcome.parts.is_empty() {
-                return Err(bad("an outcome references at least one part"));
+                findings.push(Finding::new(
+                    "missing_parts",
+                    format!("outcomes[{i}].parts"),
+                    "an outcome references at least one part",
+                ));
             }
             let slug = !outcome.key.is_empty()
                 && outcome
@@ -48,49 +63,76 @@ impl RoadmapShapeRows {
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
             if !slug || !keys.insert(outcome.key.clone()) {
-                return Err(bad("outcome keys are unique slugs"));
+                findings.push(Finding::new(
+                    "invalid_outcome_key",
+                    format!("outcomes[{i}].key"),
+                    "outcome keys are unique slugs",
+                ));
             }
             match args.action {
                 RoadmapAction::First if outcome.parent.is_some() => {
-                    return Err(bad("a first roadmap names parent_key only"));
+                    findings.push(Finding::new(
+                        "invalid_parent",
+                        format!("outcomes[{i}].parent"),
+                        "a first roadmap names parent_key only",
+                    ));
                 }
                 RoadmapAction::Add if outcome.parent_key.is_some() => {
-                    return Err(bad("an add names an existing parent, not parent_key"));
+                    findings.push(Finding::new(
+                        "invalid_parent",
+                        format!("outcomes[{i}].parent_key"),
+                        "an add names an existing parent, not parent_key",
+                    ));
                 }
                 RoadmapAction::Change if outcome.parent_key.is_some() => {
-                    return Err(bad("a change names its parent outcome, not parent_key"));
+                    findings.push(Finding::new(
+                        "invalid_parent",
+                        format!("outcomes[{i}].parent_key"),
+                        "a change names its parent outcome, not parent_key",
+                    ));
                 }
                 _ => {}
             }
         }
-        check_parent_keys(args)
+        check_parent_keys(args, &mut findings);
+        MapRefusal::check(findings)
     }
 }
 
 /// Every parent_key names another outcome of the proposal, and no chain loops.
-fn check_parent_keys(args: &RoadmapPropose) -> Result<(), StorageError> {
+fn check_parent_keys(args: &RoadmapPropose, findings: &mut Vec<Finding>) {
     let parents: BTreeMap<_, _> = args
         .outcomes
         .iter()
         .map(|o| (o.key.as_str(), o.parent_key.as_deref()))
         .collect();
-    for outcome in &args.outcomes {
-        let mut at = outcome.parent_key.as_deref();
-        for _ in 0..=parents.len() {
-            match at {
-                None => break,
-                Some(key) => match parents.get(key) {
-                    None => return Err(bad("parent_key names no outcome of this proposal")),
-                    Some(_) if key == outcome.key => return Err(bad("outcome containment cycle")),
-                    Some(next) => at = *next,
-                },
+    if args.action != RoadmapAction::First {
+        return;
+    }
+    for (i, outcome) in args.outcomes.iter().enumerate() {
+        let path = format!("outcomes[{i}].parent_key");
+        let mut visited = BTreeSet::from([outcome.key.as_str()]);
+        let mut parent = outcome.parent_key.as_deref();
+        while let Some(key) = parent {
+            if !visited.insert(key) {
+                findings.push(Finding::new(
+                    "outcome_cycle",
+                    path,
+                    "outcome containment cycle",
+                ));
+                break;
             }
-        }
-        if at.is_some() {
-            return Err(bad("outcome containment cycle"));
+            let Some(next) = parents.get(key) else {
+                findings.push(Finding::new(
+                    "missing_parent",
+                    path,
+                    "parent_key names no outcome of this proposal",
+                ));
+                break;
+            };
+            parent = *next;
         }
     }
-    Ok(())
 }
 
 /// A roadmap is proposed and approved only after the map is approved.
@@ -189,7 +231,7 @@ pub(crate) struct RoadmapShapeRows;
 
 #[cfg(feature = "test-support")]
 impl crate::Design {
-    pub fn validate_roadmap_for_test(args: &mut RoadmapPropose) -> Result<(), StorageError> {
+    pub fn validate_roadmap_for_test(args: &mut RoadmapPropose) -> Result<(), MapRefusal> {
         RoadmapShapeRows::validate(args)
     }
 }

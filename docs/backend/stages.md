@@ -713,7 +713,7 @@ Rules for every task here:
 
 ### B-269 · Map and roadmap shape checks collect every finding
 
-- Status: todo
+- Status: done
 - Owner: `Design` (`crates/core-design/contract.yaml`).
 - Read: `crates/core-design/src/map_rules.rs` (`MapRefusal`, `check_shape`, `check_places_in`,
   `check_folder_claims`, `check_layers`), `store/map_proposal_shape.rs` (`validate_args`,

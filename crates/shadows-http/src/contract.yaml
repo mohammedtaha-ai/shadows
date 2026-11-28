@@ -186,7 +186,7 @@ code_servers:
     INVALID_COMMAND; a replay with another body is 409 COMMAND_CONFLICT.
   tested_by: [an_added_server_is_listed_and_removable]
 
-map_refusals: 'MAP_REFUSED is HTTP 422 with the rule-prefixed domain message; shared adapter fixtures cover it.'
+map_refusals: 'MAP_REFUSED is HTTP 422 with one code-prefixed line per finding in the existing message field.'
 
 layout_only: Map records contain no starter files; the stage has no Structure step or file count, and no HTTP structure-write route exists. Roadmap follows map approval.
 

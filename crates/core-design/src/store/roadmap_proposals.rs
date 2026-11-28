@@ -63,7 +63,8 @@ impl DesignStore {
                             "no roadmap yet: propose the first roadmap".into(),
                         ));
                     }
-                    shape::RoadmapShapeRows::validate(&mut args)?;
+                    shape::RoadmapShapeRows::validate(&mut args)
+                        .map_err(crate::DesignError::MapRefused)?;
                     let expected_parts =
                         shape::RoadmapShapeRows::part_snapshots(conn, &p, &args).await?;
                     let existing = shape::RoadmapShapeRows::existing(conn, &p, &args).await?;

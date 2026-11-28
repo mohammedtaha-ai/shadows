@@ -152,6 +152,30 @@ pub(super) fn refused<T: std::fmt::Debug>(
 }
 
 #[tokio::test]
+async fn a_roadmap_proposal_names_every_finding() {
+    let f = Fixture::new(true).await;
+    let mut args = f.first();
+    args.outcomes[0].content.title.clear();
+    args.outcomes[1].parts.clear();
+    let error = f
+        .core
+        .design()
+        .propose_roadmap(&f.grant, args)
+        .await
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a shape refusal, got {error:?}");
+    };
+    let message = refusal.to_string();
+    assert_eq!(message.lines().count(), 2, "{message}");
+    assert!(message.contains("needs a title"), "{message}");
+    assert!(message.contains("at least one part"), "{message}");
+    assert_eq!(refusal.findings[0].path, "outcomes[0].content.title");
+    assert_eq!(refusal.findings[1].path, "outcomes[1].parts");
+    f.close().await;
+}
+
+#[tokio::test]
 async fn a_roadmap_waits_for_map_approval() {
     let f = Fixture::new(false).await;
     refused(

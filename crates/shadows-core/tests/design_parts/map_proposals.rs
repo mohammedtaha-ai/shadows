@@ -95,6 +95,75 @@ fn first() -> MapPropose {
 }
 
 #[tokio::test]
+async fn a_map_proposal_names_every_finding() {
+    let f = Fixture::new().await;
+    let mut args = first();
+    let part = &mut args.parts[0].content;
+    part.folder = ".".into();
+    part.contract.rules.push("UNKNOWN_RULE".into());
+    part.layers.drain(..2);
+    let error = f
+        .core
+        .design()
+        .propose_map(&f.grant, args)
+        .await
+        .unwrap_err();
+    let message = error.to_string();
+    assert_eq!(message.lines().count(), 4, "{message}");
+    assert_eq!(message.matches("missing_layer:").count(), 2, "{message}");
+    assert!(message.contains("invalid_path:"), "{message}");
+    assert!(message.contains("unknown_rule:"), "{message}");
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    let expected = [
+        ("unknown_rule", "parts[0].content.contract.rules[0]"),
+        ("invalid_path", "parts[0].content.folder"),
+        ("missing_layer", "parts[0].content.layers"),
+        ("missing_layer", "parts[0].content.layers"),
+    ];
+    let actual: Vec<_> = refusal
+        .findings
+        .iter()
+        .map(|finding| (finding.code, finding.path.as_str()))
+        .collect();
+    assert_eq!(actual, expected);
+    assert!(refusal.findings[0].allowed.iter().any(|id| id == "S1"));
+    for finding in &refusal.findings[2..] {
+        assert!(finding.allowed.iter().any(|id| id == "domain"));
+        assert!(finding.allowed.iter().any(|id| id == "application"));
+    }
+    f.close().await;
+}
+
+#[tokio::test]
+async fn an_added_part_finding_names_the_request_field() {
+    let f = Fixture::new().await;
+    approved(&f).await;
+    let mut args = addition("added");
+    args.parts[0]
+        .content
+        .contract
+        .rules
+        .push("UNKNOWN_RULE".into());
+    let error = f
+        .core
+        .design()
+        .propose_map(&f.grant, args)
+        .await
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    assert_eq!(refusal.findings.len(), 1);
+    assert_eq!(
+        refusal.findings[0].path,
+        "parts[0].content.contract.rules[0]"
+    );
+    f.close().await;
+}
+
+#[tokio::test]
 async fn roadmap_opens_once_the_map_is_approved() {
     let f = Fixture::new().await;
     let mut args = first();

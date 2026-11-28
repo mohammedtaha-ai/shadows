@@ -41,8 +41,12 @@ impl Case {
         let mut cases = vec![
             Self::same(
                 shadows_core::DesignError::MapRefused(shadows_core::MapRefusal {
-                    rule: "folder_claimed_twice",
-                    message: "Backend and Frontend both claim src. Give src to one part.".into(),
+                    findings: vec![shadows_core::Finding {
+                        code: "folder_claimed_twice",
+                        path: "parts[1].content.folder".into(),
+                        message: "Backend and Frontend both claim src. Give src to one part.".into(),
+                        allowed: vec![],
+                    }],
                 }).into(),
                 E::MapRefused, 422,
                 "folder_claimed_twice: Backend and Frontend both claim src. Give src to one part.",

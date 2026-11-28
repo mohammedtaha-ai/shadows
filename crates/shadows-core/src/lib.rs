@@ -29,7 +29,6 @@ pub use core_db::Actor;
 pub use core_db::StorageError;
 #[cfg(feature = "test-support")]
 pub use core_design::ElementSeed;
-pub use core_design::MapRefusal;
 pub use core_design::{
     AgreementContent, AgreementId, AgreementIssue, AgreementParty, AgreementRole, AgreementState,
     AgreementVersion, AgreementWriter, ContractHead, Design, DesignAnchor, DesignChange,
@@ -43,6 +42,7 @@ pub use core_design::{
     ScreenContent, ScreenLink, TableColumn, TableContent,
 };
 pub use core_design::{DecisionInput, DecisionRecord, DecisionState};
+pub use core_design::{Finding, MapRefusal};
 pub use core_design::{ProposalStatus, VisionAction, VisionProposal, VisionPropose};
 pub use core_design::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub use core_events::{Delivery, Events, StoredEvent, Subscription};

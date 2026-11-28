@@ -58,8 +58,6 @@ impl MapProposalShapeRows {
             }
         }
         for part in &mut args.parts {
-            map_rules::MapRules::normalise(&mut part.content)
-                .map_err(crate::DesignError::MapRefused)?;
             match args.action {
                 MapAction::First
                     if part.parent.is_some()
@@ -196,7 +194,32 @@ impl MapProposalShapeRows {
             vision,
             standards,
         )
-        .map_err(crate::DesignError::MapRefused)
+        .map_err(|mut refusal| {
+            let written = Self::written(args);
+            for finding in &mut refusal.findings {
+                let Some((index, field)) = finding
+                    .path
+                    .strip_prefix("parts[")
+                    .and_then(|path| path.split_once("]."))
+                else {
+                    continue;
+                };
+                let index: usize = index.parse().expect("a map finding names a row index");
+                let id = rows[index].id.as_str();
+                let prefix = match args.action {
+                    MapAction::First => format!("parts[{index}]"),
+                    _ if written.contains(&id) => "parts[0]".into(),
+                    _ => format!("map.{id}"),
+                };
+                let field = if field == "parent" && args.action == MapAction::First {
+                    "parent_key"
+                } else {
+                    field
+                };
+                finding.path = format!("{prefix}.{field}");
+            }
+            crate::DesignError::MapRefused(refusal)
+        })
     }
 }
 

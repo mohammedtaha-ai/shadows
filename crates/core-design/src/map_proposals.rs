@@ -99,8 +99,8 @@ impl Design {
             )
             .await?;
         for part in &mut args.parts {
-            super::map_rules::MapRules::normalise(&mut part.content)
-                .map_err(DesignError::MapRefused)?;
+            // Use canonical values for replay. The complete shape check reports invalid fields.
+            let _ = super::map_rules::MapRules::normalise(&mut part.content);
         }
         let command_id = args.command_id.take();
         let ctx = Self::proposal_command(&writer, turn.as_ref(), command_id, "MapPropose", &args)?;

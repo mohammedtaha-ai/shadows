@@ -16,6 +16,7 @@ use shadows_core::StorageError;
 pub(super) struct Refusal {
     code: ErrorCode,
     message: String,
+    findings: Vec<shadows_core::Finding>,
 }
 
 impl Refusal {
@@ -23,6 +24,7 @@ impl Refusal {
         Self {
             code,
             message: message.into(),
+            findings: Vec::new(),
         }
     }
 
@@ -152,10 +154,18 @@ fn refused(refusal: Refusal) -> CallToolResult {
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default();
-    CallToolResult::error(vec![ContentBlock::text(format!(
+    let mut result = CallToolResult::error(vec![ContentBlock::text(format!(
         "{code}: {}",
         refusal.message
-    ))])
+    ))]);
+    if !refusal.findings.is_empty() {
+        result.structured_content = Some(serde_json::json!({
+            "code": code,
+            "message": refusal.message,
+            "findings": refusal.findings,
+        }));
+    }
+    result
 }
 
 impl From<shadows_core::ThreadsError> for Refusal {
@@ -184,7 +194,14 @@ impl From<shadows_core::HarnessError> for Refusal {
 
 impl From<shadows_core::DesignError> for Refusal {
     fn from(error: shadows_core::DesignError) -> Self {
-        CoreError::from(error).into()
+        match error {
+            shadows_core::DesignError::MapRefused(refusal) => Self {
+                code: ErrorCode::MapRefused,
+                message: refusal.to_string(),
+                findings: refusal.findings,
+            },
+            other => CoreError::from(other).into(),
+        }
     }
 }
 
@@ -274,6 +291,32 @@ mod mapping_tests {
         env!("CARGO_MANIFEST_DIR"),
         "/../shadows-http/src/failure/cases.rs"
     ));
+
+    #[test]
+    fn map_refusal_carries_structured_findings() {
+        let error = shadows_core::DesignError::MapRefused(shadows_core::MapRefusal {
+            findings: vec![shadows_core::Finding {
+                code: "unknown_rule",
+                path: "parts[0].content.contract.rules[0]".into(),
+                message: "unknown rule".into(),
+                allowed: vec!["S1".into()],
+            }],
+        });
+        let result = super::refused(error.into());
+        assert_eq!(
+            result.structured_content.unwrap(),
+            serde_json::json!({
+                "code": "MAP_REFUSED",
+                "message": "unknown_rule: unknown rule",
+                "findings": [{
+                    "code": "unknown_rule",
+                    "path": "parts[0].content.contract.rules[0]",
+                    "message": "unknown rule",
+                    "allowed": ["S1"],
+                }],
+            })
+        );
+    }
 
     #[test]
     fn element_refusals_keep_their_code_and_message() {

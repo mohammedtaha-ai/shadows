@@ -842,8 +842,10 @@ planning_anchor:
   thread_anchor: 'Reads the selected anchor for a live thread, retaining references to deleted design items'
 
 map_refusals:
-  type: MapRefusal with stable rule and actionable message.
-  error: DesignError::MapRefused preserves the rule through application translation.
+  type: MapRefusal holds every Finding, with stable code, request field path, actionable message and allowed values when available.
+  error: DesignError::MapRefused displays every finding on its own code-prefixed line.
+  paths: Map proposal findings use the submitted part index or map.<part_id> for a stored part. Roadmap findings use the submitted outcome index.
+  roadmap: Roadmap request shape violations use the same finding type.
   rules: [duplicate_part, duplicate_sibling, missing_parent, one_folder, folder_outside_parent, unknown_vision_item, unknown_rule, folder_claimed_twice, invalid_path, invalid_part, missing_layer, unknown_layer, layer_place_shared, layer_not_used_without_reason]
 
 vision_reservations:
