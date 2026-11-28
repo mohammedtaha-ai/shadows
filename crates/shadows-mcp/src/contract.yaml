@@ -190,3 +190,4 @@ message_agent: Plain Planner questions translate to Runs::message_agent; Runs ow
 # task_runs translates workflow_id to Runs::live_for; Planner only, all versions of one plan.
 draft_start_outcomes: 'draft_start passes outcomes (roadmap outcome ids) to Plans::start_draft, which links them in the start write.'
 draft_start_command_id: 'An external draft_start names its own command_id (the replay key); there is no draft_prepare tool.'
+write_pointer: 'vision_propose, map_propose, roadmap_propose, draft_start, plan_edit and task_start (the Planner''s and the external description) tell the agent to read project_state next; plan_edit says it before its example, which stays last. Tested by mcp_tools::write_tools_point_to_project_state.'

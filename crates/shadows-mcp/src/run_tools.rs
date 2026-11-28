@@ -397,7 +397,8 @@ impl Shadows {
                        version, its needs links done, a git folder, \
                        no overlapping task running) and answers the attempt, or the refusal \
                        with its code. The executor works on its own; Shadows tells you in \
-                       this conversation when its attempt ends."
+                       this conversation when its attempt ends. Then read `project_state`: its \
+                       `next` says the step after this one."
     )]
     async fn task_start(
         &self,

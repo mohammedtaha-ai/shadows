@@ -210,7 +210,8 @@ impl Shadows {
                        A later version needs a reason; an existing Draft is returned unchanged. \
                        parts: the part ids this plan changes; a plan cannot be approved until \
                        it is tied to at least one part. outcomes: the roadmap outcome ids this \
-                       plan serves; `project_state` lists them."
+                       plan serves; `project_state` lists them. \
+                       Then read `project_state`: its `next` says the step after this one."
     )]
     async fn draft_start(
         &self,
@@ -249,6 +250,7 @@ impl Shadows {
          task_update carry the whole task, contract included. Each op names its \
          object: task_add and task_update under task, link_put under link. A use \
          names a task of this plan version (target kind local). \
+         Then read `project_state`: its `next` says the step after this one. \
          Example ops, valid as written: ",
         r#"[{"op": "task_add", "task": {"number": 2, "title": "Finder", "#,
         r#""goal": "Find a customer by email", "reads": ["app/Models/**"], "#,

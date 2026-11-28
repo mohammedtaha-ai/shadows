@@ -71,7 +71,8 @@ impl Shadows {
         Include served vision ids, the folder,
         layers with their stack-specific places and contract rules.
         First-map api/frontend waivers need written reasons.
-        One call draws one card. Approval is separate; this tool writes no approved parts."
+        One call draws one card. Approval is separate; this tool writes no approved parts.
+        Then read `project_state`: its `next` says the step after this one."
     )]
     async fn map_propose(
         &self,
@@ -111,7 +112,7 @@ impl Shadows {
         and omit it to move the outcome to the top). Each \
         outcome has a title, intended result, acceptance items and the part ids it \
         references (at least one). One call draws one card. Approval is separate; this tool \
-        writes no outcome."
+        writes no outcome. Then read `project_state`: its `next` says the step after this one."
     )]
     async fn roadmap_propose(
         &self,
@@ -130,7 +131,8 @@ impl Shadows {
         description = "Propose one change to the vision: add an item to a field (give field and \
         text), or edit or remove an item by its id (give item_id, and text for an edit; never \
         field). One call is one card; several calls in a reply are several cards. Nothing \
-        changes until the button or Planner approval tool approves."
+        changes until the button or Planner approval tool approves. \
+        Then read `project_state`: its `next` says the step after this one."
     )]
     async fn vision_propose(
         &self,

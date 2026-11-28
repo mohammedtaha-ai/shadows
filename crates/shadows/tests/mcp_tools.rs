@@ -1287,3 +1287,33 @@ async fn the_planner_has_bash_and_project_change_note() {
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn write_tools_point_to_project_state() {
+    let l = listening_app().await;
+    let planner = thread_client(&l, &l.app.thread).await;
+    let (_, external) = project_client(&l).await;
+    let pointer = "Then read `project_state`: its `next` says the step after this one.";
+    let writes = [
+        "vision_propose",
+        "map_propose",
+        "roadmap_propose",
+        "draft_start",
+        "plan_edit",
+        "task_start",
+    ];
+    for client in [&planner, &external] {
+        let tools = client.list_all_tools().await.unwrap();
+        for name in writes {
+            let tool = tools.iter().find(|t| t.name == name).unwrap();
+            let description = tool.description.as_deref().unwrap();
+            assert!(description.contains(pointer), "{name}: {description}");
+        }
+    }
+
+    l.app
+        .core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}

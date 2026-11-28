@@ -1051,7 +1051,7 @@ Rules for every task here:
 
 ### B-274 · A write's description points to the menu
 
-- Status: todo
+- Status: done
 - Owner: the MCP adapter's tool descriptions; no service changes.
 - Read: the spec's "After a write"; the descriptions of `vision_propose`, `map_propose`,
   `roadmap_propose`, `draft_start`, `plan_edit`, `task_start`.

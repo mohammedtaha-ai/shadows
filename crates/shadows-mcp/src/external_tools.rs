@@ -47,7 +47,8 @@ const TASK_START: &str = "Start an executor on one task of an approved plan vers
                           does (an approved version, its needs links done, a git folder, no \
                           overlapping task running) and answers the attempt, or the refusal with \
                           its code. The executor works on its own; wait for its end with \
-                          task_wait.";
+                          task_wait. Then read `project_state`: its \
+                          `next` says the step after this one.";
 const PROJECT_RECHECK: &str = "Rerun the checks of every done task of the selected project, in \
                                the background. Ask for it when you suspect later work broke \
                                earlier tasks. It answers recheck_id (null when no done task has \
