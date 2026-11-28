@@ -107,15 +107,12 @@ answer to the tool. Claude Code declares it. Headless, it answers `cancel`. Thro
 adapter forwards it to a client that declares it; Shadows' client declares none (evidence
 above). It does not guide the model, so this design does not use it.
 
-> **OPEN — the person answers Shadows through their own client.** An elicitation form could
-> let the person approve an external agent's proposal, or answer its question, from inside
-> Claude Code or Codex. Today an external agent never approves and the person approves with the
-> web button (external connections spec, "Its tools"), because Shadows cannot show the person
-> acted: a client may answer a form without the person (headless answered at once). The
-> Planner is not affected: it already asks the person in its Shadows conversation.
-> **Closes when** the interactive Claude Code and Codex runs are recorded, including whether a
-> client hook can answer a form, and Mohammed then decides whether a form answer counts as the
-> person's.
+**Decided (Mohammed, 2026-11-28): a form answer is never the person's.** Approval stays the
+person's button in Shadows' web client only. An answer to a form from inside Claude Code or
+another client (elicitation) never counts as the person's approval or the person's answer.
+Why: Shadows cannot tell whether the person or the client answered the form (headless Claude
+Code answered at once, with no person). The Planner is not affected: it asks the person in its
+Shadows conversation.
 
 ## Not in this design
 

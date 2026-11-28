@@ -913,5 +913,4 @@ Rules for every task here:
 Not in this plan:
 - Python checks left inconclusive by `__pycache__` (live-run finding 5): the checks' owner;
   it needs its own task.
-- The spec's OPEN on answering Shadows from the person's own client (elicitation).
 
