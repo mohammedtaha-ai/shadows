@@ -1272,7 +1272,7 @@ async fn the_planner_has_bash_and_project_change_note() {
         note.description
             .as_deref()
             .unwrap()
-            .contains("asked about when your turn ends")
+            .contains("asked about when its turn ends")
     );
     assert!(
         !shadows_core::Grants::tools_for(shadows_core::GrantKind::Executor)

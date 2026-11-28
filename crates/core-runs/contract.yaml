@@ -259,6 +259,9 @@ transitions:
 
 shared_in_transaction:
   done_in: "(tx, workflow, version, task) -> Result<bool, RunsError>; Runs' own needs_in (ready.rs): whether a needed task, local or in a linked plan's version, is marked done in run_task_marks as the caller's transaction sees it; no mark is not done"
+  insert_author_row_in: "(tx, row, at) -> Result<bool, RunsError>; Runs' own keep_for_author_in (author.rs): inserts the author report row unless its report_id is kept already; answers whether it inserted"
+  author_progress_in: "(tx, attempt, at) -> Result<(), RunsError>; Runs' own keep_for_author_in (author.rs): journals TaskProgressChanged for the attempt inside the caller's write"
+  report_id: "(kind, source_id) -> String; AuthorRow's id, read by keep_for_author (author.rs) to ask whether a report is kept: `kind:source_id`, the same across every answer of one report"
 
 agreements:
   - between: [begin_attempt, continue_attempt]

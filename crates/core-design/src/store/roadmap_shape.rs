@@ -162,7 +162,8 @@ impl RoadmapShapeRows {
             }
             (RoadmapAction::Remove, Some(id), _) => {
                 let has_children: bool = sqlx::query_scalar(
-                    "SELECT EXISTS(SELECT 1 FROM design_outcome WHERE project_id=? AND parent_id=?)",
+                    "SELECT EXISTS(SELECT 1 FROM design_outcome
+                                   WHERE project_id = ? AND parent_id = ?)",
                 )
                 .bind(project.as_str())
                 .bind(id.as_str())

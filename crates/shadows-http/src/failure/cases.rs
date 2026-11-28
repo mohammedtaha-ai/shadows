@@ -44,7 +44,9 @@ impl Case {
                     findings: vec![shadows_core::Finding {
                         code: "folder_claimed_twice",
                         path: "parts[1].content.folder".into(),
-                        message: "Backend and Frontend both claim src. Give src to one part.".into(),
+                        message: "Backend and Frontend both claim src. \
+                                  Give src to one part."
+                            .into(),
                         allowed: vec![],
                     }],
                 }).into(),

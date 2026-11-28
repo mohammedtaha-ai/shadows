@@ -211,7 +211,7 @@ impl RunsStore {
 
     /// Marks message `id` delivered inside `tx`. A failed message stays failed, and a second
     /// delivery keeps the first `delivered_at`.
-    pub(crate) async fn message_delivered_in(
+    pub(super) async fn message_delivered_in(
         tx: &mut Tx,
         id: &str,
         at: &str,
