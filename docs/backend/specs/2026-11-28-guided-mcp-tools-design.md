@@ -59,8 +59,9 @@ tool or the person's button, and `needs`:
   ended with no commit. While it runs, reports or waits, its author hears it (an external
   author through `task_wait`). Ready for review, the steps are `task_checks`, `task_diff`,
   then `task_done` (which is the judgment) or `task_amend`. Ended with no commit, the agent
-  reads why (`task_runs`) and starts a new attempt or amends the task; it is never sent to
-  `task_checks` or `task_diff`, which would read an older committed attempt.
+  reads why (`task_runs`) and starts a new attempt when Start allows it; it is never sent to
+  `task_checks` or `task_diff`, which would read an older committed attempt, nor to
+  `task_amend`, which needs the latest attempt committed.
 - The step limit counts steps an agent or the person can take, after blocked tasks are
   dropped, so the task that unblocks the others is never cut.
 - `ProjectState` builds `next` from the owners that hold each fact: Design (stage, vision,

@@ -859,7 +859,8 @@ Rules for every task here:
     - `ReportWaiting`: its `ended` / `conflict` report is kept and not yet acknowledged
       (`author_report_open`).
     - `Review`: settled and acknowledged (or settled as a Planner's notice), and the attempt
-      is `Committed`, so `task_checks` and `task_diff` read this attempt.
+      is `Committed` and still holds its scope (the attempt `RunsStore::awaiting` answers),
+      so `task_checks` and `task_diff` read this attempt and `task_amend` accepts it.
     - `NoCommit`: settled and acknowledged, and the attempt ended `Stopped`, `Interrupted`
       or `Failed` with no commit.
     `TaskRun.author_waiting` keeps its meaning; `next` does not read it.
@@ -872,8 +873,10 @@ Rules for every task here:
       `by: agent`. `task_done` is itself the judgment (it marks the task and judges the
       latest committed attempt), so nothing waits for a "judged" state.
     - `NoCommit` → `task_runs` (the attempt's `report` says why it ended), then
-      `task_start` for a new attempt or `task_amend`; never `task_checks` or `task_diff`,
-      which would read an older committed attempt.
+      `task_start` for a new attempt when `TaskRun.start.allowed`; when it is not, no tool
+      and `what` gives `start.reason`. Never `task_checks` or `task_diff`, which would read
+      an older committed attempt, and never `task_amend`, which needs the latest attempt
+      committed and holding its scope (it answers `not_awaiting`).
   - A draft: approval's preconditions in `edit.rs` (`missing_delivery_requirements` over
     `effective_parts` and `plan_outcome_ids_in`, `BindingsRows::validate` over the plan's
     agreement bindings, and `plan.blockers`, which holds `Rules::approval_problems` and the
@@ -933,8 +936,9 @@ Rules for every task here:
   `Reporting`, and `next` gives its author `task_wait`, never `task_checks` or `task_diff`.
   `next_does_not_review_an_attempt_without_a_commit`: a task whose first attempt committed
   and whose second ended `Failed` with no commit, its report acknowledged, is `NoCommit`;
-  `next` names `task_runs` and `task_start` / `task_amend`, and names neither `task_checks`
-  nor `task_diff`.
+  `next` names `task_runs` and `task_start`, and names none of `task_checks`, `task_diff`
+  and `task_amend`; with its start blocked (a dirty scope), `next` names `task_runs` and
+  the start's reason, with no `task_start`.
   `next_keeps_the_task_that_unblocks`: a plan with twelve tasks where T1 to T10 need T11,
   `next` names `task_start` for T11.
   `next_leads_from_an_approved_plan_to_a_start`: with no git and no executor chosen, `next`
