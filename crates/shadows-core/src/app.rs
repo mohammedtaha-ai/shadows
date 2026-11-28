@@ -460,7 +460,6 @@ impl AppCore {
         let design = Design::new(storage.clone(), operations.clone());
         let plans = Plans::new(
             storage.clone(),
-            grants.clone(),
             operations.clone(),
             design.clone(),
             code.clone(),
@@ -772,11 +771,10 @@ impl AppCore {
 #[cfg(feature = "test-support")]
 impl AppCore {
     pub fn plans_for_tests(storage: Arc<Storage>) -> Plans {
-        let grants = Grants::new(storage.clone(), String::new());
         let operations = Operations::new(storage.clone());
         let design = Design::new(storage.clone(), operations.clone());
         let code = Codebase::new(storage.clone(), Projects::new(storage.clone()));
-        Plans::new(storage, grants, operations, design, code)
+        Plans::new(storage, operations, design, code)
     }
 }
 

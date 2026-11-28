@@ -58,8 +58,8 @@ impl Refusal {
             ),
             StorageError::CommandConflict => Self::new(
                 code,
-                "this command id, or this draft_ref, already did something different; \
-                 for a new plan call draft_prepare again",
+                "this command id already did something different; a new command \
+                 takes a new command_id",
             ),
             // A rule the request broke, not a broken database: say which, so an
             // agent fixes the request instead of asking for a restart.
@@ -119,8 +119,7 @@ impl From<CoreError> for Refusal {
                 "outside what this grant allows: plan writes stay in the grant's own \
                     project; a Planner can read an explicitly linked project with \
                     workflow_list and workflow_get, an external connection only the \
-                    project_id it called with; draft_ref starts a plan only in its \
-                    own project, within the hour after draft_prepare",
+                    project_id it called with",
             ),
             other @ CoreError::Refused {
                 code: ErrorCode::ThreadBusy | ErrorCode::QueuedMessageGone,

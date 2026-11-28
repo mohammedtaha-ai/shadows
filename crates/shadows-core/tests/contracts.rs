@@ -568,11 +568,11 @@ fn extracted_transaction_methods_are_checked_without_suffixes() {
     std::fs::write(
         source.join("lib.rs"),
         "impl Grants { pub async fn check_writer(conn: &mut sqlx::SqliteConnection) {} \
-         pub async fn bind_draft_ref(conn: &mut core_db::Tx) {} pub fn tools_for() {} }",
+         pub async fn require_scope_in(conn: &mut core_db::Tx) {} pub fn tools_for() {} }",
     )
     .unwrap();
     assert_eq!(
         shared(&source),
-        BTreeSet::from(["bind_draft_ref".to_owned(), "check_writer".to_owned()])
+        BTreeSet::from(["require_scope_in".to_owned(), "check_writer".to_owned()])
     );
 }

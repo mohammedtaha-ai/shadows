@@ -119,7 +119,6 @@ async fn draft(
             Some((n, "goal")),
             None,
             None,
-            None,
             &[part],
         )
         .await

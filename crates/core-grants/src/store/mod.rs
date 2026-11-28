@@ -13,8 +13,6 @@ use core_projects::ProjectId;
 use core_threads::ThreadId;
 use std::sync::Arc;
 
-const DRAFT_REF_LIFETIME: time::Duration = time::Duration::HOUR;
-
 #[derive(Clone)]
 pub(super) struct GrantsStore {
     storage: Arc<Storage>,
@@ -220,37 +218,6 @@ impl GrantsStore {
         .await?;
         rows.into_iter().map(into_grant).collect()
     }
-    pub(super) async fn prepare_draft(&self, grant: &GrantId) -> Result<String, GrantsError> {
-        let grant = grant.clone();
-        let issued = time::OffsetDateTime::now_utc();
-        let (created, expires) = (
-            Storage::format_time(issued),
-            Storage::format_time(issued + DRAFT_REF_LIFETIME),
-        );
-        self.storage
-            .write_txn_as(move |conn| {
-                Box::pin(async move {
-                    match find_grant(conn, &grant).await? {
-                        Some(g) if g.revoked_at.is_none() && g.kind == GrantKind::Project => {}
-                        Some(g) if g.revoked_at.is_none() => return Err(GrantsError::GrantScope),
-                        _ => return Err(GrantsError::GrantInvalid),
-                    }
-                    let draft_ref = format!("dr-{}", uuid::Uuid::new_v4());
-                    sqlx::query(
-                        "INSERT INTO draft_intent (draft_ref, grant_id, created_at, expires_at)
-                     VALUES (?,?,?,?)",
-                    )
-                    .bind(&draft_ref)
-                    .bind(grant.as_str())
-                    .bind(&created)
-                    .bind(&expires)
-                    .execute(&mut *conn)
-                    .await?;
-                    Ok(draft_ref)
-                })
-            })
-            .await
-    }
 }
 
 type GrantRow = (
@@ -450,41 +417,6 @@ impl Grants {
             Writer::Person => true,
         };
         if in_scope {
-            Ok(())
-        } else {
-            Err(GrantsError::GrantScope)
-        }
-    }
-    pub async fn bind_draft_ref(
-        conn: &mut SqliteConnection,
-        writer: &Writer,
-        draft_ref: &str,
-        workflow: &str,
-        project: &ProjectId,
-        ts: &str,
-    ) -> Result<(), GrantsError> {
-        let grant = writer.grant().ok_or(GrantsError::GrantScope)?;
-        // `julianday`, not text order: RFC 3339 with trimmed fractional seconds
-        // does not sort in time order within a second.
-        let bound = sqlx::query(
-            "UPDATE draft_intent SET workflow_id = ?
-          WHERE draft_ref = ? AND grant_id = ?
-            AND ((workflow_id IS NULL AND julianday(expires_at) > julianday(?))
-                 OR workflow_id = ?)",
-        )
-        .bind(workflow)
-        .bind(draft_ref)
-        .bind(grant.as_str())
-        .bind(ts)
-        .bind(workflow)
-        .execute(&mut *conn)
-        .await?;
-        let grant_project: Option<String> =
-            sqlx::query_scalar("SELECT project_id FROM mcp_grant WHERE id = ?")
-                .bind(grant.as_str())
-                .fetch_optional(&mut *conn)
-                .await?;
-        if bound.rows_affected() == 1 && grant_project.as_deref() == Some(project.as_str()) {
             Ok(())
         } else {
             Err(GrantsError::GrantScope)

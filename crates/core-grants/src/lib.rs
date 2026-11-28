@@ -86,9 +86,6 @@ impl Grants {
     pub async fn revoke_thread_grant(&self, id: &GrantId) -> Result<(), core_db::StorageError> {
         self.store.revoke_thread_grant(id).await
     }
-    pub async fn prepare_draft(&self, grant: &GrantId) -> Result<String, GrantsError> {
-        self.store.prepare_draft(grant).await
-    }
 }
 
 #[cfg(test)]

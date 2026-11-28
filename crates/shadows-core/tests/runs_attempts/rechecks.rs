@@ -604,7 +604,6 @@ async fn an_older_versions_done_task_is_rechecked() {
             None,
             Some("Correction"),
             None,
-            None,
             &[],
         )
         .await
@@ -649,7 +648,6 @@ async fn a_done_task_a_newer_version_marks_done_is_not_rechecked() {
             Some(&f.workflow),
             None,
             Some("Correction"),
-            None,
             None,
             &[],
         )

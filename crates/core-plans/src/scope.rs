@@ -124,7 +124,6 @@ impl Plans {
                 fresh,
                 args.reason.as_deref(),
                 Some(&op),
-                None,
                 &args.parts,
                 &args.outcomes,
             )
@@ -148,16 +147,19 @@ impl Plans {
             .ok_or_else(|| Scope::scope("that plan is not in this grant's project"))
     }
 
-    /// An external agent's `draft_start`: always under a `draft_ref`, either
-    /// in a named plan or from scratch.
+    /// An external agent's `draft_start`: always under its own `command_id`,
+    /// either in a named plan or from scratch. A named plan's archive is
+    /// checked inside the write, after the replay, so a retry of a start that
+    /// succeeded still answers its plan.
     pub(super) async fn external_draft(
         &self,
         grant: &Grant,
         args: DraftStart,
     ) -> Result<DraftStarted, PlansError> {
-        let draft_ref = args.draft_ref.as_deref().ok_or_else(|| {
-            Scope::scope("an external agent starts a plan with a draft_ref from draft_prepare")
-        })?;
+        let command_id = args
+            .command_id
+            .clone()
+            .ok_or_else(|| Scope::scope("an external agent names a command_id"))?;
         let writer = Scope::writer_of(grant)?;
         let params = json!({
             "title": args.title,
@@ -168,32 +170,8 @@ impl Plans {
         });
         let params = with_parts(params, &args.parts, &args.outcomes);
         let fp = CommandContext::fingerprint("DraftStart", &params);
-        let ctx = Scope::command(
-            &writer,
-            Anchor::derived_id(Anchor::DraftRef(draft_ref), &fp),
-            "DraftStart",
-            fp,
-        );
-        let storage = &self.store;
-        let plan = match self
-            .plan_in_project(&grant.project_id, args.plan_id.as_ref())
-            .await?
-        {
-            Some(plan) => {
-                if plan.plan_state == super::model::PlanState::Archived {
-                    return Err(Scope::refused(
-                        PlansError::InvalidCommand,
-                        format!(
-                            "plan {} is archived; a person can unarchive it",
-                            plan.plan_id
-                        ),
-                    ));
-                }
-                Some(plan.plan_id)
-            }
-            None => None,
-        };
-        let fresh = match (&plan, &args.title, &args.goal) {
+        let ctx = Scope::command(&writer, command_id, "DraftStart", fp);
+        let fresh = match (&args.plan_id, &args.title, &args.goal) {
             (Some(_), _, _) => None,
             (None, Some(title), Some(goal)) => Some((title.as_str(), goal.as_str())),
             (None, _, _) => {
@@ -202,7 +180,7 @@ impl Plans {
                 }]));
             }
         };
-        storage
+        self.store
             .start_draft(
                 &ctx,
                 &writer,
@@ -212,7 +190,6 @@ impl Plans {
                 fresh,
                 args.reason.as_deref(),
                 None,
-                Some(draft_ref),
                 &args.parts,
                 &args.outcomes,
             )

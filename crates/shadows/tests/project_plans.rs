@@ -2,7 +2,6 @@
 //! from v2 on, and the writer an approval speaks to.
 
 use serde_json::json;
-use shadows_core::testing::Anchor;
 use shadows_core::testing::Writer;
 use shadows_core::{CoreError, DraftStart, DraftStarted, ErrorCode, WorkflowState, WrittenBy};
 
@@ -13,10 +12,7 @@ mod app;
 mod plan;
 
 use app::{App, ctx, test_app};
-use plan::{
-    add, approved_v1, draft_on, edit, edit_ctx, in_an_hour, insert_draft_ref, insert_grant,
-    planner, writer_ctx,
-};
+use plan::{add, approved_v1, draft_on, edit, edit_ctx, insert_grant, planner, writer_ctx};
 
 /// One Draft per plan, held by the database. The second start answers
 /// the first's Draft.
@@ -76,14 +72,13 @@ async fn a_new_version_needs_its_reason() {
     let start = |reason: Option<&'static str>| {
         let (grant, plan_id) = (&grant, &plan_id);
         async move {
-            let draft_ref = plans.prepare_draft(grant).await.unwrap();
             let args = DraftStart {
                 title: None,
                 goal: None,
                 plan_id: Some(plan_id.clone()),
                 reason: reason.map(str::to_string),
                 parts: vec![],
-                draft_ref: Some(draft_ref),
+                command_id: Some(uuid::Uuid::new_v4().to_string()),
                 outcomes: Vec::new(),
             };
             plans.start_draft(grant, args).await
@@ -145,7 +140,6 @@ async fn first_start(app: &App, writer: &Writer) -> DraftStarted {
             Some(("Login", "log in")),
             None,
             None,
-            None,
             std::slice::from_ref(app.part.as_ref().unwrap()),
         )
         .await
@@ -190,15 +184,9 @@ async fn approving_an_external_version_writes_no_entry() {
     let external = Writer::External {
         grant: grant.clone(),
     };
-    let r = insert_draft_ref(&app, &grant, &in_an_hour()).await;
     let started = shadows_core::AppCore::plans_for_tests(app.storage.clone())
         .start_draft_for_test(
-            &writer_ctx(
-                &external,
-                &Anchor::derived_id(Anchor::DraftRef(&r), ""),
-                "DraftStart",
-                json!({}),
-            ),
+            &writer_ctx(&external, "approve-external", "DraftStart", json!({})),
             &external,
             &app.project,
             None,
@@ -206,7 +194,6 @@ async fn approving_an_external_version_writes_no_entry() {
             Some(("Search", "find things")),
             None,
             None,
-            Some(&r),
             std::slice::from_ref(app.part.as_ref().unwrap()),
         )
         .await

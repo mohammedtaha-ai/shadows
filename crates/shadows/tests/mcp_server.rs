@@ -79,15 +79,11 @@ async fn the_external_inventory_is_the_planners_less_approval_and_conversation_t
     ] {
         assert!(expected.remove(excluded), "{excluded}");
     }
-    expected.extend([
-        "draft_prepare".into(),
-        "task_wait".into(),
-        "project_list".into(),
-    ]);
+    expected.extend(["task_wait".into(), "project_list".into()]);
     let tools = external.list_all_tools().await.unwrap();
     let actual: BTreeSet<_> = tools.iter().map(|tool| tool.name.to_string()).collect();
     assert_eq!(actual, expected);
-    assert_eq!(tools.len(), 45);
+    assert_eq!(tools.len(), 44);
     for tool in tools {
         if tool.name != "project_list" {
             assert!(
@@ -247,8 +243,8 @@ async fn the_tool_list_depends_on_the_grant_kind() {
     project_tools.sort();
     // The exact inventory is held by
     // the_external_inventory_is_the_planners_less_approval_and_conversation_tools.
-    assert_eq!(project_tools.len(), 45);
-    assert!(project_tools.iter().any(|name| name == "draft_prepare"));
+    assert_eq!(project_tools.len(), 44);
+    assert!(project_tools.iter().all(|name| name != "draft_prepare"));
     // An external connection selects its project on every call but project_list.
     let tools = external.list_all_tools().await.unwrap();
     for tool in &tools {
@@ -264,8 +260,8 @@ async fn the_tool_list_depends_on_the_grant_kind() {
     }
     // A tool outside the grant's list is unknown to that client: rmcp's own
     // JSON-RPC "tool not found", not a tool result.
-    let params = rmcp::model::CallToolRequestParams::new("draft_prepare")
-        .with_arguments(serde_json::Map::new());
+    let params =
+        rmcp::model::CallToolRequestParams::new("task_wait").with_arguments(serde_json::Map::new());
     let error = planner.call_tool(params).await.unwrap_err();
     assert!(error.to_string().contains("tool not found"), "{error}");
 
@@ -488,19 +484,12 @@ async fn an_external_connection_only_reaches_its_chosen_projects() {
         let text = listening::refused(&client, "workflow_list", args).await;
         assert!(text.starts_with("GRANT_SCOPE:"), "{text}");
     }
-    let draft = listening::ok(
-        &client,
-        "draft_prepare",
-        json!({ "project_id": app.project }),
-    )
-    .await;
-    let draft_ref = draft["draft_ref"].as_str().unwrap();
     let args = |project: &shadows_core::ProjectId| {
         json!({
-            "project_id": project, "draft_ref": draft_ref, "title": "Notes", "goal": "Specify notes"
+            "project_id": project, "command_id": "notes", "title": "Notes", "goal": "Specify notes"
         })
     };
-    let text = listening::refused(&client, "draft_start", args(&other)).await;
+    let text = listening::refused(&client, "draft_start", args(&hidden)).await;
     assert!(text.starts_with("GRANT_SCOPE:"), "{text}");
     let started = listening::ok(&client, "draft_start", args(&app.project)).await;
     let text = listening::refused(
@@ -752,8 +741,7 @@ async fn an_external_task_started() -> (Listening, listening::Client, Value) {
         .into_iter()
         .map(|part| part.id)
         .collect();
-    let draft = listening::ok(&c, "draft_prepare", json!({})).await;
-    let start = json!({"draft_ref":draft["draft_ref"],"title":"Plan","goal":"Ship",
+    let start = json!({"command_id":"plan","title":"Plan","goal":"Ship",
         "parts":[part_ids[0]]});
     let text = listening::refused(&c, "draft_start", start.clone()).await;
     assert!(text.starts_with("STAGE_BLOCKED:"), "{text}");

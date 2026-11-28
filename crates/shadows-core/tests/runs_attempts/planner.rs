@@ -77,7 +77,6 @@ async fn task_runs_lists_an_old_versions_attempt_after_a_new_approval() {
             None,
             Some("Correct the plan"),
             None,
-            None,
             &[],
         )
         .await

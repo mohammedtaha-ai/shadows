@@ -1000,7 +1000,7 @@ Rules for every task here:
 
 ### B-273 · An external `draft_start` takes `command_id`; `draft_prepare` goes
 
-- Status: todo
+- Status: done
 - Owner: `Plans`; the draft ref and its table are `Grants`'; the derived-id anchor is
   `core-db`'s.
 - Read: `crates/core-plans/src/scope.rs` (`external_draft`), `lib.rs` (`prepare_draft`,

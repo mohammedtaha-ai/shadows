@@ -47,7 +47,6 @@ async fn an_archive_blocks_every_new_version_write_in_storage() {
             None,
             Some("the API changed"),
             None,
-            None,
             &[],
         )
         .await

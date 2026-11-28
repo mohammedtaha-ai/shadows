@@ -6,7 +6,6 @@
 use serde_json::{Value, json};
 use shadows_core::testing::Token;
 use shadows_core::testing::Writer;
-use shadows_core::{DraftStarted, GrantId};
 
 use shadows_core::testing::acp;
 #[path = "fixtures/app.rs"]
@@ -15,7 +14,6 @@ mod app;
 mod plan;
 
 use app::{App, call, ctx, get_json, other_project, post, test_app};
-use plan::{an_hour_ago, draft_ref_binding, insert_draft_ref, writer_ctx};
 
 fn issue_ctx(id: &str) -> shadows_core::testing::CommandContext {
     ctx(id, "McpGrantIssue")
@@ -329,170 +327,6 @@ async fn startup_revokes_every_thread_grant_and_keeps_project_grants() {
             .await
             .unwrap(),
         0
-    );
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-/// An external start from scratch under `grant` with `draft_ref`. Each new
-/// `command` misses the command log, so the ref is judged by `bind_draft_ref`.
-async fn start(
-    app: &App,
-    grant: &GrantId,
-    command: &str,
-    draft_ref: &str,
-) -> Result<DraftStarted, shadows_core::CoreError> {
-    let writer = Writer::External {
-        grant: grant.clone(),
-    };
-    let ctx = writer_ctx(&writer, command, "DraftStart", json!({ "r": draft_ref }));
-    let (title, goal) = ("Search", "find things");
-    shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .start_draft_for_test(
-            &ctx,
-            &writer,
-            &app.project,
-            None,
-            None,
-            Some((title, goal)),
-            None,
-            None,
-            Some(draft_ref),
-            &[],
-        )
-        .await
-        .map_err(shadows_core::CoreError::from)
-}
-
-#[tokio::test]
-async fn a_draft_ref_expires_and_belongs_to_its_grant() {
-    let app = test_app().await;
-    let mine = shadows_core::Grants::issue_project_grant_for_test(
-        &app.storage,
-        &issue_ctx("g1"),
-        &app.project,
-    )
-    .await
-    .unwrap()
-    .grant
-    .id;
-    let theirs = shadows_core::Grants::issue_project_grant_for_test(
-        &app.storage,
-        &issue_ctx("g2"),
-        &app.project,
-    )
-    .await
-    .unwrap()
-    .grant
-    .id;
-    // Issued unused, for an hour, to the grant that asked.
-    let fresh = shadows_core::Grants::prepare_draft_for_test(&app.storage, &mine)
-        .await
-        .unwrap();
-    assert_eq!(draft_ref_binding(&app, &fresh).await, None);
-    let (created, expires): (String, String) =
-        sqlx::query_as("SELECT created_at, expires_at FROM draft_intent WHERE draft_ref = ?")
-            .bind(&fresh)
-            .fetch_one(app.storage.reader())
-            .await
-            .unwrap();
-    let parse = |t: &str| {
-        time::OffsetDateTime::parse(t, &time::format_description::well_known::Rfc3339).unwrap()
-    };
-    assert_eq!(parse(&expires) - parse(&created), time::Duration::HOUR);
-    // Not deduplicated: a second call is a second ref.
-    assert_ne!(
-        shadows_core::Grants::prepare_draft_for_test(&app.storage, &mine)
-            .await
-            .unwrap(),
-        fresh
-    );
-
-    // Another grant's ref, an unknown one, and an expired one start nothing.
-    let expired = insert_draft_ref(&app, &mine, &an_hour_ago()).await;
-    for (grant, command, draft_ref) in [
-        (&theirs, "c-theirs", fresh.as_str()),
-        (&mine, "c-unknown", "dr-unknown"),
-        (&mine, "c-expired", expired.as_str()),
-    ] {
-        let refused = start(&app, grant, command, draft_ref).await;
-        assert!(
-            matches!(
-                refused,
-                Err(shadows_core::CoreError::Refused {
-                    code: shadows_core::ErrorCode::GrantScope,
-                    ..
-                })
-            ),
-            "{command}: {refused:?}"
-        );
-    }
-    assert_eq!(draft_ref_binding(&app, &fresh).await, None);
-    assert_eq!(draft_ref_binding(&app, &expired).await, None);
-    let threads =
-        shadows_core::Threads::list_threads_for_project_for_test(&app.storage, &app.project).await;
-    assert_eq!(threads.unwrap().len(), 1, "a refused start made no thread");
-
-    // Its own grant starts a plan with it, and the ref is bound to that plan.
-    let started = start(&app, &mine, "c-first", &fresh).await.unwrap();
-    assert_eq!(
-        draft_ref_binding(&app, &fresh).await.as_deref(),
-        Some(started.workflow_id.as_str())
-    );
-
-    // Past its expiry, the start that used it still answers its plan; but a
-    // bound ref starts no second plan.
-    sqlx::query("UPDATE draft_intent SET expires_at = ? WHERE draft_ref = ?")
-        .bind(an_hour_ago())
-        .bind(&fresh)
-        .execute(app.storage.reader())
-        .await
-        .unwrap();
-    assert_eq!(
-        start(&app, &mine, "c-first", &fresh).await.unwrap(),
-        started
-    );
-    let second = start(&app, &mine, "c-second", &fresh).await;
-    assert!(
-        matches!(
-            second,
-            Err(shadows_core::CoreError::Refused {
-                code: shadows_core::ErrorCode::GrantScope,
-                ..
-            })
-        ),
-        "{second:?}"
-    );
-    assert_eq!(
-        draft_ref_binding(&app, &fresh).await.as_deref(),
-        Some(started.workflow_id.as_str())
-    );
-
-    // Only a live project grant prepares a draft.
-    let (thread_grant, _) =
-        shadows_core::Grants::issue_thread_grant_for_test(&app.storage, &app.thread)
-            .await
-            .unwrap();
-    let planner =
-        shadows_core::Grants::prepare_draft_for_test(&app.storage, &thread_grant.id).await;
-    assert!(
-        matches!(planner, Err(shadows_core::GrantsError::GrantScope)),
-        "{planner:?}"
-    );
-    shadows_core::Grants::revoke_grant_for_test(
-        &app.storage,
-        &ctx("r1", "McpGrantRevoke"),
-        &theirs,
-    )
-    .await
-    .unwrap();
-    let revoked = shadows_core::Grants::prepare_draft_for_test(&app.storage, &theirs).await;
-    assert!(
-        matches!(revoked, Err(shadows_core::GrantsError::GrantInvalid)),
-        "{revoked:?}"
     );
 
     app.core

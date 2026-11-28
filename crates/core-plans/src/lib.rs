@@ -88,7 +88,6 @@ pub mod for_tests {
 #[derive(Clone)]
 pub struct Plans {
     store: Arc<store::PlansStore>,
-    grants: core_grants::Grants,
     operations: core_operations::Operations,
     design: core_design::Design,
     code: codebase::Codebase,
@@ -101,7 +100,9 @@ pub struct DraftStart {
     pub plan_id: Option<PlanId>,
     /// Why a next version is started: needed from v2 on.
     pub reason: Option<String>,
-    pub draft_ref: Option<String>,
+    /// An external agent's id for this start: the same id with the same
+    /// arguments replays it. The Planner's start is anchored to its turn.
+    pub command_id: Option<String>,
     /// The parts this plan changes; a plan cannot be approved untied.
     pub parts: Vec<core_design::PartId>,
     /// The roadmap outcomes this plan serves.
@@ -165,14 +166,12 @@ impl Plans {
 
     pub fn new(
         storage: Arc<Storage>,
-        grants: core_grants::Grants,
         operations: core_operations::Operations,
         design: core_design::Design,
         code: codebase::Codebase,
     ) -> Self {
         Self {
             store: Arc::new(store::PlansStore { storage }),
-            grants,
             operations,
             design,
             code,
@@ -312,16 +311,8 @@ impl Plans {
             })
     }
 
-    /// `draft_prepare`: a new `draft_ref` for the grant.
-    pub async fn prepare_draft(&self, grant: &Grant) -> Result<String, PlansError> {
-        self.grants
-            .prepare_draft(&grant.id)
-            .await
-            .map_err(Into::into)
-    }
-
     /// `draft_start`: the Planner's in its own thread, an external agent's
-    /// under a `draft_ref`.
+    /// under its `command_id`.
     pub async fn start_draft(
         &self,
         grant: &Grant,

@@ -151,19 +151,12 @@ impl Fixture {
             .seed_delivery_outcome_for_tests(&self.project)
             .await
             .unwrap();
-        let prepared = self
-            .tool(
-                &self.external,
-                "draft_prepare",
-                json!({"project_id": self.project}),
-            )
-            .await;
         let draft = self
             .tool(
                 &self.external,
                 "draft_start",
                 json!({
-                    "project_id": self.project, "draft_ref": prepared["draft_ref"],
+                    "project_id": self.project, "command_id": "start-result",
                     "title": "A result", "goal": "Deliver a result", "parts": [part]
                 }),
             )

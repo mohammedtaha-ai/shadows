@@ -1,9 +1,8 @@
 //! What a writer's grant permits a plan write: checked
 //! inside the write's transaction, scoped to a thread or a project, and the
-//! draft refs an external agent starts plans with.
+//! command ids an external agent starts plans with.
 
 use serde_json::json;
-use shadows_core::testing::Anchor;
 use shadows_core::testing::ProjectDirectory;
 use shadows_core::testing::Writer;
 use shadows_core::{DraftStarted, GrantId, ProjectId, WrittenBy};
@@ -14,25 +13,27 @@ mod app;
 #[path = "fixtures/plan.rs"]
 mod plan;
 
+#[path = "fixtures/listening.rs"]
+mod listening;
+
 use app::{App, ctx, test_app};
+use listening::{listening_app, ok, project_client, refused};
 use plan::{
-    add, an_hour_ago, approved_v1, draft, draft_ref_binding, edit_ctx, events, in_an_hour,
-    insert_draft_ref, insert_grant, revision, revoke_grant, writer_ctx,
+    add, approved_v1, draft, edit_ctx, events, insert_grant, revision, revoke_grant, writer_ctx,
 };
 
-/// An external agent's start under `draft_ref`: from scratch in `project`
+/// An external agent's start under `command`: from scratch in `project`
 /// when `plan` is `None`, else the plan's next version with a reason.
 async fn external_start(
     app: &App,
     external: &Writer,
     project: &ProjectId,
     plan: Option<&shadows_core::PlanId>,
-    draft_ref: Option<&str>,
     command: &str,
 ) -> Result<DraftStarted, shadows_core::CoreError> {
     shadows_core::AppCore::plans_for_tests(app.storage.clone())
         .start_draft_for_test(
-            &writer_ctx(external, command, "DraftStart", json!({ "r": draft_ref })),
+            &writer_ctx(external, command, "DraftStart", json!({})),
             external,
             project,
             plan,
@@ -40,15 +41,10 @@ async fn external_start(
             Some(("Search", "find things")),
             Some("the search changed"),
             None,
-            draft_ref,
             &[],
         )
         .await
         .map_err(shadows_core::CoreError::from)
-}
-
-fn ref_command(r: &str) -> String {
-    Anchor::derived_id(Anchor::DraftRef(r), "")
 }
 
 async fn other_project(app: &App) -> ProjectId {
@@ -66,7 +62,7 @@ async fn other_project(app: &App) -> ProjectId {
 }
 
 #[tokio::test]
-async fn a_draft_ref_binds_in_both_paths() {
+async fn an_external_start_stays_in_its_grants_project() {
     let app = test_app().await;
     let grant = insert_grant(&app, "project", &app.project, None).await;
     let external = Writer::External {
@@ -74,21 +70,9 @@ async fn a_draft_ref_binds_in_both_paths() {
     };
 
     // From scratch: a new plan and its v1.
-    let r1 = insert_draft_ref(&app, &grant, &in_an_hour()).await;
-    let scratch = external_start(
-        &app,
-        &external,
-        &app.project,
-        None,
-        Some(&r1),
-        &ref_command(&r1),
-    )
-    .await
-    .unwrap();
-    assert_eq!(
-        draft_ref_binding(&app, &r1).await.as_deref(),
-        Some(scratch.workflow_id.as_str())
-    );
+    let scratch = external_start(&app, &external, &app.project, None, "c-scratch")
+        .await
+        .unwrap();
 
     // From a frozen plan: its next version.
     let v1 = approved_v1(&app).await;
@@ -98,35 +82,14 @@ async fn a_draft_ref_binds_in_both_paths() {
         .map_err(shadows_core::CoreError::from)
         .unwrap()
         .plan_id;
-    let r2 = insert_draft_ref(&app, &grant, &in_an_hour()).await;
-    let v2 = external_start(
-        &app,
-        &external,
-        &app.project,
-        Some(&plan),
-        Some(&r2),
-        &ref_command(&r2),
-    )
-    .await
-    .unwrap();
+    let v2 = external_start(&app, &external, &app.project, Some(&plan), "c-next")
+        .await
+        .unwrap();
     assert_eq!(v2.version, 2);
-    assert_eq!(
-        draft_ref_binding(&app, &r2).await.as_deref(),
-        Some(v2.workflow_id.as_str())
-    );
 
     // Another project is outside the grant's.
     let foreign = other_project(&app).await;
-    let r3 = insert_draft_ref(&app, &grant, &in_an_hour()).await;
-    let outside = external_start(
-        &app,
-        &external,
-        &foreign,
-        None,
-        Some(&r3),
-        &ref_command(&r3),
-    )
-    .await;
+    let outside = external_start(&app, &external, &foreign, None, "c-foreign").await;
     assert!(
         matches!(
             outside,
@@ -138,44 +101,12 @@ async fn a_draft_ref_binds_in_both_paths() {
         "{outside:?}"
     );
 
-    // An expired ref, and another grant's ref.
-    let r4 = insert_draft_ref(&app, &grant, &an_hour_ago()).await;
-    let other_grant = insert_grant(&app, "project", &app.project, None).await;
-    let r5 = insert_draft_ref(&app, &other_grant, &in_an_hour()).await;
-    for r in [&r4, &r5] {
-        let refused = external_start(
-            &app,
-            &external,
-            &app.project,
-            None,
-            Some(r),
-            &ref_command(r),
-        )
-        .await;
-        assert!(
-            matches!(
-                refused,
-                Err(shadows_core::CoreError::Refused {
-                    code: shadows_core::ErrorCode::GrantScope,
-                    ..
-                })
-            ),
-            "{refused:?}"
-        );
-    }
-    for r in [&r3, &r4, &r5] {
-        assert_eq!(
-            draft_ref_binding(&app, r).await,
-            None,
-            "a refused ref stays unbound"
-        );
-    }
     let plans = shadows_core::AppCore::plans_for_tests(app.storage.clone())
         .list_plans_for_test(&app.project, true)
         .await
         .map_err(shadows_core::CoreError::from)
         .unwrap();
-    assert_eq!(plans.len(), 2, "the refused starts created no plan");
+    assert_eq!(plans.len(), 2, "the refused start created no plan");
     let threads =
         shadows_core::Threads::list_threads_for_project_for_test(&app.storage, &app.project)
             .await
@@ -186,23 +117,10 @@ async fn a_draft_ref_binds_in_both_paths() {
         "an external start creates no thread (§16.3)"
     );
 
-    // Replaying the first start after its ref expired still answers it.
-    sqlx::query("UPDATE draft_intent SET expires_at = ? WHERE draft_ref = ?")
-        .bind(an_hour_ago())
-        .bind(&r1)
-        .execute(app.storage.reader())
+    // Replaying the first start still answers it.
+    let replayed = external_start(&app, &external, &app.project, None, "c-scratch")
         .await
         .unwrap();
-    let replayed = external_start(
-        &app,
-        &external,
-        &app.project,
-        None,
-        Some(&r1),
-        &ref_command(&r1),
-    )
-    .await
-    .unwrap();
     assert_eq!(replayed, scratch);
 
     app.core
@@ -347,17 +265,9 @@ async fn an_external_start_from_scratch_creates_a_plan_and_no_thread() {
     let external = Writer::External {
         grant: grant.clone(),
     };
-    let r = insert_draft_ref(&app, &grant, &in_an_hour()).await;
-    let started = external_start(
-        &app,
-        &external,
-        &app.project,
-        None,
-        Some(&r),
-        &ref_command(&r),
-    )
-    .await
-    .unwrap();
+    let started = external_start(&app, &external, &app.project, None, "c-from-scratch")
+        .await
+        .unwrap();
     assert_eq!(started.version, 1);
 
     let threads =
@@ -397,90 +307,7 @@ async fn an_external_start_from_scratch_creates_a_plan_and_no_thread() {
 }
 
 #[tokio::test]
-async fn external_draft_starts_require_a_draft_ref() {
-    let app = test_app().await;
-    let grant = insert_grant(&app, "project", &app.project, None).await;
-    let external = Writer::External { grant };
-
-    let scratch = external_start(
-        &app,
-        &external,
-        &app.project,
-        None,
-        None,
-        "scratch-without-ref",
-    )
-    .await;
-    assert!(
-        matches!(
-            scratch,
-            Err(shadows_core::CoreError::Refused {
-                code: shadows_core::ErrorCode::GrantScope,
-                ..
-            })
-        ),
-        "{scratch:?}"
-    );
-
-    let frozen = approved_v1(&app).await;
-    let plan = shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .get_plan_for_test(&frozen)
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap()
-        .plan_id;
-    let in_plan = external_start(
-        &app,
-        &external,
-        &app.project,
-        Some(&plan),
-        None,
-        "plan-without-ref",
-    )
-    .await;
-    assert!(
-        matches!(
-            in_plan,
-            Err(shadows_core::CoreError::Refused {
-                code: shadows_core::ErrorCode::GrantScope,
-                ..
-            })
-        ),
-        "{in_plan:?}"
-    );
-    assert_eq!(
-        shadows_core::AppCore::plans_for_tests(app.storage.clone())
-            .thread_plan_for_test(&app.thread)
-            .await
-            .map_err(shadows_core::CoreError::from)
-            .unwrap(),
-        Some(frozen)
-    );
-    assert_eq!(
-        shadows_core::AppCore::plans_for_tests(app.storage.clone())
-            .list_plans_for_test(&app.project, true)
-            .await
-            .map_err(shadows_core::CoreError::from)
-            .unwrap()
-            .len(),
-        1
-    );
-    assert_eq!(
-        shadows_core::Threads::list_threads_for_project_for_test(&app.storage, &app.project)
-            .await
-            .unwrap()
-            .len(),
-        1
-    );
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn an_external_start_returns_an_existing_draft_without_a_ref() {
+async fn an_external_start_returns_an_existing_draft() {
     let app = test_app().await;
     let first = draft(&app).await;
     let grant: GrantId = insert_grant(&app, "project", &app.project, None).await;
@@ -490,13 +317,115 @@ async fn an_external_start_returns_an_existing_draft_without_a_ref() {
         &external,
         &app.project,
         Some(&first.plan_id),
-        None,
         "existing-draft",
     )
     .await;
     assert_eq!(repeated.unwrap(), first);
 
     app.core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
+async fn plan_of_version(app: &App, version: &shadows_core::WorkflowId) -> shadows_core::PlanId {
+    shadows_core::AppCore::plans_for_tests(app.storage.clone())
+        .get_plan_for_test(version)
+        .await
+        .unwrap()
+        .plan_id
+}
+
+async fn version_count(app: &App, plan: &shadows_core::PlanId) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM workflow WHERE plan_id = ?")
+        .bind(plan.as_str())
+        .fetch_one(app.storage.reader())
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn an_external_agent_starts_a_next_version() {
+    let l = listening_app().await;
+    let (_, external) = project_client(&l).await;
+    let tools = external.list_all_tools().await.unwrap();
+    assert!(tools.iter().all(|tool| tool.name != "draft_prepare"));
+
+    let unnamed = refused(
+        &external,
+        "draft_start",
+        json!({ "title": "A", "goal": "B" }),
+    )
+    .await;
+    assert!(unnamed.starts_with("GRANT_SCOPE: "), "{unnamed}");
+    assert!(unnamed.contains("command_id"), "{unnamed}");
+
+    let scratch = json!({ "command_id": "start-search", "title": "Search", "goal": "find" });
+    let first = ok(&external, "draft_start", scratch.clone()).await;
+    assert_eq!(ok(&external, "draft_start", scratch).await, first);
+
+    let v1 = approved_v1(&l.app).await;
+    let plan = plan_of_version(&l.app, &v1).await;
+    let next = json!({ "command_id": "next-search", "plan_id": plan, "reason": "the API changed" });
+    let v2 = ok(&external, "draft_start", next.clone()).await;
+    assert_eq!(v2["version"], 2);
+    assert_eq!(v2["plan_id"], json!(plan));
+    assert_eq!(ok(&external, "draft_start", next).await, v2);
+
+    l.app
+        .core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_command_id_names_one_plan() {
+    let l = listening_app().await;
+    let (_, external) = project_client(&l).await;
+    let a = plan_of_version(&l.app, &approved_v1(&l.app).await).await;
+    let b = ok(
+        &external,
+        "draft_start",
+        json!({ "command_id": "plan-b", "title": "B", "goal": "b" }),
+    )
+    .await;
+    let b: shadows_core::PlanId = serde_json::from_value(b["plan_id"].clone()).unwrap();
+    let start = |plan: &shadows_core::PlanId| {
+        let reason = "the API changed";
+        json!({ "command_id": "one-start", "plan_id": plan, "reason": reason })
+    };
+    let started = ok(&external, "draft_start", start(&a)).await;
+    assert_eq!(started["version"], 2);
+
+    let before = version_count(&l.app, &b).await;
+    let text = refused(&external, "draft_start", start(&b)).await;
+    assert!(text.starts_with("COMMAND_CONFLICT: "), "{text}");
+    assert_eq!(version_count(&l.app, &b).await, before);
+
+    l.app
+        .core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_start_replays_after_its_plan_is_archived() {
+    let l = listening_app().await;
+    let (_, external) = project_client(&l).await;
+    let start = json!({ "command_id": "archived-start", "title": "Old", "goal": "g" });
+    let first = ok(&external, "draft_start", start.clone()).await;
+    let plan: shadows_core::PlanId = serde_json::from_value(first["plan_id"].clone()).unwrap();
+    shadows_core::AppCore::plans_for_tests(l.app.storage.clone())
+        .archive_plan_for_test(&ctx("archive-old", "PlanArchive"), &plan)
+        .await
+        .unwrap();
+
+    assert_eq!(ok(&external, "draft_start", start).await, first);
+
+    l.app
+        .core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
         .await
         .unwrap();

@@ -45,7 +45,6 @@ async fn draft(f: &Fixture) -> WorkflowId {
             None,
             Some("Correct the plan"),
             None,
-            None,
             &[],
         )
         .await

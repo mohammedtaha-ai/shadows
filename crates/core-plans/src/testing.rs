@@ -40,7 +40,6 @@ impl Plans {
         fresh: Option<(&str, &str)>,
         reason: Option<&str>,
         operation: Option<&OperationId>,
-        draft_ref: Option<&str>,
         parts: &[PartId],
     ) -> Result<DraftStarted, crate::PlansError> {
         self.store
@@ -53,7 +52,6 @@ impl Plans {
                 fresh,
                 reason,
                 operation,
-                draft_ref,
                 parts,
                 &[],
             )

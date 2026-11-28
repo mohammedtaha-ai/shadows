@@ -152,32 +152,6 @@ pub async fn revoke_grant(app: &App, grant: &GrantId) {
         .unwrap();
 }
 
-/// A `draft_intent` row held by `grant`, unused, expiring at `expires_at`
-/// (RFC 3339); answers the ref.
-pub async fn insert_draft_ref(app: &App, grant: &GrantId, expires_at: &str) -> String {
-    let draft_ref = format!("dr-{}", uuid::Uuid::new_v4());
-    sqlx::query(
-        "INSERT INTO draft_intent (draft_ref, grant_id, created_at, expires_at)
-         VALUES (?,?, '2026-09-25T00:00:00Z', ?)",
-    )
-    .bind(&draft_ref)
-    .bind(grant.as_str())
-    .bind(expires_at)
-    .execute(app.storage.reader())
-    .await
-    .unwrap();
-    draft_ref
-}
-
-/// The plan a `draft_intent` row is bound to, if any.
-pub async fn draft_ref_binding(app: &App, draft_ref: &str) -> Option<String> {
-    sqlx::query_scalar("SELECT workflow_id FROM draft_intent WHERE draft_ref = ?")
-        .bind(draft_ref)
-        .fetch_one(app.storage.reader())
-        .await
-        .unwrap()
-}
-
 /// An hour from now, and an hour ago, as the daemon writes times.
 pub fn in_an_hour() -> String {
     offset(time::Duration::HOUR)
@@ -293,7 +267,6 @@ pub async fn draft_on(app: &App, thread: &ThreadId, command: &str) -> DraftStart
             None,
             Some(("Login", "people can log in")),
             Some("the plan changed"),
-            None,
             None,
             std::slice::from_ref(&part),
         )

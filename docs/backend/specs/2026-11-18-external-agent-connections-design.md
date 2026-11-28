@@ -7,7 +7,7 @@ A client that supports MCP over HTTP connects once from Shadows Settings → Ext
 
 ## Scope and alternatives
 
-Use one token per connection, an explicit project allowlist and an explicit project argument on project operations. Discovery lists only live projects on that token's allowlist. A missing project or a project outside the allowlist is refused. A task, plan, agreement or draft reference must belong to the selected project when the operation requires same-project access. A draft reference is bound to the project where it was prepared.
+Use one token per connection, an explicit project allowlist and an explicit project argument on project operations. Discovery lists only live projects on that token's allowlist. A missing project or a project outside the allowlist is refused. A task, plan or agreement must belong to the selected project when the operation requires same-project access. A `command_id` replays one draft start.
 
 The person can replace an existing connection's project list, including clearing it.
 The edit keeps the bearer and is guarded by the project revision from when the edit
@@ -30,7 +30,7 @@ their registration commands using that same server name. Codex reads the token f
 a named environment variable. The browser releases the issued secret when its setup
 view closes.
 
-Automated checks cover migration of old credentials, token replay and revocation, a single token across two selected projects, denial for an unselected project, wrong and missing project arguments, draft reference isolation, external tool inventory, and Settings issue and revoke. The user owns live terminal and browser acceptance.
+Automated checks cover migration of old credentials, token replay and revocation, a single token across two selected projects, denial for an unselected project, wrong and missing project arguments, a `command_id` replaying one draft start, external tool inventory, and Settings issue and revoke. The user owns live terminal and browser acceptance.
 
 ## An external agent works like the Planner (Mohammed, 2026-11-28)
 

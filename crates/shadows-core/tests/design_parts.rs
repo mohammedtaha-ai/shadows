@@ -304,12 +304,6 @@ async fn part_order_is_stable_across_restart() {
             .await
             .unwrap()
     };
-    let draft_ref = core
-        .plans()
-        .prepare_draft(&grant)
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
     let start = core
         .plans()
         .start_draft(
@@ -319,7 +313,7 @@ async fn part_order_is_stable_across_restart() {
                 goal: Some("Goal".into()),
                 plan_id: None,
                 reason: None,
-                draft_ref: Some(draft_ref),
+                command_id: Some("start-plan".into()),
                 parts: vec![seeded],
                 outcomes: Vec::new(),
             },

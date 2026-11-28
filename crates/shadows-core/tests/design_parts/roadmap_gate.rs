@@ -31,19 +31,13 @@ async fn setup() -> (tempfile::TempDir, Arc<AppCore>, ProjectId, Grant, Storage)
     (tmp, core, p, grant, Storage::open(&db).await.unwrap())
 }
 
-async fn start(core: &AppCore, grant: &Grant, parts: Vec<PartId>) -> DraftStart {
-    let draft_ref = core
-        .plans()
-        .prepare_draft(grant)
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
+fn start(parts: Vec<PartId>) -> DraftStart {
     DraftStart {
         title: Some("Plan".into()),
         goal: Some("Goal".into()),
         plan_id: None,
         reason: None,
-        draft_ref: Some(draft_ref),
+        command_id: Some(shadows_core::PlanId::generate().to_string()),
         parts,
         outcomes: Vec::new(),
     }
@@ -150,7 +144,7 @@ async fn unapprove_roadmap(storage: &Storage, p: &ProjectId) {
 #[tokio::test]
 async fn a_plan_cannot_start_before_the_roadmap() {
     let (_tmp, core, p, grant, _storage) = setup().await;
-    let args = start(&core, &grant, vec![]).await;
+    let args = start(vec![]);
     blocked(
         core.plans()
             .start_draft(&grant, args)
@@ -159,7 +153,7 @@ async fn a_plan_cannot_start_before_the_roadmap() {
         "no roadmap approved",
     );
     core.design().seed_roadmap_for_tests(&p).await.unwrap();
-    let args = start(&core, &grant, vec![]).await;
+    let args = start(vec![]);
     core.plans()
         .start_draft(&grant, args)
         .await
@@ -176,7 +170,7 @@ async fn a_plan_cannot_start_before_the_roadmap() {
 async fn edit_and_approve_wait_for_the_roadmap() {
     let (_tmp, core, p, grant, storage) = setup().await;
     let part = core.design().seed_roadmap_for_tests(&p).await.unwrap();
-    let args = start(&core, &grant, vec![part]).await;
+    let args = start(vec![part]);
     let started = core
         .plans()
         .start_draft(&grant, args)
@@ -227,7 +221,7 @@ async fn edit_and_approve_wait_for_the_roadmap() {
 async fn a_plan_with_no_part_cannot_be_approved() {
     let (_tmp, core, p, grant, _storage) = setup().await;
     let part = core.design().seed_roadmap_for_tests(&p).await.unwrap();
-    let args = start(&core, &grant, vec![]).await;
+    let args = start(vec![]);
     let bare = core
         .plans()
         .start_draft(&grant, args)
@@ -246,7 +240,7 @@ async fn a_plan_with_no_part_cannot_be_approved() {
             .map_err(shadows_core::CoreError::from),
         "plan has no part",
     );
-    let args = start(&core, &grant, vec![part.clone()]).await;
+    let args = start(vec![part.clone()]);
     let tied = core
         .plans()
         .start_draft(&grant, args)
@@ -299,7 +293,7 @@ async fn a_plan_with_no_part_cannot_be_approved() {
 async fn a_start_with_an_unknown_part_links_nothing() {
     let (_tmp, core, p, grant, _storage) = setup().await;
     core.design().seed_roadmap_for_tests(&p).await.unwrap();
-    let args = start(&core, &grant, vec![PartId::generate()]).await;
+    let args = start(vec![PartId::generate()]);
     let refused = core
         .plans()
         .start_draft(&grant, args)
@@ -359,8 +353,8 @@ async fn hand_outcome_edits_wait_for_the_first_roadmap() {
 async fn a_recorded_start_still_answers_before_the_roadmap() {
     let (_tmp, core, p, grant, storage) = setup().await;
     core.design().seed_roadmap_for_tests(&p).await.unwrap();
-    let args = start(&core, &grant, vec![]).await;
-    let draft_ref = args.draft_ref.clone();
+    let args = start(vec![]);
+    let command_id = args.command_id.clone();
     let first = core
         .plans()
         .start_draft(&grant, args)
@@ -373,7 +367,7 @@ async fn a_recorded_start_still_answers_before_the_roadmap() {
         goal: Some("Goal".into()),
         plan_id: None,
         reason: None,
-        draft_ref,
+        command_id,
         parts: vec![],
         outcomes: Vec::new(),
     };
@@ -397,7 +391,7 @@ async fn an_approved_plan_keeps_its_last_outcome_and_moves_it_whole() {
     let (_tmp, core, p, grant, storage) = setup().await;
     let part = core.design().seed_roadmap_for_tests(&p).await.unwrap();
     let ids = outcomes(&core, &p, 4).await;
-    let args = start(&core, &grant, vec![part]).await;
+    let args = start(vec![part]);
     let plan = core
         .plans()
         .start_draft(&grant, args)
@@ -436,7 +430,7 @@ async fn an_approved_plan_keeps_its_last_outcome_and_moves_it_whole() {
     assert_eq!(served(&core, &p, &ids).await.0, vec![ids[3].clone()]);
 
     // A Draft-only plan stays editable down to no outcome.
-    let args = start(&core, &grant, vec![]).await;
+    let args = start(vec![]);
     let draft = core
         .plans()
         .start_draft(&grant, args)

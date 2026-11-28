@@ -1,6 +1,6 @@
 //! What each tool on `/mcp` does with plans: the reach of
 //! a thread grant and a project grant, revision conflicts, replays, draft
-//! refs, and text that survives the trip unchanged. The transport itself is
+//! command ids, and text that survives the trip unchanged. The transport itself is
 //! `mcp_server.rs`.
 
 use serde_json::json;
@@ -19,7 +19,7 @@ mod plan;
 
 use app::{App, ctx, other_project, start_settled};
 use listening::{call, listening_app, ok, project_client, refused, thread_client};
-use plan::{add, an_hour_ago, approved_v1, draft, draft_on, events_of, insert_draft_ref, task};
+use plan::{add, approved_v1, draft, draft_on, events_of, task};
 
 #[tokio::test]
 async fn structure_writing_is_not_an_mcp_tool() {
@@ -250,17 +250,18 @@ async fn editing_a_frozen_plan_is_refused() {
 }
 
 #[tokio::test]
-async fn a_draft_ref_replays_for_a_new_version_of_a_frozen_plan() {
+async fn a_command_id_replays_a_new_version_of_a_frozen_plan() {
     let l = listening_app().await;
     let v1 = approved_v1(&l.app).await;
     let (_, external) = project_client(&l).await;
-    let draft_ref = ok(&external, "draft_prepare", json!({})).await["draft_ref"].clone();
+    let command_id = json!(uuid::Uuid::new_v4().to_string());
     let plan_id = shadows_core::AppCore::plans_for_tests(l.app.storage.clone())
         .get_plan_for_test(&v1)
         .await
         .unwrap()
         .plan_id;
-    let start = json!({ "draft_ref": draft_ref, "plan_id": plan_id, "reason": "the API changed" });
+    let start =
+        json!({ "command_id": command_id, "plan_id": plan_id, "reason": "the API changed" });
 
     let v2 = ok(&external, "draft_start", start.clone()).await;
     assert_eq!(v2["version"], 2);
@@ -293,29 +294,29 @@ async fn an_external_start_answers_an_existing_plan_draft() {
         .unwrap()
         .plan_id;
     let (_, external) = project_client(&l).await;
-    let r1 = ok(&external, "draft_prepare", json!({})).await["draft_ref"].clone();
+    let r1 = json!(uuid::Uuid::new_v4().to_string());
     let v2 = ok(
         &external,
         "draft_start",
-        json!({ "draft_ref": r1, "plan_id": plan_id, "reason": "the API changed" }),
+        json!({ "command_id": r1, "plan_id": plan_id, "reason": "the API changed" }),
     )
     .await;
 
-    // A frozen source's plan already has a Draft, so a new ref answers it.
-    let second_ref = ok(&external, "draft_prepare", json!({})).await["draft_ref"].clone();
+    // A frozen source's plan already has a Draft, so a new id answers it.
+    let second_ref = json!(uuid::Uuid::new_v4().to_string());
     let again = ok(
         &external,
         "draft_start",
-        json!({ "draft_ref": second_ref, "plan_id": plan_id }),
+        json!({ "command_id": second_ref, "plan_id": plan_id }),
     )
     .await;
     assert_eq!(again, v2);
 
-    let next_ref = ok(&external, "draft_prepare", json!({})).await["draft_ref"].clone();
+    let next_ref = json!(uuid::Uuid::new_v4().to_string());
     let answered = ok(
         &external,
         "draft_start",
-        json!({ "draft_ref": next_ref, "plan_id": plan_id }),
+        json!({ "command_id": next_ref, "plan_id": plan_id }),
     )
     .await;
     assert_eq!(answered, v2, "an existing Draft is answered unchanged");
@@ -334,15 +335,6 @@ async fn an_external_start_answers_an_existing_plan_draft() {
         .unwrap();
 }
 
-async fn expire(app: &App, draft_ref: &str) {
-    sqlx::query("UPDATE draft_intent SET expires_at = ? WHERE draft_ref = ?")
-        .bind(an_hour_ago())
-        .bind(draft_ref)
-        .execute(app.storage.reader())
-        .await
-        .unwrap();
-}
-
 async fn count(app: &App, table: &str) -> i64 {
     sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
         .fetch_one(app.storage.reader())
@@ -351,15 +343,14 @@ async fn count(app: &App, table: &str) -> i64 {
 }
 
 #[tokio::test]
-async fn a_bound_draft_ref_still_replays_after_its_hour() {
+async fn a_command_id_replays_a_start_from_scratch_and_a_next_version() {
     let l = listening_app().await;
-    let (grant, external) = project_client(&l).await;
+    let (_, external) = project_client(&l).await;
 
     // From scratch: a plan and its v1, with no thread.
-    let r1 = ok(&external, "draft_prepare", json!({})).await["draft_ref"].clone();
-    let scratch = json!({ "draft_ref": r1, "title": "Search", "goal": "find things" });
+    let r1 = json!(uuid::Uuid::new_v4().to_string());
+    let scratch = json!({ "command_id": r1, "title": "Search", "goal": "find things" });
     let first = ok(&external, "draft_start", scratch.clone()).await;
-    expire(&l.app, r1.as_str().unwrap()).await;
     let (threads, plans) = (
         count(&l.app, "planning_thread").await,
         count(&l.app, "workflow").await,
@@ -368,31 +359,23 @@ async fn a_bound_draft_ref_still_replays_after_its_hour() {
 
     // From a frozen plan: its next version.
     let v1 = approved_v1(&l.app).await;
-    let r2 = ok(&external, "draft_prepare", json!({})).await["draft_ref"].clone();
+    let r2 = json!(uuid::Uuid::new_v4().to_string());
     let v1_plan = shadows_core::AppCore::plans_for_tests(l.app.storage.clone())
         .get_plan_for_test(&v1)
         .await
         .unwrap()
         .plan_id;
     let next = json!({
-        "draft_ref": r2,
+        "command_id": r2,
         "plan_id": v1_plan,
         "reason": "the API changed",
     });
     let v2 = ok(&external, "draft_start", next.clone()).await;
-    expire(&l.app, r2.as_str().unwrap()).await;
     let plans_with_v2 = count(&l.app, "workflow").await;
     assert_eq!(plans_with_v2, plans + 2, "v1 and v2");
     assert_eq!(ok(&external, "draft_start", next).await, v2);
     assert_eq!(count(&l.app, "planning_thread").await, threads);
     assert_eq!(count(&l.app, "workflow").await, plans_with_v2);
-
-    // A ref never used, past its hour, starts nothing.
-    let stale = insert_draft_ref(&l.app, &grant, &an_hour_ago()).await;
-    let late = json!({ "draft_ref": stale, "title": "Late", "goal": "g" });
-    let text = refused(&external, "draft_start", late).await;
-    assert!(text.starts_with("GRANT_SCOPE: "), "{text}");
-    assert_eq!(count(&l.app, "planning_thread").await, threads);
 
     l.app
         .core
@@ -402,23 +385,23 @@ async fn a_bound_draft_ref_still_replays_after_its_hour() {
 }
 
 #[tokio::test]
-async fn draft_ref_replays_and_distinct_refs_make_distinct_plans() {
+async fn command_ids_replay_and_distinct_ids_make_distinct_plans() {
     let l = listening_app().await;
     let (_, external) = project_client(&l).await;
-    let r1 = ok(&external, "draft_prepare", json!({})).await["draft_ref"].clone();
-    let payments = json!({ "draft_ref": r1, "title": "Payments", "goal": "take payments" });
+    let r1 = json!(uuid::Uuid::new_v4().to_string());
+    let payments = json!({ "command_id": r1, "title": "Payments", "goal": "take payments" });
     let a = ok(&external, "draft_start", payments.clone()).await;
     let b = ok(&external, "draft_start", payments).await;
     assert_eq!(a, b);
 
-    let r2 = ok(&external, "draft_prepare", json!({})).await["draft_ref"].clone();
+    let r2 = json!(uuid::Uuid::new_v4().to_string());
     assert_ne!(r1, r2);
-    let again = json!({ "draft_ref": r2, "title": "Payments", "goal": "take payments" });
+    let again = json!({ "command_id": r2, "title": "Payments", "goal": "take payments" });
     let c = ok(&external, "draft_start", again).await;
     assert_ne!(c["workflow_id"], a["workflow_id"]);
     assert_ne!(c["plan_id"], a["plan_id"]);
 
-    let changed = json!({ "draft_ref": r1, "title": "Payments", "goal": "refund payments" });
+    let changed = json!({ "command_id": r1, "title": "Payments", "goal": "refund payments" });
     let text = refused(&external, "draft_start", changed).await;
     assert!(text.starts_with("COMMAND_CONFLICT: "), "{text}");
 

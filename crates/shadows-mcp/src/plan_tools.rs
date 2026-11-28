@@ -69,10 +69,10 @@ struct DraftStartArgs {
     /// Why the plan changes, required for every version after the first.
     #[serde(default)]
     reason: Option<String>,
-    /// External agents: the ref `draft_prepare` answered. The same ref always
-    /// answers the same plan; a new plan takes a new ref.
+    /// External agents: your id for this start. The same id with the same
+    /// arguments answers the same plan; a new start takes a new id.
     #[serde(default)]
-    draft_ref: Option<String>,
+    command_id: Option<String>,
     /// parts: the part ids this plan changes; a plan cannot be approved until
     /// it is tied to at least one part.
     #[serde(default)]
@@ -205,24 +205,12 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Get a draft_ref for draft_start. Call it once for each new plan you \
-                       intend; a ref not used within an hour expires."
-    )]
-    async fn draft_prepare(&self, Extension(grant): Extension<Grant>) -> CallToolResult {
-        let issued = self.core.plans().prepare_draft(&grant).await;
-        answer(
-            issued
-                .map(|r| json!({ "draft_ref": r }))
-                .map_err(Refusal::from),
-        )
-    }
-
-    #[tool(
         description = "Start a plan version to edit. Give plan_id to continue that plan, \
                        or leave it out to create a new plan from a title and goal. \
                        A later version needs a reason; an existing Draft is returned unchanged. \
                        parts: the part ids this plan changes; a plan cannot be approved until \
-                       it is tied to at least one part. outcomes: the roadmap outcome ids this \n                       plan serves; `project_state` lists them."
+                       it is tied to at least one part. outcomes: the roadmap outcome ids this \
+                       plan serves; `project_state` lists them."
     )]
     async fn draft_start(
         &self,
@@ -234,7 +222,7 @@ impl Shadows {
             goal: args.goal,
             plan_id: args.plan_id,
             reason: args.reason,
-            draft_ref: args.draft_ref,
+            command_id: args.command_id,
             parts: args.parts,
             outcomes: args.outcomes,
         };

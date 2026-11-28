@@ -26,7 +26,7 @@ version: 1
 status: current
 source: crates/core-grants/src
 
-owns_tables: [mcp_grant, draft_intent, external_connection, external_connection_project]
+owns_tables: [mcp_grant, external_connection, external_connection_project]
 
 external_connections:
   issue: Require a nonempty, normalized set of live project ids. Trim a supplied name and reject blank names. Persist the connection hash and one scoped grant per project in the same transaction. Only the first response contains the token. Nameless issues keep their command fingerprint.
@@ -125,21 +125,22 @@ functions:
     tools_for:
       signature: "(kind: GrantKind) -> &'static [&'static str]"
       # The Planner's (Thread) list holds 48 tools, including task_executor_set and
-      # executor_catalog. The external (Project) list holds 44: the Planner's less the four
-      # *_approve, plan_show and person_ask, plus draft_prepare and
+      # executor_catalog. The external (Project) list holds 43: the Planner's less the four
+      # *_approve, plan_show and person_ask, plus
       # task_wait (only an external author waits for its attempts; project_list is the MCP adapter's own). Only the Planner's holds the approvals,
       # plan_show and person_ask; no list holds a decision accept (the
       # person accepts). Only the executor's holds task_conflict. code_lsp is in all three lists;
       # where_is, who_uses and outline are in none.
     read_in:
       signature: "(conn, principal, agent, request) -> Result<Option<ApprovedBy>, StorageError>"
+    bearer:
+      signature: "(authorization: Option<&str>) -> Option<&str>"
+      # The token of `Bearer <token>`, scheme case-insensitive; an empty token is none.
     authorize:
       signature: "(&self, token: &str) -> Result<Option<Grant>, GrantsError>"
       # Looks up `hash_token(token)` among rows with `revoked_at IS NULL`;
       # `Ok(None)` for an unknown or revoked token.
   writes:
-    prepare_draft:
-      signature: "(&self, grant: &GrantId) -> Result<String, GrantsError>"
     authorise_in:
       signature: "(conn, approver: &Approver, project: &ProjectId) -> Result<Option<ThreadEntryId>, GrantsError>"
       # Callers check the running turn between the writer check and this provenance check.
@@ -184,11 +185,6 @@ functions:
     list_project_grants:
       signature: "(&self, project: &ProjectId) -> Result<Vec<Grant>, StorageError>"
       # None for a removed project, as for an unknown one (§4.2).
-    prepare_draft:
-      signature: "(&self, grant: &GrantId) -> Result<String, GrantsError>"
-      # A new `dr-<uuid>` for a live project grant, good for an hour; never
-      # deduplicated. GrantScope for a live thread grant, GrantInvalid for a
-      # revoked or unknown one.
     insert_grant:
       signature: "(conn, project, thread: Option<&ThreadId>, actor, ts) -> Result<(Grant, Token), StorageError>"
       private: true
@@ -216,12 +212,6 @@ functions:
       # thread in `project`, or an external grant is not a project grant of
       # `project`. Which of the project's plans a Planner reaches is Plans'
       # `in_scope` (§16.4), not this check.
-    bind_draft_ref:
-      signature: "(conn, writer: &Writer, draft_ref: &str, workflow: &str, project: &ProjectId, ts: &str) -> Result<(), GrantsError>"
-      # GrantScope for a writer with no grant (a person). Otherwise GrantScope
-      # unless exactly one `draft_intent` row of the writer's grant was bound
-      # — unused and unexpired (by `julianday`), or already bound to this
-      # workflow — and the grant's project is `project`.
 
 
 enums:
@@ -251,7 +241,6 @@ shared_in_transaction:
   # Design calls check_writer for grant-scoped agreement reads and each new
   # proposal write, before replay, using the existing live/project policy.
   check_writer: "Design's vision proposals (design/store/proposals.rs), Plans' store (plans/store/draft.rs start_draft, edit.rs edit_plan, view.rs show_plan): the writer's grant is judged live and in scope inside the plan write's own transaction, so a revocation between the tool's bearer check and the write stops the write"
-  bind_draft_ref: "Plans' store (plans/store/draft.rs start_draft): the draft_ref is bound to the version the same transaction creates, so a refused ref leaves no plan or version behind"
   revoke_project_grants_in: "Projects' store (projects/store.rs ProjectsStore::remove): a removed project's live grants are revoked in the removal's own write, so its token stops with it (§4.2)"
   revoke_thread_grants_in: "Threads' store (threads/store/remove.rs remove_thread): every live Planner grant is revoked in the same write that marks the thread removed (§16.5)"
   issue_external: Private store entry; issues the connection and its project scopes in one owner write.
@@ -269,7 +258,6 @@ called_by_other_services:
   issue_thread_grant_in: "Harness (harness/setup.rs Setups::for_opening): a session's opening issues the thread's Planner grant, whose token its MCP setup carries (§13.7, §13.8)"
   issue_executor_grant_in: "Harness (harness/setup.rs Setups::for_executor): an executor session's opening issues its task's grant, whose token its MCP setup carries"
   revoke_thread_grant: "Harness (harness/setup.rs Setups::forget): a session's opening revokes the thread's previous grant, and its closing revokes the one it held (§13.7)"
-  prepare_draft: "Plans (plans/mod.rs Plans::prepare_draft): the `draft_prepare` tool asks for a new draft_ref bound to the caller's grant (§13.5)"
 
 
 obligations:
@@ -357,29 +345,6 @@ obligations:
       Both drive `edit_plan` in plans' store; the revocation is written to the
       row directly, before the write starts, so neither races a revocation
       against a write in flight.
-
-  - rule: >
-      A draft_ref binds once, to the grant that holds it, before it expires;
-      an expired ref, another grant's ref, or a plan outside the grant's
-      project is GrantScope and leaves the ref unbound and no plan behind.
-    tested_by:
-      - a_draft_ref_binds_in_both_paths
-      - a_draft_ref_expires_and_belongs_to_its_grant
-    note: >
-      `bind_draft_ref` is the one place these rules are written, and both
-      tests reach it through the plans store's starts under command ids the
-      log has not seen. The second starts with a ref `prepare_draft` issued:
-      another grant's, an unknown and an expired ref start nothing; its own
-      grant's binds; once bound, a start under a new command id is refused
-      and the ref keeps its plan. The branch that accepts a ref already bound
-      to the same workflow is reached by neither: a replay answers from the
-      command log before `bind_draft_ref` runs.
-
-  - rule: >
-      `prepare_draft` issues a new ref to a live project grant each call,
-      expiring an hour after it is created; a thread grant is GrantScope, a
-      revoked grant GrantInvalid.
-    tested_by: a_draft_ref_expires_and_belongs_to_its_grant
 
 
 agreements:
@@ -487,22 +452,6 @@ tests:
     checks: >
       A Planner writer whose thread is in another project is refused
       GrantScope; its own thread's edit is recorded under the thread.
-  - name: a_draft_ref_expires_and_belongs_to_its_grant
-    checks: >
-      A prepared ref is unbound, expires an hour after it is created, and a
-      second prepare is another ref. Started from scratch through the store's
-      `start_draft`, another grant's ref, an unknown ref and an expired ref
-      are GrantScope and create no plan; its own grant's start
-      binds it; after expiry that start's replay answers the same plan and a
-      start under a new command id is GrantScope, the ref still bound to the
-      first plan. A thread grant preparing is GrantScope, a revoked one
-      GrantInvalid.
-  - name: a_draft_ref_binds_in_both_paths
-    checks: >
-      A ref binds to a from-scratch v1 and to a next version; another
-      project, an expired ref and another grant's ref are GrantScope and stay
-      unbound, with no plan or thread created; a replay after expiry answers
-      the first.
 
 # The Thread and Project allowlists include task_context, a read with no execution authority.
 # The executor allowlist is task_brief (Runs::brief_for, the context saved for its own attempt;

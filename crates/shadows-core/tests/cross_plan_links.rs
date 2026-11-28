@@ -28,18 +28,17 @@ async fn a_draft_names_the_outcomes_it_serves() {
     .await
     .unwrap();
     let plans = shadows_core::AppCore::plans_for_tests(storage.clone());
-    let start = |draft_ref, outcomes| shadows_core::DraftStart {
+    let start = |command_id: &str, outcomes| shadows_core::DraftStart {
         title: Some("Outcome plan".into()),
         goal: Some("Ship a result".into()),
         plan_id: None,
         reason: None,
-        draft_ref: Some(draft_ref),
+        command_id: Some(command_id.into()),
         parts: vec![part.clone()],
         outcomes,
     };
-    let reference = plans.prepare_draft(&issued.grant).await.unwrap();
     let started = plans
-        .start_draft(&issued.grant, start(reference, vec![outcome.clone()]))
+        .start_draft(&issued.grant, start("with-outcome", vec![outcome.clone()]))
         .await
         .unwrap();
     let view = plans
@@ -55,12 +54,11 @@ async fn a_draft_names_the_outcomes_it_serves() {
         .fetch_one(storage.reader())
         .await
         .unwrap();
-    let reference = plans.prepare_draft(&issued.grant).await.unwrap();
     assert!(
         plans
             .start_draft(
                 &issued.grant,
-                start(reference, vec![shadows_core::OutcomeId::generate()]),
+                start("unknown-outcome", vec![shadows_core::OutcomeId::generate()]),
             )
             .await
             .is_err()
@@ -249,14 +247,11 @@ async fn a_frozen_versions_cross_links_refuse_every_database_write() {
     .await
     .unwrap();
     let grant = issued.grant.id;
-    let draft_ref = shadows_core::Grants::prepare_draft_for_test(&storage, &grant)
-        .await
-        .unwrap();
     let mut context = command("copy-links");
     context.principal_kind = "Grant".into();
     context.principal_id = grant.to_string();
     context.command_kind = "DraftStart".into();
-    context.command_id = draft_ref.clone();
+    context.command_id = "copy-links".into();
     let next = shadows_core::AppCore::plans_for_tests(storage.clone())
         .start_draft_for_test(
             &context,
@@ -267,7 +262,6 @@ async fn a_frozen_versions_cross_links_refuse_every_database_write() {
             None,
             Some("Continue the same dependency"),
             None,
-            Some(&draft_ref),
             &[],
         )
         .await

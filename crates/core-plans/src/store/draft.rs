@@ -43,7 +43,6 @@ impl PlansStore {
         fresh: Option<(&str, &str)>,
         reason: Option<&str>,
         operation: Option<&OperationId>,
-        draft_ref: Option<&str>,
         parts: &[PartId],
         outcomes: &[OutcomeId],
     ) -> Result<DraftStarted, crate::PlansError> {
@@ -52,22 +51,25 @@ impl PlansStore {
         let (plan, source, operation) = (plan.cloned(), source.cloned(), operation.cloned());
         let fresh = fresh.map(|(t, g)| (t.to_string(), g.to_string()));
         let reason = reason.map(str::to_string);
-        let draft_ref = draft_ref.map(str::to_string);
         let parts = parts.to_vec();
         let outcomes = outcomes.to_vec();
         self.storage
             .write_txn_as::<_, _, crate::PlansError>(move |conn| {
                 Box::pin(async move {
                     Grants::check_writer(conn, &writer, &project).await?;
-                    if let Some(plan) = &plan {
-                        plan_in(conn, plan, &project).await?;
-                    }
-                    let scope = match &plan {
-                        Some(plan) => ("Plan", plan.as_str()),
-                        None => ("Project", project.as_str()),
+                    // An external start is recorded under its project whatever plan it
+                    // names, so one command id never starts versions in two plans.
+                    let scope = match (&plan, &writer) {
+                        (Some(plan), Writer::Planner { .. } | Writer::Person) => {
+                            ("Plan", plan.as_str())
+                        }
+                        _ => ("Project", project.as_str()),
                     };
                     if let Some(id) = recorded(conn, &ctx, scope, &project).await? {
                         return Ok(started(conn, &WorkflowId::from_stored(id)).await?);
+                    }
+                    if let Some(plan) = &plan {
+                        plan_in(conn, plan, &project).await?;
                     }
                     core_design::Design::require_roadmap_in(conn, &project).await?;
                     if let Some(plan) = &plan {
@@ -87,12 +89,6 @@ impl PlansStore {
                         && &latest.id != source
                     {
                         return Err(crate::PlansError::NotLatestVersion(latest.id.clone()));
-                    }
-                    if matches!(writer, Writer::External { .. })
-                        && draft_ref.is_none()
-                        && !matches!(&latest, Some(plan) if plan.state == WorkflowState::Draft)
-                    {
-                        return Err(core_grants::GrantsError::GrantScope.into());
                     }
                     let by = Writing {
                         writer: &writer,
@@ -137,10 +133,6 @@ impl PlansStore {
                             }]));
                         }
                     };
-                    if let Some(r) = &draft_ref {
-                        Grants::bind_draft_ref(conn, &writer, r, id.as_str(), &project, &ts)
-                            .await?;
-                    }
                     let started = started(conn, &id).await?;
                     if plan.is_none()
                         && let Writer::Planner { thread, .. } = &writer

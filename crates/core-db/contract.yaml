@@ -11,6 +11,7 @@ source: crates/core-db/src
 tool_rules_migration: 0040 installs the Extensions-owned per-agent MCP rules table.
 external_connection_management_migration: 0081 adds a nullable name and a zero-initialized project revision to Grants-owned external connections.
 drop_code_tag_migration: 0082 drops the code_tag table, which only the removed name index wrote and read.
+drop_draft_intent_migration: 0087 drops the draft_intent table; an external draft_start replays under its own command_id.
 planning_context_migrations: 0043 installs Design anchors, 0044 Harness context records, 0045 reserved vision identities, 0046 the Harness context forgets, and 0047 the Design part folder and layers.
 
 
@@ -28,7 +29,6 @@ shapes:
   Anchor:
     Revision: i64
     Operation: "&str"
-    DraftRef: "&str"
   Actor:
     kind: String
     id: String
@@ -75,10 +75,9 @@ functions:
   derive:
     derived_id:
       signature: "Anchor::derived_id(self, fingerprint: &str) -> String"
-      # `rev:<n>:<16 hex>`, `op:<operation id>:<16 hex>` or `ref:<draft_ref>`,
+      # `rev:<n>:<16 hex>` or `op:<operation id>:<16 hex>`,
       # the hex being the fingerprint's first sixteen characters (all of it
-      # when shorter). A draft ref carries no fingerprint, so the same ref with
-      # different arguments is a CommandConflict.
+      # when shorter).
   journal:
     new: "JournalEntry::new(kind, actor) constructs a v4 event id with empty scope and payload."
     with_project: "(self, id: &str) -> Self; the publisher converts its ProjectId."

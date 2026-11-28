@@ -68,7 +68,8 @@ impl Plans {
         for outcome in outcomes {
             core_design::Design::require_outcome_in(conn, project, outcome).await?;
             sqlx::query(
-                "INSERT OR IGNORE INTO design_outcome_plan(project_id,outcome_id,plan_id) \n                 VALUES (?,?,?)",
+                "INSERT OR IGNORE INTO design_outcome_plan(project_id,outcome_id,plan_id) \
+                 VALUES (?,?,?)",
             )
             .bind(project.as_str())
             .bind(outcome.as_str())
