@@ -78,6 +78,10 @@ struct DraftStartArgs {
     #[serde(default)]
     #[schemars(with = "Vec<String>")]
     parts: Vec<shadows_core::PartId>,
+    /// outcomes: the roadmap outcome ids this plan serves; `project_state` lists them.
+    #[serde(default)]
+    #[schemars(with = "Vec<String>")]
+    outcomes: Vec<shadows_core::OutcomeId>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -218,7 +222,7 @@ impl Shadows {
                        or leave it out to create a new plan from a title and goal. \
                        A later version needs a reason; an existing Draft is returned unchanged. \
                        parts: the part ids this plan changes; a plan cannot be approved until \
-                       it is tied to at least one part."
+                       it is tied to at least one part. outcomes: the roadmap outcome ids this \n                       plan serves; `project_state` lists them."
     )]
     async fn draft_start(
         &self,
@@ -232,6 +236,7 @@ impl Shadows {
             reason: args.reason,
             draft_ref: args.draft_ref,
             parts: args.parts,
+            outcomes: args.outcomes,
         };
         answer(
             self.core

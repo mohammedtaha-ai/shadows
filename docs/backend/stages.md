@@ -969,7 +969,7 @@ Rules for every task here:
 
 ### B-272 · `draft_start` links the outcomes it serves
 
-- Status: todo
+- Status: done
 - Owner: `Plans` (`crates/core-plans/contract.yaml`); Design checks an outcome is the project's.
 - Read: `crates/core-plans/src/scope.rs` (`draft_start`'s two paths, `with_parts`),
   `store/draft.rs` (`start_draft`), `store/design_parts.rs` (`link_plan_parts_in`,

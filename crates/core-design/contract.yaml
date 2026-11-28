@@ -478,6 +478,7 @@ shared_in_transaction:
   agreement_replay_in: Owner entry in the caller transaction; agreement write rules.
   record_agreement_in: Owner entry in the caller transaction; agreement write rules.
   design_outcome_in: Owner entry in the caller transaction; outcomes rules.
+  require_outcome_in: "Owner entry in the caller transaction: Plans checks each draft_start outcome is the project's (Constraint otherwise)."
   design_part_in: Owner entry in the caller transaction; parts rules.
   require_part_in: Owner entry in the caller transaction; parts rules.
   revision_in: Owner entry in the caller transaction; parts rules.

@@ -321,6 +321,7 @@ async fn part_order_is_stable_across_restart() {
                 reason: None,
                 draft_ref: Some(draft_ref),
                 parts: vec![seeded],
+                outcomes: Vec::new(),
             },
         )
         .await

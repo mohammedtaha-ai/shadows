@@ -141,6 +141,10 @@ shapes:
     # The parts this plan changes (§23.6); tied inside the start's transaction.
     # In the fingerprint only when non-empty, so older starts replay unchanged.
     parts: Vec<PartId>
+    # The roadmap outcomes this plan serves; each must be the project's
+    # (Design::require_outcome_in), linked inside the start's transaction.
+    # In the fingerprint only when non-empty, so older starts replay unchanged.
+    outcomes: Vec<OutcomeId>
   PlanEdit:
     # Required by `in_scope`; it names the version to edit.
     workflow_id: Option<WorkflowId>
@@ -598,7 +602,10 @@ functions:
       signature: "(&self, ctx: &CommandContext, workflow: &WorkflowId, expected_revision: i64, approver: &Approver) -> Result<Approved, PlansError>"
       # Authority, request message, freeze, attributed event and command audit share one write.
     start_draft:
-      signature: "(&self, ctx: &CommandContext, writer: &Writer, project: &ProjectId, plan: Option<&PlanId>, source: Option<&WorkflowId>, fresh: Option<(&str, &str)>, reason: Option<&str>, operation: Option<&OperationId>, draft_ref: Option<&str>, parts: &[PartId]) -> Result<DraftStarted, PlansError>"
+      signature: "(&self, ctx: &CommandContext, writer: &Writer, project: &ProjectId, plan: Option<&PlanId>, source: Option<&WorkflowId>, fresh: Option<(&str, &str)>, reason: Option<&str>, operation: Option<&OperationId>, draft_ref: Option<&str>, parts: &[PartId], outcomes: &[OutcomeId]) -> Result<DraftStarted, PlansError>"
+      # Parts are tied through link_plan_parts_in and outcomes through
+      # link_plan_outcomes_in in the same write; an unknown outcome refuses the
+      # whole start (a_draft_names_the_outcomes_it_serves).
       # No plan: a new Active `plan` row and its v1 from `fresh`, in the same
       # transaction. A plan (of `project`, else GrantScope): its Draft, else
       # its next version from the latest, which needs a non-blank `reason`
@@ -724,6 +731,7 @@ shared_in_transaction:
   anchor_plans_in: Owner entry in the caller transaction; design links rules.
   outcomes_with_plans_in: "Read inside a roadmap proposal or approval write. Design refuses to remove an outcome linked to a plan."
   link_plan_parts_in: Owner entry in the caller transaction; design parts rules.
+  link_plan_outcomes_in: "Owner entry in the caller transaction: writes design_outcome_plan rows for start_draft's outcomes after Design::require_outcome_in."
   part_bindings_in: "Plans reads derived part-plan adoption in its captured part snapshot, preserving historical pins."
   agreement_participants_in: "Plans reads current/historical task adoption in its captured impact review and agreement transaction; Plans owns binding rows."
   notify_project_dependencies_in: "Code link writes and Projects removal: append dependency invalidations for other live connected projects inside the caller's write"
@@ -967,10 +975,11 @@ agreements:
       roadmap outcome: link it on the Roadmap page"), for a person and for the
       Planner at the person's request alike. Recorded approvals still replay.
       start_draft ties its plan to
-      the given parts through design::link_plan_parts_in. Design owns the
+      the given parts through design::link_plan_parts_in, and to the given
+      outcomes through link_plan_outcomes_in. Design owns the
       roadmap and the links.
     holds: true
-    tested_by: [a_plan_cannot_start_before_the_roadmap, edit_and_approve_wait_for_the_roadmap, a_plan_with_no_part_cannot_be_approved, a_recorded_start_still_answers_before_the_roadmap, an_outcome_anchored_draft_links_once_and_a_removed_anchor_rolls_back]
+    tested_by: [a_plan_cannot_start_before_the_roadmap, edit_and_approve_wait_for_the_roadmap, a_plan_with_no_part_cannot_be_approved, a_recorded_start_still_answers_before_the_roadmap, an_outcome_anchored_draft_links_once_and_a_removed_anchor_rolls_back, a_draft_names_the_outcomes_it_serves]
   - between: [edit_design, approve_plan_with]
     rule: >
       An Active plan with a Frozen version that has an outcome link keeps at

@@ -100,7 +100,7 @@ impl Plans {
             "goal": args.goal,
             "reason": args.reason,
         });
-        let params = with_parts(params, &args.parts);
+        let params = with_parts(params, &args.parts, &args.outcomes);
         let fp = CommandContext::fingerprint("DraftStart", &params);
         let ctx = Scope::command(
             &writer,
@@ -126,6 +126,7 @@ impl Plans {
                 Some(&op),
                 None,
                 &args.parts,
+                &args.outcomes,
             )
             .await
     }
@@ -165,7 +166,7 @@ impl Plans {
             "project": grant.project_id,
             "reason": args.reason,
         });
-        let params = with_parts(params, &args.parts);
+        let params = with_parts(params, &args.parts, &args.outcomes);
         let fp = CommandContext::fingerprint("DraftStart", &params);
         let ctx = Scope::command(
             &writer,
@@ -213,15 +214,24 @@ impl Plans {
                 None,
                 Some(draft_ref),
                 &args.parts,
+                &args.outcomes,
             )
             .await
     }
 }
 
-/// The fingerprint names `parts` only when given, so older starts replay unchanged.
-fn with_parts(mut params: serde_json::Value, parts: &[core_design::PartId]) -> serde_json::Value {
+/// The fingerprint names `parts` and `outcomes` only when given, so older
+/// starts replay unchanged.
+fn with_parts(
+    mut params: serde_json::Value,
+    parts: &[core_design::PartId],
+    outcomes: &[core_design::OutcomeId],
+) -> serde_json::Value {
     if !parts.is_empty() {
         params["parts"] = json!(parts);
+    }
+    if !outcomes.is_empty() {
+        params["outcomes"] = json!(outcomes);
     }
     params
 }

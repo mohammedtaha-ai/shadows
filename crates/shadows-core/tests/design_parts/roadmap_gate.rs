@@ -45,6 +45,7 @@ async fn start(core: &AppCore, grant: &Grant, parts: Vec<PartId>) -> DraftStart 
         reason: None,
         draft_ref: Some(draft_ref),
         parts,
+        outcomes: Vec::new(),
     }
 }
 
@@ -374,6 +375,7 @@ async fn a_recorded_start_still_answers_before_the_roadmap() {
         reason: None,
         draft_ref,
         parts: vec![],
+        outcomes: Vec::new(),
     };
     assert_eq!(
         core.plans()

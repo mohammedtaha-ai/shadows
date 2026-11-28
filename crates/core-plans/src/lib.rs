@@ -104,6 +104,8 @@ pub struct DraftStart {
     pub draft_ref: Option<String>,
     /// The parts this plan changes; a plan cannot be approved untied.
     pub parts: Vec<core_design::PartId>,
+    /// The roadmap outcomes this plan serves.
+    pub outcomes: Vec<core_design::OutcomeId>,
 }
 
 /// `plan_edit`'s arguments, as the tool received them.

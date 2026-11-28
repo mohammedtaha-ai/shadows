@@ -84,6 +84,7 @@ async fn a_new_version_needs_its_reason() {
                 reason: reason.map(str::to_string),
                 parts: vec![],
                 draft_ref: Some(draft_ref),
+                outcomes: Vec::new(),
             };
             plans.start_draft(grant, args).await
         }

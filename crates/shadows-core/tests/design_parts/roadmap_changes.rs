@@ -50,6 +50,7 @@ async fn link_plan(f: &Fixture, outcome: OutcomeId) {
                 reason: None,
                 draft_ref: None,
                 parts: vec![],
+                outcomes: Vec::new(),
             },
         )
         .await
@@ -377,6 +378,7 @@ async fn tying_a_plan_to_a_part_leaves_a_pending_card_valid() {
                 reason: None,
                 draft_ref: None,
                 parts: vec![],
+                outcomes: Vec::new(),
             },
         )
         .await

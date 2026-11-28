@@ -45,7 +45,17 @@ impl Plans {
     ) -> Result<DraftStarted, crate::PlansError> {
         self.store
             .start_draft(
-                ctx, writer, project, plan, source, fresh, reason, operation, draft_ref, parts,
+                ctx,
+                writer,
+                project,
+                plan,
+                source,
+                fresh,
+                reason,
+                operation,
+                draft_ref,
+                parts,
+                &[],
             )
             .await
     }

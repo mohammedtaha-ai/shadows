@@ -10,6 +10,69 @@ use shadows_core::{PlanId, PlanOp, ProjectId, TaskParent, WorkflowId};
 mod cross_plan;
 use cross_plan::{SOURCE, TARGET, TARGET_PLAN, command, fixture, task};
 
+#[tokio::test]
+async fn a_draft_names_the_outcomes_it_serves() {
+    let (_temp, storage) = fixture().await;
+    let project = ProjectId::from_literal("p");
+    let design = shadows_core::AppCore::design_for_tests(storage.clone());
+    let part = design.seed_roadmap_for_tests(&project).await.unwrap();
+    let outcome = design
+        .seed_delivery_outcome_for_tests(&project)
+        .await
+        .unwrap();
+    let issued = shadows_core::Grants::issue_project_grant_for_test(
+        &storage,
+        &command("grant-outcomes"),
+        &project,
+    )
+    .await
+    .unwrap();
+    let plans = shadows_core::AppCore::plans_for_tests(storage.clone());
+    let start = |draft_ref, outcomes| shadows_core::DraftStart {
+        title: Some("Outcome plan".into()),
+        goal: Some("Ship a result".into()),
+        plan_id: None,
+        reason: None,
+        draft_ref: Some(draft_ref),
+        parts: vec![part.clone()],
+        outcomes,
+    };
+    let reference = plans.prepare_draft(&issued.grant).await.unwrap();
+    let started = plans
+        .start_draft(&issued.grant, start(reference, vec![outcome.clone()]))
+        .await
+        .unwrap();
+    let view = plans
+        .get(&started.workflow_id)
+        .await
+        .unwrap()
+        .delivery
+        .unwrap();
+    assert!(view.approval_missing.is_empty());
+    assert_eq!(view.outcomes[0].outcome_id, outcome);
+
+    let before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM plan")
+        .fetch_one(storage.reader())
+        .await
+        .unwrap();
+    let reference = plans.prepare_draft(&issued.grant).await.unwrap();
+    assert!(
+        plans
+            .start_draft(
+                &issued.grant,
+                start(reference, vec![shadows_core::OutcomeId::generate()]),
+            )
+            .await
+            .is_err()
+    );
+    let after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM plan")
+        .fetch_one(storage.reader())
+        .await
+        .unwrap();
+    assert_eq!(before, after);
+    storage.close().await.unwrap();
+}
+
 #[test]
 fn local_link_parent_keeps_its_existing_wire_shape() {
     let wire = json!({
