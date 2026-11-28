@@ -102,14 +102,14 @@ the proposal and the approval call.
   as it already links `parts` there. The Roadmap page's own link goes through a design edit
   with an expected revision, which an agent starting a draft does not hold, so it is not used.
 - An external agent's `draft_start` takes `command_id`, as its other writes do, and its
-  idempotency anchors on it, recorded under the project whether or not it names a plan: one
+  idempotency anchors on it (Mohammed, 2026-11-28: `draft_intent` is dropped), recorded under the project whether or not it names a plan: one
   `command_id` names one start, never a version in two plans. A retry is answered from the
   record before any check of a new write, so a start that succeeded still answers after its
   plan is archived. `draft_prepare` and `draft_ref` go, with the table that held the
   refs. Starting a plan's next version needs `plan_id` and `reason` only. This replaces the
   draft reference of the external connections spec ("Scope and alternatives").
 
-### 5. After a write
+### 5. After a write (Mohammed, 2026-11-28)
 
 A write's answer does not repeat the menu. Each write's tool description ends by telling the
 agent to read `project_state` for its next step. An answer that carried `next` itself would
