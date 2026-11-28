@@ -58,7 +58,8 @@ tool or the person's button, and `needs`:
   still running or the report not yet kept); report waiting for its author; ready for review;
   ended with no commit. While it runs, reports or waits, its author hears it (an external
   author through `task_wait`). Ready for review, the steps are `task_checks`, `task_diff`,
-  then `task_done` (which is the judgment), or `task_amend` while the attempt holds its scope;
+  then `task_done` (which is the judgment), or `task_amend` while the attempt holds its scope
+  and an addition is left (three after a Start);
   once its additions are spent and the scope released, a fresh `task_start` instead. Ended
   with no commit, the agent
   reads why (`task_runs`) and starts a new attempt when Start allows it; it is never sent to

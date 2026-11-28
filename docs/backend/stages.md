@@ -860,10 +860,13 @@ Rules for every task here:
     - `ReportWaiting`: its `ended` / `conflict` report is kept and not yet acknowledged
       (`author_report_open`).
     - `Review`: settled and acknowledged (or settled as a Planner's notice), and the attempt
-      is `Committed`, so `task_checks` and `task_diff` read this attempt. `amendable` is
-      whether it still holds its scope (the attempt `RunsStore::awaiting` answers), which is
-      what `task_amend` needs; after the third addition Runs releases the scope and the
-      attempt stays `Committed` with `amendable: false`.
+      is `Committed`, so `task_checks` and `task_diff` read this attempt. `amendable` is what
+      `amend` would accept, read the same way it reads it: the attempt still holds its scope
+      (the attempt `RunsStore::awaiting` answers) and an addition is left
+      (`additions_since_start` below `ADDITIONS`, three after a Start). After the third
+      addition the attempt still holds its scope but `amendable` is false, since a fourth
+      request would only stop it and return the task to the person; once that stop releases
+      the scope, the attempt stays `Committed`, still `amendable: false`.
     - `NoCommit`: settled and acknowledged, and the attempt ended `Stopped`, `Interrupted`
       or `Failed` with no commit.
     `TaskRun.author_waiting` keeps its meaning; `next` does not read it.
@@ -945,9 +948,13 @@ Rules for every task here:
   and `task_amend`; with its start blocked (a dirty scope), `next` names `task_runs` and
   the start's reason, with no `task_start`.
   `next_reviews_an_attempt_past_its_additions` (the fixture of
-  `the_fourth_addition_stops_the_task` in runs_attempts/planner.rs): the fourth attempt is
-  `Committed` with its scope released; it is `Review { amendable: false }`, and `next` names
-  `task_checks`, `task_diff`, `task_done` and `task_start`, never `task_amend`.
+  `the_fourth_addition_stops_the_task` in runs_attempts/planner.rs), in three states:
+  after two additions the latest attempt is `Review { amendable: true }` and `next` names
+  `task_amend`; after the third, before any fourth request, it still holds its scope and is
+  `Review { amendable: false }`, and `next` names `task_checks`, `task_diff` and
+  `task_done`, never `task_amend`; after the refused fourth request released the scope, it
+  is still `Review { amendable: false }`, and `next` names `task_checks`, `task_diff`,
+  `task_done` and `task_start`, never `task_amend`.
   `next_keeps_the_task_that_unblocks`: a plan with twelve tasks where T1 to T10 need T11,
   `next` names `task_start` for T11.
   `next_leads_from_an_approved_plan_to_a_start`: with no git and no executor chosen, `next`
