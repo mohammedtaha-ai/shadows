@@ -224,6 +224,72 @@ impl MapProposalShapeRows {
 }
 
 impl MapProposalShapeRows {
+    /// Checks the approval requirements on the same candidate that passed shape validation.
+    pub(super) async fn approvable_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+        args: &MapPropose,
+        vision: &VisionContent,
+        standards: &EffectiveStandards,
+        old: &[MapRow],
+        candidate: &[MapRow],
+    ) -> Result<Vec<crate::Finding>, StorageError> {
+        let first = args.action == MapAction::First;
+        let waived = if first {
+            args.waivers
+                .iter()
+                .map(|waiver| waiver.part.clone())
+                .collect()
+        } else {
+            MapVersionsRows::waived(conn, project).await?
+        };
+        let contents = MapVersionsRows::contents(candidate)?;
+        let parts = MapVersionsRows::views(candidate, &contents);
+        let mut missing = map_rules::MapRules::missing_kinds(&parts, &waived, standards);
+        if !first {
+            let old_contents = MapVersionsRows::contents(old)?;
+            let old_parts = MapVersionsRows::views(old, &old_contents);
+            let old_missing = map_rules::MapRules::missing_kinds(&old_parts, &waived, standards);
+            missing.retain(|kind| !old_missing.contains(kind));
+        }
+        let mut findings = Vec::new();
+        if !missing.is_empty() {
+            let mut finding = crate::Finding::new(
+                "missing_kind",
+                "parts",
+                format!("missing part: {}", missing.join(", ")),
+            );
+            finding.allowed = standards
+                .base
+                .parts
+                .iter()
+                .filter(|kind| kind.presence == Presence::Waivable)
+                .map(|kind| kind.name.clone())
+                .collect();
+            findings.push(finding);
+        }
+        if first {
+            let unserved = map_rules::MapRules::unserved_goals(&parts, vision);
+            if !unserved.is_empty() {
+                findings.push(crate::Finding::new(
+                    "unserved_goal",
+                    "parts",
+                    format!("unserved goals: {}", unserved.join(", ")),
+                ));
+            }
+            if !old.is_empty() {
+                findings.push(crate::Finding::new(
+                    "legacy_parts",
+                    "parts",
+                    "existing legacy parts need explicit adoption before a first map",
+                ));
+            }
+        }
+        Ok(findings)
+    }
+}
+
+impl MapProposalShapeRows {
     pub(super) async fn pinned(
         conn: &mut sqlx::SqliteConnection,
         p: &ProjectId,

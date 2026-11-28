@@ -1,7 +1,7 @@
 //! Atomic person approval of a map proposal.
 use super::DesignStore;
 use super::{map_proposal_shape as shape, map_versions as maps};
-use crate::{DesignChange, MapAction, MapPropose, ProposalStatus, map_rules};
+use crate::{DesignChange, MapAction, MapPropose, ProposalStatus};
 use crate::{PartId, ProjectId, StorageError};
 use core_db::{CommandContext, JournalEntry, Storage};
 use std::collections::{BTreeMap, BTreeSet};
@@ -82,44 +82,15 @@ impl DesignStore {
                     let old_rows = maps::MapVersionsRows::rows(conn, &p).await?;
                     let new_rows = shape::MapProposalShapeRows::result(&args, &old_rows)?;
                     shape::MapProposalShapeRows::check(&args, &new_rows, &vision, &standards)?;
-                    let mut waived = maps::MapVersionsRows::waived(conn, &p).await?;
-                    if args.action == MapAction::First {
-                        waived = args.waivers.iter().map(|w| w.part.clone()).collect();
-                    }
-                    let c = maps::MapVersionsRows::contents(&new_rows)?;
-                    let parts = maps::MapVersionsRows::views(&new_rows, &c);
-                    let missing = map_rules::MapRules::missing_kinds(&parts, &waived, &standards);
-                    let old_c = maps::MapVersionsRows::contents(&old_rows)?;
-                    let old_missing = map_rules::MapRules::missing_kinds(
-                        &maps::MapVersionsRows::views(&old_rows, &old_c),
-                        &waived,
-                        &standards,
-                    );
-                    let missing: Vec<_> = missing
-                        .into_iter()
-                        .filter(|k| args.action == MapAction::First || !old_missing.contains(k))
-                        .collect();
-                    if !missing.is_empty() {
-                        return Err(crate::DesignError::StageBlocked(format!(
-                            "missing part: {}",
-                            missing.join(", ")
-                        )));
-                    }
-                    if args.action == MapAction::First {
-                        let unserved = map_rules::MapRules::unserved_goals(&parts, &vision);
-                        if !unserved.is_empty() {
-                            return Err(crate::DesignError::StageBlocked(format!(
-                                "unserved goals: {}",
-                                unserved.join(", ")
-                            )));
-                        }
-                        if !old_rows.is_empty() {
-                            return Err(StorageError::Constraint(
-                                "existing legacy parts need explicit adoption before a first map"
-                                    .into(),
-                            )
-                            .into());
-                        }
+                    let findings = shape::MapProposalShapeRows::approvable_in(
+                        conn, &p, &args, &vision, &standards, &old_rows, &new_rows,
+                    )
+                    .await?;
+                    if let Some(finding) = findings.into_iter().next() {
+                        return Err(match finding.code {
+                            "legacy_parts" => StorageError::Constraint(finding.message).into(),
+                            _ => crate::DesignError::StageBlocked(finding.message),
+                        });
                     }
                     let mut changed = BTreeSet::new();
                     let keys: BTreeMap<_, _> = args

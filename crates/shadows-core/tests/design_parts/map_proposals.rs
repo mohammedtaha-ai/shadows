@@ -287,30 +287,45 @@ async fn first_map_approval_records_waiver_and_replays_once() {
 }
 
 #[tokio::test]
+async fn a_map_proposal_approval_would_refuse_is_refused() {
+    let f = Fixture::new().await;
+    let mut args = first();
+    args.parts.retain(|part| part.key != "database");
+    let error = f
+        .core
+        .design()
+        .propose_map(&f.grant, args)
+        .await
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    assert!(
+        refusal.findings.iter().any(|finding| {
+            finding.code == "missing_kind" && finding.message.contains("database")
+        })
+    );
+    approved(&f).await;
+    f.close().await;
+}
+
+#[tokio::test]
 async fn first_map_refuses_an_unserved_goal_without_writes() {
     let f = Fixture::new().await;
     let mut args = first();
     for part in &mut args.parts {
         part.content.serves.clear();
     }
-    let p = f
+    let error = f
         .core
         .design()
         .propose_map(&f.grant, args)
         .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
-    assert!(matches!(
-        f.core
-            .design()
-            .approve_map_proposal("bad".into(), &f.p, &p.id)
-            .await
-            .map_err(shadows_core::CoreError::from),
-        Err(CoreError::Refused {
-            code: shadows_core::ErrorCode::StageBlocked,
-            ..
-        })
-    ));
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    assert_eq!(refusal.findings[0].code, "unserved_goal");
     assert!(
         f.core
             .design()
@@ -325,28 +340,10 @@ async fn first_map_refuses_an_unserved_goal_without_writes() {
 }
 
 #[tokio::test]
-async fn first_map_needs_mandatory_kinds_and_waivers_cannot_hide_database() {
+async fn a_waiver_cannot_hide_a_mandatory_database() {
     let f = Fixture::new().await;
     let mut args = first();
     args.parts.retain(|p| p.key != "database");
-    let p = f
-        .core
-        .design()
-        .propose_map(&f.grant, args.clone())
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
-    assert!(matches!(
-        f.core
-            .design()
-            .approve_map_proposal("missing".into(), &f.p, &p.id)
-            .await
-            .map_err(shadows_core::CoreError::from),
-        Err(CoreError::Refused {
-            code: shadows_core::ErrorCode::StageBlocked,
-            ..
-        })
-    ));
     args.waivers.push(ProposedWaiver {
         part: "database".into(),
         reason: "skip".into(),
@@ -431,9 +428,19 @@ fn addition(name: &str) -> MapPropose {
 async fn a_part_change_is_outdated_by_its_served_item_only() {
     let f = Fixture::new().await;
     let id = approved(&f).await;
+    let mut changed = f
+        .core
+        .plans()
+        .design_part(&f.p, &id)
+        .await
+        .unwrap()
+        .part
+        .content;
+    changed.title = "changed".into();
     let mut args = addition("changed");
     args.action = MapAction::Change;
     args.part_id = Some(id);
+    args.parts[0].content = changed;
     let p = f
         .core
         .design()

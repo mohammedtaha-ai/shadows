@@ -4,6 +4,138 @@ use super::roadmap::{Fixture, refused};
 use super::*;
 use shadows_core::{ErrorCode, OutcomeId, RoadmapAction, RoadmapPropose};
 
+async fn roadmap_tree(f: &Fixture) -> (OutcomeId, OutcomeId) {
+    f.approve_first().await;
+    let root = f
+        .core
+        .design()
+        .outcomes(&f.p, None, None)
+        .await
+        .unwrap()
+        .items[0]
+        .id
+        .clone();
+    let child = f
+        .core
+        .design()
+        .outcomes(&f.p, Some(&root), None)
+        .await
+        .unwrap()
+        .items[0]
+        .id
+        .clone();
+    (root, child)
+}
+
+fn remove(outcome: &OutcomeId) -> RoadmapPropose {
+    RoadmapPropose {
+        command_id: None,
+        action: RoadmapAction::Remove,
+        outcomes: vec![],
+        outcome_id: Some(outcome.clone()),
+        replaces: None,
+    }
+}
+
+async fn link_plan(f: &Fixture, outcome: OutcomeId) {
+    let plan = f
+        .core
+        .plans()
+        .start_draft(
+            &f.grant,
+            DraftStart {
+                title: Some("Plan".into()),
+                goal: Some("Goal".into()),
+                plan_id: None,
+                reason: None,
+                draft_ref: None,
+                parts: vec![],
+            },
+        )
+        .await
+        .unwrap()
+        .plan_id;
+    let revision = f.core.design().vision(&f.p).await.unwrap().revision;
+    f.core
+        .plans()
+        .edit_design(
+            "link-outcome".into(),
+            &f.p,
+            revision,
+            vec![DesignOp::PlanLinkPut {
+                anchor: DesignAnchor::Outcome(outcome),
+                plan,
+            }],
+        )
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_roadmap_remove_of_a_planned_outcome_is_refused() {
+    let f = Fixture::new(true).await;
+    let (_, child) = roadmap_tree(&f).await;
+    link_plan(&f, child.clone()).await;
+    let error = f
+        .core
+        .plans()
+        .propose_roadmap(&f.grant, remove(&child))
+        .await
+        .unwrap_err();
+    let shadows_core::PlansError::Design(shadows_core::DesignError::MapRefused(refusal)) = error
+    else {
+        panic!("expected a roadmap refusal, got {error:?}");
+    };
+    assert_eq!(refusal.findings[0].code, "outcome_has_plans");
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_roadmap_change_under_its_own_child_is_refused() {
+    let f = Fixture::new(true).await;
+    let (root, child) = roadmap_tree(&f).await;
+    let mut args = f.first();
+    args.action = RoadmapAction::Change;
+    args.outcome_id = Some(root);
+    args.outcomes.truncate(1);
+    args.outcomes[0].parent = Some(child);
+    let error = f
+        .core
+        .plans()
+        .propose_roadmap(&f.grant, args)
+        .await
+        .unwrap_err();
+    let shadows_core::PlansError::Design(shadows_core::DesignError::MapRefused(refusal)) = error
+    else {
+        panic!("expected a roadmap refusal, got {error:?}");
+    };
+    assert_eq!(refusal.findings[0].code, "outcome_cycle");
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_remove_planned_after_its_proposal_is_refused_at_approval() {
+    let f = Fixture::new(true).await;
+    let (_, child) = roadmap_tree(&f).await;
+    let card = f
+        .core
+        .plans()
+        .propose_roadmap(&f.grant, remove(&child))
+        .await
+        .unwrap();
+    link_plan(&f, child.clone()).await;
+    refused(
+        f.core
+            .plans()
+            .approve_roadmap_proposal("blocked".into(), &f.p, &card.id)
+            .await
+            .map_err(CoreError::from),
+        ErrorCode::StageBlocked,
+        "outcome has children or plans",
+    );
+    f.close().await;
+}
+
 #[tokio::test]
 async fn add_change_and_remove_work_after_the_first_roadmap() {
     let f = Fixture::new(true).await;
@@ -19,12 +151,7 @@ async fn add_change_and_remove_work_after_the_first_roadmap() {
     let mut add = f.first();
     add.action = RoadmapAction::Add;
     add.outcomes = vec![f.outcome("billing", None, &[2])];
-    let added = f
-        .core
-        .design()
-        .propose_roadmap(&f.grant, add)
-        .await
-        .unwrap();
+    let added = f.core.plans().propose_roadmap(&f.grant, add).await.unwrap();
     f.core
         .plans()
         .approve_roadmap_proposal("add".into(), &f.p, &added.id)
@@ -47,7 +174,7 @@ async fn add_change_and_remove_work_after_the_first_roadmap() {
     change.outcomes = vec![f.outcome("login", None, &[3])];
     let changed = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, change)
         .await
         .unwrap();
@@ -67,28 +194,17 @@ async fn add_change_and_remove_work_after_the_first_roadmap() {
         .unwrap();
     assert_eq!(view.parts, vec![f.parts[3].clone()]);
     assert_eq!(view.outcome.revision, login.revision + 1);
-    let remove = |outcome: &OutcomeId| RoadmapPropose {
-        command_id: None,
-        action: RoadmapAction::Remove,
-        outcomes: vec![],
-        outcome_id: Some(outcome.clone()),
-        replaces: None,
-    };
-    let blocked = f
+    let error = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, remove(&login.id))
         .await
-        .unwrap();
-    refused(
-        f.core
-            .plans()
-            .approve_roadmap_proposal("blocked".into(), &f.p, &blocked.id)
-            .await
-            .map_err(shadows_core::CoreError::from),
-        ErrorCode::StageBlocked,
-        "outcome has children or plans",
-    );
+        .unwrap_err();
+    let shadows_core::PlansError::Design(shadows_core::DesignError::MapRefused(refusal)) = error
+    else {
+        panic!("expected a roadmap refusal, got {error:?}");
+    };
+    assert_eq!(refusal.findings[0].code, "outcome_has_children");
     let billing = f
         .core
         .design()
@@ -99,7 +215,7 @@ async fn add_change_and_remove_work_after_the_first_roadmap() {
         .clone();
     let gone = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, remove(&billing.id))
         .await
         .unwrap();
@@ -140,7 +256,7 @@ async fn a_hand_edit_of_the_outcome_outdates_its_pending_change() {
     change.outcomes = vec![f.outcome("login", None, &[0])];
     let card = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, change)
         .await
         .unwrap();
@@ -194,7 +310,7 @@ async fn a_change_moves_its_outcome_to_the_parent_it_names() {
     change.outcomes = vec![f.outcome("sso", None, &[1])];
     let card = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, change)
         .await
         .unwrap();
@@ -220,7 +336,7 @@ async fn a_change_moves_its_outcome_to_the_parent_it_names() {
     back.outcomes[0].parent = Some(login.id.clone());
     let card = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, back)
         .await
         .unwrap();
@@ -248,12 +364,7 @@ async fn tying_a_plan_to_a_part_leaves_a_pending_card_valid() {
     let mut add = f.first();
     add.action = RoadmapAction::Add;
     add.outcomes = vec![f.outcome("billing", None, &[0])];
-    let card = f
-        .core
-        .design()
-        .propose_roadmap(&f.grant, add)
-        .await
-        .unwrap();
+    let card = f.core.plans().propose_roadmap(&f.grant, add).await.unwrap();
     let plan = f
         .core
         .plans()

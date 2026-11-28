@@ -1,8 +1,9 @@
 //! Roadmap proposal values and service entry points.
 use super::{Design, DesignChange, OutcomeContent, OutcomeId, PartId, ProposalStatus};
 use core_db::CommandContext;
+use core_grants::Writer;
 
-use crate::{DesignError, Grant, ProjectId, ThreadId};
+use crate::{DesignError, Grant, OperationId, ProjectId, ThreadId};
 use serde::{Deserialize, Serialize};
 use sqlx::SqliteConnection;
 use std::collections::BTreeSet;
@@ -70,11 +71,11 @@ pub struct RoadmapProposal {
 }
 
 impl Design {
-    pub async fn propose_roadmap(
+    pub async fn roadmap_proposal_command(
         &self,
         grant: &Grant,
-        mut args: RoadmapPropose,
-    ) -> Result<RoadmapProposal, DesignError> {
+        args: &mut RoadmapPropose,
+    ) -> Result<(Writer, Option<OperationId>, CommandContext), DesignError> {
         let (writer, turn) = self
             .proposal_writer(
                 grant,
@@ -87,11 +88,25 @@ impl Design {
         }
         let command_id = args.command_id.take();
         let ctx =
-            Self::proposal_command(&writer, turn.as_ref(), command_id, "RoadmapPropose", &args)?;
-        self.store
-            .propose_roadmap_in(&ctx, &writer, &grant.project_id, turn.as_ref(), args)
-            .await
-            .map_err(DesignError::invalid_constraint)
+            Self::proposal_command(&writer, turn.as_ref(), command_id, "RoadmapPropose", args)?;
+        Ok((writer, turn, ctx))
+    }
+
+    /// Proposes inside the caller's transaction with its snapshot of planned outcomes.
+    pub async fn propose_roadmap_in(
+        conn: &mut SqliteConnection,
+        ctx: &CommandContext,
+        writer: &Writer,
+        project: &ProjectId,
+        turn: Option<&OperationId>,
+        args: RoadmapPropose,
+        planned: &BTreeSet<String>,
+    ) -> Result<RoadmapProposal, DesignError> {
+        super::store::DesignStore::propose_roadmap_in(
+            conn, ctx, writer, project, turn, args, planned,
+        )
+        .await
+        .map_err(DesignError::invalid_constraint)
     }
 
     pub async fn roadmap_proposals(

@@ -207,7 +207,10 @@ impl From<shadows_core::DesignError> for Refusal {
 
 impl From<shadows_core::PlansError> for Refusal {
     fn from(error: shadows_core::PlansError) -> Self {
-        CoreError::from(error).into()
+        match error {
+            shadows_core::PlansError::Design(error) => error.into(),
+            other => CoreError::from(other).into(),
+        }
     }
 }
 

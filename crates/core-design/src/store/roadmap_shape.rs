@@ -1,7 +1,10 @@
 //! Checking a proposed roadmap against its action and the parts and outcomes it names.
-use super::outcomes::OutcomesRows;
+use super::{
+    hierarchy::{HierarchyRows, Tree},
+    outcomes::OutcomesRows,
+};
 use crate::{Finding, MapRefusal, ProjectId, StorageError};
-use crate::{Outcome, OutcomeId, RoadmapAction, RoadmapPropose};
+use crate::{Outcome, OutcomeId, ProposedOutcome, RoadmapAction, RoadmapPropose};
 use sqlx::SqliteConnection;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -94,22 +97,20 @@ impl RoadmapShapeRows {
                 _ => {}
             }
         }
-        check_parent_keys(args, &mut findings);
+        if args.action == RoadmapAction::First {
+            check_parent_keys(&args.outcomes, &mut findings);
+        }
         MapRefusal::check(findings)
     }
 }
 
 /// Every parent_key names another outcome of the proposal, and no chain loops.
-fn check_parent_keys(args: &RoadmapPropose, findings: &mut Vec<Finding>) {
-    let parents: BTreeMap<_, _> = args
-        .outcomes
+fn check_parent_keys(outcomes: &[ProposedOutcome], findings: &mut Vec<Finding>) {
+    let parents: BTreeMap<_, _> = outcomes
         .iter()
         .map(|o| (o.key.as_str(), o.parent_key.as_deref()))
         .collect();
-    if args.action != RoadmapAction::First {
-        return;
-    }
-    for (i, outcome) in args.outcomes.iter().enumerate() {
+    for (i, outcome) in outcomes.iter().enumerate() {
         let path = format!("outcomes[{i}].parent_key");
         let mut visited = BTreeSet::from([outcome.key.as_str()]);
         let mut parent = outcome.parent_key.as_deref();
@@ -132,6 +133,59 @@ fn check_parent_keys(args: &RoadmapPropose, findings: &mut Vec<Finding>) {
             };
             parent = *next;
         }
+    }
+}
+
+impl RoadmapShapeRows {
+    pub(super) async fn approvable_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        action: RoadmapAction,
+        outcome_id: Option<&OutcomeId>,
+        outcomes: &[ProposedOutcome],
+        planned: &BTreeSet<String>,
+    ) -> Result<Vec<Finding>, StorageError> {
+        let mut findings = Vec::new();
+        match (action, outcome_id, outcomes) {
+            (RoadmapAction::First, _, _) => check_parent_keys(outcomes, &mut findings),
+            (RoadmapAction::Change, Some(id), [outcome]) => {
+                let parent = outcome.parent.as_ref().map(OutcomeId::as_str);
+                if HierarchyRows::would_cycle(conn, Tree::Outcomes, project, id.as_str(), parent)
+                    .await?
+                {
+                    findings.push(Finding::new(
+                        "outcome_cycle",
+                        "outcomes[0].parent",
+                        format!("moving outcome {id} here would create a containment cycle"),
+                    ));
+                }
+            }
+            (RoadmapAction::Remove, Some(id), _) => {
+                let has_children: bool = sqlx::query_scalar(
+                    "SELECT EXISTS(SELECT 1 FROM design_outcome WHERE project_id=? AND parent_id=?)",
+                )
+                .bind(project.as_str())
+                .bind(id.as_str())
+                .fetch_one(&mut *conn)
+                .await?;
+                if has_children {
+                    findings.push(Finding::new(
+                        "outcome_has_children",
+                        "outcome_id",
+                        format!("outcome {id} has children"),
+                    ));
+                }
+                if planned.contains(id.as_str()) {
+                    findings.push(Finding::new(
+                        "outcome_has_plans",
+                        "outcome_id",
+                        format!("outcome {id} has plans"),
+                    ));
+                }
+            }
+            _ => {}
+        }
+        Ok(findings)
     }
 }
 

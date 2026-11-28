@@ -120,7 +120,7 @@ impl Shadows {
     ) -> CallToolResult {
         answer(
             self.core
-                .design()
+                .plans()
                 .propose_roadmap(&grant, args)
                 .await
                 .map_err(Refusal::from),

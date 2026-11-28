@@ -122,7 +122,7 @@ impl Fixture {
     pub(super) async fn approve_first(&self) -> shadows_core::RoadmapProposal {
         let card = self
             .core
-            .design()
+            .plans()
             .propose_roadmap(&self.grant, self.first())
             .await
             .map_err(shadows_core::CoreError::from)
@@ -159,11 +159,12 @@ async fn a_roadmap_proposal_names_every_finding() {
     args.outcomes[1].parts.clear();
     let error = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, args)
         .await
         .unwrap_err();
-    let shadows_core::DesignError::MapRefused(refusal) = error else {
+    let shadows_core::PlansError::Design(shadows_core::DesignError::MapRefused(refusal)) = error
+    else {
         panic!("expected a shape refusal, got {error:?}");
     };
     let message = refusal.to_string();
@@ -180,7 +181,7 @@ async fn a_roadmap_waits_for_map_approval() {
     let f = Fixture::new(false).await;
     refused(
         f.core
-            .design()
+            .plans()
             .propose_roadmap(&f.grant, f.first())
             .await
             .map_err(shadows_core::CoreError::from),
@@ -206,7 +207,7 @@ async fn the_button_approves_a_first_roadmap_and_opens_the_plans_stage() {
     );
     let card = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, f.first())
         .await
         .map_err(shadows_core::CoreError::from)
@@ -281,7 +282,7 @@ async fn the_button_approves_a_first_roadmap_and_opens_the_plans_stage() {
     again.outcomes.truncate(1);
     refused(
         f.core
-            .design()
+            .plans()
             .propose_roadmap(&f.grant, again)
             .await
             .map_err(shadows_core::CoreError::from),
@@ -296,7 +297,7 @@ async fn the_planner_approves_at_the_persons_request() {
     let f = Fixture::new(true).await;
     let card = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, f.first())
         .await
         .map_err(shadows_core::CoreError::from)
@@ -318,7 +319,7 @@ async fn a_newer_first_or_a_replaces_supersedes_the_pending_card() {
     let f = Fixture::new(true).await;
     let a = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, f.first())
         .await
         .map_err(shadows_core::CoreError::from)
@@ -328,7 +329,7 @@ async fn a_newer_first_or_a_replaces_supersedes_the_pending_card() {
     again.outcomes[0].content.intended_result = "other".into();
     let b = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, again)
         .await
         .map_err(shadows_core::CoreError::from)
@@ -342,7 +343,7 @@ async fn a_newer_first_or_a_replaces_supersedes_the_pending_card() {
     replacing.outcomes[0].content.intended_result = "third".into();
     replacing.replaces = Some(b.id.clone());
     f.core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, replacing)
         .await
         .map_err(shadows_core::CoreError::from)
@@ -365,7 +366,7 @@ async fn a_part_edit_outdates_the_pending_roadmap_and_a_vision_edit_does_not() {
     let f = Fixture::new(true).await;
     let card = f
         .core
-        .design()
+        .plans()
         .propose_roadmap(&f.grant, f.first())
         .await
         .map_err(shadows_core::CoreError::from)
@@ -467,7 +468,7 @@ async fn a_malformed_roadmap_is_refused_whole() {
     for (args, text) in cases {
         let result = f
             .core
-            .design()
+            .plans()
             .propose_roadmap(&f.grant, args)
             .await
             .map_err(shadows_core::CoreError::from);

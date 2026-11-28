@@ -454,6 +454,7 @@ functions:
     review_agreement_for: Live grant scope check before the snapshot agreement review.
     link_projects: ProjectLinkPut command; Codebase writes the link and Plans notifies dependencies in the
     unlink_projects: ProjectLinkRemove command; Codebase removes the link and Plans notifies dependencies atomically.
+    propose_roadmap: Reads the outcomes with plans in the proposal write and calls Design with those facts.
     approve_roadmap_proposal: Person RoadmapProposalApprove; one write reads the outcomes plans link to, then Design approves with them.
     approve_roadmap_proposal_as_planner: Same write with Design's planner approver and command; planner:<harness> provenance.
   # Person binding edits use the same write/replay/approval validation as MCP.
@@ -710,7 +711,7 @@ shared_in_transaction:
   effective_parts: "crate-internal, pure: (explicit: &[PartId], tasks: &[TaskOwnership]) -> Vec<PartId>; saved links then task write owners, each once."
   missing_delivery_requirements: "crate-internal, pure: (parts, outcomes) -> Vec<DeliveryRequirement>; part then outcome, lowercase wire keys."
   anchor_plans_in: Owner entry in the caller transaction; design links rules.
-  outcomes_with_plans_in: "Plans' own roadmap approval write: the outcomes a plan links to, which Design's removal refuses."
+  outcomes_with_plans_in: "Read inside a roadmap proposal or approval write. Design refuses to remove an outcome linked to a plan."
   link_plan_parts_in: Owner entry in the caller transaction; design parts rules.
   part_bindings_in: "Plans reads derived part-plan adoption in its captured part snapshot, preserving historical pins."
   agreement_participants_in: "Plans reads current/historical task adoption in its captured impact review and agreement transaction; Plans owns binding rows."
@@ -1276,7 +1277,7 @@ modules:
   model.rs: 'One job: the plan types callers meet'
   ops.rs: 'One job: applying one batch of plan edits'
   project_links.rs: Project-link commands composed above code
-  roadmap_approval.rs: Roadmap approval, which refuses to remove an outcome a plan links to
+  roadmap_approval.rs: Composition of roadmap writes with plan links
   rules.rs: 'One job: what makes a plan invalid or unready'
   scope.rs: 'One job: plan calls made under an MCP grant — which'
   store/agreement_review.rs: Snapshot impact reviews

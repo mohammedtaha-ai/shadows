@@ -25,13 +25,26 @@ impl HierarchyRows {
         id: &str,
         parent: Option<&str>,
     ) -> Result<(), StorageError> {
+        if Self::would_cycle(conn, tree, project, id, parent).await? {
+            return Err(StorageError::Constraint(format!(
+                "moving {} {id} here would create a containment cycle",
+                tree.name()
+            )));
+        }
+        Ok(())
+    }
+
+    pub(super) async fn would_cycle(
+        conn: &mut SqliteConnection,
+        tree: Tree,
+        project: &ProjectId,
+        id: &str,
+        parent: Option<&str>,
+    ) -> Result<bool, StorageError> {
         let mut cursor = parent.map(str::to_owned);
         while let Some(ancestor) = cursor {
             if ancestor == id {
-                return Err(StorageError::Constraint(format!(
-                    "moving {} {id} here would create a containment cycle",
-                    tree.name()
-                )));
+                return Ok(true);
             }
             cursor = (match tree {
                 Tree::Parts => sqlx::query_scalar::<_, Option<String>>(
@@ -52,7 +65,7 @@ impl HierarchyRows {
                 ))
             })?;
         }
-        Ok(())
+        Ok(false)
     }
 }
 

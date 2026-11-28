@@ -76,6 +76,17 @@ impl DesignStore {
                     let old_parent = shape::MapProposalShapeRows::old_parent(&args, &rows);
                     let proposed_rows = shape::MapProposalShapeRows::result(&args, &rows)?;
                     shape::MapProposalShapeRows::check(&args, &proposed_rows, &vision, &standards)?;
+                    let findings = shape::MapProposalShapeRows::approvable_in(
+                        conn,
+                        &p,
+                        &args,
+                        &vision,
+                        &standards,
+                        &rows,
+                        &proposed_rows,
+                    )
+                    .await?;
+                    crate::MapRefusal::check(findings).map_err(crate::DesignError::MapRefused)?;
                     let contents = maps::MapVersionsRows::contents(&proposed_rows)?;
                     let unserved = crate::map_rules::MapRules::unserved_items(
                         &maps::MapVersionsRows::views(&proposed_rows, &contents),

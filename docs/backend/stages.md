@@ -758,7 +758,7 @@ Rules for every task here:
 
 ### B-270 · A proposal is checked as its approval will be
 
-- Status: todo
+- Status: done
 - Owner: `Design`; for the roadmap, `Plans` supplies which outcomes have plans, as it does for
   the roadmap's approval.
 - Read: `store/map_approval.rs` (`approve_map_proposal_in`: missing kinds against the old map,
