@@ -847,16 +847,33 @@ Rules for every task here:
   - Hearing a result depends on who hears it, which is Runs' rule (the author of the
     attempt's own version): `Runs::hears(&self, grant: &Grant, workflow: &WorkflowId) ->
     Result<bool, RunsError>`, public, built on `recipient_for` and `external_author`, the
-    same reading the reports use. The hearing step applies to a running attempt, and to an
-    ended one whose report its author has not yet acknowledged (`TaskRun.author_waiting`):
-    the external grant that hears → `task_wait`; the Planner that hears → no tool, `what`
-    "Shadows reports it in this conversation"; a grant that does not hear → no tool, `what`
-    "another author's attempt".
-  - Reviewing a result: the task's latest attempt has ended, its report is not waiting
-    (`author_waiting` false), and the task is not marked done. `task_done` is itself the
-    judgment (it marks the task and judges the latest committed attempt), so there is no
-    "judged" state to wait for. Steps: `task_checks` and `task_diff`, then `task_done` or
-    `task_amend`, all `by: agent`.
+    same reading the reports use.
+  - Where the task's latest attempt stands is Runs' answer, one method on the rule
+    `pending_workflows` already holds (an ended attempt's report not yet settled: a
+    committed one's checks not yet run, or an ended one's row not yet kept):
+    `Runs::result_phase(&self, attempt: &Attempt) -> Result<ResultPhase, RunsError>`,
+    `enum ResultPhase { Running, Reporting, ReportWaiting, Review, NoCommit }`:
+    - `Running`: the attempt runs.
+    - `Reporting`: it ended and its report is not yet settled (checks running, or the row
+      not yet kept).
+    - `ReportWaiting`: its `ended` / `conflict` report is kept and not yet acknowledged
+      (`author_report_open`).
+    - `Review`: settled and acknowledged (or settled as a Planner's notice), and the attempt
+      is `Committed`, so `task_checks` and `task_diff` read this attempt.
+    - `NoCommit`: settled and acknowledged, and the attempt ended `Stopped`, `Interrupted`
+      or `Failed` with no commit.
+    `TaskRun.author_waiting` keeps its meaning; `next` does not read it.
+  - Steps per phase, with the hearing step depending on who hears:
+    - `Running`, `Reporting`, `ReportWaiting` → the hearing step: the external grant that
+      hears → `task_wait` (during `Reporting` it waits until the report is kept); the
+      Planner that hears → no tool, `what` "Shadows reports it in this conversation"; a
+      grant that does not hear → no tool, `what` "another author's attempt".
+    - `Review` → `task_checks` and `task_diff`, then `task_done` or `task_amend`, all
+      `by: agent`. `task_done` is itself the judgment (it marks the task and judges the
+      latest committed attempt), so nothing waits for a "judged" state.
+    - `NoCommit` → `task_runs` (the attempt's `report` says why it ended), then
+      `task_start` for a new attempt or `task_amend`; never `task_checks` or `task_diff`,
+      which would read an older committed attempt.
   - A draft: approval's preconditions in `edit.rs` (`missing_delivery_requirements` over
     `effective_parts` and `plan_outcome_ids_in`, `BindingsRows::validate` over the plan's
     agreement bindings, and `plan.blockers`, which holds `Rules::approval_problems` and the
@@ -875,12 +892,12 @@ Rules for every task here:
       applies when a draft starts);
     - none → `by: person`, `page: "plan"` with the `plan_id` in `needs`, "approve".
   - At plans, for the live version of each active plan, each unfinished task's `TaskRun`
-    from `Runs::task(workflow, version, task)` (the task page's reader; its `start.code`,
-    `latest` and `author_waiting`). Runs checks the folder before the executor choice, so
-    the codes come in that order: `not_git` → `project_git_init`; `no_executor_choice` →
-    `executor_catalog` then `task_executor_set` for that task; `allowed` → `task_start`; a
-    running attempt or a waiting report → the hearing step; an ended attempt with no report
-    waiting → reviewing. `waiting` and the other codes add no step. The ten-step limit is
+    from `Runs::task(workflow, version, task)` (the task page's reader; its `start.code` and
+    `latest`). A task with a latest attempt takes its steps from `result_phase` above, not
+    from `start.code`. A task with none: Runs checks the folder before the executor choice,
+    so the codes come in that order: `not_git` → `project_git_init`; `no_executor_choice` →
+    `executor_catalog` then `task_executor_set` for that task; `allowed` → `task_start`.
+    `waiting` and the other codes add no step. The ten-step limit is
     applied after this mapping, over the steps that have a tool or a person to act, so a task
     that clears the others is never cut. Runs keeps the rule of what blocks a start; `next`
     only maps its code to the tool that clears it.
@@ -889,7 +906,8 @@ Rules for every task here:
 - Touch: `crates/project-state/src/{lib.rs,model.rs,state.rs}` and a new
   `crates/project-state/src/next.rs`, `crates/project-state/contract.yaml`,
   `crates/core-design/src/{map_rules.rs,map_proposals.rs,model.rs,lib.rs}`,
-  `crates/core-design/contract.yaml`, `crates/core-runs/src/{author.rs,lib.rs}` (`hears`),
+  `crates/core-design/contract.yaml`, `crates/core-runs/src/{author.rs,lib.rs,model.rs}` and
+  `store/author.rs` (`hears`, `result_phase`, `ResultPhase`),
   `crates/core-runs/contract.yaml`, `crates/core-plans/src/{lib.rs,model.rs}` and
   `store/{design_parts.rs,edit.rs,read.rs}` (`draft_readiness`, approval calling it),
   `crates/core-plans/contract.yaml`,
@@ -910,6 +928,13 @@ Rules for every task here:
   ended attempt and the next wait acknowledges it, `next` names `task_checks`, `task_diff`
   and `task_done` / `task_amend`, not `task_wait`; after `task_done` the task is gone from
   `next`.
+  `next_waits_while_checks_run` (built on `a_wait_during_slow_checks_does_not_answer_none_running`
+  in external_author.rs): an attempt committed with its checks still running is
+  `Reporting`, and `next` gives its author `task_wait`, never `task_checks` or `task_diff`.
+  `next_does_not_review_an_attempt_without_a_commit`: a task whose first attempt committed
+  and whose second ended `Failed` with no commit, its report acknowledged, is `NoCommit`;
+  `next` names `task_runs` and `task_start` / `task_amend`, and names neither `task_checks`
+  nor `task_diff`.
   `next_keeps_the_task_that_unblocks`: a plan with twelve tasks where T1 to T10 need T11,
   `next` names `task_start` for T11.
   `next_leads_from_an_approved_plan_to_a_start`: with no git and no executor chosen, `next`

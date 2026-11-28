@@ -54,8 +54,13 @@ tool or the person's button, and `needs`:
   `plan_edit`; a missing part to `plan_edit` (a task writing into the part) or the Project
   map page; a missing outcome to the person on the Roadmap page, since no agent tool links
   one to an existing draft.
-- After an attempt ends and its report has reached its author, the next steps are the review:
-  `task_checks`, `task_diff`, then `task_done` (which is the judgment) or `task_amend`.
+- Where an attempt's result stands is Runs' answer, one phase: running; reporting (checks
+  still running or the report not yet kept); report waiting for its author; ready for review;
+  ended with no commit. While it runs, reports or waits, its author hears it (an external
+  author through `task_wait`). Ready for review, the steps are `task_checks`, `task_diff`,
+  then `task_done` (which is the judgment) or `task_amend`. Ended with no commit, the agent
+  reads why (`task_runs`) and starts a new attempt or amends the task; it is never sent to
+  `task_checks` or `task_diff`, which would read an older committed attempt.
 - The step limit counts steps an agent or the person can take, after blocked tasks are
   dropped, so the task that unblocks the others is never cut.
 - `ProjectState` builds `next` from the owners that hold each fact: Design (stage, vision,
