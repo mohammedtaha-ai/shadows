@@ -40,7 +40,7 @@ tool or the person's button, and `needs`:
 | idea, vision | `vision_propose` per missing field | the fields still empty |
 | map | `map_propose` `first`, or `add` for a missing kind | each required kind and each waivable kind, with its layers (id, role, required) and the standards' rule ids |
 | roadmap | `roadmap_propose` `first` | the approved part ids and titles |
-| plans | `draft_start`, `task_ready` / `task_start` | the roadmap's outcomes and the approved parts, the plans with tasks ready to start |
+| plans | `draft_start`; per task, what clears its start: `executor_catalog` and `task_executor_set`, `project_git_init`, then `task_start`, `task_wait`, `task_done` | the roadmap's outcomes and the approved parts; each unfinished task and the code that blocks its start |
 | any | the person's approval | each pending proposal and the page that approves it |
 
 - A step names only tools both the Planner and an external connection hold, so the answer does
@@ -52,6 +52,9 @@ tool or the person's button, and `needs`:
 - What a map proposal needs (kinds, waivable kinds, layers, rule ids) is Design's: Design
   already applies those rules over the project's effective standards (`MapRules`), so it
   answers them too, and `ProjectState` does not read Standards itself.
+- A task is never ready without a chosen executor, and Start refuses a folder with no git.
+  Runs already answers each task's blocker (`TaskRun.start.code`); `next` maps that code to
+  the tool that clears it, so an agent reaches its first attempt from a plan just approved.
 - `next` is on the MCP answer only. The HTTP view the web reads
   (`GET /api/projects/{id}/state`) does not change, so the web needs no request.
 
@@ -62,6 +65,8 @@ its path (`parts[0].layers`), what is wrong and, when the finding has them, the 
 A roadmap proposal's shape checks answer the same list. One method per rule keeps doing the
 check; it collects instead of returning at the first finding.
 
+- A finding's path names the field in the agent's request. An `add` or `change` is checked on
+  the map merged with the old parts, so a finding is mapped back to the request's own part.
 - The finding list is one type for map and roadmap. Over MCP it is data. Over HTTP the code
   stays `MAP_REFUSED` (422) and the message lists every finding, one per line, each still
   prefixed by its code, so the web's shape does not change.
@@ -72,7 +77,10 @@ check; it collects instead of returning at the first finding.
 
 `map_propose` runs the checks approval runs on the whole map: missing kinds, waivers and, for a
 first map, unserved goals and legacy parts needing adoption. `roadmap_propose` runs its
-approval's one check that it lacks: a remove of an outcome that has children or plans. A
+approval's tree checks: a remove of an outcome that has children or plans, and an outcome
+placed under itself or its own descendant. Which outcomes have plans is Plans' (it owns the
+links), so, as for the approval, Plans reads them in the proposal's transaction and hands
+them to Design; `roadmap_propose` enters through Plans. A
 proposal approval would refuse is refused when proposed. Each check is one method that both
 the proposal and the approval call.
 
@@ -89,7 +97,10 @@ the proposal and the approval call.
   as it already links `parts` there. The Roadmap page's own link goes through a design edit
   with an expected revision, which an agent starting a draft does not hold, so it is not used.
 - An external agent's `draft_start` takes `command_id`, as its other writes do, and its
-  idempotency anchors on it. `draft_prepare` and `draft_ref` go, with the table that held the
+  idempotency anchors on it, recorded under the project whether or not it names a plan: one
+  `command_id` names one start, never a version in two plans. A retry is answered from the
+  record before any check of a new write, so a start that succeeded still answers after its
+  plan is archived. `draft_prepare` and `draft_ref` go, with the table that held the
   refs. Starting a plan's next version needs `plan_id` and `reason` only. This replaces the
   draft reference of the external connections spec ("Scope and alternatives").
 
@@ -129,7 +140,13 @@ Shadows conversation.
 3. A first map with no `database` part is refused by `map_propose`; an approvable one still
    approves.
 4. `draft_start` with `outcomes` produces a plan with no `approval_missing` outcome.
-5. An external `draft_start` with `command_id` and a replay of it answer the same plan, and a
-   next version starts with `plan_id` and `reason`.
-6. A live rerun of the `testing10` path from idea to done task needs no refusal the `next` answer
+5. An external `draft_start` with `command_id` and a replay of it answer the same plan, also
+   after the plan is archived; the same `command_id` with another `plan_id` conflicts; a next
+   version starts with `plan_id` and `reason`.
+6. A roadmap remove of a planned outcome, and a change placing an outcome under its child, are
+   refused when proposed; a remove whose outcome gained a plan after it was proposed is
+   refused at approval.
+7. From a plan just approved, with no executor chosen and no git, `next` leads to
+   `task_start`.
+8. A live rerun of the `testing10` path from idea to done task needs no refusal the `next` answer
    did not prevent.

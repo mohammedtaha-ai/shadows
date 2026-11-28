@@ -733,6 +733,11 @@ Rules for every task here:
     shape findings move from `STORAGE_CONSTRAINT_VIOLATION` to `MAP_REFUSED` (MCP only:
     `roadmap_propose` has no HTTP route).
   - Over MCP, `refusal.rs` answers `MAP_REFUSED` with `findings` as data beside the message.
+  - `path` names the field in the agent's request, never the merged map: for `add` and
+    `change`, `map_proposal_shape.rs` checks the map merged with the old parts, so a finding
+    on a part the request sent is mapped back by its key to that part's index in
+    `args.parts`; a finding on an old part the request did not send names it as
+    `map.<part_id>`.
 - Touch: `crates/core-design/src/{map_rules.rs,error.rs,ops.rs,map_proposals.rs,lib.rs}`,
   `crates/core-design/src/store/{map_proposal_shape.rs,roadmap_shape.rs,roadmap_proposals.rs,vision.rs}`,
   `crates/core-design/contract.yaml`, `crates/core-design/tests/{map_rules.rs,roadmap_shape.rs}`,
@@ -746,16 +751,24 @@ Rules for every task here:
   first map with `folder: "."`, an unknown rule and a part missing two required layers, and is
   refused once with four findings: the folder's, `unknown_rule` and two
   `missing_layer`, each with its `path`, the layer findings' `allowed` holding the kind's
-  layer ids; and `a_roadmap_proposal_names_every_finding` (design_parts/roadmap.rs) gets two
-  findings from one proposal with two bad outcomes.
+  layer ids; `an_added_part_finding_names_the_request_field` (same file): an `add` of one
+  part with an unknown rule over an approved map of three parts is refused with `path`
+  `parts[0].contract.rules[0]`; and `a_roadmap_proposal_names_every_finding`
+  (design_parts/roadmap.rs) gets two findings from one proposal with two bad outcomes.
 
 ### B-270 · A proposal is checked as its approval will be
 
 - Status: todo
-- Owner: `Design`.
+- Owner: `Design`; for the roadmap, `Plans` supplies which outcomes have plans, as it does for
+  the roadmap's approval.
 - Read: `store/map_approval.rs` (`approve_map_proposal_in`: missing kinds against the old map,
   waivers, unserved goals, legacy parts), `store/map_proposals.rs`, `map_proposals.rs`,
-  `store/roadmap_approval.rs` (`remove`: children or plans), `store/roadmap_proposals.rs`.
+  `store/roadmap_approval.rs` (`create`'s containment cycle, `change`, `remove`: children or
+  plans), `roadmap_proposals.rs` (`propose_roadmap`), `store/roadmap_proposals.rs`
+  (`propose_roadmap_in`), `store/hierarchy.rs` (`check_parent`), `store/outcome_edit.rs`
+  (`OutcomeMove`), `crates/core-plans/src/roadmap_approval.rs` (`approve_roadmap_with`:
+  `outcomes_with_plans_in` read in the approval's transaction),
+  `crates/shadows-mcp/src/workspace_tools.rs` (`roadmap_propose`).
 - Interfaces:
   - `MapProposalShapeRows::approvable_in(conn, project, args: &MapPropose, vision,
     standards) -> Result<Vec<Finding>, StorageError>` in `store/map_proposal_shape.rs`: the
@@ -764,19 +777,44 @@ Rules for every task here:
     `unserved_goal`, `legacy_parts`. `map_propose` refuses them as `MAP_REFUSED`; the approval
     keeps today's answer over HTTP (`STAGE_BLOCKED` "missing part: …" / "unserved goals: …",
     the legacy-part `Constraint`), so the web's approve button sees no change.
-  - `roadmap_approval.rs`'s outcome-has-children-or-plans check becomes one private method
-    both `roadmap_propose` (for a remove) and the approval call.
+  - `RoadmapShapeRows::approvable_in(conn, project, action: RoadmapAction,
+    outcome_id: Option<&OutcomeId>, outcomes: &[ProposedOutcome], planned: &BTreeSet<String>) -> Result<Vec<Finding>, StorageError>` in
+    `store/roadmap_shape.rs`: the checks `approve_roadmap_in` runs on the outcome tree, moved
+    here and called by both. Findings: `outcome_has_children` / `outcome_has_plans` for a
+    remove; `outcome_cycle` for a `first` whose `parent_key`s loop and for a `change` whose
+    parent is the outcome itself or one of its descendants, using `HierarchyRows::check_parent`
+    as `OutcomeMove` does. The approval keeps today's HTTP answers (`STAGE_BLOCKED` "outcome
+    has children or plans", the cycle `Constraint`).
+  - `planned` comes from Plans, which owns `design_outcome_plan`, in the proposal's own
+    transaction, as for the approval: `Plans::propose_roadmap(&self, grant: &Grant,
+    args: RoadmapPropose) -> Result<RoadmapProposal, PlansError>` opens the write, reads
+    `outcomes_with_plans_in` and calls `Design::propose_roadmap_in(conn, ctx, writer, project,
+    turn, args, planned: &BTreeSet<String>)`. Design keeps building the writer and command
+    context (`proposal_writer`, `proposal_command`) through one public method
+    `Design::roadmap_proposal_command(&self, grant, &mut RoadmapPropose) ->
+    Result<(Writer, Option<OperationId>, CommandContext), DesignError>`, and `Design::propose_roadmap` goes.
+    The MCP `roadmap_propose` calls `app.plans().propose_roadmap`.
   - Approver and status checks stay in approval only: the Planner's first map with waivers,
     and a superseded or outdated proposal.
-- Touch: `crates/core-design/src/store/{map_approval.rs,map_proposal_shape.rs,map_proposals.rs,roadmap_approval.rs,roadmap_proposals.rs}`,
-  `crates/core-design/src/map_rules.rs`, `crates/core-design/contract.yaml`,
-  `crates/shadows-core/tests/design_parts/{map_proposals.rs,map.rs,roadmap_changes.rs}`.
+  - The approval checks again in its own transaction, so a remove whose outcome gained a plan
+    after it was proposed is still refused.
+- Touch: `crates/core-design/src/store/{map_approval.rs,map_proposal_shape.rs,map_proposals.rs,roadmap_approval.rs,roadmap_proposals.rs,roadmap_shape.rs,hierarchy.rs}`,
+  `crates/core-design/src/{map_rules.rs,roadmap_proposals.rs}`,
+  `crates/core-design/contract.yaml`, `crates/core-plans/src/{roadmap_approval.rs,lib.rs}`,
+  `crates/core-plans/contract.yaml`, `crates/shadows-mcp/src/workspace_tools.rs`,
+  `crates/shadows-mcp/src/contract.yaml`,
+  `crates/shadows-core/tests/design_parts/{map_proposals.rs,map.rs,roadmap_changes.rs}`, and
+  any test that calls `design().propose_roadmap` (the build names them).
 - Needs: B-269.
 - Done when: `a_map_proposal_approval_would_refuse_is_refused` (design_parts/map_proposals.rs):
   a first map with no `database` part is refused by `map_propose` with a `missing_kind`
   finding for `database`, and the same map with a `database` part is proposed and approved;
-  `a_roadmap_remove_of_a_planned_outcome_is_refused` (design_parts/roadmap_changes.rs) is
-  refused at proposal.
+  in design_parts/roadmap_changes.rs: `a_roadmap_remove_of_a_planned_outcome_is_refused`
+  (refused at proposal with `outcome_has_plans`);
+  `a_roadmap_change_under_its_own_child_is_refused` (a `change` that moves an outcome under
+  its child is refused at proposal with `outcome_cycle`);
+  `a_remove_planned_after_its_proposal_is_refused_at_approval` (a remove proposed while the
+  outcome had no plan, then a plan linked to it, is refused by the approval).
 
 ### B-271 · `project_state` answers the stage's next steps
 
@@ -784,6 +822,9 @@ Rules for every task here:
 - Owner: `ProjectState` (`crates/project-state/contract.yaml`); Design answers what a map
   proposal needs.
 - Read: `crates/project-state/src/{lib.rs,model.rs,state.rs}` (`state_for`, `facts`),
+  `crates/core-runs/src/ready_group.rs` (a task with no chosen executor is never ready),
+  `crates/core-runs/src/lib.rs` (`Runs::task`, `TaskRun.start`), `ready.rs`
+  (`start_answer`'s codes), `crates/shadows-mcp/src/run_tools.rs` (the setup tools' names),
   `crates/core-design/src/map_rules.rs` (`missing_kinds`, `check_layers`),
   `crates/core-standards/src/model.rs` (`mandatory_parts`, `layers`),
   `crates/core-design/src/{proposals.rs,map_proposals.rs,roadmap_proposals.rs}`
@@ -803,6 +844,14 @@ Rules for every task here:
     outcome: Option<&OutcomeId>) -> Result<AgentStateView, ProjectStateError>`: `state_for`
     plus `next` per the spec's table. No grant argument: a step names only tools both
     inventories hold, and an approval is `by: person` with its page.
+  - At plans, `next` takes the agent from an approved plan to a closed task, using each
+    unfinished task's `TaskRun` from `Runs::task(workflow, version, task)` (the reader the
+    task page uses; its `start.code` and `latest`), for the live version of each active
+    plan, first unfinished tasks first and at most ten: `no_executor_choice` → `executor_catalog` then `task_executor_set`
+    for that task; `not_git` → `project_git_init`; `allowed` → `task_start`; an attempt
+    running → `task_wait`; an attempt ended and judged → `task_done` (or `task_amend`).
+    `waiting` and the other codes name the code and add no step. Runs keeps the rule of
+    what blocks a start; `next` only maps its code to the tool that clears it.
   - The MCP `project_state` tool calls `agent_state_for`; its description says to read `next`
     before each step. The HTTP route keeps `state_for` and `ProjectStateView`.
 - Touch: `crates/project-state/src/{lib.rs,model.rs,state.rs}` and a new
@@ -815,9 +864,12 @@ Rules for every task here:
 - Done when: `project_state_next` passes: at idea `next` names `vision_propose` with the empty
   fields; at map it names `map_propose` `first` with `database` `required: true` and its
   layers; with a pending map proposal it names the person and the Project map page; at
-  roadmap the approved part ids; at plans the outcomes and a ready task. The answers for a
-  Planner grant and an external grant are equal, and `GET /api/projects/{id}/state` has no
-  `next` (`git diff --exit-code api/` clean).
+  roadmap the approved part ids; at plans the outcomes. From a plan just approved, with no
+  executor chosen and a folder with no git: `next` names `executor_catalog` and
+  `task_executor_set`; after the choice, `project_git_init`; after it, `task_start`
+  (`next_leads_from_an_approved_plan_to_a_start`). The answers for a Planner grant and an
+  external grant are equal, and `GET /api/projects/{id}/state` has no `next`
+  (`git diff --exit-code api/` clean).
 
 ### B-272 · `draft_start` links the outcomes it serves
 
@@ -865,6 +917,16 @@ Rules for every task here:
     (`GRANT_SCOPE` "an external agent names a command_id") and uses it as the command id;
     the same id with the same arguments replays, with others is `CommandConflict`. The
     Planner's path keeps its `Anchor::Operation` and ignores `command_id`.
+  - One fixed scope: an external `draft_start` records its command under the project
+    (`("Project", project)` in `start_draft`'s `recorded` lookup) whether or not it names a
+    plan, so the same `command_id` with another `plan_id` is `CommandConflict`, never a
+    second version in another plan. The Planner's path keeps its scopes.
+  - Order in `start_draft`'s write: the writer's grant is live (`check_writer`), then the
+    replay (`recorded`), then every check of a new write (`plan_in`, the roadmap,
+    `require_active`, the latest version). `external_draft`'s archive check before the write
+    (`plan_in_project`, `PlanState::Archived`) goes: `require_active` inside the write
+    holds it, so a retry of a start that succeeded answers its first plan even after the
+    plan is archived.
   - A next version: `plan_id` and `reason` with a `command_id`, no other argument.
   - Removed: `Plans::prepare_draft`, `Grants::prepare_draft`, `Grants::bind_draft_ref`,
     `prepare_draft_for_test`, `Anchor::DraftRef`, the `draft_ref` argument of `start_draft`,
@@ -885,6 +947,11 @@ Rules for every task here:
   an external `draft_start` and its replay with the same `command_id` answer the same plan;
   after approval, `plan_id` and `reason` with a new `command_id` start version 2; the MCP
   tool list has no `draft_prepare` and `mcp_server` counts 44.
+  `a_command_id_names_one_plan` (same file): the `command_id` that started a version of plan
+  A, sent again with plan B's `plan_id`, is `COMMAND_CONFLICT` and plan B gains no version.
+  `a_start_replays_after_its_plan_is_archived` (same file): a successful external start,
+  its plan then archived, replayed with the same `command_id` and arguments, answers the
+  first plan.
 
 ### B-274 · A write's description points to the menu
 
@@ -904,8 +971,10 @@ Rules for every task here:
 
 - Status: todo
 - Owner: the controller with Mohammed; no code.
-- Run: a fresh project from idea to a done task as an external Claude Code agent, reading
-  `project_state`'s `next` before each step.
+- Run: a fresh project, its folder with no git and no executor chosen, from idea to a done
+  task as an external Claude Code agent, reading `project_state`'s `next` before each step:
+  through the plan's approval, the executor choice, `project_git_init`, `task_start`, the
+  attempt's report on `task_wait`, and `task_done`.
 - Needs: B-269 to B-274.
 - Done when: `docs/evidence/<date>-guided-mcp-tools-live.md` records the run, and no refusal
   came that `next` did not foresee.
