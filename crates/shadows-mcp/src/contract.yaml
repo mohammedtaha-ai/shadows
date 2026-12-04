@@ -156,7 +156,7 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # turn, without task_report. task_stop translates { command_id, attempt_id } to Runs::stop_for
 # with the caller's grant and answers the Attempt once its Stop is confirmed; the Planner's and
 # an external connection's grants list it. Tested by
-# task_conflict_routes::only_an_executor_reports_and_only_a_planner_stops.
+# task_conflict_routes::only_an_executor_reports_and_only_an_author_stops.
 # task_wait translates { seconds?, ack? } to Runs::author_wait with the connection's project
 # grant and answers its AuthorWait; seconds defaults to 45 and is held to 50, under the about 60
 # seconds an MCP client allows one call. Only an external connection's grant lists it. Tested by
