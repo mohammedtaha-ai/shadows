@@ -312,10 +312,20 @@ functions:
       # Every revision, ordered by the id's number, then version.
     accept_decision:
       signature: "(&self, command_id: String, project: &ProjectId, id: &str, version: i64) -> Result<DecisionRecord, DesignError>"
-      # The person only, over HTTP; no MCP tool accepts. Replay classified first. The
-      # revision must be proposed and its id's latest, else DecisionStale (409). One write:
-      # it becomes accepted with the person's ApprovedBy, the id's earlier accepted revision
-      # becomes superseded, and DecisionAccepted is appended; superseding adds no event.
+      # The person, over HTTP. The store checks the approver (Grants::authorise_in) before
+      # replay is classified, then the revision must be proposed and its id's latest, else
+      # DecisionStale (409). One write: it becomes accepted with the approver's ApprovedBy,
+      # the id's earlier accepted revision becomes superseded, and DecisionAccepted is
+      # appended with the approver's actor; superseding adds no event. A replay answers
+      # the recorded revision as it is now.
+    accept_decision_as_external:
+      signature: "(&self, grant: &Grant, command_id: Option<String>, id: &str, version: i64) -> Result<DecisionRecord, DesignError>"
+      # An external agent, after the person said yes to its question. Only a project
+      # grant: a thread grant is GrantScope (the person accepts a Planner's decision on its
+      # card). Approver and command from agent_approval (command_id required, else
+      # InvalidCommand). A revoked or unlinked connection is GrantInvalid; a revision whose
+      # grant_id is not this grant is GrantScope. Records principal user:local, agent
+      # external:<grant>, no request; the same write as accept_decision.
     decision_in:
       signature: "(conn, project: &ProjectId, id: &str, version: i64) -> Result<Option<DecisionRecord>, DesignError>"
       # Plans reads a pinned revision inside its edit's write and its task context.

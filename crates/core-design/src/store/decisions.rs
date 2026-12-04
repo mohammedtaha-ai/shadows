@@ -4,7 +4,7 @@ use super::proposal_origin::ProposalOrigin;
 use crate::decisions::DecisionRules;
 use crate::{DecisionInput, DecisionRecord, DecisionState, DesignError, OperationId, ProjectId};
 use core_db::{CommandContext, JournalEntry, Storage, StorageError};
-use core_grants::{ApprovedBy, Approver, Writer};
+use core_grants::{ApprovedBy, Approver, Grants, Writer};
 use core_threads::ThreadEntryKind;
 use sqlx::SqliteConnection;
 
@@ -134,13 +134,19 @@ impl DesignStore {
         project: &ProjectId,
         id: &str,
         version: i64,
+        approver: &Approver,
     ) -> Result<DecisionRecord, DesignError> {
-        let (mut ctx, project, id, ts) =
-            (ctx.clone(), project.clone(), id.to_string(), Storage::now());
+        let (mut ctx, project, id, approver, ts) = (
+            ctx.clone(),
+            project.clone(),
+            id.to_string(),
+            approver.clone(),
+            Storage::now(),
+        );
         self.storage
             .write_txn_as::<_, _, DesignError>(move |conn| {
                 Box::pin(async move {
-                    let approver = Approver::Person;
+                    Grants::authorise_in(conn, &approver, &project).await?;
                     ctx.agent = Some(approver.agent());
                     if let Some(at) =
                         CommandContext::classify(conn, &ctx, "Project", project.as_str()).await?
@@ -159,6 +165,13 @@ impl DesignStore {
                         return Err(DesignError::DecisionStale(format!(
                             "{id} v{version} is not its latest proposed revision"
                         )));
+                    }
+                    if let Approver::External(external) = &approver
+                        && external.writer.grant() != record.grant_id.as_ref()
+                    {
+                        return Err(DesignError::GrantScope(
+                            "an external agent accepts only its own decisions".into(),
+                        ));
                     }
                     let approved = ApprovedBy {
                         principal: "user:local".into(),

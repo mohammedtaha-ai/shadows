@@ -488,3 +488,133 @@ async fn a_decision_from_before_0088_reads_its_author() {
         .unwrap();
     storage.close().await.unwrap();
 }
+
+impl Fixture {
+    async fn accept_as(
+        &self,
+        grant: &Grant,
+        cmd: &str,
+        id: &str,
+        v: i64,
+    ) -> Result<DecisionRecord, DesignError> {
+        self.core
+            .design()
+            .accept_decision_as_external(grant, Some(cmd.into()), id, v)
+            .await
+    }
+
+    async fn propose_as(&self, grant: &Grant, cmd: &str, i: DecisionInput) -> DecisionRecord {
+        self.core
+            .design()
+            .propose_decision(grant, cmd.into(), i)
+            .await
+            .unwrap()
+    }
+
+    async fn states(&self) -> Vec<(i64, DecisionState)> {
+        (self.core.design().decisions(&self.project).await.unwrap())
+            .into_iter()
+            .map(|d| (d.version, d.state))
+            .collect()
+    }
+}
+
+#[tokio::test]
+async fn an_external_agent_accepts_its_own_decision() {
+    let f = Fixture::new().await;
+    let (_, grant) = f.external("accepting-connection").await;
+    f.propose_as(&grant, "x1", input("Queries", None, None))
+        .await;
+    f.accept("a1", "D1", 1).await.unwrap();
+    f.propose_as(&grant, "x2", input("Queries, revised", Some("D1"), Some(1)))
+        .await;
+    let accepted = f.accept_as(&grant, "x3", "D1", 2).await.unwrap();
+    assert_eq!(accepted.state, DecisionState::Accepted);
+    let by = accepted.approved_by.unwrap();
+    assert_eq!(by.principal, "user:local");
+    assert_eq!(by.agent, format!("external:{}", grant.id));
+    assert_eq!(
+        f.states().await,
+        vec![(1, DecisionState::Superseded), (2, DecisionState::Accepted)]
+    );
+    assert_eq!(
+        f.count("SELECT count(*) FROM durable_event WHERE kind = 'DecisionAccepted'")
+            .await,
+        2,
+        "one event per acceptance"
+    );
+    f.close().await;
+}
+
+#[tokio::test]
+async fn another_connection_cannot_accept_it() {
+    let f = Fixture::new().await;
+    let (_, a) = f.external("connection-a").await;
+    let (_, b) = f.external("connection-b").await;
+    f.propose_as(&a, "x1", input("Queries", None, None)).await;
+    let refused = f.accept_as(&b, "x2", "D1", 1).await;
+    assert_eq!(code(refused.unwrap_err()), ErrorCode::GrantScope);
+    assert_eq!(f.states().await, vec![(1, DecisionState::Proposed)]);
+    f.close().await;
+}
+
+#[tokio::test]
+async fn an_external_accept_of_an_old_version_is_stale() {
+    let f = Fixture::new().await;
+    let (_, grant) = f.external("stale-connection").await;
+    f.propose_as(&grant, "x1", input("Queries", None, None))
+        .await;
+    f.propose_as(&grant, "x2", input("Again", Some("D1"), Some(1)))
+        .await;
+    let stale = f.accept_as(&grant, "x3", "D1", 1).await;
+    assert_eq!(code(stale.unwrap_err()), ErrorCode::DecisionStale);
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_planner_grant_cannot_accept_through_the_external_path() {
+    let f = Fixture::new().await;
+    f.propose("p1", input("Queries", None, None)).await.unwrap();
+    let refused = f.accept_as(&f.grant, "x1", "D1", 1).await;
+    assert_eq!(code(refused.unwrap_err()), ErrorCode::GrantScope);
+    assert_eq!(f.states().await, vec![(1, DecisionState::Proposed)]);
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_revoked_connection_cannot_accept() {
+    let f = Fixture::new().await;
+    let (issued, grant) = f.external("revoked-connection").await;
+    f.propose_as(&grant, "x1", input("Queries", None, None))
+        .await;
+    f.core
+        .grants()
+        .update_external_projects(
+            "unlink".into(),
+            &issued.connection.id,
+            issued.connection.project_revision,
+            Vec::new(),
+        )
+        .await
+        .unwrap();
+    let refused = f.accept_as(&grant, "x2", "D1", 1).await;
+    assert_eq!(code(refused.unwrap_err()), ErrorCode::GrantInvalid);
+    assert_eq!(f.states().await, vec![(1, DecisionState::Proposed)]);
+    f.close().await;
+}
+
+#[tokio::test]
+async fn an_external_accept_replays_as_it_is_now() {
+    let f = Fixture::new().await;
+    let (_, grant) = f.external("replay-connection").await;
+    f.propose_as(&grant, "x1", input("Queries", None, None))
+        .await;
+    f.accept_as(&grant, "c1", "D1", 1).await.unwrap();
+    f.propose_as(&grant, "x2", input("Again", Some("D1"), Some(1)))
+        .await;
+    f.accept("a2", "D1", 2).await.unwrap();
+    let replay = f.accept_as(&grant, "c1", "D1", 1).await.unwrap();
+    assert_eq!(replay.version, 1);
+    assert_eq!(replay.state, DecisionState::Superseded);
+    f.close().await;
+}

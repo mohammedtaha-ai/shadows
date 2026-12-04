@@ -3,6 +3,7 @@
 use super::Design;
 use crate::{DecisionInput, DecisionRecord, DesignError, Grant, ProjectId};
 use core_db::CommandContext;
+use core_grants::{Approver, GrantKind};
 
 impl Design {
     /// A proposed revision with a project event and a card for a Planner's turn.
@@ -61,7 +62,35 @@ impl Design {
             serde_json::json!({"project":project,"decision":id,"version":version}),
         );
         self.store
-            .accept_decision_in(&ctx, project, id, version)
+            .accept_decision_in(&ctx, project, id, version, &Approver::Person)
+            .await
+    }
+
+    /// An external agent accepts the latest, proposed revision `version` of `id`, which
+    /// its own connection proposed, after the person said yes to its question.
+    pub async fn accept_decision_as_external(
+        &self,
+        grant: &Grant,
+        command_id: Option<String>,
+        id: &str,
+        version: i64,
+    ) -> Result<DecisionRecord, DesignError> {
+        if grant.kind != GrantKind::Project {
+            return Err(DesignError::GrantScope(
+                "the person accepts a Planner's decision on its card".into(),
+            ));
+        }
+        let project = &grant.project_id;
+        let (approver, ctx) = self
+            .agent_approval(
+                grant,
+                command_id,
+                "DecisionAccept",
+                serde_json::json!({"project":project,"decision":id,"version":version}),
+            )
+            .await?;
+        self.store
+            .accept_decision_in(&ctx, project, id, version, &approver)
             .await
     }
 
