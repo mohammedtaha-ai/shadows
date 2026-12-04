@@ -2339,7 +2339,8 @@
         "enum": [
           "proposed",
           "accepted",
-          "superseded"
+          "superseded",
+          "declined"
         ],
         "type": "string"
       },
@@ -7509,7 +7510,8 @@
         "enum": [
           "Pending",
           "Approved",
-          "Superseded"
+          "Superseded",
+          "Declined"
         ],
         "type": "string"
       },

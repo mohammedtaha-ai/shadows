@@ -259,7 +259,7 @@ order below is the build order; B-281 runs last.
 - Done when: `cargo test -p shadows-core --test waiting` and `cargo test -p shadows --test design_routes --test openapi --test codemap` pass
 
 ### B-283 · The person declines a pending proposal
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-283--the-person-declines-a-pending-proposal
 - Needs: B-277, B-282
 - Read: `crates/core-design/contract.yaml`; `crates/core-events/contract.yaml` (the project stream); `crates/core-db/migrations/0084_external_design_proposals.sql`

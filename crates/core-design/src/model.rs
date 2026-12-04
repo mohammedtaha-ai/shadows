@@ -352,6 +352,7 @@ pub enum DecisionState {
     Proposed,
     Accepted,
     Superseded,
+    Declined,
 }
 
 /// One revision of a project decision as Design holds it.

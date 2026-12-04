@@ -291,6 +291,10 @@ functions:
       signature: "(&self, grant: &Grant, args: VisionPropose) -> Result<VisionProposal, DesignError>"
       # Planner grant with a running turn or external project grant with a command id.
       # The writer is rechecked in the proposal write.
+    decline_proposal:
+      signature: "(&self, command_id: String, project: &ProjectId, target: DeclineTarget) -> Result<DeclineOutcome, DesignError>"
+      # The person declines a pending proposal or its latest proposed decision revision.
+      # One transaction changes the status, records the command and publishes the decline.
     waiting:
       signature: "(&self, project: &ProjectId) -> Result<Waiting, DesignError>"
       # One project snapshot classifies external proposals and decision revisions, with reasons.

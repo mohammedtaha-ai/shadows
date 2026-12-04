@@ -44,6 +44,7 @@ impl Design {
                     Some(AnsweredOutcome::Superseded)
                 }
                 DecisionState::Accepted => Some(AnsweredOutcome::Approved),
+                DecisionState::Declined => Some(AnsweredOutcome::Declined),
             };
             waiting.push(WaitingItem::Decision(row), outcome);
         }
@@ -61,6 +62,7 @@ fn proposal_outcome(status: ProposalStatus, outdated: bool) -> Option<AnsweredOu
         ProposalStatus::Pending => None,
         ProposalStatus::Approved => Some(AnsweredOutcome::Approved),
         ProposalStatus::Superseded => Some(AnsweredOutcome::Superseded),
+        ProposalStatus::Declined => Some(AnsweredOutcome::Declined),
     }
 }
 

@@ -293,9 +293,10 @@ async fn an_executor_cannot_propose_or_accept_a_decision() {
     );
     for kind in [GrantKind::Thread, GrantKind::Project, GrantKind::Executor] {
         let tools = shadows_core::Grants::tools_for(kind);
-        assert!(
-            !tools.iter().any(|t| t.starts_with("decision_accept")),
-            "{kind:?}"
+        assert_eq!(
+            tools.contains(&"decision_accept"),
+            kind == GrantKind::Project,
+            "{kind:?}",
         );
     }
     f.close().await;

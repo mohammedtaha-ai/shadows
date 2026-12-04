@@ -21,6 +21,7 @@ pub enum ProposalStatus {
     Pending,
     Approved,
     Superseded,
+    Declined,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]

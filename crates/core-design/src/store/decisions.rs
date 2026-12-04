@@ -159,6 +159,11 @@ impl DesignStore {
                             "{id} has no version {version}"
                         )));
                     };
+                    if record.state == DecisionState::Declined {
+                        return Err(DesignError::DecisionStale(
+                            "this proposal was declined".into(),
+                        ));
+                    }
                     if record.state != DecisionState::Proposed
                         || latest(conn, &project, &id).await? != Some(version)
                     {

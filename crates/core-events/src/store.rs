@@ -97,6 +97,8 @@ impl EventsStore {
                                'ProjectRemoved', 'AgreementChanged', 'ProjectStandardsSaved',
                                'VisionProposed', 'MapProposed', 'RoadmapProposed',
                                'RoadmapApproved', 'DecisionProposed', 'DecisionAccepted',
+                                'VisionProposalDeclined', 'MapProposalDeclined',
+                                'RoadmapProposalDeclined', 'DecisionDeclined',
                                'PermissionsChanged',
                                'MessageAdded', 'DesignElementChanged', 'CodeRecordChanged',
                                'TaskProgressChanged', 'ThreadRetitled', 'ThreadRemoved',

@@ -8,6 +8,8 @@ pub use agreement_scope::AgreementOrigin;
 mod agreement_validation;
 mod agreements;
 mod decisions;
+mod decline;
+pub use decline::{DeclineOutcome, DeclineTarget};
 mod elements;
 mod map_proposals;
 mod map_rules;

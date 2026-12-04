@@ -81,6 +81,11 @@ impl DesignStore {
                             )
                             .into());
                         }
+                        ProposalStatus::Declined => {
+                            return Err(crate::DesignError::InvalidCommand(
+                                "this proposal was declined".into(),
+                            ));
+                        }
                         ProposalStatus::Pending => {}
                     }
                     if p.outdated {
