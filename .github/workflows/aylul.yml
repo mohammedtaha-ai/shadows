@@ -56,6 +56,15 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Create the temp folder cargo's [env] names
+        # The root .cargo/config.toml points TMP and TEMP at target/tmp for
+        # every cargo run in this repository, the desktop's included. Cargo
+        # makes that folder only when it builds Core's integration tests; until
+        # then cl.exe has no temp folder and `ring`'s build script fails (D8050).
+        working-directory: .
+        shell: bash
+        run: mkdir -p target/tmp
+
       - name: Check formatting
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all --check
 
