@@ -229,3 +229,75 @@ pub(super) async fn element_revisions(
             .await?,
     ))
 }
+
+#[utoipa::path(post, path = "/api/projects/{id}/vision-proposals/{proposal_id}/decline",
+    tag = "design", request_body = VisionApprove,
+    params(("id" = ProjectId, Path), ("proposal_id" = String, Path)),
+    responses((status = 200, body = shadows_core::DeclineOutcome),
+        (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
+        (status = 422, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn decline_vision_proposal(
+    State(s): State<AppState>,
+    Path((project, id)): Path<(ProjectId, String)>,
+    Json(body): Json<VisionApprove>,
+) -> Result<Json<shadows_core::DeclineOutcome>, Failure> {
+    Ok(Json(
+        s.core
+            .design()
+            .decline_proposal(
+                body.command_id,
+                &project,
+                shadows_core::DeclineTarget::Vision(id),
+            )
+            .await?,
+    ))
+}
+
+#[utoipa::path(post, path = "/api/projects/{id}/map-proposals/{proposal_id}/decline",
+    tag = "design", request_body = VisionApprove,
+    params(("id" = ProjectId, Path), ("proposal_id" = String, Path)),
+    responses((status = 200, body = shadows_core::DeclineOutcome),
+        (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
+        (status = 422, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn decline_map_proposal(
+    State(s): State<AppState>,
+    Path((project, id)): Path<(ProjectId, String)>,
+    Json(body): Json<VisionApprove>,
+) -> Result<Json<shadows_core::DeclineOutcome>, Failure> {
+    Ok(Json(
+        s.core
+            .design()
+            .decline_proposal(
+                body.command_id,
+                &project,
+                shadows_core::DeclineTarget::Map(id),
+            )
+            .await?,
+    ))
+}
+
+#[utoipa::path(post, path = "/api/projects/{id}/decisions/{decision}/decline",
+    tag = "design", request_body = DecisionAccept,
+    params(("id" = ProjectId, Path), ("decision" = String, Path)),
+    responses((status = 200, body = shadows_core::DeclineOutcome),
+        (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
+        (status = 422, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn decline_decision(
+    State(s): State<AppState>,
+    Path((project, id)): Path<(ProjectId, String)>,
+    Json(body): Json<DecisionAccept>,
+) -> Result<Json<shadows_core::DeclineOutcome>, Failure> {
+    Ok(Json(
+        s.core
+            .design()
+            .decline_proposal(
+                body.command_id,
+                &project,
+                shadows_core::DeclineTarget::Decision {
+                    id,
+                    version: body.version,
+                },
+            )
+            .await?,
+    ))
+}

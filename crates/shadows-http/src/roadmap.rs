@@ -34,3 +34,26 @@ pub(super) async fn approve_roadmap_proposal(
             .await?,
     ))
 }
+
+#[utoipa::path(post, path = "/api/projects/{id}/roadmap-proposals/{proposal_id}/decline",
+    tag = "design", request_body = VisionApprove,
+    params(("id" = ProjectId, Path), ("proposal_id" = String, Path)),
+    responses((status = 200, body = shadows_core::DeclineOutcome),
+        (status = 404, body = ErrorBody), (status = 409, body = ErrorBody),
+        (status = 422, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn decline_roadmap_proposal(
+    State(s): State<AppState>,
+    Path((project, id)): Path<(ProjectId, String)>,
+    Json(body): Json<VisionApprove>,
+) -> Result<Json<shadows_core::DeclineOutcome>, Failure> {
+    Ok(Json(
+        s.core
+            .design()
+            .decline_proposal(
+                body.command_id,
+                &project,
+                shadows_core::DeclineTarget::Roadmap(id),
+            )
+            .await?,
+    ))
+}

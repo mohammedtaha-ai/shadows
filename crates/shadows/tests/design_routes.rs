@@ -4,6 +4,163 @@ use shadows_core::testing::{EventCursor, acp};
 mod app;
 
 #[tokio::test]
+async fn proposals_are_declined_over_http() {
+    let app = app::test_app_unseeded().await;
+    let design = app.core.design();
+    let connection = app
+        .core
+        .grants()
+        .issue_external("decline-connection".into(), None, vec![app.project.clone()])
+        .await
+        .unwrap()
+        .connection;
+    let grant = app
+        .core
+        .grants()
+        .external_project(&connection.id, &app.project)
+        .await
+        .unwrap();
+    let ops = [
+        shadows_core::VisionField::Purpose,
+        shadows_core::VisionField::Users,
+        shadows_core::VisionField::Goals,
+        shadows_core::VisionField::Boundaries,
+        shadows_core::VisionField::TechnicalDirection,
+    ]
+    .into_iter()
+    .map(|field| shadows_core::DesignOp::VisionItemAdd {
+        field,
+        text: "Design a terminal tool".into(),
+    })
+    .collect();
+    app.core
+        .plans()
+        .edit_design("seed".into(), &app.project, 0, ops)
+        .await
+        .unwrap();
+    let vision = design
+        .propose_vision(
+            &grant,
+            serde_json::from_value(json!({
+                "command_id":"vision","action":"add","field":"goals","text":"Ship sooner"
+            }))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    let parts: Vec<_> = ["backend", "database", "api"]
+        .into_iter()
+        .map(|kind| {
+            json!({
+                "key":kind,"content":{"title":kind,"responsibility":kind,"design":"",
+                    "kind":kind,"folder":kind,"layers":layers(kind),"serves":["G1"]}
+            })
+        })
+        .collect();
+    let map_args = |command: &str| {
+        serde_json::from_value(json!({
+            "command_id":command, "action":"first", "parts":parts,
+            "waivers":[{"part":"frontend","reason":"Terminal tool"}]
+        }))
+        .unwrap()
+    };
+    let map = design
+        .propose_map(&grant, map_args("first-map"))
+        .await
+        .unwrap();
+    let prefix = format!("/api/projects/{}", app.project);
+    let (status, body) = app::call(
+        &app,
+        "POST",
+        &format!("{prefix}/map-proposals/{}/decline", map.id),
+        Some(json!({"command_id":"decline-map"})),
+    )
+    .await;
+    assert_eq!(
+        (status, body),
+        (200, json!({"kind":"map","id":map.id,"version":null}))
+    );
+    let accepted_map = design
+        .propose_map(&grant, map_args("replacement-map"))
+        .await
+        .unwrap();
+    design
+        .approve_map_proposal("approve-map".into(), &app.project, &accepted_map.id)
+        .await
+        .unwrap();
+    let parts: Vec<_> = design
+        .parts(&app.project, None, None)
+        .await
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|part| part.id)
+        .collect();
+    let roadmap = app.core.plans().propose_roadmap(&grant, serde_json::from_value(json!({
+        "command_id":"roadmap","action":"first","outcomes":[{"key":"goal","parts":parts,"content":{
+            "title":"Ship","intended_result":"Working app","acceptance":["Runs"]
+        }}]
+    })).unwrap()).await.unwrap();
+    let decision = design
+        .propose_decision(
+            &grant,
+            "decision".into(),
+            serde_json::from_value(json!({
+                "title":"SQLx","decision":"Use SQLx","rationale":"Checked queries","source":""
+            }))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    for (collection, kind, id, version, refusal) in [
+        ("vision-proposals", "vision", vision.id, None, 422),
+        ("roadmap-proposals", "roadmap", roadmap.id, None, 422),
+        ("decisions", "decision", decision.id, Some(1), 409),
+    ] {
+        let path = format!("{prefix}/{collection}/{id}/decline");
+        let request = |command: String| match version {
+            Some(version) => json!({"command_id":command,"version":version}),
+            None => json!({"command_id":command}),
+        };
+        let (status, body) = app::call(
+            &app,
+            "POST",
+            &path,
+            Some(request(format!("decline-{kind}"))),
+        )
+        .await;
+        assert_eq!(
+            (status, body),
+            (200, json!({"kind":kind,"id":id,"version":version}))
+        );
+        assert_eq!(
+            app::call(&app, "POST", &path, Some(request(format!("again-{kind}"))))
+                .await
+                .0,
+            refusal
+        );
+    }
+    let (_, body) = app::call(&app, "GET", &format!("{prefix}/waiting"), None).await;
+    assert_eq!(body["items"], json!([]));
+    let answered = body["answered"].as_array().unwrap();
+    assert_eq!(
+        answered
+            .iter()
+            .filter(|row| row["outcome"] == "declined")
+            .count(),
+        4
+    );
+    assert_eq!(
+        answered
+            .iter()
+            .filter(|row| row["outcome"] == "approved")
+            .count(),
+        1
+    );
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
 async fn waiting_is_served_per_project() {
     let app = app::test_app().await;
     let connection = app

@@ -267,7 +267,7 @@ order below is the build order; B-281 runs last.
 - Done when: `cargo test -p shadows-core --test declined_proposals --test waiting --test design_decisions --test design_vision --test design_parts` passes
 
 ### B-284 · Decline over HTTP
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-284--decline-over-http
 - Needs: B-280, B-283
 - Read: `crates/shadows-http/src/contract.yaml`; the shared request's "Fields" (the four `decline` rows)
