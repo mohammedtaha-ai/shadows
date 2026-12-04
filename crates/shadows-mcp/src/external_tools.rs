@@ -54,15 +54,83 @@ const PROJECT_RECHECK: &str = "Rerun the checks of every done task of the select
                                earlier tasks. It answers recheck_id (null when no done task has \
                                checks); read each task's checks with task_checks.";
 
+// An external agent's approval stands for the person's, so it asks in its own conversation first.
+fn ask(tool: &str) -> String {
+    format!(
+        "After proposing, ask the person with your question tool (AskUserQuestion): show the \
+         proposal's content and offer Accept and Decline. Approve only when the person chose \
+         Accept, with `{tool}`. On Decline, ask what to change and propose a replacement; if \
+         they want none, tell them they can decline it on Shadows' Waiting page. If no person \
+         can answer (a headless or scheduled run), do not approve: the proposal waits for the \
+         person in Shadows."
+    )
+}
+const NEXT: &str = "Then read `project_state`: its `next` says the step after this one.";
+const VISION_PROPOSE: &str = "Propose one change to the vision: add an item to a field (give \
+                              field and text), or edit or remove an item by its id (give item_id, \
+                              and text for an edit; never field). One call is one proposal. \
+                              Nothing changes until it is approved.";
+const MAP_PROPOSE: &str = "Propose a project map. first proposes all parts with slug keys and \
+                           parent_key; add/change proposes one part, change names part_id. A \
+                           change replaces content and parent: give the current parent to keep \
+                           the part in place, another part's id to move it under that part, or \
+                           none to move it to the top level. Include served vision ids, the \
+                           folder, layers with their stack-specific places and contract rules. \
+                           First-map api/frontend waivers need written reasons. One call draws \
+                           one card. Approval is separate; this tool writes no approved parts.";
+const MAP_WAIVER: &str = "A first map that carries a waiver is approved only by the person's \
+                          button in Shadows: do not call `map_approve` for it; tell the person it \
+                          waits on Shadows' Waiting page.";
+const ROADMAP_PROPOSE: &str = "Propose the roadmap once the map is approved. first proposes \
+                               every outcome with slug keys and parent_key; after it, add, change \
+                               or remove one outcome (change and remove name outcome_id; add may \
+                               name an existing parent; a change replaces content, parts and \
+                               parent, so give the current parent to keep it and omit it to move \
+                               the outcome to the top). Each outcome has a title, intended \
+                               result, acceptance items and the part ids it references (at least \
+                               one). One call draws one card. Approval is separate; this tool \
+                               writes no outcome.";
+const DECISION_PROPOSE: &str = "Propose a project decision (a library, a data shape, a layout \
+                                rule) or a new revision of one.";
+const DECISION_PIN: &str = "Pin accepted revisions in a task contract's `decisions`.";
+const APPROVE: &str = "Approve your own proposal after the person chose Accept in your question \
+                       to them in this conversation. Recorded as the person's approval through \
+                       this connection.";
+const APPROVE_WAIVER: &str = "A first map with a waiver needs the person's button in Shadows.";
+
 pub(super) fn external_schema(mut tool: Tool) -> Tool {
     if tool.name != PROJECT_LIST {
-        match tool.name.as_ref() {
-            "workflow_list" => tool.description = Some(WORKFLOW_LIST.into()),
-            "workflow_get" => tool.description = Some(WORKFLOW_GET.into()),
-            "task_start" => tool.description = Some(TASK_START.into()),
-            "project_recheck" => tool.description = Some(PROJECT_RECHECK.into()),
-            _ => {}
+        let description = match tool.name.as_ref() {
+            "workflow_list" => Some(WORKFLOW_LIST.into()),
+            "workflow_get" => Some(WORKFLOW_GET.into()),
+            "task_start" => Some(TASK_START.into()),
+            "project_recheck" => Some(PROJECT_RECHECK.into()),
+            "vision_propose" => Some(format!("{VISION_PROPOSE} {} {NEXT}", ask("vision_approve"))),
+            "map_propose" => Some(format!(
+                "{MAP_PROPOSE} {} {MAP_WAIVER} {NEXT}",
+                ask("map_approve")
+            )),
+            "roadmap_propose" => Some(format!(
+                "{ROADMAP_PROPOSE} {} {NEXT}",
+                ask("roadmap_approve")
+            )),
+            "decision_propose" => Some(format!(
+                "{DECISION_PROPOSE} {} {DECISION_PIN}",
+                ask("decision_accept")
+            )),
+            "vision_approve" | "map_approve" | "roadmap_approve" => {
+                Some(format!("{APPROVE} {APPROVE_WAIVER}"))
+            }
+            "decision_accept" => Some(APPROVE.into()),
+            _ => None,
+        };
+        if let Some(description) = description {
+            tool.description = Some(description.into());
         }
+        let approves = matches!(
+            tool.name.as_ref(),
+            "vision_approve" | "map_approve" | "roadmap_approve"
+        );
         let schema = Arc::make_mut(&mut tool.input_schema);
         let properties = schema.entry("properties").or_insert_with(|| json!({}));
         if let Some(properties) = properties.as_object_mut() {
@@ -78,6 +146,9 @@ pub(super) fn external_schema(mut tool: Tool) -> Tool {
         let required = schema.entry("required").or_insert_with(|| json!([]));
         if let Some(required) = required.as_array_mut() {
             required.push(json!("project_id"));
+            if approves {
+                required.push(json!("command_id"));
+            }
         }
     }
     tool

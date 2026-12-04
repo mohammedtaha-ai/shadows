@@ -56,7 +56,7 @@ fn assert_planner_tool_list(tools: &[Value]) {
 }
 
 #[tokio::test]
-async fn the_external_inventory_is_the_planners_less_approval_and_conversation_tools() {
+async fn the_external_inventory_is_the_planners_less_plan_approval_and_conversation_tools() {
     use std::collections::BTreeSet;
 
     let l = listening_app().await;
@@ -69,21 +69,18 @@ async fn the_external_inventory_is_the_planners_less_approval_and_conversation_t
         .into_iter()
         .map(|tool| tool.name.into_owned())
         .collect();
-    for excluded in [
-        "vision_approve",
-        "map_approve",
-        "roadmap_approve",
-        "plan_approve",
-        "plan_show",
-        "person_ask",
-    ] {
+    for excluded in ["plan_approve", "plan_show", "person_ask"] {
         assert!(expected.remove(excluded), "{excluded}");
     }
-    expected.extend(["task_wait".into(), "project_list".into()]);
+    expected.extend([
+        "task_wait".into(),
+        "project_list".into(),
+        "decision_accept".into(),
+    ]);
     let tools = external.list_all_tools().await.unwrap();
     let actual: BTreeSet<_> = tools.iter().map(|tool| tool.name.to_string()).collect();
     assert_eq!(actual, expected);
-    assert_eq!(tools.len(), 44);
+    assert_eq!(tools.len(), 48);
     for tool in tools {
         if tool.name != "project_list" {
             assert!(
@@ -242,8 +239,8 @@ async fn the_tool_list_depends_on_the_grant_kind() {
     let mut project_tools = names(external.list_all_tools().await.unwrap());
     project_tools.sort();
     // The exact inventory is held by
-    // the_external_inventory_is_the_planners_less_approval_and_conversation_tools.
-    assert_eq!(project_tools.len(), 44);
+    // the_external_inventory_is_the_planners_less_plan_approval_and_conversation_tools.
+    assert_eq!(project_tools.len(), 48);
     assert!(project_tools.iter().all(|name| name != "draft_prepare"));
     // An external connection selects its project on every call but project_list.
     let tools = external.list_all_tools().await.unwrap();
@@ -786,4 +783,30 @@ async fn an_external_task_started() -> (Listening, listening::Client, Value) {
     .await;
     assert_eq!(attempt["state"], "running", "{attempt}");
     (l, c, attempt)
+}
+
+#[tokio::test]
+async fn only_an_external_connection_is_told_to_ask() {
+    let l = listening_app().await;
+    let (_, external) = connect(&l, std::slice::from_ref(&l.app.project)).await;
+    let answer: Value = raw_post(&l, Some(&external), &[], INITIALIZE)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(
+        answer["result"]["instructions"]
+            .as_str()
+            .is_some_and(|text| text.contains("ask the person")),
+        "{answer}"
+    );
+    let (_, planner) = issue_grant(&l.app, "thread", &l.app.project, Some(&l.app.thread)).await;
+    let answer: Value = raw_post(&l, Some(&planner), &[], INITIALIZE)
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert!(answer["result"].is_object(), "{answer}");
+    assert!(answer["result"].get("instructions").is_none(), "{answer}");
+    app::shut_down_app(l.app).await;
 }

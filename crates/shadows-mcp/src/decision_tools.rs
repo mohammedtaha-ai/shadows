@@ -29,8 +29,42 @@ pub(super) struct DecisionProposeArgs {
     source: String,
 }
 
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct DecisionAcceptArgs {
+    /// The decision, such as D1.
+    decision_id: String,
+    /// The version of its latest, proposed revision.
+    version: i64,
+    /// Unique per acceptance; repeating it answers the same revision.
+    command_id: String,
+}
+
 #[tool_router(router = decision_tool_router, vis = "pub(super)")]
 impl Shadows {
+    #[tool(
+        description = "Approve your own proposal after the person chose Accept in your question \
+            to them in this conversation. Recorded as the person's approval through this \
+            connection."
+    )]
+    async fn decision_accept(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<DecisionAcceptArgs>,
+    ) -> CallToolResult {
+        answer(
+            self.core
+                .design()
+                .accept_decision_as_external(
+                    &grant,
+                    Some(args.command_id),
+                    &args.decision_id,
+                    args.version,
+                )
+                .await
+                .map_err(Refusal::from),
+        )
+    }
+
     #[tool(
         description = "Propose a project decision (a library, a data shape, a layout rule) or \
             a new revision of one. It appears as a card the person accepts; you never accept it. \

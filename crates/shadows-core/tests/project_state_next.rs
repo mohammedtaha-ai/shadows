@@ -876,3 +876,159 @@ async fn project_state_next() {
     assert_eq!(needs["parts"][0]["part_id"], *part);
     f.close().await;
 }
+
+/// The step in `state` whose needs name `proposal`.
+fn proposal_step<'a>(state: &'a Value, proposal: &str) -> &'a Value {
+    state["next"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["needs"]["proposal_id"] == proposal)
+        .unwrap_or_else(|| panic!("{proposal} missing from {}", state["next"]))
+}
+
+fn add_purpose(command_id: &str) -> shadows_core::VisionPropose {
+    shadows_core::VisionPropose {
+        command_id: Some(command_id.into()),
+        action: shadows_core::VisionAction::Add,
+        field: Some(VisionField::Purpose),
+        item_id: None,
+        text: Some("Sell books".into()),
+        replaces: None,
+    }
+}
+
+#[tokio::test]
+async fn an_external_agent_is_told_to_ask_then_approve_its_own_proposal() {
+    let f = Fixture::new().await;
+    let design = f.core.design();
+    let own = design
+        .propose_vision(&f.external_grant().await, add_purpose("own"))
+        .await
+        .unwrap();
+    let issued = f
+        .core
+        .grants()
+        .issue_external("Other".into(), None, vec![f.project.clone()])
+        .await
+        .unwrap();
+    let other = f
+        .core
+        .grants()
+        .external_project(&issued.connection.id, &f.project)
+        .await
+        .unwrap();
+    let theirs = design
+        .propose_vision(&other, add_purpose("theirs"))
+        .await
+        .unwrap();
+
+    let state = f.external_state().await;
+    let mine = proposal_step(&state, &own.id);
+    assert_eq!(mine["tool"], "vision_approve", "{mine}");
+    assert_eq!(mine["by"], "agent");
+    assert_eq!(mine["what"], "ask the person, then approve on their Accept");
+    let foreign = proposal_step(&state, &theirs.id);
+    assert_eq!(foreign["by"], "person", "{foreign}");
+    assert!(foreign["tool"].is_null());
+
+    let planner = f.tool(&f.planner, "project_state", json!({})).await;
+    for id in [&own.id, &theirs.id] {
+        let entry = proposal_step(&planner, id);
+        assert_eq!(entry["by"], "person", "{entry}");
+        assert!(entry["tool"].is_null());
+    }
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_first_map_with_a_waiver_is_left_to_the_person() {
+    let f = Fixture::new().await;
+    f.edit_vision().await;
+    let part = |kind: &str| shadows_core::ProposedPart {
+        key: kind.into(),
+        parent_key: None,
+        parent: None,
+        content: shadows_core::PartContent {
+            title: kind.into(),
+            responsibility: format!("Own {kind}"),
+            design: "Design".into(),
+            kind: Some(kind.into()),
+            folder: kind.into(),
+            layers: shadows_core::Standards::base()
+                .parts
+                .iter()
+                .find(|entry| entry.name == kind)
+                .unwrap()
+                .layers
+                .iter()
+                .filter(|layer| layer.required)
+                .map(|layer| shadows_core::PartLayer {
+                    layer: layer.id.clone(),
+                    place: format!("{kind}/{}", layer.id),
+                    not_used: None,
+                })
+                .collect(),
+            serves: vec!["G1".into()],
+            ..Default::default()
+        },
+    };
+    let map = f
+        .core
+        .design()
+        .propose_map(
+            &f.external_grant().await,
+            shadows_core::MapPropose {
+                command_id: Some("map".into()),
+                action: shadows_core::MapAction::First,
+                parts: vec![part("backend"), part("database"), part("api")],
+                part_id: None,
+                waivers: vec![shadows_core::ProposedWaiver {
+                    part: "frontend".into(),
+                    reason: "Terminal tool".into(),
+                }],
+                replaces: None,
+            },
+        )
+        .await
+        .unwrap();
+    let state = f.external_state().await;
+    assert!(!has_step(&state, "map_approve"), "{}", state["next"]);
+    let entry = proposal_step(&state, &map.id);
+    assert_eq!(entry["by"], "person", "{entry}");
+    assert_eq!(
+        entry["what"],
+        "approve the first map with its waivers (the person's button, on the Waiting page)"
+    );
+
+    let payload = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).to_string();
+    let request = http::Request::post("/mcp")
+        .header(http::header::HOST, "127.0.0.1")
+        .header(
+            http::header::AUTHORIZATION,
+            format!("Bearer {}", f.external),
+        )
+        .header(http::header::CONTENT_TYPE, "application/json")
+        .header(http::header::ACCEPT, "application/json, text/event-stream")
+        .body(body::Body::from(payload))
+        .unwrap();
+    let response = f.router.clone().oneshot(request).await.unwrap();
+    let body = body::to_bytes(response.into_body(), 1_000_000)
+        .await
+        .unwrap();
+    let list: Value = serde_json::from_slice(&body).unwrap();
+    let map_propose = list["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == "map_propose")
+        .unwrap();
+    assert!(
+        map_propose["description"]
+            .as_str()
+            .unwrap()
+            .contains("do not call `map_approve`"),
+        "{map_propose}"
+    );
+    f.close().await;
+}

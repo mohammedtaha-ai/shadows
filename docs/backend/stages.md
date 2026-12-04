@@ -235,7 +235,7 @@ order below is the build order; B-281 runs last.
 - Done when: `cargo test -p shadows-core --test design_decisions` passes, with the plan's six new tests
 
 ### B-279 · The external tools: ask the person, then approve
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-279--the-external-tools-ask-the-person-then-approve
 - Needs: B-277, B-278
 - Read: `crates/shadows-mcp/src/contract.yaml`; `crates/core-grants/contract.yaml` (tool lists); `crates/project-state/contract.yaml` (`next`)

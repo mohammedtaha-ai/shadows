@@ -28,6 +28,8 @@ pub(super) struct VisionProposeArgs {
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(super) struct ProposalApproveArgs {
     proposal_id: String,
+    /// Required from an external project connection; repeating it answers the same approval.
+    command_id: Option<String>,
 }
 
 #[tool_router(router = workspace_tool_router, vis = "pub(super)")]
@@ -41,7 +43,7 @@ impl Shadows {
         answer(
             self.core
                 .design()
-                .approve_vision_proposal_as_agent(&grant, None, &args.proposal_id)
+                .approve_vision_proposal_as_agent(&grant, args.command_id, &args.proposal_id)
                 .await
                 .map_err(Refusal::from),
         )
@@ -57,7 +59,7 @@ impl Shadows {
         answer(
             self.core
                 .design()
-                .approve_map_proposal_as_agent(&grant, None, &args.proposal_id)
+                .approve_map_proposal_as_agent(&grant, args.command_id, &args.proposal_id)
                 .await
                 .map_err(Refusal::from),
         )
@@ -99,7 +101,7 @@ impl Shadows {
         answer(
             self.core
                 .plans()
-                .approve_roadmap_proposal_as_agent(&grant, None, &args.proposal_id)
+                .approve_roadmap_proposal_as_agent(&grant, args.command_id, &args.proposal_id)
                 .await
                 .map_err(Refusal::from),
         )

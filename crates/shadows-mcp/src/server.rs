@@ -13,9 +13,14 @@ use axum::http::request::Parts;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::model::{
-    CacheScope, CallToolRequestParams, CallToolResponse, Implementation, ListToolsResult,
-    PaginatedRequestParams, ProtocolVersion, ResultType, ServerCapabilities, ServerConfig, Tool,
+    CacheScope, CallToolRequestParams, CallToolResponse, Implementation, InitializeRequestParams,
+    InitializeResult, ListToolsResult, PaginatedRequestParams, ProtocolVersion, ResultType,
+    ServerCapabilities, ServerConfig, Tool,
 };
+
+const EXTERNAL_INSTRUCTIONS: &str = "Shadows records the person's approvals. When you propose a \
+    vision, map, roadmap or decision, ask the person with your question tool before approving \
+    it, and approve only on their Accept. Never approve without asking.";
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 
@@ -118,6 +123,22 @@ impl ServerHandler for Shadows {
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("shadows", env!("CARGO_PKG_VERSION")))
+    }
+
+    /// An external connection approves for the person, so it is told to ask
+    /// them first; a Planner or an executor is told in its own prompt.
+    async fn initialize(
+        &self,
+        request: InitializeRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<InitializeResult, ErrorData> {
+        let grant = grant_of(&context)?;
+        context.peer.set_peer_info(request.clone());
+        let info = self.negotiate_initialize(&request)?;
+        Ok(match grant {
+            Credential::External(_) => info.with_instructions(EXTERNAL_INSTRUCTIONS),
+            Credential::Scoped(_) => info,
+        })
     }
 
     async fn list_tools(
