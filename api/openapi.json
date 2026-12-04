@@ -2237,11 +2237,29 @@
               }
             ]
           },
+          "connection_id": {
+            "description": "The external connection of that grant, kept on the row when proposed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "type": "string"
           },
           "decision": {
             "type": "string"
+          },
+          "grant_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GrantId",
+                "description": "The external agent's grant that proposed it, when one did."
+              }
+            ]
           },
           "id": {
             "type": "string"
@@ -2257,6 +2275,17 @@
           },
           "state": {
             "$ref": "#/components/schemas/DecisionState"
+          },
+          "thread_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadId",
+                "description": "The Planner's conversation that proposed it, when a Planner did."
+              }
+            ]
           },
           "title": {
             "type": "string"
@@ -2275,7 +2304,10 @@
           "rationale",
           "source",
           "state",
-          "created_at"
+          "created_at",
+          "thread_id",
+          "grant_id",
+          "connection_id"
         ],
         "type": "object"
       },

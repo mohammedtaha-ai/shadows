@@ -202,6 +202,9 @@ async fn decisions_are_listed_and_accepted_over_http() {
     assert_eq!(status, 200);
     assert_eq!(listed[0]["id"], "D1");
     assert_eq!(listed[0]["state"], "proposed");
+    for key in ["thread_id", "grant_id", "connection_id"] {
+        assert!(listed[0].get(key).is_some(), "{key} is in the row");
+    }
     let accept = format!("{list}/D1/accept");
     let body = json!({"command_id":"accept","version":1});
     let (status, accepted) = app::call(&app, "POST", &accept, Some(body.clone())).await;

@@ -337,6 +337,18 @@ pub struct DecisionRecord {
     pub state: DecisionState,
     pub approved_by: Option<core_grants::ApprovedBy>,
     pub created_at: String,
+    /// The Planner's conversation that proposed it, when a Planner did.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub thread_id: Option<core_threads::ThreadId>,
+    /// The external agent's grant that proposed it, when one did.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub grant_id: Option<core_grants::GrantId>,
+    /// The external connection of that grant, kept on the row when proposed.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub connection_id: Option<String>,
 }
 
 #[derive(

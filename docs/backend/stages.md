@@ -205,7 +205,7 @@ relayed by the agent: agent `external:<grant>`, principal `user:local`, no reque
 order below is the build order; B-281 runs last.
 
 ### B-276 · A decision says who proposed it; every proposal keeps its connection
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-276--a-decision-says-who-proposed-it-every-proposal-keeps-its-connection
 - Needs: none
 - Read: `crates/core-design/contract.yaml` (`decisions`, proposals); `crates/core-db/migrations/0084_external_design_proposals.sql`; `crates/core-design/src/store/proposal_origin.rs`

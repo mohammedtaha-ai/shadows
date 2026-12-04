@@ -18,6 +18,9 @@ type Row = (
     String,
     Option<String>,
     String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
 );
 
 impl DesignStore {
@@ -73,12 +76,15 @@ impl DesignStore {
                         state: DecisionState::Proposed,
                         approved_by: None,
                         created_at: ts.clone(),
+                        thread_id: origin.thread.clone(),
+                        grant_id: origin.grant.clone(),
+                        connection_id: origin.connection_id(conn).await?,
                     };
                     sqlx::query(
                         "INSERT INTO design_decisions
                            (project_id,decision_id,version,title,decision,rationale,source,
-                            state,proposed_by,created_at)
-                         VALUES (?,?,?,?,?,?,?,'proposed',?,?)",
+                            state,proposed_by,created_at,thread_id,grant_id,connection_id)
+                         VALUES (?,?,?,?,?,?,?,'proposed',?,?,?,?,?)",
                     )
                     .bind(project.as_str())
                     .bind(&record.id)
@@ -89,6 +95,9 @@ impl DesignStore {
                     .bind(&record.source)
                     .bind(&ctx.principal_id)
                     .bind(&ts)
+                    .bind(record.thread_id.as_ref().map(|t| t.as_str()))
+                    .bind(record.grant_id.as_ref().map(|g| g.as_str()))
+                    .bind(&record.connection_id)
                     .execute(&mut *conn)
                     .await?;
                     let card = serde_json::to_value(&record)?;
@@ -214,7 +223,7 @@ impl DesignStore {
             .map_err(StorageError::from)?;
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT decision_id,version,title,decision,rationale,source,state,
-                    approved_by_json,created_at
+                    approved_by_json,created_at,thread_id,grant_id,connection_id
                FROM design_decisions WHERE project_id=?
               ORDER BY CAST(substr(decision_id,2) AS INTEGER), decision_id, version",
         )
@@ -232,7 +241,7 @@ impl DesignStore {
     ) -> Result<Option<DecisionRecord>, DesignError> {
         let row: Option<Row> = sqlx::query_as(
             "SELECT decision_id,version,title,decision,rationale,source,state,
-                    approved_by_json,created_at
+                    approved_by_json,created_at,thread_id,grant_id,connection_id
                FROM design_decisions
               WHERE project_id=? AND decision_id=? AND version=?",
         )
@@ -290,7 +299,20 @@ async fn next_id(conn: &mut SqliteConnection, project: &ProjectId) -> Result<Str
 }
 
 fn view(project: &ProjectId, row: Row) -> Result<DecisionRecord, DesignError> {
-    let (id, version, title, decision, rationale, source, state, approved, created_at) = row;
+    let (
+        id,
+        version,
+        title,
+        decision,
+        rationale,
+        source,
+        state,
+        approved,
+        created_at,
+        thread,
+        grant,
+        connection_id,
+    ) = row;
     Ok(DecisionRecord {
         id,
         version,
@@ -302,5 +324,8 @@ fn view(project: &ProjectId, row: Row) -> Result<DecisionRecord, DesignError> {
         state: serde_json::from_value(serde_json::Value::String(state))?,
         approved_by: approved.map(|a| serde_json::from_str(&a)).transpose()?,
         created_at,
+        thread_id: thread.map(crate::ThreadId::from_recorded),
+        grant_id: grant.map(core_grants::GrantId::from_recorded),
+        connection_id,
     })
 }
