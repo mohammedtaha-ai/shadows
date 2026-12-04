@@ -565,3 +565,26 @@ pub struct ElementSeed {
     pub frontend: PartId,
     pub outcome: OutcomeId,
 }
+
+/// The project's effective map catalog and the kinds already present.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct MapNeeds {
+    pub kinds: Vec<KindNeed>,
+    pub rules: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct KindNeed {
+    pub kind: String,
+    pub required: bool,
+    pub waivable: bool,
+    pub present: bool,
+    pub layers: Vec<LayerNeed>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct LayerNeed {
+    pub id: String,
+    pub role: String,
+    pub required: bool,
+}

@@ -44,19 +44,15 @@ async fn map_proposal_routes_list_and_approve() {
         .design()
         .propose_map(&grant, serde_json::from_value(args.clone()).unwrap())
         .await
-        .unwrap();
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = bad else {
+        panic!("expected a map refusal, got {bad:?}");
+    };
+    assert_eq!(refusal.findings[0].code, "missing_kind");
     let list = format!("/api/projects/{}/map-proposals", app.project);
-    let (status, _) = app::call(&app, "GET", &list, None).await;
+    let (status, body) = app::call(&app, "GET", &list, None).await;
     assert_eq!(status, 200);
-    let (status, error) = app::call(
-        &app,
-        "POST",
-        &format!("{list}/{}/approve", bad.id),
-        Some(json!({"command_id":"blocked"})),
-    )
-    .await;
-    assert_eq!(status, 409);
-    assert_eq!(error["code"], "STAGE_BLOCKED");
+    assert_eq!(body, json!([]));
     args["parts"] = json!(
         ["backend", "database", "api"]
             .into_iter()
@@ -103,7 +99,7 @@ async fn map_proposal_routes_list_and_approve() {
         .read_project_events_after(EventCursor(0), &app.project, 100)
         .await
         .unwrap();
-    assert_eq!(events.iter().filter(|e| e.kind == "MapProposed").count(), 2);
+    assert_eq!(events.iter().filter(|e| e.kind == "MapProposed").count(), 1);
     app.core.turns().stop(&op).await.unwrap();
     app::shut_down_app(app).await;
 }
@@ -127,6 +123,7 @@ async fn vision_proposal_routes_list_and_approve() {
         .propose_vision(
             &grant,
             shadows_core::VisionPropose {
+                command_id: None,
                 action: shadows_core::VisionAction::Add,
                 field: Some(shadows_core::VisionField::Goals),
                 item_id: None,

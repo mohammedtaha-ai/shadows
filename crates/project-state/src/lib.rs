@@ -7,13 +7,14 @@
 
 mod error;
 mod model;
+mod next;
 mod state;
 
 pub use error::ProjectStateError;
 pub use model::{
-    ElementGap, ElementView, OutcomeDelivery, OutcomePlanProgress, OutcomeProgress, PartDetail,
-    PartState, PlanProgress, PlanTasks, ProjectStateView, ScopeAccess, StateCounts, TaskCounts,
-    TaskLine,
+    Actor, AgentStateView, ElementGap, ElementView, NextStep, OutcomeDelivery, OutcomePlanProgress,
+    OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectStateView, ScopeAccess,
+    StateCounts, TaskCounts, TaskLine,
 };
 
 use code_record::CodeRecord;

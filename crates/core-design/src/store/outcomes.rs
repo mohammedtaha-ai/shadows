@@ -97,6 +97,23 @@ impl DesignStore {
 }
 
 impl crate::Design {
+    /// `id` must be an outcome of `project`: a plan serves no other.
+    pub async fn require_outcome_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        id: &OutcomeId,
+    ) -> Result<(), StorageError> {
+        OutcomesRows::load(conn, project, id)
+            .await
+            .map(|_| ())
+            .map_err(|error| match error {
+                StorageError::NotFound(_) => StorageError::Constraint(format!(
+                    "outcome {id} does not belong to project {project}"
+                )),
+                other => other,
+            })
+    }
+
     pub async fn design_outcome_in(
         tx: &mut SqliteConnection,
         project: &ProjectId,

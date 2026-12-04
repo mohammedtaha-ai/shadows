@@ -13,6 +13,7 @@ use core_threads::ThreadId;
 pub enum Chooser {
     Person,
     Planner,
+    External,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, utoipa::ToSchema)]
@@ -394,6 +395,8 @@ pub struct TaskRun {
     /// The task's saved executor choice, including an inherited choice.
     #[schema(required)]
     pub executor: Option<ExecutorChoice>,
+    /// Whether the latest attempt has a report its external author has not yet acknowledged.
+    pub author_waiting: bool,
 }
 
 /// One task's progress on the plan page: its done mark and the state of
@@ -638,4 +641,47 @@ pub struct LessonCommand {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RecoverReport {
     pub interrupted: u32,
+}
+
+/// How an external author's wait ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WaitOutcome {
+    /// It answers reports.
+    Ended,
+    /// Its bound passed with nothing to answer while work is still pending.
+    NothingYet,
+    /// Nothing of this author's is pending and no report is held for it.
+    NoneRunning,
+}
+
+/// One report kept for an external author, as a wait answers it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct AuthorReport {
+    /// Stable across every answer of this report; the author acknowledges it by this id.
+    pub report_id: String,
+    /// The attempt it reports; a recheck's report has none.
+    pub attempt_id: Option<AttemptId>,
+    pub workflow_id: Option<WorkflowId>,
+    pub task: Option<u32>,
+    /// `ended`, `conflict`, `reply` or `recheck`.
+    pub kind: String,
+    pub report: String,
+}
+
+/// An external author's wait: its outcome and the reports it answers, oldest first.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct AuthorWait {
+    pub outcome: WaitOutcome,
+    pub reports: Vec<AuthorReport>,
+}
+
+/// The latest attempt's report and review position.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResultPhase {
+    Running,
+    Reporting,
+    ReportWaiting,
+    Review { amendable: bool },
+    NoCommit,
 }

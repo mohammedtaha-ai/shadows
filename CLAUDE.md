@@ -13,7 +13,7 @@ Rust 1.94+, SQLx 0.9, SQLite.
 | [docs/frontend/codebase/README.md](./docs/frontend/codebase/README.md) | The `web/src` code map |
 | `<module>/contract.yaml` | What one module does, as the code behaves. Shape: [TEMPLATE.yaml](./docs/codebase/contracts/TEMPLATE.yaml) |
 | [docs/core/specs/README.md](docs/core/specs/README.md) | Which spec owns which decision |
-| `docs/<side>/stages.md` | What is left on the current branch |
+| `docs/<side>/stages.md` | What is left on the current branch. A plan's tasks enter it only after Mohammed approves the plan; until then they stay in the plan |
 | [docs/core/future.md](docs/core/future.md) · [docs/aylul/future.md](./docs/aylul/future.md) | Meant, not built. Decides nothing. |
 | [docs/backend/AGENTS.md](./docs/backend/AGENTS.md) · [docs/frontend/AGENTS.md](./docs/frontend/AGENTS.md) | The two sides, their builders and fixers |
 

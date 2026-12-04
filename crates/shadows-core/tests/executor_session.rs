@@ -422,8 +422,6 @@ async fn existing_grants_survive_the_migration() {
         "INSERT INTO mcp_grant (id, kind, thread_id, project_id, token_hash, created_at)
          VALUES ('G1', 'thread', 'T', 'P', 'h1', '2026-09-01T00:00:00Z'),
                 ('G2', 'project', NULL, 'P', 'h2', '2026-09-01T00:00:00Z')",
-        "INSERT INTO draft_intent (draft_ref, grant_id, created_at, expires_at)
-         VALUES ('dr-1', 'G2', '2026-09-01T00:00:00Z', '2026-09-01T01:00:00Z')",
     ] {
         sqlx::query(sql).execute(&pool).await.unwrap();
     }
@@ -445,11 +443,6 @@ async fn existing_grants_survive_the_migration() {
     let mut unrevoked = after[1].clone();
     unrevoked.6 = None;
     assert_eq!(kept[1], unrevoked);
-    let draft: String = sqlx::query_scalar("SELECT grant_id FROM draft_intent")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(draft, "G2");
     let violations = sqlx::query("PRAGMA foreign_key_check")
         .fetch_all(&pool)
         .await

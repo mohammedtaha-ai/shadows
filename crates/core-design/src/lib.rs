@@ -12,7 +12,7 @@ mod elements;
 mod map_proposals;
 mod map_rules;
 pub use map_proposals::{MapAction, MapProposal, MapPropose, ProposedPart, ProposedWaiver};
-pub use map_rules::MapRefusal;
+pub use map_rules::{Finding, MapRefusal};
 mod layout;
 pub use layout::{LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText};
 mod model;
@@ -40,9 +40,9 @@ pub use model::{
 };
 pub use model::{
     ContractHead, DecisionInput, DecisionRecord, DecisionState, DesignAnchor, DesignChange,
-    DesignRevision, Outcome, OutcomeContent, OutcomeId, OutcomePage, Part, PartContent, PartId,
-    PartLayer, PartPage, PartWaiver, VisionContent, VisionField, VisionItem, VisionView,
-    WorkspaceView,
+    DesignRevision, KindNeed, LayerNeed, MapNeeds, Outcome, OutcomeContent, OutcomeId, OutcomePage,
+    Part, PartContent, PartId, PartLayer, PartPage, PartWaiver, VisionContent, VisionField,
+    VisionItem, VisionView, WorkspaceView,
 };
 
 #[derive(Clone)]
@@ -123,7 +123,7 @@ impl Design {
         args: VisionPropose,
     ) -> Result<VisionProposal, DesignError> {
         self.store
-            .propose_vision_in(ctx, writer, project, turn, args)
+            .propose_vision_in(ctx, writer, project, Some(turn), args)
             .await
     }
 }

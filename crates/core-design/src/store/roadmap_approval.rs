@@ -45,6 +45,10 @@ impl DesignStore {
         }
         super::roadmap_shape::RoadmapShapeRows::require_map(conn, p).await?;
         let proposal = read::RoadmapProposalReadRows::load(conn, p, id).await?;
+        super::proposal_origin::ProposalOrigin::check_approver(
+            proposal.grant_id.as_ref(),
+            approver,
+        )?;
         if proposal.status != ProposalStatus::Pending {
             return Err(StorageError::Constraint(
                 "proposal is approved or superseded; ask the Planner to propose again".into(),
@@ -57,7 +61,24 @@ impl DesignStore {
             ));
         }
         let mut changed = BTreeSet::new();
-        write(conn, p, &proposal, &mut changed, planned).await?;
+        let findings = super::roadmap_shape::RoadmapShapeRows::approvable_in(
+            conn,
+            p,
+            proposal.action,
+            proposal.outcome_id.as_ref(),
+            &proposal.outcomes,
+            planned,
+        )
+        .await?;
+        if let Some(finding) = findings.into_iter().next() {
+            return Err(match finding.code {
+                "outcome_has_children" | "outcome_has_plans" => {
+                    crate::DesignError::StageBlocked("outcome has children or plans".into())
+                }
+                _ => StorageError::Constraint(finding.message).into(),
+            });
+        }
+        write(conn, p, &proposal, &mut changed).await?;
         sqlx::query(
             "UPDATE design_workspace SET revision=revision+1,
              roadmap_revision=roadmap_revision+1 WHERE project_id=?",
@@ -118,14 +139,13 @@ async fn write(
     p: &ProjectId,
     proposal: &RoadmapProposal,
     changed: &mut BTreeSet<String>,
-    planned: &BTreeSet<String>,
 ) -> Result<(), crate::DesignError> {
     match proposal.action {
         RoadmapAction::First | RoadmapAction::Add => {
             create(conn, p, proposal, changed).await.map_err(Into::into)
         }
         RoadmapAction::Change => change(conn, p, proposal, changed).await.map_err(Into::into),
-        RoadmapAction::Remove => remove(conn, p, proposal, changed, planned).await,
+        RoadmapAction::Remove => remove(conn, p, proposal, changed).await,
     }
 }
 
@@ -244,24 +264,11 @@ async fn remove(
     p: &ProjectId,
     proposal: &RoadmapProposal,
     changed: &mut BTreeSet<String>,
-    planned: &BTreeSet<String>,
 ) -> Result<(), crate::DesignError> {
     let id = proposal
         .outcome_id
         .as_ref()
         .ok_or_else(|| StorageError::Constraint("a remove names one outcome".into()))?;
-    let children: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM design_outcome WHERE project_id=? AND parent_id=?",
-    )
-    .bind(p.as_str())
-    .bind(id.as_str())
-    .fetch_one(&mut *conn)
-    .await?;
-    if children > 0 || planned.contains(id.as_str()) {
-        return Err(crate::DesignError::StageBlocked(
-            "outcome has children or plans".into(),
-        ));
-    }
     sqlx::query("DELETE FROM design_outcome_part WHERE project_id=? AND outcome_id=?")
         .bind(p.as_str())
         .bind(id.as_str())

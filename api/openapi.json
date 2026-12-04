@@ -1277,6 +1277,76 @@
         ],
         "type": "string"
       },
+      "AuthorReport": {
+        "description": "One report kept for an external author, as a wait answers it.",
+        "properties": {
+          "attempt_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AttemptId",
+                "description": "The attempt it reports; a recheck's report has none."
+              }
+            ]
+          },
+          "kind": {
+            "description": "`ended`, `conflict`, `reply` or `recheck`.",
+            "type": "string"
+          },
+          "report": {
+            "type": "string"
+          },
+          "report_id": {
+            "description": "Stable across every answer of this report; the author acknowledges it by this id.",
+            "type": "string"
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workflow_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkflowId"
+              }
+            ]
+          }
+        },
+        "required": [
+          "report_id",
+          "kind",
+          "report"
+        ],
+        "type": "object"
+      },
+      "AuthorWait": {
+        "description": "An external author's wait: its outcome and the reports it answers, oldest first.",
+        "properties": {
+          "outcome": {
+            "$ref": "#/components/schemas/WaitOutcome"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/AuthorReport"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "reports"
+        ],
+        "type": "object"
+      },
       "BaseStandards": {
         "properties": {
           "parts": {
@@ -1677,7 +1747,8 @@
       "Chooser": {
         "enum": [
           "person",
-          "planner"
+          "planner",
+          "external"
         ],
         "type": "string"
       },
@@ -3500,6 +3571,10 @@
               "string",
               "null"
             ]
+          },
+          "wait_url": {
+            "description": "Where a hook waits for this connection's reports, beside `/mcp`.",
+            "type": "string"
           }
         },
         "required": [
@@ -3507,7 +3582,8 @@
           "name",
           "project_ids",
           "project_revision",
-          "created_at"
+          "created_at",
+          "wait_url"
         ],
         "type": "object"
       },
@@ -4831,8 +4907,24 @@
               }
             ]
           },
+          "connection_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "type": "string"
+          },
+          "grant_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GrantId"
+              }
+            ]
           },
           "id": {
             "type": "string"
@@ -4881,7 +4973,14 @@
             "$ref": "#/components/schemas/ProposalStatus"
           },
           "thread_id": {
-            "$ref": "#/components/schemas/ThreadId"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadId"
+              }
+            ]
           },
           "unserved": {
             "items": {
@@ -4899,6 +4998,8 @@
         "required": [
           "id",
           "thread_id",
+          "grant_id",
+          "connection_id",
           "action",
           "parts",
           "waivers",
@@ -8290,8 +8391,24 @@
               }
             ]
           },
+          "connection_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "type": "string"
+          },
+          "grant_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GrantId"
+              }
+            ]
           },
           "id": {
             "type": "string"
@@ -8340,12 +8457,21 @@
             "$ref": "#/components/schemas/ProposalStatus"
           },
           "thread_id": {
-            "$ref": "#/components/schemas/ThreadId"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadId"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "thread_id",
+          "grant_id",
+          "connection_id",
           "action",
           "outcomes",
           "status",
@@ -10027,6 +10153,10 @@
       "TaskRun": {
         "description": "A task as the runs see it: marked done or not, its latest attempt, the\ntasks it needs, whether Start may run now, and the model to offer first.",
         "properties": {
+          "author_waiting": {
+            "description": "Whether the latest attempt has a report its external author has not yet acknowledged.",
+            "type": "boolean"
+          },
           "done": {
             "type": "boolean"
           },
@@ -10087,7 +10217,8 @@
           "latest",
           "needs",
           "start",
-          "executor"
+          "executor",
+          "author_waiting"
         ],
         "type": "object"
       },
@@ -10099,6 +10230,33 @@
         },
         "required": [
           "stopped"
+        ],
+        "type": "object"
+      },
+      "TaskWait": {
+        "properties": {
+          "ack": {
+            "description": "The report ids an earlier call handed to its session.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "seconds": {
+            "description": "How long to wait; 300 when absent, at most 540.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "project_id"
         ],
         "type": "object"
       },
@@ -10936,6 +11094,12 @@
               }
             ]
           },
+          "connection_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "type": "string"
           },
@@ -10948,6 +11112,16 @@
           },
           "field": {
             "$ref": "#/components/schemas/VisionField"
+          },
+          "grant_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/GrantId"
+              }
+            ]
           },
           "id": {
             "type": "string"
@@ -10977,12 +11151,21 @@
             ]
           },
           "thread_id": {
-            "$ref": "#/components/schemas/ThreadId"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadId"
+              }
+            ]
           }
         },
         "required": [
           "id",
           "thread_id",
+          "grant_id",
+          "connection_id",
           "action",
           "field",
           "status",
@@ -11007,6 +11190,15 @@
           "content"
         ],
         "type": "object"
+      },
+      "WaitOutcome": {
+        "description": "How an external author's wait ended.",
+        "enum": [
+          "ended",
+          "nothing_yet",
+          "none_running"
+        ],
+        "type": "string"
       },
       "WaitingPermission": {
         "properties": {
@@ -13806,6 +13998,66 @@
             "description": ""
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "grants"
+        ]
+      }
+    },
+    "/api/external/task-wait": {
+      "post": {
+        "operationId": "task_wait",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskWait"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorWait"
+                }
+              }
+            },
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {

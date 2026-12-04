@@ -480,7 +480,6 @@ async fn earlier_rationales_identify_their_owning_plan() {
                 Some((&format!("Plan {n}"), "Goal")),
                 Some(&reason),
                 None,
-                None,
                 std::slice::from_ref(&part),
             )
             .await
@@ -505,7 +504,6 @@ async fn earlier_rationales_identify_their_owning_plan() {
                 None,
                 Some(&reason),
                 None,
-                None,
                 std::slice::from_ref(&part),
             )
             .await
@@ -527,7 +525,6 @@ async fn earlier_rationales_identify_their_owning_plan() {
                 None,
                 None,
                 Some("Third version"),
-                None,
                 None,
                 std::slice::from_ref(&part),
             )

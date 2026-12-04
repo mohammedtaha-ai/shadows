@@ -51,9 +51,15 @@ fn the_same_folder_twice_names_both_parts() {
             ..Default::default()
         },
     ]);
-    assert_eq!(error.rule, "folder_claimed_twice");
-    assert!(error.message.contains("Backend") && error.message.contains("Frontend"));
-    assert!(error.message.contains("src") && error.message.contains("one owner"));
+    assert_eq!(error.findings[0].code, "folder_claimed_twice");
+    assert!(
+        error.findings[0].message.contains("Backend")
+            && error.findings[0].message.contains("Frontend")
+    );
+    assert!(
+        error.findings[0].message.contains("src")
+            && error.findings[0].message.contains("one owner")
+    );
 }
 
 #[test]
@@ -70,9 +76,12 @@ fn a_nested_folder_names_both_parts() {
             ..Default::default()
         },
     ]);
-    assert_eq!(error.rule, "folder_claimed_twice");
-    assert!(error.message.contains("Backend") && error.message.contains("Services"));
-    assert!(error.message.contains("app/services"));
+    assert_eq!(error.findings[0].code, "folder_claimed_twice");
+    assert!(
+        error.findings[0].message.contains("Backend")
+            && error.findings[0].message.contains("Services")
+    );
+    assert!(error.findings[0].message.contains("app/services"));
 }
 
 #[test]
@@ -126,10 +135,13 @@ fn two_rules_never_share_a_message() {
     let mut messages = std::collections::BTreeSet::new();
     for (contents, expected) in cases {
         let error = refused(&contents);
-        assert_eq!(error.rule, expected);
-        assert!(rules.insert(error.rule), "duplicate rule {expected}");
+        assert_eq!(error.findings[0].code, expected);
         assert!(
-            messages.insert(error.message),
+            rules.insert(error.findings[0].code),
+            "duplicate rule {expected}"
+        );
+        assert!(
+            messages.insert(error.findings[0].message.clone()),
             "duplicate message for {expected}"
         );
     }
@@ -164,9 +176,9 @@ fn two_rules_never_share_a_message() {
     ] {
         let error =
             MapRules::check_shape(&parts, &[], &VisionContent::default(), &standards).unwrap_err();
-        assert_eq!(error.rule, expected);
-        assert!(rules.insert(error.rule));
-        assert!(messages.insert(error.message));
+        assert_eq!(error.findings[0].code, expected);
+        assert!(rules.insert(error.findings[0].code));
+        assert!(messages.insert(error.findings[0].message.clone()));
     }
 }
 
@@ -210,10 +222,17 @@ fn equal_folder_claims_require_distinct_ownership_even_between_parent_and_child(
         },
     )
     .unwrap_err();
-    assert_eq!(error.rule, "folder_claimed_twice");
-    assert!(error.message.contains("Backend") && error.message.contains("Services"));
-    assert!(!error.message.contains("make one part the other's child"));
-    assert!(error.message.contains("one owner"));
+    assert_eq!(error.findings[0].code, "folder_claimed_twice");
+    assert!(
+        error.findings[0].message.contains("Backend")
+            && error.findings[0].message.contains("Services")
+    );
+    assert!(
+        !error.findings[0]
+            .message
+            .contains("make one part the other's child")
+    );
+    assert!(error.findings[0].message.contains("one owner"));
 }
 
 fn tree(parent: &str, child: &str) -> Result<(), core_design::MapRefusal> {
@@ -252,23 +271,30 @@ fn a_part_needs_exactly_one_folder() {
         title: "Backend".into(),
         ..Default::default()
     }]);
-    assert_eq!(error.rule, "one_folder");
-    assert!(error.message.contains("Backend"));
-    assert!(error.message.contains("Give the part one folder"));
+    assert_eq!(error.findings[0].code, "one_folder");
+    assert!(error.findings[0].message.contains("Backend"));
+    assert!(
+        error.findings[0]
+            .message
+            .contains("Give the part one folder")
+    );
 }
 
 #[test]
 fn a_child_folder_sits_inside_its_parents() {
     let error = tree("frontend", "dashboard").unwrap_err();
-    assert_eq!(error.rule, "folder_outside_parent");
-    assert!(error.message.contains("dashboard") && error.message.contains("frontend"));
+    assert_eq!(error.findings[0].code, "folder_outside_parent");
+    assert!(
+        error.findings[0].message.contains("dashboard")
+            && error.findings[0].message.contains("frontend")
+    );
     assert!(tree("frontend", "frontend/dashboard").is_ok());
 }
 
 #[test]
 fn moving_a_parent_checks_descendant_folders() {
     assert_eq!(
-        tree("b", "a/child").unwrap_err().rule,
+        tree("b", "a/child").unwrap_err().findings[0].code,
         "folder_outside_parent"
     );
 }
@@ -276,15 +302,15 @@ fn moving_a_parent_checks_descendant_folders() {
 #[test]
 fn renaming_a_parent_folder_checks_unchanged_children() {
     let error = tree("web", "frontend/dashboard").unwrap_err();
-    assert_eq!(error.rule, "folder_outside_parent");
-    assert!(error.message.contains("Child"));
+    assert_eq!(error.findings[0].code, "folder_outside_parent");
+    assert!(error.findings[0].message.contains("Child"));
 }
 
 #[test]
 fn windows_case_and_segment_boundaries_use_the_same_policy() {
     assert!(tree("Frontend", "frontend/dashboard").is_ok());
     assert_eq!(
-        tree("front", "frontend/x").unwrap_err().rule,
+        tree("front", "frontend/x").unwrap_err().findings[0].code,
         "folder_outside_parent"
     );
 }
@@ -365,9 +391,9 @@ fn a_missing_required_layer_is_refused() {
     let mut content = part_of("backend", "Backend", "backend", backend_layers("backend"));
     content.layers.retain(|l| l.layer != "composition");
     let error = refused(&[content]);
-    assert_eq!(error.rule, "missing_layer");
-    assert!(error.message.contains("Backend"));
-    assert!(error.message.contains("composition"));
+    assert_eq!(error.findings[0].code, "missing_layer");
+    assert!(error.findings[0].message.contains("Backend"));
+    assert!(error.findings[0].message.contains("composition"));
 }
 
 #[test]
@@ -375,14 +401,14 @@ fn an_unknown_layer_is_refused() {
     let mut unknown = part_of("backend", "Backend", "backend", backend_layers("backend"));
     unknown.layers.push(layer("ports", "backend/app/Ports"));
     let error = refused(&[unknown]);
-    assert_eq!(error.rule, "unknown_layer");
-    assert!(error.message.contains("ports"));
+    assert_eq!(error.findings[0].code, "unknown_layer");
+    assert!(error.findings[0].message.contains("ports"));
 
     let mut twice = part_of("backend", "Backend", "backend", backend_layers("backend"));
     twice.layers.push(layer("domain", "backend/app/Domain2"));
     let error = refused(&[twice]);
-    assert_eq!(error.rule, "unknown_layer");
-    assert!(error.message.contains("twice"));
+    assert_eq!(error.findings[0].code, "unknown_layer");
+    assert!(error.findings[0].message.contains("twice"));
 }
 
 #[test]
@@ -390,9 +416,9 @@ fn two_layers_sharing_a_place_are_refused() {
     let mut content = part_of("backend", "Backend", "backend", backend_layers("backend"));
     content.layers[1].place = content.layers[0].place.clone();
     let error = refused(&[content]);
-    assert_eq!(error.rule, "layer_place_shared");
-    assert!(error.message.contains("domain"));
-    assert!(error.message.contains("application"));
+    assert_eq!(error.findings[0].code, "layer_place_shared");
+    assert!(error.findings[0].message.contains("domain"));
+    assert!(error.findings[0].message.contains("application"));
 }
 
 #[test]
@@ -404,14 +430,14 @@ fn a_not_used_layer_needs_a_reason_and_no_place() {
         not_used: Some("  ".into()),
     };
     let error = refused(&[blank]);
-    assert_eq!(error.rule, "layer_not_used_without_reason");
-    assert!(error.message.contains("domain"));
+    assert_eq!(error.findings[0].code, "layer_not_used_without_reason");
+    assert!(error.findings[0].message.contains("domain"));
 
     let mut both = part_of("backend", "Backend", "backend", backend_layers("backend"));
     both.layers[0].not_used = Some("no clients yet".into());
     let error = refused(&[both]);
-    assert_eq!(error.rule, "layer_not_used_without_reason");
-    assert!(error.message.contains("place"));
+    assert_eq!(error.findings[0].code, "layer_not_used_without_reason");
+    assert!(error.findings[0].message.contains("place"));
 }
 
 #[test]
@@ -467,9 +493,9 @@ fn module_patterns_are_one_place_per_module() {
 fn a_part_folder_cannot_hold_a_module_marker() {
     let content = backend_with("crates/core-{module}", vec![]);
     let error = refused(&[content]);
-    assert_eq!(error.rule, "invalid_path");
-    assert!(error.message.contains("Backend"));
-    assert!(error.message.contains("layer place"));
+    assert_eq!(error.findings[0].code, "invalid_path");
+    assert!(error.findings[0].message.contains("Backend"));
+    assert!(error.findings[0].message.contains("layer place"));
 }
 
 #[test]
@@ -482,7 +508,7 @@ fn layer_places_use_windows_case_rules() {
         ],
     );
     let error = refused(&[content]);
-    assert_eq!(error.rule, "layer_place_shared");
+    assert_eq!(error.findings[0].code, "layer_place_shared");
 }
 
 #[test]
@@ -490,7 +516,7 @@ fn an_included_optional_layer_needs_a_place() {
     let mut p = part_of("frontend", "Web", "web", frontend_layers("web"));
     p.layers.retain(|layer| layer.layer != "design_system");
     p.layers.push(layer("design_system", ""));
-    assert_eq!(refused(&[p]).rule, "missing_layer");
+    assert_eq!(refused(&[p]).findings[0].code, "missing_layer");
 }
 
 #[test]
@@ -538,7 +564,11 @@ fn a_used_layer_place_must_be_a_valid_relative_path() {
         "backend//domain",
     ] {
         let content = backend_with("backend", vec![layer("domain", path)]);
-        assert_eq!(refused(&[content]).rule, "invalid_path", "{path}");
+        assert_eq!(
+            refused(&[content]).findings[0].code,
+            "invalid_path",
+            "{path}"
+        );
     }
 }
 
@@ -581,7 +611,8 @@ fn equivalent_normalized_layer_places_are_refused() {
     assert_eq!(
         MapRules::check_places(&parts, &standards())
             .unwrap_err()
-            .rule,
+            .findings[0]
+            .code,
         "layer_place_shared"
     );
 }
@@ -591,7 +622,7 @@ fn a_missing_layer_requests_a_stack_specific_place() {
     let mut content = part_of("backend", "Backend", "backend", backend_layers("backend"));
     content.layers.retain(|layer| layer.layer != "composition");
     let error = refused(&[content]);
-    assert_eq!(error.rule, "missing_layer");
-    assert!(error.message.contains("stack"));
-    assert!(!error.message.contains("inside its folder"));
+    assert_eq!(error.findings[0].code, "missing_layer");
+    assert!(error.findings[0].message.contains("stack"));
+    assert!(!error.findings[0].message.contains("inside its folder"));
 }

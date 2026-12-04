@@ -96,7 +96,6 @@ async fn start_draft_answers_the_existing_draft_unchanged() {
             Some(("Other", "ignored")),
             None,
             None,
-            None,
             &[],
         )
         .await
@@ -666,9 +665,5 @@ fn derived_ids_carry_their_anchor() {
     assert_eq!(
         Anchor::derived_id(Anchor::Operation(op.as_str()), &fp),
         format!("op:op-1:{}", &fp[..16])
-    );
-    assert_eq!(
-        Anchor::derived_id(Anchor::DraftRef("dr-1"), &fp),
-        "ref:dr-1"
     );
 }

@@ -380,14 +380,21 @@ functions:
       # one runs, whose card is { question_id, thread_id, question, options,
       # chosen: null }; thread_id is the thread asked, which a fork's copy keeps.
     note_change:
-      signature: "(&self, thread: &ThreadId, paths: Vec<String>, reason: String) -> Result<(), TurnsError>"
-      # project_change_note. Trimmed, the reason is 1 to 2000 characters and
+      signature: "(&self, by: ChangeNoter, paths: Vec<String>, reason: String) -> Result<(), TurnsError>"
+      # project_change_note. ChangeNoter is Planner(ThreadId) or
+      # External(Grant), the grant as the request authenticated it, whose
+      # project_id is the note's project; one validation for both. Trimmed, the reason is 1 to 2000 characters and
       # 1 to 100 paths; each is checked as code_lsp's file is
       # (Codebase::project_file: inside the project, by real path when it is on
       # disk), InvalidCommand otherwise; an executor thread is InvalidCommand.
       # One write: a ProjectChange entry authored Agent/Planner, in the running
       # turn when one runs, card { paths, reason, noted: true }; the running
-      # turn's noted set takes the paths.
+      # turn's noted set takes the paths. An External note instead journals
+      # ProjectChangeNoted { project_id, paths, reason } on its project, actor
+      # Grant/<grant id>, and touches no thread; that write first rechecks the
+      # grant (Grants::check_live_in), so a connection revoked, or the project
+      # removed from it, after the request authenticated is GrantInvalid or
+      # GrantScope (through PlansError) and journals nothing.
     check_changes:
       signature: "(store: &TurnsStore, thread: &ThreadId, operation: &OperationId, hold: &ActiveHold, noted: &Noted)"
       private: true
@@ -631,6 +638,10 @@ functions:
       signature: "(&self, thread: &ThreadId) -> Result<ProjectId, TurnsError>"
     note_change:
       signature: "(&self, thread: &ThreadId, paths: &[String], reason: &str) -> Result<(), TurnsError>"
+    note_external_change:
+      signature: "(&self, grant: &Grant, paths: &[String], reason: &str) -> Result<(), TurnsError>"
+      # One write: Grants::check_live_in(tx, grant), then the ProjectChangeNoted
+      # event on grant.project_id, actor Grant/<grant id>.
     record_unnoted:
       signature: "(&self, thread: &ThreadId, operation: &OperationId, paths: &[String], settings: NoticeSettings) -> Result<bool, TurnsError>"
       # One write: the ProjectChange entry and the notice through insert_queued_in,

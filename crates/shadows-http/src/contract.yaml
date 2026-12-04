@@ -14,12 +14,14 @@
 # PersonError converts through CoreError to preserve HTTP refusals.
 # UsageError converts through CoreError to preserve HTTP refusals.
 # ProjectsError converts through CoreError to preserve HTTP refusals.
+# external_wait.rs reads the bearer through `Grants::bearer`; it keeps no parse of its own.
 name: shadows-http
 version: 1
 status: current
 source: crates/shadows-http/src
 modules:
   grants.rs: External connection HTTP translation for issue, list, project edits and revoke
+  external_wait.rs: An external connection hook waiting for its reports with the connection bearer
   planning_context.rs: Planning context HTTP translation
   harness.rs: Harness session HTTP translation
   design.rs: Design service HTTP translation
@@ -184,7 +186,7 @@ code_servers:
     INVALID_COMMAND; a replay with another body is 409 COMMAND_CONFLICT.
   tested_by: [an_added_server_is_listed_and_removable]
 
-map_refusals: 'MAP_REFUSED is HTTP 422 with the rule-prefixed domain message; shared adapter fixtures cover it.'
+map_refusals: 'MAP_REFUSED is HTTP 422 with one code-prefixed line per finding in the existing message field.'
 
 layout_only: Map records contain no starter files; the stage has no Structure step or file count, and no HTTP structure-write route exists. Roadmap follows map approval.
 

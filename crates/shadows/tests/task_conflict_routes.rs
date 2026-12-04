@@ -125,7 +125,7 @@ async fn an_attempts_conflict_is_read_or_null() {
 }
 
 #[tokio::test]
-async fn only_an_executor_reports_and_only_a_planner_stops() {
+async fn only_an_executor_reports_and_only_an_author_stops() {
     let l = listening_app().await;
     let workflow = approved_v1(&l.app).await;
     let (project, thread) = (l.app.project.clone(), l.app.thread.clone());
@@ -194,28 +194,25 @@ async fn only_an_executor_reports_and_only_a_planner_stops() {
     .await;
     assert!(text.starts_with("GRANT_SCOPE"), "{text}");
 
+    // An external author stops its own plans' attempts as the Planner does; it never reports.
     let (_, external) = project_client(&l).await;
     let listed = external.list_all_tools().await.unwrap();
+    assert!(listed.iter().any(|t| t.name == "task_stop"));
+    assert!(listed.iter().all(|t| t.name != "task_conflict"));
+    let params = rmcp::model::CallToolRequestParams::new("task_conflict")
+        .with_arguments(args.as_object().unwrap().clone());
+    let called = external.call_tool(params).await;
     assert!(
-        listed
-            .iter()
-            .all(|t| t.name != "task_stop" && t.name != "task_conflict")
+        format!("{called:?}").contains("tool not found"),
+        "{called:?}"
     );
-    for (tool, args) in [
-        ("task_conflict", args),
-        (
-            "task_stop",
-            json!({ "command_id": "s1", "attempt_id": "nope" }),
-        ),
-    ] {
-        let params = rmcp::model::CallToolRequestParams::new(tool)
-            .with_arguments(args.as_object().unwrap().clone());
-        let called = external.call_tool(params).await;
-        assert!(
-            format!("{called:?}").contains("tool not found"),
-            "{called:?}"
-        );
-    }
+    let text = refused(
+        &external,
+        "task_stop",
+        json!({ "command_id": "s1", "attempt_id": "nope" }),
+    )
+    .await;
+    assert!(text.starts_with("GRANT_SCOPE"), "{text}");
     l.app
         .core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

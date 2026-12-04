@@ -58,6 +58,28 @@ impl Plans {
 }
 
 impl Plans {
+    /// Ties `plan` to the roadmap outcomes it serves; each must be the project's.
+    pub async fn link_plan_outcomes_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        plan: &crate::PlanId,
+        outcomes: &[core_design::OutcomeId],
+    ) -> Result<(), StorageError> {
+        for outcome in outcomes {
+            core_design::Design::require_outcome_in(conn, project, outcome).await?;
+            sqlx::query(
+                "INSERT OR IGNORE INTO design_outcome_plan(project_id,outcome_id,plan_id) \
+                 VALUES (?,?,?)",
+            )
+            .bind(project.as_str())
+            .bind(outcome.as_str())
+            .bind(plan.as_str())
+            .execute(&mut *conn)
+            .await?;
+        }
+        Ok(())
+    }
+
     /// The project's outcomes that at least one plan links to.
     pub async fn outcomes_with_plans_in(
         conn: &mut SqliteConnection,

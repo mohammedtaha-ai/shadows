@@ -448,3 +448,11 @@ pub struct PlanDelivery {
     /// Empty outside an Active plan's Draft.
     pub approval_missing: Vec<DeliveryRequirement>,
 }
+
+/// Approval preconditions a draft can satisfy before the person approves.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct DraftReadiness {
+    pub blockers: Vec<crate::Problem>,
+    pub bindings: Vec<crate::Problem>,
+    pub missing: Vec<DeliveryRequirement>,
+}

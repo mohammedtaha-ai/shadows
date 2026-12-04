@@ -28,7 +28,8 @@ impl Shadows {
             with its plans' task counts, and the project's task totals. Give part_id for one \
             part in full: the tasks that read or write it and its elements; or outcome_id for \
             one outcome in full: its plans and their tasks. Never both. Read only; no language \
-            server is asked."
+            server is asked. Read next before each step for the tools, fields, \
+            and approvals open now."
     )]
     async fn project_state(
         &self,
@@ -38,11 +39,7 @@ impl Shadows {
         answer(
             self.core
                 .project_state()
-                .state_for(
-                    &grant.project_id,
-                    args.part_id.as_ref(),
-                    args.outcome_id.as_ref(),
-                )
+                .agent_state_for(&grant, args.part_id.as_ref(), args.outcome_id.as_ref())
                 .await
                 .map_err(Refusal::from),
         )

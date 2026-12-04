@@ -1,5 +1,6 @@
 mod app;
 pub use core_runs::LiveAttempt;
+pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};
 pub use core_runs::{Chooser, ExecutorChoice, ExecutorInput};
 pub use core_runs::{LastRecheck, RecheckBegan, RecheckCounts};
 pub use core_runs::{ProjectRecheck, RecheckFailure, RecheckNotice};
@@ -28,20 +29,20 @@ pub use core_db::Actor;
 pub use core_db::StorageError;
 #[cfg(feature = "test-support")]
 pub use core_design::ElementSeed;
-pub use core_design::MapRefusal;
 pub use core_design::{
     AgreementContent, AgreementId, AgreementIssue, AgreementParty, AgreementRole, AgreementState,
     AgreementVersion, AgreementWriter, ContractHead, Design, DesignAnchor, DesignChange,
-    DesignRevision, MapAction, MapProposal, MapPropose, Outcome, OutcomeContent, OutcomeId,
-    OutcomePage, Part, PartContent, PartId, PartLayer, PartPage, PartWaiver, ProposedPart,
-    ProposedWaiver, Stage, StageView, VisionContent, VisionField, VisionItem, VisionView,
-    WorkspaceView,
+    DesignRevision, KindNeed, LayerNeed, MapAction, MapNeeds, MapProposal, MapPropose, Outcome,
+    OutcomeContent, OutcomeId, OutcomePage, Part, PartContent, PartId, PartLayer, PartPage,
+    PartWaiver, ProposedPart, ProposedWaiver, Stage, StageView, VisionContent, VisionField,
+    VisionItem, VisionView, WorkspaceView,
 };
 pub use core_design::{
     ColumnRef, DesignElement, ElementContent, ElementDelete, ElementInput, ElementKind,
     ScreenContent, ScreenLink, TableColumn, TableContent,
 };
 pub use core_design::{DecisionInput, DecisionRecord, DecisionState};
+pub use core_design::{Finding, MapRefusal};
 pub use core_design::{ProposalStatus, VisionAction, VisionProposal, VisionPropose};
 pub use core_design::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub use core_events::{Delivery, Events, StoredEvent, Subscription};
@@ -67,12 +68,12 @@ pub use core_person::{Person, PersonPatch, PersonSettings, Theme};
 pub use core_plans::UiSignal;
 pub use core_plans::{
     AcceptanceItem, AgreementBinding, AgreementParticipantImpact, AgreementPartyReview,
-    AgreementReview, Approved, BindingParticipant, ContractValue, DesignOp, DraftStart,
-    DraftStarted, EditOutcome, FileAction, FileWork, Focus, LastEdit, Link, LinkKind, LinkedTask,
-    MapLink, MapPlan, OutcomeView, PartView, Place, Plan, PlanContent, PlanEdit, PlanId,
-    PlanListing, PlanMap, PlanOp, PlanShow, PlanShown, PlanState, PlanTask, PlanVersions, Plans,
-    Problem, SymbolKind, SymbolWork, TaskCheck, TaskContent, TaskContract, TaskId, TaskParent,
-    TaskPreview, VersionLine, WorkflowId, WorkflowState, WrittenBy,
+    AgreementReview, Approved, BindingParticipant, ContractValue, DesignOp, DraftReadiness,
+    DraftStart, DraftStarted, EditOutcome, FileAction, FileWork, Focus, LastEdit, Link, LinkKind,
+    LinkedTask, MapLink, MapPlan, OutcomeView, PartView, Place, Plan, PlanContent, PlanEdit,
+    PlanId, PlanListing, PlanMap, PlanOp, PlanShow, PlanShown, PlanState, PlanTask, PlanVersions,
+    Plans, Problem, SymbolKind, SymbolWork, TaskCheck, TaskContent, TaskContract, TaskId,
+    TaskParent, TaskPreview, VersionLine, WorkflowId, WorkflowState, WrittenBy,
 };
 pub use core_plans::{
     ConsumerRef, ContractFacts, ContractSelector, ContractSource, ContractTarget, ContractUse,
@@ -93,8 +94,8 @@ pub use core_threads::{
     WorkflowRef,
 };
 pub use core_turns::{
-    Asked, InvocationView, Notice, Operation, QuestionId, QuestionOption, Queued, QueuedMessage,
-    QueuedMessageId, SendTurn, SentNow, StartError, Turns,
+    Asked, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption, Queued,
+    QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
 };
 pub use core_usage::{ModelUsage, ProviderUsage, Usage, UsageReport};
 pub use error::{CoreError, ErrorCode};
@@ -146,9 +147,10 @@ pub use core_project_lifecycle::ProjectLifecycleError;
 pub use core_events::EventsError;
 
 pub use project_state::{
-    ElementGap, ElementView, OutcomeDelivery, OutcomePlanProgress, OutcomeProgress, PartDetail,
-    PartState, PlanProgress, PlanTasks, ProjectState, ProjectStateError, ProjectStateView,
-    ScopeAccess, StateCounts, TaskCounts, TaskLine,
+    Actor as NextActor, AgentStateView, ElementGap, ElementView, NextStep, OutcomeDelivery,
+    OutcomePlanProgress, OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks,
+    ProjectState, ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts,
+    TaskLine,
 };
 
 pub use code_record::{

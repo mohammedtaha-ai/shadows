@@ -1,6 +1,6 @@
 use core_db::{CommandContext, Storage};
 use core_design::{Design, DesignAnchor};
-use core_grants::Grants;
+
 use core_operations::Operations;
 use core_plans::Plans;
 use core_projects::{ProjectId, Projects};
@@ -76,7 +76,6 @@ impl Fixture {
         design.seed_roadmap_for_tests(&project.id).await.unwrap();
         let plans = Plans::new(
             storage.clone(),
-            Grants::new(storage.clone(), String::new()),
             operations,
             design.clone(),
             codebase::Codebase::new(storage.clone(), Projects::new(storage.clone())),

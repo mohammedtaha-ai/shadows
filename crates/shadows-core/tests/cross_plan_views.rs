@@ -255,10 +255,7 @@ async fn a_frozen_sources_preview_follows_the_targets_new_version() {
             .unwrap()
             .grant
             .id;
-    let draft_ref = shadows_core::Grants::prepare_draft_for_test(&storage, &grant)
-        .await
-        .unwrap();
-    let mut ctx = command(&draft_ref);
+    let mut ctx = command("next-version");
     ctx.principal_kind = "Grant".into();
     ctx.principal_id = grant.to_string();
     ctx.command_kind = "DraftStart".into();
@@ -272,7 +269,6 @@ async fn a_frozen_sources_preview_follows_the_targets_new_version() {
             None,
             Some("Replace the API task"),
             None,
-            Some(&draft_ref),
             &[],
         )
         .await

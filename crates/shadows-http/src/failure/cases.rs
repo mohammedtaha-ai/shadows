@@ -41,8 +41,14 @@ impl Case {
         let mut cases = vec![
             Self::same(
                 shadows_core::DesignError::MapRefused(shadows_core::MapRefusal {
-                    rule: "folder_claimed_twice",
-                    message: "Backend and Frontend both claim src. Give src to one part.".into(),
+                    findings: vec![shadows_core::Finding {
+                        code: "folder_claimed_twice",
+                        path: "parts[1].content.folder".into(),
+                        message: "Backend and Frontend both claim src. \
+                                  Give src to one part."
+                            .into(),
+                        allowed: vec![],
+                    }],
                 }).into(),
                 E::MapRefused, 422,
                 "folder_claimed_twice: Backend and Frontend both claim src. Give src to one part.",
@@ -243,8 +249,8 @@ impl Case {
                 Self::same(wrap(StorageError::CommandConflict), E::CommandConflict, 409,
                     "command conflict: the same command id was reused with a different request")
                     .mcp(E::CommandConflict,
-                        "this command id, or this draft_ref, already did something different; \
-                         for a new plan call draft_prepare again"),
+                        "this command id already did something different; a new command \
+                         takes a new command_id"),
                 Self::same(wrap(StorageError::RevisionConflict { current: 2,
                     summary: "x".into() }), E::RevisionConflict, 409,
                     "the resource changed; current revision is 2: x")
@@ -392,8 +398,7 @@ impl Case {
                 "outside what this grant allows: plan writes stay in the grant's own \
                  project; a Planner can read an explicitly linked project with \
                  workflow_list and workflow_get, an external connection only the \
-                 project_id it called with; draft_ref starts a plan only in its \
-                 own project, within the hour after draft_prepare",
+                 project_id it called with",
             ),
         );
         cases

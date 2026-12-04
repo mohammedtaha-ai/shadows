@@ -67,6 +67,7 @@ impl Fixture {
 }
 fn first() -> MapPropose {
     MapPropose {
+        command_id: None,
         action: MapAction::First,
         part_id: None,
         replaces: None,
@@ -91,6 +92,151 @@ fn first() -> MapPropose {
             })
             .collect(),
     }
+}
+
+#[tokio::test]
+async fn a_map_proposal_names_every_finding() {
+    let f = Fixture::new().await;
+    let mut args = first();
+    let part = &mut args.parts[0].content;
+    part.folder = ".".into();
+    part.contract.rules.push("UNKNOWN_RULE".into());
+    part.layers.drain(..2);
+    let error = f
+        .core
+        .design()
+        .propose_map(&f.grant, args)
+        .await
+        .unwrap_err();
+    let message = error.to_string();
+    assert_eq!(message.lines().count(), 4, "{message}");
+    assert_eq!(message.matches("missing_layer:").count(), 2, "{message}");
+    assert!(message.contains("invalid_path:"), "{message}");
+    assert!(message.contains("unknown_rule:"), "{message}");
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    let expected = [
+        ("unknown_rule", "parts[0].content.contract.rules[0]"),
+        ("invalid_path", "parts[0].content.folder"),
+        ("missing_layer", "parts[0].content.layers"),
+        ("missing_layer", "parts[0].content.layers"),
+    ];
+    let actual: Vec<_> = refusal
+        .findings
+        .iter()
+        .map(|finding| (finding.code, finding.path.as_str()))
+        .collect();
+    assert_eq!(actual, expected);
+    assert!(refusal.findings[0].allowed.iter().any(|id| id == "S1"));
+    for finding in &refusal.findings[2..] {
+        assert!(finding.allowed.iter().any(|id| id == "domain"));
+        assert!(finding.allowed.iter().any(|id| id == "application"));
+    }
+    f.close().await;
+}
+
+#[tokio::test]
+async fn an_added_part_finding_names_the_request_field() {
+    let f = Fixture::new().await;
+    approved(&f).await;
+    let mut args = addition("added");
+    args.parts[0]
+        .content
+        .contract
+        .rules
+        .push("UNKNOWN_RULE".into());
+    let error = f
+        .core
+        .design()
+        .propose_map(&f.grant, args)
+        .await
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    assert_eq!(refusal.findings.len(), 1);
+    assert_eq!(
+        refusal.findings[0].path,
+        "parts[0].content.contract.rules[0]"
+    );
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_changed_part_names_its_own_sibling_title_collision() {
+    let f = Fixture::new().await;
+    approved(&f).await;
+    let page = f.core.design().parts(&f.p, None, None).await.unwrap();
+    let earlier = &page.items[0];
+    let later = &page.items[1];
+    let mut args = addition("changed");
+    args.action = MapAction::Change;
+    args.part_id = Some(earlier.id.clone());
+    args.parts[0].content = earlier.content.clone();
+    args.parts[0].content.title.clone_from(&later.content.title);
+    let error = f
+        .core
+        .design()
+        .propose_map(&f.grant, args)
+        .await
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    assert_eq!(refusal.findings[0].code, "duplicate_sibling");
+    assert_eq!(refusal.findings[0].path, "parts[0].content.title");
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_bad_waiver_keeps_independent_part_findings() {
+    let f = Fixture::new().await;
+    let mut args = first();
+    args.waivers.push(ProposedWaiver {
+        part: "database".into(),
+        reason: "skip".into(),
+    });
+    let part = &mut args.parts[0].content;
+    part.folder = ".".into();
+    part.contract.rules.push("UNKNOWN_RULE".into());
+    part.layers.drain(..2);
+    let error = f
+        .core
+        .design()
+        .propose_map(&f.grant, args)
+        .await
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    assert_eq!(refusal.findings.len(), 5);
+    assert!(refusal.findings.iter().any(|finding| {
+        finding.code == "invalid_waiver"
+            && finding.path == "waivers[1].part"
+            && finding.allowed.iter().any(|kind| kind == "frontend")
+    }));
+    assert!(
+        refusal
+            .findings
+            .iter()
+            .any(|finding| finding.code == "invalid_path")
+    );
+    assert!(
+        refusal
+            .findings
+            .iter()
+            .any(|finding| finding.code == "unknown_rule")
+    );
+    assert_eq!(
+        refusal
+            .findings
+            .iter()
+            .filter(|finding| finding.code == "missing_layer")
+            .count(),
+        2
+    );
+    f.close().await;
 }
 
 #[tokio::test]
@@ -217,30 +363,45 @@ async fn first_map_approval_records_waiver_and_replays_once() {
 }
 
 #[tokio::test]
+async fn a_map_proposal_approval_would_refuse_is_refused() {
+    let f = Fixture::new().await;
+    let mut args = first();
+    args.parts.retain(|part| part.key != "database");
+    let error = f
+        .core
+        .design()
+        .propose_map(&f.grant, args)
+        .await
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    assert!(
+        refusal.findings.iter().any(|finding| {
+            finding.code == "missing_kind" && finding.message.contains("database")
+        })
+    );
+    approved(&f).await;
+    f.close().await;
+}
+
+#[tokio::test]
 async fn first_map_refuses_an_unserved_goal_without_writes() {
     let f = Fixture::new().await;
     let mut args = first();
     for part in &mut args.parts {
         part.content.serves.clear();
     }
-    let p = f
+    let error = f
         .core
         .design()
         .propose_map(&f.grant, args)
         .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
-    assert!(matches!(
-        f.core
-            .design()
-            .approve_map_proposal("bad".into(), &f.p, &p.id)
-            .await
-            .map_err(shadows_core::CoreError::from),
-        Err(CoreError::Refused {
-            code: shadows_core::ErrorCode::StageBlocked,
-            ..
-        })
-    ));
+        .unwrap_err();
+    let shadows_core::DesignError::MapRefused(refusal) = error else {
+        panic!("expected a map refusal, got {error:?}");
+    };
+    assert_eq!(refusal.findings[0].code, "unserved_goal");
     assert!(
         f.core
             .design()
@@ -255,28 +416,10 @@ async fn first_map_refuses_an_unserved_goal_without_writes() {
 }
 
 #[tokio::test]
-async fn first_map_needs_mandatory_kinds_and_waivers_cannot_hide_database() {
+async fn a_waiver_cannot_hide_a_mandatory_database() {
     let f = Fixture::new().await;
     let mut args = first();
     args.parts.retain(|p| p.key != "database");
-    let p = f
-        .core
-        .design()
-        .propose_map(&f.grant, args.clone())
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
-    assert!(matches!(
-        f.core
-            .design()
-            .approve_map_proposal("missing".into(), &f.p, &p.id)
-            .await
-            .map_err(shadows_core::CoreError::from),
-        Err(CoreError::Refused {
-            code: shadows_core::ErrorCode::StageBlocked,
-            ..
-        })
-    ));
     args.waivers.push(ProposedWaiver {
         part: "database".into(),
         reason: "skip".into(),
@@ -307,7 +450,7 @@ async fn a_waiver_naming_an_optional_kind_is_refused() {
             .await
             .map_err(shadows_core::CoreError::from),
         Err(CoreError::Refused {
-            code: shadows_core::ErrorCode::InvalidCommand,
+            code: shadows_core::ErrorCode::MapRefused,
             ..
         })
     ));
@@ -343,6 +486,7 @@ fn addition(name: &str) -> MapPropose {
     let mut content = content(name);
     content.serves = vec!["G1".into()];
     MapPropose {
+        command_id: None,
         action: MapAction::Add,
         parts: vec![ProposedPart {
             key: name.into(),
@@ -360,9 +504,19 @@ fn addition(name: &str) -> MapPropose {
 async fn a_part_change_is_outdated_by_its_served_item_only() {
     let f = Fixture::new().await;
     let id = approved(&f).await;
+    let mut changed = f
+        .core
+        .plans()
+        .design_part(&f.p, &id)
+        .await
+        .unwrap()
+        .part
+        .content;
+    changed.title = "changed".into();
     let mut args = addition("changed");
     args.action = MapAction::Change;
     args.part_id = Some(id);
+    args.parts[0].content = changed;
     let p = f
         .core
         .design()

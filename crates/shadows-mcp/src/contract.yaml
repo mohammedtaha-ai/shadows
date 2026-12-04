@@ -9,7 +9,7 @@
 # ThreadsError is translated through CoreError with unchanged responses.
 # CodebaseError converts through CoreError to preserve the MCP scope and storage envelope.
 name: shadows-mcp
-external_connections: The external tool set includes project_list restricted to the credential's selected live projects. Other external calls require project_id and bind a project grant before dispatch. A linked project's slug cannot widen that project scope.
+external_connections: The external tool set includes project_list restricted to the credential's selected live projects. Other external calls require project_id and bind a project grant before dispatch. A linked project's slug cannot widen that project scope. workflow_list, workflow_get, task_start and project_recheck carry external descriptions that name no conversation.
 version: 1
 status: current
 source: crates/shadows-mcp/src
@@ -35,7 +35,9 @@ agreements:
     plan_adapter_pairs_keep_their_authorization_boundaries]
 # Harness errors translate through CoreError with unchanged tool refusals.
 
-map_refusals: 'The generic refusal mapping preserves MAP_REFUSED and its rule-prefixed message; shared adapter fixtures cover it.'
+map_refusals: 'MAP_REFUSED preserves the code-prefixed message and carries structured findings with code, path, message and allowed values.'
+roadmap_proposal: 'roadmap_propose calls Plans so Design can check planned outcomes inside the write.'
+project_state_next: 'Calls ProjectState::agent_state_for for the existing state fields and next. next is available on MCP.'
 map_layers: 'map_propose describes the single folder and layer places; the typed schema comes from Core. Tested by planner_mcp::the_map_tool_names_layers.'
 map_change_parent: 'A map_propose change carries parent: the current one keeps the part, another moves it, none moves it to the top. Tested by design_parts::map::proposals::a_map_change_moves_a_part_under_another.'
 decision_tools: 'Planner only (thread grant policy): decision_propose (DecisionInput plus command_id) calls Design::propose_decision; decision_list (the grant''s project) calls Design::decisions. No tool accepts a decision. Tested by mcp_server::the_discover_lifecycle_works_without_a_session and design_decisions::only_a_planner_proposes.'
@@ -61,7 +63,7 @@ record_tools: >-
   (mcp_tools::code_where_says_to_ask_before_reading). Tested by
   element_mcp::code_where_tool_answers_the_method and
   mcp_server::the_tool_list_depends_on_the_grant_kind.
-vision_propose_args:'vision_propose names which arguments each action takes: field for an add only, item_id (and text for an edit) for an edit or removal, never field; each argument carries its own description in the schema. Core refuses the wrong shape either way. Tested by mcp_server::the_discover_lifecycle_works_without_a_session.'
+vision_propose_args: 'vision_propose describes the inputs per action. It forwards command_id for external calls; Core validates the action and owns command identity. Tested by mcp_server::the_discover_lifecycle_works_without_a_session.'
 
 layout_only: Map records contain no starter files; the stage has no Structure step or file count, and no HTTP structure-write route exists. Roadmap follows map approval.
 
@@ -69,9 +71,10 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # thread and answers { question_id }; another grant kind is GRANT_SCOPE, and only the
 # Planner's grant lists it (Grants::tools_for). Tested by person_questions::an_executor_cannot_ask
 # and mcp_server's tool lists.
-# project_change_note translates { paths, reason } to Turns::note_change on the thread
-# grant's thread and answers { noted: true }; another grant kind is GRANT_SCOPE, and only the
-# Planner's grant lists it. Tested by mcp_tools::the_planner_has_bash_and_project_change_note
+# project_change_note translates { paths, reason } to Turns::note_change, as
+# ChangeNoter::Planner(the thread grant's thread) or ChangeNoter::External(the project grant),
+# and answers { noted: true }; an executor's grant is GRANT_SCOPE, and the Planner's and the
+# external lists hold it. Tested by mcp_tools::the_planner_has_bash_and_project_change_note
 # and mcp_server's tool lists.
 # code_lsp translates { operation, file, line, character, query, project } to
 # Codebase::lsp with Asker::Grant(grant.project_id). A server that could not answer is
@@ -151,9 +154,13 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # Runs::conflict_for with the caller's executor grant, answering its TaskConflict; only the
 # executor's grant lists it. Its description tells the executor to stop editing and end its
 # turn, without task_report. task_stop translates { command_id, attempt_id } to Runs::stop_for
-# with the caller's grant and answers the Attempt once its Stop is confirmed; only the Planner's
-# grant lists it, and neither tool is an external agent's. Tested by
-# task_conflict_routes::only_an_executor_reports_and_only_a_planner_stops.
+# with the caller's grant and answers the Attempt once its Stop is confirmed; the Planner's and
+# an external connection's grants list it. Tested by
+# task_conflict_routes::only_an_executor_reports_and_only_an_author_stops.
+# task_wait translates { seconds?, ack? } to Runs::author_wait with the connection's project
+# grant and answers its AuthorWait; seconds defaults to 45 and is held to 50, under the about 60
+# seconds an MCP client allows one call. Only an external connection's grant lists it. Tested by
+# mcp_server::task_wait_is_an_external_tool_bounded_under_a_minute.
 # task_brief translates {} to Runs::brief_for with the caller's executor grant and answers its
 # AttemptBrief, the context saved for its own attempt; only the executor's grant lists it, and
 # the executor's grant does not list task_context. A grant with no attempt is refused and an
@@ -181,3 +188,6 @@ task_checks: >
 
 message_agent: Plain Planner questions translate to Runs::message_agent; Runs owns scope, ordering, deduplication and reply delivery.
 # task_runs translates workflow_id to Runs::live_for; Planner only, all versions of one plan.
+draft_start_outcomes: 'draft_start passes outcomes (roadmap outcome ids) to Plans::start_draft, which links them in the start write.'
+draft_start_command_id: 'An external draft_start names its own command_id (the replay key); there is no draft_prepare tool.'
+write_pointer: 'vision_propose, map_propose, roadmap_propose, draft_start, plan_edit and task_start (the Planner''s and the external description) tell the agent to read project_state next; plan_edit says it before its example, which stays last. Tested by mcp_tools::write_tools_point_to_project_state.'

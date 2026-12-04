@@ -1,30 +1,75 @@
 //! Pure map ownership, dependency and coverage rules.
-use super::{PartContent, VisionContent};
-use core_standards::EffectiveStandards;
+use super::{KindNeed, LayerNeed, MapNeeds, PartContent, VisionContent};
+use core_standards::{EffectiveStandards, Presence};
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{rule}: {message}")]
-pub struct MapRefusal {
-    pub rule: &'static str,
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct Finding {
+    pub code: &'static str,
+    pub path: String,
     pub message: String,
+    pub allowed: Vec<String>,
 }
 
-impl MapRefusal {
-    fn new(rule: &'static str, message: String) -> Self {
-        Self { rule, message }
+impl Finding {
+    pub(crate) fn new(
+        code: &'static str,
+        path: impl Into<String>,
+        message: impl Into<String>,
+    ) -> Self {
+        Self {
+            code,
+            path: path.into(),
+            message: message.into(),
+            allowed: Vec::new(),
+        }
     }
 
-    fn path(title: &str, message: String) -> Self {
+    fn allowing(mut self, values: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.allowed.extend(values.into_iter().map(Into::into));
+        self
+    }
+
+    fn invalid_path(path: String, subject: String, message: String) -> Self {
         Self::new(
             "invalid_path",
+            path,
             format!(
-                "part {title:?}: {message}. \
-                 Use a relative path without parent traversal or reserved names."
+                "{subject}: {message}. Use a relative path without parent traversal \
+                 or reserved names."
             ),
         )
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MapRefusal {
+    pub findings: Vec<Finding>,
+}
+
+impl MapRefusal {
+    pub(crate) fn check(findings: Vec<Finding>) -> Result<(), Self> {
+        if findings.is_empty() {
+            Ok(())
+        } else {
+            Err(Self { findings })
+        }
+    }
+}
+
+impl std::fmt::Display for MapRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (i, finding) in self.findings.iter().enumerate() {
+            if i > 0 {
+                f.write_str("\n")?;
+            }
+            write!(f, "{}: {}", finding.code, finding.message)?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for MapRefusal {}
 
 pub struct MapPart<'a> {
     pub key: &'a str,
@@ -84,32 +129,38 @@ impl MapRules {
 impl MapRules {
     pub fn normalise(content: &mut PartContent) -> Result<(), MapRefusal> {
         content.title = content.title.trim().into();
+        let mut findings = Vec::new();
         if content.title.is_empty() {
-            return Err(MapRefusal::new(
+            findings.push(Finding::new(
                 "invalid_part",
-                "a part needs a title. Add a title.".into(),
+                "content.title",
+                "a part needs a title. Add a title.",
             ));
         }
         if !content.folder.is_empty() {
-            content.folder = MapRules::normalise_folder(&content.folder)
-                .map_err(|message| MapRefusal::path(&content.title, message))?;
+            match Self::normalise_folder(&content.folder) {
+                Ok(folder) => content.folder = folder,
+                Err(message) => findings.push(Finding::invalid_path(
+                    "content.folder".into(),
+                    format!("part {:?}", content.title),
+                    message,
+                )),
+            }
         }
-        for layer in &mut content.layers {
+        for (i, layer) in content.layers.iter_mut().enumerate() {
             if layer.place.is_empty() {
                 continue;
             }
-            layer.place = MapRules::normalise_place(&layer.place).map_err(|message| {
-                MapRefusal::new(
-                    "invalid_path",
-                    format!(
-                        "part {:?} layer {}: {message}. Use a relative path \
-                         without parent traversal or reserved names.",
-                        content.title, layer.layer
-                    ),
-                )
-            })?;
+            match Self::normalise_place(&layer.place) {
+                Ok(place) => layer.place = place,
+                Err(message) => findings.push(Finding::invalid_path(
+                    format!("content.layers[{i}].place"),
+                    format!("part {:?} layer {}", content.title, layer.layer),
+                    message,
+                )),
+            }
         }
-        Ok(())
+        MapRefusal::check(findings)
     }
 }
 
@@ -173,47 +224,76 @@ fn cyclic<'a>(index: &BTreeMap<&'a str, &MapPart<'a>>) -> BTreeSet<&'a str> {
 }
 
 impl MapRules {
+    pub(crate) fn rule_ids(standards: &EffectiveStandards) -> BTreeSet<&str> {
+        standards
+            .base
+            .rules
+            .iter()
+            .chain(standards.additions.iter().flat_map(|a| &a.content.rules))
+            .map(|rule| rule.id.as_str())
+            .collect()
+    }
+
     pub fn check_shape(
         parts: &[MapPart<'_>],
         written: &[&str],
         vision: &VisionContent,
         standards: &EffectiveStandards,
     ) -> Result<(), MapRefusal> {
+        let mut findings = Vec::new();
         let mut keys = BTreeSet::new();
-        let mut identities = BTreeSet::new();
-        let rules: BTreeSet<_> = standards
-            .base
-            .rules
-            .iter()
-            .chain(standards.additions.iter().flat_map(|a| &a.content.rules))
-            .map(|r| r.id.as_str())
-            .collect();
+        let mut identities = BTreeMap::new();
+        let rules = Self::rule_ids(standards);
         let index = index(parts);
         let cyclic = cyclic(&index);
-        for part in parts {
+        for (i, part) in parts.iter().enumerate() {
+            if written.contains(&part.key) && part.content.title.trim().is_empty() {
+                findings.push(Finding::new(
+                    "invalid_part",
+                    format!("parts[{i}].content.title"),
+                    "a part needs a title. Add a title.",
+                ));
+            }
             if !keys.insert(part.key) {
-                return Err(MapRefusal::new(
+                findings.push(Finding::new(
                     "duplicate_part",
+                    format!("parts[{i}].key"),
                     format!(
                         "part {:?} repeats key {:?}. Give every part a unique key.",
                         part.content.title, part.key
                     ),
                 ));
             }
-            if !identities.insert((part.parent, part.content.title.trim().to_lowercase())) {
-                return Err(MapRefusal::new(
-                    "duplicate_sibling",
-                    format!(
-                        "part {:?} repeats a sibling title. Rename it or choose another parent.",
-                        part.content.title
-                    ),
-                ));
+            let identity = (part.parent, part.content.title.trim().to_lowercase());
+            match identities.entry(identity) {
+                std::collections::btree_map::Entry::Vacant(entry) => {
+                    entry.insert(i);
+                }
+                std::collections::btree_map::Entry::Occupied(entry) => {
+                    let earlier = *entry.get();
+                    let affected =
+                        if written.contains(&parts[earlier].key) && !written.contains(&part.key) {
+                            earlier
+                        } else {
+                            i
+                        };
+                    findings.push(Finding::new(
+                        "duplicate_sibling",
+                        format!("parts[{affected}].content.title"),
+                        format!(
+                            "part {:?} repeats a sibling title. \
+                             Rename it or choose another parent.",
+                            part.content.title
+                        ),
+                    ));
+                }
             }
             if let Some(parent) = part.parent
                 && (!index.contains_key(parent) || cyclic.contains(part.key))
             {
-                return Err(MapRefusal::new(
+                findings.push(Finding::new(
                     "missing_parent",
+                    format!("parts[{i}].parent"),
                     format!(
                         "part {:?} has missing parent {parent:?} or a containment cycle. \
                     Choose an existing parent outside its descendants.",
@@ -222,10 +302,11 @@ impl MapRules {
                 ));
             }
             if written.contains(&part.key) {
-                for id in &part.content.serves {
+                for (j, id) in part.content.serves.iter().enumerate() {
                     if vision.item(id).is_none() {
-                        return Err(MapRefusal::new(
+                        findings.push(Finding::new(
                             "unknown_vision_item",
+                            format!("parts[{i}].content.serves[{j}]"),
                             format!(
                                 "part {:?} serves unknown vision item {id}. \
                             Read the vision and use an existing item id.",
@@ -234,21 +315,26 @@ impl MapRules {
                         ));
                     }
                 }
-                for rule in &part.content.contract.rules {
+                for (j, rule) in part.content.contract.rules.iter().enumerate() {
                     if !rules.contains(rule.as_str()) {
-                        return Err(MapRefusal::new(
-                            "unknown_rule",
-                            format!(
-                                "part {:?} names unknown rule {rule}. \
+                        findings.push(
+                            Finding::new(
+                                "unknown_rule",
+                                format!("parts[{i}].content.contract.rules[{j}]"),
+                                format!(
+                                    "part {:?} names unknown rule {rule}. \
                             Read the standards and use an existing rule id.",
-                                part.content.title
-                            ),
-                        ));
+                                    part.content.title
+                                ),
+                            )
+                            .allowing(rules.iter().copied()),
+                        );
                     }
                 }
             }
         }
-        MapRules::check_places_in(parts, &index, standards)
+        MapRules::check_places_in(parts, &index, written, standards, &mut findings);
+        MapRefusal::check(findings)
     }
 }
 
@@ -261,51 +347,72 @@ impl MapRules {
         parts: &[MapPart<'_>],
         standards: &EffectiveStandards,
     ) -> Result<(), MapRefusal> {
-        MapRules::check_places_in(parts, &index(parts), standards)
+        let mut findings = Vec::new();
+        MapRules::check_places_in(parts, &index(parts), &[], standards, &mut findings);
+        MapRefusal::check(findings)
     }
 
     fn check_places_in<'a>(
         parts: &[MapPart<'a>],
         index: &BTreeMap<&'a str, &MapPart<'a>>,
+        written: &[&str],
         standards: &EffectiveStandards,
-    ) -> Result<(), MapRefusal> {
-        let mut folders: Vec<(&str, String)> = Vec::new();
-        for part in parts {
+        findings: &mut Vec<Finding>,
+    ) {
+        let mut folders = Vec::new();
+        for (i, part) in parts.iter().enumerate() {
+            let path = format!("parts[{i}].content.folder");
             if part.content.folder.is_empty() {
-                return Err(MapRefusal::new(
+                findings.push(Finding::new(
                     "one_folder",
+                    path,
                     format!(
                         "part {:?} has no folder. Give the part one folder.",
                         part.content.title
                     ),
                 ));
+                continue;
             }
-            let folder = MapRules::normalise_folder(&part.content.folder)
-                .map_err(|message| MapRefusal::path(&part.content.title, message))?
-                .to_lowercase();
+            let folder = match MapRules::normalise_folder(&part.content.folder) {
+                Ok(folder) => folder.to_lowercase(),
+                Err(message) => {
+                    findings.push(Finding::invalid_path(
+                        path,
+                        format!("part {:?}", part.content.title),
+                        message,
+                    ));
+                    continue;
+                }
+            };
             // Part ownership needs a concrete folder; layer places can describe patterns.
             if folder.contains(MODULE_MARKER) {
-                return Err(MapRefusal::new(
+                findings.push(Finding::new(
                     "invalid_path",
+                    path,
                     format!(
                         "part {:?} has the folder {:?}, which holds {MODULE_MARKER}. \
                          Give the part one literal folder and write the marker in a layer place.",
                         part.content.title, part.content.folder
                     ),
                 ));
+                continue;
             }
-            folders.push((part.key, folder.clone()));
+            folders.push((i, folder.clone()));
             let Some(parent) = part.parent.and_then(|k| index.get(k)) else {
                 continue;
             };
-            if parent.content.folder.is_empty() {
+            let Ok(outer) = Self::normalise_folder(&parent.content.folder) else {
+                continue;
+            };
+            let outer = outer.to_lowercase();
+            if outer.contains(MODULE_MARKER) {
                 continue;
             }
-            let outer = parent.content.folder.to_lowercase();
             let (child, outer) = (folder.trim_end_matches('/'), outer.trim_end_matches('/'));
             if child != outer && !inside(child, outer) {
-                return Err(MapRefusal::new(
+                findings.push(Finding::new(
                     "folder_outside_parent",
+                    path,
                     format!(
                         "part {:?} has folder {:?}, outside its parent {:?} folder {:?}. \
                          Put the folder inside the parent's, or choose another parent.",
@@ -317,8 +424,8 @@ impl MapRules {
                 ));
             }
         }
-        MapRules::check_folder_claims(parts, index, &folders)?;
-        MapRules::check_layers(parts, standards)
+        MapRules::check_folder_claims(parts, index, written, &folders, findings);
+        MapRules::check_layers(parts, standards, findings);
     }
 }
 
@@ -327,38 +434,40 @@ impl MapRules {
     fn check_folder_claims(
         parts: &[MapPart<'_>],
         index: &BTreeMap<&str, &MapPart<'_>>,
-        folders: &[(&str, String)],
-    ) -> Result<(), MapRefusal> {
+        written: &[&str],
+        folders: &[(usize, String)],
+        findings: &mut Vec<Finding>,
+    ) {
         for (i, (owner, folder)) in folders.iter().enumerate() {
             for (other, path) in &folders[i + 1..] {
+                let owner_key = parts[*owner].key;
+                let other_key = parts[*other].key;
                 if folder == path
-                    || (inside(path, folder) && !descendant(index, other, owner))
-                    || (inside(folder, path) && !descendant(index, owner, other))
+                    || (inside(path, folder) && !descendant(index, other_key, owner_key))
+                    || (inside(folder, path) && !descendant(index, owner_key, other_key))
                 {
-                    let name = |key: &str| {
-                        parts
-                            .iter()
-                            .find(|p| p.key == key)
-                            .expect("listed folder has an owner")
-                            .content
-                            .title
-                            .as_str()
-                    };
+                    let name = |i: usize| parts[i].content.title.as_str();
                     let message = if folder == path {
                         format!(
                             "parts {:?} and {:?} both claim {folder}.",
-                            name(owner),
-                            name(other)
+                            name(*owner),
+                            name(*other)
                         )
                     } else {
                         format!(
                             "parts {:?} ({folder}) and {:?} ({path}) overlap.",
-                            name(owner),
-                            name(other)
+                            name(*owner),
+                            name(*other)
                         )
                     };
-                    return Err(MapRefusal::new(
+                    let field = if written.contains(&owner_key) && !written.contains(&other_key) {
+                        owner
+                    } else {
+                        other
+                    };
+                    findings.push(Finding::new(
                         "folder_claimed_twice",
+                        format!("parts[{field}].content.folder"),
                         if folder == path {
                             format!(
                                 "{message} Give the folder one owner, \
@@ -374,7 +483,6 @@ impl MapRules {
                 }
             }
         }
-        Ok(())
     }
 }
 
@@ -397,40 +505,51 @@ impl MapRules {
     fn check_layers(
         parts: &[MapPart<'_>],
         standards: &EffectiveStandards,
-    ) -> Result<(), MapRefusal> {
-        for part in parts {
+        findings: &mut Vec<Finding>,
+    ) {
+        for (i, part) in parts.iter().enumerate() {
             let catalog = standards.layers(part.content.kind.as_deref().unwrap_or_default().trim());
+            let layer_ids = || catalog.iter().map(|item| item.id.as_str());
             for (index, layer) in part.content.layers.iter().enumerate() {
                 if !catalog.iter().any(|c| c.id == layer.layer) {
-                    return Err(MapRefusal::new(
-                        "unknown_layer",
-                        format!(
-                            "part {:?} names unknown layer {:?}. Use a layer of its kind \
+                    findings.push(
+                        Finding::new(
+                            "unknown_layer",
+                            format!("parts[{i}].content.layers[{index}].layer"),
+                            format!(
+                                "part {:?} names unknown layer {:?}. Use a layer of its kind \
                              from the standards.",
-                            part.content.title, layer.layer
-                        ),
-                    ));
+                                part.content.title, layer.layer
+                            ),
+                        )
+                        .allowing(layer_ids()),
+                    );
                 }
                 if part.content.layers[..index]
                     .iter()
                     .any(|other| other.layer == layer.layer)
                 {
-                    return Err(MapRefusal::new(
-                        "unknown_layer",
-                        format!(
-                            "part {:?} names layer {:?} twice. Give each layer one entry.",
-                            part.content.title, layer.layer
-                        ),
-                    ));
+                    findings.push(
+                        Finding::new(
+                            "unknown_layer",
+                            format!("parts[{i}].content.layers[{index}].layer"),
+                            format!(
+                                "part {:?} names layer {:?} twice. Give each layer one entry.",
+                                part.content.title, layer.layer
+                            ),
+                        )
+                        .allowing(layer_ids()),
+                    );
                 }
             }
-            for layer in &part.content.layers {
+            for (index, layer) in part.content.layers.iter().enumerate() {
                 let Some(reason) = &layer.not_used else {
                     continue;
                 };
                 if reason.trim().is_empty() {
-                    return Err(MapRefusal::new(
+                    findings.push(Finding::new(
                         "layer_not_used_without_reason",
+                        format!("parts[{i}].content.layers[{index}].not_used"),
                         format!(
                             "part {:?} layer {} is not used without a reason. \
                              Write why the layer is not used.",
@@ -439,8 +558,9 @@ impl MapRules {
                     ));
                 }
                 if !layer.place.is_empty() {
-                    return Err(MapRefusal::new(
+                    findings.push(Finding::new(
                         "layer_not_used_without_reason",
+                        format!("parts[{i}].content.layers[{index}].place"),
                         format!(
                             "part {:?} layer {} is not used and still has the place {:?}. \
                              Give a reason and no place, or a place and no reason.",
@@ -463,48 +583,59 @@ impl MapRules {
                                     .is_some_and(|reason| !reason.trim().is_empty())
                         });
                     if !provided {
-                        return Err(MapRefusal::new(
-                            "missing_layer",
-                            format!(
-                                "part {:?} has no {} layer. Give it a place in this \
+                        findings.push(
+                            Finding::new(
+                                "missing_layer",
+                                format!("parts[{i}].content.layers"),
+                                format!(
+                                    "part {:?} has no {} layer. Give it a place in this \
                                  stack, or mark it not used with a reason.",
-                                part.content.title, required.id
-                            ),
-                        ));
+                                    part.content.title, required.id
+                                ),
+                            )
+                            .allowing(layer_ids()),
+                        );
                     }
                 }
             }
             let mut places = Vec::new();
-            for layer in &part.content.layers {
+            for (index, layer) in part.content.layers.iter().enumerate() {
                 if layer.place.is_empty() {
                     if layer.not_used.is_none() {
-                        return Err(MapRefusal::new(
-                            "missing_layer",
-                            format!(
-                                "part {:?} layer {} has no place. Give it a place, \
+                        findings.push(
+                            Finding::new(
+                                "missing_layer",
+                                format!("parts[{i}].content.layers[{index}].place"),
+                                format!(
+                                    "part {:?} layer {} has no place. Give it a place, \
                                  or remove the optional layer.",
-                                part.content.title, layer.layer
-                            ),
-                        ));
+                                    part.content.title, layer.layer
+                                ),
+                            )
+                            .allowing(layer_ids()),
+                        );
                     }
                     continue;
                 }
-                let place = MapRules::normalise_place(&layer.place).map_err(|message| {
-                    MapRefusal::new(
-                        "invalid_path",
-                        format!(
-                            "part {:?} layer {}: {message}",
-                            part.content.title, layer.layer
-                        ),
-                    )
-                })?;
-                places.push((layer.layer.as_str(), place.to_lowercase()));
+                let place = match MapRules::normalise_place(&layer.place) {
+                    Ok(place) => place,
+                    Err(message) => {
+                        findings.push(Finding::invalid_path(
+                            format!("parts[{i}].content.layers[{index}].place"),
+                            format!("part {:?} layer {}", part.content.title, layer.layer),
+                            message,
+                        ));
+                        continue;
+                    }
+                };
+                places.push((index, layer.layer.as_str(), place.to_lowercase()));
             }
-            for (index, (id, place)) in places.iter().enumerate() {
-                for (other_id, other_place) in &places[index + 1..] {
+            for (index, (_, id, place)) in places.iter().enumerate() {
+                for (other_index, other_id, other_place) in &places[index + 1..] {
                     if place == other_place {
-                        return Err(MapRefusal::new(
+                        findings.push(Finding::new(
                             "layer_place_shared",
+                            format!("parts[{i}].content.layers[{other_index}].place"),
                             format!(
                                 "part {:?} layers {id} and {other_id} name the same \
                                  place. Give each layer its own place.",
@@ -515,7 +646,6 @@ impl MapRules {
                 }
             }
         }
-        Ok(())
     }
 }
 
@@ -539,6 +669,46 @@ impl MapRules {
             })
             .map(|k| k.to_string())
             .collect()
+    }
+
+    /// What a map proposal must carry: each mandatory kind, its layers and the rule ids,
+    /// read from the standards `check_shape`, `check_layers` and `missing_kinds` check.
+    pub(crate) fn needs(parts: &[PartContent], standards: &EffectiveStandards) -> MapNeeds {
+        let kinds = standards
+            .mandatory_parts()
+            .into_iter()
+            .map(|kind| {
+                let waivable = standards
+                    .base
+                    .parts
+                    .iter()
+                    .any(|part| part.name == kind && part.presence == Presence::Waivable);
+                let present = parts
+                    .iter()
+                    .any(|part| part.kind.as_deref().is_some_and(|k| k.trim() == kind));
+                let layers = standards
+                    .layers(kind)
+                    .iter()
+                    .map(|layer| LayerNeed {
+                        id: layer.id.clone(),
+                        role: layer.role.clone(),
+                        required: layer.required,
+                    })
+                    .collect();
+                KindNeed {
+                    kind: kind.into(),
+                    required: !waivable,
+                    waivable,
+                    present,
+                    layers,
+                }
+            })
+            .collect();
+        let rules = Self::rule_ids(standards)
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+        MapNeeds { kinds, rules }
     }
 }
 

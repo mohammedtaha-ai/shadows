@@ -560,6 +560,22 @@ export interface paths {
         patch: operations["update_grant_projects"];
         trace?: never;
     };
+    "/api/external/task-wait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["task_wait"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fs/dirs": {
         parameters: {
             query?: never;
@@ -2520,6 +2536,23 @@ export interface components {
          * @enum {string}
          */
         AttemptState: "running" | "committed" | "stopped" | "interrupted" | "failed";
+        /** @description One report kept for an external author, as a wait answers it. */
+        AuthorReport: {
+            attempt_id?: null | components["schemas"]["AttemptId"];
+            /** @description `ended`, `conflict`, `reply` or `recheck`. */
+            kind: string;
+            report: string;
+            /** @description Stable across every answer of this report; the author acknowledges it by this id. */
+            report_id: string;
+            /** Format: int32 */
+            task?: number | null;
+            workflow_id?: null | components["schemas"]["WorkflowId"];
+        };
+        /** @description An external author's wait: its outcome and the reports it answers, oldest first. */
+        AuthorWait: {
+            outcome: components["schemas"]["WaitOutcome"];
+            reports: components["schemas"]["AuthorReport"][];
+        };
         BaseStandards: {
             parts: components["schemas"]["PartKind"][];
             rules: components["schemas"]["StandardRule"][];
@@ -2623,7 +2656,7 @@ export interface components {
             reason: string | null;
         };
         /** @enum {string} */
-        Chooser: "person" | "planner";
+        Chooser: "person" | "planner" | "external";
         ColumnRef: {
             column: string;
             /** @description The target table's element id. */
@@ -3129,6 +3162,8 @@ export interface components {
             /** Format: int64 */
             project_revision: number;
             revoked_at?: string | null;
+            /** @description Where a hook waits for this connection's reports, beside `/mcp`. */
+            wait_url: string;
         };
         /** Format: uuid */
         ExternalConnectionId: string;
@@ -3493,7 +3528,9 @@ export interface components {
         MapProposal: {
             action: components["schemas"]["MapAction"];
             approved_by?: null | components["schemas"]["ApprovedBy"];
+            connection_id: string | null;
             created_at: string;
+            grant_id: null | components["schemas"]["GrantId"];
             id: string;
             old?: null | components["schemas"]["PartContent"];
             old_parent?: null | components["schemas"]["PartId"];
@@ -3501,7 +3538,7 @@ export interface components {
             part_id?: null | components["schemas"]["PartId"];
             parts: components["schemas"]["ProposedPart"][];
             status: components["schemas"]["ProposalStatus"];
-            thread_id: components["schemas"]["ThreadId"];
+            thread_id: null | components["schemas"]["ThreadId"];
             unserved?: string[];
             waivers: components["schemas"]["ProposedWaiver"][];
         };
@@ -4404,7 +4441,9 @@ export interface components {
         RoadmapProposal: {
             action: components["schemas"]["RoadmapAction"];
             approved_by?: null | components["schemas"]["ApprovedBy"];
+            connection_id: string | null;
             created_at: string;
+            grant_id: null | components["schemas"]["GrantId"];
             id: string;
             old?: null | components["schemas"]["OutcomeContent"];
             old_parent?: null | components["schemas"]["OutcomeId"];
@@ -4412,7 +4451,7 @@ export interface components {
             outcomes: components["schemas"]["ProposedOutcome"][];
             outdated: boolean;
             status: components["schemas"]["ProposalStatus"];
-            thread_id: components["schemas"]["ThreadId"];
+            thread_id: null | components["schemas"]["ThreadId"];
         };
         RuleText: {
             id: string;
@@ -4891,6 +4930,8 @@ export interface components {
          *     tasks it needs, whether Start may run now, and the model to offer first.
          */
         TaskRun: {
+            /** @description Whether the latest attempt has a report its external author has not yet acknowledged. */
+            author_waiting: boolean;
             done: boolean;
             done_at: string | null;
             done_reason: string | null;
@@ -4904,6 +4945,16 @@ export interface components {
         };
         TaskStopped: {
             stopped: boolean;
+        };
+        TaskWait: {
+            /** @description The report ids an earlier call handed to its session. */
+            ack?: string[];
+            project_id: components["schemas"]["ProjectId"];
+            /**
+             * Format: int32
+             * @description How long to wait; 300 when absent, at most 540.
+             */
+            seconds?: number | null;
         };
         /** @enum {string} */
         TestRefusal: "key_refused" | "unreachable" | "unexpected";
@@ -5123,23 +5174,30 @@ export interface components {
         VisionProposal: {
             action: components["schemas"]["VisionAction"];
             approved_by?: null | components["schemas"]["ApprovedBy"];
+            connection_id: string | null;
             created_at: string;
             /** Format: int64 */
             expected_item_revision?: number | null;
             field: components["schemas"]["VisionField"];
+            grant_id: null | components["schemas"]["GrantId"];
             id: string;
             item_id?: string | null;
             old_text?: string | null;
             outdated: boolean;
             status: components["schemas"]["ProposalStatus"];
             text?: string | null;
-            thread_id: components["schemas"]["ThreadId"];
+            thread_id: null | components["schemas"]["ThreadId"];
         };
         VisionView: {
             content: components["schemas"]["VisionContent"];
             /** Format: int64 */
             revision: number;
         };
+        /**
+         * @description How an external author's wait ended.
+         * @enum {string}
+         */
+        WaitOutcome: "ended" | "nothing_yet" | "none_running";
         WaitingPermission: {
             agent: string;
             asked_at: string;
@@ -7127,6 +7185,53 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    task_wait: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskWait"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthorWait"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

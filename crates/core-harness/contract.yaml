@@ -142,7 +142,7 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # impact first, stop this or another affected attempt that has not ended with `task_stop`, leave
 # independent work running, never restart the task on its own, and correct the contract in a
 # new version. Held by task_conflicts::conflict_notifies_while_its_executor_is_running and
-# task_conflict_routes::only_an_executor_reports_and_only_a_planner_stops.
+# task_conflict_routes::only_an_executor_reports_and_only_an_author_stops.
 # executor.md asks for `code_lsp` before searching the tree; prompt.txt names `code_lsp`, and that
 # a language with no running server is answered "no server".
 # The prompt asks the Planner to ask a choice with person_ask and wait, never the same thing in

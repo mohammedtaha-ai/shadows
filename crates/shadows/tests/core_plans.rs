@@ -54,8 +54,7 @@ async fn plan_command_fingerprints_do_not_move() {
 
     // An external agent's DraftStart, from scratch.
     let (_grant, external) = project_client(&l).await;
-    let r = ok(&external, "draft_prepare", json!({})).await;
-    let scratch = json!({ "title": "X", "goal": "Y", "draft_ref": r["draft_ref"] });
+    let scratch = json!({ "title": "X", "goal": "Y", "command_id": "pin-start" });
     ok(&external, "draft_start", scratch).await;
 
     // A person's PlanApprove, of a plan tied to a part.
@@ -133,8 +132,7 @@ async fn plan_command_fingerprints_do_not_move() {
 async fn plan_commands_replay_after_the_move() {
     let l = listening_app().await;
     let (_grant, client) = project_client(&l).await;
-    let r = ok(&client, "draft_prepare", json!({})).await;
-    let args = json!({ "title": "T", "goal": "G", "draft_ref": r["draft_ref"] });
+    let args = json!({ "title": "T", "goal": "G", "command_id": "replay-start" });
     let first = ok(&client, "draft_start", args.clone()).await;
     let again = ok(&client, "draft_start", args).await;
     assert_eq!(first["workflow_id"], again["workflow_id"]);

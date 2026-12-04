@@ -235,20 +235,9 @@ impl PlansStore {
                         &workflow,
                     )
                     .await?;
-                    let explicit =
-                        crate::Plans::plan_parts_in(conn, &project, &plan.plan_id).await?;
-                    let layout = core_design::Design::layout_in(conn, &project).await?;
-                    let ownership: Vec<_> = plan
-                        .tasks
-                        .iter()
-                        .map(|t| crate::task_context::TaskOwnership::resolve(&layout, &t.content))
-                        .collect();
-                    let parts = crate::Plans::effective_parts(&explicit, &ownership);
-                    let outcomes =
-                        crate::Plans::plan_outcome_ids_in(conn, &project, &plan.plan_id).await?;
-                    if let Some(missing) =
-                        crate::Plans::missing_delivery_requirements(&parts, &outcomes).first()
-                    {
+                    let (readiness, binding) =
+                        crate::Plans::draft_readiness_in(conn, &project, &plan).await?;
+                    if let Some(missing) = readiness.missing.first() {
                         let reason = match missing {
                             crate::model::DeliveryRequirement::Part => {
                                 "plan has no part: link it to a part on the Project map page, \
@@ -260,10 +249,9 @@ impl PlansStore {
                         };
                         return Err(core_design::DesignError::StageBlocked(reason.into()).into());
                     }
-                    let blockers = plan.blockers;
-                    super::bindings::BindingsRows::validate(conn, &project, &plan.bindings).await?;
-                    if !blockers.is_empty() {
-                        return Err(crate::PlansError::PlanInvalid(blockers));
+                    binding?;
+                    if !readiness.blockers.is_empty() {
+                        return Err(crate::PlansError::PlanInvalid(readiness.blockers));
                     }
                     sqlx::query(
                         "UPDATE workflow SET state = 'Frozen', frozen_at = ?, updated_at = ?,

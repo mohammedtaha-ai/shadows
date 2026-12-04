@@ -38,6 +38,8 @@ not this side merely because they also run background code.
 4. `docs/backend/plans/`: one plan per piece of work, broken into tasks.
 5. [`docs/backend/stages.md`](./stages.md): where the work is now, and the next
    task. The only place a builder learns its task from.
+   A plan's tasks are written here only after Mohammed approves the plan; until
+   then they stay in the plan.
 
 ## The roles
 

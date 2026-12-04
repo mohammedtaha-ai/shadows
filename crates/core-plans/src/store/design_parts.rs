@@ -164,3 +164,37 @@ impl Plans {
         })
     }
 }
+
+impl Plans {
+    pub(super) async fn draft_readiness_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        plan: &crate::Plan,
+    ) -> Result<(crate::DraftReadiness, Result<(), StorageError>), crate::PlansError> {
+        let explicit = Self::plan_parts_in(conn, project, &plan.plan_id).await?;
+        let layout = core_design::Design::layout_in(conn, project).await?;
+        let ownership: Vec<_> = plan
+            .tasks
+            .iter()
+            .map(|task| crate::task_context::TaskOwnership::resolve(&layout, &task.content))
+            .collect();
+        let parts = Self::effective_parts(&explicit, &ownership);
+        let outcomes = Self::plan_outcome_ids_in(conn, project, &plan.plan_id).await?;
+        let missing = Self::missing_delivery_requirements(&parts, &outcomes);
+        let binding = super::bindings::BindingsRows::validate(conn, project, &plan.bindings).await;
+        let bindings = match &binding {
+            Err(error @ (StorageError::Constraint(_) | StorageError::NotFound(_))) => {
+                vec![crate::Problem::new(error.to_string())]
+            }
+            _ => Vec::new(),
+        };
+        Ok((
+            crate::DraftReadiness {
+                blockers: plan.blockers.clone(),
+                bindings,
+                missing,
+            },
+            binding,
+        ))
+    }
+}

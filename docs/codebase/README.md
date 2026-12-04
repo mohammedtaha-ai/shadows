@@ -158,6 +158,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/workflow.rs` | the routes over plan versions | `crates/shadows-http/src/workflow.rs` |
 | `crates/shadows-http/src/runs.rs` | the routes over a task's attempts | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/grants.rs` | the routes over external agents' MCP grants | `crates/shadows-http/src/grants.rs` |
+| `crates/shadows-http/src/external_wait.rs` | an external connection's wait for its reports over HTTP | `crates/shadows-http/src/external_wait.rs` |
 | `crates/shadows-http/src/instructions.rs` | the routes over a project's Planner instructions | `crates/shadows-http/src/instructions.rs` |
 | `crates/shadows-http/src/design.rs` | the routes over a project's design workspace | `crates/shadows-http/src/design.rs` |
 | `crates/shadows-http/src/project_state.rs` | ProjectState service HTTP translation | `crates/shadows-http/src/contract.yaml` |
@@ -213,6 +214,7 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/store/brief.rs` | saved attempt context SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/conflict.rs` | an executor's contract conflict on its own attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/conflict.rs` | attempt conflict SQL | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/author.rs` | external author reports SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/stop.rs` | stopping an attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/git.rs` | git calls in a project folder | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/init.rs` | giving a project folder its repository | `crates/core-runs/contract.yaml` |
@@ -221,6 +223,7 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/diff.rs` | reading an attempt's commit | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/watch.rs` | settling an attempt when its turn ends | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/notify.rs` | telling a plan's Planner how an attempt ended | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/author.rs` | keeping an attempt's report for its external author | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/recover.rs` | settling attempts at startup | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/checks.rs` | confirming an attempt's task checks | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/checks.rs` | check results SQL | `crates/core-runs/contract.yaml` |
@@ -325,6 +328,7 @@ pattern to follow, not merely an example.
 | `crates/core-design/src/store/proposals.rs` | recording vision proposals | `crates/core-design/src/store/proposals.rs` |
 | `crates/core-design/src/store/proposal_read.rs` | reading proposal state | `crates/core-design/src/store/proposal_read.rs` |
 | `crates/core-design/src/store/proposal_approval.rs` | approving vision proposals | `crates/core-design/src/store/proposal_approval.rs` |
+| `crates/core-design/src/store/proposal_origin.rs` | proposal provenance | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/model.rs` | the workspace value shapes | `crates/core-design/src/model.rs` |
 | `crates/core-design/src/agreement.rs` | shared agreement value shapes | `crates/core-design/src/agreement.rs` |
 | `crates/core-design/src/agreement_validation.rs` | offline agreement content validation | `crates/core-design/src/agreement_validation.rs` |
@@ -378,6 +382,7 @@ pattern to follow, not merely an example.
 | `crates/project-state/src/` | the project's state as Shadows knows it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/error.rs` | project state refusals | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/model.rs` | the project's state as its readers receive it | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/next.rs` | the agent's available project steps | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/state.rs` | composing the project's state from its owners' reads | `crates/project-state/contract.yaml` |
 | `crates/core-events/src/` | what clients watch live | `crates/core-events/src/lib.rs` |
 | `crates/core-events/src/model.rs` | journal replay cursor | `crates/core-events/src/model.rs` |
@@ -477,7 +482,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-plans/src/design_views.rs` | design views boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/error.rs` | error boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/project_links.rs` | project links boundary | `crates/core-plans/contract.yaml` |
-| `crates/core-plans/src/roadmap_approval.rs` | roadmap approval over plan-linked outcomes | `crates/core-plans/contract.yaml` |
+| `crates/core-plans/src/roadmap_approval.rs` | roadmap writes over plan-linked outcomes | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/design_links.rs` | design links boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/design_parts.rs` | design parts boundary | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/project_links.rs` | project links boundary | `crates/core-plans/contract.yaml` |

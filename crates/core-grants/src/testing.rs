@@ -1,5 +1,5 @@
 //! Test-only owner calls over the fixture database.
-use super::{Grant, GrantId, Grants, GrantsError, IssuedGrant, Token, store};
+use super::{Grant, GrantId, Grants, IssuedGrant, Token, store};
 use core_db::StorageError;
 use core_db::{CommandContext, Storage};
 use core_projects::ProjectId;
@@ -53,14 +53,6 @@ impl Grants {
     ) -> Result<Vec<Grant>, StorageError> {
         store::GrantsStore::with_storage(storage.clone())
             .list_project_grants(project)
-            .await
-    }
-    pub async fn prepare_draft_for_test(
-        storage: &Arc<Storage>,
-        grant: &GrantId,
-    ) -> Result<String, GrantsError> {
-        store::GrantsStore::with_storage(storage.clone())
-            .prepare_draft(grant)
             .await
     }
     pub async fn issue_thread_grant_for_test(

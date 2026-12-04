@@ -10,6 +10,67 @@ use shadows_core::{PlanId, PlanOp, ProjectId, TaskParent, WorkflowId};
 mod cross_plan;
 use cross_plan::{SOURCE, TARGET, TARGET_PLAN, command, fixture, task};
 
+#[tokio::test]
+async fn a_draft_names_the_outcomes_it_serves() {
+    let (_temp, storage) = fixture().await;
+    let project = ProjectId::from_literal("p");
+    let design = shadows_core::AppCore::design_for_tests(storage.clone());
+    let part = design.seed_roadmap_for_tests(&project).await.unwrap();
+    let outcome = design
+        .seed_delivery_outcome_for_tests(&project)
+        .await
+        .unwrap();
+    let issued = shadows_core::Grants::issue_project_grant_for_test(
+        &storage,
+        &command("grant-outcomes"),
+        &project,
+    )
+    .await
+    .unwrap();
+    let plans = shadows_core::AppCore::plans_for_tests(storage.clone());
+    let start = |command_id: &str, outcomes| shadows_core::DraftStart {
+        title: Some("Outcome plan".into()),
+        goal: Some("Ship a result".into()),
+        plan_id: None,
+        reason: None,
+        command_id: Some(command_id.into()),
+        parts: vec![part.clone()],
+        outcomes,
+    };
+    let started = plans
+        .start_draft(&issued.grant, start("with-outcome", vec![outcome.clone()]))
+        .await
+        .unwrap();
+    let view = plans
+        .get(&started.workflow_id)
+        .await
+        .unwrap()
+        .delivery
+        .unwrap();
+    assert!(view.approval_missing.is_empty());
+    assert_eq!(view.outcomes[0].outcome_id, outcome);
+
+    let before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM plan")
+        .fetch_one(storage.reader())
+        .await
+        .unwrap();
+    assert!(
+        plans
+            .start_draft(
+                &issued.grant,
+                start("unknown-outcome", vec![shadows_core::OutcomeId::generate()]),
+            )
+            .await
+            .is_err()
+    );
+    let after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM plan")
+        .fetch_one(storage.reader())
+        .await
+        .unwrap();
+    assert_eq!(before, after);
+    storage.close().await.unwrap();
+}
+
 #[test]
 fn local_link_parent_keeps_its_existing_wire_shape() {
     let wire = json!({
@@ -186,14 +247,11 @@ async fn a_frozen_versions_cross_links_refuse_every_database_write() {
     .await
     .unwrap();
     let grant = issued.grant.id;
-    let draft_ref = shadows_core::Grants::prepare_draft_for_test(&storage, &grant)
-        .await
-        .unwrap();
     let mut context = command("copy-links");
     context.principal_kind = "Grant".into();
     context.principal_id = grant.to_string();
     context.command_kind = "DraftStart".into();
-    context.command_id = draft_ref.clone();
+    context.command_id = "copy-links".into();
     let next = shadows_core::AppCore::plans_for_tests(storage.clone())
         .start_draft_for_test(
             &context,
@@ -204,7 +262,6 @@ async fn a_frozen_versions_cross_links_refuse_every_database_write() {
             None,
             Some("Continue the same dependency"),
             None,
-            Some(&draft_ref),
             &[],
         )
         .await

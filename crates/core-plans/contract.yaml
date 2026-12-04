@@ -124,7 +124,6 @@ shapes:
   Plans:
     store: Arc<PlansStore>
     design: Design
-    grants: Grants
     operations: Operations
     code: Codebase
   DraftStart:
@@ -137,10 +136,15 @@ shapes:
     # fingerprint only when present.
     reason: Option<String>
     # External agents only; required for them, and it is the command's id.
-    draft_ref: Option<String>
+    # The Planner's start is anchored to its running turn and ignores it.
+    command_id: Option<String>
     # The parts this plan changes (§23.6); tied inside the start's transaction.
     # In the fingerprint only when non-empty, so older starts replay unchanged.
     parts: Vec<PartId>
+    # The roadmap outcomes this plan serves; each must be the project's
+    # (Design::require_outcome_in), linked inside the start's transaction.
+    # In the fingerprint only when non-empty, so older starts replay unchanged.
+    outcomes: Vec<OutcomeId>
   PlanEdit:
     # Required by `in_scope`; it names the version to edit.
     workflow_id: Option<WorkflowId>
@@ -454,6 +458,7 @@ functions:
     review_agreement_for: Live grant scope check before the snapshot agreement review.
     link_projects: ProjectLinkPut command; Codebase writes the link and Plans notifies dependencies in the
     unlink_projects: ProjectLinkRemove command; Codebase removes the link and Plans notifies dependencies atomically.
+    propose_roadmap: Reads the outcomes with plans in the proposal write and calls Design with those facts.
     approve_roadmap_proposal: Person RoadmapProposalApprove; one write reads the outcomes plans link to, then Design approves with them.
     approve_roadmap_proposal_as_planner: Same write with Design's planner approver and command; planner:<harness> provenance.
   # Person binding edits use the same write/replay/approval validation as MCP.
@@ -461,6 +466,17 @@ functions:
     edit_bindings:
       signature: "(&self, command_id: String, workflow: &WorkflowId, expected_revision: i64, ops: Vec<PlanOp>) -> Result<EditOutcome, PlansError>"
   reads:
+    draft_readiness:
+      signature: "(&self, workflow: &WorkflowId) -> Result<DraftReadiness, PlansError>"
+      rule: >
+        DraftReadiness { blockers, bindings, missing } of a draft, read in one snapshot through
+        draft_readiness_in, the same private method approve calls on its write: blockers are
+        the plan's blockers (Rules::approval_problems and the dependency graph's problems),
+        bindings the refusal of BindingsRows::validate over the agreement bindings as a
+        Problem, missing missing_delivery_requirements over effective_parts and
+        plan_outcome_ids_in. Approval keeps its answers in that order (STAGE_BLOCKED for the
+        first missing link, the bindings error, PlanInvalid), so the menu never offers an
+        approval approve would refuse.
     map: "(&self, project: &ProjectId) -> Result<PlanMap, PlansError>"
     list:
       signature: "(&self, project: &ProjectId, archived: bool) -> Result<Vec<PlanListing>, PlansError>"
@@ -507,12 +523,11 @@ functions:
     unarchive:
       signature: "(&self, command_id: String, plan: &PlanId) -> Result<PlanVersions, PlansError>"
       # "PlanUnarchive", params { "plan" }, principal User/local.
-    prepare_draft: "(&self, grant: &Grant) -> Result<String, PlansError>"
     start_draft:
       signature: "(&self, grant: &Grant, args: DraftStart) -> Result<DraftStarted, PlansError>"
       # Both grant kinds fingerprint { project, plan_id, title, goal, reason }.
       # A Planner's command id is anchored to its running turn; an external
-      # agent's is anchored to draft_ref. An absent plan_id creates a new plan;
+      # agent's is its own command_id. An absent plan_id creates a new plan;
       # otherwise the start answers that plan's Draft or starts its next
       # version. Storage's `ReasonMissing` becomes INVALID_COMMAND (§16.3).
     edit:
@@ -559,8 +574,12 @@ functions:
     external_draft:
       signature: "(&self, grant: &Grant, args: DraftStart) -> Result<DraftStarted, PlansError>"
       private: true
-      # `start_draft` for a project grant: the draft_ref is required and is
-      # the command id.
+      # `start_draft` for a project grant: the command_id is required
+      # (GrantScope "an external agent names a command_id") and is the
+      # command id. A named plan's archive is checked inside the write by
+      # require_active, after the replay, so a retry of a start that
+      # succeeded answers its plan even once archived
+      # (a_start_replays_after_its_plan_is_archived).
   store:
     check_design_plan_in:
       signature: "(conn: &mut SqliteConnection, project: &ProjectId, plan: &PlanId) -> Result<(), StorageError>"
@@ -586,11 +605,18 @@ functions:
       signature: "(&self, ctx: &CommandContext, workflow: &WorkflowId, expected_revision: i64, approver: &Approver) -> Result<Approved, PlansError>"
       # Authority, request message, freeze, attributed event and command audit share one write.
     start_draft:
-      signature: "(&self, ctx: &CommandContext, writer: &Writer, project: &ProjectId, plan: Option<&PlanId>, source: Option<&WorkflowId>, fresh: Option<(&str, &str)>, reason: Option<&str>, operation: Option<&OperationId>, draft_ref: Option<&str>, parts: &[PartId]) -> Result<DraftStarted, PlansError>"
+      signature: "(&self, ctx: &CommandContext, writer: &Writer, project: &ProjectId, plan: Option<&PlanId>, source: Option<&WorkflowId>, fresh: Option<(&str, &str)>, reason: Option<&str>, operation: Option<&OperationId>, parts: &[PartId], outcomes: &[OutcomeId]) -> Result<DraftStarted, PlansError>"
+      # Parts are tied through link_plan_parts_in and outcomes through
+      # link_plan_outcomes_in in the same write; an unknown outcome refuses the
+      # whole start (a_draft_names_the_outcomes_it_serves).
       # No plan: a new Active `plan` row and its v1 from `fresh`, in the same
       # transaction. A plan (of `project`, else GrantScope): its Draft, else
       # its next version from the latest, which needs a non-blank `reason`
-      # (`ReasonMissing`). Classified under
+      # (`ReasonMissing`). The writer is checked, then the replay, then
+      # every check of a new write (plan_in, the roadmap, require_active).
+      # An external writer's start is classified under ("Project", project)
+      # whatever plan it names, so one command id never starts versions in
+      # two plans (a_command_id_names_one_plan). Otherwise classified under
       # ("Plan", plan), else ("Project", project); a start naming a plan also
       # finds one recorded under its project, which a Planner's first start
       # was. A `source` other than the plan's latest version is
@@ -710,8 +736,9 @@ shared_in_transaction:
   effective_parts: "crate-internal, pure: (explicit: &[PartId], tasks: &[TaskOwnership]) -> Vec<PartId>; saved links then task write owners, each once."
   missing_delivery_requirements: "crate-internal, pure: (parts, outcomes) -> Vec<DeliveryRequirement>; part then outcome, lowercase wire keys."
   anchor_plans_in: Owner entry in the caller transaction; design links rules.
-  outcomes_with_plans_in: "Plans' own roadmap approval write: the outcomes a plan links to, which Design's removal refuses."
+  outcomes_with_plans_in: "Read inside a roadmap proposal or approval write. Design refuses to remove an outcome linked to a plan."
   link_plan_parts_in: Owner entry in the caller transaction; design parts rules.
+  link_plan_outcomes_in: "Owner entry in the caller transaction: writes design_outcome_plan rows for start_draft's outcomes after Design::require_outcome_in."
   part_bindings_in: "Plans reads derived part-plan adoption in its captured part snapshot, preserving historical pins."
   agreement_participants_in: "Plans reads current/historical task adoption in its captured impact review and agreement transaction; Plans owns binding rows."
   notify_project_dependencies_in: "Code link writes and Projects removal: append dependency invalidations for other live connected projects inside the caller's write"
@@ -763,12 +790,12 @@ obligations:
 
   - rule: >
       Every write checks its writer again inside its own transaction (§13.7):
-      a revoked grant, a Planner or an external agent outside its project, or
-      an external start without a draft_ref writes nothing.
+      a revoked grant, or a Planner or an external agent outside its project,
+      writes nothing.
     tested_by:
       - a_planner_grant_writes_only_in_its_own_project
       - an_edit_by_a_revoked_grant_writes_nothing
-      - external_draft_starts_require_a_draft_ref
+      - an_external_start_stays_in_its_grants_project
     note: >
       These drive the store directly, below `Plans`; they prove the
       in-transaction check, not `in_scope`.
@@ -789,7 +816,10 @@ obligations:
       - a_replayed_approval_answers_the_first_result
       - a_thread_grant_starts_a_draft_only_inside_a_turn
       - a_planner_draft_start_names_a_project_plan
-      - draft_ref_replays_and_distinct_refs_make_distinct_plans
+      - command_ids_replay_and_distinct_ids_make_distinct_plans
+      - an_external_agent_starts_a_next_version
+      - a_command_id_names_one_plan
+      - a_start_replays_after_its_plan_is_archived
     note: >
       `a_planner_draft_start_names_a_project_plan` pins the Planner's
       fingerprint parameters against the command log. `plan_command_fingerprints_do_not_move`
@@ -892,7 +922,7 @@ obligations:
       ("Workflow", id).
     tested_by:
       - a_thread_grant_starts_a_draft_only_inside_a_turn
-      - draft_ref_replays_and_distinct_refs_make_distinct_plans
+      - command_ids_replay_and_distinct_ids_make_distinct_plans
       - a_retried_first_start_answers_its_v1
     note: >
       The third retries a Planner's first start, recorded under the project,
@@ -955,10 +985,11 @@ agreements:
       roadmap outcome: link it on the Roadmap page"), for a person and for the
       Planner at the person's request alike. Recorded approvals still replay.
       start_draft ties its plan to
-      the given parts through design::link_plan_parts_in. Design owns the
+      the given parts through design::link_plan_parts_in, and to the given
+      outcomes through link_plan_outcomes_in. Design owns the
       roadmap and the links.
     holds: true
-    tested_by: [a_plan_cannot_start_before_the_roadmap, edit_and_approve_wait_for_the_roadmap, a_plan_with_no_part_cannot_be_approved, a_recorded_start_still_answers_before_the_roadmap, an_outcome_anchored_draft_links_once_and_a_removed_anchor_rolls_back]
+    tested_by: [a_plan_cannot_start_before_the_roadmap, edit_and_approve_wait_for_the_roadmap, a_plan_with_no_part_cannot_be_approved, a_recorded_start_still_answers_before_the_roadmap, an_outcome_anchored_draft_links_once_and_a_removed_anchor_rolls_back, a_draft_names_the_outcomes_it_serves]
   - between: [edit_design, approve_plan_with]
     rule: >
       An Active plan with a Frozen version that has an outcome link keeps at
@@ -1117,7 +1148,7 @@ tests:
   - name: plan_commands_replay_after_the_move
     checks: >
       Over MCP with a project grant, a draft_start repeated with the same
-      draft_ref answers the same workflow, and a plan_edit repeated with the
+      command_id answers the same workflow, and a plan_edit repeated with the
       same command_id answers the identical outcome at revision 1.
   - name: a_project_grant_is_refused_another_projects_plan_after_the_move
     checks: >
@@ -1145,10 +1176,24 @@ tests:
       with GrantScope and records its own thread's edit under the thread.
   - name: an_edit_by_a_revoked_grant_writes_nothing
     checks: The store refuses a revoked grant's edit with GrantInvalid; revision stays 0.
-  - name: external_draft_starts_require_a_draft_ref
+  - name: an_external_start_stays_in_its_grants_project
     checks: >
-      The store refuses an external start without a draft_ref, from scratch or
-      in a plan, and creates no plan, thread or version.
+      An external grant starts a v1 from scratch and a next version; a start
+      in another project is GrantScope and creates no plan or thread; a replay
+      answers the first.
+  - name: an_external_agent_starts_a_next_version
+    checks: >
+      Over MCP the external tool list has no draft_prepare; a start without a
+      command_id is GRANT_SCOPE; a start and its replay answer the same plan;
+      after approval, plan_id and reason with a new command_id start v2.
+  - name: a_command_id_names_one_plan
+    checks: >
+      The command_id that started plan A's next version, sent with plan B's
+      plan_id, is COMMAND_CONFLICT and plan B gains no version.
+  - name: a_start_replays_after_its_plan_is_archived
+    checks: >
+      A successful external start, its plan then archived, replayed with the
+      same command_id and arguments answers the first plan.
   - name: a_repeated_edit_returns_the_first_result
     checks: >
       A Planner's plan_edit without a command_id, repeated, answers the same
@@ -1174,10 +1219,10 @@ tests:
     checks: >
       Editing v1 after v2 is frozen is refused; draft_start by plan_id starts
       v3 in the same plan.
-  - name: draft_ref_replays_and_distinct_refs_make_distinct_plans
+  - name: command_ids_replay_and_distinct_ids_make_distinct_plans
     checks: >
-      One draft_ref with the same arguments replays; another ref makes another
-      plan; the first ref with changed arguments is COMMAND_CONFLICT.
+      One command_id with the same arguments replays; another id makes another
+      plan; the first id with changed arguments is COMMAND_CONFLICT.
   - name: plan_show_twice_in_one_turn_for_different_tasks_writes_two_cards
     checks: >
       Idle plan_show is INVALID_COMMAND; two shows write two cards; a repeated
@@ -1188,7 +1233,7 @@ tests:
       the sending tab; the card is a PlanView entry of the turn.
   - name: an_external_start_answers_an_existing_plan_draft
     checks: >
-      draft_start from a Frozen plan creates its next version; a new draft_ref
+      draft_start from a Frozen plan creates its next version; a new command_id
       on that plan answers its existing Draft unchanged.
   - name: arabic_plan_round_trips_through_mcp
     checks: >
@@ -1276,7 +1321,7 @@ modules:
   model.rs: 'One job: the plan types callers meet'
   ops.rs: 'One job: applying one batch of plan edits'
   project_links.rs: Project-link commands composed above code
-  roadmap_approval.rs: Roadmap approval, which refuses to remove an outcome a plan links to
+  roadmap_approval.rs: Composition of roadmap writes with plan links
   rules.rs: 'One job: what makes a plan invalid or unready'
   scope.rs: 'One job: plan calls made under an MCP grant — which'
   store/agreement_review.rs: Snapshot impact reviews

@@ -1,4 +1,4 @@
-//! One job: the Planner's calls on its project's tasks.
+//! One job: scoped grant calls on a project's tasks.
 //!
 //! The Planner starts a task and marks it done through the same `start` and
 //! `mark_done` the HTTP routes call; only its grant is checked here. After a
@@ -104,13 +104,13 @@ impl Runs {
         self.file(&attempt, path).await
     }
 
-    /// The plan version `workflow`, when `grant` is a Planner's of its project.
+    /// The plan version `workflow` for a Planner or external project grant.
     pub(crate) async fn planner_plan(
         &self,
         grant: &Grant,
         workflow: &WorkflowId,
     ) -> Result<Plan, RunsError> {
-        if grant.kind != GrantKind::Thread {
+        if !matches!(grant.kind, GrantKind::Thread | GrantKind::Project) {
             return Err(RunsError::NotFound);
         }
         let plan = self.read_plan(workflow).await?;
@@ -177,8 +177,8 @@ impl Runs {
         self.check_results(&id).await
     }
 
-    /// Starts a recheck of the project of a plan in the Planner's project; its notice goes to
-    /// the asking Planner's thread.
+    /// Starts a recheck of the project of a plan in the grant's project; its result goes to
+    /// the asker: the Planner's thread, or the external agent's report rows.
     pub async fn recheck_project_for(
         &self,
         grant: &Grant,
@@ -186,7 +186,12 @@ impl Runs {
     ) -> Result<crate::ProjectRecheck, RunsError> {
         self.planner_plan(grant, workflow).await?;
         let command = format!("planner-recheck-{}", AttemptId::generate());
-        self.recheck_project(command, workflow, grant.thread_id.clone())
+        let (asker, asker_grant) = match grant.kind {
+            GrantKind::Thread => (grant.thread_id.clone(), None),
+            GrantKind::Project => (None, Some(grant.id.clone())),
+            GrantKind::Executor => (None, None),
+        };
+        self.ask_project_recheck(command, workflow, asker, asker_grant)
             .await
     }
 

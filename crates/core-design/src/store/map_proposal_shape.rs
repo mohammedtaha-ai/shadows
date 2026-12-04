@@ -1,7 +1,7 @@
 //! Assemble a proposed map against current parts without writing.
 use super::map_versions::MapRow;
 use super::map_versions::MapVersionsRows;
-use crate::{MapAction, MapPropose, map_rules};
+use crate::{Finding, MapAction, MapPropose, map_rules};
 use crate::{PartContent, ProjectId, StorageError, VisionContent};
 use core_standards::{EffectiveStandards, Presence, Standards};
 
@@ -24,9 +24,9 @@ impl MapProposalShapeRows {
 
 impl MapProposalShapeRows {
     pub(super) fn validate_args(
-        args: &mut MapPropose,
+        args: &MapPropose,
         standards: &EffectiveStandards,
-    ) -> Result<(), crate::DesignError> {
+    ) -> Result<Vec<Finding>, crate::DesignError> {
         let bad = |s: &str| crate::DesignError::InvalidCommand(s.into());
         if args.parts.is_empty() || (args.action != MapAction::First && args.parts.len() != 1) {
             return Err(bad("first needs parts; add/change needs exactly one part"));
@@ -41,25 +41,40 @@ impl MapProposalShapeRows {
         {
             return Err(bad("part_id must be a UUID"));
         }
+        let mut findings = Vec::new();
         let mut waivers = std::collections::BTreeSet::new();
-        for waiver in &args.waivers {
-            if args.action != MapAction::First
-                || !waivers.insert(&waiver.part)
-                || !standards
-                    .base
-                    .parts
-                    .iter()
-                    .any(|p| p.name == waiver.part && p.presence == Presence::Waivable)
-                || waiver.reason.trim().is_empty()
-            {
-                return Err(bad(
-                    "a first-map waiver needs a unique waivable kind and a reason",
+        let allowed: Vec<_> = standards
+            .base
+            .parts
+            .iter()
+            .filter(|kind| kind.presence == Presence::Waivable)
+            .map(|kind| kind.name.clone())
+            .collect();
+        let message = "a first-map waiver needs a unique waivable kind and a reason";
+        for (i, waiver) in args.waivers.iter().enumerate() {
+            if args.action != MapAction::First {
+                findings.push(Finding::new(
+                    "invalid_waiver",
+                    format!("waivers[{i}]"),
+                    message,
+                ));
+                continue;
+            }
+            if !waivers.insert(&waiver.part) || !allowed.contains(&waiver.part) {
+                let mut finding =
+                    Finding::new("invalid_waiver", format!("waivers[{i}].part"), message);
+                finding.allowed.clone_from(&allowed);
+                findings.push(finding);
+            }
+            if waiver.reason.trim().is_empty() {
+                findings.push(Finding::new(
+                    "invalid_waiver",
+                    format!("waivers[{i}].reason"),
+                    message,
                 ));
             }
         }
-        for part in &mut args.parts {
-            map_rules::MapRules::normalise(&mut part.content)
-                .map_err(crate::DesignError::MapRefused)?;
+        for part in &args.parts {
             match args.action {
                 MapAction::First
                     if part.parent.is_some()
@@ -80,7 +95,7 @@ impl MapProposalShapeRows {
                 _ => {}
             }
         }
-        Ok(())
+        Ok(findings)
     }
 }
 
@@ -196,7 +211,98 @@ impl MapProposalShapeRows {
             vision,
             standards,
         )
-        .map_err(crate::DesignError::MapRefused)
+        .map_err(|mut refusal| {
+            let written = Self::written(args);
+            for finding in &mut refusal.findings {
+                let Some((index, field)) = finding
+                    .path
+                    .strip_prefix("parts[")
+                    .and_then(|path| path.split_once("]."))
+                else {
+                    continue;
+                };
+                let index: usize = index.parse().expect("a map finding names a row index");
+                let id = rows[index].id.as_str();
+                let prefix = match args.action {
+                    MapAction::First => format!("parts[{index}]"),
+                    _ if written.contains(&id) => "parts[0]".into(),
+                    _ => format!("map.{id}"),
+                };
+                let field = if field == "parent" && args.action == MapAction::First {
+                    "parent_key"
+                } else {
+                    field
+                };
+                finding.path = format!("{prefix}.{field}");
+            }
+            crate::DesignError::MapRefused(refusal)
+        })
+    }
+}
+
+impl MapProposalShapeRows {
+    /// Checks the approval requirements on the same candidate that passed shape validation.
+    pub(super) async fn approvable_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+        args: &MapPropose,
+        vision: &VisionContent,
+        standards: &EffectiveStandards,
+        old: &[MapRow],
+        candidate: &[MapRow],
+    ) -> Result<Vec<crate::Finding>, StorageError> {
+        let first = args.action == MapAction::First;
+        let waived = if first {
+            args.waivers
+                .iter()
+                .map(|waiver| waiver.part.clone())
+                .collect()
+        } else {
+            MapVersionsRows::waived(conn, project).await?
+        };
+        let contents = MapVersionsRows::contents(candidate)?;
+        let parts = MapVersionsRows::views(candidate, &contents);
+        let mut missing = map_rules::MapRules::missing_kinds(&parts, &waived, standards);
+        if !first {
+            let old_contents = MapVersionsRows::contents(old)?;
+            let old_parts = MapVersionsRows::views(old, &old_contents);
+            let old_missing = map_rules::MapRules::missing_kinds(&old_parts, &waived, standards);
+            missing.retain(|kind| !old_missing.contains(kind));
+        }
+        let mut findings = Vec::new();
+        if !missing.is_empty() {
+            let mut finding = crate::Finding::new(
+                "missing_kind",
+                "parts",
+                format!("missing part: {}", missing.join(", ")),
+            );
+            finding.allowed = standards
+                .base
+                .parts
+                .iter()
+                .filter(|kind| kind.presence == Presence::Waivable)
+                .map(|kind| kind.name.clone())
+                .collect();
+            findings.push(finding);
+        }
+        if first {
+            let unserved = map_rules::MapRules::unserved_goals(&parts, vision);
+            if !unserved.is_empty() {
+                findings.push(crate::Finding::new(
+                    "unserved_goal",
+                    "parts",
+                    format!("unserved goals: {}", unserved.join(", ")),
+                ));
+            }
+            if !old.is_empty() {
+                findings.push(crate::Finding::new(
+                    "legacy_parts",
+                    "parts",
+                    "existing legacy parts need explicit adoption before a first map",
+                ));
+            }
+        }
+        Ok(findings)
     }
 }
 

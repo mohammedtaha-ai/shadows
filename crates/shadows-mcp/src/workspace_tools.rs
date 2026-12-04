@@ -13,6 +13,8 @@ use shadows_core::{Grant, VisionAction, VisionField, VisionPropose};
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(super) struct VisionProposeArgs {
     action: VisionAction,
+    /// Required when proposing from an external project connection.
+    command_id: Option<String>,
     /// add only: the field the new item joins. An edit or a removal is refused with it.
     field: Option<VisionField>,
     /// edit and remove only: the item's id, such as G2. It names its field.
@@ -69,7 +71,8 @@ impl Shadows {
         Include served vision ids, the folder,
         layers with their stack-specific places and contract rules.
         First-map api/frontend waivers need written reasons.
-        One call draws one card. Approval is separate; this tool writes no approved parts."
+        One call draws one card. Approval is separate; this tool writes no approved parts.
+        Then read `project_state`: its `next` says the step after this one."
     )]
     async fn map_propose(
         &self,
@@ -109,7 +112,7 @@ impl Shadows {
         and omit it to move the outcome to the top). Each \
         outcome has a title, intended result, acceptance items and the part ids it \
         references (at least one). One call draws one card. Approval is separate; this tool \
-        writes no outcome."
+        writes no outcome. Then read `project_state`: its `next` says the step after this one."
     )]
     async fn roadmap_propose(
         &self,
@@ -118,7 +121,7 @@ impl Shadows {
     ) -> CallToolResult {
         answer(
             self.core
-                .design()
+                .plans()
                 .propose_roadmap(&grant, args)
                 .await
                 .map_err(Refusal::from),
@@ -128,7 +131,8 @@ impl Shadows {
         description = "Propose one change to the vision: add an item to a field (give field and \
         text), or edit or remove an item by its id (give item_id, and text for an edit; never \
         field). One call is one card; several calls in a reply are several cards. Nothing \
-        changes until the button or Planner approval tool approves."
+        changes until the button or Planner approval tool approves. \
+        Then read `project_state`: its `next` says the step after this one."
     )]
     async fn vision_propose(
         &self,
@@ -141,6 +145,7 @@ impl Shadows {
                 .propose_vision(
                     &grant,
                     VisionPropose {
+                        command_id: args.command_id,
                         action: args.action,
                         field: args.field,
                         item_id: args.item_id,
