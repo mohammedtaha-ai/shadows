@@ -391,7 +391,19 @@ async fn stored_technical_direction_ids_become_td() {
     .await
     .unwrap();
     // The proposals' thread, turn and entry are beside the point: only their item ids,
-    // in the row and in the card, move.
+    // in the row and in the card, move. They exist, because a later migration copies
+    // the proposals into a table that checks them.
+    exec(
+        &pool,
+        "INSERT INTO planning_thread(id,project_id,title,status,created_at,title_source)
+         VALUES ('T','P','Thread','Open','2026-10-31','client');
+         INSERT INTO runtime_instance(id,version,started_at) VALUES ('R','old','2026-10-31');
+         INSERT INTO operation(id,kind,status_kind,thread_id,runtime_instance_id,
+          outcome_json,started_at,finished_at,created_at)
+         VALUES ('O','PlannerTurn','Completed','T','R','{}','2026-10-31','2026-10-31',
+          '2026-10-31')",
+    )
+    .await;
     exec(&pool, "PRAGMA foreign_keys = OFF").await;
     for (id, field, item, seq) in [
         ("td", "technical_direction", "T1", 1),
@@ -401,9 +413,10 @@ async fn stored_technical_direction_ids_become_td() {
             "INSERT INTO design_vision_proposal(id,project_id,thread_id,operation_id,entry_id,
                 action,field,item_id,text,old_text,expected_item_revision,status,
                 standards_version,created_at,seq)
-            VALUES (?,'P','T','O','E','edit',?,?,'Go','Rust',1,'Pending',1,'2026-10-31',?)",
+            VALUES (?,'P','T','O',?,'edit',?,?,'Go','Rust',1,'Pending',1,'2026-10-31',?)",
         )
         .bind(id)
+        .bind(format!("E{seq}"))
         .bind(field)
         .bind(item)
         .bind(seq)

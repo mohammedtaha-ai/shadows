@@ -415,7 +415,7 @@ async fn judging_old_work_returns_no_old_next() {
 }
 
 #[tokio::test]
-async fn non_planner_grants_cannot_request_groups() {
+async fn an_executor_grant_cannot_request_groups_but_an_external_author_can() {
     let f = fixture().await;
     let project = shadows_core::Grants::issue_project_grant_for_test(
         &f.storage,
@@ -438,9 +438,15 @@ async fn non_planner_grants_cannot_request_groups() {
             task: 1,
         }),
     };
-    for grant in [executor, project] {
-        let refused = f.core.runs().ready_for(&grant, &f.workflow).await;
-        assert!(matches!(refused, Err(RunsError::NotFound)), "{refused:?}");
-    }
+    let refused = f.core.runs().ready_for(&executor, &f.workflow).await;
+    assert!(matches!(refused, Err(RunsError::NotFound)), "{refused:?}");
+    // An external author works the project's plans as the Planner does.
+    let ready = f
+        .core
+        .runs()
+        .ready_for(&project, &f.workflow)
+        .await
+        .unwrap();
+    assert_eq!(ready.workflow_id, f.workflow);
     f.finish().await;
 }

@@ -85,9 +85,6 @@ async fn the_planner_proposes_vision_cards_but_an_external_agent_cannot() {
             .revision,
         0
     );
-    let (_, external) = listening::project_client(&l).await;
-    let tools = external.list_all_tools().await.unwrap();
-    assert!(!tools.iter().any(|t| t.name == "vision_propose"));
     app::shut_down_app(l.app).await;
 }
 

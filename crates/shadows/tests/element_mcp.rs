@@ -153,22 +153,30 @@ async fn project_state_tool_answers_the_method() {
     )
     .await;
     let state = l.app.core.project_state();
-    let whole = ok(&planner, "project_state", json!({})).await;
+    // The tool answers the summary with the agent's next steps beside it.
+    let summary = |mut answer: serde_json::Value| {
+        assert!(answer["next"].is_array(), "{answer}");
+        answer.as_object_mut().unwrap().remove("next");
+        answer
+    };
+    let whole = summary(ok(&planner, "project_state", json!({})).await);
     let expected = state.state(&l.app.project, None).await.unwrap();
     assert_eq!(whole, serde_json::to_value(&expected).unwrap());
-    let part = ok(&planner, "project_state", json!({"part_id": seed.database})).await;
+    let part = summary(ok(&planner, "project_state", json!({"part_id": seed.database})).await);
     let expected = state
         .state(&l.app.project, Some(&seed.database))
         .await
         .unwrap();
     assert_eq!(part, serde_json::to_value(&expected).unwrap());
     assert_eq!(part["part"]["elements"][0]["element"]["id"], "E1");
-    let served = ok(
-        &planner,
-        "project_state",
-        json!({"outcome_id": seed.outcome}),
-    )
-    .await;
+    let served = summary(
+        ok(
+            &planner,
+            "project_state",
+            json!({"outcome_id": seed.outcome}),
+        )
+        .await,
+    );
     let expected = state
         .state_for(&l.app.project, None, Some(&seed.outcome))
         .await

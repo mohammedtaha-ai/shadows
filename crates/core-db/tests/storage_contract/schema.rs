@@ -108,6 +108,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "run_agent_messages",
             "run_attempt_context",
             "run_attempts",
+            "run_author_report",
             "run_checks",
             "run_executor_saves",
             "run_lessons",
