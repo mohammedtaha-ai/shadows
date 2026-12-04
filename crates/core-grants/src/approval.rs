@@ -13,6 +13,12 @@ impl Grants {
         approver: &Approver,
         project: &ProjectId,
     ) -> Result<Option<ThreadEntryId>, GrantsError> {
+        if let Approver::External(external) = approver {
+            // A revoked or unlinked connection writes nothing. The person's answer
+            // to the agent's question is its word, so there is no request entry.
+            Self::check_writer(conn, &external.writer, project).await?;
+            return Ok(None);
+        }
         let Approver::Planner(super::PlannerApprover {
             writer,
             turn,

@@ -304,7 +304,7 @@ async fn the_planner_approves_at_the_persons_request() {
         .unwrap();
     f.core
         .plans()
-        .approve_roadmap_proposal_as_planner(&f.grant, &card.id)
+        .approve_roadmap_proposal_as_agent(&f.grant, None, &card.id)
         .await
         .map_err(shadows_core::CoreError::from)
         .unwrap();

@@ -48,12 +48,18 @@ shapes:
   Approver:
     Person: unit
     Planner: "PlannerApprover"
+    External: "ExternalApprover"
   PlannerApprover:
     # The only approver that builds a command (`command(kind, params)`): its id is derived
     # from the turn and the request's fingerprint. A person's command keeps its own id.
     writer: Writer
     turn: String
     harness: String
+  ExternalApprover:
+    # An external agent approving its own proposal after the person answered its question.
+    # `command(kind, params, command_id)` keeps the caller's id; agent `external:<grant>`,
+    # principal and actor from `writer` (`Writer::External`). Built by `Approver::external(writer)`.
+    writer: Writer
   ApprovalRequest:
     thread_id: ThreadId
     entry_id: ThreadEntryId
@@ -147,6 +153,8 @@ functions:
       # The request is the person's latest message in the turn (Threads::request_entry_in);
       # none (a turn a notice started, with nothing steered in by the person) is
       # GrantScopeMessage("Only the person approves: this turn holds no message from the person.").
+      # External: check_writer only (a revoked or unlinked connection is GrantInvalid, another
+      # project GrantScope), then Ok(None): no request entry.
       # Vision, map, roadmap and plan approvals all reach it.
     revoke_thread_grants:
       signature: "(&self) -> Result<u64, GrantsError>"

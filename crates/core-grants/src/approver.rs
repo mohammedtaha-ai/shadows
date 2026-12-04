@@ -10,6 +10,7 @@ use utoipa::ToSchema;
 pub enum Approver {
     Person,
     Planner(PlannerApprover),
+    External(ExternalApprover),
 }
 
 /// A Planner approving through its own turn: the only approver whose command id is
@@ -19,6 +20,13 @@ pub struct PlannerApprover {
     pub writer: Writer,
     pub turn: String,
     pub harness: String,
+}
+
+/// An external agent approving its own proposal once the person said yes to its
+/// question: the command id is the caller's, as for its proposals.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExternalApprover {
+    pub writer: Writer,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -52,17 +60,49 @@ impl PlannerApprover {
     }
 }
 
+impl ExternalApprover {
+    pub fn command(
+        &self,
+        kind: &str,
+        params: serde_json::Value,
+        command_id: String,
+    ) -> CommandContext {
+        let fp = CommandContext::fingerprint(kind, &params);
+        let (principal_kind, principal_id) = self.writer.principal();
+        CommandContext {
+            agent: Some(self.agent()),
+            principal_kind: principal_kind.into(),
+            principal_id,
+            command_id,
+            command_kind: kind.into(),
+            command_schema_ver: 1,
+            request_fingerprint: fp,
+        }
+    }
+
+    pub fn agent(&self) -> String {
+        let grant = self
+            .writer
+            .grant()
+            .map(ToString::to_string)
+            .unwrap_or_default();
+        format!("external:{grant}")
+    }
+}
+
 impl Approver {
     pub fn agent(&self) -> String {
         match self {
             Self::Person => "human".into(),
             Self::Planner(planner) => format!("planner:{}", planner.harness),
+            Self::External(external) => external.agent(),
         }
     }
     pub fn actor(&self) -> Actor {
         match self {
             Self::Person => Actor::user("local"),
             Self::Planner(planner) => planner.writer.actor(),
+            Self::External(external) => external.writer.actor(),
         }
     }
 }

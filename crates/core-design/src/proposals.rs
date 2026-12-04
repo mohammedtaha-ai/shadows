@@ -91,17 +91,20 @@ impl Design {
         })
     }
 
-    pub async fn approve_vision_proposal_as_planner(
+    pub async fn approve_vision_proposal_as_agent(
         &self,
         grant: &Grant,
+        command_id: Option<String>,
         proposal: &str,
     ) -> Result<DesignChange, DesignError> {
-        let planner = self.planner_approver(grant).await?;
-        let ctx = planner.command(
-            "VisionProposalApprove",
-            serde_json::json!({"project":grant.project_id,"proposal":proposal}),
-        );
-        let approver = core_grants::Approver::Planner(planner);
+        let (approver, ctx) = self
+            .agent_approval(
+                grant,
+                command_id,
+                "VisionProposalApprove",
+                serde_json::json!({"project":grant.project_id,"proposal":proposal}),
+            )
+            .await?;
         self.store
             .approve_vision_proposal_in(&ctx, &grant.project_id, proposal, &approver)
             .await

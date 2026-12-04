@@ -41,7 +41,7 @@ impl Shadows {
         answer(
             self.core
                 .design()
-                .approve_vision_proposal_as_planner(&grant, &args.proposal_id)
+                .approve_vision_proposal_as_agent(&grant, None, &args.proposal_id)
                 .await
                 .map_err(Refusal::from),
         )
@@ -57,7 +57,7 @@ impl Shadows {
         answer(
             self.core
                 .design()
-                .approve_map_proposal_as_planner(&grant, &args.proposal_id)
+                .approve_map_proposal_as_agent(&grant, None, &args.proposal_id)
                 .await
                 .map_err(Refusal::from),
         )
@@ -99,7 +99,7 @@ impl Shadows {
         answer(
             self.core
                 .plans()
-                .approve_roadmap_proposal_as_planner(&grant, &args.proposal_id)
+                .approve_roadmap_proposal_as_agent(&grant, None, &args.proposal_id)
                 .await
                 .map_err(Refusal::from),
         )

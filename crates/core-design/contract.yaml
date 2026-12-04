@@ -231,12 +231,24 @@ functions:
       rule: The one anchor loader, in the caller's transaction; thread_anchor checks the live thread and calls it, and Plans' draft start reads it inside its write.
     planner_approver:
       signature: "private: derives Planner writer, running operation and harness from grant/thread"
-    approve_vision_proposal_as_planner:
-      signature: "(&self, grant: &Grant, proposal: &str) -> Result<DesignChange, DesignError>"
-      # Operation-scoped retry; store rechecks live grant and turn before approval.
-    approve_map_proposal_as_planner:
-      signature: "(&self, grant: &Grant, proposal: &str) -> Result<DesignChange, DesignError>"
-      # Same provenance; first-map waiver refusal is enforced inside the store.
+    agent_approval:
+      signature: "(&self, grant: &Grant, command_id: Option<String>, kind: &str, params: Value) -> Result<(Approver, CommandContext), DesignError>"
+      # The one place an agent grant becomes an approver. Thread grant: planner_approver and its
+      # turn-derived command (command_id ignored). Project grant: Approver::External with the
+      # caller's command_id (missing or blank is InvalidCommand), agent external:<grant>,
+      # principal Grant. Executor grant: GrantScope.
+    approve_vision_proposal_as_agent:
+      signature: "(&self, grant: &Grant, command_id: Option<String>, proposal: &str) -> Result<DesignChange, DesignError>"
+      # agent_approval, then the store write; it rechecks the live grant (and a Planner's turn)
+      # before the replay check, so a revoked or unlinked connection is GrantInvalid and writes
+      # nothing. A replay answers the recorded DesignChange.
+    approve_map_proposal_as_agent:
+      signature: "(&self, grant: &Grant, command_id: Option<String>, proposal: &str) -> Result<DesignChange, DesignError>"
+      # Same provenance; a first map carrying a waiver is refused for every approver but the
+      # person, inside the store.
+      # Who may approve whose proposal (ProposalOrigin::check_approver): a Planner never an
+      # external proposal (InvalidCommand); an external agent only its own grant's, else
+      # GrantScope "an external agent approves only its own proposals".
     propose_map:
       signature: "(&self, grant: &Grant, args: MapPropose) -> Result<MapProposal, DesignError>"
       # Uses the Planner's pinned standards or the external project's current standards.

@@ -50,7 +50,7 @@ impl DesignStore {
                         proposal.grant_id.as_ref(),
                         &approver,
                     )?;
-                    if matches!(approver, core_grants::Approver::Planner(_))
+                    if !matches!(approver, core_grants::Approver::Person)
                         && proposal.action == MapAction::First
                         && !proposal.waivers.is_empty()
                     {

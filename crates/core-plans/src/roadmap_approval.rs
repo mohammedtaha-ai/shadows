@@ -52,17 +52,22 @@ impl Plans {
             .await
     }
 
-    pub async fn approve_roadmap_proposal_as_planner(
+    pub async fn approve_roadmap_proposal_as_agent(
         &self,
         grant: &Grant,
+        command_id: Option<String>,
         proposal: &str,
     ) -> Result<DesignChange, PlansError> {
-        let planner = self.design.planner_approver(grant).await?;
-        let ctx = planner.command(
-            "RoadmapProposalApprove",
-            serde_json::json!({"project":grant.project_id,"proposal":proposal}),
-        );
-        self.approve_roadmap_with(ctx, &grant.project_id, proposal, Approver::Planner(planner))
+        let (approver, ctx) = self
+            .design
+            .agent_approval(
+                grant,
+                command_id,
+                "RoadmapProposalApprove",
+                serde_json::json!({"project":grant.project_id,"proposal":proposal}),
+            )
+            .await?;
+        self.approve_roadmap_with(ctx, &grant.project_id, proposal, approver)
             .await
     }
 
