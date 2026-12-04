@@ -234,6 +234,13 @@ impl DesignStore {
             .acquire()
             .await
             .map_err(StorageError::from)?;
+        Self::decisions_in(&mut conn, project).await
+    }
+
+    pub(super) async fn decisions_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<DecisionRecord>, DesignError> {
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT decision_id,version,title,decision,rationale,source,state,
                     approved_by_json,created_at,thread_id,grant_id,connection_id
@@ -241,7 +248,7 @@ impl DesignStore {
               ORDER BY CAST(substr(decision_id,2) AS INTEGER), decision_id, version",
         )
         .bind(project.as_str())
-        .fetch_all(&mut *conn)
+        .fetch_all(conn)
         .await?;
         rows.into_iter().map(|row| view(project, row)).collect()
     }

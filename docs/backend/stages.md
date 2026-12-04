@@ -251,7 +251,7 @@ order below is the build order; B-281 runs last.
 - Done when: `cargo test -p shadows-http route_table_stack` and `cargo test -p shadows --test openapi --test codemap --test architecture` pass, and `git diff --exit-code api/` prints nothing
 
 ### B-282 · What waits for the person, listed by Core
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-282--what-waits-for-the-person-listed-by-core
 - Needs: B-276, B-277, B-280
 - Read: `crates/core-design/contract.yaml` (proposals, `decisions`); the shared request's "Backend answer"

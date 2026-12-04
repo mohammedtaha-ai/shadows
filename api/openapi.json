@@ -829,6 +829,30 @@
         ],
         "type": "object"
       },
+      "AnsweredItem": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/WaitingItem"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/AnsweredOutcome"
+          }
+        },
+        "required": [
+          "outcome",
+          "item"
+        ],
+        "type": "object"
+      },
+      "AnsweredOutcome": {
+        "enum": [
+          "approved",
+          "declined",
+          "superseded",
+          "outdated"
+        ],
+        "type": "string"
+      },
       "ApprovalRequest": {
         "properties": {
           "entry_id": {
@@ -11232,6 +11256,115 @@
         ],
         "type": "string"
       },
+      "Waiting": {
+        "properties": {
+          "answered": {
+            "items": {
+              "$ref": "#/components/schemas/AnsweredItem"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "answered"
+        ],
+        "type": "object"
+      },
+      "WaitingItem": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VisionProposal"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "vision"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MapProposal"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "map"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RoadmapProposal"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "roadmap"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DecisionRecord"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "decision"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        ]
+      },
       "WaitingPermission": {
         "properties": {
           "agent": {
@@ -18204,6 +18337,57 @@
             "description": ""
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/waiting": {
+      "get": {
+        "operationId": "waiting",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Waiting"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {

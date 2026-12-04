@@ -291,6 +291,9 @@ functions:
       signature: "(&self, grant: &Grant, args: VisionPropose) -> Result<VisionProposal, DesignError>"
       # Planner grant with a running turn or external project grant with a command id.
       # The writer is rechecked in the proposal write.
+    waiting:
+      signature: "(&self, project: &ProjectId) -> Result<Waiting, DesignError>"
+      # One project snapshot classifies external proposals and decision revisions, with reasons.
     vision_proposals:
       signature: "(&self, project: &ProjectId) -> Result<Vec<VisionProposal>, DesignError>"
       # One read snapshot; seq order; derived per-item staleness; connection_id read from the row.

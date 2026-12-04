@@ -26,7 +26,9 @@ pub use roadmap_proposals::{ProposedOutcome, RoadmapAction, RoadmapProposal, Roa
 pub mod stage;
 mod store;
 mod vision_items;
+mod waiting;
 mod workspace;
+pub use model::{AnsweredItem, AnsweredOutcome, Waiting, WaitingItem};
 
 use std::sync::Arc;
 

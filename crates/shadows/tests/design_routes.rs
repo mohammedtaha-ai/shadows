@@ -4,6 +4,58 @@ use shadows_core::testing::{EventCursor, acp};
 mod app;
 
 #[tokio::test]
+async fn waiting_is_served_per_project() {
+    let app = app::test_app().await;
+    let connection = app
+        .core
+        .grants()
+        .issue_external("waiting-connection".into(), None, vec![app.project.clone()])
+        .await
+        .unwrap()
+        .connection;
+    let grant = app
+        .core
+        .grants()
+        .external_project(&connection.id, &app.project)
+        .await
+        .unwrap();
+    let proposal = app
+        .core
+        .design()
+        .propose_vision(
+            &grant,
+            serde_json::from_value(json!({
+                "command_id":"waiting-vision","action":"add","field":"goals","text":"Ship"
+            }))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    let path = format!("/api/projects/{}/waiting", app.project);
+    let (status, body) = app::call(&app, "GET", &path, None).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["items"][0]["kind"], "vision");
+    assert_eq!(body["items"][0]["id"], proposal.id);
+    assert_eq!(body["items"][0]["connection_id"], connection.id.as_str());
+    assert_eq!(body["items"][0]["status"], "Pending");
+    assert_eq!(body["answered"], json!([]));
+    app.core
+        .design()
+        .approve_vision_proposal("approve-waiting-vision".into(), &app.project, &proposal.id)
+        .await
+        .unwrap();
+    let (_, body) = app::call(&app, "GET", &path, None).await;
+    assert_eq!(body["items"], json!([]));
+    assert_eq!(body["answered"][0]["outcome"], "approved");
+    assert_eq!(body["answered"][0]["item"]["kind"], "vision");
+    let (other, _) = app::other_project(&app).await;
+    let (status, body) =
+        app::call(&app, "GET", &format!("/api/projects/{other}/waiting"), None).await;
+    assert_eq!((status, body), (200, json!({"items":[],"answered":[]})));
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
 async fn map_proposal_routes_list_and_approve() {
     use shadows_core::{DesignOp, VisionField};
     let app = app::test_app_unseeded().await;

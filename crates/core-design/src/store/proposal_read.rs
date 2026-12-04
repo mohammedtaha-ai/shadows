@@ -108,7 +108,14 @@ impl DesignStore {
         project: &ProjectId,
     ) -> Result<Vec<VisionProposal>, DesignError> {
         let mut txn = self.storage.reader().begin().await?;
-        let content = ProposalReadRows::live_vision(&mut txn, project).await?;
+        Self::list_vision_proposals_in(&mut txn, project).await
+    }
+
+    pub(super) async fn list_vision_proposals_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<VisionProposal>, DesignError> {
+        let content = ProposalReadRows::live_vision(conn, project).await?;
         let rows = sqlx::query_as::<_, Row>(
             "SELECT id,thread_id,grant_id,action,field,item_id,text,old_text,
             expected_item_revision,status,created_at,approved_principal,approved_agent,
@@ -116,11 +123,11 @@ impl DesignStore {
             WHERE project_id=? ORDER BY seq",
         )
         .bind(project.as_str())
-        .fetch_all(&mut *txn)
+        .fetch_all(&mut *conn)
         .await?;
         let mut result = Vec::new();
         for row in rows {
-            result.push(row.view(&mut txn, &content).await?);
+            result.push(row.view(conn, &content).await?);
         }
         Ok(result)
     }

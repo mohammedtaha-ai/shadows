@@ -29,6 +29,7 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::roadmap::roadmap_proposals))
         .routes(routes!(crate::roadmap::approve_roadmap_proposal))
         .routes(routes!(crate::design::approve_vision_proposal))
+        .routes(routes!(crate::design::waiting))
         .routes(routes!(crate::design::decisions))
         .routes(routes!(crate::design::accept_decision))
         .routes(routes!(crate::project_state::state))

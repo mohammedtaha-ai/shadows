@@ -2,6 +2,36 @@
 
 pub type DesignRevision = i64;
 
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct Waiting {
+    pub items: Vec<WaitingItem>,
+    pub answered: Vec<AnsweredItem>,
+}
+
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum WaitingItem {
+    Vision(crate::VisionProposal),
+    Map(crate::MapProposal),
+    Roadmap(crate::RoadmapProposal),
+    Decision(DecisionRecord),
+}
+
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct AnsweredItem {
+    pub outcome: AnsweredOutcome,
+    pub item: WaitingItem,
+}
+
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AnsweredOutcome {
+    Approved,
+    Declined,
+    Superseded,
+    Outdated,
+}
+
 core_db::newtype_id!(PartId);
 core_db::newtype_id!(OutcomeId);
 

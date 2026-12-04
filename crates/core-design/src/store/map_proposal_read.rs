@@ -90,7 +90,14 @@ async fn view(
 impl DesignStore {
     pub async fn list_map_proposals(&self, p: &ProjectId) -> Result<Vec<MapProposal>, DesignError> {
         let mut tx = self.storage.reader().begin().await?;
-        super::proposal_read::ProposalReadRows::live_vision(&mut tx, p).await?;
+        Self::list_map_proposals_in(&mut tx, p).await
+    }
+
+    pub(super) async fn list_map_proposals_in(
+        conn: &mut SqliteConnection,
+        p: &ProjectId,
+    ) -> Result<Vec<MapProposal>, DesignError> {
+        super::proposal_read::ProposalReadRows::live_vision(conn, p).await?;
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT payload_json,status,vision_revision,
             expected_part_revision,expected_items_json,standards_version,
@@ -98,13 +105,12 @@ impl DesignStore {
             FROM design_map_proposal WHERE project_id=? ORDER BY seq,id",
         )
         .bind(p.as_str())
-        .fetch_all(&mut *tx)
+        .fetch_all(&mut *conn)
         .await?;
         let mut result = Vec::new();
         for row in rows {
-            result.push(view(&mut tx, p, row).await?);
+            result.push(view(conn, p, row).await?);
         }
-        tx.commit().await?;
         Ok(result)
     }
 }
