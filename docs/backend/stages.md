@@ -210,18 +210,24 @@ order below is the build order; B-281 runs last.
 - Needs: none
 - Read: `crates/core-design/contract.yaml` (`decisions`, proposals); `crates/core-db/migrations/0084_external_design_proposals.sql`; `crates/core-design/src/store/proposal_origin.rs`
 - Touch: `crates/core-db/migrations/0088_decision_provenance.sql` (new), `crates/core-design/src/model.rs`, `crates/core-design/src/store/decisions.rs`, `crates/core-design/src/store/proposals.rs`, `crates/core-design/src/store/map_proposals.rs`, `crates/core-design/src/store/roadmap_proposals.rs`, `crates/core-design/src/store/proposal_read.rs`, `crates/core-design/src/store/map_proposal_read.rs`, `crates/core-design/src/store/roadmap_proposal_read.rs`, `crates/core-design/contract.yaml`, `api/openapi.json`, `crates/shadows-core/tests/design_decisions.rs`, `crates/shadows/tests/design_routes.rs`
-- Done when: `cargo test -p shadows-core --test design_decisions --test design_vision --test design_parts --test roadmap` and `cargo test -p shadows --test design_routes --test openapi` pass, with the plan's four new tests
+- Done when: `cargo test -p shadows-core --test design_decisions --test design_vision --test design_parts` and `cargo test -p shadows --test design_routes --test openapi` pass, with the plan's four new tests
 
 ### B-277 · An external agent approves its own vision, map and roadmap proposals
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-277--an-external-agent-approves-its-own-vision-map-and-roadmap-proposals
 - Needs: B-276
 - Read: `crates/core-grants/contract.yaml`; `crates/core-design/contract.yaml`; `crates/core-plans/contract.yaml` (roadmap approval); [§24.2](../core/specs/2026-10-08-approval-authority-design.md)
-- Touch: `crates/core-grants/src/approver.rs`, `crates/core-grants/src/approval.rs`, `crates/core-grants/contract.yaml`, `crates/core-design/src/proposal_context.rs`, `crates/core-design/src/proposals.rs`, `crates/core-design/src/map_proposals.rs`, `crates/core-design/src/store/proposal_origin.rs`, `crates/core-design/src/store/proposal_approval.rs`, `crates/core-design/src/store/map_approval.rs`, `crates/core-design/src/store/roadmap_approval.rs`, `crates/core-design/contract.yaml`, `crates/core-plans/src/roadmap_approval.rs`, `crates/core-plans/contract.yaml`, `crates/shadows-mcp/src/workspace_tools.rs`, `docs/core/specs/2026-10-08-approval-authority-design.md`, `crates/shadows-core/tests/external_approvals.rs` (new)
-- Done when: `cargo test -p shadows-core --test external_approvals --test design_vision --test design_parts --test roadmap` and `cargo test -p shadows --test workspace_mcp` pass
+- Touch: `crates/core-grants/src/lib.rs` (line 7: also re-export `ExternalApprover`), `crates/core-grants/src/approver.rs`, `crates/core-grants/src/approval.rs`, `crates/core-grants/contract.yaml`, `crates/core-design/src/proposal_context.rs`, `crates/core-design/src/proposals.rs`, `crates/core-design/src/map_proposals.rs`, `crates/core-design/src/store/proposal_origin.rs`, `crates/core-design/src/store/proposal_approval.rs`, `crates/core-design/src/store/map_approval.rs`, `crates/core-design/src/store/roadmap_approval.rs`, `crates/core-design/contract.yaml`, `crates/core-plans/src/roadmap_approval.rs`, `crates/core-plans/contract.yaml`, `crates/shadows-mcp/src/workspace_tools.rs`, `docs/core/specs/2026-10-08-approval-authority-design.md`, `crates/shadows-core/tests/external_approvals.rs` (new), `crates/shadows-core/tests/design_parts/roadmap.rs` (line 307: the call becomes `approve_roadmap_proposal_as_agent(&f.grant, None, &card.id)`), `crates/shadows/tests/workspace_mcp.rs` (line 141: the call becomes `approve_vision_proposal_as_agent(&grant, None, &proposal.id)`)
+- Notes:
+  - Write `external_approvals.rs` first and see each new test fail before the code (plan Step 2).
+  - `ProposalOrigin::check_approver` refuses another connection with `GrantsError::GrantScopeMessage` (`crates/core-grants/src/error.rs:11`), not `StorageError::Constraint`, so the caller reads `GrantScope`.
+  - `store/map_approval.rs`: a first map with a waiver refuses every approver that is not `Approver::Person`.
+  - The three store approvals already call `Grants::authorise_in` before the replay check; the `External` branch adds only `check_writer`.
+  - `external_approvals.rs` builds its own setup: a first map without waivers needs a frontend part; it does not import `design_parts.rs` helpers.
+- Done when: `cargo test -p shadows-core --test external_approvals --test design_vision --test design_parts` and `cargo test -p shadows --test workspace_mcp` pass
 
 ### B-278 · An external agent accepts its own decision
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-278--an-external-agent-accepts-its-own-decision
 - Needs: B-276, B-277
 - Read: `crates/core-design/contract.yaml` (`decisions`)
@@ -258,7 +264,7 @@ order below is the build order; B-281 runs last.
 - Needs: B-277, B-282
 - Read: `crates/core-design/contract.yaml`; `crates/core-events/contract.yaml` (the project stream); `crates/core-db/migrations/0084_external_design_proposals.sql`
 - Touch: `crates/core-db/migrations/0089_declined_proposals.sql` (new), `crates/core-design/src/decline.rs` (new), `crates/core-design/src/store/proposal_decline.rs` (new), `crates/core-design/src/lib.rs`, `crates/core-design/src/store/mod.rs`, `crates/core-design/src/proposals.rs`, `crates/core-design/src/model.rs`, `crates/core-design/src/store/proposal_approval.rs`, `crates/core-design/src/store/map_approval.rs`, `crates/core-design/src/store/roadmap_approval.rs`, `crates/core-design/src/store/decisions.rs`, `crates/core-design/src/waiting.rs`, `crates/core-design/contract.yaml`, `crates/core-events/src/store.rs`, `crates/core-events/contract.yaml`, `docs/codebase/README.md`, `crates/shadows-core/tests/declined_proposals.rs` (new), `crates/shadows-core/tests/waiting.rs`
-- Done when: `cargo test -p shadows-core --test declined_proposals --test waiting --test design_decisions --test design_vision --test design_parts --test roadmap` passes
+- Done when: `cargo test -p shadows-core --test declined_proposals --test waiting --test design_decisions --test design_vision --test design_parts` passes
 
 ### B-284 · Decline over HTTP
 - Status: todo

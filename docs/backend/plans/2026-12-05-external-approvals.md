@@ -119,7 +119,7 @@ Evidence for dropping elicitation: the desktop app's Claude Code 2.1.335 answere
 - [ ] **Step 3:** Write the migration; write `thread_id`, `grant_id` and `connection_id` in
   `propose_decision_in`, and `connection_id` in the three proposal writes, from
   `ProposalOrigin`; read all from the rows.
-- [ ] **Step 4:** The two test commands pass, with `cargo test -p shadows-core --test design_vision --test design_parts --test roadmap`;
+- [ ] **Step 4:** The two test commands pass, with `cargo test -p shadows-core --test design_vision --test design_parts`;
   regenerate `api/openapi.json` (no change expected beyond `DecisionRecord`).
 - [ ] **Step 5:** Commit.
 
@@ -132,6 +132,9 @@ Evidence for dropping elicitation: the desktop app's Claude Code 2.1.335 answere
   `store/roadmap_approval.rs`, `crates/core-design/contract.yaml`
 - Modify: `crates/core-plans/src/roadmap_approval.rs`, `crates/core-plans/contract.yaml`
 - Modify: `crates/shadows-mcp/src/workspace_tools.rs` (callers of the renamed methods only)
+- Modify: `crates/core-grants/src/lib.rs` (re-export `ExternalApprover`)
+- Modify: `crates/shadows-core/tests/design_parts/roadmap.rs`, `crates/shadows/tests/workspace_mcp.rs`
+  (one call each, renamed to `*_as_agent` with `None`)
 - Modify: `docs/core/specs/2026-10-08-approval-authority-design.md` (§24.2)
 - Create: `crates/shadows-core/tests/external_approvals.rs`
 
@@ -178,7 +181,7 @@ Evidence for dropping elicitation: the desktop app's Claude Code 2.1.335 answere
     proposal is still `Pending` and no `design_command_result` row was written.
 - [ ] **Step 2:** `cargo test -p shadows-core --test external_approvals` fails to compile.
 - [ ] **Step 3:** Implement the interfaces above.
-- [ ] **Step 4:** Passes, with `cargo test -p shadows-core --test design_vision --test design_parts --test roadmap`
+- [ ] **Step 4:** Passes, with `cargo test -p shadows-core --test design_vision --test design_parts`
   and `cargo test -p shadows --test workspace_mcp` (the Planner's path unchanged).
 - [ ] **Step 5:** Commit.
 
@@ -439,7 +442,7 @@ replacement instead, which supersedes it as today.
     back the same.
 - [ ] **Step 2:** `cargo test -p shadows-core --test declined_proposals` fails.
 - [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Passes, with `cargo test -p shadows-core --test design_decisions --test design_vision --test design_parts --test roadmap`.
+- [ ] **Step 4:** Passes, with `cargo test -p shadows-core --test design_decisions --test design_vision --test design_parts`.
 - [ ] **Step 5:** Commit.
 
 ## B-284 · Decline over HTTP
