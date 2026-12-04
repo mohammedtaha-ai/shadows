@@ -39,6 +39,9 @@ modules:
   planner_switches.rs: Planner switch HTTP translation
   transport.rs: shared HTTP request execution
   sse.rs: Events stream framing through private handlers
+  routes/mod.rs: the order route groups mount in
+  routes/core.rs: Core's route groups
+  routes/aylul.rs: AYLUL's route groups
   runs.rs: Runs service HTTP translation
   failure/runs.rs: run failure status mapping
 decisions: >

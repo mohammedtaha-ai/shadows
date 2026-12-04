@@ -1,0 +1,170 @@
+//! Core's route groups.
+
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_axum::routes;
+
+use crate::AppState;
+
+#[inline(never)]
+pub(super) fn attachments(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::attachments::upload))
+        .routes(routes!(crate::attachments::read))
+        .layer(axum::extract::DefaultBodyLimit::max(
+            shadows_core::MAX_IMAGE_BYTES + 65536,
+        ))
+}
+
+#[inline(never)]
+pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(
+            crate::project::list_projects,
+            crate::project::create_project
+        ))
+        .routes(routes!(crate::design::vision))
+        .routes(routes!(crate::design::vision_proposals))
+        .routes(routes!(crate::design::map_proposals))
+        .routes(routes!(crate::design::approve_map_proposal))
+        .routes(routes!(crate::roadmap::roadmap_proposals))
+        .routes(routes!(crate::roadmap::approve_roadmap_proposal))
+        .routes(routes!(crate::design::approve_vision_proposal))
+        .routes(routes!(crate::design::decisions))
+        .routes(routes!(crate::design::accept_decision))
+        .routes(routes!(crate::project_state::state))
+        .routes(routes!(crate::project_state::elements))
+        .routes(routes!(crate::code_record::code_where))
+        .routes(routes!(crate::design::element_revisions))
+}
+
+#[inline(never)]
+pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::standards::get_standards))
+        .routes(routes!(crate::standards::save_standards_additions))
+        .routes(routes!(crate::design::get_stage))
+        .routes(routes!(crate::design::parts))
+        .routes(routes!(crate::design::outcomes))
+        .routes(routes!(crate::plan_design::outcome))
+        .routes(routes!(crate::plan_design::part))
+        .routes(routes!(crate::plan_design::edit))
+        .routes(routes!(crate::agreements::list, crate::agreements::start))
+        .routes(routes!(crate::agreements::get, crate::agreements::edit))
+        .routes(routes!(crate::agreements::review))
+        .routes(routes!(crate::agreements::agree))
+        .routes(routes!(crate::agreements::bindings))
+}
+
+#[inline(never)]
+pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(
+            crate::project::update_project,
+            crate::project::remove_project
+        ))
+        .routes(routes!(
+            crate::project::list_threads,
+            crate::project::create_thread
+        ))
+        .routes(routes!(crate::planner_switches::extensions))
+        .routes(routes!(crate::planner_switches::set_extension))
+        .routes(routes!(crate::planner_switches::set_claude_md))
+        .routes(routes!(crate::conversation::list_entries))
+        .routes(routes!(crate::conversation::list_operations))
+        .routes(routes!(crate::conversation::start_turn))
+        .routes(routes!(crate::conversation::stop_turn))
+        .routes(routes!(crate::queue::queue, crate::queue::queued))
+        .routes(routes!(crate::queue::unqueue))
+        .routes(routes!(crate::queue::send_now))
+}
+
+#[inline(never)]
+pub(super) fn session(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::harness::list_harnesses))
+        .routes(routes!(crate::harness::catalog))
+        .routes(routes!(
+            crate::harness::waiting_permissions,
+            crate::harness::answer_permission
+        ))
+        .routes(routes!(crate::harness::open_session))
+        .routes(routes!(crate::harness::stop_task))
+        .routes(routes!(crate::harness::change_model))
+        .routes(routes!(crate::harness::change_effort))
+        .routes(routes!(crate::harness::change_mode))
+        .routes(routes!(
+            crate::thread::get_thread,
+            crate::thread::update_thread,
+            crate::thread::remove_thread
+        ))
+        .routes(routes!(crate::thread::fork_thread))
+        .routes(routes!(crate::thread::answer_question))
+        .routes(routes!(
+            crate::planning_context::get_anchor,
+            crate::planning_context::set_anchor
+        ))
+        .routes(routes!(crate::planning_context::context))
+        .routes(routes!(crate::planning_context::resend))
+}
+
+#[inline(never)]
+pub(super) fn plans(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::workflow::list_plans))
+        .routes(routes!(crate::workflow::plan_map))
+        .routes(routes!(crate::workflow::get_plan))
+        .routes(routes!(crate::workflow::approve_plan))
+        .routes(routes!(crate::workflow::get_plan_versions))
+        .routes(routes!(crate::workflow::archive_plan))
+        .routes(routes!(crate::workflow::unarchive_plan))
+}
+
+#[inline(never)]
+pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::runs::task))
+        .routes(routes!(crate::runs::progress))
+        .routes(routes!(crate::runs::set_executor))
+        .routes(routes!(crate::runs::attempts, crate::runs::start))
+        .routes(routes!(crate::runs::mark_done))
+        .routes(routes!(crate::runs::recheck, crate::runs::last_recheck))
+        .routes(routes!(crate::runs::recheck_rows))
+        .routes(routes!(crate::runs::recheck_output))
+        .routes(routes!(crate::runs::stop))
+        .routes(routes!(crate::runs::diff))
+        .routes(routes!(crate::runs::brief))
+        .routes(routes!(crate::runs::conflict))
+        .routes(routes!(crate::runs::checks))
+        .routes(routes!(crate::runs::file))
+        .routes(routes!(
+            crate::grants::list_grants,
+            crate::grants::issue_grant
+        ))
+        .routes(routes!(
+            crate::grants::update_grant_projects,
+            crate::grants::revoke_grant
+        ))
+        .routes(routes!(crate::external_wait::task_wait))
+        .routes(routes!(
+            crate::instructions::get_instructions,
+            crate::instructions::save_instructions
+        ))
+}
+
+#[inline(never)]
+pub(super) fn code(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::code::status))
+        .routes(routes!(crate::code::files))
+        .routes(routes!(crate::code::refresh))
+        .routes(routes!(crate::code::links))
+        .routes(routes!(crate::code::put_link, crate::code::remove_link))
+        .routes(routes!(crate::code::servers))
+        .routes(routes!(crate::code::post_server))
+        .routes(routes!(crate::code::put_server_off))
+        .routes(routes!(crate::code::remove_server))
+        .routes(routes!(crate::sse::subscribe))
+        .routes(routes!(crate::sse::subscribe_project))
+        .routes(routes!(crate::fs::list_dirs, crate::fs::create_dir))
+        .routes(routes!(crate::openapi::serve))
+}

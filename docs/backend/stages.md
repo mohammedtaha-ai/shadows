@@ -243,7 +243,7 @@ order below is the build order; B-281 runs last.
 - Done when: `cargo test -p shadows --test mcp_tools --test mcp_server` and `cargo test -p shadows-core --test project_state_next --test person_questions` pass
 
 ### B-280 · Route registration split by domain
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-280--route-registration-split-by-domain
 - Needs: none
 - Read: `crates/shadows-http/src/contract.yaml`; `docs/codebase/README.md` (the `shadows-http` rows)

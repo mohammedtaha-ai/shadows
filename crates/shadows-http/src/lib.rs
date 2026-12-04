@@ -11,6 +11,7 @@
 //! `grants.rs` (external agents' MCP grants), `instructions.rs` (a project's
 //! Planner instructions), `code.rs` (the code index: questions, links, settings), `roadmap.rs`
 //! (roadmap proposals),
+//! `routes/` (the order route groups mount in, and each group's routes),
 //! `sse.rs` (the replay-then-live stream), `fs.rs` (choosing a project directory),
 //! `openapi.rs` (the document describing all of it), `failure.rs` (the
 //! transport mapping), `guard.rs` (refusing requests pages were made to send).
@@ -49,6 +50,7 @@ mod project;
 mod project_state;
 mod queue;
 mod roadmap;
+mod routes;
 mod runs;
 mod runtime;
 mod standards;
@@ -69,8 +71,6 @@ use axum::body::Body;
 use axum::http::{HeaderValue, Method, Request, Response, header};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 use tower_http::trace::TraceLayer;
-use utoipa_axum::router::OpenApiRouter;
-use utoipa_axum::routes;
 
 use shadows_core::AppCore;
 
@@ -143,223 +143,10 @@ pub fn router(state: AppState, mcp: Router) -> Router {
         )
 }
 
-/// The route table, and with it the OpenAPI document's paths: a route exists
-/// here or not at all, so the document cannot list a route the router lacks
-/// or miss one it has. Each `routes!` groups the methods of one path.
-///
-/// The table is built one group at a time: a debug build keeps every
-/// `routes!` temporary of a function alive in that function's frame, and one
-/// chain for the whole table needs most of a megabyte of stack, which is all
-/// a Windows main thread has.
-fn routes() -> OpenApiRouter<AppState> {
-    let table = attachment_routes(OpenApiRouter::with_openapi(openapi::base()));
-    let table = aylul_routes(table);
-    let table = aylul_agent_routes(table);
-    let table = design_routes(table);
-    let table = workspace_routes(table);
-    let table = conversation_routes(table);
-    let table = session_routes(table);
-    let table = plan_routes(table);
-    let table = run_routes(table);
-    code_routes(table)
-}
-
-#[inline(never)]
-fn attachment_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(attachments::upload))
-        .routes(routes!(attachments::read))
-        .layer(axum::extract::DefaultBodyLimit::max(
-            shadows_core::MAX_IMAGE_BYTES + 65536,
-        ))
-}
-
-#[inline(never)]
-fn aylul_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(runtime::identity))
-        .routes(routes!(aylul_person::person, aylul_person::update_person))
-        .routes(routes!(aylul_providers::provider_presets))
-        .routes(routes!(aylul_usage::usage))
-        .routes(routes!(aylul_extensions::library, aylul_extensions::import))
-        .routes(routes!(aylul_extensions::add_mcp))
-        .routes(routes!(aylul_extensions::update_mcp))
-        .route(
-            "/api/aylul/extensions/mcp/{id}",
-            axum::routing::delete(aylul_extensions::remove_mcp),
-        )
-        .routes(routes!(aylul_extensions::remove))
-        .routes(routes!(aylul_extensions::agent))
-        .routes(routes!(aylul_extensions::toggle))
-        .routes(routes!(aylul_extensions::tools))
-        .routes(routes!(aylul_extensions::tool_rules))
-}
-
-#[inline(never)]
-fn aylul_agent_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(aylul_providers::test_provider))
-        .routes(routes!(aylul_providers::test_saved_provider))
-        .routes(routes!(
-            aylul_providers::providers,
-            aylul_providers::create_provider
-        ))
-        .routes(routes!(
-            aylul_agents::update_provider,
-            aylul_agents::delete_provider
-        ))
-        .routes(routes!(
-            aylul_providers::set_key,
-            aylul_providers::remove_key
-        ))
-        .routes(routes!(aylul_agents::agents, aylul_agents::create_agent))
-        .routes(routes!(aylul_agents::agent_template))
-        .routes(routes!(aylul_agents::update_agent, harness::delete_agent))
-        .routes(routes!(aylul_threads::threads))
-        .routes(routes!(groups::list, groups::create))
-        .routes(routes!(groups::get))
-        .routes(routes!(groups::messages, groups::send))
-        .routes(routes!(aylul_env::list))
-        .routes(routes!(aylul_env::set, aylul_env::remove))
-}
-
-#[inline(never)]
-fn design_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(project::list_projects, project::create_project))
-        .routes(routes!(design::vision))
-        .routes(routes!(design::vision_proposals))
-        .routes(routes!(design::map_proposals))
-        .routes(routes!(design::approve_map_proposal))
-        .routes(routes!(roadmap::roadmap_proposals))
-        .routes(routes!(roadmap::approve_roadmap_proposal))
-        .routes(routes!(design::approve_vision_proposal))
-        .routes(routes!(design::decisions))
-        .routes(routes!(design::accept_decision))
-        .routes(routes!(project_state::state))
-        .routes(routes!(project_state::elements))
-        .routes(routes!(code_record::code_where))
-        .routes(routes!(design::element_revisions))
-}
-
-#[inline(never)]
-fn workspace_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(standards::get_standards))
-        .routes(routes!(standards::save_standards_additions))
-        .routes(routes!(design::get_stage))
-        .routes(routes!(design::parts))
-        .routes(routes!(design::outcomes))
-        .routes(routes!(plan_design::outcome))
-        .routes(routes!(plan_design::part))
-        .routes(routes!(plan_design::edit))
-        .routes(routes!(agreements::list, agreements::start))
-        .routes(routes!(agreements::get, agreements::edit))
-        .routes(routes!(agreements::review))
-        .routes(routes!(agreements::agree))
-        .routes(routes!(agreements::bindings))
-}
-
-#[inline(never)]
-fn conversation_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(project::update_project, project::remove_project))
-        .routes(routes!(project::list_threads, project::create_thread))
-        .routes(routes!(planner_switches::extensions))
-        .routes(routes!(planner_switches::set_extension))
-        .routes(routes!(planner_switches::set_claude_md))
-        .routes(routes!(conversation::list_entries))
-        .routes(routes!(conversation::list_operations))
-        .routes(routes!(conversation::start_turn))
-        .routes(routes!(conversation::stop_turn))
-        .routes(routes!(queue::queue, queue::queued))
-        .routes(routes!(queue::unqueue))
-        .routes(routes!(queue::send_now))
-}
-
-#[inline(never)]
-fn session_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(harness::list_harnesses))
-        .routes(routes!(harness::catalog))
-        .routes(routes!(
-            harness::waiting_permissions,
-            harness::answer_permission
-        ))
-        .routes(routes!(harness::open_session))
-        .routes(routes!(harness::stop_task))
-        .routes(routes!(harness::change_model))
-        .routes(routes!(harness::change_effort))
-        .routes(routes!(harness::change_mode))
-        .routes(routes!(
-            thread::get_thread,
-            thread::update_thread,
-            thread::remove_thread
-        ))
-        .routes(routes!(thread::fork_thread))
-        .routes(routes!(thread::answer_question))
-        .routes(routes!(
-            planning_context::get_anchor,
-            planning_context::set_anchor
-        ))
-        .routes(routes!(planning_context::context))
-        .routes(routes!(planning_context::resend))
-}
-
-#[inline(never)]
-fn plan_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(workflow::list_plans))
-        .routes(routes!(workflow::plan_map))
-        .routes(routes!(workflow::get_plan))
-        .routes(routes!(workflow::approve_plan))
-        .routes(routes!(workflow::get_plan_versions))
-        .routes(routes!(workflow::archive_plan))
-        .routes(routes!(workflow::unarchive_plan))
-}
-
-#[inline(never)]
-fn run_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(runs::task))
-        .routes(routes!(runs::progress))
-        .routes(routes!(runs::set_executor))
-        .routes(routes!(runs::attempts, runs::start))
-        .routes(routes!(runs::mark_done))
-        .routes(routes!(runs::recheck, runs::last_recheck))
-        .routes(routes!(runs::recheck_rows))
-        .routes(routes!(runs::recheck_output))
-        .routes(routes!(runs::stop))
-        .routes(routes!(runs::diff))
-        .routes(routes!(runs::brief))
-        .routes(routes!(runs::conflict))
-        .routes(routes!(runs::checks))
-        .routes(routes!(runs::file))
-        .routes(routes!(grants::list_grants, grants::issue_grant))
-        .routes(routes!(grants::update_grant_projects, grants::revoke_grant))
-        .routes(routes!(external_wait::task_wait))
-        .routes(routes!(
-            instructions::get_instructions,
-            instructions::save_instructions
-        ))
-}
-
-#[inline(never)]
-fn code_routes(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
-    table
-        .routes(routes!(code::status))
-        .routes(routes!(code::files))
-        .routes(routes!(code::refresh))
-        .routes(routes!(code::links))
-        .routes(routes!(code::put_link, code::remove_link))
-        .routes(routes!(code::servers))
-        .routes(routes!(code::post_server))
-        .routes(routes!(code::put_server_off))
-        .routes(routes!(code::remove_server))
-        .routes(routes!(sse::subscribe))
-        .routes(routes!(sse::subscribe_project))
-        .routes(routes!(fs::list_dirs, fs::create_dir))
-        .routes(routes!(openapi::serve))
+/// The route table, built in `routes/`; the router and the OpenAPI document
+/// both take it from here.
+fn routes() -> utoipa_axum::router::OpenApiRouter<AppState> {
+    routes::build()
 }
 
 fn content_length(headers: &axum::http::HeaderMap) -> Option<u64> {
@@ -420,7 +207,7 @@ mod route_table_stack {
             let kb: usize = kb.parse().expect("a size in KiB");
             std::thread::Builder::new()
                 .stack_size(kb * 1024)
-                .spawn(|| drop(super::routes().split_for_parts()))
+                .spawn(|| drop(super::routes::build().split_for_parts()))
                 .expect("the bounded thread starts")
                 .join()
                 .expect("the bounded thread ends");
