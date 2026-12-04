@@ -140,12 +140,31 @@ answer to the tool. Claude Code declares it. Headless, it answers `cancel`. Thro
 adapter forwards it to a client that declares it; Shadows' client declares none (evidence
 above). It does not guide the model, so this design does not use it.
 
-**Decided (Mohammed, 2026-11-28): a form answer is never the person's.** Approval stays the
-person's button in Shadows' web client only. An answer to a form from inside Claude Code or
-another client (elicitation) never counts as the person's approval or the person's answer.
-Why: Shadows cannot tell whether the person or the client answered the form (headless Claude
-Code answered at once, with no person). The Planner is not affected: it asks the person in its
-Shadows conversation.
+**Decided (Mohammed, 2026-11-28): a form answer is never the person's.** An answer to an
+elicitation form never counts as the person's approval or the person's answer. Why: Shadows
+cannot tell whether the person or the client answered the form. Headless Claude Code answered
+at once with no person; the desktop app's Claude Code 2.1.335 answered `decline` 67 ms after
+the form was sent, with no box shown (probe, 2026-12-04).
+
+**Decided (Mohammed, 2026-12-05): an external agent asks, then approves.** This replaces "approval
+stays the person's button in Shadows' web client only" of 2026-11-28. After an external
+Claude Code proposes a vision, map, roadmap or decision, it asks the person with its own
+question tool (AskUserQuestion), and on the person's Accept approves its own proposal with
+`vision_approve`, `map_approve`, `roadmap_approve` or `decision_accept`. Shadows records it as
+principal `user:local`, agent `external:<grant>`, with no linked message, and shows it as
+approved through that connection, never as the person's button. It cannot ask in a headless or
+scheduled run, so it does not approve there and the proposal waits for the person. No hook
+checks the answer: Shadows trusts the agent's word, and the distinct record is the safeguard.
+The person's button alone still approves create structure, a first map carrying a waiver, and
+a plan. Claude Code first; the Codex desktop app later. Plan:
+[external approvals](../plans/2026-12-05-external-approvals.md).
+
+**Decided (Mohammed, 2026-12-05): what nobody answered waits, and the person may decline it.**
+A pending external proposal shows on the web's "Waiting for you" page, listed by Core, with
+Accept, Skip and Decline. Decline is the person's button only: a declined vision, map or
+roadmap proposal is `Declined`, a declined decision revision `declined`, and neither can be
+approved after. An agent whose proposal the person declined in its question proposes a
+replacement instead.
 
 ## Not in this design
 

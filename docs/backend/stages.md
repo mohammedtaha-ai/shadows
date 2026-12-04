@@ -109,7 +109,7 @@ this file at `db760593`.
 - Of the five findings of B-242 (`docs/evidence/2026-11-26-delivery-traceability-live.md`, "Findings"), two were fixed before #78 merged: the Approve bar no longer says "Nothing blocks approval" for a plan missing its links (`40ca34be`), and the last-link refusal names the plan by its title (`7a6e3af2`). Open: the broad scope above, and an outcome linked only to pass the gate (the Planner's prompt asks against it; nothing stops a person). The fifth, a `**` scope shown unmapped, is the design.
 - Outcome acceptance is not recorded by Shadows: no owner decides an outcome's acceptance items ([§18.3 OPEN](../core/specs/2026-10-03-project-planning-workspace-design.md#183-roadmap-outcomes), 2026-11-26; [future](../core/future.md)).
 - Python checks left inconclusive by `__pycache__` (live-run finding 5 of `docs/evidence/2026-11-29-guided-mcp-tools-live.md`): the checks' owner; no task yet.
-- Decisions proposed by an external agent have no place in the web to be accepted: the Accept button is only on the decision card inside a conversation, and `DecisionRecord` carries no `thread_id` or `connection_id` to tell them apart. PR #80's body names this as the next branch's work; no plan is approved for it yet.
+- Decisions proposed by an external agent have no place in the web to be accepted: the Accept button is only on the decision card inside a conversation, and `DecisionRecord` carries no `thread_id` or `connection_id` to tell them apart. Its work is the "External approvals" section below (B-276 to B-284).
 - The crate dependency table (`docs/backend/stages.md` at `6680cfd8`) holds production and build edges only: a dev-only edge between service crates is no longer checked, where the old `Cargo.lock` tests held it too. A test fake (`fake-acp`, `fake-codex`) is refused as a production edge.
 
 ## Open
@@ -191,3 +191,85 @@ Not owned, so left out:
      answers it at once.
 - Done when: `docs/evidence/<date>-external-agents-like-the-planner-live.md` records the three
   runs and their findings.
+
+## External approvals (B-276 to B-284)
+
+Plan: [external approvals](plans/2026-12-05-external-approvals.md), approved by Mohammed on
+2026-12-05. Spec: [guided MCP tools, the rulings of 2026-12-05](specs/2026-11-28-guided-mcp-tools-design.md#elicitation-is-not-this).
+Shared request: [`2026-12-05-external-approvals.md`](../shared/requests/2026-12-05-external-approvals.md),
+accepted by Masada on 2026-12-05. Web plan: `docs/frontend/plans/2026-12-05-waiting-for-you.md`.
+
+Rules for every task here: the plan's "Global Constraints", and its task section is the task's
+full text (files, interfaces, tests, commands). An external approval is the person's answer
+relayed by the agent: agent `external:<grant>`, principal `user:local`, no request entry. The
+order below is the build order; B-281 runs last.
+
+### B-276 · A decision says who proposed it; every proposal keeps its connection
+- Status: todo
+- Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-276--a-decision-says-who-proposed-it-every-proposal-keeps-its-connection
+- Needs: none
+- Read: `crates/core-design/contract.yaml` (`decisions`, proposals); `crates/core-db/migrations/0084_external_design_proposals.sql`; `crates/core-design/src/store/proposal_origin.rs`
+- Touch: `crates/core-db/migrations/0088_decision_provenance.sql` (new), `crates/core-design/src/model.rs`, `crates/core-design/src/store/decisions.rs`, `crates/core-design/src/store/proposals.rs`, `crates/core-design/src/store/map_proposals.rs`, `crates/core-design/src/store/roadmap_proposals.rs`, `crates/core-design/src/store/proposal_read.rs`, `crates/core-design/src/store/map_proposal_read.rs`, `crates/core-design/src/store/roadmap_proposal_read.rs`, `crates/core-design/contract.yaml`, `api/openapi.json`, `crates/shadows-core/tests/design_decisions.rs`, `crates/shadows/tests/design_routes.rs`
+- Done when: `cargo test -p shadows-core --test design_decisions --test design_vision --test design_parts --test roadmap` and `cargo test -p shadows --test design_routes --test openapi` pass, with the plan's four new tests
+
+### B-277 · An external agent approves its own vision, map and roadmap proposals
+- Status: todo
+- Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-277--an-external-agent-approves-its-own-vision-map-and-roadmap-proposals
+- Needs: B-276
+- Read: `crates/core-grants/contract.yaml`; `crates/core-design/contract.yaml`; `crates/core-plans/contract.yaml` (roadmap approval); [§24.2](../core/specs/2026-10-08-approval-authority-design.md)
+- Touch: `crates/core-grants/src/approver.rs`, `crates/core-grants/src/approval.rs`, `crates/core-grants/contract.yaml`, `crates/core-design/src/proposal_context.rs`, `crates/core-design/src/proposals.rs`, `crates/core-design/src/map_proposals.rs`, `crates/core-design/src/store/proposal_origin.rs`, `crates/core-design/src/store/proposal_approval.rs`, `crates/core-design/src/store/map_approval.rs`, `crates/core-design/src/store/roadmap_approval.rs`, `crates/core-design/contract.yaml`, `crates/core-plans/src/roadmap_approval.rs`, `crates/core-plans/contract.yaml`, `crates/shadows-mcp/src/workspace_tools.rs`, `docs/core/specs/2026-10-08-approval-authority-design.md`, `crates/shadows-core/tests/external_approvals.rs` (new)
+- Done when: `cargo test -p shadows-core --test external_approvals --test design_vision --test design_parts --test roadmap` and `cargo test -p shadows --test workspace_mcp` pass
+
+### B-278 · An external agent accepts its own decision
+- Status: todo
+- Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-278--an-external-agent-accepts-its-own-decision
+- Needs: B-276, B-277
+- Read: `crates/core-design/contract.yaml` (`decisions`)
+- Touch: `crates/core-design/src/decisions.rs`, `crates/core-design/src/store/decisions.rs`, `crates/core-design/contract.yaml`, `crates/shadows-core/tests/design_decisions.rs`
+- Done when: `cargo test -p shadows-core --test design_decisions` passes, with the plan's six new tests
+
+### B-279 · The external tools: ask the person, then approve
+- Status: todo
+- Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-279--the-external-tools-ask-the-person-then-approve
+- Needs: B-277, B-278
+- Read: `crates/shadows-mcp/src/contract.yaml`; `crates/core-grants/contract.yaml` (tool lists); `crates/project-state/contract.yaml` (`next`)
+- Touch: `crates/core-grants/src/tools.rs`, `crates/core-grants/contract.yaml`, `crates/shadows-mcp/src/decision_tools.rs`, `crates/shadows-mcp/src/workspace_tools.rs`, `crates/shadows-mcp/src/external_tools.rs`, `crates/shadows-mcp/src/server.rs`, `crates/shadows-mcp/src/contract.yaml`, `crates/project-state/src/next.rs`, `crates/project-state/contract.yaml`, `docs/backend/specs/2026-11-18-external-agent-connections-design.md`, `crates/shadows/tests/mcp_tools.rs`, `crates/shadows/tests/mcp_server.rs`, `crates/shadows-core/tests/project_state_next.rs`
+- Done when: `cargo test -p shadows --test mcp_tools --test mcp_server` and `cargo test -p shadows-core --test project_state_next --test person_questions` pass
+
+### B-280 · Route registration split by domain
+- Status: todo
+- Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-280--route-registration-split-by-domain
+- Needs: none
+- Read: `crates/shadows-http/src/contract.yaml`; `docs/codebase/README.md` (the `shadows-http` rows)
+- Touch: `crates/shadows-http/src/routes/mod.rs` (new), `crates/shadows-http/src/routes/core.rs` (new), `crates/shadows-http/src/routes/aylul.rs` (new), `crates/shadows-http/src/lib.rs`, `crates/shadows-http/src/contract.yaml`, `docs/codebase/README.md`
+- Done when: `cargo test -p shadows-http route_table_stack` and `cargo test -p shadows --test openapi --test codemap --test architecture` pass, and `git diff --exit-code api/` prints nothing
+
+### B-282 · What waits for the person, listed by Core
+- Status: todo
+- Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-282--what-waits-for-the-person-listed-by-core
+- Needs: B-276, B-277, B-280
+- Read: `crates/core-design/contract.yaml` (proposals, `decisions`); the shared request's "Backend answer"
+- Touch: `crates/core-design/src/waiting.rs` (new), `crates/core-design/src/lib.rs`, `crates/core-design/src/model.rs`, `crates/core-design/src/store/mod.rs`, `crates/core-design/src/store/proposal_read.rs`, `crates/core-design/src/store/map_proposal_read.rs`, `crates/core-design/src/store/roadmap_proposal_read.rs`, `crates/core-design/src/store/decisions.rs`, `crates/core-design/contract.yaml`, `crates/shadows-http/src/design.rs`, `crates/shadows-http/src/routes/core.rs`, `crates/shadows-http/src/contract.yaml`, `docs/codebase/README.md`, `api/openapi.json`, `crates/shadows-core/tests/waiting.rs` (new), `crates/shadows/tests/design_routes.rs`
+- Done when: `cargo test -p shadows-core --test waiting` and `cargo test -p shadows --test design_routes --test openapi --test codemap` pass
+
+### B-283 · The person declines a pending proposal
+- Status: todo
+- Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-283--the-person-declines-a-pending-proposal
+- Needs: B-277, B-282
+- Read: `crates/core-design/contract.yaml`; `crates/core-events/contract.yaml` (the project stream); `crates/core-db/migrations/0084_external_design_proposals.sql`
+- Touch: `crates/core-db/migrations/0089_declined_proposals.sql` (new), `crates/core-design/src/decline.rs` (new), `crates/core-design/src/store/proposal_decline.rs` (new), `crates/core-design/src/lib.rs`, `crates/core-design/src/store/mod.rs`, `crates/core-design/src/proposals.rs`, `crates/core-design/src/model.rs`, `crates/core-design/src/store/proposal_approval.rs`, `crates/core-design/src/store/map_approval.rs`, `crates/core-design/src/store/roadmap_approval.rs`, `crates/core-design/src/store/decisions.rs`, `crates/core-design/src/waiting.rs`, `crates/core-design/contract.yaml`, `crates/core-events/src/store.rs`, `crates/core-events/contract.yaml`, `docs/codebase/README.md`, `crates/shadows-core/tests/declined_proposals.rs` (new), `crates/shadows-core/tests/waiting.rs`
+- Done when: `cargo test -p shadows-core --test declined_proposals --test waiting --test design_decisions --test design_vision --test design_parts --test roadmap` passes
+
+### B-284 · Decline over HTTP
+- Status: todo
+- Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-284--decline-over-http
+- Needs: B-280, B-283
+- Read: `crates/shadows-http/src/contract.yaml`; the shared request's "Fields" (the four `decline` rows)
+- Touch: `crates/shadows-http/src/design.rs`, `crates/shadows-http/src/roadmap.rs`, `crates/shadows-http/src/routes/core.rs`, `crates/shadows-http/src/contract.yaml`, `api/openapi.json`, `crates/shadows/tests/design_routes.rs`
+- Done when: `cargo test -p shadows --test design_routes --test openapi` passes
+
+### B-281 · Acceptance: an external Claude Code asks, then approves
+- Status: blocked: needs B-276 to B-280, B-282 to B-284, and the web's F-158 to F-164
+- Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-281--acceptance-an-external-claude-code-asks-then-approves
+- Owner: the controller with Mohammed; no code.
+- Done when: `docs/evidence/<date>-external-approvals-live.md` records the plan's four runs
