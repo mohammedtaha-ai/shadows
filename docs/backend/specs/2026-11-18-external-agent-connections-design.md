@@ -34,8 +34,9 @@ Automated checks cover migration of old credentials, token replay and revocation
 
 ## An external agent works like the Planner (Mohammed, 2026-11-28)
 
-Status: decided in conversation; built (B-249 to B-261, B-263; F-153 to F-156), its live
-acceptance is B-262. It gives an external connection execution; approval stays as it is.
+Status: decided in conversation; built on `main` in PR #80 (`ec50f66f`; `docs/backend/stages.md` at `ec50f66f`,
+B-249 to B-261 and B-263 to B-268; `docs/frontend/stages.md` at `ec50f66f`, F-153 to F-157); its live
+acceptance is B-262, still open in `docs/backend/stages.md`. It gives an external connection execution; approval stays as it is.
 
 An agent connected from outside, such as Claude Code or Codex, can take a project from its
 idea to finished tasks, as the Planner does in a Shadows conversation. Today it cannot: it

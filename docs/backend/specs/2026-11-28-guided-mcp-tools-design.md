@@ -2,7 +2,7 @@
 
 Status: proposed by the controller on 2026-11-28 at Mohammed's request ("like a phone: pick a
 tool, see its choices, pick one, see the fields to fill"); reviewed by Hamoud on 2026-11-28
-against the code; not built. Tasks B-269 to B-275 in `docs/backend/stages.md`.
+against the code; built on `main` in PR #80 (`ec50f66f`). Tasks B-269 to B-275 are in `docs/backend/stages.md` at `ec50f66f`.
 Evidence: [live run and elicitation probe](../../evidence/2026-11-28-external-agent-live-and-elicitation.md).
 Related: [external connections](2026-11-18-external-agent-connections-design.md#an-external-agent-works-like-the-planner-mohammed-2026-11-28),
 [§24.2](../../core/specs/2026-10-08-approval-authority-design.md) (who approves).
