@@ -1,0 +1,97 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useParams } from '@tanstack/react-router'
+import { useRef, useState } from 'react'
+import { attemptFor, type Attempt } from '@/api/command-id'
+import {
+  acceptDecision, approveMapProposal, approveRoadmapProposal, approveVisionProposal,
+  declineDecision, declineMapProposal, declineRoadmapProposal, declineVisionProposal,
+  designKeys, waitingQuery, type WaitingItem,
+} from '@/api/design'
+import { ApiError } from '@/api/error'
+import { useProjectEvents } from '@/stream'
+import { ErrorLine } from '../error-line'
+import { WaitingCard } from './waiting-card'
+import { kindLabels, waitingIdentity } from './waiting-item'
+
+type Answer = 'accept' | 'decline'
+
+async function answerItem(projectId: string, item: WaitingItem, answer: Answer, commandId: string) {
+  switch (item.kind) {
+    case 'decision':
+      await (answer === 'accept' ? acceptDecision : declineDecision)(projectId, item.id, item.version, commandId)
+      break
+    case 'vision':
+      await (answer === 'accept' ? approveVisionProposal : declineVisionProposal)(projectId, item.id, commandId)
+      break
+    case 'map':
+      await (answer === 'accept' ? approveMapProposal : declineMapProposal)(projectId, item.id, commandId)
+      break
+    case 'roadmap':
+      await (answer === 'accept' ? approveRoadmapProposal : declineRoadmapProposal)(projectId, item.id, commandId)
+      break
+  }
+}
+
+function nextKinds(items: WaitingItem[], active: WaitingItem) {
+  return (Object.keys(kindLabels) as WaitingItem['kind'][]).flatMap(kind => {
+    const count = items.filter(item => item !== active && item.kind === kind).length
+    return count ? [`${count} ${kindLabels[kind][count === 1 ? 0 : 1]}`] : []
+  }).join(', ')
+}
+
+export function WaitingPage() {
+  const { projectId } = useParams({ from: '/projects/$projectId/waiting' })
+  return <ProjectWaiting key={projectId} projectId={projectId} />
+}
+
+function ProjectWaiting({ projectId }: { projectId: string }) {
+  useProjectEvents(projectId)
+  const client = useQueryClient()
+  const query = useQuery(waitingQuery(projectId))
+  const items = query.data?.items ?? []
+  const [selected, setSelected] = useState<{ key: string; index: number }>()
+  const selectedIndex = items.findIndex(item => waitingIdentity(item) === selected?.key)
+  const index = selectedIndex < 0 ? (selected?.index ?? 0) % Math.max(items.length, 1) : selectedIndex
+  const current = items[index]
+  const attempt = useRef<Attempt | null>(null)
+  const respond = useMutation({
+    mutationFn: ({ item, answer, commandId }: { item: WaitingItem; answer: Answer; commandId: string }) =>
+      answerItem(projectId, item, answer, commandId),
+    onSuccess: () => { attempt.current = null },
+    onSettled: () => client.invalidateQueries({ queryKey: designKeys.all(projectId) }),
+  })
+  const select = (item: WaitingItem, position: number) => setSelected({ key: waitingIdentity(item), index: position })
+  const submit = (answer: Answer) => {
+    if (!current || respond.isPending) return
+    select(current, index)
+    attempt.current = attemptFor(attempt.current, { projectId, item: waitingIdentity(current), answer })
+    respond.mutate({ item: current, answer, commandId: attempt.current.commandId })
+  }
+  const error = respond.error
+  const stale = error instanceof ApiError && error.problem.kind === 'daemon' && error.problem.code === 'DECISION_STALE'
+  const next = current ? nextKinds(items, current) : ''
+  return <div className="flex-1 overflow-y-auto bg-background p-6">
+    <div className="mx-auto max-w-3xl space-y-5">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-xl font-semibold">Waiting for you</h1>
+        {current && <p aria-live="polite" className="text-sm text-muted-foreground">{index + 1} of {items.length}</p>}
+      </header>
+      {query.isPending && <p role="status">Loading proposals…</p>}
+      {query.error && <ErrorLine error={query.error} />}
+      {stale ? <p role="alert" className="text-sm text-destructive-foreground">This decision changed.</p>
+        : error && <ErrorLine error={error} />}
+      {current && <WaitingCard item={current} projectId={projectId} busy={respond.isPending}
+        onAccept={() => submit('accept')} onDecline={() => submit('decline')}
+        onSkip={() => {
+          const position = (index + 1) % items.length
+          select(items[position], position)
+          respond.reset()
+        }} />}
+      {next && <p className="text-sm text-muted-foreground">Next: {next}</p>}
+      {query.data && !current && <div className="space-y-2">
+        <p>Nothing is waiting for you.</p>
+        <Link className="text-sm underline" to="/projects/$projectId/workspace" params={{ projectId }}>Open workspace</Link>
+      </div>}
+    </div>
+  </div>
+}

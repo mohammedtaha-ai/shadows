@@ -27,7 +27,7 @@ export function useProposalApproval<T extends Proposal>({
       void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
     },
     onError: () => {
-      void client.invalidateQueries({ queryKey: proposalsQuery.queryKey })
+      void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
     },
   })
   const live = query.data?.find(p => p.id === proposalId)

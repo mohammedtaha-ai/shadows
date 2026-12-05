@@ -22,6 +22,7 @@ import { readSettingsSearch } from '@/app/settings'
 const ConversationRoute = lazyRouteComponent(() => import('./app/conversation/conversation'), 'ConversationRoute')
 const DraftRoute = lazyRouteComponent(() => import('./app/conversation/draft'), 'DraftRoute')
 const WorkspacePage = lazyRouteComponent(() => import('./app/design/workspace-page'), 'WorkspacePage')
+const WaitingPage = lazyRouteComponent(() => import('./app/design/waiting-page'), 'WaitingPage')
 const ProjectSettings = lazyRouteComponent(() => import('./app/project-settings/project-settings'), 'ProjectSettings')
 const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), 'PlanPage')
 const PlanMapPage = lazyRouteComponent(() => import('./app/workflows/plan-map'), 'PlanMapPage')
@@ -120,6 +121,12 @@ const agreementsRoute = createRoute({
   component: AgreementsPage,
 })
 
+const waitingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/projects/$projectId/waiting',
+  component: WaitingPage,
+})
+
 const stateRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/state',
@@ -164,6 +171,7 @@ export const router = createRouter({
     planMapRoute,
     settingsRoute,
     workspaceRoute,
+    waitingRoute,
     agreementsRoute,
     stateRoute,
     appSettingsRoute,

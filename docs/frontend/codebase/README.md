@@ -75,7 +75,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, navigation` |
-| `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx` | `app/design/contract.yaml` | `api, ui, shared, workflows` |
+| `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows` |
 | `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents` |
 | `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared` |
@@ -311,6 +311,11 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/vision-editor.tsx` | Vision as five item lists, edited one item at a time | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/vision-fields.ts` | Display names of the vision fields | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/workspace-page.tsx` | Design workspace page, opening on Vision | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-page.tsx` | Project waiting queue navigation | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-page.test.tsx` | Project waiting queue behavior tests | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-card.tsx` | Current waiting proposal presentation | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-item.ts` | Waiting proposal display identity | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/decision-card.tsx` | Decision revision content | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/workspace-plans.tsx` | Project plan list, with its archive filter | `web/src/app/design/contract.yaml` |
 | `web/src/app/project-state/state-page.tsx` | Project state page with its section tabs | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/state-badge.tsx` | One build state drawn as icon plus label | `web/src/app/project-state/contract.yaml` |

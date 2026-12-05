@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
 import { ProposalApproval } from './proposal-approval'
@@ -20,11 +21,11 @@ function snapshot(entry:ThreadEntry): MapProposal | null {
 }
 
 // A card draws a conversation entry's snapshot, or a live external proposal row (no conversation).
-export function MapProposalCard({entry,proposal,projectId}: {
-  entry?:ThreadEntry;proposal?:MapProposal;projectId:string}) {
+export function MapProposalCard({ entry, proposal, projectId, actions }: {
+  entry?:ThreadEntry;proposal?:MapProposal;projectId:string; actions?: ReactNode}) {
   const proposed = proposal ?? (entry ? snapshot(entry) : null)
   const approval = useProposalApproval({
-    projectId, proposalId: proposed?.id ?? null,
+    projectId, proposalId: actions === undefined ? (proposed?.id ?? null) : null,
     proposalsQuery: mapProposalsQuery(projectId), approveProposal: approveMapProposal, external: proposal !== undefined,
   })
   if (!proposed) return <p dir="auto">{entry?.body}</p>
@@ -51,11 +52,11 @@ export function MapProposalCard({entry,proposal,projectId}: {
         <p key={w.part} dir="auto">Without {w.part} — reason: {w.reason}</p>
       ))}
     </section>}
-    <ProposalApproval
+    {actions ?? <ProposalApproval
       approval={approval}
       buttonLabel={proposed.waivers.length ? 'Approve map and waivers' : 'Approve map'}
       textClass="text-sm"
-    />
+    />}
   </article>
 }
 
