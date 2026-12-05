@@ -12,6 +12,7 @@ afterEach(() => { app?.unmount(); app = null; vi.restoreAllMocks() })
 
 const record = (extra: Partial<DecisionRecord> = {}): DecisionRecord => ({
   id: 'D1', version: 1, project_id: 'p1', title: 'Use SQLite', decision: 'Store everything in SQLite.',
+  connection_id: null, grant_id: null, thread_id: 't1',
   rationale: 'One file, no server.', source: 'planner', state: 'proposed', approved_by: null,
   created_at: '2026-11-16T00:00:00Z', ...extra,
 })

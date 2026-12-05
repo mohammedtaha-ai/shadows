@@ -167,6 +167,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/code-record.ts` | Where a topic is, as CodeRecord answers it | `web/src/api/contract.yaml` |
 | `web/src/api/code-record.test.ts` | code_where request checks | `web/src/api/contract.yaml` |
 | `web/src/api/design.ts` | Project design server state | `web/src/api/contract.yaml` |
+| `web/src/api/design.test.ts` | Waiting queue API contract tests | `web/src/api/contract.yaml` |
 | `web/src/api/planning-context.ts` | Planning context API | `web/src/api/contract.yaml` |
 | `web/src/api/planning-context.test.ts` | Planning context API checks | `web/src/api/contract.yaml` |
 | `web/src/api/transport/index.ts` | Shared generated HTTP transport | `web/src/api/contract.yaml` |

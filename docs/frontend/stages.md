@@ -25,7 +25,7 @@ Hamoud's B-276, B-282 (with `answered`), B-283 and B-284 are built and `api/open
 then F-159 and F-163, then F-160, then F-164, then F-161, then F-162; one builder message runs them one after another.
 
 ### F-158 · The web reads what waits for the person
-- Status: blocked
+- Status: done
 - Plan: docs/frontend/plans/2026-12-05-waiting-for-you.md#what-the-web-needs-from-core
 - Read: `web/src/api/contract.yaml`; `web/src/stream/contract.yaml`; the plan's "What the web needs from Core" and "Refresh"; code-map rows for `web/src/api/design.ts`, `web/src/stream/refresh.ts`
 - Touch: `web/src/api/schema.d.ts` (by `npm run gen:api` only), `web/src/api/design.ts` (`Waiting`, `WaitingItem`, `AnsweredItem` types; `getWaiting`; `designKeys.waiting` under `designKeys.all`; `waitingQuery(projectId)`; `declineVisionProposal`, `declineMapProposal`, `declineRoadmapProposal`, `declineDecision`), `web/src/api/design.test.ts` (new), `web/src/api/contract.yaml`, `web/src/test/fake-daemon.ts` (`GET /api/projects/p1/waiting` → `{ items: [], answered: [] }`), `web/src/test/contract-fixtures.ts` (one `WaitingItem` per kind, one `AnsweredItem` per outcome, typed against the schema), `web/src/stream/refresh.ts` (`VisionProposalDeclined`, `MapProposalDeclined`, `RoadmapProposalDeclined`, `DecisionDeclined` in `DESIGN_EVENTS`), `web/src/stream/refresh.test.tsx`, `web/src/stream/contract.yaml`, `docs/frontend/codebase/README.md` (row for the new test)

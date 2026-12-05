@@ -1082,6 +1082,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/decisions/{decision}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decline_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/design/edits": {
         parameters: {
             query?: never;
@@ -1270,6 +1286,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/map-proposals/{proposal_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decline_map_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/plan-map": {
         parameters: {
             query?: never;
@@ -1396,6 +1428,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/roadmap-proposals/{proposal_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decline_roadmap_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/stage": {
         parameters: {
             query?: never;
@@ -1504,6 +1552,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["approve_vision_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/vision-proposals/{proposal_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decline_vision_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["waiting"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2385,6 +2465,12 @@ export interface components {
             command_id: string;
             option_id: string;
         };
+        AnsweredItem: {
+            item: components["schemas"]["WaitingItem"];
+            outcome: components["schemas"]["AnsweredOutcome"];
+        };
+        /** @enum {string} */
+        AnsweredOutcome: "approved" | "declined" | "superseded" | "outdated";
         ApprovalRequest: {
             entry_id: components["schemas"]["ThreadEntryId"];
             /** Format: int64 */
@@ -2824,19 +2910,29 @@ export interface components {
         /** @description One revision of a project decision as Design holds it. */
         DecisionRecord: {
             approved_by?: null | components["schemas"]["ApprovedBy"];
+            /** @description The external connection of that grant, kept on the row when proposed. */
+            connection_id: string | null;
             created_at: string;
             decision: string;
+            grant_id: null | components["schemas"]["GrantId"];
             id: string;
             project_id: components["schemas"]["ProjectId"];
             rationale: string;
             source: string;
             state: components["schemas"]["DecisionState"];
+            thread_id: null | components["schemas"]["ThreadId"];
             title: string;
             /** Format: int64 */
             version: number;
         };
         /** @enum {string} */
-        DecisionState: "proposed" | "accepted" | "superseded";
+        DecisionState: "proposed" | "accepted" | "superseded" | "declined";
+        DeclineOutcome: {
+            id: string;
+            kind: string;
+            /** Format: int64 */
+            version: number | null;
+        };
         /** @description An outcome a plan serves, as a read names it. */
         DeliveryOutcome: {
             outcome_id: components["schemas"]["OutcomeId"];
@@ -4194,7 +4290,7 @@ export interface components {
             image_reason?: string | null;
         };
         /** @enum {string} */
-        ProposalStatus: "Pending" | "Approved" | "Superseded";
+        ProposalStatus: "Pending" | "Approved" | "Superseded" | "Declined";
         /** @description One outcome of a proposal, with the parts it references. */
         ProposedOutcome: {
             content: components["schemas"]["OutcomeContent"];
@@ -5198,6 +5294,23 @@ export interface components {
          * @enum {string}
          */
         WaitOutcome: "ended" | "nothing_yet" | "none_running";
+        Waiting: {
+            answered: components["schemas"]["AnsweredItem"][];
+            items: components["schemas"]["WaitingItem"][];
+        };
+        WaitingItem: (components["schemas"]["VisionProposal"] & {
+            /** @enum {string} */
+            kind: "vision";
+        }) | (components["schemas"]["MapProposal"] & {
+            /** @enum {string} */
+            kind: "map";
+        }) | (components["schemas"]["RoadmapProposal"] & {
+            /** @enum {string} */
+            kind: "roadmap";
+        }) | (components["schemas"]["DecisionRecord"] & {
+            /** @enum {string} */
+            kind: "decision";
+        });
         WaitingPermission: {
             agent: string;
             asked_at: string;
@@ -8985,6 +9098,64 @@ export interface operations {
             };
         };
     };
+    decline_decision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                decision: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionAccept"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclineOutcome"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     edit: {
         parameters: {
             query?: never;
@@ -9467,6 +9638,64 @@ export interface operations {
             };
         };
     };
+    decline_map_proposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisionApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclineOutcome"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     plan_map: {
         parameters: {
             query?: never;
@@ -9796,6 +10025,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DesignChange"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    decline_roadmap_proposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisionApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclineOutcome"];
                 };
             };
             404: {
@@ -10192,6 +10479,102 @@ export interface operations {
                 };
             };
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    decline_vision_proposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisionApprove"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclineOutcome"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    waiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Waiting"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

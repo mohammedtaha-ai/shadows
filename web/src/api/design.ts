@@ -11,6 +11,9 @@ export type VisionItem = components['schemas']['VisionItem']
 export type VisionField = components['schemas']['VisionField']
 export type VisionProposal = components['schemas']['VisionProposal']
 export type DecisionRecord = components['schemas']['DecisionRecord']
+export type Waiting = components['schemas']['Waiting']
+export type WaitingItem = components['schemas']['WaitingItem']
+export type AnsweredItem = components['schemas']['AnsweredItem']
 export type MapProposal = components['schemas']['MapProposal']
 export type RoadmapProposal = components['schemas']['RoadmapProposal']
 type DesignChange = components['schemas']['DesignChange']
@@ -82,6 +85,34 @@ export function acceptDecision(projectId: string, decisionId: string, version: n
   }))
 }
 
+export function getWaiting(projectId: string): Promise<Waiting> {
+  return unwrap(client.GET('/api/projects/{id}/waiting', { params: { path: { id: projectId } } }))
+}
+
+export function declineVisionProposal(projectId: string, proposalId: string, commandId: string) {
+  return unwrap(client.POST('/api/projects/{id}/vision-proposals/{proposal_id}/decline', {
+    params: { path: { id: projectId, proposal_id: proposalId } }, body: { command_id: commandId },
+  }))
+}
+
+export function declineMapProposal(projectId: string, proposalId: string, commandId: string) {
+  return unwrap(client.POST('/api/projects/{id}/map-proposals/{proposal_id}/decline', {
+    params: { path: { id: projectId, proposal_id: proposalId } }, body: { command_id: commandId },
+  }))
+}
+
+export function declineRoadmapProposal(projectId: string, proposalId: string, commandId: string) {
+  return unwrap(client.POST('/api/projects/{id}/roadmap-proposals/{proposal_id}/decline', {
+    params: { path: { id: projectId, proposal_id: proposalId } }, body: { command_id: commandId },
+  }))
+}
+
+export function declineDecision(projectId: string, decisionId: string, version: number, commandId: string) {
+  return unwrap(client.POST('/api/projects/{id}/decisions/{decision}/decline', {
+    params: { path: { id: projectId, decision: decisionId } }, body: { command_id: commandId, version },
+  }))
+}
+
 export const designKeys = {
   all: (projectId: string) => ['projects', projectId, 'design'],
   standards: (projectId: string) => ['projects', projectId, 'design', 'standards'],
@@ -89,12 +120,17 @@ export const designKeys = {
   vision: (projectId: string) => ['projects', projectId, 'design', 'vision'],
   visionProposals: (projectId: string) => ['projects', projectId, 'design', 'vision-proposals'],
   decisions: (projectId: string) => ['projects', projectId, 'design', 'decisions'],
+  waiting: (projectId: string) => ['projects', projectId, 'design', 'waiting'],
   mapProposals: (projectId: string) => ['projects', projectId, 'design', 'map-proposals'],
   roadmapProposals: (projectId: string) => ['projects', projectId, 'design', 'roadmap-proposals'],
   part: (projectId: string, partId: string) => ['projects', projectId, 'design', 'part', partId],
   outcome: (projectId: string, outcomeId: string) => ['projects', projectId, 'design', 'outcome', outcomeId],
   collection: (projectId: string, kind: 'parts' | 'outcomes') => ['projects', projectId, 'design', kind],
   page: (projectId: string, kind: 'parts' | 'outcomes', parent?: string, after?: string) => ['projects', projectId, 'design', kind, parent ?? null, after ?? null],
+}
+
+export function waitingQuery(projectId: string) {
+  return queryOptions({ queryKey: designKeys.waiting(projectId), queryFn: () => getWaiting(projectId) })
 }
 
 export function standardsQuery(projectId: string) {

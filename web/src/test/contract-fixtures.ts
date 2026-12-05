@@ -10,7 +10,37 @@ import type { Plan, PlanListing, PlanTask, PlanVersions, TaskProgress } from '@/
 import type { Project } from '@/api/projects'
 import type { Choice, SessionChoices } from '@/api/sessions'
 import type { InvocationView, Operation, PlanningThread, ThreadEntry, ToolCallCard } from '@/api/threads'
-import type { VisionProposal } from '@/api/design'
+import type { AnsweredItem, VisionProposal, WaitingItem } from '@/api/design'
+
+const externalProposal = {
+  id: 'external-proposal', thread_id: null, grant_id: 'g1', connection_id: 'c1',
+  status: 'Pending', outdated: false, created_at: '2026-12-05T00:00:00Z',
+} as const
+
+export const waitingVision = {
+  ...externalProposal, kind: 'vision', action: 'add', field: 'goals', text: 'Ship the terminal tool',
+} satisfies WaitingItem
+
+export const waitingMap = {
+  ...externalProposal, id: 'map-proposal', kind: 'map', action: 'first', parts: [], waivers: [],
+} satisfies WaitingItem
+
+export const waitingRoadmap = {
+  ...externalProposal, id: 'roadmap-proposal', kind: 'roadmap', action: 'first', outcomes: [],
+} satisfies WaitingItem
+
+export const waitingDecision = {
+  kind: 'decision', id: 'D1', version: 2, project_id: 'p1', title: 'Choose SQLx', decision: 'Use SQLx',
+  rationale: 'Checked queries', source: '', state: 'proposed', created_at: externalProposal.created_at,
+  thread_id: null, grant_id: 'g1', connection_id: 'c1',
+} satisfies WaitingItem
+
+export const answeredExamples = [
+  { outcome: 'approved', item: { ...waitingVision, status: 'Approved' } },
+  { outcome: 'declined', item: { ...waitingMap, status: 'Declined' } },
+  { outcome: 'outdated', item: { ...waitingRoadmap, outdated: true } },
+  { outcome: 'superseded', item: { ...waitingDecision, version: 1 } },
+] satisfies AnsweredItem[]
 
 export function visionProposalEntry(id: string, proposal: VisionProposal): ThreadEntry {
   return { ...agentEntry(id, `Add goal: ${proposal.text ?? proposal.item_id}`),
