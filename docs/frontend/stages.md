@@ -20,9 +20,8 @@ Every task's checks run from `web/`: the tests it names, then `npm run typecheck
 ### Waiting for you (branch `feature/external-approvals-queue`)
 
 Plan [`plans/2026-12-05-waiting-for-you.md`](./plans/2026-12-05-waiting-for-you.md), approved by Mohammed 2026-12-05;
-shared request `docs/shared/requests/2026-12-05-external-approvals.md` (accepted). Every task is `blocked` until
-Hamoud's B-276, B-282 (with `answered`), B-283 and B-284 are built and `api/openapi.json` carries them. Order: F-158,
-then F-159 and F-163, then F-160, then F-164, then F-161, then F-162; one builder message runs them one after another.
+shared request `docs/shared/requests/2026-12-05-external-approvals.md` (accepted). B-276, B-282, B-283 and B-284
+supply the API in `api/openapi.json`. Live Claude Code and browser acceptance is tracked in B-281.
 
 ### F-158 · The web reads what waits for the person
 - Status: done
@@ -73,7 +72,7 @@ then F-159 and F-163, then F-160, then F-164, then F-161, then F-162; one builde
 - Done when: `npx vitest run src/app/sidebar/project-list.test.tsx` passes with `waiting_link_comes_first_with_its_count`, `a_folded_project_shows_the_dot`, `no_badge_or_dot_at_zero`, `a_decline_elsewhere_removes_the_card_and_counts_down` (page open; the fake project stream sends `VisionProposalDeclined` and the next waiting read lacks it: the card goes, the badge drops by one); and a screenshot of the sidebar, open and folded, matches the mockup
 
 ### F-162 · The design pages link to the queue
-- Status: blocked
+- Status: done
 - Plan: docs/frontend/plans/2026-12-05-waiting-for-you.md#the-design-pages-from-external-agents-sections
 - Read: `web/src/app/design/contract.yaml` (the `list` rule of `external-proposals.tsx`); the plan's section on the design pages (Mohammed's ruling: replace)
 - Touch: `web/src/app/design/waiting-link.tsx` (new: "N waiting for you →" for one kind, from `waitingQuery`, to `/projects/$projectId/waiting`; nothing at zero), `web/src/app/design/waiting-link.test.tsx` (new), `web/src/app/design/external-proposals.tsx` and `web/src/app/design/external-proposals.test.tsx` (deleted), `web/src/app/design/vision-editor.tsx`, `web/src/app/design/parts-view.tsx`, `web/src/app/design/roadmap-view.tsx` (the link where the section was), `web/src/app/design/contract.yaml`, `docs/frontend/codebase/README.md` (the `external-proposals.tsx` row out; rows for the link and its test)

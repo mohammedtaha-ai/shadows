@@ -9,7 +9,7 @@ import { partQuery, stageQuery, mapProposalsQuery, standardsQuery } from '@/api/
 import { threadsQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
-import { ExternalProposals } from './external-proposals'
+import { WaitingLink } from './waiting-link'
 import { PartEditor } from './part-editor'
 import { usePartPages } from '@/api/design'
 import { MapPartDetails } from './map-part-details'
@@ -39,7 +39,7 @@ export function PartsView({ projectId, selected }: { projectId: string; selected
           to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}>
           {threads.data?.find(t => t.id === threadId)?.title ?? 'a conversation'} · {count} pending</Link></li>)}</ul>
       </aside>}
-      <ExternalProposals projectId={projectId} kind="map" />
+      <WaitingLink projectId={projectId} kind="map" />
       {(stage.data?.drift?.length ?? 0) > 0 && <aside aria-label="Map drift" className="rounded border p-3">
         <h3>Drift</h3><ul>{stage.data?.drift?.map(d => <li key={d} dir="auto">{d}</li>)}</ul></aside>}
       {stage.data && stage.data.map_revision > 0 && stage.data.missing.length > 0 && <aside role="status" className="rounded border p-3">

@@ -10,7 +10,7 @@ import { threadsQuery } from '@/api/threads'
 import { designKeys } from '@/api/design'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
-import { ExternalProposals } from './external-proposals'
+import { WaitingLink } from './waiting-link'
 import { VISION_FIELDS, fieldLabel } from './vision-fields'
 function ItemOrigin({projectId,item,titles}: {projectId:string;item:VisionItem;titles:Map<string,string>}) {
   const threadId = item.approved_from
@@ -29,7 +29,7 @@ export function VisionEditor({projectId}: {projectId:string}) {
       {pending.length === 1 ? '1 proposal awaits your approval' : `${pending.length} proposals await your approval`}
       <ul>{[...counts].map(([threadId,count]) => <li key={threadId}><Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}><bdi>{titles.get(threadId) ?? 'a conversation'}</bdi> · {count} pending</Link></li>)}</ul>
     </aside>}
-    <ExternalProposals projectId={projectId} kind="vision" />
+    <WaitingLink projectId={projectId} kind="vision" />
     {proposals.error !== null && <ErrorLine error={proposals.error} />}
     {vision.isPending && <SkeletonContent label="Loading vision…" layout="detail" />}
     {vision.error !== null && <ErrorLine error={vision.error} />}

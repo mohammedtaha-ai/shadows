@@ -275,7 +275,7 @@ order below is the build order; B-281 runs last.
 - Done when: `cargo test -p shadows --test design_routes --test openapi` passes
 
 ### B-281 · Acceptance: an external Claude Code asks, then approves
-- Status: blocked: needs B-276 to B-280, B-282 to B-284, and the web's F-158 to F-164
+- Status: todo
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-281--acceptance-an-external-claude-code-asks-then-approves
-- Owner: the controller with Mohammed; no code.
+- Owner: Mohammed runs the live Claude Code and browser acceptance.
 - Done when: `docs/evidence/<date>-external-approvals-live.md` records the plan's four runs

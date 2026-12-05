@@ -293,7 +293,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/use-proposal-approval.ts` | Own the proposal approval lifecycle | `web/src/app/design/contract.yaml` |
 | `web/src/app/conversation/decision-proposal-card.tsx` | Card for a proposed decision, with Accept | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/design/vision-proposal-card.tsx` | Card for a vision proposal, with approval state | `web/src/app/design/contract.yaml` |
-| `web/src/app/design/external-proposals.tsx` | List one kind's pending external proposals as cards, each headed by its connection | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-link.tsx` | Waiting queue shortcut by proposal kind | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-link.test.tsx` | Waiting queue shortcut tests | `web/src/app/design/contract.yaml` |
 | `web/src/app/conversation/waiting-messages.tsx` | Queued messages waiting to be sent or removed | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/index.ts` | Declare lazy route surfaces | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/copy-button.tsx` | Button that copies a text to the clipboard | `web/src/app/error-line.tsx` |
