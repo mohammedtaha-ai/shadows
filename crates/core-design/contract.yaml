@@ -484,6 +484,7 @@ agreements:
     tested_by: part_order_is_stable_across_restart
 
 shared_in_transaction:
+  decline: "Private DesignStore entry called only by Design::decline_proposal, owning its transaction, decline state, journal event and command replay."
   layout_in: Reads the accepted project layout in the caller snapshot.
   decision_in: "Plans checks a task contract's decision pins in its edit's write, and reads them into TaskContext. Design owns design_decisions."
   element_in: "Reads elements for revision pins inside the caller's transaction. Design owns design_elements."
