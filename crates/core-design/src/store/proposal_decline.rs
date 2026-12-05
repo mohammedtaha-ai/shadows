@@ -20,37 +20,27 @@ impl DesignStore {
                 }
                 core_projects::Projects::require_live_in(conn, &project).await?;
                 let ts = Storage::now();
-                let (sql, payload, outcome_ref) = match &target {
-                    DeclineTarget::Vision(_) => (
+                let update = match &target {
+                    DeclineTarget::Vision(_) => sqlx::query(
                         "UPDATE design_vision_proposal SET status='Declined',declined_at=?
                          WHERE project_id=? AND id=? AND status='Pending'",
-                        serde_json::json!({"project_id": project, "proposal_id": outcome.id}),
-                        outcome.id.clone(),
                     ),
-                    DeclineTarget::Map(_) => (
+                    DeclineTarget::Map(_) => sqlx::query(
                         "UPDATE design_map_proposal SET status='Declined',declined_at=?
                          WHERE project_id=? AND id=? AND status='Pending'",
-                        serde_json::json!({"project_id": project, "proposal_id": outcome.id}),
-                        outcome.id.clone(),
                     ),
-                    DeclineTarget::Roadmap(_) => (
+                    DeclineTarget::Roadmap(_) => sqlx::query(
                         "UPDATE design_roadmap_proposal SET status='Declined',declined_at=?
                          WHERE project_id=? AND id=? AND status='Pending'",
-                        serde_json::json!({"project_id": project, "proposal_id": outcome.id}),
-                        outcome.id.clone(),
                     ),
-                    DeclineTarget::Decision { version, .. } => (
+                    DeclineTarget::Decision { .. } => sqlx::query(
                         "UPDATE design_decisions AS d SET state='declined',declined_at=?
                          WHERE project_id=? AND decision_id=? AND version=? AND state='proposed'
                            AND version=(SELECT MAX(version) FROM design_decisions
                              WHERE project_id=d.project_id AND decision_id=d.decision_id)",
-                        serde_json::json!({
-                            "project_id": project, "decision_id": outcome.id, "version": version,
-                        }),
-                        format!("{}@{version}", outcome.id),
                     ),
                 };
-                let mut update = sqlx::query(sql).bind(&ts).bind(project.as_str()).bind(&outcome.id);
+                let mut update = update.bind(&ts).bind(project.as_str()).bind(&outcome.id);
                 if let Some(version) = outcome.version {
                     update = update.bind(version);
                 }
@@ -62,6 +52,18 @@ impl DesignStore {
                         None => DesignError::InvalidCommand("this proposal is no longer pending".into()),
                     });
                 }
+                let (payload, outcome_ref) = match outcome.version {
+                    Some(version) => (
+                        serde_json::json!({
+                            "project_id": project, "decision_id": outcome.id, "version": version,
+                        }),
+                        format!("{}@{version}", outcome.id),
+                    ),
+                    None => (
+                        serde_json::json!({"project_id": project, "proposal_id": outcome.id}),
+                        outcome.id.clone(),
+                    ),
+                };
                 let event = JournalEntry::new(target.event_kind(), Actor::user("local"))
                     .with_project(project.as_str())
                     .with_payload(payload);
