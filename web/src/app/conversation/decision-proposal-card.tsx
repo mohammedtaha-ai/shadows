@@ -55,7 +55,8 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
     <p dir="auto" className={`whitespace-pre-wrap ${textClass}`}>{snapshot.rationale}</p>
     {snapshot.source !== '' && <p dir="auto" className={textClass}>Source: {snapshot.source}</p>}
     {live?.state === 'accepted' && <p role="status" className={textClass}>
-      Accepted · <ApprovedBy by={live.approved_by} projectId={projectId} /></p>}
+      Accepted · <ApprovedBy by={live.approved_by} projectId={projectId}
+        connectionId={live.connection_id} /></p>}
     {live !== undefined && (live.state === 'superseded' || (live.state === 'proposed' && !latest)) &&
       <p role="status" className={textClass}>Superseded</p>}
     {live === undefined && query.error === null && <p role="status" className={textClass}>

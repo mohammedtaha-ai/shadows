@@ -33,7 +33,7 @@ then F-159 and F-163, then F-160, then F-164, then F-161, then F-162; one builde
 - Done when: `npx vitest run src/api/design.test.ts src/stream/refresh.test.tsx` passes: `waitingQuery` calls `/api/projects/{id}/waiting` with the project id and its key starts with `designKeys.all(projectId)`; each decline call posts its path with `command_id` (a decision also `version`); `a_declined_proposal_refreshes_design` (each of the four events gives the `design` target)
 
 ### F-159 · An approval made through a connection names it
-- Status: blocked
+- Status: done
 - Plan: docs/frontend/plans/2026-12-05-waiting-for-you.md#attribution
 - Read: `web/src/app/design/contract.yaml`; `web/src/app/conversation/contract.yaml`; code-map rows for `approved-by.tsx`, `use-proposal-approval.ts`, `decision-proposal-card.tsx`
 - Touch: `web/src/app/design/approved-by.tsx` (prop `connectionId?: string | null`; reads `connectionsQuery`; an agent starting `external:` → "Approved through <name>", else "an external agent"), `web/src/app/design/use-proposal-approval.ts` (returns the live proposal's `connection_id`), `web/src/app/design/proposal-approval.tsx` (passes it), `web/src/app/conversation/decision-proposal-card.tsx` (passes `live.connection_id`), `web/src/app/design/approved-by.test.tsx`, `web/src/app/design/contract.yaml`, `web/src/app/conversation/contract.yaml`

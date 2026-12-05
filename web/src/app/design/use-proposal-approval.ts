@@ -43,6 +43,7 @@ export function useProposalApproval<T extends Proposal>({
   }
   return {
     projectId, status, approved: live?.status === 'Approved', approvedBy: live?.approved_by,
+    connectionId: live?.connection_id,
     canApprove: live?.status === 'Pending' && !live.outdated && query.error === null,
     isPending: approve.isPending, queryError: query.error, approvalError: approve.error, submit,
   }

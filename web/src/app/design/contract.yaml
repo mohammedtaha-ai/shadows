@@ -687,7 +687,8 @@ map_layers: 'Map cards show each part folder and layer places, not-used reasons 
 proposal_approval:
   owner: "useProposalApproval in use-proposal-approval.ts owns the live proposal read, command attempt, approval mutation and status text for all three cards"
   signature: "<T extends VisionProposal | MapProposal | RoadmapProposal>({ projectId, proposalId: string | null, proposalsQuery: UseQueryOptions<T[], Error, T[], string[]>, approveProposal, approvedSuffix?: (live: T) => string }) => ProposalApprovalState"
-  result: "projectId, status, approved, approvedBy, canApprove, isPending, queryError, approvalError, submit"
+  result: "projectId, status, approved, approvedBy, connectionId, canApprove, isPending, queryError, approvalError, submit"
+  attribution: "An external approval names the record's connection through connectionsQuery, with an external agent as the fallback."
   rendering: "ProposalApproval in proposal-approval.tsx takes the result, buttonLabel and textClass; renders status, ApprovedBy, Approve, query error and approval error with no wrapper"
   content: "Each card owns its snapshot parser, title and domain content; vision supplies its live approved item suffix, map supplies its waiver button label"
   replay: "Unchanged approval retries reuse attemptFor({ projectId, proposalId }); success drops the attempt and invalidates designKeys.all(projectId); refusal keeps the attempt and invalidates that card's proposals query"
