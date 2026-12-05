@@ -334,3 +334,4 @@ feature_entry: "index.ts exposes storedWorkspace, Sidebar, SidebarToggle, useSid
 
 desktop_capabilities:
   Sidebar: Renders desktop-ui's DesktopSidebarActions before the footer; desktop-ui owns capability checks, the conditional action row and its following error line.
+waiting_queue: "Each listed project feeds its waiting link and folded-row warning dot from the same Core waiting query. Zero clears both indicators."

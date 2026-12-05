@@ -65,7 +65,7 @@ then F-159 and F-163, then F-160, then F-164, then F-161, then F-162; one builde
 - Done when: `npx vitest run src/app/design/answered-list.test.tsx src/app/design/waiting-page.test.tsx` passes with `a_web_accept_reads_approved_by_you` (Accept on the page; the next read moves the decision to `answered`, outcome `approved`, `approved_by.agent` `human`; the row reads "Approved by you"), `an_mcp_approval_names_its_connection` (an `answered` item with `approved_by.agent` `external:g1`; "Approved through <name>"), `draws_each_outcome_as_core_gives_it` (one `declined`, one `superseded` decision v1, one `outdated`, in Core's order), `an_unknown_connection_reads_an_external_agent`
 
 ### F-161 · The sidebar says what waits
-- Status: blocked
+- Status: done
 - Plan: docs/frontend/plans/2026-12-05-waiting-for-you.md#sidebar-websrcappsidebarproject-listtsx
 - Read: `web/src/app/sidebar/contract.yaml`; the plan's "Sidebar"; `web/src/app/sidebar/group-list.tsx` (the `needs_you` dot)
 - Touch: `web/src/app/sidebar/project-list.tsx` (first link "Waiting for you" with its count badge; the row's warning dot, folded or open; both gone at zero), `web/src/app/sidebar/project-list.test.tsx`, `web/src/app/sidebar/contract.yaml`

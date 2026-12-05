@@ -9,7 +9,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Answer } from '@/test/test-app'
 import { threadsQuery } from '@/api/threads'
 import { projectsQuery } from '@/api/projects'
-import { projectFixture, threadFixture } from '@/test/contract-fixtures'
+import { waitingQuery } from '@/api/design'
+import { projectFixture, threadFixture, waitingVision } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
@@ -46,6 +47,43 @@ afterEach(() => {
   app?.unmount()
   app = null
   window.localStorage.clear()
+})
+
+it('a_folded_project_shows_the_dot_and_the_open_sidebar_link_comes_first', async () => {
+  const a = app = await startApp('/', {
+    ...twoProjects(),
+    'GET /api/projects/p2/waiting': { items: [waitingVision], answered: [] },
+  })
+  const dot = () => a.container.querySelector('#app-sidebar [role="img"][aria-label="Waiting for you"]')
+  await until(() => dot() !== null)
+  expect(expanded('Second')).toBe(false)
+  expect(a.container.querySelector('a[href="/projects/p2/waiting"]')).toBeNull()
+  act(() => toggleOf('Second')?.click())
+  const section = a.container.querySelector('#project-p2-section')!
+  await until(() => section.querySelector('a')?.getAttribute('href') === '/projects/p2/waiting')
+  expect(section.querySelector('a')?.textContent).toContain('1')
+  expect(a.container.querySelectorAll('#app-sidebar [role="img"][aria-label="Waiting for you"]')).toHaveLength(1)
+})
+
+it('a_decline_elsewhere_removes_the_card_and_counts_down', async () => {
+  let declined = false
+  const a = app = await startApp('/projects/p1/waiting', {
+    ...answers(),
+    'GET /api/projects/p1/waiting': () => Response.json({
+      items: declined ? [] : [waitingVision], answered: [],
+    }),
+  })
+  const link = () => a.container.querySelector('a[href="/projects/p1/waiting"]')
+  const source = () => a.sources.find(stream => new URL(stream.url).pathname.endsWith('/p1/events'))
+  await until(() => a.text().includes('Ship the terminal tool') && source() !== undefined)
+  expect(link()?.textContent).toContain('1')
+  act(() => source()?.caughtUp(0))
+  await until(() => a.queryClient.isFetching({ queryKey: waitingQuery('p1').queryKey }) === 0)
+  declined = true
+  act(() => source()?.durable(1, 'VisionProposalDeclined', null, { project_id: 'p1', proposal_id: waitingVision.id }))
+  await until(() => a.text().includes('Nothing is waiting for you.'))
+  expect(link()?.textContent?.trim()).toBe('Waiting for you')
+  expect(a.container.querySelector('#app-sidebar [role="img"][aria-label="Waiting for you"]')).toBeNull()
 })
 
 describe('the project tree', () => {
