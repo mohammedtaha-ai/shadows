@@ -703,3 +703,4 @@ external_proposals:
 waiting_queue:
   page: "waiting-page.tsx holds the project stream and draws a single item from Core's waiting snapshot."
   actions: "Accept and Decline retain the command id across unchanged retries, then refresh the design cache. Skip cycles through the queue without a write."
+  answered: "No longer waiting is folded initially. It draws Core's answered rows, order and outcomes directly and names the connection that approved an item."

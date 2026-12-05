@@ -313,6 +313,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/workspace-page.tsx` | Design workspace page, opening on Vision | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/waiting-page.tsx` | Project waiting queue navigation | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/waiting-page.test.tsx` | Project waiting queue behavior tests | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/answered-list.tsx` | Answered proposal history | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/answered-list.test.tsx` | Answered proposal history tests | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/waiting-card.tsx` | Current waiting proposal presentation | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/waiting-item.ts` | Waiting proposal display identity | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/decision-card.tsx` | Decision revision content | `web/src/app/design/contract.yaml` |

@@ -57,7 +57,7 @@ then F-159 and F-163, then F-160, then F-164, then F-161, then F-162; one builde
 - Done when: `npx vitest run src/app/design/waiting-page.test.tsx src/app/design/vision-proposal-card.test.tsx src/app/design/map-proposal-card.test.tsx src/app/design/roadmap-proposal-card.test.tsx` passes, the new file with `shows_one_item_at_a_time_with_its_position` ("1 of 3", kind, "From <name>"), `skip_moves_to_the_next_and_wraps`, `accept_calls_the_kinds_approve_and_shows_the_next` (one vision, one decision with its version), `decline_calls_the_kinds_decline_and_shows_the_next` (one map, one decision with its version), `next_line_counts_the_other_kinds`, `a_stale_decision_shows_the_changed_line`, `a_refused_accept_rereads_the_waiting_list`, `empty_says_nothing_waits`; and a screenshot of the page on a running `shadows serve` matches the approved mockup
 
 ### F-164 · No longer waiting: answered proposals with their approver
-- Status: blocked
+- Status: done
 - Plan: docs/frontend/plans/2026-12-05-waiting-for-you.md#no-longer-waiting-where-an-answered-proposal-is-seen
 - Read: `web/src/app/design/contract.yaml`; the plan's "No longer waiting"
 - Touch: `web/src/app/design/answered-list.tsx` (new: the folded section "No longer waiting · N", drawing `waitingQuery`'s `answered` as given, no filter or ordering of its own), `web/src/app/design/waiting-page.tsx` (draws it under the card), `web/src/app/design/answered-list.test.tsx` (new), `web/src/app/design/waiting-page.test.tsx`, `web/src/app/design/contract.yaml`, `docs/frontend/codebase/README.md` (rows for the file and its test)

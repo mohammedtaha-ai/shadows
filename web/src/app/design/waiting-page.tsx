@@ -10,6 +10,7 @@ import {
 import { ApiError } from '@/api/error'
 import { useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
+import { AnsweredList } from './answered-list'
 import { WaitingCard } from './waiting-card'
 import { kindLabels, waitingIdentity } from './waiting-item'
 
@@ -92,6 +93,7 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
         <p>Nothing is waiting for you.</p>
         <Link className="text-sm underline" to="/projects/$projectId/workspace" params={{ projectId }}>Open workspace</Link>
       </div>}
+      {query.data && <AnsweredList answered={query.data.answered} projectId={projectId} />}
     </div>
   </div>
 }
