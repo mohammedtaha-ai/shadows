@@ -55,6 +55,12 @@ it('a_superseded_decision_has_no_accept', async () => {
   expect(a.button('Accept')).toBeUndefined()
 })
 
+it('a_declined_decision_says_so', async () => {
+  const a = app = await start(record(), [record({ state: 'declined' })])
+  await until(() => a.text().includes('Declined'))
+  expect(a.button('Accept')).toBeUndefined()
+})
+
 it('a_stale_accept_asks_to_reload', async () => {
   const a = app = await start(record(), [record()], {
     'POST /api/projects/p1/decisions/D1/accept': () =>

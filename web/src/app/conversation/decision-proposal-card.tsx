@@ -57,6 +57,7 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
     {live?.state === 'accepted' && <p role="status" className={textClass}>
       Accepted · <ApprovedBy by={live.approved_by} projectId={projectId}
         connectionId={live.connection_id} /></p>}
+    {live?.state === 'declined' && <p role="status" className={textClass}>Declined</p>}
     {live !== undefined && (live.state === 'superseded' || (live.state === 'proposed' && !latest)) &&
       <p role="status" className={textClass}>Superseded</p>}
     {live === undefined && query.error === null && <p role="status" className={textClass}>

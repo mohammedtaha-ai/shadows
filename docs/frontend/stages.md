@@ -41,7 +41,7 @@ then F-159 and F-163, then F-160, then F-164, then F-161, then F-162; one builde
 - Done when: `npx vitest run src/app/design/approved-by.test.tsx` passes with: `external:<grant>` and a known connection reads "Approved through <name>"; an unknown connection reads "Approved through an external agent"; `human` still "Approved by you"; `planner:…` unchanged
 
 ### F-163 · Declined shows where proposals are drawn
-- Status: blocked
+- Status: done
 - Plan: docs/frontend/plans/2026-12-05-waiting-for-you.md#declined-elsewhere
 - Read: `web/src/app/design/contract.yaml`; `web/src/app/conversation/contract.yaml`
 - Touch: `web/src/app/design/use-proposal-approval.ts` (`Declined` status line, no approve button), `web/src/app/conversation/decision-proposal-card.tsx` (`declined` → "Declined", no Accept), `web/src/app/design/vision-proposal-card.test.tsx`, `web/src/app/conversation/decision-proposal-card.test.tsx`, `web/src/app/design/contract.yaml`, `web/src/app/conversation/contract.yaml`

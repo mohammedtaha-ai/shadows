@@ -32,6 +32,7 @@ export function useProposalApproval<T extends Proposal>({
   })
   const live = query.data?.find(p => p.id === proposalId)
   const status = live?.status === 'Approved' ? `Approved${approvedSuffix?.(live) ?? ''}`
+    : live?.status === 'Declined' ? 'Declined'
     : live?.status === 'Superseded' ? 'Superseded'
     : live?.outdated ? (external ? 'Outdated — ask its agent to propose again' : 'Outdated — ask the Planner to propose again')
     : live?.status === 'Pending' ? 'Pending'

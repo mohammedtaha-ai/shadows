@@ -1607,3 +1607,4 @@ codex_in_conversation:
 agent_reply_cards: Executor-authored question replies render as Reply from task agent or No reply from task agent, with the original question and plain reply or failure reason. Waiting messages use the same title; copy uses the reply or reason. Malformed cards keep the body fallback.
 
 decision_approval_attribution: "The decision card passes Core's connection id to ApprovedBy."
+decision_decline: "The decision card displays Core's declined state with no Accept action."
