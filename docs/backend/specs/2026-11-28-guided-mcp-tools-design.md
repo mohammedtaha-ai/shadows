@@ -157,7 +157,7 @@ scheduled run, so it does not approve there and the proposal waits for the perso
 checks the answer: Shadows trusts the agent's word, and the distinct record is the safeguard.
 The person's button alone still approves create structure, a first map carrying a waiver, and
 a plan. Claude Code first; the Codex desktop app later. Plan:
-[external approvals](../plans/2026-12-05-external-approvals.md).
+`docs/backend/plans/2026-12-05-external-approvals.md` at `4345a65d`.
 
 **Decided (Mohammed, 2026-12-05): what nobody answered waits, and the person may decline it.**
 A pending external proposal shows on the web's "Waiting for you" page, listed by Core, with

@@ -4,7 +4,7 @@
 - Asked by: Hamoud, for Mohammed, 2026-12-05 (the backend changes what the web reads, so it writes first)
 - Screen: Design's vision, map, roadmap and decisions; the "From external agents" section.
   Spec: [guided MCP tools, the ruling of 2026-12-05](../../backend/specs/2026-11-28-guided-mcp-tools-design.md#elicitation-is-not-this).
-  Plan: [external approvals](../../backend/plans/2026-12-05-external-approvals.md) (approved by Mohammed, 2026-12-05).
+  Plan: `docs/backend/plans/2026-12-05-external-approvals.md` at `4345a65d` (approved by Mohammed, 2026-12-05; finished, deleted).
 
 ## Need
 
@@ -87,7 +87,7 @@ Hamoud, 2026-12-05: **as asked** in the Frontend reply, owned by `Design` (B-282
 ## Frontend reply
 
 Masada, 2026-12-05. **Accepted**, with one change to B-282. Web plan:
-[`docs/frontend/plans/2026-12-05-waiting-for-you.md`](../../frontend/plans/2026-12-05-waiting-for-you.md).
+`docs/frontend/plans/2026-12-05-waiting-for-you.md` at `4345a65d` (finished, deleted).
 
 - The three `DecisionRecord` fields and the `external:` agent: accepted as written. The web reads
   the prefix only to pick "Approved through <connection name>" (F-159).
