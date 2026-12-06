@@ -95,6 +95,16 @@ A new route for one task of one plan version. The current plan page's task panel
 - **Diff:** the task's commits, newest first, with each file's diff.
 - **Report:** each attempt's executor report and critic verdict; the Planner's decision on a
   failure; the reason when the task stopped for Mohammed.
+- **What an attempt spent** (Mohammed, 2026-12-07): each attempt shows its tokens (input,
+  output, cache read and cache write, output apart from cache reads), its tool calls, its
+  executor time, and how long its checks waited and ran; the plan page shows the plan's total.
+  Tokens and tool calls are read from the executor CLI's own transcript each time they are shown,
+  never written to Shadows' database: Claude Code's session file under its configuration folder,
+  Codex's rollout file under its home. An attempt's share of a session is its entries from its
+  start to the next attempt's start on the same thread. A transcript that is gone (Claude Code
+  removes old ones) or that Shadows cannot read reads "unknown"; nothing is guessed. The times
+  come from the attempt and its check rows. The Planner and an external agent read the same
+  answer through `plan_usage`.
 
 ### The plan page
 
@@ -328,6 +338,18 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   committed attempt, whether or not its scope is still held: a done mark is refused without a
   reason when any of its checks did not pass or has no finished result yet. The reason is recorded
   and shown with the mark. The Planner still judges (§5.1).
+- **The wait is visible, and the refusal says which it is** (Mohammed, 2026-12-07, from the Rasid
+  run of 2026-12-06: three tasks ran together, the planner read each commit as it landed, and
+  `task_done` answered "checks did not pass" for checks that had not run yet). An attempt's checks
+  read with their **confirmation**: `none` (no check is due), `waiting` (for whom: another task's
+  executor turn, or another task's check holding the lock, named by its task), `running`,
+  `passed` or `not_passed`, and the HEAD the finished checks ran at. Who it waits for is live state
+  Runs holds in memory, never written; after a restart a confirmation recovery has not reached
+  yet reads `waiting` with no one named. The task's run carries the same confirmation, so whatever
+  reads a task's progress sees it. A done mark without a reason is refused in one of two ways:
+  `checks_not_confirmed` when no check failed but some have no result yet (it names them and says
+  to wait for the report), and `checks_not_passed` when a finished check did not pass (it names
+  them and the HEAD they ran at). The quiet-project rule does not change.
 - **A restart loses nothing.** A committed attempt whose checks did not all finish runs them again
   at startup; one whose results are complete but whose notice was not sent sends it. A project
   recheck a restart cut short runs its unfinished checks at startup, keeps the finished ones, then
