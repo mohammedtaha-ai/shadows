@@ -778,3 +778,5 @@ recheck_output:
     - unmounting_the_hook_closes_the_source
 # ProjectDesignChanged also refreshes the workflows family, so a plan read shows a saved
 # outcome or part link (a_design_change_refetches_the_plan_reads_that_name_its_links).
+# VisionProposalDeclined, MapProposalDeclined, RoadmapProposalDeclined and DecisionDeclined
+# refresh the same project design family, including the waiting queue.

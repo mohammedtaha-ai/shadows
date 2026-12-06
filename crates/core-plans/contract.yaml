@@ -460,7 +460,7 @@ functions:
     unlink_projects: ProjectLinkRemove command; Codebase removes the link and Plans notifies dependencies atomically.
     propose_roadmap: Reads the outcomes with plans in the proposal write and calls Design with those facts.
     approve_roadmap_proposal: Person RoadmapProposalApprove; one write reads the outcomes plans link to, then Design approves with them.
-    approve_roadmap_proposal_as_planner: Same write with Design's planner approver and command; planner:<harness> provenance.
+    approve_roadmap_proposal_as_agent: "(grant, command_id: Option<String>, proposal) Same write with Design::agent_approval's approver and command: planner:<harness> for a thread grant, external:<grant> with the caller's command_id for a project grant."
   # Person binding edits use the same write/replay/approval validation as MCP.
   service:
     edit_bindings:

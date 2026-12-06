@@ -687,14 +687,19 @@ map_layers: 'Map cards show each part folder and layer places, not-used reasons 
 proposal_approval:
   owner: "useProposalApproval in use-proposal-approval.ts owns the live proposal read, command attempt, approval mutation and status text for all three cards"
   signature: "<T extends VisionProposal | MapProposal | RoadmapProposal>({ projectId, proposalId: string | null, proposalsQuery: UseQueryOptions<T[], Error, T[], string[]>, approveProposal, approvedSuffix?: (live: T) => string }) => ProposalApprovalState"
-  result: "projectId, status, approved, approvedBy, canApprove, isPending, queryError, approvalError, submit"
+  result: "projectId, status, approved, approvedBy, connectionId, canApprove, isPending, queryError, approvalError, submit"
+  attribution: "An external approval names the record's connection through connectionsQuery, with an external agent as the fallback."
   rendering: "ProposalApproval in proposal-approval.tsx takes the result, buttonLabel and textClass; renders status, ApprovedBy, Approve, query error and approval error with no wrapper"
   content: "Each card owns its snapshot parser, title and domain content; vision supplies its live approved item suffix, map supplies its waiver button label"
-  replay: "Unchanged approval retries reuse attemptFor({ projectId, proposalId }); success drops the attempt and invalidates designKeys.all(projectId); refusal keeps the attempt and invalidates that card's proposals query"
-  status: "Approved with the supplied suffix, Superseded, Outdated — ask the Planner to propose again, Pending, Loading status…, Status unavailable, in that order; approval requires readable live Pending without outdated"
+  replay: "Unchanged approval retries reuse the command id; success clears it. Both success and refusal refresh the design cache."
+  status: "Approved with the supplied suffix, Declined, Superseded, Outdated — ask the Planner to propose again, Pending, Loading status…, Status unavailable, in that order; approval requires readable live Pending without outdated"
 
-external_proposals:
-  owner: external-proposals.tsx
-  list: "ExternalProposals lists one kind's pending, not outdated proposals whose thread_id is null, each headed From <connection name> (connectionsQuery by connection_id; an external agent when not found). Approved and superseded ones are not listed. The design pages render it."
-  cards: "The pending aside counts and links only proposals with a conversation. The vision, map and roadmap cards (VisionProposalCard, MapProposalCard, RoadmapProposalCard, props entry or proposal, projectId) take either entry (a conversation's snapshot) or proposal (the live row) and draw the same body and approval; an external one says Outdated — ask its agent to propose again."
-  tested_by: [an_external_vision_proposal_is_approved_on_the_vision_page, a_retry_of_an_external_approval_reuses_its_command_id, the_pending_aside_links_only_proposals_with_a_conversation, an_external_proposal_names_its_connection, an_external_proposal_of_a_removed_connection_says_an_external_agent, the_roadmap_page_lists_external_roadmap_proposals, an_outdated_external_proposal_asks_its_agent]
+waiting_link:
+  owner: waiting-link.tsx
+  rule: "Vision, Map and Roadmap link to the queue when Core's waiting snapshot contains their kind. The Planner's pending aside links to its conversation."
+  tested_by: [counts_the_kinds_waiting_items_and_links_to_the_queue, the_pending_aside_links_only_proposals_with_a_conversation]
+
+waiting_queue:
+  page: "waiting-page.tsx holds the project stream and draws a single item from Core's waiting snapshot."
+  actions: "Accept and Decline retain the command id across unchanged retries, then refresh the design cache. Skip cycles through the queue without a write."
+  answered: "No longer waiting is folded initially. It draws Core's answered rows, order and outcomes directly and names the connection that approved an item."

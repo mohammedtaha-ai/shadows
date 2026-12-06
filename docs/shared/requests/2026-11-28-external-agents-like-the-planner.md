@@ -1,5 +1,8 @@
 # External agents like the Planner
 
+Task IDs in this request (B-, F-) name entries closed in PR #80: `docs/backend/stages.md` and
+`docs/frontend/stages.md` at `ec50f66f`. B-262 is still open.
+
 - Status: accepted (Masada, 2026-11-28), with the two additions in "Frontend reply"
 - Asked by: Hamoud, for Mohammed, 2026-11-28 (the backend needs these screens, so it writes first)
 - Screen: Settings → External agents; Design's vision, map and roadmap proposals; the task page.
@@ -85,7 +88,7 @@ B-250, B-252, B-260 and B-261 wait for this request to be `accepted`.
 
 ## Frontend reply
 
-Accepted, with two additions. Tasks: F-153 to F-156 in `docs/frontend/stages.md`.
+Accepted, with two additions. Tasks: F-153 to F-156 in `docs/frontend/stages.md` at `ec50f66f` (F-157 was added after).
 
 1. **Hooks in Settings: accepted as written.** The hook text holds no token (it reads
    `SHADOWS_TOKEN`), so the web offers it on every live connection row, for one of its

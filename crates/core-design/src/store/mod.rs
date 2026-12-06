@@ -17,6 +17,7 @@ mod outcomes;
 mod part_edit;
 mod parts;
 mod proposal_approval;
+mod proposal_decline;
 mod proposal_origin;
 mod proposal_read;
 mod proposals;
@@ -34,6 +35,27 @@ mod vision_versions;
 use core_db::Storage;
 use std::sync::Arc;
 
+use crate::{DecisionRecord, DesignError, MapProposal, ProjectId, RoadmapProposal, VisionProposal};
+
 pub(super) struct DesignStore {
     pub(super) storage: Arc<Storage>,
+}
+
+pub(super) struct WaitingRows {
+    pub vision: Vec<VisionProposal>,
+    pub map: Vec<MapProposal>,
+    pub roadmap: Vec<RoadmapProposal>,
+    pub decisions: Vec<DecisionRecord>,
+}
+
+impl DesignStore {
+    pub(super) async fn waiting(&self, project: &ProjectId) -> Result<WaitingRows, DesignError> {
+        let mut tx = self.storage.reader().begin().await?;
+        Ok(WaitingRows {
+            vision: Self::list_vision_proposals_in(&mut tx, project).await?,
+            map: Self::list_map_proposals_in(&mut tx, project).await?,
+            roadmap: Self::list_roadmap_proposals_in(&mut tx, project).await?,
+            decisions: Self::decisions_in(&mut tx, project).await?,
+        })
+    }
 }

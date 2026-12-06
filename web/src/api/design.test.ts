@@ -2,6 +2,7 @@
 // and the fact that it went through client.ts's one client.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { acceptDecision, getOutcome, getPart, getVision } from './design'
+import { declineDecision, declineMapProposal, declineRoadmapProposal, declineVisionProposal, designKeys, waitingQuery } from './design'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -51,4 +52,28 @@ describe('design', () => {
       body: { command_id: 'cmd-1', version: 2 },
     }])
   })
+})
+
+it('reads the project queue and sends all decline commands through the design API', async () => {
+  const calls: Request[] = []
+  vi.stubGlobal('fetch', async (request: Request) => {
+    calls.push(request)
+    return Response.json(request.method === 'GET' ? { items: [], answered: [] } : {})
+  })
+  expect(waitingQuery('p1').queryKey.slice(0, -1)).toEqual(designKeys.all('p1'))
+  await expect(waitingQuery('p1').queryFn!({} as never)).resolves.toEqual({ items: [], answered: [] })
+  await declineVisionProposal('p1', 'v1', 'cv')
+  await declineMapProposal('p1', 'm1', 'cm')
+  await declineRoadmapProposal('p1', 'r1', 'cr')
+  await declineDecision('p1', 'D1', 2, 'cd')
+  expect(calls.map(call => `${call.method} ${new URL(call.url).pathname}`)).toEqual([
+    'GET /api/projects/p1/waiting',
+    'POST /api/projects/p1/vision-proposals/v1/decline',
+    'POST /api/projects/p1/map-proposals/m1/decline',
+    'POST /api/projects/p1/roadmap-proposals/r1/decline',
+    'POST /api/projects/p1/decisions/D1/decline',
+  ])
+  expect(await Promise.all(calls.slice(1).map(call => call.json()))).toEqual([
+    { command_id: 'cv' }, { command_id: 'cm' }, { command_id: 'cr' }, { command_id: 'cd', version: 2 },
+  ])
 })

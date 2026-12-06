@@ -175,10 +175,11 @@ impl DesignStore {
                         .await?;
                     sqlx::query(
                         "INSERT INTO design_map_proposal
-                (id,project_id,thread_id,operation_id,entry_id,grant_id,action,part_id,payload_json,
-                 vision_revision,map_revision,expected_part_revision,expected_items_json,status,
-                 standards_version,standards_additions_version_id,created_at,seq)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'Pending',?,?,?,
+                (id,project_id,thread_id,operation_id,entry_id,grant_id,connection_id,
+                 action,part_id,payload_json,vision_revision,map_revision,
+                 expected_part_revision,expected_items_json,status,standards_version,
+                 standards_additions_version_id,created_at,seq)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Pending',?,?,?,
                  (SELECT COALESCE(MAX(seq),0)+1 FROM design_map_proposal WHERE project_id=?))",
                     )
                     .bind(&proposal.id)
@@ -187,6 +188,7 @@ impl DesignStore {
                     .bind(turn.as_ref().map(OperationId::as_str))
                     .bind(entry.as_ref().map(core_threads::ThreadEntryId::as_str))
                     .bind(origin.grant.as_ref().map(core_grants::GrantId::as_str))
+                    .bind(&proposal.connection_id)
                     .bind(card["action"].as_str())
                     .bind(proposal.part_id.as_ref().map(|id| id.as_str()))
                     .bind(serde_json::to_string(&proposal)?)

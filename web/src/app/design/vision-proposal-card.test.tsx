@@ -33,6 +33,7 @@ it('approves the exact proposal and reads its resulting live status', async () =
 })
 
 it.each([
+  ['Declined', false, 'Declined'],
   ['Superseded', false, 'Superseded'], ['Pending', true, 'Outdated — ask the Planner to propose again'],
   ['Approved', false, 'Approved · G1'],
 ] as const)('uses live %s state instead of the snapshot', async (status,outdated,label) => {

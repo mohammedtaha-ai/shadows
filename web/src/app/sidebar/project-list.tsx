@@ -2,9 +2,10 @@
 // conversations, plans and settings, and opens a new conversation from its row.
 
 import { cn } from 'cn'
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from '@tanstack/react-router'
-import { ChevronRight, Folder, FolderOpen, Layers, Plus, Settings } from 'lucide-react'
+import { ChevronRight, Clock, Folder, FolderOpen, Layers, Plus, Settings } from 'lucide-react'
+import { waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import { projectsQuery } from '@/api/projects'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -20,6 +21,7 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
   const projects = allProjects === undefined || q === ''
     ? allProjects
     : allProjects.filter((p) => p.name.toLowerCase().includes(q) || (p.directory?.toLowerCase().includes(q) ?? false))
+  const queues = useQueries({ queries: projects?.map(project => waitingQuery(project.id)) ?? [] })
   const { projectId, threadId, workflowId } = useParams({ strict: false })
   const { isOpen, toggle } = useOpenProjects(projectId)
 
@@ -34,8 +36,9 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
 
   return (
     <ul className="space-y-1">
-      {projects.map((project) => {
+      {projects.map((project, index) => {
         const open = isOpen(project.id)
+        const waiting = queues[index]?.data?.items.length ?? 0
         const sectionId = `project-${project.id}-section`
         return (
           <li key={project.id}>
@@ -43,6 +46,7 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
               project={project}
               open={open}
               current={project.id === projectId}
+              waiting={waiting}
               sectionId={sectionId}
               onToggle={() => toggle(project.id)}
             />
@@ -51,6 +55,13 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
             <div id={sectionId}>
               {open && (
                 <>
+                  <Link to="/projects/$projectId/waiting" params={{ projectId: project.id }}
+                    className="ml-6 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+                    activeProps={{ 'aria-current': 'page', className: 'pill-active font-medium text-sidebar-foreground' }}>
+                    <Clock className="size-3.5 shrink-0" aria-hidden />
+                    Waiting for you
+                    {waiting > 0 && <span className="ml-auto rounded-full bg-warning/15 px-1.5 text-warning">{waiting}</span>}
+                  </Link>
                   <ThreadList
                     projectId={project.id}
                     selected={project.id === projectId ? threadId : undefined}
@@ -90,6 +101,7 @@ function ProjectRow({
   project,
   open,
   current,
+  waiting,
   sectionId,
   onToggle,
 }: {
@@ -97,6 +109,7 @@ function ProjectRow({
   open: boolean
   /** The project the URL is in. */
   current: boolean
+  waiting: number
   sectionId: string
   onToggle: () => void
 }) {
@@ -146,6 +159,8 @@ function ProjectRow({
               </span>
             )}
           </span>
+          {waiting > 0 && <span role="img" aria-label="Waiting for you"
+            className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />}
         </button>
         {/* The only way to add a conversation: it opens a draft, and the
             conversation exists once its first message is sent. */}

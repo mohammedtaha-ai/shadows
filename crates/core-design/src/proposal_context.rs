@@ -2,7 +2,7 @@
 use super::Design;
 use crate::{DesignError, Grant, OperationId};
 use core_db::{Anchor, CommandContext};
-use core_grants::Writer;
+use core_grants::{Approver, GrantKind, Writer};
 impl Design {
     pub(super) async fn proposal_writer(
         &self,
@@ -55,5 +55,31 @@ impl Design {
             command_schema_ver: 1,
             request_fingerprint: fp,
         })
+    }
+
+    /// The approver an agent grant approves as, with its command: a Planner's is derived
+    /// from its running turn (its `command_id` ignored); an external agent names its own.
+    pub async fn agent_approval(
+        &self,
+        grant: &Grant,
+        command_id: Option<String>,
+        kind: &str,
+        params: serde_json::Value,
+    ) -> Result<(Approver, CommandContext), DesignError> {
+        match grant.kind {
+            GrantKind::Thread => {
+                let planner = self.planner_approver(grant).await?;
+                let ctx = planner.command(kind, params);
+                Ok((Approver::Planner(planner), ctx))
+            }
+            GrantKind::Project => {
+                let external = core_grants::ExternalApprover {
+                    writer: Writer::from_grant(grant, None)?,
+                };
+                let ctx = external.command(kind, params, Self::external_command_id(command_id)?);
+                Ok((Approver::External(external), ctx))
+            }
+            GrantKind::Executor => Err(core_grants::GrantsError::GrantScope.into()),
+        }
     }
 }

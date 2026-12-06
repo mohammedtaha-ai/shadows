@@ -49,6 +49,11 @@ impl DesignStore {
             proposal.grant_id.as_ref(),
             approver,
         )?;
+        if proposal.status == ProposalStatus::Declined {
+            return Err(crate::DesignError::InvalidCommand(
+                "this proposal was declined".into(),
+            ));
+        }
         if proposal.status != ProposalStatus::Pending {
             return Err(StorageError::Constraint(
                 "proposal is approved or superseded; ask the Planner to propose again".into(),

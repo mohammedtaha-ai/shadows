@@ -160,11 +160,11 @@ impl DesignStore {
                     };
                     sqlx::query(
                         "INSERT INTO design_vision_proposal
-                (id,project_id,thread_id,operation_id,entry_id,grant_id,action,field,
+                (id,project_id,thread_id,operation_id,entry_id,grant_id,connection_id,action,field,
                  item_id,reserved_item_id,
                  text,old_text,
                  expected_item_revision,status,standards_version,standards_additions_version_id,
-                 created_at,seq) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'Pending',?,?,
+                 created_at,seq) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Pending',?,?,
                    ?, (SELECT COALESCE(MAX(seq),0)+1 FROM design_vision_proposal
                        WHERE project_id=?))",
                     )
@@ -174,6 +174,7 @@ impl DesignStore {
                     .bind(turn.as_ref().map(OperationId::as_str))
                     .bind(entry.as_ref().map(core_threads::ThreadEntryId::as_str))
                     .bind(origin.grant.as_ref().map(core_grants::GrantId::as_str))
+                    .bind(&p.connection_id)
                     .bind(json["action"].as_str())
                     .bind(json["field"].as_str())
                     .bind(&p.item_id)

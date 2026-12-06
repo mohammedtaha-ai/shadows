@@ -38,11 +38,14 @@ pub use core_design::{
     VisionItem, VisionView, WorkspaceView,
 };
 pub use core_design::{
+    AnsweredItem, AnsweredOutcome, DecisionInput, DecisionRecord, DecisionState, Waiting,
+    WaitingItem,
+};
+pub use core_design::{
     ColumnRef, DesignElement, ElementContent, ElementDelete, ElementInput, ElementKind,
     ScreenContent, ScreenLink, TableColumn, TableContent,
 };
-pub use core_design::{DecisionInput, DecisionRecord, DecisionState};
-pub use core_design::{Finding, MapRefusal};
+pub use core_design::{DeclineOutcome, DeclineTarget, Finding, MapRefusal};
 pub use core_design::{ProposalStatus, VisionAction, VisionProposal, VisionPropose};
 pub use core_design::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub use core_events::{Delivery, Events, StoredEvent, Subscription};

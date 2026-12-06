@@ -50,7 +50,12 @@ impl DesignStore {
                         proposal.grant_id.as_ref(),
                         &approver,
                     )?;
-                    if matches!(approver, core_grants::Approver::Planner(_))
+                    if proposal.status == ProposalStatus::Declined {
+                        return Err(crate::DesignError::InvalidCommand(
+                            "this proposal was declined".into(),
+                        ));
+                    }
+                    if !matches!(approver, core_grants::Approver::Person)
                         && proposal.action == MapAction::First
                         && !proposal.waivers.is_empty()
                     {

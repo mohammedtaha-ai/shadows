@@ -4,7 +4,7 @@ use super::proposal_origin::ProposalOrigin;
 use crate::decisions::DecisionRules;
 use crate::{DecisionInput, DecisionRecord, DecisionState, DesignError, OperationId, ProjectId};
 use core_db::{CommandContext, JournalEntry, Storage, StorageError};
-use core_grants::{ApprovedBy, Approver, Writer};
+use core_grants::{ApprovedBy, Approver, Grants, Writer};
 use core_threads::ThreadEntryKind;
 use sqlx::SqliteConnection;
 
@@ -18,6 +18,9 @@ type Row = (
     String,
     Option<String>,
     String,
+    Option<String>,
+    Option<String>,
+    Option<String>,
 );
 
 impl DesignStore {
@@ -73,12 +76,15 @@ impl DesignStore {
                         state: DecisionState::Proposed,
                         approved_by: None,
                         created_at: ts.clone(),
+                        thread_id: origin.thread.clone(),
+                        grant_id: origin.grant.clone(),
+                        connection_id: origin.connection_id(conn).await?,
                     };
                     sqlx::query(
                         "INSERT INTO design_decisions
                            (project_id,decision_id,version,title,decision,rationale,source,
-                            state,proposed_by,created_at)
-                         VALUES (?,?,?,?,?,?,?,'proposed',?,?)",
+                            state,proposed_by,created_at,thread_id,grant_id,connection_id)
+                         VALUES (?,?,?,?,?,?,?,'proposed',?,?,?,?,?)",
                     )
                     .bind(project.as_str())
                     .bind(&record.id)
@@ -89,6 +95,9 @@ impl DesignStore {
                     .bind(&record.source)
                     .bind(&ctx.principal_id)
                     .bind(&ts)
+                    .bind(record.thread_id.as_ref().map(|t| t.as_str()))
+                    .bind(record.grant_id.as_ref().map(|g| g.as_str()))
+                    .bind(&record.connection_id)
                     .execute(&mut *conn)
                     .await?;
                     let card = serde_json::to_value(&record)?;
@@ -125,13 +134,19 @@ impl DesignStore {
         project: &ProjectId,
         id: &str,
         version: i64,
+        approver: &Approver,
     ) -> Result<DecisionRecord, DesignError> {
-        let (mut ctx, project, id, ts) =
-            (ctx.clone(), project.clone(), id.to_string(), Storage::now());
+        let (mut ctx, project, id, approver, ts) = (
+            ctx.clone(),
+            project.clone(),
+            id.to_string(),
+            approver.clone(),
+            Storage::now(),
+        );
         self.storage
             .write_txn_as::<_, _, DesignError>(move |conn| {
                 Box::pin(async move {
-                    let approver = Approver::Person;
+                    Grants::authorise_in(conn, &approver, &project).await?;
                     ctx.agent = Some(approver.agent());
                     if let Some(at) =
                         CommandContext::classify(conn, &ctx, "Project", project.as_str()).await?
@@ -144,12 +159,24 @@ impl DesignStore {
                             "{id} has no version {version}"
                         )));
                     };
+                    if record.state == DecisionState::Declined {
+                        return Err(DesignError::DecisionStale(
+                            "this proposal was declined".into(),
+                        ));
+                    }
                     if record.state != DecisionState::Proposed
                         || latest(conn, &project, &id).await? != Some(version)
                     {
                         return Err(DesignError::DecisionStale(format!(
                             "{id} v{version} is not its latest proposed revision"
                         )));
+                    }
+                    if let Approver::External(external) = &approver
+                        && external.writer.grant() != record.grant_id.as_ref()
+                    {
+                        return Err(DesignError::GrantScope(
+                            "an external agent accepts only its own decisions".into(),
+                        ));
                     }
                     let approved = ApprovedBy {
                         principal: "user:local".into(),
@@ -212,14 +239,21 @@ impl DesignStore {
             .acquire()
             .await
             .map_err(StorageError::from)?;
+        Self::decisions_in(&mut conn, project).await
+    }
+
+    pub(super) async fn decisions_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<DecisionRecord>, DesignError> {
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT decision_id,version,title,decision,rationale,source,state,
-                    approved_by_json,created_at
+                    approved_by_json,created_at,thread_id,grant_id,connection_id
                FROM design_decisions WHERE project_id=?
               ORDER BY CAST(substr(decision_id,2) AS INTEGER), decision_id, version",
         )
         .bind(project.as_str())
-        .fetch_all(&mut *conn)
+        .fetch_all(conn)
         .await?;
         rows.into_iter().map(|row| view(project, row)).collect()
     }
@@ -232,7 +266,7 @@ impl DesignStore {
     ) -> Result<Option<DecisionRecord>, DesignError> {
         let row: Option<Row> = sqlx::query_as(
             "SELECT decision_id,version,title,decision,rationale,source,state,
-                    approved_by_json,created_at
+                    approved_by_json,created_at,thread_id,grant_id,connection_id
                FROM design_decisions
               WHERE project_id=? AND decision_id=? AND version=?",
         )
@@ -290,7 +324,20 @@ async fn next_id(conn: &mut SqliteConnection, project: &ProjectId) -> Result<Str
 }
 
 fn view(project: &ProjectId, row: Row) -> Result<DecisionRecord, DesignError> {
-    let (id, version, title, decision, rationale, source, state, approved, created_at) = row;
+    let (
+        id,
+        version,
+        title,
+        decision,
+        rationale,
+        source,
+        state,
+        approved,
+        created_at,
+        thread,
+        grant,
+        connection_id,
+    ) = row;
     Ok(DecisionRecord {
         id,
         version,
@@ -302,5 +349,8 @@ fn view(project: &ProjectId, row: Row) -> Result<DecisionRecord, DesignError> {
         state: serde_json::from_value(serde_json::Value::String(state))?,
         approved_by: approved.map(|a| serde_json::from_str(&a)).transpose()?,
         created_at,
+        thread_id: thread.map(crate::ThreadId::from_recorded),
+        grant_id: grant.map(core_grants::GrantId::from_recorded),
+        connection_id,
     })
 }

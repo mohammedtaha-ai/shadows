@@ -75,7 +75,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, navigation` |
-| `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx` | `app/design/contract.yaml` | `api, ui, shared, workflows` |
+| `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows` |
 | `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents` |
 | `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared` |
@@ -167,6 +167,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/code-record.ts` | Where a topic is, as CodeRecord answers it | `web/src/api/contract.yaml` |
 | `web/src/api/code-record.test.ts` | code_where request checks | `web/src/api/contract.yaml` |
 | `web/src/api/design.ts` | Project design server state | `web/src/api/contract.yaml` |
+| `web/src/api/design.test.ts` | Waiting queue API contract tests | `web/src/api/contract.yaml` |
 | `web/src/api/planning-context.ts` | Planning context API | `web/src/api/contract.yaml` |
 | `web/src/api/planning-context.test.ts` | Planning context API checks | `web/src/api/contract.yaml` |
 | `web/src/api/transport/index.ts` | Shared generated HTTP transport | `web/src/api/contract.yaml` |
@@ -292,7 +293,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/use-proposal-approval.ts` | Own the proposal approval lifecycle | `web/src/app/design/contract.yaml` |
 | `web/src/app/conversation/decision-proposal-card.tsx` | Card for a proposed decision, with Accept | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/design/vision-proposal-card.tsx` | Card for a vision proposal, with approval state | `web/src/app/design/contract.yaml` |
-| `web/src/app/design/external-proposals.tsx` | List one kind's pending external proposals as cards, each headed by its connection | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-link.tsx` | Waiting queue shortcut by proposal kind | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-link.test.tsx` | Waiting queue shortcut tests | `web/src/app/design/contract.yaml` |
 | `web/src/app/conversation/waiting-messages.tsx` | Queued messages waiting to be sent or removed | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/index.ts` | Declare lazy route surfaces | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/copy-button.tsx` | Button that copies a text to the clipboard | `web/src/app/error-line.tsx` |
@@ -310,6 +312,13 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/vision-editor.tsx` | Vision as five item lists, edited one item at a time | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/vision-fields.ts` | Display names of the vision fields | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/workspace-page.tsx` | Design workspace page, opening on Vision | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-page.tsx` | Project waiting queue navigation | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-page.test.tsx` | Project waiting queue behavior tests | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/answered-list.tsx` | Answered proposal history | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/answered-list.test.tsx` | Answered proposal history tests | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-card.tsx` | Current waiting proposal presentation | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/waiting-item.ts` | Waiting proposal display identity | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/decision-card.tsx` | Decision revision content | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/workspace-plans.tsx` | Project plan list, with its archive filter | `web/src/app/design/contract.yaml` |
 | `web/src/app/project-state/state-page.tsx` | Project state page with its section tabs | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/project-state/state-badge.tsx` | One build state drawn as icon plus label | `web/src/app/project-state/contract.yaml` |

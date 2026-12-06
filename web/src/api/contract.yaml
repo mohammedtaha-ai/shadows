@@ -887,3 +887,8 @@ checks_results:
   done: markTaskDone carries optional reason and preserves Core refusal text.
 # workflows.ts re-exports PlanDelivery, the generated delivery block of a Plan read
 # (outcomes, parts, task ownership and approval_missing).
+
+waiting_queue:
+  owner: design.ts
+  read: "waitingQuery uses the project design cache prefix and returns Core's items and answered from one snapshot."
+  commands: "The four decline calls post the caller's command id; a decision decline includes its revision."

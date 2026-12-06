@@ -138,7 +138,7 @@ async fn an_external_agent_proposes_vision_cards_but_cannot_approve() {
     assert!(event.thread_id.is_none());
     assert!(
         design
-            .approve_vision_proposal_as_planner(&grant, &proposal.id)
+            .approve_vision_proposal_as_agent(&grant, None, &proposal.id)
             .await
             .is_err()
     );

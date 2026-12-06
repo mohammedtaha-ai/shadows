@@ -124,6 +124,9 @@ pattern to follow, not merely an example.
 | `crates/core-grants/src/approval.rs` | transaction-local approval provenance | `docs/core/specs/2026-10-08-approval-authority-design.md` |
 | `crates/core-db/src/write_observer.rs` | test-only committed-write observation | `crates/shadows/tests/openapi/read_only.rs` |
 | `crates/core-design/src/decisions.rs` | project decision entry points | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/waiting.rs` | external proposal classification | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/decline.rs` | proposal decline command | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/store/proposal_decline.rs` | atomic proposal decline persistence | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/decisions.rs` | persisting project decision revisions | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/elements.rs` | project element entry points | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/elements.rs` | persisting project element revisions | `crates/core-design/contract.yaml` |
@@ -167,6 +170,10 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/agreements.rs` | the routes over shared API agreements | `crates/shadows-http/src/agreements.rs` |
 | `crates/shadows-http/src/code.rs` | the routes over the code index | `crates/shadows-http/src/code.rs` |
 | `crates/shadows-http/src/sse.rs` | the replay-then-live stream's SSE framing | `crates/shadows-http/src/sse.rs` |
+| `crates/shadows-http/src/routes/` | the route table | `crates/shadows-http/src/routes/mod.rs` |
+| `crates/shadows-http/src/routes/mod.rs` | the order route groups mount in | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-http/src/routes/core.rs` | Core's route groups | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-http/src/routes/aylul.rs` | AYLUL's route groups | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/fs.rs` | choosing a project directory on this machine | `crates/shadows-http/src/fs.rs` |
 | `crates/shadows-http/src/openapi.rs` | the OpenAPI document describing this API | `crates/shadows-http/src/openapi.rs` |
 | `crates/shadows-http/src/failure/` | the transport mapping of a failure | `crates/shadows-http/src/failure/mod.rs` |

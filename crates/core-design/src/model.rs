@@ -2,6 +2,36 @@
 
 pub type DesignRevision = i64;
 
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct Waiting {
+    pub items: Vec<WaitingItem>,
+    pub answered: Vec<AnsweredItem>,
+}
+
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum WaitingItem {
+    Vision(crate::VisionProposal),
+    Map(crate::MapProposal),
+    Roadmap(crate::RoadmapProposal),
+    Decision(DecisionRecord),
+}
+
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct AnsweredItem {
+    pub outcome: AnsweredOutcome,
+    pub item: WaitingItem,
+}
+
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AnsweredOutcome {
+    Approved,
+    Declined,
+    Superseded,
+    Outdated,
+}
+
 core_db::newtype_id!(PartId);
 core_db::newtype_id!(OutcomeId);
 
@@ -322,6 +352,7 @@ pub enum DecisionState {
     Proposed,
     Accepted,
     Superseded,
+    Declined,
 }
 
 /// One revision of a project decision as Design holds it.
@@ -337,6 +368,18 @@ pub struct DecisionRecord {
     pub state: DecisionState,
     pub approved_by: Option<core_grants::ApprovedBy>,
     pub created_at: String,
+    /// The Planner's conversation that proposed it, when a Planner did.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub thread_id: Option<core_threads::ThreadId>,
+    /// The external agent's grant that proposed it, when one did.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub grant_id: Option<core_grants::GrantId>,
+    /// The external connection of that grant, kept on the row when proposed.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub connection_id: Option<String>,
 }
 
 #[derive(

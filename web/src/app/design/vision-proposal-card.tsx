@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
 import { ProposalApproval } from './proposal-approval'
@@ -18,12 +19,12 @@ function proposed(entry: ThreadEntry): Snapshot | null {
 }
 
 // A card draws a conversation entry's snapshot, or a live external proposal row (no conversation).
-export function VisionProposalCard({ entry, proposal, projectId }: {
-  entry?: ThreadEntry; proposal?: VisionProposal; projectId: string
+export function VisionProposalCard({ entry, proposal, projectId, actions }: {
+  entry?: ThreadEntry; proposal?: VisionProposal; projectId: string; actions?: ReactNode
 }) {
   const snapshot = proposal ?? (entry ? proposed(entry) : null)
   const approval = useProposalApproval({
-    projectId, proposalId: snapshot?.id ?? null,
+    projectId, proposalId: actions === undefined ? (snapshot?.id ?? null) : null,
     proposalsQuery: visionProposalsQuery(projectId), approveProposal: approveVisionProposal, external: proposal !== undefined,
     approvedSuffix: live => live.item_id ? ` · ${live.item_id}` : '',
   })
@@ -48,10 +49,10 @@ export function VisionProposalCard({ entry, proposal, projectId }: {
     <p dir="auto" className="whitespace-pre-wrap text-sm text-foreground">
       {snapshot.action === 'remove' ? snapshot.old_text : snapshot.text}
     </p>
-    <ProposalApproval
+    {actions ?? <ProposalApproval
       approval={approval}
       buttonLabel="Approve"
       textClass="text-xs text-muted-foreground"
-    />
+    />}
   </article>
 }

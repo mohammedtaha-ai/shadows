@@ -231,19 +231,31 @@ functions:
       rule: The one anchor loader, in the caller's transaction; thread_anchor checks the live thread and calls it, and Plans' draft start reads it inside its write.
     planner_approver:
       signature: "private: derives Planner writer, running operation and harness from grant/thread"
-    approve_vision_proposal_as_planner:
-      signature: "(&self, grant: &Grant, proposal: &str) -> Result<DesignChange, DesignError>"
-      # Operation-scoped retry; store rechecks live grant and turn before approval.
-    approve_map_proposal_as_planner:
-      signature: "(&self, grant: &Grant, proposal: &str) -> Result<DesignChange, DesignError>"
-      # Same provenance; first-map waiver refusal is enforced inside the store.
+    agent_approval:
+      signature: "(&self, grant: &Grant, command_id: Option<String>, kind: &str, params: Value) -> Result<(Approver, CommandContext), DesignError>"
+      # The one place an agent grant becomes an approver. Thread grant: planner_approver and its
+      # turn-derived command (command_id ignored). Project grant: Approver::External with the
+      # caller's command_id (missing or blank is InvalidCommand), agent external:<grant>,
+      # principal Grant. Executor grant: GrantScope.
+    approve_vision_proposal_as_agent:
+      signature: "(&self, grant: &Grant, command_id: Option<String>, proposal: &str) -> Result<DesignChange, DesignError>"
+      # agent_approval, then the store write; it rechecks the live grant (and a Planner's turn)
+      # before the replay check, so a revoked or unlinked connection is GrantInvalid and writes
+      # nothing. A replay answers the recorded DesignChange.
+    approve_map_proposal_as_agent:
+      signature: "(&self, grant: &Grant, command_id: Option<String>, proposal: &str) -> Result<DesignChange, DesignError>"
+      # Same provenance; a first map carrying a waiver is refused for every approver but the
+      # person, inside the store.
+      # Who may approve whose proposal (ProposalOrigin::check_approver): a Planner never an
+      # external proposal (InvalidCommand); an external agent only its own grant's, else
+      # GrantScope "an external agent approves only its own proposals".
     propose_map:
       signature: "(&self, grant: &Grant, args: MapPropose) -> Result<MapProposal, DesignError>"
       # Uses the Planner's pinned standards or the external project's current standards.
       # Refuses a candidate that fails the same approval requirements the button rechecks.
     map_proposals:
       signature: "(&self, project: &ProjectId) -> Result<Vec<MapProposal>, DesignError>"
-      # Reads the proposal grant's current connection id in the same snapshot.
+      # connection_id is the one stamped on the row when proposed; unlinking keeps it.
     map_needs:
       signature: "(&self, project: &ProjectId) -> Result<MapNeeds, DesignError>"
       # MapNeeds { kinds: [KindNeed { kind, required, waivable, present, layers: [LayerNeed { id, role, required }] }], rules }:
@@ -269,6 +281,7 @@ functions:
       # Plans calls it with outcome link facts from its write. Design rechecks the writer, authorization, replay and tree.
     roadmap_proposals:
       signature: "(&self, project: &ProjectId) -> Result<Vec<RoadmapProposal>, DesignError>"
+      # connection_id is the one stamped on the row when proposed; unlinking keeps it.
     approve_roadmap_proposal_in:
       signature: "(conn, ctx: &CommandContext, project: &ProjectId, proposal: &str, approver: &Approver, planned: &BTreeSet<String>) -> Result<DesignChange, DesignError>"
       # Plans calls it inside its write: `planned` names the outcomes a plan links
@@ -278,9 +291,16 @@ functions:
       signature: "(&self, grant: &Grant, args: VisionPropose) -> Result<VisionProposal, DesignError>"
       # Planner grant with a running turn or external project grant with a command id.
       # The writer is rechecked in the proposal write.
+    decline_proposal:
+      signature: "(&self, command_id: String, project: &ProjectId, target: DeclineTarget) -> Result<DeclineOutcome, DesignError>"
+      # The person declines a pending proposal or its latest proposed decision revision.
+      # One transaction changes the status, records the command and publishes the decline.
+    waiting:
+      signature: "(&self, project: &ProjectId) -> Result<Waiting, DesignError>"
+      # One project snapshot classifies external proposals and decision revisions, with reasons.
     vision_proposals:
       signature: "(&self, project: &ProjectId) -> Result<Vec<VisionProposal>, DesignError>"
-      # One read snapshot; seq order; derived per-item staleness and grant connection.
+      # One read snapshot; seq order; derived per-item staleness; connection_id read from the row.
     approve_vision_proposal:
       signature: "(&self, command_id: String, project: &ProjectId, proposal: &str) -> Result<DesignChange, DesignError>"
       # Person only; replay before live project, project-scoped proposal, state and staleness.
@@ -292,16 +312,27 @@ functions:
       # latest version, else DecisionStale. Trimmed lengths: title 1..200, decision and
       # rationale 1..4000, source 0..1000, else InvalidDecision. One write: the revision as
       # proposed, a DecisionProposal entry for a Planner's turn, and a project event.
-      # The proposal stores the writer's principal id.
+      # The proposal stores the writer's principal id, and thread_id or grant_id (exactly one)
+      # with the grant's connection_id, which the answer and decisions() return.
     decisions:
       signature: "(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError>"
       # Every revision, ordered by the id's number, then version.
     accept_decision:
       signature: "(&self, command_id: String, project: &ProjectId, id: &str, version: i64) -> Result<DecisionRecord, DesignError>"
-      # The person only, over HTTP; no MCP tool accepts. Replay classified first. The
-      # revision must be proposed and its id's latest, else DecisionStale (409). One write:
-      # it becomes accepted with the person's ApprovedBy, the id's earlier accepted revision
-      # becomes superseded, and DecisionAccepted is appended; superseding adds no event.
+      # The person, over HTTP. The store checks the approver (Grants::authorise_in) before
+      # replay is classified, then the revision must be proposed and its id's latest, else
+      # DecisionStale (409). One write: it becomes accepted with the approver's ApprovedBy,
+      # the id's earlier accepted revision becomes superseded, and DecisionAccepted is
+      # appended with the approver's actor; superseding adds no event. A replay answers
+      # the recorded revision as it is now.
+    accept_decision_as_external:
+      signature: "(&self, grant: &Grant, command_id: Option<String>, id: &str, version: i64) -> Result<DecisionRecord, DesignError>"
+      # An external agent, after the person said yes to its question. Only a project
+      # grant: a thread grant is GrantScope (the person accepts a Planner's decision on its
+      # card). Approver and command from agent_approval (command_id required, else
+      # InvalidCommand). A revoked or unlinked connection is GrantInvalid; a revision whose
+      # grant_id is not this grant is GrantScope. Records principal user:local, agent
+      # external:<grant>, no request; the same write as accept_decision.
     decision_in:
       signature: "(conn, project: &ProjectId, id: &str, version: i64) -> Result<Option<DecisionRecord>, DesignError>"
       # Plans reads a pinned revision inside its edit's write and its task context.
@@ -453,6 +484,7 @@ agreements:
     tested_by: part_order_is_stable_across_restart
 
 shared_in_transaction:
+  decline: "Private DesignStore entry called only by Design::decline_proposal, owning its transaction, decline state, journal event and command replay."
   layout_in: Reads the accepted project layout in the caller snapshot.
   decision_in: "Plans checks a task contract's decision pins in its edit's write, and reads them into TaskContext. Design owns design_decisions."
   element_in: "Reads elements for revision pins inside the caller's transaction. Design owns design_elements."
@@ -835,7 +867,8 @@ decisions:
   modules: [decisions.rs, store/decisions.rs]
   tables: [design_decisions]
   rule: Decisions are accepted, and superseded, only by the person's card.
-  tested_by: [the_planner_proposes_and_the_person_accepts, an_external_agent_proposes_a_decision_the_person_accepts, a_new_version_supersedes_the_accepted_one, a_stale_or_invalid_decision_is_refused, an_executor_cannot_propose_or_accept_a_decision, a_decision_replay_returns_the_original_revision, decisions_are_listed_and_accepted_over_http]
+  provenance: A revision names its Planner thread or external grant, and keeps the connection id written when proposed (migration 0088 backfilled older rows).
+  tested_by: [a_planners_decision_names_its_thread, an_external_decision_names_its_connection, a_decision_from_before_0088_reads_its_author, an_unlinked_project_keeps_its_connection_name, the_planner_proposes_and_the_person_accepts, an_external_agent_proposes_a_decision_the_person_accepts, a_new_version_supersedes_the_accepted_one, a_stale_or_invalid_decision_is_refused, an_executor_cannot_propose_or_accept_a_decision, a_decision_replay_returns_the_original_revision, decisions_are_listed_and_accepted_over_http]
 
 elements:
   modules: [elements.rs, store/elements.rs]

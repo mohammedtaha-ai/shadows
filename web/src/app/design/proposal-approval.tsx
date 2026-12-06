@@ -11,7 +11,8 @@ export function ProposalApproval({ approval, buttonLabel, textClass }: {
   return <>
     <p role="status" className={textClass}>{approval.status}</p>
     {approval.approved && <p className={textClass}>
-      <ApprovedBy by={approval.approvedBy} projectId={approval.projectId} /></p>}
+      <ApprovedBy by={approval.approvedBy} projectId={approval.projectId}
+        connectionId={approval.connectionId} /></p>}
     {approval.canApprove && <Button size="sm" onClick={approval.submit}
       disabled={approval.isPending}>{buttonLabel}</Button>}
     {approval.queryError !== null && <ErrorLine error={approval.queryError} />}

@@ -42,6 +42,7 @@ MCP call is the grant's holder, whatever its arguments say; an HTTP write is
 | The person clicks **Approve** | principal = person, agent = `human` | "Approved by you" |
 | The person asks the Planner in the conversation, and it approves with a tool | principal = person, agent = `planner:<harness>`, with the person's message of that turn | "Approved by the Planner at your request", linked to the message |
 | The Planner approves without being asked | the same record; the linked message shows no such request | The same line; the person reads the message and judges |
+| The person answers an external agent's question, and it approves with a tool | principal = person, agent = `external:<grant>`, no linked message | "Approved through <connection name>" |
 
 So the Planner gets approval tools — one per thing it proposes (§23.5) and
 for plans (§13.2) — and every approval through them is recorded in its name.
@@ -59,9 +60,10 @@ the person's message in the same turn, so the person can see it.
 
 Decided with Mohammed on 2026-10-12.
 
-An external agent (`external:<grant>`) never approves: it has no message of the person's to
-link an approval to. It proposes, and the person approves with the button (Mohammed,
-2026-11-28; [external connections](../../backend/specs/2026-11-18-external-agent-connections-design.md#an-external-agent-works-like-the-planner-mohammed-2026-11-28)).
+An external agent (`external:<grant>`) approves only its own proposals, after asking the person
+with its own question tool; the two approvals above stay the button's. Shadows trusts its word,
+and the distinct record is the safeguard
+([guided MCP tools, "Elicitation is not this"](../../backend/specs/2026-11-28-guided-mcp-tools-design.md#elicitation-is-not-this), ruling of 2026-12-05).
 
 ## 24.3 What must be impossible: the Planner as `human`
 

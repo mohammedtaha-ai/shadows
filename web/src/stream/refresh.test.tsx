@@ -18,6 +18,14 @@ import { elementRevisionsQuery, elementsQuery, projectStateQuery } from '@/api/p
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
+it.each([
+  'VisionProposalDeclined', 'MapProposalDeclined', 'RoadmapProposalDeclined', 'DecisionDeclined',
+])('a_declined_proposal_refreshes_design: %s', kind => {
+  expect(classifyRefresh({
+    kind, seq: 1, threadId: null, operationId: null, projectId: 'p1', payload: {},
+  })).toContainEqual({ kind: 'design', projectId: 'p1' })
+})
+
 it('refreshes task choices on TaskExecutorChosen without reading attempt history again', () => {
   const client = new QueryClient()
   const taskKey = taskRunQuery('w1', 1, 1).queryKey

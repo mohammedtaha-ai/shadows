@@ -27,11 +27,12 @@ export function useProposalApproval<T extends Proposal>({
       void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
     },
     onError: () => {
-      void client.invalidateQueries({ queryKey: proposalsQuery.queryKey })
+      void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
     },
   })
   const live = query.data?.find(p => p.id === proposalId)
   const status = live?.status === 'Approved' ? `Approved${approvedSuffix?.(live) ?? ''}`
+    : live?.status === 'Declined' ? 'Declined'
     : live?.status === 'Superseded' ? 'Superseded'
     : live?.outdated ? (external ? 'Outdated — ask its agent to propose again' : 'Outdated — ask the Planner to propose again')
     : live?.status === 'Pending' ? 'Pending'
@@ -43,6 +44,7 @@ export function useProposalApproval<T extends Proposal>({
   }
   return {
     projectId, status, approved: live?.status === 'Approved', approvedBy: live?.approved_by,
+    connectionId: live?.connection_id,
     canApprove: live?.status === 'Pending' && !live.outdated && query.error === null,
     isPending: approve.isPending, queryError: query.error, approvalError: approve.error, submit,
   }

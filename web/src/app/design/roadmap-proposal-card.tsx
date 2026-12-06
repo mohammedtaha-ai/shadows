@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
 import { ProposalApproval } from './proposal-approval'
@@ -22,11 +23,11 @@ function snapshot(entry:ThreadEntry): RoadmapProposal | null {
 const titles = {first:'First roadmap',add:'Add outcome',change:'Change outcome',remove:'Remove outcome'}
 
 // A card draws a conversation entry's snapshot, or a live external proposal row (no conversation).
-export function RoadmapProposalCard({entry,proposal,projectId}: {
-  entry?:ThreadEntry;proposal?:RoadmapProposal;projectId:string}) {
+export function RoadmapProposalCard({ entry, proposal, projectId, actions }: {
+  entry?:ThreadEntry;proposal?:RoadmapProposal;projectId:string; actions?: ReactNode}) {
   const proposed = proposal ?? (entry ? snapshot(entry) : null)
   const approval = useProposalApproval({
-    projectId, proposalId: proposed?.id ?? null,
+    projectId, proposalId: actions === undefined ? (proposed?.id ?? null) : null,
     proposalsQuery: roadmapProposalsQuery(projectId), approveProposal: approveRoadmapProposal, external: proposal !== undefined,
   })
   if (!proposed) return <p dir="auto">{entry?.body}</p>
@@ -52,7 +53,7 @@ export function RoadmapProposalCard({entry,proposal,projectId}: {
         first={proposed.action==='first'}
       />
     )}
-    <ProposalApproval approval={approval} buttonLabel="Approve roadmap" textClass="text-sm" />
+    {actions ?? <ProposalApproval approval={approval} buttonLabel="Approve roadmap" textClass="text-sm" />}
   </article>
 }
 

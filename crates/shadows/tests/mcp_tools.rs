@@ -1317,3 +1317,88 @@ async fn write_tools_point_to_project_state() {
         .await
         .unwrap();
 }
+
+/// The description `tools` gives `name`.
+fn description(tools: &[rmcp::model::Tool], name: &str) -> String {
+    tools
+        .iter()
+        .find(|tool| tool.name == name)
+        .unwrap_or_else(|| panic!("{name} is not listed"))
+        .description
+        .as_deref()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn an_external_connection_lists_the_approve_tools() {
+    let l = listening_app().await;
+    let (_, external) = project_client(&l).await;
+    let tools = external.list_all_tools().await.unwrap();
+    for name in [
+        "vision_approve",
+        "map_approve",
+        "roadmap_approve",
+        "decision_accept",
+    ] {
+        assert!(tools.iter().any(|tool| tool.name == name), "{name}");
+    }
+    assert!(description(&tools, "decision_propose").contains("AskUserQuestion"));
+    let planner = thread_client(&l, &l.app.thread).await;
+    let tools = planner.list_all_tools().await.unwrap();
+    assert!(tools.iter().all(|tool| tool.name != "decision_accept"));
+    assert!(!description(&tools, "vision_propose").contains("AskUserQuestion"));
+    app::shut_down_app(l.app).await;
+}
+
+#[tokio::test]
+async fn an_external_decision_accept_over_mcp() {
+    let l = listening_app().await;
+    let (_, external) = project_client(&l).await;
+    let proposed = ok(
+        &external,
+        "decision_propose",
+        json!({
+            "command_id": "propose-d", "title": "Use SQLite",
+            "decision": "One SQLite file", "rationale": "Local first",
+        }),
+    )
+    .await;
+    assert_eq!(proposed["state"], "proposed", "{proposed}");
+    let accepted = ok(
+        &external,
+        "decision_accept",
+        json!({
+            "decision_id": proposed["id"], "version": proposed["version"],
+            "command_id": "accept-d",
+        }),
+    )
+    .await;
+    assert_eq!(accepted["state"], "accepted", "{accepted}");
+    assert!(
+        accepted["approved_by"]["agent"]
+            .as_str()
+            .is_some_and(|agent| agent.starts_with("external:")),
+        "{accepted}"
+    );
+    app::shut_down_app(l.app).await;
+}
+
+#[tokio::test]
+async fn an_external_approve_needs_a_command_id() {
+    let l = listening_app().await;
+    let (_, external) = project_client(&l).await;
+    let tools = external.list_all_tools().await.unwrap();
+    for name in ["vision_approve", "map_approve", "roadmap_approve"] {
+        let tool = tools.iter().find(|tool| tool.name == name).unwrap();
+        assert!(
+            tool.input_schema["required"]
+                .as_array()
+                .is_some_and(|keys| keys.contains(&json!("command_id"))),
+            "{name}: {:?}",
+            tool.input_schema
+        );
+    }
+    assert!(!description(&tools, "decision_propose").contains("you never accept it"));
+    app::shut_down_app(l.app).await;
+}

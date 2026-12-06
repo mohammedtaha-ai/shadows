@@ -1,5 +1,7 @@
 //! The steps open at the project's current stage.
-use core_design::{OutcomeId, ProjectLayout, ProposalStatus, Stage, VisionField};
+use core_design::{
+    DecisionState, MapAction, OutcomeId, ProjectLayout, ProposalStatus, Stage, VisionField,
+};
 use core_grants::{Grant, GrantKind};
 use core_plans::{DeliveryRequirement, LiveVersion};
 use core_projects::ProjectId;
@@ -11,6 +13,7 @@ use crate::state::Facts;
 use crate::{ProjectState, ProjectStateError};
 
 const STEP_LIMIT: usize = 10;
+const ASK_THEN_APPROVE: &str = "ask the person, then approve on their Accept";
 
 impl NextStep {
     fn tool(tool: &str, what: &str, needs: Value) -> Self {
@@ -51,7 +54,7 @@ impl ProjectState {
         facts: &Facts,
     ) -> Result<Vec<NextStep>, ProjectStateError> {
         let project = &grant.project_id;
-        let mut steps = self.proposal_steps(project).await?;
+        let mut steps = self.proposal_steps(grant, project).await?;
         let parts = || Self::menu_parts(&facts.layout);
         if facts.stage.stage == Stage::Map
             || (matches!(facts.stage.stage, Stage::Roadmap | Stage::Plans)
@@ -125,31 +128,82 @@ impl ProjectState {
         Ok(steps)
     }
 
+    /// A pending proposal waits for the person, unless the project grant asking
+    /// proposed it: that external agent asks the person, then approves on their
+    /// Accept. A first map with a waiver stays the person's button.
     async fn proposal_steps(
         &self,
+        grant: &Grant,
         project: &ProjectId,
     ) -> Result<Vec<NextStep>, ProjectStateError> {
+        let own = |author: Option<&core_grants::GrantId>| {
+            grant.kind == GrantKind::Project && author == Some(&grant.id)
+        };
         let mut steps = Vec::new();
         for proposal in self.design.vision_proposals(project).await? {
             if proposal.status == ProposalStatus::Pending && !proposal.outdated {
-                steps.push(Self::approve_proposal("vision", &proposal.id));
+                steps.push(Self::approve_proposal(
+                    "vision",
+                    &proposal.id,
+                    own(proposal.grant_id.as_ref()),
+                ));
             }
         }
         for proposal in self.design.map_proposals(project).await? {
             if proposal.status == ProposalStatus::Pending && !proposal.outdated {
-                steps.push(Self::approve_proposal("map", &proposal.id));
+                if proposal.action == MapAction::First && !proposal.waivers.is_empty() {
+                    steps.push(NextStep::person(
+                        "map",
+                        "approve the first map with its waivers \
+                         (the person's button, on the Waiting page)",
+                        json!({"proposal_id": proposal.id}),
+                    ));
+                } else {
+                    steps.push(Self::approve_proposal(
+                        "map",
+                        &proposal.id,
+                        own(proposal.grant_id.as_ref()),
+                    ));
+                }
             }
         }
         for proposal in self.design.roadmap_proposals(project).await? {
             if proposal.status == ProposalStatus::Pending && !proposal.outdated {
-                steps.push(Self::approve_proposal("roadmap", &proposal.id));
+                steps.push(Self::approve_proposal(
+                    "roadmap",
+                    &proposal.id,
+                    own(proposal.grant_id.as_ref()),
+                ));
+            }
+        }
+        if grant.kind == GrantKind::Project {
+            let decisions = self.design.decisions(project).await?;
+            for (index, decision) in decisions.iter().enumerate() {
+                let latest = decisions
+                    .get(index + 1)
+                    .is_none_or(|next| next.id != decision.id);
+                if latest
+                    && decision.state == DecisionState::Proposed
+                    && own(decision.grant_id.as_ref())
+                {
+                    steps.push(NextStep::tool(
+                        "decision_accept",
+                        ASK_THEN_APPROVE,
+                        json!({"decision_id": decision.id, "version": decision.version}),
+                    ));
+                }
             }
         }
         Ok(steps)
     }
 
-    fn approve_proposal(page: &str, id: &str) -> NextStep {
-        NextStep::person(page, "approve the proposal", json!({"proposal_id": id}))
+    fn approve_proposal(page: &str, id: &str, own: bool) -> NextStep {
+        let needs = json!({"proposal_id": id});
+        if own {
+            NextStep::tool(&format!("{page}_approve"), ASK_THEN_APPROVE, needs)
+        } else {
+            NextStep::person(page, "approve the proposal", needs)
+        }
     }
 
     async fn map_steps(

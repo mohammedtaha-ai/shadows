@@ -25,6 +25,21 @@ it.each(['human', 'planner:claude-code'])('shows %s attribution with the correct
   expect(link !== null).toBe(agent !== 'human')
 })
 
+it.each([['c1', 'Claude Code'], ['missing', 'an external agent']])(
+  'shows external approval attribution for %s',
+  async (connectionId, name) => {
+    const p = { ...proposal('external:g1'), connection_id: connectionId,
+      approved_by: { principal: 'user:local', agent: 'external:g1', request: null } }
+    const a = app = await startApp('/projects/p1/threads/t1', {
+      ...answers({ entries: [visionProposalEntry('e1', p)] }),
+      'GET /api/projects/p1/vision-proposals': [p],
+      'GET /api/external-connections': [{ id: 'c1', name: 'Claude Code' }],
+    })
+    await until(() => a.text().includes(`Approved through ${name}`))
+    expect(a.text()).not.toContain('Approved by you')
+  },
+)
+
 it('lands on the requested entry after conversation history loads', async () => {
   const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
   const p = proposal('human')

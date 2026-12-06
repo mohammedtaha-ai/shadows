@@ -19,13 +19,20 @@ impl<'a> ProposalOrigin<'a> {
     pub(super) fn check_approver(
         grant: Option<&GrantId>,
         approver: &Approver,
-    ) -> Result<(), StorageError> {
-        if grant.is_some() && matches!(approver, Approver::Planner(_)) {
-            return Err(StorageError::Constraint(
+    ) -> Result<(), DesignError> {
+        match approver {
+            Approver::Planner(_) if grant.is_some() => Err(StorageError::Constraint(
                 "an external proposal is approved by the person's button".into(),
-            ));
+            )
+            .into()),
+            Approver::External(external) if grant != external.writer.grant() => {
+                Err(core_grants::GrantsError::GrantScopeMessage(
+                    "an external agent approves only its own proposals".into(),
+                )
+                .into())
+            }
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     pub(super) async fn new(
