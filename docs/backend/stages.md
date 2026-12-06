@@ -275,7 +275,7 @@ order below is the build order; B-281 runs last.
 - Done when: `cargo test -p shadows --test design_routes --test openapi` passes
 
 ### B-281 · Acceptance: an external Claude Code asks, then approves
-- Status: todo
+- Status: done (Mohammed, 2026-12-06; evidence `docs/evidence/2026-12-06-external-approvals-live.md`)
 - Plan: docs/backend/plans/2026-12-05-external-approvals.md#b-281--acceptance-an-external-claude-code-asks-then-approves
 - Owner: Mohammed runs the live Claude Code and browser acceptance.
 - Done when: `docs/evidence/<date>-external-approvals-live.md` records the plan's four runs
