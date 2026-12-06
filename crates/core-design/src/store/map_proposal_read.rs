@@ -101,7 +101,8 @@ impl DesignStore {
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT payload_json,status,vision_revision,
             expected_part_revision,expected_items_json,standards_version,
-            standards_additions_version_id,approved_principal,approved_agent,approved_request_entry,connection_id
+            standards_additions_version_id,approved_principal,approved_agent,approved_request_entry,
+            connection_id
             FROM design_map_proposal WHERE project_id=? ORDER BY seq,id",
         )
         .bind(p.as_str())

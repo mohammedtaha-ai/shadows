@@ -175,9 +175,10 @@ impl DesignStore {
                         .await?;
                     sqlx::query(
                         "INSERT INTO design_map_proposal
-                (id,project_id,thread_id,operation_id,entry_id,grant_id,connection_id,action,part_id,payload_json,
-                 vision_revision,map_revision,expected_part_revision,expected_items_json,status,
-                 standards_version,standards_additions_version_id,created_at,seq)
+                (id,project_id,thread_id,operation_id,entry_id,grant_id,connection_id,
+                 action,part_id,payload_json,vision_revision,map_revision,
+                 expected_part_revision,expected_items_json,status,standards_version,
+                 standards_additions_version_id,created_at,seq)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Pending',?,?,?,
                  (SELECT COALESCE(MAX(seq),0)+1 FROM design_map_proposal WHERE project_id=?))",
                     )

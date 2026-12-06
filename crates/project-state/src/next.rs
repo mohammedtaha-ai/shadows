@@ -154,7 +154,8 @@ impl ProjectState {
                 if proposal.action == MapAction::First && !proposal.waivers.is_empty() {
                     steps.push(NextStep::person(
                         "map",
-                        "approve the first map with its waivers (the person's button, on the Waiting page)",
+                        "approve the first map with its waivers \
+                         (the person's button, on the Waiting page)",
                         json!({"proposal_id": proposal.id}),
                     ));
                 } else {

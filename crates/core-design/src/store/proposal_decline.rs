@@ -49,7 +49,9 @@ impl DesignStore {
                         Some(version) => DesignError::DecisionStale(format!(
                             "{} v{version} is not its latest proposed revision", outcome.id
                         )),
-                        None => DesignError::InvalidCommand("this proposal is no longer pending".into()),
+                        None => {
+                            DesignError::InvalidCommand("this proposal is no longer pending".into())
+                        }
                     });
                 }
                 let (payload, outcome_ref) = match outcome.version {
