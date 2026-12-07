@@ -98,9 +98,9 @@ dependencies:
     Plans::task_lineage_in and Plans::version_in give, in a done mark's read snapshot, the earlier
     versions a carried task came from (carried_attempt). WritePaths matches project files against
     a task's declared write patterns.
-  harness: Harness opens the executor session in its project's folder on the attempt's harness, model, effort and mode, releases it, and answers a CLI's catalog, which an executor choice is checked against before it is saved.
-  turns: Turns sends the first turn and stops it, and queues the Planner's notice in the executor's name (Turns::queue_notice).
-  threads: Threads creates the executor thread inside the Start write, and reads the executor's entries for a lessons record and a failed notice's last message.
+  harness: Harness opens the executor session in its project's folder on the attempt's harness, model, effort and mode, releases it, and answers a CLI's catalog, which an executor choice is checked against before it is saved. For plan_usage it finds the executor CLI's transcript (Harness::transcript) and names the open session before Threads records it (Harness::live_session_id).
+  turns: Turns sends the first turn and stops it, and queues the Planner's notice in the executor's name (Turns::queue_notice). plan_usage reads an attempt's own operation window (Turns::operations).
+  threads: Threads creates the executor thread inside the Start write, and reads the executor's entries for a lessons record and a failed notice's last message; plan_usage reads the executor thread's recorded session (Threads::harness_session_id).
   grants: Grants revokes an interrupted attempt's grant at startup; an executor grant names the attempt's task. Grants::check_live_in rechecks a task question's grant inside a read RunsStore opens on the shared storage, and a conflict's grant inside the conflict's own write; no Grants SQL is in Runs.
   projects: Projects names the folder git runs in.
   code_record: CodeRecord::verify compares the attempt's own contract with the code for the `contract` check, its verdict stored under the attempt id, and a recheck's under recheck:{attempt_id}, which each recheck replaces, so the table does not grow per batch; a done mark's record is written by CodeRecord::record_done_in and removed by forget_done_in with the mark's project inside put_mark's write; CodeRecord never calls Runs.

@@ -259,8 +259,9 @@ impl Shadows {
          link_remove, phases_set. task_patch {number, set} replaces only the fields set \
          gives (title, goal, reads, writes, acceptance, contract; a list given empty is \
          emptied, contract null removes it) and keeps the rest. phases_set replaces \
-         the ordered phase list: retain existing ids, omit ids for new phases. Numbers are server-derived. \
-         Put changes made together in one call. A task may carry contract: its \
+         the ordered phase list: retain existing ids, omit ids for new phases. \
+         Numbers are server-derived. Put changes made together in one call. \
+         A task may carry contract: its \
          files (path, action, purpose), its symbols (id, path, kind, name, inputs, \
          returns, behavior, errors), what it produces and what it uses; task_add and \
          task_update carry the whole task, contract included. Each op names its \

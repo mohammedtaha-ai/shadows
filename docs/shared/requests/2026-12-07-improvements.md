@@ -24,7 +24,7 @@ B-288 adds optional `warnings: string[]` to the shared `EditOutcome` schema. MCP
 populates it for missing exact reads uncovered by the plan's writes. The HTTP bindings edit
 uses the same schema and omits the field because it only changes agreement bindings.
 
-- `Confirmation { state: "none" \| "waiting" \| "running" \| "passed" \| "not_passed", waiting_for: ConfirmationWait \| null, head: string \| null }`
+- `Confirmation` (served as `AttemptConfirmation`, since code-record already serves a `Confirmation`) `{ state: "none" \| "waiting" \| "running" \| "passed" \| "not_passed", waiting_for: ConfirmationWait \| null, head: string \| null }`
 - `ConfirmationWait { kind: "executor" \| "check" \| "recheck", task: number \| null }` (`task` null for a recheck and after a restart)
 - `TaskUsage { task: number, attempts: AttemptUsage[] }`
 - `AttemptUsage { attempt_id: string, number: number, spent: Spent, partial: boolean, work_seconds: number \| null, check_wait_seconds: number \| null, check_seconds: number \| null }`; `partial` while its turn runs (spent so far)

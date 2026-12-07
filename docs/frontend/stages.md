@@ -32,6 +32,7 @@ shared request `docs/shared/requests/2026-12-07-improvements.md` (accepted). B-2
 - Plan: docs/frontend/plans/2026-12-07-improvements.md#f-165--the-run-tab-draws-the-executor-as-the-conversation-does
 - Read: `web/src/app/conversation/contract.yaml`; `web/src/app/conversation/messages.tsx` (`Messages` props); `web/src/app/conversation/use-conversation.ts`
 - Touch: the plan's F-165 **Files**
+- Widened: `web/src/app/conversation/messages.tsx` and `web/src/app/conversation/entry.tsx` (`readOnly` and `emptyText`, so the Run tab mounts no answer card), `web/src/app/tasks/task-page.tsx` (passes `projectId`)
 - Needs: none (no API change)
 - Verified: Run tab tests cover recorded and live tool cards, the recorded harness and read-only permissions. Task-page, typecheck, lint, build, codemap and architecture passed.
 - Live acceptance: Mohammed captures a running executor's tool cards during B-290.
@@ -41,6 +42,7 @@ shared request `docs/shared/requests/2026-12-07-improvements.md` (accepted). B-2
 - Plan: docs/frontend/plans/2026-12-07-improvements.md#f-166--the-checks-panel-says-what-the-confirmation-waits-for
 - Read: `web/src/app/tasks/contract.yaml`; `web/src/stream/contract.yaml`; `web/src/stream/refresh.ts`
 - Touch: the plan's F-166 **Files**
+- Widened: `web/src/app/check-row.tsx` (each row's HEAD range), `web/src/app/tasks/report-tab.tsx` (passes the project), `web/src/app/tasks/task-page.test.tsx` (the new checks shape)
 - Needs: B-285 built; run `npm run gen:api` first
 - Verified: task, stream and API tests passed, with typecheck, lint, build, codemap and architecture.
 
@@ -49,6 +51,7 @@ shared request `docs/shared/requests/2026-12-07-improvements.md` (accepted). B-2
 - Plan: docs/frontend/plans/2026-12-07-improvements.md#f-167--what-each-attempt-spent-and-the-plans-total
 - Read: `web/src/app/tasks/contract.yaml`; `web/src/app/workflows/contract.yaml`; `web/src/api/contract.yaml`
 - Touch: the plan's F-167 **Files**
+- Widened: `web/src/app/spent-line.tsx` and `web/src/app/spent-line.test.tsx` in place of `web/src/app/tasks/` (the plan header draws it too, so it is shared); `web/src/app/tasks/task-page.tsx`, `web/src/app/tasks/task-page.test.tsx`, `web/src/stream/refresh.test.tsx`, `web/src/stream/contract.yaml`
 - Needs: B-289 built, F-166 (both touch `web/src/api/runs.ts` and the fixtures); run `npm run gen:api` first
 - Verified: usage formatting, Report and plan-page tests passed, with typecheck, lint, build, codemap and architecture.
 - Live acceptance: Mohammed checks the Report line and plan total during B-290.

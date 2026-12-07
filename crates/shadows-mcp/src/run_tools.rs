@@ -519,7 +519,9 @@ impl Shadows {
     }
 
     #[tool(
-        description = "What each attempt of this plan spent: tokens, tool calls and times, +                       read from the executor's transcript and Shadows' timing records. +                       Null is unknown."
+        description = "What each attempt of this plan spent: tokens, tool calls and times, \
+                       read from the executor's transcript and Shadows' own records; null is \
+                       unknown."
     )]
     async fn plan_usage(
         &self,

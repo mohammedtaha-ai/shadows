@@ -1322,7 +1322,7 @@ modules:
   task_context.rs: Approved task context boundary
   execution.rs: whether a plan version may start work now
   task_contract.rs: task contract types with their one-task rules
-  write_paths.rs: matching project files against task write patterns for Plans and Runs
+  write_paths.rs: matching project files against task write patterns (Plans' read warnings, Runs' scope)
   contract_uses.rs: resolving the uses of one plan version, from either end
   contract_questions.rs: what one task's contract promises within its Frozen version
   store/task_context.rs: Snapshot task context assembly

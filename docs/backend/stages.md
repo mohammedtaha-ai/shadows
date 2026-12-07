@@ -215,6 +215,7 @@ The order below is the build order; B-290 runs last.
 - Needs: none
 - Read: `crates/core-runs/contract.yaml` (`confirmation`, `done_checks`); `crates/core-runs/src/checks.rs`; `crates/core-runs/src/store/marks.rs`; `crates/project-state/src/next.rs` (`task_steps`)
 - Touch: the plan's B-285 **Files**
+- Widened: `crates/shadows-core/src/lib.rs`, `crates/shadows-core/tests/runs_attempts/contract_check.rs`, `crates/shadows/tests/planner_mcp.rs`, `crates/shadows-http/src/contract.yaml`, `crates/shadows-mcp/src/contract.yaml`
 - Done when: `cargo test -p shadows-core --test runs_attempts`, `cargo test -p shadows-core --test project_state_next` and `cargo test -p shadows --test runs_routes --test openapi` pass, with the plan's new tests
 
 ### B-286 · The agent is told how to wait
@@ -239,6 +240,7 @@ The order below is the build order; B-290 runs last.
 - Needs: B-287 (both touch `crates/core-plans/src/lib.rs` and `model.rs`)
 - Read: `crates/core-plans/contract.yaml` (`present_files`); `crates/core-runs/src/executor_choice.rs`; `crates/core-runs/src/store/executor_choice.rs`
 - Touch: the plan's B-288 **Files**
+- Widened: `crates/core-plans/src/write_paths.rs` and `crates/core-plans/Cargo.toml` (globset moves from `crates/core-runs/Cargo.toml`; `crates/core-runs/src/scope.rs` matches through it, so a read warning and the write scope match by one rule), `crates/core-plans/src/ops.rs`, `crates/core-plans/src/store/edit.rs`, `docs/codebase/README.md`, `docs/shared/requests/2026-12-07-improvements.md` (`EditOutcome.warnings`)
 - Done when: `cargo test -p core-plans --test workflow_rules --test task_contract`, `cargo test -p shadows-core --test runs_attempts`, `cargo test -p shadows-core --test project_state_next` and `cargo test -p shadows --test planner_mcp --test openapi` pass, with the plan's new tests
 
 ### B-289 · What an attempt spent, read from the CLI's transcript
@@ -247,6 +249,7 @@ The order below is the build order; B-290 runs last.
 - Needs: B-285 (both touch `crates/core-runs/src/model.rs` and `lib.rs`)
 - Read: `crates/core-runs/contract.yaml`; `crates/core-harness/contract.yaml`; `crates/shadows-agent/src/codex/mapping.rs`; `crates/shadows-agent/src/claude.rs`
 - Touch: the plan's B-289 **Files**
+- Widened: `crates/core-threads/src/lib.rs`, `crates/core-threads/src/store/thread.rs` and `crates/core-threads/contract.yaml` (`Threads::harness_session_id`), `crates/core-harness/src/live.rs`, `crates/shadows-agent/src/codex.rs`, `crates/shadows-agent/contract.yaml`, `crates/core-grants/contract.yaml`, `crates/shadows-core/src/lib.rs`, `crates/shadows-core/tests/runs_attempts.rs`, `crates/shadows/tests/openapi.rs`
 - Verified: `cargo test -p shadows-agent --lib --test transcript --test codex`, `cargo test -p shadows-core --test runs_attempts` and `cargo test -p shadows --test runs_routes --test openapi --test codemap --test planner_mcp` passed.
 - Live acceptance: Mohammed reserved both real-provider usage tests. They compiled and remain pending.
 

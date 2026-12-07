@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { SpentLine } from '../spent-line'
+import { SpentLine } from './spent-line'
 
 it('formats token categories, tool calls and recorded durations', () => {
   const text = renderToStaticMarkup(<SpentLine spent={{ tokens: {
