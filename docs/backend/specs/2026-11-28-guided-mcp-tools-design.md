@@ -135,6 +135,8 @@ no service can call `ProjectState`, which depends on them.
 
 ### 6. A large plan, read and edited in parts (Mohammed, 2026-12-07)
 
+**Proposed** until the plan `docs/backend/plans/2026-12-07-improvements.md` is approved.
+
 From the Rasid run (2026-12-06, an external Claude Code planning 11 tasks): `workflow_get`
 answered 108,600 characters, over the client's tool output limit; changing one task's `reads`
 meant sending the whole task back; the executor was set by 11 calls; a `reads` path outside the
@@ -148,10 +150,10 @@ of waiting, so it read each commit before Shadows had checked it.
   scope check.
 - **`plan_edit` takes `task_patch`:** `{ op: "task_patch", number, set: { title?, goal?,
   reads?, writes?, acceptance?, contract? } }`. Each field given replaces that field; the others
-  keep their value. It is one more operation of the batch, under the same `expected_revision`,
+  keep their value; `contract: null` removes the contract. It is one more operation of the batch, under the same `expected_revision`,
   the same rules and the same approval; it changes a draft only, as every op does.
 - **`task_executor_set` takes `task_numbers`,** a list, in place of `task_number`. Every task
-  is checked before any is saved; one unknown task refuses the whole call.
+  is checked and saved in one write; one unknown task refuses the whole call and saves nothing.
 - **A path that leaves the project is a problem.** A task's `reads` or `writes` entry that is
   absolute, names a drive, holds a backslash or a `..` part is refused at edit, as the
   contract's exact paths already are. An exact `reads` path (no pattern) that is not in the

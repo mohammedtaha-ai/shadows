@@ -39,8 +39,9 @@ B-285 (confirmation) and B-289 (usage). Shared request:
    the reply as it streams, and the usage row reads the transcript so far. Pinned in F-165 and F-167.
 2. **A waiting confirmation with no one named** (after a restart): "Waiting for a quiet project",
    never a blank. Pinned in F-166.
-3. **Unknown usage beside known.** One attempt unknown, one known: the attempt reads "unknown",
-   the plan total shows Core's `total` as given. Pinned in F-167.
+3. **Unknown usage beside known, and a running attempt.** One attempt unknown, one running:
+   the first reads "unknown", the second "so far"; the plan total shows Core's `total` with
+   "so far" and "· 1 unknown". Pinned in F-167.
 4. **A Codex executor.** The Run tab uses the attempt's `harness` for its policy labels, not
    `claude-code`. Pinned in F-165.
 
@@ -91,12 +92,19 @@ B-285 (confirmation) and B-289 (usage). Shared request:
   - `waiting` + `{ kind: "check", task: n }` → "Waiting for T{n}'s check to finish"
   - `waiting` + `null` → "Waiting for a quiet project"
   - `running` → "Shadows is running the checks"
-  - `passed` → "Passed at {head:7}"; `not_passed` → "Did not pass at {head:7}"; `none` → "No checks"
-- The rows draw as today from `checks`.
+  - `passed` → "Passed at {head:7}"; `not_passed` → "Did not pass at {head:7}"; with `head` null
+    either reads "Passed" or "Did not pass" alone, and each row shows its own `head_after:7`
+  - `none` → "No checks"
+- The rows draw as today from `checks`; a `contract` row `not_run` reads as today.
+- The panel rereads on `TaskProgressChanged` for the attempt (already wired); B-285 journals a
+  check's start, so the line moves without a reload.
 
 - [ ] **Step 1:** `checks-panel.test.tsx`: one test per line above (`waiting_names_the_executors_task`,
   `waiting_names_the_checks_task`, `waiting_without_a_task_says_quiet_project`,
-  `running_says_running`, `passed_names_its_head`, `not_passed_names_its_head`, `none_says_no_checks`).
+  `running_says_running`, `passed_names_its_head`, `not_passed_names_its_head`, `none_says_no_checks`,
+  `two_heads_show_on_their_rows`, and `an_open_panel_follows_waiting_running_passed`: the panel
+  open, the fake project stream sends `TaskProgressChanged` three times while the fake daemon's
+  checks answer `waiting`, then `running`, then `passed`; the line follows with no remount).
 - [ ] **Step 2:** `npx vitest run src/app/tasks/checks-panel.test.tsx` fails.
 - [ ] **Step 3:** `npm run gen:api`; implement.
 - [ ] **Step 4:** It passes, with `npx vitest run src/app/tasks` and the global checks.
@@ -116,13 +124,15 @@ B-285 (confirmation) and B-289 (usage). Shared request:
 - `SpentLine({ spent, work, checkWait, check }: { spent: Spent; work?: number | null; checkWait?: number | null; check?: number | null })`
   draws `"{output} out · {input} in · {cache_read} cache read · {cache_write} cache write · {tool_calls} tool calls · {work} work · checks waited {checkWait}, ran {check}"`,
   numbers as `107.5k`, times as `4m 52s`; an unknown `tokens` or `tool_calls` reads "unknown";
-  a null time is left out.
+  a null time is left out; a `partial` attempt ends with "so far".
 - The Report tab draws it under each attempt's state line, from `planUsageQuery`'s
-  `tasks[task].attempts` by `attempt_id`. The plan header draws `total` beside the progress.
+  `tasks[task].attempts` by `attempt_id`. The plan header draws `total` beside the progress,
+  with "so far" when `partial` and "· {unknown} unknown" when `unknown > 0`.
 
 - [ ] **Step 1:** `spent-line.test.tsx`: `formats_tokens_and_times` (`107_500` → `107.5k`,
-  `292` s → `4m 52s`), `unknown_tokens_read_unknown`, `a_null_time_is_left_out`;
-  `plan-page.test.tsx`: `the_header_shows_the_plans_total`.
+  `292` s → `4m 52s`), `unknown_tokens_read_unknown`, `a_null_time_is_left_out`,
+  `a_partial_attempt_says_so_far`; `plan-page.test.tsx`: `the_header_shows_the_plans_total`,
+  `the_header_counts_unknown_attempts`.
 - [ ] **Step 2:** They fail.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** They pass, with the global checks; a screenshot of the Report tab and the plan

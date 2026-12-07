@@ -18,18 +18,20 @@ call.
 |---|---|---|
 | `GET /api/attempts/{id}/checks` | — | `AttemptChecks { confirmation: Confirmation, checks: CheckResult[] }` (was `CheckResult[]`) |
 | `GET /api/workflows/{workflow}/versions/{version}/tasks/{task}` | — | `TaskRun` gains `confirmation: Confirmation \| null` (its latest committed attempt's) |
-| `GET /api/workflows/{workflow}/versions/{version}/usage` | — | `PlanUsage { tasks: TaskUsage[], total: Spent }` |
+| `GET /api/workflows/{workflow}/versions/{version}/usage` | — | `PlanUsage { tasks: TaskUsage[], total: Spent, partial: boolean, unknown: number }` |
 
 - `Confirmation { state: "none" \| "waiting" \| "running" \| "passed" \| "not_passed", waiting_for: ConfirmationWait \| null, head: string \| null }`
 - `ConfirmationWait { kind: "executor" \| "check", task: number \| null }` (`task` null after a restart)
 - `TaskUsage { task: number, attempts: AttemptUsage[] }`
-- `AttemptUsage { attempt_id: string, number: number, spent: Spent, work_seconds: number \| null, check_wait_seconds: number \| null, check_seconds: number \| null }`
+- `AttemptUsage { attempt_id: string, number: number, spent: Spent, partial: boolean, work_seconds: number \| null, check_wait_seconds: number \| null, check_seconds: number \| null }`; `partial` while its turn runs (spent so far)
 - `Spent { tokens: Tokens \| null, tool_calls: number \| null }`; null means unknown (no transcript)
 - `Tokens { input: number, output: number, cache_read: number, cache_write: number }`
 
-`TaskProgressChanged` already refreshes the task run and its checks; a check row starting
-journals nothing new, so the web rereads the checks while `state` is `waiting` or `running`
-on the attempt's thread stream end and on `TaskProgressChanged`.
+`TaskProgressChanged` refreshes the task run and its checks; a check row's start now journals it
+too (B-285), as its finish does, so an open panel moves `waiting → running → passed`.
+`Confirmation.head` is set only when every finished check ran at one HEAD; otherwise each
+`CheckResult.head_after` is shown on its own row. A `contract` check that could not run ends
+the wait (`passed`, its row `not_run`).
 
 ## Errors
 
