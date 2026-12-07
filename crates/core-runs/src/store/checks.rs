@@ -243,6 +243,8 @@ impl RunsStore {
                     .bind(head)
                     .execute(&mut *tx)
                     .await?;
+                    // A page open on the attempt sees its checks move from waiting to running.
+                    super::attempt_progress_in(tx, &id, Actor::system(), &Storage::now()).await?;
                     Ok(())
                 })
             })

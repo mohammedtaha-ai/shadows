@@ -160,13 +160,14 @@ impl Runs {
             .await
     }
 
-    /// Confirmation results of the task's newest committed attempt, for its Planner.
+    /// The newest committed attempt's checks and where its confirmation stands, for its
+    /// Planner.
     pub async fn checks_for(
         &self,
         grant: &Grant,
         workflow: &WorkflowId,
         task: u32,
-    ) -> Result<Vec<crate::CheckResult>, RunsError> {
+    ) -> Result<crate::AttemptChecks, RunsError> {
         let plan = self.planner_plan(grant, workflow).await?;
         let id = self
             .inner
@@ -174,7 +175,7 @@ impl Runs {
             .latest_committed(workflow, plan.version, task)
             .await?
             .ok_or(RunsError::NotFound)?;
-        self.check_results(&id).await
+        self.attempt_checks(&id).await
     }
 
     /// Starts a recheck of the project of a plan in the grant's project; its result goes to

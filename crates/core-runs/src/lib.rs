@@ -57,6 +57,7 @@ pub use model::{
     RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer, TaskConflict,
     TaskLesson, TaskProgress, TaskRun,
 };
+pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
@@ -117,6 +118,10 @@ struct Inner {
     author_reports: tokio::sync::Notify,
     /// One lock per project: Shadows runs one check at a time there.
     checking: tokio::sync::Mutex<std::collections::HashMap<ProjectId, Arc<tokio::sync::Mutex<()>>>>,
+    /// Where each confirmation in progress stands, by attempt; never stored.
+    confirming: Mutex<std::collections::HashMap<AttemptId, checks::Live>>,
+    /// Who holds each project's checking lock now; never stored.
+    check_holders: Mutex<std::collections::HashMap<ProjectId, checks::Holder>>,
     /// The running recheck batches' live output, by batch id; never stored.
     live_rechecks: recheck_live::LiveRechecks,
     store: RunsStore,
@@ -161,6 +166,8 @@ impl Runs {
             inner: Arc::new(Inner {
                 messaging: tokio::sync::Mutex::new(std::collections::HashMap::new()),
                 checking: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+                confirming: Mutex::new(std::collections::HashMap::new()),
+                check_holders: Mutex::new(std::collections::HashMap::new()),
                 author_reports: tokio::sync::Notify::new(),
                 live_rechecks: recheck_live::LiveRechecks::default(),
                 store: RunsStore::with_storage(storage),
@@ -196,6 +203,12 @@ impl Runs {
             .next();
         let mark = self.inner.store.mark(workflow, version, task).await?;
         let author_waiting = self.author_waiting(latest.as_ref()).await?;
+        let confirmation = match &latest {
+            Some(attempt) if attempt.state == AttemptState::Committed => {
+                Some(self.attempt_checks_of(attempt).await?.confirmation)
+            }
+            _ => None,
+        };
         Ok(TaskRun {
             task,
             done: mark.as_ref().is_some_and(|m| m.0),
@@ -206,6 +219,7 @@ impl Runs {
             start: self.start_answer(&plan, task).await?,
             executor: self.inner.store.executor_choice(workflow, task).await?,
             author_waiting,
+            confirmation,
         })
     }
 

@@ -1160,6 +1160,55 @@
         ],
         "type": "object"
       },
+      "AttemptChecks": {
+        "description": "An attempt's check rows with the confirmation they add up to.",
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "type": "array"
+          },
+          "confirmation": {
+            "$ref": "#/components/schemas/AttemptConfirmation"
+          }
+        },
+        "required": [
+          "confirmation",
+          "checks"
+        ],
+        "type": "object"
+      },
+      "AttemptConfirmation": {
+        "description": "A committed attempt's confirmation: its state, whom it waits for, and the one HEAD every\nfinished check ran at (none when they ran at several, or moved it).",
+        "properties": {
+          "head": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConfirmationState"
+          },
+          "waiting_for": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConfirmationWait"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "waiting_for",
+          "head"
+        ],
+        "type": "object"
+      },
       "AttemptFile": {
         "description": "One file as an attempt's commit holds it; deleted or binary files have no text.",
         "properties": {
@@ -1799,6 +1848,38 @@
           "file_only"
         ],
         "type": "string"
+      },
+      "ConfirmationState": {
+        "description": "Where Shadows' own check of a committed attempt stands.",
+        "enum": [
+          "none",
+          "waiting",
+          "running",
+          "passed",
+          "not_passed"
+        ],
+        "type": "string"
+      },
+      "ConfirmationWait": {
+        "description": "Whom a waiting confirmation waits for; `task` is none when Shadows cannot name one.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/WaitKind"
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "task"
+        ],
+        "type": "object"
       },
       "ConflictDelivery": {
         "description": "Whether the Planner's notice of a conflict was enqueued on its\nconversation. `delivered` is a durable enqueue, not a reply.",
@@ -10238,6 +10319,17 @@
             "description": "Whether the latest attempt has a report its external author has not yet acknowledged.",
             "type": "boolean"
           },
+          "confirmation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AttemptConfirmation",
+                "description": "Where Shadows' check of the latest attempt stands, while that attempt is committed."
+              }
+            ]
+          },
           "done": {
             "type": "boolean"
           },
@@ -10299,7 +10391,8 @@
           "needs",
           "start",
           "executor",
-          "author_waiting"
+          "author_waiting",
+          "confirmation"
         ],
         "type": "object"
       },
@@ -11272,6 +11365,15 @@
         ],
         "type": "object"
       },
+      "WaitKind": {
+        "description": "What holds a waiting confirmation back.",
+        "enum": [
+          "executor",
+          "check",
+          "recheck"
+        ],
+        "type": "string"
+      },
       "WaitOutcome": {
         "description": "How an external author's wait ended.",
         "enum": [
@@ -11697,10 +11799,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CheckResult"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/AttemptChecks"
                 }
               }
             },
@@ -11727,7 +11826,7 @@
             "description": "STORAGE_UNAVAILABLE"
           }
         },
-        "summary": "The recorded command confirmations for one attempt.",
+        "summary": "One attempt's check rows and where Shadows' confirmation of it stands.",
         "tags": [
           "runs"
         ]
@@ -21408,7 +21507,7 @@
                 }
               }
             },
-            "description": "command_conflict or checks_not_passed"
+            "description": "command_conflict, checks_not_passed (a check failed), or checks_not_confirmed (Shadows has not checked it yet)"
           },
           "500": {
             "content": {

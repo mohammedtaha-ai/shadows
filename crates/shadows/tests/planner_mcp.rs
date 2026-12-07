@@ -108,9 +108,11 @@ async fn task_checks_reads_latest_commit() {
         }),
     )
     .await;
-    assert_eq!(answer.as_array().unwrap().len(), 1);
-    assert_eq!(answer[0]["outcome"], "passed");
-    assert_eq!(answer[0]["id"], "c1");
+    let checks = &answer["checks"];
+    assert_eq!(checks.as_array().unwrap().len(), 1);
+    assert_eq!(checks[0]["outcome"], "passed");
+    assert_eq!(checks[0]["id"], "c1");
+    assert_eq!(answer["confirmation"]["state"], "passed");
     shut_down_app(l.app).await;
 }
 

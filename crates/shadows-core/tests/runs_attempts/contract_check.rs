@@ -9,11 +9,15 @@ use serde_json::{Value, json};
 use shadows_core::{CodebaseConfig, PlanOp, Writer};
 use std::time::Duration;
 
-const FILE: &str = "backend/app/service.py";
+pub(super) const FILE: &str = "backend/app/service.py";
 
 /// Task 3 of the fixture with `checks` and the symbols `names` promised in
 /// `FILE`, which it creates; attempted and committed with `text` as `FILE`.
-async fn candidate(checks: Vec<Value>, names: &[&str], text: &str) -> (Fixture, AttemptId) {
+pub(super) async fn candidate(
+    checks: Vec<Value>,
+    names: &[&str],
+    text: &str,
+) -> (Fixture, AttemptId) {
     let f = fixture_with(false, None).await;
     let PlanOp::TaskAdd { task: mut content } = task(3, "backend/app/**") else {
         unreachable!()
@@ -249,7 +253,7 @@ async fn done_while_the_contract_check_runs_needs_a_reason() {
         .mark_done("judge".into(), &f.workflow, 1, 3, true, None)
         .await
         .unwrap_err();
-    assert_eq!(error.code(), "checks_not_passed");
+    assert_eq!(error.code(), "checks_not_confirmed");
     assert!(format!("{error:?}").contains("T3 contract"), "{error:?}");
     f.finish().await;
 }
@@ -265,7 +269,7 @@ async fn done_before_the_contract_check_starts_needs_a_reason() {
         .mark_done("judge".into(), &f.workflow, 1, 3, true, None)
         .await
         .unwrap_err();
-    assert_eq!(error.code(), "checks_not_passed");
+    assert_eq!(error.code(), "checks_not_confirmed");
     assert!(format!("{error:?}").contains("T3 contract"), "{error:?}");
     f.core
         .runs()

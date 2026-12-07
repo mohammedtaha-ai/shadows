@@ -344,10 +344,25 @@ async fn checks_route_answers_results() {
     recorded_check(&app, &id, "failed").await;
     let (status, body) = call(&app, "GET", &format!("/api/attempts/{id}/checks"), None).await;
     assert_eq!(status, 200, "{body}");
-    assert_eq!(body[0]["id"], "c1");
-    assert_eq!(body[0]["outcome"], "failed");
-    assert_eq!(body[0]["matches"], false);
-    assert_eq!(body[0]["output"], "check output");
+    assert_eq!(body["checks"][0]["id"], "c1");
+    assert_eq!(body["checks"][0]["outcome"], "failed");
+    assert_eq!(body["checks"][0]["matches"], false);
+    assert_eq!(body["checks"][0]["output"], "check output");
+}
+
+#[tokio::test]
+async fn attempt_checks_answer_their_confirmation() {
+    let (app, v1) = runs_app().await;
+    let sha = git(&folder(&app).await, &["rev-parse", "HEAD"])
+        .trim()
+        .to_string();
+    let id = committed(&app, &v1, "checks", sha).await;
+    recorded_check(&app, &id, "failed").await;
+    let (status, body) = call(&app, "GET", &format!("/api/attempts/{id}/checks"), None).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["confirmation"]["state"], "not_passed");
+    assert!(body["confirmation"]["waiting_for"].is_null(), "{body}");
+    assert_eq!(body["checks"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]

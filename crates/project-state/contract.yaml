@@ -79,7 +79,10 @@ functions:
         start.code maps to the tool that clears it (not_git: project_git_init;
         no_executor_choice: executor_catalog and task_executor_set; allowed: task_start); other
         codes add nothing. With one, Runs::result_phase: Running, Reporting, ReportWaiting give
-        the hearing step by Runs::hears (an external grant that hears: task_wait; a thread grant
+        the hearing step by Runs::hears (an external grant that hears: task_wait, whose text in
+        Reporting, while TaskRun.confirmation is waiting, says whom Shadows' check waits for:
+        "once T{n}'s executor has finished", "once T{n}'s check has run", "once the project
+        recheck ends", or "when the project is quiet" with no task; a thread grant
         that hears: a note that Shadows reports it in this conversation; one that does not: a
         note naming another author's attempt); Review gives task_checks, task_diff, task_done,
         then task_amend when amendable, else task_start or the start's reason; NoCommit gives

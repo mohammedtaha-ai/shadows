@@ -488,8 +488,11 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Read the latest committed attempt's checks: executor report, Shadows' \
-        confirmation, outcome, exit code, HEAD and output. Read these before judging the commit."
+        description = "Read the latest committed attempt's checks: confirmation says whether \
+        Shadows has checked it (none, waiting and for whom, running, passed, not_passed, and the \
+        HEAD they ran at); checks holds each row's executor report, outcome, exit code, HEAD and \
+        output. Read these before judging the commit; while confirmation waits, wait with \
+        task_wait."
     )]
     async fn task_checks(
         &self,

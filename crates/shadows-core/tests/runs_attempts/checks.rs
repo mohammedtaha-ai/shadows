@@ -449,7 +449,7 @@ async fn restart_reruns_unfinished_checks_and_notifies_once() {
     f.finish().await;
 }
 
-fn cmd(args: &[&str]) -> Vec<String> {
+pub(super) fn cmd(args: &[&str]) -> Vec<String> {
     args.iter().map(|s| s.to_string()).collect()
 }
 
@@ -486,7 +486,7 @@ async fn end_turn(f: &Fixture, operation: &core_operations::OperationId) {
     .unwrap();
 }
 
-async fn started(f: &Fixture, id: &AttemptId) -> String {
+pub(super) async fn started(f: &Fixture, id: &AttemptId) -> String {
     for _ in 0..600 {
         let rows = f.core.runs().check_results(id).await.unwrap();
         if let Some(start) = rows.first().and_then(|r| r.started_at.clone()) {
@@ -902,7 +902,7 @@ async fn done_before_results_needs_reason() {
         .mark_done("judge".into(), &f.workflow, 1, 3, true, None)
         .await
         .unwrap_err();
-    assert_eq!(error.code(), "checks_not_passed");
+    assert_eq!(error.code(), "checks_not_confirmed");
     f.finish().await;
 }
 
@@ -1298,4 +1298,278 @@ async fn a_finished_check_journals_progress_for_its_attempt() {
         "a stored outcome journaled no progress"
     );
     f.finish().await;
+}
+
+use core_runs::{Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
+
+async fn confirmation(f: &Fixture, id: &AttemptId) -> Confirmation {
+    f.core.runs().attempt_checks(id).await.unwrap().confirmation
+}
+
+/// Reads `id`'s confirmation until it is `expected`, for up to ten seconds.
+async fn confirmation_becomes(f: &Fixture, id: &AttemptId, expected: &Confirmation) {
+    let mut seen = confirmation(f, id).await;
+    for _ in 0..400 {
+        if seen == *expected {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+        seen = confirmation(f, id).await;
+    }
+    panic!("expected {expected:?}, read {seen:?}");
+}
+
+fn waiting(kind: WaitKind, task: Option<u32>) -> Confirmation {
+    Confirmation {
+        state: ConfirmationState::Waiting,
+        waiting_for: Some(ConfirmationWait { kind, task }),
+        head: None,
+    }
+}
+
+fn confirm_in_background(f: &Fixture, id: &AttemptId) -> tokio::task::JoinHandle<()> {
+    let (runs, id) = (f.core.runs().clone(), id.clone());
+    tokio::spawn(async move {
+        // Telling a Planner is not what these tests read; there is none to tell.
+        let _ = runs.confirm_for_test(&id).await;
+    })
+}
+
+/// A committed copy of attempt `from` at `task`, with its saved context, on its thread.
+async fn third_attempt(f: &Fixture, from: &AttemptId, task: u32) -> AttemptId {
+    let id = format!("attempt-{task}");
+    sqlx::query(
+        "INSERT INTO run_attempts
+        (id,project_id,workflow_id,version,task,number,thread_id,model,state,writes_json,
+         started_at,command_id,fingerprint,start_head,commit_sha,report,ended_at)
+        SELECT ?,project_id,workflow_id,version,?,1,thread_id,model,'committed','[]',
+            started_at,?,'fixture',start_head,commit_sha,report,ended_at
+        FROM run_attempts WHERE id=?",
+    )
+    .bind(&id)
+    .bind(task)
+    .bind(&id)
+    .bind(from.as_str())
+    .execute(f.storage.reader())
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO run_attempt_context (attempt_id,context_json,captured_at)
+        SELECT ?,context_json,captured_at FROM run_attempt_context WHERE attempt_id=?",
+    )
+    .bind(&id)
+    .bind(from.as_str())
+    .execute(f.storage.reader())
+    .await
+    .unwrap();
+    AttemptId::from_recorded(id)
+}
+
+#[tokio::test]
+async fn a_waiting_confirmation_names_the_busy_executor() {
+    let (f, id, _, sha) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let (other, _) = f.begin(5).await;
+    let operation = recorded_turn(&f, &other, "busy").await;
+    let confirming = confirm_in_background(&f, &id);
+    confirmation_becomes(&f, &id, &waiting(WaitKind::Executor, Some(5))).await;
+    end_turn(&f, &operation).await;
+    confirming.await.unwrap();
+    let done = confirmation(&f, &id).await;
+    assert_eq!(done.state, ConfirmationState::Passed);
+    assert_eq!(done.waiting_for, None);
+    assert_eq!(done.head.as_deref(), Some(sha.as_str()));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn after_a_restart_a_waiting_confirmation_names_no_one() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let nobody = Confirmation {
+        state: ConfirmationState::Waiting,
+        waiting_for: None,
+        head: None,
+    };
+    assert_eq!(confirmation(&f, &id).await, nobody);
+    sqlx::query("UPDATE run_checks SET started_at='2026-11-15T00:00:00Z' WHERE attempt_id=?")
+        .bind(id.as_str())
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    assert_eq!(confirmation(&f, &id).await, nobody, "never running");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_task_with_no_checks_reads_none() {
+    let f = fixture_with(false, None).await;
+    let (id, grant) = f.begin(3).await;
+    f.put("backend/app/a.php", "one\n");
+    let sha = f.commit(&["backend/app/a.php"], "build");
+    f.report(&grant, &sha).await.unwrap();
+    let read = confirmation(&f, &id).await;
+    assert_eq!(read.state, ConfirmationState::None);
+    let run = f.core.runs().task(&f.workflow, 1, 3).await.unwrap();
+    assert_eq!(run.confirmation, Some(read));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_contract_check_that_could_not_run_still_ends_the_wait() {
+    let (f, id) =
+        super::contract_check::candidate(vec![], &["login"], "def login():\n    pass\n").await;
+    f.core.code_record().record_answer_for_tests(
+        super::contract_check::FILE,
+        code_record::RecordedAnswer::NoServer,
+    );
+    let _ = f.core.runs().confirm_for_test(&id).await;
+    let read = f.core.runs().attempt_checks(&id).await.unwrap();
+    assert_eq!(read.confirmation.state, ConfirmationState::Passed);
+    assert_eq!(read.checks[0].id, "contract");
+    assert_eq!(read.checks[0].outcome, Some(CheckOutcome::NotRun));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn checks_at_two_heads_name_no_single_head() {
+    let (f, id, _, _) =
+        candidate(vec![cmd(&["git", "--version"]), cmd(&["git", "--version"])]).await;
+    for (check, head) in [("c1", "aaaaaaaaaa"), ("c2", "bbbbbbbbbb")] {
+        sqlx::query(
+            "UPDATE run_checks SET outcome='passed',finished_at='2026-11-15T00:00:00Z',
+             started_at='2026-11-15T00:00:00Z',head_before=?,head_after=?
+             WHERE attempt_id=? AND check_id=?",
+        )
+        .bind(head)
+        .bind(head)
+        .bind(id.as_str())
+        .bind(check)
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    }
+    let read = f.core.runs().attempt_checks(&id).await.unwrap();
+    assert_eq!(read.confirmation.state, ConfirmationState::Passed);
+    assert_eq!(read.confirmation.head, None);
+    assert_eq!(read.checks[0].head_after.as_deref(), Some("aaaaaaaaaa"));
+    assert_eq!(read.checks[1].head_after.as_deref(), Some("bbbbbbbbbb"));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_report_row_without_a_start_reads_waiting() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let rows = f.core.runs().check_results(&id).await.unwrap();
+    assert!(rows[0].started_at.is_none() && rows[0].finished_at.is_none());
+    assert_eq!(
+        confirmation(&f, &id).await.state,
+        ConfirmationState::Waiting
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn finished_results_win_over_the_live_map() {
+    let slow = cmd(&["git", "-c", "alias.pause=!sleep 2", "pause"]);
+    let (f, id, _, _) = candidate(vec![slow]).await;
+    let confirming = confirm_in_background(&f, &id);
+    started(&f, &id).await;
+    assert_eq!(
+        confirmation(&f, &id).await.state,
+        ConfirmationState::Running
+    );
+    // The row as the check leaves it, while the confirmation has not returned yet.
+    confirmed(&f, &id, "passed").await;
+    assert_eq!(confirmation(&f, &id).await.state, ConfirmationState::Passed);
+    confirming.await.unwrap();
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn the_wait_names_the_lock_holder_of_the_moment() {
+    let slow = cmd(&["git", "-c", "alias.pause=!sleep 3", "pause"]);
+    let (f, holder, _, _) = candidate(vec![slow.clone()]).await;
+    let (next, _) = second_candidate(&f, slow, false).await;
+    let last = third_attempt(&f, &next, 4).await;
+    let first = confirm_in_background(&f, &holder);
+    started(&f, &holder).await;
+    let second = confirm_in_background(&f, &next);
+    confirmation_becomes(&f, &next, &waiting(WaitKind::Check, Some(3))).await;
+    let third = confirm_in_background(&f, &last);
+    confirmation_becomes(&f, &last, &waiting(WaitKind::Check, Some(3))).await;
+    let events = attempt_progress_events(&f, &last).await;
+    confirmation_becomes(&f, &last, &waiting(WaitKind::Check, Some(5))).await;
+    assert_eq!(
+        attempt_progress_events(&f, &last).await,
+        events,
+        "nothing is written for the waiting attempt"
+    );
+    for handle in [first, second, third] {
+        handle.await.unwrap();
+    }
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_recheck_holding_the_lock_is_named() {
+    let slow = cmd(&["git", "-c", "alias.pause=!sleep 3", "pause"]);
+    let (f, done, _, _) = candidate(vec![slow]).await;
+    sqlx::query(
+        "UPDATE run_checks SET outcome='passed',finished_at='2026-11-15T00:00:00Z'
+         WHERE attempt_id=?",
+    )
+    .bind(done.as_str())
+    .execute(f.storage.reader())
+    .await
+    .unwrap();
+    f.core
+        .runs()
+        .mark_done("done-three".into(), &f.workflow, 1, 3, true, None)
+        .await
+        .unwrap();
+    let (next, _) = second_candidate(&f, cmd(&["git", "--version"]), false).await;
+    f.core
+        .runs()
+        .recheck_project("recheck".into(), &f.workflow, None)
+        .await
+        .unwrap();
+    recheck_started(&f).await;
+    let confirming = confirm_in_background(&f, &next);
+    confirmation_becomes(&f, &next, &waiting(WaitKind::Recheck, None)).await;
+    confirming.await.unwrap();
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn an_early_error_clears_the_live_entry() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let (git, away) = (f.root.join(".git"), f.root.join(".git-away"));
+    std::fs::rename(&git, &away).unwrap();
+    let failed = f.core.runs().confirm_for_test(&id).await;
+    std::fs::rename(&away, &git).unwrap();
+    assert!(failed.is_err(), "{failed:?}");
+    assert_eq!(
+        confirmation(&f, &id).await,
+        Confirmation {
+            state: ConfirmationState::Waiting,
+            waiting_for: None,
+            head: None,
+        }
+    );
+    f.finish().await;
+}
+
+async fn recheck_started(f: &Fixture) {
+    for _ in 0..400 {
+        let started: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM run_recheck_results WHERE started_at IS NOT NULL",
+        )
+        .fetch_one(f.storage.reader())
+        .await
+        .unwrap();
+        if started > 0 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("the recheck did not start");
 }

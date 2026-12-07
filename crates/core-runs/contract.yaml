@@ -114,7 +114,12 @@ shapes:
     effort: the effort the attempt runs on, null for a model that offers none; kept like harness
   # start_head, the commit HEAD named at Start (none on a branch with no commit), is stored, not served.
   Need: "{ task: TaskParent, title, done }: a task this one needs, in link order"
-  TaskRun: "{ task, done, done_at, done_reason, latest, needs, start: StartAnswer, executor, author_waiting }: author_waiting is true while the latest attempt has an ended or conflict run_author_report row not yet acknowledged (claimed or not)"
+  TaskRun: "{ task, done, done_at, done_reason, latest, needs, start: StartAnswer, executor, author_waiting, confirmation }: author_waiting is true while the latest attempt has an ended or conflict run_author_report row not yet acknowledged (claimed or not); confirmation is attempt_checks' confirmation of the latest attempt while it is Committed, else null"
+  Confirmation: "{ state: ConfirmationState, waiting_for: Option<ConfirmationWait>, head: Option<String> }: served as AttemptConfirmation (code-record already serves a Confirmation); head only when every finished due row ran at one HEAD and left it unmoved"
+  ConfirmationState: [none, waiting, running, passed, not_passed]
+  ConfirmationWait: "{ kind: WaitKind, task: Option<u32> }"
+  WaitKind: "[executor, check, recheck]: a busy executor turn, another attempt's check holding the project lock, a recheck holding it"
+  AttemptChecks: "{ confirmation: Confirmation, checks: [CheckResult] }: GET /api/attempts/{id}/checks and task_checks"
   TaskProgress: "{ task, done, done_at, state }: state is the latest attempt's AttemptState, null with none"
   StartAnswer: "{ allowed, code, reason }: code and reason null when allowed"
   DoneMark: "{ task: TaskRun, next: [ReadyTask] }: what the Planner's mark answers; next is ready_group's tasks for a done mark, else empty; empty too when the marked version admits no new attempt. MCP only, no route serves it"
@@ -142,7 +147,7 @@ shapes:
   TaskLesson: "{ workflow_id, version, task, title, attempts: [LessonAttempt], commands: [LessonCommand], stopped_by, plan_should_have_said, recorded_at }: the record a task leaves when it stops on the cap, stored as run_lessons.record_json; the two Planner fields null until it writes them. No route serves it"
   LessonAttempt: "{ number, addition, commit, report }: the chain from the Start to the stopped attempt, oldest first; addition is what was missing"
   LessonCommand: "{ command, status, error }: a ToolCall entry of kind execute on the executor's thread: its title, its card's status as its wire text and its error; no output is stored"
-  RunsError: [ReportedChecks, ChecksNotPassed, NotFrozen, Superseded, Archived, Waiting, TaskBusy, Overlap, NotGit, DirtyScope, MissingInput, InputUnavailable, AlreadyCommitted, UnknownCommit, NotOnBranch, NotNew, EmptyCommit, OutsideWrites, BinaryFiles, AlreadyGit, NoFolder, NotListed, NoExecutorChoice, ExecutorNotOffered, CatalogUnavailable, NotAwaiting, EmptyAddition, AdditionsSpent, NoLesson, EmptyLesson, CommandConflict, ContextNotRecorded, InvalidQuestion, QuestionTooLarge, InvalidConflict, ContractConflict, NotFound, BadScope, Unavailable, Grants, Code, Storage]
+  RunsError: [ReportedChecks, ChecksNotPassed, ChecksNotConfirmed, NotFrozen, Superseded, Archived, Waiting, TaskBusy, Overlap, NotGit, DirtyScope, MissingInput, InputUnavailable, AlreadyCommitted, UnknownCommit, NotOnBranch, NotNew, EmptyCommit, OutsideWrites, BinaryFiles, AlreadyGit, NoFolder, NotListed, NoExecutorChoice, ExecutorNotOffered, CatalogUnavailable, NotAwaiting, EmptyAddition, AdditionsSpent, NoLesson, EmptyLesson, CommandConflict, ContextNotRecorded, InvalidQuestion, QuestionTooLarge, InvalidConflict, ContractConflict, NotFound, BadScope, Unavailable, Grants, Code, Storage]
   # InvalidQuestion (invalid_question): a selector, after or limit Plans refused. QuestionTooLarge
   # (question_too_large): the answer is over 64 KiB; nothing is cut, a narrower selector is asked
   # for. Grants (grant) and Code (code) carry the owner's own refusal, which adapters translate
@@ -176,7 +181,9 @@ functions:
   due_notices: 'private store: owed unsent notices, ordered by ended_at/id; recovery retries them using the saved payload and command id'
   last_ended: 'private store: newest attempt with the same task number across the plan version ids; only released Stopped, Interrupted or Failed without a commit qualifies'
   live_for: '(grant, workflow) -> Vec<LiveAttempt>; Planner or external project reach, every version from Plans::plan, unreleased scopes ordered by version/task/number, conflict flag read with the attempt'
-  checks_for: '(grant, workflow, task) -> Vec<CheckResult>; Planner or external project reach, latest committed attempt, NotFound when absent'
+  checks_for: '(grant, workflow, task) -> AttemptChecks; Planner or external project reach, latest committed attempt, NotFound when absent'
+  attempt_checks: '(attempt) -> AttemptChecks; unknown attempt NotFound; check_results with confirmation_of over the due checks (check_specs, the contract when due, and every recorded row); HTTP and checks_for read it'
+  confirmation_of: 'private: (attempt, due, rows) -> Confirmation; first match wins: no due check None; every due check finished: NotPassed when one is not passed (a finished contract not_run is not a failure), else Passed, whatever the live map says; the live map Running: Running; else Waiting with the live map's wait: Quiet(task) is {executor, task}, Lock reads check_holders for the project at the time of the read ({check, n}, {recheck, null}, or {check, null} with no holder); no entry (a restart, an early error) waits for no one'
   check_results: '(attempt) -> Vec<CheckResult>; unknown attempt NotFound; reported outcomes apart from nullable Shadows outcomes; by_shadows true only for the `contract` row (CONTRACT_CHECK), as in a recheck notice''s CheckResults; own task first then used task and ordinal'
   confirm: 'private: a committed attempt whose turn ended; waits for quiet, serializes per project, records commands, then returns a failed confirmation at most twice or notifies the Planner; a check inconclusive only for another attempt''s uncommitted files never returns; only the latest attempt acts'
   new: "(storage, plans, harness, turns, operations, projects, threads, code, code_record) -> Runs; AppCore constructs the service; operations answers the quiet wait (Operations::thread_is_busy, one row per executor thread)"
@@ -264,6 +271,12 @@ shared_in_transaction:
   report_id: "(kind, source_id) -> String; AuthorRow's id, read by keep_for_author (author.rs) to ask whether a report is kept: `kind:source_id`, the same across every answer of one report"
 
 agreements:
+  - between: [attempt_checks, checks_for, task]
+    rule: >
+      The checks route, the Planner's task_checks and TaskRun.confirmation answer the same
+      confirmation_of over the same due checks; a finished result wins over the live map.
+    holds: true
+    tested_by: [attempt_checks_answer_their_confirmation, finished_results_win_over_the_live_map, a_task_with_no_checks_reads_none]
   - between: [begin_attempt, continue_attempt]
     rule: >
       A Start and an addition each save their new attempt's context the same
@@ -558,6 +571,15 @@ confirmation:
     must stay in the project. Commands use shadows-process without a shell and close stdin.
     The prompts carry check_line; the return adds 4,000 chars of each failing output
     (output_excerpt: the first for `contract`, the last for any other).
+  live: >
+    Whom a confirmation waits for is in-memory state of Runs, never journaled: inner.confirming
+    maps an attempt in confirm_attempt to Quiet(task), Lock or Running (a guard removes it on
+    every return path), and inner.check_holders names the project lock's holder (Task(n) by
+    confirm_attempt, Recheck by a recheck batch), set right after the lock is taken and removed
+    right before it is released. wait_for_quiet names, on each pass, the first busy thread's task
+    (RunsStore::task_of_thread: the thread's first attempt; a Planner or question thread has
+    none). start_check journals TaskProgressChanged for the attempt in the write that starts the
+    row, as finish_check does; a change of whom a wait names writes nothing.
   contract_check: >
     Shadows' own check, id `contract` (Plans refuses a task check with that id). It is due when
     the attempt's own saved contract has a symbol whose file the task creates or modifies
@@ -593,13 +615,17 @@ done_checks:
     mark_done normalizes the optional reason and includes it in the command fingerprint only when present.
     put_mark classifies replay first, then in that same transaction reads the latest committed
     attempt, its own and used check specs through specs_in, and recorded outcomes. Missing,
-    unfinished or non-passed confirmations require a nonblank reason (checks_not_passed); a
-    finished `contract` row whose outcome is not_run does not; a due `contract` check with no row
+    unfinished or non-passed confirmations require a nonblank reason: any finished row not
+    passed is ChecksNotPassed { checks, head } (checks_not_passed) naming the missing ones too,
+    a row whose HEAD moved during its run named with " (a → b)", head HeadLine::of the finished
+    rows ("at abc1234", "at several HEADs", "at an unknown HEAD"); else any expected check with
+    no finished row is ChecksNotConfirmed { checks } (checks_not_confirmed). A finished
+    `contract` row whose outcome is not_run asks no reason; a due `contract` check with no row
     yet counts as missing.
     Freed scopes do not bypass the rule. TaskRun.done_reason reads the stored reason.
   checks_for: >
     A Planner or external grant reaches only its project's requested workflow; checks_for returns the
-    newest committed attempt's check_results, or NotFound. HTTP reads an explicit attempt id.
+    newest committed attempt's attempt_checks, or NotFound. HTTP reads an explicit attempt id.
 
 agent_messages:
   method: Runs::message_agent(grant, workflow, task, message) -> AgentMessage

@@ -210,7 +210,7 @@ full text (files, interfaces, tests, commands). Usage is never written to Shadow
 The order below is the build order; B-290 runs last.
 
 ### B-285 · The confirmation is visible, and a done mark says which refusal
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-07-improvements.md#b-285--the-confirmation-is-visible-and-a-done-mark-says-which-refusal
 - Needs: none
 - Read: `crates/core-runs/contract.yaml` (`confirmation`, `done_checks`); `crates/core-runs/src/checks.rs`; `crates/core-runs/src/store/marks.rs`; `crates/project-state/src/next.rs` (`task_steps`)

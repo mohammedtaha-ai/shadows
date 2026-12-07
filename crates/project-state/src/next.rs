@@ -5,7 +5,7 @@ use core_design::{
 use core_grants::{Grant, GrantKind};
 use core_plans::{DeliveryRequirement, LiveVersion};
 use core_projects::ProjectId;
-use core_runs::{ResultPhase, TaskRun};
+use core_runs::{ConfirmationState, ConfirmationWait, ResultPhase, TaskRun, WaitKind};
 use serde_json::{Value, json};
 
 use crate::model::{Actor, NextStep};
@@ -360,11 +360,11 @@ impl ProjectState {
                 if !self.runs.hears(grant, workflow).await? {
                     vec![NextStep::note("another author's attempt", needs)]
                 } else if grant.kind == GrantKind::Project {
-                    vec![NextStep::tool(
-                        "task_wait",
-                        "hear the attempt's report",
-                        json!({}),
-                    )]
+                    let what = match phase {
+                        ResultPhase::Reporting => Self::confirmation_wait(run),
+                        _ => "hear the attempt's report".into(),
+                    };
+                    vec![NextStep::tool("task_wait", &what, json!({}))]
                 } else {
                     vec![NextStep::note(
                         "Shadows reports it in this conversation",
@@ -406,6 +406,33 @@ impl ProjectState {
                 steps
             }
         })
+    }
+
+    /// The wait step's text while Shadows has not checked a committed attempt yet: whom its
+    /// confirmation waits for, as Runs names it at this read.
+    fn confirmation_wait(run: &TaskRun) -> String {
+        let Some(confirmation) = &run.confirmation else {
+            return "hear the attempt's report".into();
+        };
+        if confirmation.state != ConfirmationState::Waiting {
+            return "hear the attempt's report".into();
+        }
+        let when = match confirmation.waiting_for {
+            Some(ConfirmationWait {
+                kind: WaitKind::Executor,
+                task: Some(task),
+            }) => format!("once T{task}'s executor has finished"),
+            Some(ConfirmationWait {
+                kind: WaitKind::Check,
+                task: Some(task),
+            }) => format!("once T{task}'s check has run"),
+            Some(ConfirmationWait {
+                kind: WaitKind::Recheck,
+                ..
+            }) => "once the project recheck ends".into(),
+            _ => "when the project is quiet".into(),
+        };
+        format!("hear the attempt's report; Shadows checks it {when}")
     }
 
     fn restart_step(run: &TaskRun, needs: Value) -> Option<NextStep> {

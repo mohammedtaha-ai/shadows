@@ -179,6 +179,7 @@ pub use core_runs::{AttemptFile, AttemptNotice, DoneMark, FileDiff, Need, ReadyG
 pub use core_runs::{ConflictDelivery, ConflictEvidence, ConflictInput, TaskConflict};
 pub use core_runs::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 
+pub use core_runs::AttemptChecks;
 pub use core_runs::{AttemptOrigin, CheckOutcome, CheckResult};
 
 pub use core_runs::{AgentMessage, AgentMessageId, AgentMessageState, AgentReplyNotice};

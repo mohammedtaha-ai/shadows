@@ -4,6 +4,7 @@ use crate::recheck_live::LiveRow;
 use crate::scope::Scope;
 use crate::store::{Continued, checks::Finished};
 use crate::{Attempt, AttemptId, AttemptOrigin, CheckOutcome, CheckResult, Runs, RunsError};
+use crate::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
 use code_record::VerdictOutcome;
 use core_db::Storage;
 use core_plans::{FileAction, TaskCheck, TaskContract};
@@ -67,10 +68,236 @@ impl Runs {
     }
 }
 
+/// Where a confirmation in progress stands, as only this process knows it.
+#[derive(Clone, Copy)]
+pub(crate) enum Live {
+    /// Waiting for the project to be quiet; the task whose executor was busy at the last look.
+    Quiet(Option<u32>),
+    /// Waiting for the project's checking lock.
+    Lock,
+    /// Running its checks under the lock.
+    Running,
+}
+
+/// Who holds a project's checking lock.
+#[derive(Clone, Copy)]
+pub(crate) enum Holder {
+    Task(u32),
+    Recheck,
+}
+
+/// Removes its attempt's live entry when the confirmation returns, by any path.
+struct Confirming<'a> {
+    runs: &'a Runs,
+    attempt: AttemptId,
+}
+
+impl Drop for Confirming<'_> {
+    fn drop(&mut self) {
+        self.runs.live_map().remove(&self.attempt);
+    }
+}
+
+/// Names its project's lock holder until the lock is released.
+pub(crate) struct Holding<'a> {
+    runs: &'a Runs,
+    project: ProjectId,
+}
+
+impl Drop for Holding<'_> {
+    fn drop(&mut self) {
+        self.runs.holders().remove(&self.project);
+    }
+}
+
+/// How a refusal or a note spells the HEADs some finished checks ran at.
+pub(crate) struct HeadLine;
+
+impl HeadLine {
+    fn short(head: &str) -> &str {
+        head.get(..7).unwrap_or(head)
+    }
+
+    /// The one HEAD every row ran at and left unmoved; none for no row, several, or a move.
+    pub(crate) fn single<'a>(
+        rows: impl IntoIterator<Item = (Option<&'a str>, Option<&'a str>)>,
+    ) -> Option<String> {
+        let mut one: Option<&str> = None;
+        for (before, after) in rows {
+            let (Some(before), Some(after)) = (before, after) else {
+                return None;
+            };
+            if before != after || one.is_some_and(|h| h != before) {
+                return None;
+            }
+            one = Some(before);
+        }
+        one.map(str::to_string)
+    }
+
+    /// `at <short sha>`, `at several HEADs`, or `at an unknown HEAD` when no row finished.
+    pub(crate) fn of<'a>(
+        rows: impl IntoIterator<Item = (Option<&'a str>, Option<&'a str>)> + Clone,
+    ) -> String {
+        if rows.clone().into_iter().next().is_none() {
+            return "at an unknown HEAD".into();
+        }
+        match Self::single(rows) {
+            Some(head) => format!("at {}", Self::short(&head)),
+            None => "at several HEADs".into(),
+        }
+    }
+
+    /// ` (<before> → <after>)`, short shas, for a row whose HEAD moved during its run, else empty.
+    pub(crate) fn moved(before: Option<&str>, after: Option<&str>) -> String {
+        match (before, after) {
+            (Some(before), Some(after)) if before != after => {
+                format!(" ({} → {})", Self::short(before), Self::short(after))
+            }
+            _ => String::new(),
+        }
+    }
+}
+
+impl Runs {
+    fn live_map(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<AttemptId, Live>> {
+        self.inner
+            .confirming
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    fn holders(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<ProjectId, Holder>> {
+        self.inner
+            .check_holders
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Names `holder` as the project's lock holder; call right after taking the lock, and
+    /// drop the answer right before releasing it.
+    pub(crate) fn hold_checks(&self, project: &ProjectId, holder: Holder) -> Holding<'_> {
+        self.holders().insert(project.clone(), holder);
+        Holding {
+            runs: self,
+            project: project.clone(),
+        }
+    }
+
+    /// Moves a confirmation in progress to `live`; an attempt not being confirmed is left out.
+    fn set_live(&self, attempt: &AttemptId, live: Live) {
+        if let Some(entry) = self.live_map().get_mut(attempt) {
+            *entry = live;
+        }
+    }
+}
+
 impl Runs {
     pub async fn check_results(&self, id: &AttemptId) -> Result<Vec<CheckResult>, RunsError> {
         self.inner.store.get(id).await?;
         self.inner.store.check_results(id).await
+    }
+
+    /// The attempt's check rows and where its confirmation stands.
+    pub async fn attempt_checks(&self, id: &AttemptId) -> Result<AttemptChecks, RunsError> {
+        let attempt = self.inner.store.get(id).await?;
+        self.attempt_checks_of(&attempt).await
+    }
+
+    pub(crate) async fn attempt_checks_of(
+        &self,
+        attempt: &Attempt,
+    ) -> Result<AttemptChecks, RunsError> {
+        let checks = self.inner.store.check_results(&attempt.id).await?;
+        let mut due: BTreeSet<(u32, String)> = self
+            .inner
+            .store
+            .check_specs(&attempt.id)
+            .await?
+            .into_iter()
+            .map(|(task, _, check)| (task, check.id))
+            .collect();
+        if self.due_contract(attempt).await?.is_some() {
+            due.insert((attempt.task, CONTRACT_CHECK.into()));
+        }
+        due.extend(checks.iter().map(|row| (row.for_task, row.id.clone())));
+        let confirmation = self.confirmation_of(attempt, &due, &checks);
+        Ok(AttemptChecks {
+            confirmation,
+            checks,
+        })
+    }
+
+    /// Finished results first, so a read after the last finish is final whatever the live
+    /// map still says; then the live map; else waiting for no one Shadows can name.
+    fn confirmation_of(
+        &self,
+        attempt: &Attempt,
+        due: &BTreeSet<(u32, String)>,
+        rows: &[CheckResult],
+    ) -> Confirmation {
+        let at = |state, waiting_for, head| Confirmation {
+            state,
+            waiting_for,
+            head,
+        };
+        if due.is_empty() {
+            return at(ConfirmationState::None, None, None);
+        }
+        let finished: Vec<&CheckResult> = due
+            .iter()
+            .filter_map(|(task, id)| {
+                rows.iter()
+                    .find(|row| row.for_task == *task && row.id == *id && row.finished_at.is_some())
+            })
+            .collect();
+        if finished.len() == due.len() {
+            let failed = finished.iter().any(|row| !Self::judged_passed(row));
+            let head = HeadLine::single(
+                finished
+                    .iter()
+                    .map(|row| (row.head_before.as_deref(), row.head_after.as_deref())),
+            );
+            let state = if failed {
+                ConfirmationState::NotPassed
+            } else {
+                ConfirmationState::Passed
+            };
+            return at(state, None, head);
+        }
+        let live = self.live_map().get(&attempt.id).copied();
+        let wait = |kind, task| Some(ConfirmationWait { kind, task });
+        match live {
+            Some(Live::Running) => at(ConfirmationState::Running, None, None),
+            Some(Live::Quiet(task)) => at(
+                ConfirmationState::Waiting,
+                wait(WaitKind::Executor, task),
+                None,
+            ),
+            Some(Live::Lock) => {
+                let holder = self.holders().get(&attempt.project_id).copied();
+                let waiting_for = match holder {
+                    Some(Holder::Task(task)) => wait(WaitKind::Check, Some(task)),
+                    Some(Holder::Recheck) => wait(WaitKind::Recheck, None),
+                    None => wait(WaitKind::Check, None),
+                };
+                at(ConfirmationState::Waiting, waiting_for, None)
+            }
+            None => at(ConfirmationState::Waiting, None, None),
+        }
+    }
+
+    /// Passed, or a `contract` check that could not run, which judged nothing.
+    fn judged_passed(row: &CheckResult) -> bool {
+        row.outcome == Some(CheckOutcome::Passed)
+            || (row.id == CONTRACT_CHECK && row.outcome == Some(CheckOutcome::NotRun))
+    }
+
+    /// Confirms one attempt now, as its turn's end would, and answers its error.
+    #[cfg(feature = "test-support")]
+    pub async fn confirm_for_test(&self, id: &AttemptId) -> Result<(), RunsError> {
+        let attempt = self.inner.store.get(id).await?;
+        self.confirm_attempt(&attempt).await
     }
 
     pub(crate) async fn confirm(&self, attempt: &Attempt) {
@@ -86,6 +313,9 @@ impl Runs {
                 // The owner's one-row check, not the thread's whole history.
                 if self.inner.operations.thread_is_busy(&thread).await? {
                     busy = true;
+                    // Named on each pass, so a read names the executor busy now.
+                    let task = self.inner.store.task_of_thread(&thread).await?;
+                    self.set_live(&attempt.id, Live::Quiet(task));
                     break;
                 }
             }
@@ -144,6 +374,12 @@ impl Runs {
         if self.inner.store.continued(&attempt.id).await? {
             return Ok(());
         }
+        self.live_map()
+            .insert(attempt.id.clone(), Live::Quiet(None));
+        let _confirming = Confirming {
+            runs: self,
+            attempt: attempt.id.clone(),
+        };
         let contract = self.due_contract(attempt).await?;
         let checks = self.inner.store.check_specs(&attempt.id).await?;
         let recorded = self.inner.store.check_results(&attempt.id).await?;
@@ -161,9 +397,12 @@ impl Runs {
             return self.after_checks(attempt).await;
         }
         self.wait_for_quiet(attempt).await?;
+        self.set_live(&attempt.id, Live::Lock);
         let lock = self.checking_lock(&attempt.project_id).await;
         let held = lock.lock().await;
+        let holding = self.hold_checks(&attempt.project_id, Holder::Task(attempt.task));
         self.wait_for_quiet(attempt).await?;
+        self.set_live(&attempt.id, Live::Running);
         for (task, ordinal, check) in checks {
             let result = self.run_check(attempt, task, ordinal, &check, None).await?;
             self.inner
@@ -174,6 +413,7 @@ impl Runs {
         if let Some(contract) = contract {
             self.check_contract(attempt, &contract).await?;
         }
+        drop(holding);
         drop(held);
         self.after_checks(attempt).await
     }

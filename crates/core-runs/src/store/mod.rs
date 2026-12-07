@@ -522,6 +522,18 @@ impl RunsStore {
         Ok(())
     }
 
+    /// The task an executor thread serves; none for a thread with no attempt (a Planner's or
+    /// a question's).
+    pub async fn task_of_thread(&self, thread: &ThreadId) -> Result<Option<u32>, RunsError> {
+        let task: Option<i64> = sqlx::query_scalar(
+            "SELECT task FROM run_attempts WHERE thread_id=? ORDER BY started_at, id LIMIT 1",
+        )
+        .bind(thread.as_str())
+        .fetch_optional(self.storage.reader())
+        .await?;
+        Ok(task.and_then(|task| u32::try_from(task).ok()))
+    }
+
     pub async fn get(&self, id: &AttemptId) -> Result<Attempt, RunsError> {
         let mut conn = self
             .storage

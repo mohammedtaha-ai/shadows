@@ -78,12 +78,12 @@ pub(super) struct MarkDone {
     reason: Option<String>,
 }
 
-/// The recorded command confirmations for one attempt.
+/// One attempt's check rows and where Shadows' confirmation of it stands.
 #[utoipa::path(
     get, path = "/api/attempts/{id}/checks", tag = "runs",
     params(("id" = AttemptId, Path, description = "The attempt")),
     responses(
-        (status = 200, body = Vec<shadows_core::CheckResult>),
+        (status = 200, body = shadows_core::AttemptChecks),
         (status = 404, description = "no such attempt", body = ErrorBody),
         (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
     )
@@ -91,8 +91,8 @@ pub(super) struct MarkDone {
 pub(super) async fn checks(
     State(s): State<AppState>,
     Path(attempt): Path<AttemptId>,
-) -> Result<Json<Vec<shadows_core::CheckResult>>, RunFailure> {
-    Ok(Json(s.core.runs().check_results(&attempt).await?))
+) -> Result<Json<shadows_core::AttemptChecks>, RunFailure> {
+    Ok(Json(s.core.runs().attempt_checks(&attempt).await?))
 }
 
 /// The task as its page reads it: whether it was marked done, its latest
@@ -225,7 +225,9 @@ pub(super) async fn start(
     responses(
         (status = 200, body = TaskRun),
         (status = 404, description = "no such plan version or task", body = ErrorBody),
-        (status = 409, description = "command_conflict or checks_not_passed", body = RunRefusal),
+        (status = 409, description = "command_conflict, checks_not_passed (a check failed), \
+                                      or checks_not_confirmed (Shadows has not checked it yet)",
+         body = RunRefusal),
         (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
     )
 )]
