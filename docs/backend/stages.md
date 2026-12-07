@@ -218,7 +218,7 @@ The order below is the build order; B-290 runs last.
 - Done when: `cargo test -p shadows-core --test runs_attempts`, `cargo test -p shadows-core --test project_state_next` and `cargo test -p shadows --test runs_routes --test openapi` pass, with the plan's new tests
 
 ### B-286 · The agent is told how to wait
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-07-improvements.md#b-286--the-agent-is-told-how-to-wait
 - Needs: none
 - Read: `crates/shadows-mcp/src/contract.yaml`; `crates/core-runs/contract.yaml` (`author_wait`)

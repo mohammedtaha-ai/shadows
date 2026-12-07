@@ -581,7 +581,10 @@ impl Shadows {
                        when seconds (default 45, at most 50) passed while work still runs, \
                        and none_running at once when nothing of yours runs or waits. Pass \
                        the report_ids you read as ack on the next call, or they are answered \
-                       again."
+                       again. It answers reports: an attempt's end (a committed attempt's \
+                       only after Shadows has run its checks, so review the commit then), a \
+                       conflict, an executor's reply to your question, and a recheck. Each \
+                       report says its kind."
     )]
     async fn task_wait(
         &self,
