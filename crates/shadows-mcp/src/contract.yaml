@@ -197,6 +197,11 @@ task_report_checks: >
   task_report accepts checks (default empty), one ReportedCheck per saved contract check.
   Runs validates and records them with the reported commit; the adapter only translates.
 
+plan_usage: >
+  Planner and external project grants read Runs::plan_usage_for by workflow_id. The answer
+  contains each attempt's transcript spend plus executor and check times, with partial for
+  a running operation and null for unknown values.
+
 task_checks: >
   task_checks reads the task latest committed attempt's AttemptChecks (its confirmation and its
   rows) through Runs::checks_for after its Planner grant check. task_done accepts optional reason and passes it unchanged;

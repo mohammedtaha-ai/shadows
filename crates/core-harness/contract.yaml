@@ -350,6 +350,14 @@ shapes:
 
 
 functions:
+  transcript: >
+    Resolves an executor transcript from its own trusted thread session id and project cwd.
+    Claude uses the effective launch spec's CLAUDE_CONFIG_DIR when present, otherwise
+    the platform user home's .claude. Codex resolves under its configured CodexProgram home.
+    Other harnesses answer none. Callers do lookup and reading on a blocking worker.
+  live_session_id: >
+    Answers the usable open session's id from the existing slot, without opening a
+    session or allocating a slot. Used while the first turn has yet to record its id.
   preference_key: The one storage key for per-agent AYLUL model preferences.
   service:
     prepare_context: "Records immutable prepared text, sources, sizes, cuts, digest and native session for an operation."

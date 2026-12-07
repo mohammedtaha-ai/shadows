@@ -34,6 +34,8 @@ mod rechecks;
 mod report;
 #[path = "runs_attempts/stops.rs"]
 mod stops;
+#[path = "runs_attempts/usage.rs"]
+mod usage;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -166,6 +168,15 @@ async fn fixture_titled(title: &str) -> Fixture {
 }
 
 async fn fixture_full(approve: bool, adapter: Option<Arc<ClaudeAdapter>>, title: &str) -> Fixture {
+    fixture_with_codex(approve, adapter, title, None).await
+}
+
+async fn fixture_with_codex(
+    approve: bool,
+    adapter: Option<Arc<ClaudeAdapter>>,
+    title: &str,
+    codex: Option<Arc<shadows_agent::codex::CodexProgram>>,
+) -> Fixture {
     let tmp = tempfile::tempdir().unwrap();
     let storage = Arc::new(Storage::open(&tmp.path().join("s.sqlite3")).await.unwrap());
     let root = tmp.path().join("project");
@@ -278,7 +289,14 @@ async fn fixture_full(approve: bool, adapter: Option<Arc<ClaudeAdapter>>, title:
     let (runtime, _report) = AppCore::runtime_for_tests(storage.clone()).await.unwrap();
     let runtime = Arc::new(runtime);
     let sessions = match adapter {
-        Some(adapter) => AppCore::harness_for_tests(adapter, storage.clone(), acp::test_config()),
+        Some(adapter) => AppCore::harness_for_tests(
+            adapter,
+            storage.clone(),
+            shadows_core::testing::SessionsConfig {
+                codex,
+                ..acp::test_config()
+            },
+        ),
         None => acp::fake_sessions(storage.clone()),
     };
     let core = AppCore::assemble(CoreParts {

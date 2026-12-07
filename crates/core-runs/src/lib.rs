@@ -42,6 +42,7 @@ mod scope;
 mod start;
 mod stop;
 mod store;
+mod usage;
 mod watch;
 
 use std::path::PathBuf;
@@ -58,6 +59,7 @@ pub use model::{
     TaskLesson, TaskProgress, TaskRun,
 };
 pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
+pub use model::{AttemptUsage, PlanUsage, TaskUsage};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
@@ -124,6 +126,8 @@ struct Inner {
     check_holders: Mutex<std::collections::HashMap<ProjectId, checks::Holder>>,
     /// The running recheck batches' live output, by batch id; never stored.
     live_rechecks: recheck_live::LiveRechecks,
+    /// Bounds concurrent transcript scans, even when a caller cancels a read.
+    transcript_reads: Arc<tokio::sync::Semaphore>,
     store: RunsStore,
     plans: Plans,
     harness: Arc<Harness>,
@@ -170,6 +174,7 @@ impl Runs {
                 check_holders: Mutex::new(std::collections::HashMap::new()),
                 author_reports: tokio::sync::Notify::new(),
                 live_rechecks: recheck_live::LiveRechecks::default(),
+                transcript_reads: Arc::new(tokio::sync::Semaphore::new(2)),
                 store: RunsStore::with_storage(storage),
                 plans,
                 harness,

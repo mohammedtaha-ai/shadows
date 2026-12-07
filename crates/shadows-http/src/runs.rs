@@ -18,8 +18,8 @@ use super::AppState;
 use super::failure::{ErrorBody, RunFailure, RunRefusal};
 use super::transport::Transport;
 use shadows_core::{
-    Attempt, AttemptBrief, AttemptFile, AttemptId, FileDiff, RecheckOutput, TaskConflict,
-    TaskProgress, TaskRun, WorkflowId,
+    Attempt, AttemptBrief, AttemptFile, AttemptId, FileDiff, PlanUsage, RecheckOutput,
+    TaskConflict, TaskProgress, TaskRun, WorkflowId,
 };
 
 /// A task of a plan version: `/api/workflows/{workflow}/versions/{version}/tasks/{task}`.
@@ -141,6 +141,28 @@ pub(super) async fn progress(
     Path((workflow, version)): Path<(WorkflowId, i64)>,
 ) -> Result<Json<Vec<TaskProgress>>, RunFailure> {
     Ok(Json(s.core.runs().progress(&workflow, version).await?))
+}
+
+/// Transcript usage for each attempt of this plan version.
+#[utoipa::path(
+    get,
+    path = "/api/workflows/{workflow}/versions/{version}/usage",
+    tag = "runs",
+    params(
+        ("workflow" = WorkflowId, Path, description = "The plan version"),
+        ("version" = i64, Path, description = "Its version number"),
+    ),
+    responses(
+        (status = 200, body = PlanUsage),
+        (status = 404, description = "no such plan version", body = ErrorBody),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn plan_usage(
+    State(s): State<AppState>,
+    Path((workflow, version)): Path<(WorkflowId, i64)>,
+) -> Result<Json<PlanUsage>, RunFailure> {
+    Ok(Json(s.core.runs().plan_usage(&workflow, version).await?))
 }
 
 /// The task's attempts, newest first.

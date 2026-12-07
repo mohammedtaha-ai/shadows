@@ -102,6 +102,14 @@ impl Threads {
     pub async fn get(&self, thread: &ThreadId) -> Result<PlanningThread, ThreadsError> {
         Ok(self.store.get_thread(thread).await?)
     }
+
+    /// The recorded session of a retained thread, including a removed one.
+    pub async fn harness_session_id(
+        &self,
+        thread: &ThreadId,
+    ) -> Result<Option<String>, ThreadsError> {
+        Ok(self.store.harness_session_id(thread).await?)
+    }
     /// Records the session once; a racing first completion cannot replace it.
     pub async fn record_harness_session(
         &self,

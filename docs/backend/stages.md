@@ -242,12 +242,13 @@ The order below is the build order; B-290 runs last.
 - Done when: `cargo test -p core-plans --test workflow_rules --test task_contract`, `cargo test -p shadows-core --test runs_attempts`, `cargo test -p shadows-core --test project_state_next` and `cargo test -p shadows --test planner_mcp --test openapi` pass, with the plan's new tests
 
 ### B-289 · What an attempt spent, read from the CLI's transcript
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-07-improvements.md#b-289--what-an-attempt-spent-read-from-the-clis-transcript
 - Needs: B-285 (both touch `crates/core-runs/src/model.rs` and `lib.rs`)
 - Read: `crates/core-runs/contract.yaml`; `crates/core-harness/contract.yaml`; `crates/shadows-agent/src/codex/mapping.rs`; `crates/shadows-agent/src/claude.rs`
 - Touch: the plan's B-289 **Files**
-- Done when: `cargo test -p shadows-agent --test transcript`, `cargo test -p shadows-core --test runs_attempts` and `cargo test -p shadows --test runs_routes --test openapi --test codemap` pass; then the two live tests with `-- --ignored`
+- Verified: `cargo test -p shadows-agent --lib --test transcript --test codex`, `cargo test -p shadows-core --test runs_attempts` and `cargo test -p shadows --test runs_routes --test openapi --test codemap --test planner_mcp` passed.
+- Live acceptance: Mohammed reserved both real-provider usage tests. They compiled and remain pending.
 
 ### B-290 · Acceptance: the Rasid gaps, live
 - Status: todo

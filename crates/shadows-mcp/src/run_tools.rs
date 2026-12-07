@@ -519,6 +519,23 @@ impl Shadows {
     }
 
     #[tool(
+        description = "What each attempt of this plan spent: tokens, tool calls and times, +                       read from the executor's transcript and Shadows' timing records. +                       Null is unknown."
+    )]
+    async fn plan_usage(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<TaskReadyArgs>,
+    ) -> CallToolResult {
+        answer(
+            self.core
+                .runs()
+                .plan_usage_for(&grant, &args.workflow_id)
+                .await
+                .map_err(Refusal::from),
+        )
+    }
+
+    #[tool(
         description = "Ask a task's executor a plain question (why it chose something, \
         what it ran) without changing the task: no attempt, no addition. A busy agent answers \
         when its turn ends. The reply reaches you as \"Reply from task agent · T<n>\"."

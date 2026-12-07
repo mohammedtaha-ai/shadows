@@ -5,6 +5,8 @@ mod prompt;
 mod protocol;
 mod session;
 
+pub(crate) use mapping::{CodexTally, Counts};
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -36,6 +38,10 @@ pub struct CheckedCodex {
 impl CodexProgram {
     pub fn new(executable: PathBuf, home: PathBuf) -> Self {
         Self { executable, home }
+    }
+
+    pub fn transcript(&self, session: &str) -> Option<crate::Transcript> {
+        crate::Transcript::codex(&self.home, session)
     }
 
     pub fn process_spec(

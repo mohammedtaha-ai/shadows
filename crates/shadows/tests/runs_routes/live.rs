@@ -1,9 +1,10 @@
-//! A task run end to end over HTTP on the real Claude adapter, on the
-//! person's signed-in Claude Code subscription (the executor runs in `auto`),
-//! with the executor reaching Shadows' `/mcp` on a real port. CI skips it;
-//! run it signed in, with `-- --ignored --test-threads=1`.
+//! Task runs end to end over HTTP on signed-in Claude Code and Codex, with
+//! the executor reaching Shadows' `/mcp` on a real port. CI skips these tests.
 use super::*;
 use shadows_agent::claude::ClaudeAdapter;
+use shadows_agent::codex::CodexProgram;
+use shadows_core::{OperationId, ThreadEntryKind, ThreadId};
+use std::io::{BufRead, BufReader};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -19,6 +20,171 @@ struct LiveAdapter {
 
 /// The model picked on the subscription.
 const SUBSCRIPTION_MODEL: &str = "sonnet";
+
+#[tokio::test]
+#[ignore = "live: Claude subscription"]
+async fn live_a_claude_executors_usage_reads_from_its_transcript() {
+    let live = subscription_adapter();
+    let tmp = tempfile::tempdir().unwrap();
+    let l = listening::listening_on(tmp.path(), live.adapter.clone()).await;
+    live_usage(&l.app, "claude-code", SUBSCRIPTION_MODEL).await;
+    l.app
+        .core
+        .shut_down(Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "live: Codex signed in"]
+async fn live_a_codex_executors_usage_reads_from_its_rollout() {
+    let home = PathBuf::from(
+        std::env::var_os("SHADOWS_LIVE_CODEX_HOME")
+            .expect("set SHADOWS_LIVE_CODEX_HOME to the dedicated, signed-in Codex home"),
+    );
+    let executable = std::env::var_os("SHADOWS_LIVE_CODEX_EXE")
+        .expect("set SHADOWS_LIVE_CODEX_EXE to the installed Codex executable");
+    let model = std::env::var("SHADOWS_LIVE_CODEX_MODEL")
+        .expect("set SHADOWS_LIVE_CODEX_MODEL to an offered Codex model");
+    let l = listening::listening_with(shadows_core::testing::SessionsConfig {
+        codex: Some(Arc::new(CodexProgram::new(executable.into(), home.clone()))),
+        ..acp::test_config()
+    })
+    .await;
+    let (usage, thread) = live_usage(&l.app, "codex", &model).await;
+    assert_eq!(
+        l.app.core.turns().operations(&thread).await.unwrap().len(),
+        1
+    );
+    let session = l
+        .app
+        .core
+        .threads()
+        .harness_session_id(&thread)
+        .await
+        .unwrap()
+        .unwrap();
+    let tokens = &usage["spent"]["tokens"];
+    let spent = ["input", "cache_read", "output"]
+        .into_iter()
+        .map(|key| tokens[key].as_u64().unwrap())
+        .sum::<u64>();
+    let expected = tokio::task::spawn_blocking(move || last_rollout_total(&home, &session))
+        .await
+        .unwrap();
+    assert_eq!(spent, expected);
+    l.app
+        .core
+        .shut_down(Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
+async fn live_usage(app: &App, harness: &str, model: &str) -> (Value, ThreadId) {
+    repository(&folder(app).await);
+    let workflow = approved_task(app).await;
+    app.core
+        .runs()
+        .choose_executor_for_test(&workflow, 1, harness, model, None)
+        .await
+        .unwrap();
+    let (status, attempt) = post(
+        app,
+        &format!("{}/1/attempts", tasks(&workflow)),
+        json!({"command_id":"live-usage"}),
+    )
+    .await;
+    assert_eq!(status, 201, "{attempt}");
+    assert_eq!(attempt["state"], "running", "{attempt}");
+    let thread: ThreadId = serde_json::from_value(attempt["thread_id"].clone()).unwrap();
+    let operation: OperationId = serde_json::from_value(attempt["operation_id"].clone()).unwrap();
+    let path = format!("/api/workflows/{workflow}/versions/1/usage");
+    let mut saw_partial = false;
+    let result = tokio::time::timeout(Duration::from_secs(180), async {
+        loop {
+            let recorded = app
+                .core
+                .threads()
+                .harness_session_id(&thread)
+                .await
+                .unwrap();
+            let (status, usage) = call(app, "GET", &path, None).await;
+            assert_eq!(status, 200, "{usage}");
+            let read = &usage["tasks"][0]["attempts"][0];
+            if recorded.is_none()
+                && read["partial"] == true
+                && read["spent"]["tokens"]["output"]
+                    .as_u64()
+                    .is_some_and(|v| v > 0)
+            {
+                saw_partial = true;
+            }
+            if recorded.is_some() && read["work_seconds"].is_u64() && read["partial"] == false {
+                break read.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .expect("the executor turn never finished");
+    assert!(
+        saw_partial,
+        "no token spend was visible during the first turn"
+    );
+    assert!(
+        result["spent"]["tokens"]["output"]
+            .as_u64()
+            .is_some_and(|v| v > 0),
+        "{result}"
+    );
+    let tools = app
+        .core
+        .threads()
+        .entries(&thread)
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|entry| {
+            entry.kind == ThreadEntryKind::ToolCall
+                && entry.operation_id.as_deref() == Some(operation.as_str())
+        })
+        .count();
+    assert!(tools > 0);
+    assert_eq!(result["spent"]["tool_calls"], tools);
+    (result, thread)
+}
+
+fn last_rollout_total(home: &Path, session: &str) -> u64 {
+    let dirs = |root: &Path| -> Vec<PathBuf> {
+        std::fs::read_dir(root)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .map(|entry| entry.path())
+            .collect()
+    };
+    let suffix = format!("-{session}.jsonl");
+    let file = dirs(&home.join("sessions"))
+        .iter()
+        .flat_map(|year| dirs(year))
+        .flat_map(|month| dirs(&month))
+        .flat_map(|day| std::fs::read_dir(day).unwrap())
+        .filter_map(Result::ok)
+        .find(|entry| entry.file_name().to_string_lossy().ends_with(&suffix))
+        .unwrap();
+    let mut last = None;
+    for line in BufReader::new(std::fs::File::open(file.path()).unwrap()).lines() {
+        let value: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        let total = &value["payload"]["info"]["total_token_usage"];
+        if let (Some(input), Some(output)) = (
+            total["input_tokens"].as_u64(),
+            total["output_tokens"].as_u64(),
+        ) {
+            last = Some(input + output);
+        }
+    }
+    last.expect("the only turn has a final token count")
+}
 
 /// The real adapter on the person's signed-in Claude Code, with no provider
 /// override: `auto`'s safety check runs on Anthropic's server, which MiniMax

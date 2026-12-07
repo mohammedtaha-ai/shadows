@@ -1350,6 +1350,58 @@
         ],
         "type": "string"
       },
+      "AttemptUsage": {
+        "properties": {
+          "attempt_id": {
+            "$ref": "#/components/schemas/AttemptId"
+          },
+          "check_seconds": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "check_wait_seconds": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "spent": {
+            "$ref": "#/components/schemas/Spent"
+          },
+          "work_seconds": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "attempt_id",
+          "number",
+          "spent",
+          "partial",
+          "work_seconds",
+          "check_wait_seconds",
+          "check_seconds"
+        ],
+        "type": "object"
+      },
       "AuthorReport": {
         "description": "One report kept for an external author, as a wait answers it.",
         "properties": {
@@ -7203,6 +7255,34 @@
         ],
         "type": "object"
       },
+      "PlanUsage": {
+        "properties": {
+          "partial": {
+            "type": "boolean"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskUsage"
+            },
+            "type": "array"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Spent"
+          },
+          "unknown": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks",
+          "total",
+          "partial",
+          "unknown"
+        ],
+        "type": "object"
+      },
       "PlanVersions": {
         "description": "One plan with every version, oldest first.",
         "properties": {
@@ -9221,6 +9301,33 @@
           }
         ]
       },
+      "Spent": {
+        "properties": {
+          "tokens": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Tokens"
+              }
+            ]
+          },
+          "tool_calls": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "tokens",
+          "tool_calls"
+        ],
+        "type": "object"
+      },
       "Stage": {
         "enum": [
           "idea",
@@ -10502,6 +10609,26 @@
         ],
         "type": "object"
       },
+      "TaskUsage": {
+        "properties": {
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptUsage"
+            },
+            "type": "array"
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task",
+          "attempts"
+        ],
+        "type": "object"
+      },
       "TaskWait": {
         "properties": {
           "ack": {
@@ -10735,6 +10862,37 @@
         "required": [
           "command_id",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "Tokens": {
+        "properties": {
+          "cache_read": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cache_write": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "input": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input",
+          "output",
+          "cache_read",
+          "cache_write"
         ],
         "type": "object"
       },
@@ -21706,6 +21864,68 @@
           }
         },
         "summary": "Saves the executor choice for this task on the newest version.",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/workflows/{workflow}/versions/{version}/usage": {
+      "get": {
+        "operationId": "plan_usage",
+        "parameters": [
+          {
+            "description": "The plan version",
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "description": "Its version number",
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanUsage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "Transcript usage for each attempt of this plan version.",
         "tags": [
           "runs"
         ]

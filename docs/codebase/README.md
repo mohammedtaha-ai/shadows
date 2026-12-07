@@ -233,6 +233,7 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/author.rs` | keeping an attempt's report for its external author | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/recover.rs` | settling attempts at startup | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/checks.rs` | confirming an attempt's task checks | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/usage.rs` | measuring an attempt's own executor turn | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/checks.rs` | check results SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/message.rs` | plain questions to a task's executor | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/executor_choice.rs` | validation of task executor choices | `crates/core-runs/contract.yaml` |
@@ -415,6 +416,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-agent/src/events/usage.rs` | reported turn usage | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/events/` | harness report definitions | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/usage.rs` | session cost accounting | `crates/shadows-agent/src/events.rs` |
+| `crates/shadows-agent/src/transcript.rs` | reading usage from CLI session files | `crates/shadows-agent/contract.yaml` |
 | `crates/shadows-agent/src/acp_tests.rs` | ACP boundary tests | `crates/shadows-agent/src/acp.rs` |
 | `crates/shadows-agent/src/acp.rs` | the ACP client connection to one adapter process | `crates/shadows-agent/src/acp.rs` |
 | `crates/shadows-agent/src/events.rs` |

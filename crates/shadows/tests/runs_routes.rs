@@ -22,6 +22,44 @@ mod stream;
 
 use app::{App, call, post};
 
+#[tokio::test]
+async fn plan_usage_is_served() {
+    let (app, workflow) = runs_app().await;
+    let base = format!("/api/workflows/{workflow}/versions");
+    let (status, usage) = call(&app, "GET", &format!("{base}/1/usage"), None).await;
+    assert_eq!(status, 200, "{usage}");
+    assert_eq!(
+        usage,
+        json!({
+            "tasks": [{"task":1,"attempts":[]}, {"task":2,"attempts":[]}],
+            "total":{"tokens":null,"tool_calls":null},"partial":false,"unknown":0
+        })
+    );
+    let (status, _) = call(&app, "GET", &format!("{base}/99/usage"), None).await;
+    assert_eq!(status, 404);
+}
+
+#[tokio::test]
+async fn planners_and_external_grants_read_the_same_plan_usage() {
+    let l = listening::listening_app().await;
+    let workflow = plan::approved_v1(&l.app).await;
+    let planner = listening::thread_client(&l, &l.app.thread).await;
+    let (_, external) = listening::project_client(&l).await;
+    let (status, http) = call(
+        &l.app,
+        "GET",
+        &format!("/api/workflows/{workflow}/versions/1/usage"),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{http}");
+    for client in [planner, external] {
+        let mcp = listening::ok(&client, "plan_usage", json!({"workflow_id":workflow})).await;
+        assert_eq!(mcp, http);
+        client.cancel().await.unwrap();
+    }
+}
+
 fn git(root: &Path, args: &[&str]) -> String {
     let out = std::process::Command::new("git")
         .current_dir(root)

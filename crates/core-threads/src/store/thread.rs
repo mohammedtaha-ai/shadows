@@ -10,6 +10,17 @@ use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
 use core_projects::ProjectId;
 
 impl super::ThreadsStore {
+    pub(in super::super) async fn harness_session_id(
+        &self,
+        thread: &ThreadId,
+    ) -> Result<Option<String>, StorageError> {
+        sqlx::query_scalar("SELECT harness_session_id FROM planning_thread WHERE id=?")
+            .bind(thread.as_str())
+            .fetch_optional(self.storage.reader())
+            .await?
+            .ok_or(StorageError::NotFound("planning_thread"))
+    }
+
     /// `harness` is the thread's CLI; the caller checks it is one
     /// Shadows knows.
     pub(in super::super) async fn create_planning_thread(

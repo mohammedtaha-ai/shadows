@@ -453,6 +453,34 @@ pub struct AttemptChecks {
     pub checks: Vec<CheckResult>,
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct AttemptUsage {
+    pub attempt_id: AttemptId,
+    pub number: u32,
+    pub spent: shadows_agent::Spent,
+    pub partial: bool,
+    #[schema(required)]
+    pub work_seconds: Option<u64>,
+    #[schema(required)]
+    pub check_wait_seconds: Option<u64>,
+    #[schema(required)]
+    pub check_seconds: Option<u64>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct TaskUsage {
+    pub task: u32,
+    pub attempts: Vec<AttemptUsage>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct PlanUsage {
+    pub tasks: Vec<TaskUsage>,
+    pub total: shadows_agent::Spent,
+    pub partial: bool,
+    pub unknown: u32,
+}
+
 /// One task's progress on the plan page: its done mark and the state of
 /// its latest attempt, none before the first.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
