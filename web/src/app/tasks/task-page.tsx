@@ -63,7 +63,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
       <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'Details' && <DetailsTab task={planTask} projectId={projectId} delivery={plan.data.delivery} executor={<ExecutorSettings saved={run.data.executor}
           pending={executor.isPending} error={executor.error} save={executor.mutateAsync} />} />}
-        {tab === 'Run' && <RunTab attempt={run.data.latest} />}
+        {tab === 'Run' && <RunTab attempt={run.data.latest} projectId={projectId} />}
         {tab === 'Diff' && <DiffTab attempt={run.data.latest} />}
         {tab === 'Report' && <ReportTab attempts={attempts.data ?? []} />}
       </div>

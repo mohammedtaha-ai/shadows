@@ -28,12 +28,13 @@ shared request `docs/shared/requests/2026-12-07-improvements.md` (accepted). B-2
 `api/openapi.json`. Live acceptance is B-290.
 
 ### F-165 · The Run tab draws the executor as the conversation does
-- Status: todo
+- Status: done (automated)
 - Plan: docs/frontend/plans/2026-12-07-improvements.md#f-165--the-run-tab-draws-the-executor-as-the-conversation-does
 - Read: `web/src/app/conversation/contract.yaml`; `web/src/app/conversation/messages.tsx` (`Messages` props); `web/src/app/conversation/use-conversation.ts`
 - Touch: the plan's F-165 **Files**
 - Needs: none (no API change)
-- Done when: `npx vitest run src/app/tasks/run-tab.test.tsx` passes with the plan's four tests, the global checks pass, and a screenshot of a running attempt's Run tab shows tool cards
+- Verified: four Run tab tests and the task-page tests passed, with typecheck, lint, build, codemap and architecture.
+- Live acceptance: Mohammed captures a running executor's tool cards during B-290.
 
 ### F-166 · The checks panel says what the confirmation waits for
 - Status: todo

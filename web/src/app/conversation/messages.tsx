@@ -49,6 +49,7 @@ export function Messages({
   harness,
   forkFrom,
   projectId,
+  emptyText,
   onPointAt,
   subagents,
   onOpenSubagent,
@@ -58,6 +59,7 @@ export function Messages({
 }: {
   entries: readonly ThreadEntry[] | undefined
   projectId: string
+  emptyText?: string
   /** A task was clicked in a plan card. */
   onPointAt: (plan: Plan, task: PlanTask) => void
   /** The running turns' subagent cards as the stream last sent them. */
@@ -213,9 +215,9 @@ export function Messages({
               <Sparkles aria-hidden className="size-5 text-accent-line" />
             </div>
             <p className="text-sm font-medium text-muted-foreground">
-              {harness === AYLUL_HARNESS
+              {emptyText ?? (harness === AYLUL_HARNESS
                 ? 'Ask AYLUL anything.'
-                : 'Ask the Planner something about this project.'}
+                : 'Ask the Planner something about this project.')}
             </p>
           </li>
         )}

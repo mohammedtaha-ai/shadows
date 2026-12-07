@@ -421,6 +421,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/tasks/details-tab.tsx` | The Details tab | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-settings.tsx` | Editing a task's saved executor choice | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/run-tab.tsx` | The latest attempt's executor thread | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/run-tab.test.tsx` | Executor thread rendering in the Run tab | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/diff-tab.tsx` | The Diff tab: the open file above, the changed files below | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/file-view.tsx` | One file at the attempt's commit with its changes marked | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/brief-panel.tsx` | One attempt's saved context from its original plan version | `web/src/app/tasks/contract.yaml` |
