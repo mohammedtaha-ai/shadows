@@ -3,31 +3,24 @@
 //! The overlap check at Start and the commit read the same patterns, so both
 //! use this one matcher: `*` stops at `/`, `**` crosses it.
 
-use globset::{Glob, GlobBuilder, GlobSet, GlobSetBuilder};
+use core_plans::WritePaths;
 
 /// A set of patterns, compiled once.
 pub(crate) struct Scope {
-    set: GlobSet,
+    writes: WritePaths,
 }
 
 impl Scope {
     /// An invalid pattern is an error. No patterns admit nothing.
     pub(crate) fn new(patterns: &[String]) -> Result<Self, String> {
-        let mut set = GlobSetBuilder::new();
-        for pattern in patterns {
-            let glob: Glob = GlobBuilder::new(&Self::normal(pattern))
-                .literal_separator(true)
-                .build()
-                .map_err(|error| format!("{pattern}: {error}"))?;
-            set.add(glob);
-        }
-        let set = set.build().map_err(|error| error.to_string())?;
-        Ok(Self { set })
+        Ok(Self {
+            writes: WritePaths::new(patterns)?,
+        })
     }
 
     /// Whether `path` (relative to the task's folder) is inside the patterns.
     pub(crate) fn admits(&self, path: &str) -> bool {
-        self.set.is_match(Self::normal(path))
+        self.writes.admits(path)
     }
 
     /// A repository path inside the project prefix and writes, without ambiguous components.

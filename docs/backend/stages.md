@@ -234,7 +234,7 @@ The order below is the build order; B-290 runs last.
 - Done when: `cargo test -p core-plans --test workflow_rules` and `cargo test -p shadows --test planner_mcp --test openapi` pass, with the plan's new tests
 
 ### B-288 · Paths stay in the project; missing reads warn; returns say `()`; one executor for many tasks
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-07-improvements.md#b-288--paths-stay-in-the-project-missing-reads-warn-returns-say--one-executor-for-many-tasks
 - Needs: B-287 (both touch `crates/core-plans/src/lib.rs` and `model.rs`)
 - Read: `crates/core-plans/contract.yaml` (`present_files`); `crates/core-runs/src/executor_choice.rs`; `crates/core-runs/src/store/executor_choice.rs`

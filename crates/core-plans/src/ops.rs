@@ -215,6 +215,31 @@ impl PlanOp {
         }
     }
 
+    /// The task as this operation leaves it, for an op that adds or changes one: what an
+    /// edit's file checks and read warnings look at before the batch is applied.
+    pub(crate) fn task_after(&self, current: &PlanContent) -> Option<TaskContent> {
+        match self {
+            PlanOp::TaskAdd { task } | PlanOp::TaskUpdate { task } => Some(task.clone()),
+            PlanOp::TaskPatch { number, set } => current.tasks.get(number).map(|task| {
+                let mut task = task.clone();
+                set.apply(&mut task);
+                task
+            }),
+            PlanOp::PhasesSet { task, .. } => current.tasks.get(task).cloned(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn edited_task_number(&self) -> Option<u32> {
+        match self {
+            PlanOp::TaskAdd { task } | PlanOp::TaskUpdate { task } => Some(task.number),
+            PlanOp::TaskPatch { number, .. } | PlanOp::PhasesSet { task: number, .. } => {
+                Some(*number)
+            }
+            _ => None,
+        }
+    }
+
     /// Every task number the operation names.
     fn numbers(&self) -> Vec<u32> {
         match self {

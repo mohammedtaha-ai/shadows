@@ -114,8 +114,13 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # task_start_status with the same arguments calls Runs::start_status_for and returns
 # StartAnswer. A Planner uses it for an individual task, including a retry. The read reserves
 # nothing. Tested by mcp_tools::task_start_status_matches_the_task_read.
-# task_executor_set { workflow_id, task_number, harness, model, effort? } saves through Runs.
-# executor_catalog reads the available CLI catalogs through Harness. Both tools are Planner-only.
+# task_executor_set { command_id, workflow_id, task_numbers, harness, model, effort? } saves
+# through Runs and returns the saved choices in task number order. It asks the caller to pass
+# every task that takes the same executor in one call. task_numbers is nonempty.
+# Tested by planner_mcp::task_executor_set_replays_by_command_id and
+# planner_mcp::task_executor_set_with_another_choice_conflicts.
+# executor_catalog reads the available CLI catalogs through Harness.
+# Both tools are available to the Planner and external project grants.
 # task_done { workflow_id, task_number, done } calls Runs::mark_done_for and answers the
 # DoneMark { task, next }; its description says a done mark also closes the executor's
 # session. Only the Planner's grant lists them. Runs' NotFound reads "not found:
@@ -186,6 +191,7 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # has acceptance items and a contract with one file, symbol, produced output and use, and
 # a link_put. Its input schema is Core's PlanOp unchanged. Tested by
 # mcp_tools::the_plan_edit_example_parses_as_the_ops_it_shows.
+# plan_edit returns the recorded EditOutcome, including its exact-read warnings when present.
 
 task_report_checks: >
   task_report accepts checks (default empty), one ReportedCheck per saved contract check.

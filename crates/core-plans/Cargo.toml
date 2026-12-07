@@ -20,6 +20,7 @@ core-operations = { path = "../core-operations" }
 core-projects = { path = "../core-projects" }
 core-threads = { path = "../core-threads" }
 core-harness = { path = "../core-harness" }
+globset = "0.4"
 json-patch = { workspace = true }
 petgraph = { workspace = true }
 schemars = { workspace = true }

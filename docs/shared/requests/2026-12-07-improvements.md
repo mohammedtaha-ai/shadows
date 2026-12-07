@@ -20,6 +20,10 @@ call.
 | `GET /api/workflows/{workflow}/versions/{version}/tasks/{task}` | — | `TaskRun` gains `confirmation: Confirmation \| null` (its latest committed attempt's) |
 | `GET /api/workflows/{workflow}/versions/{version}/usage` | — | `PlanUsage { tasks: TaskUsage[], total: Spent, partial: boolean, unknown: number }` |
 
+B-288 adds optional `warnings: string[]` to the shared `EditOutcome` schema. MCP `plan_edit`
+populates it for missing exact reads uncovered by the plan's writes. The HTTP bindings edit
+uses the same schema and omits the field because it only changes agreement bindings.
+
 - `Confirmation { state: "none" \| "waiting" \| "running" \| "passed" \| "not_passed", waiting_for: ConfirmationWait \| null, head: string \| null }`
 - `ConfirmationWait { kind: "executor" \| "check" \| "recheck", task: number \| null }` (`task` null for a recheck and after a restart)
 - `TaskUsage { task: number, attempts: AttemptUsage[] }`

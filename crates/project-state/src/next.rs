@@ -344,8 +344,9 @@ impl ProjectState {
                     NextStep::tool("executor_catalog", "list available executors", json!({})),
                     NextStep::tool(
                         "task_executor_set",
-                        "choose an executor for the task",
-                        needs,
+                        "choose an executor for the task, in one call with every task that \
+                         takes the same one",
+                        json!({"workflow_id": workflow, "task_numbers": [run.task]}),
                     ),
                 ],
                 _ if run.start.allowed => {

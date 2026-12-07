@@ -117,24 +117,28 @@ impl RunsStore {
         Ok(None)
     }
 
-    pub async fn executor_target(
+    pub async fn executor_targets(
         &self,
         workflow: &WorkflowId,
-        task: u32,
-    ) -> Result<TaskId, RunsError> {
+        tasks: &[u32],
+    ) -> Result<Vec<(u32, TaskId)>, RunsError> {
         let mut read = self
             .storage
             .reader()
             .begin()
             .await
             .map_err(StorageError::from)?;
-        target_in(&mut read, workflow, task).await.map(|(_, id)| id)
+        let plan = target_plan_in(&mut read, workflow).await?;
+        tasks
+            .iter()
+            .map(|&task| Ok((task, target(&plan, task)?)))
+            .collect()
     }
 
     pub async fn replay_executor_save(
         &self,
         command: &CommandContext,
-    ) -> Result<Option<ExecutorChoice>, RunsError> {
+    ) -> Result<Option<Vec<ExecutorChoice>>, RunsError> {
         let mut read = self
             .storage
             .reader()
@@ -144,15 +148,17 @@ impl RunsStore {
         replay_in(&mut read, command).await
     }
 
-    pub async fn record_executor_save(
+    /// One write for every task of one choice: replay first; the grant checked live once; every
+    /// task's target read again, and any task not in the newest version, or whose target moved
+    /// since `targets` was read, is NotFound with nothing written; then each choice in task order.
+    pub async fn record_executor_saves(
         &self,
         command: CommandContext,
         workflow: WorkflowId,
-        task: u32,
-        target: TaskId,
+        targets: Vec<(u32, TaskId)>,
         input: ExecutorInput,
         grant: Option<Grant>,
-    ) -> Result<ExecutorChoice, RunsError> {
+    ) -> Result<Vec<ExecutorChoice>, RunsError> {
         #[cfg(feature = "test-support")]
         {
             let gate = self.save_gate.lock().unwrap().take();
@@ -167,48 +173,66 @@ impl RunsStore {
                     if let Some(saved) = replay_in(tx, &command).await? {
                         return Ok(saved);
                     }
-                    let (plan, current) = target_in(tx, &workflow, task).await?;
-                    if target != current {
+                    let (chosen_by, actor) = match &grant {
+                        Some(grant) => {
+                            Grants::check_live_in(tx, grant).await?;
+                            crate::Runs::chooser_of(grant)?
+                        }
+                        None => (Chooser::Person, Actor::user("local")),
+                    };
+                    let plan = target_plan_in(tx, &workflow).await?;
+                    if grant
+                        .as_ref()
+                        .is_some_and(|g| g.project_id != plan.project_id)
+                    {
                         return Err(RunsError::NotFound);
                     }
-                    let (chosen_by, actor) = if let Some(grant) = &grant {
-                        Grants::check_live_in(tx, grant).await?;
-                        if grant.project_id != plan.project_id {
+                    for (task, expected) in &targets {
+                        if *expected != target(&plan, *task)? {
                             return Err(RunsError::NotFound);
                         }
-                        crate::Runs::chooser_of(grant)?
-                    } else {
-                        (Chooser::Person, Actor::user("local"))
-                    };
+                    }
+                    let (first, _) = targets.first().ok_or(RunsError::NotFound)?;
                     let by = match chosen_by {
                         Chooser::Person => "person",
                         Chooser::Planner => "planner",
                         Chooser::External => "external",
                     };
+                    let chosen_at = Storage::now();
                     let choice = ExecutorChoice {
                         harness: input.harness,
                         model: input.model,
                         effort: input.effort,
                         chosen_by,
-                        chosen_at: Storage::now(),
+                        chosen_at: chosen_at.clone(),
                     };
-                    sqlx::query(
-                        "INSERT INTO run_task_executors
+                    for (task, target) in &targets {
+                        sqlx::query(
+                            "INSERT INTO run_task_executors
                    (task_id, plan_id, harness, model, effort, chosen_by, chosen_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT(task_id) DO UPDATE SET harness=excluded.harness,
                    model=excluded.model, effort=excluded.effort, chosen_by=excluded.chosen_by,
                    chosen_at=excluded.chosen_at",
-                    )
-                    .bind(target.as_str())
-                    .bind(plan.plan_id.as_str())
-                    .bind(&choice.harness)
-                    .bind(&choice.model)
-                    .bind(&choice.effort)
-                    .bind(by)
-                    .bind(&choice.chosen_at)
-                    .execute(&mut *tx)
-                    .await?;
+                        )
+                        .bind(target.as_str())
+                        .bind(plan.plan_id.as_str())
+                        .bind(&choice.harness)
+                        .bind(&choice.model)
+                        .bind(&choice.effort)
+                        .bind(by)
+                        .bind(&chosen_at)
+                        .execute(&mut *tx)
+                        .await?;
+                        let event = JournalEntry::new("TaskExecutorChosen", actor.clone())
+                            .with_project(plan.project_id.as_str())
+                            .with_payload(serde_json::json!({
+                                "project_id": plan.project_id, "plan_id": plan.plan_id,
+                                "task": task,
+                            }));
+                        JournalEntry::append_event(tx, event, &chosen_at).await?;
+                    }
+                    let saved = vec![choice; targets.len()];
                     let save_id = crate::AttemptId::generate();
                     sqlx::query(
                         "INSERT INTO run_executor_saves (id, plan_id, task, result_json, saved_at)
@@ -216,9 +240,9 @@ impl RunsStore {
                     )
                     .bind(save_id.as_str())
                     .bind(plan.plan_id.as_str())
-                    .bind(i64::from(task))
-                    .bind(serde_json::to_string(&choice)?)
-                    .bind(&choice.chosen_at)
+                    .bind(i64::from(*first))
+                    .bind(serde_json::to_string(&saved)?)
+                    .bind(&chosen_at)
                     .execute(&mut *tx)
                     .await?;
                     CommandContext::record_command(
@@ -228,27 +252,17 @@ impl RunsStore {
                         "",
                         "ExecutorChoice",
                         save_id.as_str(),
-                        &choice.chosen_at,
+                        &chosen_at,
                     )
                     .await?;
-                    let event = JournalEntry::new("TaskExecutorChosen", actor)
-                        .with_project(plan.project_id.as_str())
-                        .with_payload(serde_json::json!({
-                            "project_id": plan.project_id, "plan_id": plan.plan_id, "task": task,
-                        }));
-                    JournalEntry::append_event(tx, event, &choice.chosen_at).await?;
-                    Ok(choice)
+                    Ok(saved)
                 })
             })
             .await
     }
 }
 
-async fn target_in(
-    tx: &mut Tx,
-    workflow: &WorkflowId,
-    task: u32,
-) -> Result<(Plan, TaskId), RunsError> {
+async fn target_plan_in(tx: &mut Tx, workflow: &WorkflowId) -> Result<Plan, RunsError> {
     let plan = Plans::version_in(tx, workflow)
         .await
         .map_err(RunsError::from_plans)?;
@@ -258,19 +272,22 @@ async fn target_in(
     if plan.next.is_some() {
         return Err(RunsError::Superseded);
     }
-    let id = plan
-        .tasks
+    Ok(plan)
+}
+
+fn target(plan: &Plan, task: u32) -> Result<TaskId, RunsError> {
+    plan.tasks
         .iter()
         .find(|row| row.content.number == task)
         .map(|row| row.id.clone())
-        .ok_or(RunsError::NotFound)?;
-    Ok((plan, id))
+        .ok_or(RunsError::NotFound)
 }
 
+/// The choices a recorded command saved; a row holding one choice reads as a list of one.
 async fn replay_in(
     tx: &mut Tx,
     command: &CommandContext,
-) -> Result<Option<ExecutorChoice>, RunsError> {
+) -> Result<Option<Vec<ExecutorChoice>>, RunsError> {
     let save = CommandContext::classify(tx, command, SCOPE, "")
         .await
         .map_err(|err| match err {
@@ -283,5 +300,9 @@ async fn replay_in(
             .bind(save)
             .fetch_one(tx)
             .await?;
-    Ok(Some(serde_json::from_str(&json)?))
+    let saved: serde_json::Value = serde_json::from_str(&json)?;
+    Ok(Some(match saved {
+        serde_json::Value::Array(_) => serde_json::from_value(saved)?,
+        one => vec![serde_json::from_value(one)?],
+    }))
 }

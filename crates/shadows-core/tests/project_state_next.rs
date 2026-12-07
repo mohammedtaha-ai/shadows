@@ -418,8 +418,8 @@ async fn next_leads_from_an_approved_plan_to_a_start() {
     let unchosen = f.external_state().await;
     assert!(has_step(&unchosen, "executor_catalog"));
     assert_eq!(
-        step(&unchosen, "task_executor_set")["needs"]["task_number"],
-        1
+        step(&unchosen, "task_executor_set")["needs"]["task_numbers"],
+        json!([1])
     );
     f.core
         .runs()
@@ -1155,5 +1155,29 @@ async fn a_waiting_confirmation_names_whom_it_waits_for() {
     .unwrap();
     confirming.await.unwrap().unwrap();
     storage.close().await.unwrap();
+    f.close().await;
+}
+
+#[tokio::test]
+async fn the_executor_step_names_task_numbers() {
+    let f = Fixture::new().await;
+    let (draft, outcome) = f.draft().await;
+    let (workflow, revision) = f.add_task(&draft).await;
+    f.link_outcome(&draft, outcome).await;
+    f.core
+        .plans()
+        .approve("approve".into(), &workflow, revision)
+        .await
+        .unwrap();
+    f.tool(
+        &f.external,
+        "project_git_init",
+        json!({"project_id": f.project}),
+    )
+    .await;
+    let unchosen = f.external_state().await;
+    let set = step(&unchosen, "task_executor_set");
+    assert_eq!(set["needs"]["task_numbers"], json!([1]), "{set}");
+    assert!(set["needs"].get("task_number").is_none(), "{set}");
     f.close().await;
 }

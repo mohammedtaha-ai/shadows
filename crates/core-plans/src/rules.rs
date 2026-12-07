@@ -11,6 +11,7 @@ use super::dependency_graph::DependencyGraph;
 
 use super::model::Model;
 use super::model::{Link, LinkKind, PlanContent};
+use crate::{PlanOp, TaskContent, WritePaths};
 
 /// One broken or missing thing, named so a person can act on it: tasks as `T4`.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
@@ -93,6 +94,13 @@ impl Rules {
                     "T{n} has more than one acceptance item {item}"
                 )));
             }
+            for (field, paths) in [("reads", &task.reads), ("writes", &task.writes)] {
+                for path in paths.iter().filter(|path| Self::leaves_project(path)) {
+                    problems.push(Problem::new(format!(
+                        "T{n} {field} `{path}` leaves the project"
+                    )));
+                }
+            }
         }
         let mut seen_links = HashSet::new();
         let mut reported_links = HashSet::new();
@@ -118,6 +126,51 @@ impl Rules {
             )));
         }
         problems
+    }
+
+    /// A task path is project-relative with forward slashes: an absolute path, a drive, a
+    /// backslash or a `..` part would name a file outside the project folder.
+    fn leaves_project(path: &str) -> bool {
+        path.starts_with('/')
+            || path.contains('\\')
+            || path.contains(':')
+            || path.split('/').any(|part| part == "..")
+    }
+
+    pub(crate) fn exact_reads(task: &TaskContent) -> impl Iterator<Item = &str> {
+        task.reads
+            .iter()
+            .map(String::as_str)
+            .filter(|path| !path.contains(['*', '?', '[']))
+    }
+
+    pub(crate) fn read_warnings(
+        content: &PlanContent,
+        ops: &[PlanOp],
+        present: &HashSet<String>,
+    ) -> Vec<String> {
+        let numbers: BTreeSet<_> = ops.iter().filter_map(PlanOp::edited_task_number).collect();
+        let writes = std::cell::OnceCell::new();
+        let mut warnings = Vec::new();
+        for task in numbers.iter().filter_map(|n| content.tasks.get(n)) {
+            for path in Self::exact_reads(task).filter(|path| !present.contains(*path)) {
+                let writes = writes.get_or_init(|| {
+                    content
+                        .tasks
+                        .values()
+                        .filter_map(|task| WritePaths::new(&task.writes).ok())
+                        .collect::<Vec<_>>()
+                });
+                if !writes.iter().any(|writes| writes.admits(path)) {
+                    warnings.push(format!(
+                        "T{} reads `{path}`, which is not in the project and no task of this \
+                         plan writes it",
+                        task.number
+                    ));
+                }
+            }
+        }
+        warnings
     }
 }
 

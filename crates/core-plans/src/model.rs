@@ -330,6 +330,10 @@ pub struct EditOutcome {
     pub revision: i64,
     pub summary: String,
     pub changed_tasks: Vec<u32>,
+    /// Exact reads that were absent from the project at edit time and that no task writes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub warnings: Vec<String>,
 }
 
 /// What `draft_start` answered: the version, which never changes as the draft

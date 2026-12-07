@@ -209,7 +209,7 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/lib.rs` | the Runs service | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/model.rs` | attempt values | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/error.rs` | run refusals | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/scope.rs` | matching paths against a task's writes | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/scope.rs` | enforcing task write scopes | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/ready.rs` | whether a task may start now | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/ready_group.rs` | the tasks the Planner may start together | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/start.rs` | starting an attempt | `crates/core-runs/contract.yaml` |
@@ -320,6 +320,7 @@ pattern to follow, not merely an example.
 | `crates/core-plans/src/store/view.rs` | showing a plan version in its conversation | `crates/core-plans/src/store/view.rs` |
 | `crates/core-plans/src/ops.rs` | applying one batch of plan edits | `crates/core-plans/src/ops.rs` |
 | `crates/core-plans/src/rules.rs` | what makes a plan invalid or unready | `crates/core-plans/src/rules.rs` |
+| `crates/core-plans/src/write_paths.rs` | matching project files against task write patterns | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/scope.rs` | plan calls made under an MCP grant | `crates/core-plans/src/scope.rs` |
 | `crates/core-plans/src/conversation.rs` | the plan in the conversation | `crates/core-plans/src/conversation.rs` |
 | `crates/core-grants/src/` | grant authorization | `crates/core-grants/src/lib.rs` |

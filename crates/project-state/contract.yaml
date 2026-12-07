@@ -77,7 +77,8 @@ functions:
         and the person on the map page; a missing outcome: the person on the roadmap page; none:
         the person on the plan page), then per unfinished live task Runs::task. With no attempt,
         start.code maps to the tool that clears it (not_git: project_git_init;
-        no_executor_choice: executor_catalog and task_executor_set; allowed: task_start); other
+        no_executor_choice: executor_catalog and task_executor_set with workflow_id and
+        task_numbers holding the task number; allowed: task_start); other
         codes add nothing. With one, Runs::result_phase: Running, Reporting, ReportWaiting give
         the hearing step by Runs::hears (an external grant that hears: task_wait, whose text in
         Reporting, while TaskRun.confirmation is waiting, says whom Shadows' check waits for:
@@ -147,7 +148,7 @@ obligations:
   - rule: A pending, not outdated proposal is the person's step, except for a project grant's own proposal (its grant_id), which is the agent's <kind>_approve step "ask the person, then approve on their Accept"; its own latest proposed decision revision is a decision_accept step. A first map carrying a waiver stays the person's step.
     tested_by: [an_external_agent_is_told_to_ask_then_approve_its_own_proposal, a_first_map_with_a_waiver_is_left_to_the_person]
   - rule: next leads each stage to its step, a draft to its approval, a task from its first start through its report to done, keeps the task that unblocks the others, and differs between grants only in who hears an attempt; the HTTP state view has no next.
-    tested_by: [project_state_next, an_external_agent_is_told_to_ask_then_approve_its_own_proposal, a_first_map_with_a_waiver_is_left_to_the_person, next_leads_a_draft_to_approval, next_leads_from_a_report_to_done, next_waits_while_checks_run, next_does_not_review_an_attempt_without_a_commit, next_reviews_an_attempt_past_its_additions, next_keeps_the_task_that_unblocks, next_leads_from_an_approved_plan_to_a_start, next_names_who_hears_an_attempt]
+    tested_by: [project_state_next, an_external_agent_is_told_to_ask_then_approve_its_own_proposal, a_first_map_with_a_waiver_is_left_to_the_person, next_leads_a_draft_to_approval, next_leads_from_a_report_to_done, next_waits_while_checks_run, next_does_not_review_an_attempt_without_a_commit, next_reviews_an_attempt_past_its_additions, next_keeps_the_task_that_unblocks, next_leads_from_an_approved_plan_to_a_start, next_names_who_hears_an_attempt, the_executor_step_names_task_numbers]
     note: The tests live in crates/shadows-core/tests/project_state_next.rs.
 
 not_the_caller's:

@@ -57,7 +57,7 @@ modules:
   lib.rs: the Runs service, its queries and done marks
   model.rs: attempt types
   error.rs: run refusals
-  scope.rs: the pattern matcher shared by the overlap check and the report check
+  scope.rs: task write-scope enforcement over Plans' WritePaths
   ready.rs: whether a task may start now
   ready_group.rs: the tasks the Planner may start together
   git.rs: git calls in a project folder
@@ -90,7 +90,13 @@ modules:
   store/recover.rs: startup SQL
 
 dependencies:
-  plans: Plans reads the frozen version, its tasks, its links and the tasks other plans' links reach; Plans::execution_plan_in decides, inside Runs' snapshot or write, whether a version may start work. Plans::task_context_in assembles, inside the same write, the context an attempt saves. Plans::task_lineage_in and Plans::version_in give, in a done mark's read snapshot, the earlier versions a carried task came from (carried_attempt).
+  plans: >-
+    Plans reads the frozen version, its tasks, its links and the tasks other plans' links reach.
+    Plans::execution_plan_in decides, inside Runs' snapshot or write, whether a version may start work.
+    Plans::task_context_in assembles, inside the same write, the context an attempt saves.
+    Plans::task_lineage_in and Plans::version_in give, in a done mark's read snapshot, the earlier
+    versions a carried task came from (carried_attempt). WritePaths matches project files against
+    a task's declared write patterns.
   harness: Harness opens the executor session in its project's folder on the attempt's harness, model, effort and mode, releases it, and answers a CLI's catalog, which an executor choice is checked against before it is saved.
   turns: Turns sends the first turn and stops it, and queues the Planner's notice in the executor's name (Turns::queue_notice).
   threads: Threads creates the executor thread inside the Start write, and reads the executor's entries for a lessons record and a failed notice's last message.
@@ -199,8 +205,17 @@ functions:
   conflict: "(attempt) -> Option<TaskConflict>; unknown attempt NotFound; null for an attempt with no conflict. Reads only"
   report: "(grant, commit, report, checks) -> Attempt; the executor grant's attempt must be Running (Committed is AlreadyCommitted); then, in order: commit is a hex SHA git resolves to a commit (UnknownCommit), reachable from HEAD (NotOnBranch), not reachable from start_head (NotNew); changes at least one file (EmptyCommit with its full sha when Git::changes is empty); every path it changes against its first parent (a root commit against nothing, a rename as both ends) lies inside writes, a path outside the project folder outside them (OutsideWrites, all listed); none it adds or modifies is binary by git's numstat (BinaryFiles, all listed), a check skipped when the attempt's plan version (read_plan) is the setup plan, is_setup: its title trimmed equals Setup in any case; last, dirty finds nothing uncommitted inside writes (DirtyScope, all listed; a change outside writes does not refuse it). A refusal leaves the attempt Running. On acceptance the attempt becomes Committed with the full sha and the trimmed report; only a Running attempt with no conflict_json moves, in the record's own write; a report that loses to an accepted conflict, even one accepted after its preflight, is ContractConflict"
   init_git: "(grant) -> String; a Thread (Planner) or external Project grant, else NotFound; the folder from Projects (NoFolder when none); a folder inside any work tree, its own or a parent's, is AlreadyGit; then Codebase::refresh_inventory and Codebase::inventory page by page (prefix empty, limit 200, after the page's next), collecting every entry whose excluded_reason is secret or dependencies; a page Indexing or Missing, or InventoryStale after one fresh start from the first page, is NotListed, nothing written yet; then git init; Git::exclude appends one line per collected path to .git/info/exclude (`/` + the path, its backslash, star, question mark, brackets, bang and hash escaped by a backslash, a trailing `/` for a path that is a folder on disk, a link not followed); then Git::commit_all, git add -A and one commit `Initial commit` as Shadows <shadows@localhost> with --allow-empty, so an empty folder gets one; a git failure Unavailable; answers the full sha, writes no project file, logs runs.git_initialised with the commit and the number of paths left out"
-  set_executor: "(command, workflow, version, task, input) -> ExecutorChoice; a person saves on the newest version"
-  set_executor_for: "(grant, workflow, task, input) -> ExecutorChoice; the Planner or external project grant is carried into the shared save; a Planner's choice is chosen_by planner under Thread/<thread>, an external project grant's is chosen_by external under Grant/<grant id>, both only on the grant's own project; the read maps person, planner and external and refuses any other stored value as a storage error"
+  set_executor: "(command, workflow, version, task, input) -> ExecutorChoice; a person saves one choice through the shared write on the newest version, keeping the Settings command fingerprint and replaying older single-choice outcomes"
+  set_executor_for: >-
+    (grant, command_id, workflow, tasks, input) -> Vec<ExecutorChoice>; a Planner or external
+    project grant only on its own project. The nonempty task list is sorted and deduplicated
+    for the run.executor_set fingerprint. A replay answers every recorded choice before
+    validating the live catalog, and changed tasks or choice yield CommandConflict. Validate
+    the catalog once. The write checks replay first, then the live grant and every target ID
+    on the newest version before saving any choice. A missing, moved or superseded target
+    yields NotFound. Each choice and its TaskExecutorChosen
+    event is written in task number order with one command outcome. A Planner is chosen_by
+    planner under Thread/<thread>; an external grant is external under Grant/<grant id>.
   start_for: "(grant, workflow, task) -> Attempt; the Planner or external project grant checked, then Start on the saved choice with a fresh command id"
   mark_done_for: "(grant, workflow, task, done, reason) -> DoneMark; a Planner or external project grant checked as start_for, then mark_done with the reason; a done mark answers next from ready_group, which the Planner starts on its own (Mohammed, 2026-11-11); a mark on a version that admits no new attempt still succeeds, with next empty, and starts nothing"
   ready_for: "(grant, workflow) -> ReadyGroup; a Thread or Project grant checked as start_for (same project, else NotFound); Plans::execution_plan's refusal is Archived, NotFrozen or Superseded; else the version's ready_group, empty when nothing is ready. MCP task_ready only"
@@ -422,6 +437,8 @@ obligations:
     tested_by: [the_planners_diff_shows_patches_up_to_its_bound]
   - rule: Repository paths must stay under the project prefix and contain no empty, dot or parent component.
     tested_by: [a_path_under_the_folder_is_admitted_and_one_that_climbs_is_not]
+  - rule: An executor batch validates all targets and its live grant before writing, replays every choice without the catalog, and preserves Settings command replays.
+    tested_by: [one_call_sets_the_executor_of_many_tasks, an_unknown_task_saves_no_choice, a_revoked_grant_between_check_and_write_saves_no_choice, a_batch_racing_a_new_version_saves_no_choice, a_retry_of_a_batch_replays_it, a_retry_replays_even_when_the_catalog_is_down, a_settings_save_recorded_before_batches_still_replays]
   - rule: On the subscription the Planner reads the commit with its own tools after the notice before judging.
     tested_by: [live_the_planner_reads_the_commit_before_it_judges]
   - rule: Start opens one Running attempt on an executor thread with the saved choice's harness, model and effort, recording the HEAD it saw.

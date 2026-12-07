@@ -190,7 +190,7 @@ pub struct SymbolWork {
     pub name: String,
     #[serde(default)]
     pub inputs: Vec<ContractValue>,
-    /// What it answers; null for a class.
+    /// What it answers: `()` for nothing; null for a class.
     #[serde(default)]
     pub returns: Option<ContractValue>,
     /// Short sentences saying what it does, never its code.
@@ -569,7 +569,10 @@ impl ContractRules {
                 .as_ref()
                 .is_some_and(|r| !r.type_name.trim().is_empty());
             if s.kind != SymbolKind::Class && !returns {
-                say(format!("`{id}` needs a return type"));
+                say(format!(
+                    "`{id}` needs a return type; write {{\"type_name\": \"()\"}} for one that \
+                     returns nothing"
+                ));
             }
             if s.behavior.is_empty() || s.behavior.iter().any(|b| b.trim().is_empty()) {
                 say(format!("`{id}` says no behavior"));

@@ -711,3 +711,24 @@ fn task_patch_and_task_update_of_one_task_in_one_batch_are_refused() {
     .unwrap_err();
     assert_eq!(messages(err), vec!["two operations on T4 in one edit"]);
 }
+
+#[test]
+fn a_path_that_leaves_the_project_is_a_problem() {
+    for (reads, writes) in [
+        ("/etc/x", "src/a"),
+        ("src/a", "C:/x"),
+        ("a\\b", "src/a"),
+        ("src/a", "../x"),
+    ] {
+        let mut t1 = task(1, "edge");
+        t1.reads = vec![reads.into()];
+        t1.writes = vec![writes.into()];
+        let err = Ops::apply(&empty(), &[PlanOp::TaskAdd { task: t1 }]).unwrap_err();
+        let bad = if reads == "src/a" {
+            format!("T1 writes `{writes}` leaves the project")
+        } else {
+            format!("T1 reads `{reads}` leaves the project")
+        };
+        assert_eq!(messages(err), vec![bad]);
+    }
+}

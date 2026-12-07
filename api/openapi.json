@@ -3128,6 +3128,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "warnings": {
+            "description": "Exact reads that were absent from the project at edit time and that no task writes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "workflow_id": {
             "$ref": "#/components/schemas/WorkflowId"
           }
@@ -9681,7 +9688,7 @@
               },
               {
                 "$ref": "#/components/schemas/ContractValue",
-                "description": "What it answers; null for a class."
+                "description": "What it answers: `()` for nothing; null for a class."
               }
             ]
           }
