@@ -3,9 +3,9 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import type { Attempt } from '@/api/runs'
-import { runningOperation, toolCardEntry, toolCardFixture } from '@/test/contract-fixtures'
+import { entryOfKind, runningOperation, toolCardEntry, toolCardFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
-import { type TestApp, startApp, until } from '@/test/test-app'
+import { type Answer, type TestApp, startApp, until } from '@/test/test-app'
 
 let app: TestApp | undefined
 afterEach(() => { app?.unmount(); app = undefined })
@@ -17,7 +17,7 @@ const attempt: Attempt = {
   reason: null, report: null, addition: null, origin: 'start',
 }
 
-async function open(harness = 'claude-code', showHistory = false) {
+async function open(harness = 'claude-code', showHistory = false, overrides: Record<string, Answer> = {}) {
   const routes = answers({ taskRun: {
     task: 1, author_waiting: false, done: false, done_at: null, done_reason: null,
     latest: { ...attempt, harness }, needs: [], executor: null,
@@ -27,7 +27,7 @@ async function open(harness = 'claude-code', showHistory = false) {
   routes['GET /api/threads/t1/entries'] = showHistory ? [toolCardEntry('old', 'Bash', toolCardFixture({
     tool: 'Bash', kind: 'execute', target: 'git status --short',
   }))] : []
-  const a = (app = await startApp('/projects/p1/workflows/w1/versions/1/tasks/1', routes))
+  const a = (app = await startApp('/projects/p1/workflows/w1/versions/1/tasks/1', { ...routes, ...overrides }))
   await until(() => a.button('Run') !== undefined)
   await act(async () => a.button('Run')?.click())
   const source = a.sources.find((item) => item.param('thread_id') === 't1')!
@@ -60,4 +60,17 @@ it('offers no composer or fork', async () => {
 it('uses the attempt’s harness', async () => {
   const { a } = await open('codex')
   expect(a.container.querySelector('[role="tabpanel"]')?.textContent).toContain('CLIcodex')
+})
+
+it('shows a permission request without offering to answer it', async () => {
+  const options = [{ option_id: 'allow', name: 'Allow once', kind: 'allow_once' }]
+  const { a } = await open('claude-code', false, {
+    'GET /api/threads/t1/entries': [{ ...entryOfKind('permission', 'PermissionAsked', 'Run guarded command'),
+      card: { request_id: 'r1', options } }],
+    'GET /api/aylul/permissions': [{ request_id: 'r1', thread_id: 't1', agent: 'Executor',
+      title: 'Run guarded command', options, asked_at: '2026-12-07T10:00:00Z' }],
+  })
+  await until(() => a.text().includes('Run guarded command'))
+  expect(a.calls).not.toContain('GET /api/aylul/permissions')
+  expect(a.button('Allow once')).toBeUndefined()
 })

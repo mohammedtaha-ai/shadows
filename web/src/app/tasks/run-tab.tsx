@@ -22,7 +22,7 @@ function RunThread({ attempt, projectId }: { attempt: Attempt; projectId: string
     <Messages entries={run.entries.data} loading={!run.stream.caughtUp && !run.entries.isError}
       reply={run.reply} running={run.running !== null} thinking={run.thinking} label={run.label}
       operations={run.operations} models={[]} harness={attempt.harness} forkFrom={null} projectId={projectId}
-      emptyText="No executor messages yet." onPointAt={() => {}} subagents={[]} tools={run.stream.tools}
+      readOnly emptyText="No executor messages yet." onPointAt={() => {}} subagents={[]} tools={run.stream.tools}
       todos={run.stream.todos} onOpenSubagent={() => {}} onOpenContext={() => {}} />
   </>
 }
