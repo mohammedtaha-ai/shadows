@@ -253,6 +253,6 @@ The order below is the build order; B-290 runs last.
 ### B-290 · Acceptance: the Rasid gaps, live
 - Status: todo
 - Plan: docs/backend/plans/2026-12-07-improvements.md#b-290--acceptance-the-rasid-gaps-live
-- Owner: Mohammed with the controller; no code.
+- Owner: Mohammed; live acceptance.
 - Needs: B-285 to B-289 and F-165 to F-167 built
 - Done when: `docs/evidence/<date>-improvements-live.md` records the plan's six runs

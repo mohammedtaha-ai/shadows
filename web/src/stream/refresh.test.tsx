@@ -12,7 +12,7 @@ import { useThreadStream } from './use-thread-stream'
 import { waitingPermissionsQuery } from '@/api/permissions'
 import { threadKeys } from '@/api/threads'
 import { designKeys } from '@/api/design'
-import { attemptChecksQuery, attemptConflictQuery, attemptsQuery, lastRecheckQuery, recheckRowsQuery, taskRunQuery } from '@/api/runs'
+import { attemptChecksQuery, attemptConflictQuery, attemptsQuery, lastRecheckQuery, planUsageQuery, recheckRowsQuery, taskRunQuery } from '@/api/runs'
 import { planProgressQuery, workflowKeys } from '@/api/workflows'
 import { elementRevisionsQuery, elementsQuery, projectStateQuery } from '@/api/project-state'
 
@@ -286,14 +286,15 @@ it('task_progress_and_record_changes_name_the_project_state_and_the_task', () =>
 
 it('task_progress_refreshes_that_tasks_run_attempts_and_plan_progress_and_no_other', () => {
   const client = new QueryClient()
-  const mine = [taskRunQuery('w1', 1, 2).queryKey, attemptsQuery('w1', 1, 2).queryKey, planProgressQuery('w1', 1).queryKey]
+  const mine = [taskRunQuery('w1', 1, 2).queryKey, attemptsQuery('w1', 1, 2).queryKey, planProgressQuery('w1', 1).queryKey,
+    planUsageQuery('w1', 1).queryKey]
   const others = [taskRunQuery('w1', 1, 3).queryKey, attemptsQuery('w1', 1, 3).queryKey, planProgressQuery('w1', 2).queryKey, planProgressQuery('w2', 1).queryKey]
   for (const queryKey of [...mine, ...others]) client.getQueryCache().build(client, { queryKey })
   dispatchRefresh(client, classifyRefresh({
     kind: 'TaskProgressChanged', seq: 1, threadId: null, operationId: null, projectId: 'p1',
     payload: { project_id: 'p1', workflow_id: 'w1', version: 1, task: 2, attempt_id: 'a1' },
   }))
-  expect(mine.map(key => client.getQueryState(key)?.isInvalidated)).toEqual([true, true, true])
+  expect(mine.map(key => client.getQueryState(key)?.isInvalidated)).toEqual([true, true, true, true])
   expect(others.map(key => client.getQueryState(key)?.isInvalidated)).toEqual([false, false, false, false])
   client.clear()
 })

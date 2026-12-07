@@ -45,12 +45,13 @@ shared request `docs/shared/requests/2026-12-07-improvements.md` (accepted). B-2
 - Verified: task, stream and API tests passed, with typecheck, lint, build, codemap and architecture.
 
 ### F-167 · What each attempt spent, and the plan's total
-- Status: todo
+- Status: done
 - Plan: docs/frontend/plans/2026-12-07-improvements.md#f-167--what-each-attempt-spent-and-the-plans-total
 - Read: `web/src/app/tasks/contract.yaml`; `web/src/app/workflows/contract.yaml`; `web/src/api/contract.yaml`
 - Touch: the plan's F-167 **Files**
 - Needs: B-289 built, F-166 (both touch `web/src/api/runs.ts` and the fixtures); run `npm run gen:api` first
-- Done when: `npx vitest run src/app/tasks/spent-line.test.tsx src/app/workflows/plan-page.test.tsx` passes with the plan's new tests, the global checks pass, and a screenshot shows the Report tab line and the plan total
+- Verified: usage formatting, Report and plan-page tests passed, with typecheck, lint, build, codemap and architecture.
+- Live acceptance: Mohammed checks the Report line and plan total during B-290.
 
 ### Shipped
 

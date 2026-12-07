@@ -648,6 +648,7 @@ feature_entry: "index.ts exposes PlanGraph and usePlan. plan-state.ts is a secon
 feature_imports: "Cross-feature production imports use declared public entries."
 
 route_entries: "plan-page.tsx, plan-map.tsx remain separate public lazy route modules declared by index.ts."
+plan_usage: "The frozen plan header shows the measured total from the same plan-version read used by the task report. It displays Core's partial flag and count of attempts with unknown usage."
 
 # TaskView opens from positive task search state; selected retains the graph
 # selection. The main canvas stays mounted/inert behind the task view, so

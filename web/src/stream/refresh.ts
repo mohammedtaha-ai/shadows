@@ -6,7 +6,7 @@ import { invalidateProjects } from '@/api/projects'
 import { invalidateEntries, invalidateOperations, invalidateThreadLists } from '@/api/threads'
 import { invalidatePermissions } from '@/api/permissions'
 import { groupKeys } from '@/api/groups'
-import { invalidateAttemptReads, invalidateExecutorChoices, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
+import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
 import type { DurableEvent } from './frames'
 import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } from './thread-registry'
@@ -121,6 +121,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
       case 'task-progress':
         invalidateTaskRun(client, target.workflowId, target.version, target.task)
         invalidatePlanProgress(client, target.workflowId, target.version)
+        invalidatePlanUsage(client, target.workflowId, target.version)
         break
     }
   }

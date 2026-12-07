@@ -22,6 +22,9 @@ export type AgentNotice = AttemptNotice | AgentReplyNotice
 export type CheckResult = components['schemas']['CheckResult']
 export type AttemptChecks = components['schemas']['AttemptChecks']
 export type Confirmation = components['schemas']['AttemptConfirmation']
+export type AttemptUsage = components['schemas']['AttemptUsage']
+export type PlanUsage = components['schemas']['PlanUsage']
+export type Spent = components['schemas']['Spent']
 export type DiffHunk = components['schemas']['DiffHunk']
 export type Need = components['schemas']['Need']
 export type AttemptBrief = components['schemas']['AttemptBrief']
@@ -34,6 +37,7 @@ const runKeys = {
   all: () => ['runs'] as const,
   tasks: () => ['runs', 'task'] as const,
   task: (workflowId: string, version: number, task: number) => ['runs', 'task', workflowId, version, task],
+  usage: (workflowId: string, version: number) => ['runs', 'usage', workflowId, version] as const,
   attempts: (workflowId: string, version: number, task: number) => ['runs', 'attempts', workflowId, version, task],
   diff: (attemptId: string) => ['runs', 'diff', attemptId],
   file: (attemptId: string, path: string) => ['runs', 'file', attemptId, path],
@@ -70,6 +74,17 @@ export function attemptsQuery(workflowId: string, version: number, task: number)
   return queryOptions({
     queryKey: runKeys.attempts(workflowId, version, task),
     queryFn: () => listAttempts(workflowId, version, task),
+    retry: retryLost,
+  })
+}
+
+/** Core's usage for a plan version, shared by its header and each Report tab. */
+export function planUsageQuery(workflowId: string, version: number) {
+  return queryOptions({
+    queryKey: runKeys.usage(workflowId, version),
+    queryFn: () => unwrap(client.GET('/api/workflows/{workflow}/versions/{version}/usage', {
+      params: { path: { workflow: workflowId, version } },
+    })),
     retry: retryLost,
   })
 }
@@ -162,6 +177,10 @@ export function invalidateRuns(queryClient: QueryClient): void {
 export function invalidateTaskRun(queryClient: QueryClient, workflowId: string, version: number, task: number): void {
   void queryClient.invalidateQueries({ queryKey: runKeys.task(workflowId, version, task) })
   void queryClient.invalidateQueries({ queryKey: runKeys.attempts(workflowId, version, task) })
+}
+
+export function invalidatePlanUsage(queryClient: QueryClient, workflowId: string, version: number): void {
+  void queryClient.invalidateQueries({ queryKey: runKeys.usage(workflowId, version) })
 }
 
 /** One attempt's check results and conflict, as TaskProgressChanged names the attempt. */

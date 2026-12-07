@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/error'
 import type { DesignElement } from '@/api/project-state'
 import { type Attempt, type AttemptBrief, type TaskRun, taskRunQuery } from '@/api/runs'
-import { agentEntry, attemptChecksFixture, planFixture, planTask, runningOperation, userEntry } from '@/test/contract-fixtures'
+import { agentEntry, attemptChecksFixture, planFixture, planTask, planUsageFixture, runningOperation, userEntry } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
 
@@ -53,6 +53,28 @@ function pick(label: string, value: string): Promise<void> {
 }
 
 describe('the task page', () => {
+  it('uses the timed usage of each attempt and labels an incomplete read', async () => {
+    const spent = { tokens: { input: 200, output: 107_500, cache_read: 300, cache_write: 0 }, tool_calls: 2 }
+    const a = (app = await startApp(PAGE, answers({
+      attempts: [attempt({ id: 'a2', number: 2 }), attempt({ state: 'committed' })],
+      planUsage: planUsageFixture({ tasks: [{ task: 1, attempts: [
+        { attempt_id: 'a1', number: 1, partial: false, spent, work_seconds: 292,
+          check_wait_seconds: 2, check_seconds: 4 },
+        { attempt_id: 'a2', number: 2, partial: true, spent: { tokens: null, tool_calls: null },
+          work_seconds: null, check_wait_seconds: null, check_seconds: null },
+      ] }] }),
+    })))
+    await until(() => a.button('Report') !== undefined)
+    await click(a.button('Report'))
+    const usage = (id: string) => a.container.querySelector(`#attempt-${id}`)?.textContent ?? ''
+    await until(() => usage('a1').includes('107.5k out'))
+    expect(usage('a1')).toContain('4m 52s work')
+    expect(usage('a1')).toContain('checks waited 2s, ran 4s')
+    expect(usage('a2')).toContain('Tokens unknown')
+    expect(usage('a2')).toContain('so far')
+    expect(usage('a2')).not.toContain('107.5k out')
+  })
+
   it('shows_reported_and_confirmed_checks_with_output_on_request', async () => {
     const committed = attempt({ state: 'committed', commit: 'abc123' })
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })

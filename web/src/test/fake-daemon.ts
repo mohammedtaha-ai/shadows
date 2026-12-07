@@ -19,6 +19,7 @@ import {
   codexHarness,
   fakeChoices,
   planFixture,
+  planUsageFixture,
   planVersionsFixture,
   projectFixture,
   taskProgress,
@@ -82,6 +83,8 @@ interface Overrides {
   plan?: Answer
   /** `GET /api/workflows/w1/versions/1/progress`; every task of the plan, not done and not started, by default. */
   progress?: Answer
+  /** `GET /api/workflows/w1/versions/1/usage`; empty by default. */
+  planUsage?: Answer
   /** `POST /api/workflows/w1/approve` */
   approve?: Answer
   /** `GET /api/workflows/w1/versions/1/tasks/1`; an unstarted task Start may run. */
@@ -222,6 +225,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
       return Response.json(all.filter((p) => p.plan_state !== 'Archived'))
     },
     'GET /api/workflows/w1': o.plan ?? planFixture(),
+    'GET /api/workflows/w1/versions/1/usage': o.planUsage ?? planUsageFixture(),
     'GET /api/workflows/w1/versions/1/progress': o.progress ?? (() => {
       const basePlan = typeof o.plan === 'function' ? planFixture() : (o.plan ?? planFixture())
       return Response.json((basePlan as Plan).tasks.map((t) => taskProgress(t.number)))

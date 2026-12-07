@@ -65,7 +65,8 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
           pending={executor.isPending} error={executor.error} save={executor.mutateAsync} />} />}
         {tab === 'Run' && <RunTab attempt={run.data.latest} projectId={projectId} />}
         {tab === 'Diff' && <DiffTab attempt={run.data.latest} />}
-        {tab === 'Report' && <ReportTab attempts={attempts.data ?? []} />}
+        {tab === 'Report' && <ReportTab attempts={attempts.data ?? []} workflowId={workflowId}
+          version={version} task={taskNumber} />}
       </div>
     </div>
   )

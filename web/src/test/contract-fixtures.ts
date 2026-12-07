@@ -11,12 +11,16 @@ import type { Project } from '@/api/projects'
 import type { Choice, SessionChoices } from '@/api/sessions'
 import type { InvocationView, Operation, PlanningThread, ThreadEntry, ToolCallCard } from '@/api/threads'
 import type { AnsweredItem, VisionProposal, WaitingItem } from '@/api/design'
-import type { AttemptChecks, CheckResult, Confirmation } from '@/api/runs'
+import type { AttemptChecks, CheckResult, Confirmation, PlanUsage } from '@/api/runs'
 
 export function attemptChecksFixture(state: Confirmation['state'] = 'none', checks: CheckResult[] = [],
   extra: Partial<Confirmation> = {}): AttemptChecks {
   return { confirmation: { state, head: null, waiting_for: null, ...extra }, checks }
 }
+
+export const planUsageFixture = (extra: Partial<PlanUsage> = {}): PlanUsage => ({
+  tasks: [], total: { tokens: null, tool_calls: null }, partial: false, unknown: 0, ...extra,
+})
 
 const externalProposal = {
   id: 'external-proposal', thread_id: null, grant_id: 'g1', connection_id: 'c1',
