@@ -115,17 +115,22 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
   events name the other attempt, so the web refreshes every waiting checks read of the project on
   them (F-166). Runs writes nothing for it.
 - Live map: `inner.confirming: std::sync::Mutex<HashMap<AttemptId, Live>>`, private
-  `enum Live { Waiting(ConfirmationWait), Running }`, plus `inner.check_holders:
+  `enum Live { Quiet(Option<u32>), Lock, Running }`, plus `inner.check_holders:
   std::sync::Mutex<HashMap<ProjectId, Holder>>`, private `enum Holder { Task(u32), Recheck }`, set
   right after the project's check lock is taken (by `confirm_attempt`, by a recheck batch) and
   removed right before it is released.
-  - `wait_for_quiet` sets `Live::Waiting({ kind: Executor, task })` for the first busy thread,
-    `task` from `RunsStore::task_of_thread(thread) -> Option<u32>`:
+  - `wait_for_quiet` sets `Live::Quiet(task)` on **each pass** of its once-a-second loop, for
+    that pass's first busy thread, so the task named is always the one busy now; `task` from
+    `RunsStore::task_of_thread(thread) -> Option<u32>`:
     `SELECT task FROM run_attempts WHERE thread_id=? ORDER BY started_at, id LIMIT 1` (an
     executor thread serves one task; a Planner or question thread has no row → `None`).
-  - Before taking the lock, `confirm_attempt` sets `Live::Waiting` from the holder:
-    `Holder::Task(n)` → `{ kind: Check, task: Some(n) }`; `Holder::Recheck` →
-    `{ kind: Recheck, task: None }`; no holder → keeps the last wait.
+  - Before taking the lock, `confirm_attempt` sets `Live::Lock`. Who holds the lock is **not
+    copied** into the entry: `confirmation_of` reads `check_holders` for the attempt's project at
+    the time of the read, so when T2 releases and T3 takes the lock before T1, the next read
+    names T3. `Holder::Task(n)` → `{ kind: Check, task: Some(n) }`; `Holder::Recheck` →
+    `{ kind: Recheck, task: None }`; no holder at that moment (between one release and the next
+    take) → `{ kind: Check, task: None }`.
+  - `Live::Quiet(task)` reads `{ kind: Executor, task }`.
   - Once it holds the lock and the second quiet wait passed, `Live::Running`.
   - `confirm_attempt` removes the entry on every return path (a guard type whose `Drop` removes
     it, so an early `?` cannot leave it).
@@ -166,6 +171,11 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
     before any confirmation → `Waiting`.
   - `checks.rs` `finished_results_win_over_the_live_map`: every row finished, live map still
     `Running` → `Passed`.
+  - `checks.rs` `the_wait_names_the_lock_holder_of_the_moment`: three committed attempts T1, T2,
+    T3 of one project; T2 holds the check lock with a slow check (`git -c alias.pause=!sleep 3
+    pause`, the pattern `checks.rs` already uses), T1 and T3 wait on it (T3 committed first, so
+    it takes the lock next): T1 reads `{ Check, Some(2) }`; T2 releases, T3 takes the lock first: T1's next read is
+    `{ Check, Some(3) }` with no event written for T1.
   - `checks.rs` `a_recheck_holding_the_lock_is_named`: a recheck batch holds the project's check
     lock; a committed attempt → `Waiting({ kind: Recheck, task: None })`.
   - `checks.rs` `an_early_error_clears_the_live_entry`: `confirm_attempt` fails on a missing
@@ -174,8 +184,9 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
     step's text names `T2's executor`.
   - `runs_routes.rs` `attempt_checks_answer_their_confirmation`: `GET /api/attempts/{id}/checks`
     JSON has `confirmation.state` and `checks`.
-- [ ] **Step 2:** `cargo test -p shadows-core --test runs_attempts checks:: planner:: progress_events::` and
-  `--test project_state_next` fail on the missing types.
+- [ ] **Step 2:** `cargo test -p shadows-core --test runs_attempts` (the whole target: Cargo takes one test-name filter
+  before `--`, so `checks:: planner::` cannot be given together) and
+  `cargo test -p shadows-core --test project_state_next` fail on the missing types.
 - [ ] **Step 3:** Implement the types, the live map, `attempt_checks`, `TaskRun.confirmation`,
   the two refusals and the `next` text; switch the HTTP route and `checks_for` to `attempt_checks`.
 - [ ] **Step 4:** The commands of Step 2 pass, with `cargo test -p shadows --test runs_routes --test openapi`
@@ -274,8 +285,11 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
   the `returns` field doc: "What it answers: `()` for nothing; null for a class."
 - `Runs::set_executor_for(&self, grant, workflow, tasks: &[u32], input: ExecutorInput) -> Result<Vec<ExecutorChoice>, RunsError>`:
   one command `run.executor_set` whose params carry `tasks` sorted and without repeats (the
-  fingerprint), so a retry with the same `command_id` replays every choice. The harness and the
-  catalog are checked once, before the write. Then one write
+  fingerprint), so a retry with the same `command_id` replays every choice. Order, as
+  `save_executor` already does it (`crates/core-runs/src/executor_choice.rs`): first the early
+  replay read (`replay_executor_save`), so a call whose write committed and whose answer was lost
+  answers the saved choices even when the catalog is down now; then the harness and the catalog,
+  once; then one write
   (`RunsStore::record_executor_saves(command, workflow, tasks, input, grant)`, which replaces
   `record_executor_save`; the single-task Settings route calls it with one task): replay first;
   `Grants::check_live_in` once; `target_in` for every task, and any task not in the newest
@@ -298,7 +312,9 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
   `a_read_another_task_writes_does_not_warn`, `a_function_without_a_return_names_the_spelling`,
   `one_call_sets_the_executor_of_many_tasks`, `an_unknown_task_saves_no_choice`,
   `a_revoked_grant_between_check_and_write_saves_no_choice` (the store's `save_gate` holds the
-  write; revoke; release: nothing written), `a_retry_of_a_batch_replays_it`, and in
+  write; revoke; release: nothing written), `a_retry_of_a_batch_replays_it`,
+  `a_retry_replays_even_when_the_catalog_is_down` (save, then make the catalog unavailable, then
+  the same call: the saved choices, no catalog error), and in
   `planner_mcp.rs` `task_executor_set_replays_by_command_id` (the same call twice over MCP: one
   saved set) and `task_executor_set_with_another_choice_conflicts`; in `project_state_next.rs`
   `the_executor_step_names_task_numbers`.
@@ -313,7 +329,8 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
 - Create: `crates/shadows-agent/src/transcript.rs` (one job: reading a CLI's session file into usage)
 - Modify: `crates/shadows-agent/src/lib.rs` (module and re-exports)
 - Modify: `crates/shadows-agent/src/codex/mapping.rs` (its "count only when the running total grew"
-  rule moves into `CodexTally`, which the live mapping and the transcript reader both feed)
+  rule moves into `CodexTally`, which the live mapping and the transcript reader both feed),
+  `crates/shadows-agent/src/codex/prompt.rs` (a turn's tally starts from the session's `last_total`)
 - Modify: `crates/shadows-agent/Cargo.toml` (`time = { workspace = true }`: infrastructure, to
   compare RFC 3339 times; already in the workspace)
 - Modify: `crates/core-harness/src/lib.rs` (`transcript`, `live_session_id`), `crates/core-harness/contract.yaml`
@@ -333,10 +350,12 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
     `<home>/sessions/<yyyy>/<mm>/<dd>/` whose name ends `-<session>.jsonl` (std `read_dir`, three
     levels, newest year first; no glob crate). The session is Codex's thread id, which names the
     rollout file (`rollout-2026-11-29T22-07-54-01a228b4-….jsonl` in `codex-home`).
-  - `Transcript::spent(&self, from: OffsetDateTime, to: Option<OffsetDateTime>) -> Spent` over
-    lines whose `timestamp` parses as RFC 3339 (`time::format_description::well_known::Rfc3339`)
-    and is `>= from` and `< to`; a line with no or a bad `timestamp` is skipped. Runs parses its
-    own `Storage::now` strings the same way before calling. The file is read line by line
+  - `Transcript::spent(&self, from: i128, to: Option<i128>) -> Spent`, times as nanoseconds
+    since the Unix epoch, over lines whose `timestamp` parses as RFC 3339
+    (`time::format_description::well_known::Rfc3339`, then `unix_timestamp_nanos`) and is
+    `>= from` and `< to`; a line with no or a bad `timestamp` is skipped. Runs turns its stored
+    times into nanoseconds with `Storage::instant` (`crates/core-db/src/lib.rs`), which already
+    does this for stored rows whatever their fraction width; it never parses times itself. The file is read line by line
     (`BufRead::lines`), never whole into memory: a Codex session reached 1.1M tokens in 29
     requests in `testing9`. A missing or unreadable file gives
     `Spent { tokens: None, tool_calls: None }`; a read file with no usage line in the window gives
@@ -355,7 +374,14 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
     `CodexTally { last_total: Option<u64>, sum: Counts }` with
     `fn add(&mut self, total: u64, last: Counts)`, used by the live mapping (camelCase fields of
     `thread/tokenUsage/updated`) and by the reader (snake_case fields of the rollout): one rule,
-    two field spellings. A counted line adds `info.last_token_usage`:
+    two field spellings. **The live path keeps `last_total` across turns of one session:** today
+    each turn starts from `TurnTokens::default()` (`crates/shadows-agent/src/codex/prompt.rs`,
+    where `state.active` is built), so a first update of turn 2 that repeats turn 1's running
+    total would be counted live and not by the reader. The connection's `State` gains
+    `last_total: Option<u64>`; a turn's tally starts from it and writes it back when the turn
+    ends. A new process (a resumed session) starts at `None`, where the reader knows the file's
+    earlier lines: there the live figure may count one repeated request more. Attempt usage is
+    always the reader's; the live figure feeds only what Turns records today. A counted line adds `info.last_token_usage`:
     `input = input_tokens - cached_input_tokens`, `cache_read = cached_input_tokens`,
     `cache_write = cache_write_input_tokens` (0 when absent), `output = output_tokens`.
     The lines before the window still feed `last_total`, so a repeat at the window's edge is not
@@ -403,6 +429,9 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
     `codex_a_repeat_at_the_window_edge_is_not_counted` (the repeat is the window's first line),
     `the_live_mapping_and_the_reader_agree` (the same three counts fed to the live mapping as
     `thread/tokenUsage/updated` params and to the reader as rollout lines give equal sums),
+    `two_turns_with_a_repeat_at_their_edge_agree` (one session, turn 1 ends at running total
+    `t`, turn 2's first update repeats `t` and the next grows: the live path, turn by turn
+    through one connection `State`, and the reader, window by window, give the same per-turn sums),
     `a_window_keeps_only_its_lines`, `a_missing_file_is_unknown`, `a_line_without_a_timestamp_is_skipped`,
     `a_broken_line_is_skipped`, `claude_path_encodes_the_folder`
     (`C:\work\rasid` → `C--work-rasid`). Fixture lines are written in the test with the shapes above.
