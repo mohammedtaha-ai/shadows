@@ -748,7 +748,8 @@ refresh_policy:
   project_state:
     kinds: "STATE_EVENTS: the five plan kinds, DesignElementChanged, CodeRecordChanged, TaskProgressChanged, ProjectDesignChanged, MapProposed, RoadmapProposed and RoadmapApproved refresh the project's state and elements reads."
     revisions: "DesignElementChanged with a string element_id also refreshes that element's revisions only; TaskProgressChanged with workflow_id, version and task also refreshes that task's run, attempts and its plan version's progress (target task-progress; replayed ones reconcile at caught-up) and no other task's; TaskProgressChanged with a string attempt_id also refreshes that attempt's checks and conflict only (target attempt-reads, invalidateAttemptReads); CodeRecordChanged gives no other target."
-    replay: "Both targets are parked until caught-up and reconcile once."
+    waiting_checks: "TaskProgressChanged, RecheckStarted and RecheckFinished refresh cached waiting confirmations in the event's project only. Attempt-specific invalidation still matches the attempt prefix."
+    replay: "Task progress, attempt reads and waiting checks are parked until caught-up and reconcile once."
     baseline: "Every project caught-up reconciles the state and the elements; the revisions are not in the baseline."
   tested_by:
     - pins project refresh for %s

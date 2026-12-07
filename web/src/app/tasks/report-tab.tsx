@@ -55,7 +55,7 @@ function AttemptEntry({ a, linked }: { a: Attempt; linked: boolean }) {
         </div>
       )}
       {a.reason !== null && <p dir="auto" className="text-destructive-foreground">{a.reason}</p>}
-      {a.state === 'committed' && <ChecksPanel attemptId={a.id} />}
+      {a.state === 'committed' && <ChecksPanel attemptId={a.id} projectId={a.project_id} />}
       <div id={detailsId} role="region" aria-label={`Details for attempt ${a.number}`} hidden={!open}>
         {open && <div className="space-y-4 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">Context &amp; contract details</h3>

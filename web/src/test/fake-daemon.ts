@@ -13,6 +13,7 @@ import type { ProviderInput } from '@/api/aylul-profiles'
 import type { HarnessInfo } from '@/api/harnesses'
 import {
   agentEntry,
+  attemptChecksFixture,
   claudeHarness,
   choice,
   codexHarness,
@@ -250,6 +251,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
       task: 1, author_waiting: false, done: false, done_at: null, done_reason: null, latest: null, needs: [],
       start: { allowed: true, code: null, reason: null },
       executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
+      confirmation: null,
     },
     'GET /api/workflows/w1/versions/1/tasks/1/attempts': o.attempts ?? [],
     'POST /api/workflows/w1/versions/1/tasks/1/attempts': o.startAttempt ??
@@ -259,8 +261,8 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'PUT /api/workflows/w1/versions/1/tasks/1/done': o.markDone ??
       (() => Response.json({ code: 'command_conflict', reason: 'the command id was used for another request' }, { status: 409 })),
     'GET /api/attempts/a1/diff': o.attemptDiff ?? [],
-    'GET /api/attempts/a1/checks': [],
-    'GET /api/attempts/a2/checks': [],
+    'GET /api/attempts/a1/checks': attemptChecksFixture(),
+    'GET /api/attempts/a2/checks': attemptChecksFixture(),
     'GET /api/projects/p1/planner-instructions': () => Response.json(instructions),
     'PUT /api/projects/p1/planner-instructions': async (r: Request) => {
       const { body } = (await r.json()) as { body: string }

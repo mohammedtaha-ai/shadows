@@ -4,7 +4,9 @@ import { useId, useState } from 'react'
 import type { CheckResult } from '@/api/runs'
 
 /** `reported` is false where no executor reported the check, as on a recheck: the row then draws only Core's own run. */
-export function CheckRow({ check, reported: reportedByExecutor = true }: { check: CheckResult; reported?: boolean }) {
+export function CheckRow({ check, reported: reportedByExecutor = true, showHeadRange = false }: {
+  check: CheckResult; reported?: boolean; showHeadRange?: boolean
+}) {
   // Core marks the check Shadows runs itself: it has no command and nothing an executor reported.
   const own = check.by_shadows
   const reported = reportedByExecutor && !own
@@ -27,8 +29,10 @@ export function CheckRow({ check, reported: reportedByExecutor = true }: { check
     </div>
     {reported && check.reported_note != null &&<p dir="auto" className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{check.reported_note}</p>}
     {check.folder != null && <p className="break-all text-xs text-muted-foreground">Folder: {check.folder}</p>}
-    {check.head_before != null && <p className="break-all font-mono text-xs text-muted-foreground">HEAD before: {check.head_before}</p>}
-    {check.head_after != null && <p className="break-all font-mono text-xs text-muted-foreground">HEAD after: {check.head_after}</p>}
+    {showHeadRange ? <HeadRange before={check.head_before} after={check.head_after} /> : <>
+      {check.head_before != null && <p className="break-all font-mono text-xs text-muted-foreground">HEAD before: {check.head_before}</p>}
+      {check.head_after != null && <p className="break-all font-mono text-xs text-muted-foreground">HEAD after: {check.head_after}</p>}
+    </>}
     {check.output != null && <div>
       <button type="button" aria-expanded={open} aria-controls={outputId}
         aria-label={`${open ? 'Hide' : 'Show'} output for T${check.for_task} ${title}`} onClick={() => setOpen(!open)}
@@ -39,4 +43,12 @@ export function CheckRow({ check, reported: reportedByExecutor = true }: { check
       </div>}
     </div>}
   </li>
+}
+
+function HeadRange({ before, after }: { before?: string | null; after?: string | null }) {
+  const head = after ?? before
+  if (head == null) return null
+  const moved = before != null && after != null && before !== after
+  return <p className="break-all font-mono text-xs text-muted-foreground"
+    title={moved ? `${before} → ${after}` : head}>HEAD: {moved ? `${before.slice(0, 7)} → ${after.slice(0, 7)}` : head.slice(0, 7)}</p>
 }

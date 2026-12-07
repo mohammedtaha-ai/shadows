@@ -20,6 +20,8 @@ export type CheckOutcome = components['schemas']['CheckOutcome']
 export type LastRecheck = components['schemas']['LastRecheck']
 export type AgentNotice = AttemptNotice | AgentReplyNotice
 export type CheckResult = components['schemas']['CheckResult']
+export type AttemptChecks = components['schemas']['AttemptChecks']
+export type Confirmation = components['schemas']['AttemptConfirmation']
 export type DiffHunk = components['schemas']['DiffHunk']
 export type Need = components['schemas']['Need']
 export type AttemptBrief = components['schemas']['AttemptBrief']
@@ -37,7 +39,8 @@ const runKeys = {
   file: (attemptId: string, path: string) => ['runs', 'file', attemptId, path],
   brief: (attemptId: string) => ['runs', 'brief', attemptId],
   conflict: (attemptId: string) => ['runs', 'conflict', attemptId],
-  checks: (attemptId: string) => ['runs', 'checks', attemptId],
+  checks: () => ['runs', 'checks'] as const,
+  attemptChecks: (attemptId: string) => ['runs', 'checks', attemptId] as const,
   recheck: (workflowId: string) => ['runs', 'recheck', workflowId],
   recheckRows: (recheckId: string) => ['runs', 'recheck-rows', recheckId],
 }
@@ -108,9 +111,9 @@ export function recheckProject(workflowId: string, commandId: string) {
 }
 
 /** An attempt's check results; TaskProgressChanged on the project stream refreshes them. */
-export function attemptChecksQuery(id: string) {
+export function attemptChecksQuery(id: string, projectId: string) {
   return queryOptions({
-    queryKey: runKeys.checks(id),
+    queryKey: [...runKeys.attemptChecks(id), projectId] as const,
     queryFn: () => unwrap(client.GET('/api/attempts/{id}/checks', { params: { path: { id } } })),
     retry: retryLost,
   })
@@ -163,8 +166,17 @@ export function invalidateTaskRun(queryClient: QueryClient, workflowId: string, 
 
 /** One attempt's check results and conflict, as TaskProgressChanged names the attempt. */
 export function invalidateAttemptReads(queryClient: QueryClient, attemptId: string): void {
-  void queryClient.invalidateQueries({ queryKey: runKeys.checks(attemptId) })
+  void queryClient.invalidateQueries({ queryKey: runKeys.attemptChecks(attemptId) })
   void queryClient.invalidateQueries({ queryKey: runKeys.conflict(attemptId) })
+}
+
+/** A different attempt or recheck may have changed what a confirmation waits for. */
+export function invalidateWaitingChecks(queryClient: QueryClient, projectId: string): void {
+  void queryClient.invalidateQueries({
+    queryKey: runKeys.checks(),
+    predicate: ({ queryKey, state }) => queryKey[3] === projectId &&
+      (state.data as AttemptChecks | undefined)?.confirmation.state === 'waiting',
+  })
 }
 
 /** A finished row, a batch's start or its end refreshes that workflow's newest-batch read and that batch's rows, nothing else. */

@@ -37,12 +37,12 @@ shared request `docs/shared/requests/2026-12-07-improvements.md` (accepted). B-2
 - Live acceptance: Mohammed captures a running executor's tool cards during B-290.
 
 ### F-166 · The checks panel says what the confirmation waits for
-- Status: todo
+- Status: done
 - Plan: docs/frontend/plans/2026-12-07-improvements.md#f-166--the-checks-panel-says-what-the-confirmation-waits-for
 - Read: `web/src/app/tasks/contract.yaml`; `web/src/stream/contract.yaml`; `web/src/stream/refresh.ts`
 - Touch: the plan's F-166 **Files**
 - Needs: B-285 built; run `npm run gen:api` first
-- Done when: `npx vitest run src/app/tasks src/stream/refresh.test.tsx` passes with the plan's new tests, and the global checks pass
+- Verified: task, stream and API tests passed, with typecheck, lint, build, codemap and architecture.
 
 ### F-167 · What each attempt spent, and the plan's total
 - Status: todo

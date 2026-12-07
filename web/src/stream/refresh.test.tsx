@@ -278,7 +278,7 @@ it('task_progress_and_record_changes_name_the_project_state_and_the_task', () =>
   expect(classifyRefresh({
     kind: 'TaskProgressChanged', seq: 1, threadId: null, operationId: null,
     payload: { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: null },
-  })).toEqual([...only, { kind: 'task-progress', workflowId: 'w1', version: 1, task: 1 }])
+  })).toEqual([...only, { kind: 'waiting-checks', projectId: 'p1' }, { kind: 'task-progress', workflowId: 'w1', version: 1, task: 1 }])
   expect(classifyRefresh({
     kind: 'CodeRecordChanged', seq: 2, threadId: null, operationId: null, payload: { project_id: 'p1' },
   })).toEqual(only)
@@ -300,8 +300,8 @@ it('task_progress_refreshes_that_tasks_run_attempts_and_plan_progress_and_no_oth
 
 it('task_progress_refreshes_the_checks_and_conflict_of_its_attempt_and_no_other', () => {
   const client = new QueryClient()
-  const mine = [attemptChecksQuery('a1').queryKey, attemptConflictQuery('a1').queryKey]
-  const others = [attemptChecksQuery('a2').queryKey, attemptConflictQuery('a2').queryKey]
+  const mine = [attemptChecksQuery('a1', 'p1').queryKey, attemptConflictQuery('a1').queryKey]
+  const others = [attemptChecksQuery('a2', 'p1').queryKey, attemptConflictQuery('a2').queryKey]
   for (const queryKey of [...mine, ...others]) client.getQueryCache().build(client, { queryKey })
   dispatchRefresh(client, classifyRefresh({
     kind: 'TaskProgressChanged', seq: 1, threadId: null, operationId: null, projectId: 'p1',
@@ -309,6 +309,19 @@ it('task_progress_refreshes_the_checks_and_conflict_of_its_attempt_and_no_other'
   }))
   expect(mine.map(key => client.getQueryState(key)?.isInvalidated)).toEqual([true, true])
   expect(others.map(key => client.getQueryState(key)?.isInvalidated)).toEqual([false, false])
+  client.clear()
+})
+
+it.each(['TaskProgressChanged', 'RecheckStarted', 'RecheckFinished'])('%s refreshes only the project’s other waiting checks', kind => {
+  const client = new QueryClient()
+  const keys = [attemptChecksQuery('a1', 'p1').queryKey, attemptChecksQuery('a2', 'p1').queryKey,
+    attemptChecksQuery('a3', 'p2').queryKey]
+  keys.forEach((queryKey, index) => client.getQueryCache().build(client, {
+    queryKey,
+    initialData: { confirmation: { state: index === 1 ? 'passed' : 'waiting', head: null, waiting_for: null }, checks: [] },
+  }))
+  dispatchRefresh(client, classifyRefresh({ kind, seq: 1, threadId: null, operationId: null, payload: { project_id: 'p1' } }))
+  expect(keys.map(key => client.getQueryState(key)?.isInvalidated)).toEqual([true, false, false])
   client.clear()
 })
 
