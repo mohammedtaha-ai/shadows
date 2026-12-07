@@ -6965,6 +6965,31 @@
             "type": "object"
           },
           {
+            "description": "Replaces only the fields `set` gives; every other field of the task stays.",
+            "properties": {
+              "number": {
+                "format": "int32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "op": {
+                "enum": [
+                  "task_patch"
+                ],
+                "type": "string"
+              },
+              "set": {
+                "$ref": "#/components/schemas/TaskFields"
+              }
+            },
+            "required": [
+              "number",
+              "set",
+              "op"
+            ],
+            "type": "object"
+          },
+          {
             "properties": {
               "op": {
                 "enum": [
@@ -10112,6 +10137,69 @@
           "number",
           "ownership"
         ],
+        "type": "object"
+      },
+      "TaskFields": {
+        "additionalProperties": false,
+        "description": "The fields a `task_patch` replaces. An absent field keeps the task's; a given one replaces\nit (an empty list empties it). `contract: null` removes the contract; null is refused for\nevery other field. Serializing keeps absent and null apart, since an edit's fingerprint is\nthe JSON of its operations.",
+        "properties": {
+          "acceptance": {
+            "default": null,
+            "items": {
+              "$ref": "#/components/schemas/AcceptanceItem"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "contract": {
+            "default": null,
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TaskContract",
+                "description": "Absent keeps the contract, null removes it, a value replaces it."
+              }
+            ]
+          },
+          "goal": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reads": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "title": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "writes": {
+            "default": null,
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "TaskId": {

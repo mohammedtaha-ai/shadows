@@ -924,3 +924,30 @@ async fn changes_skipped_by_two_commands_reach_the_next_turn_once_and_current() 
         .await
         .unwrap();
 }
+
+#[tokio::test]
+async fn workflow_get_summary_lists_tasks_without_their_content() {
+    let l = listening_app().await;
+    let workflow = plan::approved_v1(&l.app).await;
+    let client = listening::thread_client(&l, &l.app.thread).await;
+    let summary = listening::ok(
+        &client,
+        "workflow_get",
+        json!({"workflow_id": workflow, "summary": true}),
+    )
+    .await;
+    let tasks = summary["tasks"].as_array().unwrap();
+    assert!(!tasks.is_empty(), "{summary}");
+    for task in tasks {
+        for key in ["contract", "steps", "goal", "phases"] {
+            assert!(task.get(key).is_none(), "{key} in {task}");
+        }
+        assert!(task["acceptance"].is_u64(), "{task}");
+        assert!(task["reads"].is_u64() && task["writes"].is_u64(), "{task}");
+    }
+    assert_eq!(summary["id"], json!(workflow));
+    let full = listening::ok(&client, "workflow_get", json!({"workflow_id": workflow})).await;
+    assert!(full["tasks"][0]["acceptance"].is_array(), "{full}");
+    client.cancel().await.unwrap();
+    shut_down_app(l.app).await;
+}

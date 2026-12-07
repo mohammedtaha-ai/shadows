@@ -65,7 +65,8 @@ pub use model::{
     PlanVersions, TaskContent, TaskDelivery, TaskId, VersionLine, WorkflowId, WorkflowState,
     WrittenBy,
 };
-pub use ops::PlanOp;
+pub use model::{PlanSummary, TaskSummary};
+pub use ops::{PlanOp, TaskFields};
 pub use rules::Problem;
 
 use scope::Scope;
@@ -290,6 +291,17 @@ impl Plans {
                 .await;
         }
         self.in_scope(grant, named, false).await
+    }
+
+    /// `workflow_get` with `summary`: the same version `get_for` answers, its tasks as counts.
+    pub async fn summary_for(
+        &self,
+        grant: &Grant,
+        named: Option<&WorkflowId>,
+        project: Option<&str>,
+    ) -> Result<PlanSummary, PlansError> {
+        let plan = self.get_for(grant, named, project).await?;
+        Ok(PlanSummary::from(&plan))
     }
 
     /// `task_get`: one task, by its number, of a plan version the grant reaches.

@@ -618,3 +618,96 @@ fn removing_a_phase_still_referenced_by_another_task_is_a_named_refusal() {
     .unwrap_err();
     assert!(messages(error).join("; ").contains("missing T2 phase"));
 }
+
+/// A plan holding T4 with reads, a contract and two acceptance items.
+fn patchable() -> PlanContent {
+    let mut t4 = task(4, "screen");
+    t4.reads = vec!["docs/a.md".into()];
+    t4.contract = Some(
+        serde_json::from_value(serde_json::json!({
+            "files": [{"path": "src/t4/a.rs", "action": "create", "purpose": "The screen"}],
+        }))
+        .unwrap(),
+    );
+    Ops::apply(&empty(), &[PlanOp::TaskAdd { task: t4 }])
+        .unwrap()
+        .content
+}
+
+fn patch(set: serde_json::Value) -> PlanOp {
+    serde_json::from_value(serde_json::json!({"op": "task_patch", "number": 4, "set": set}))
+        .unwrap()
+}
+
+#[test]
+fn task_patch_replaces_only_the_fields_it_sets() {
+    let base = patchable();
+    let applied = Ops::apply(&base, &[patch(serde_json::json!({"reads": ["docs/b.md"]}))]).unwrap();
+    let (before, after) = (&base.tasks[&4], &applied.content.tasks[&4]);
+    assert_eq!(after.reads, vec!["docs/b.md".to_string()]);
+    assert_eq!(after.writes, before.writes);
+    assert_eq!(after.goal, before.goal);
+    assert_eq!(after.contract, before.contract);
+    assert_eq!(applied.changed_tasks, vec![4]);
+    assert_eq!(applied.summary, "1 change: updated T4");
+}
+
+#[test]
+fn task_patch_to_an_empty_list_empties_it() {
+    let applied = Ops::apply(&patchable(), &[patch(serde_json::json!({"reads": []}))]).unwrap();
+    assert!(applied.content.tasks[&4].reads.is_empty());
+}
+
+#[test]
+fn task_patch_of_nothing_is_a_problem() {
+    let err = Ops::apply(&patchable(), &[patch(serde_json::json!({}))]).unwrap_err();
+    assert_eq!(messages(err), vec!["T4: task_patch sets nothing"]);
+}
+
+#[test]
+fn task_patch_of_a_missing_task_is_a_problem() {
+    let err = Ops::apply(&empty(), &[patch(serde_json::json!({"goal": "x"}))]).unwrap_err();
+    assert_eq!(messages(err), vec!["T4 does not exist in this plan"]);
+}
+
+#[test]
+fn task_patch_without_contract_keeps_it_and_null_removes_it() {
+    let base = patchable();
+    let kept = Ops::apply(&base, &[patch(serde_json::json!({"goal": "new"}))]).unwrap();
+    assert!(kept.content.tasks[&4].contract.is_some());
+    let removed = Ops::apply(&base, &[patch(serde_json::json!({"contract": null}))]).unwrap();
+    assert!(removed.content.tasks[&4].contract.is_none());
+    let refused: Result<PlanOp, _> = serde_json::from_value(serde_json::json!({
+        "op": "task_patch", "number": 4, "set": {"reads": null},
+    }));
+    assert!(refused.is_err(), "null is refused for a list");
+}
+
+#[test]
+fn task_patch_round_trips_absent_and_null_contract() {
+    for set in [
+        serde_json::json!({"goal": "new"}),
+        serde_json::json!({"goal": "new", "contract": null}),
+    ] {
+        let op = patch(set.clone());
+        let json = serde_json::to_value(&op).unwrap();
+        assert_eq!(json["set"], set, "the JSON keeps absent and null apart");
+        let again: PlanOp = serde_json::from_value(json).unwrap();
+        assert_eq!(again, op);
+    }
+}
+
+#[test]
+fn task_patch_and_task_update_of_one_task_in_one_batch_are_refused() {
+    let err = Ops::apply(
+        &patchable(),
+        &[
+            patch(serde_json::json!({"goal": "new"})),
+            PlanOp::TaskUpdate {
+                task: task(4, "screen"),
+            },
+        ],
+    )
+    .unwrap_err();
+    assert_eq!(messages(err), vec!["two operations on T4 in one edit"]);
+}

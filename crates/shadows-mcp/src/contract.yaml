@@ -177,7 +177,11 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # and states that it grants no execution permission. Scope and approval
 # requirements remain in Plans; no adapter reads tables or grants authority.
 # Optional phase_id selects a phase through Plans. plan_edit describes
-# phases_set with retained IDs, new server identities and derived numbers.
+# phases_set with retained IDs, new server identities and derived numbers, and task_patch,
+# which replaces only the fields its set gives. workflow_get with summary true calls
+# Plans::summary_for (each task's number, title and counts), and its description tells an agent
+# to read a large plan that way and its tasks with task_get. Tested by
+# planner_mcp::workflow_get_summary_lists_tasks_without_their_content.
 # plan_edit's description ends with one complete, valid ops list: a task_add whose task
 # has acceptance items and a contract with one file, symbol, produced output and use, and
 # a link_put. Its input schema is Core's PlanOp unchanged. Tested by

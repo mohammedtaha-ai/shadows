@@ -226,7 +226,7 @@ The order below is the build order; B-290 runs last.
 - Done when: `cargo test -p shadows --test mcp_server --test mcp_tools` passes, with the plan's three new tests
 
 ### B-287 · A large plan read in summary, a task patched by field
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-07-improvements.md#b-287--a-large-plan-read-in-summary-a-task-patched-by-field
 - Needs: none
 - Read: `crates/core-plans/contract.yaml` (`get_for`, `task_for`, `edit`, agreements); `crates/core-plans/src/ops.rs`

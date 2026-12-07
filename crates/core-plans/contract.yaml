@@ -409,7 +409,11 @@ shapes:
     PlanPut: "{ title: String, goal: String }"
     TaskAdd: "{ task: TaskContent }"
     TaskUpdate: "{ task: TaskContent }"
+    TaskPatch: "{ number: u32, set: TaskFields }: replaces only the fields set gives; its object is the task, so a task_update of the same task in one batch is refused; a missing task is 'T{n} does not exist in this plan', every field absent is 'T{n}: task_patch sets nothing'; counted in changed_tasks and summarized 'updated T{n}'"
     TaskRemove: "{ number: u32 }"
+  TaskFields: "{ title?, goal?, reads?, writes?, acceptance?, contract?: TaskContract | null }: serde default and deny_unknown_fields; absent keeps, a value replaces (an empty list empties), null refused except contract, where null removes it; serializing skips absent and writes null for a removal, so the edit's fingerprint tells them apart"
+  PlanSummary: "{ id, plan_id, version, revision, state, plan_state, title, goal, links, blockers, tasks: [TaskSummary] }: From<&Plan>"
+  TaskSummary: "{ number, title, reads, writes, acceptance }: the three counts, never the content"
     LinkPut: "{ link: Link }"
     LinkRemove: "{ task: u32, after: TaskParent, kind: LinkKind }"
   Applied:
@@ -498,6 +502,7 @@ functions:
       signature: "(&self, grant: &Grant, archived: bool, project: Option<&str>) -> Result<Vec<PlanListing>, PlansError>"
     # Active plans, or archived ones too when requested.
     get_for: "(&self, grant: &Grant, named: Option<&WorkflowId>, project: Option<&str>) -> Result<Plan, PlansError>"
+    summary_for: "(&self, grant: &Grant, named: Option<&WorkflowId>, project: Option<&str>) -> Result<PlanSummary, PlansError>; get_for, then PlanSummary::from: workflow_get with summary true"
     task_context:
       signature: "(&self, grant: &Grant, workflow: Option<&WorkflowId>, task: u32, phase: Option<&PhaseId>) -> Result<TaskContext, PlansError>"
       rule: Same-project live grant, explicitly named Frozen version, task/layout/standards/part associations read in one snapshot, and the resolved contract of each output the task uses; grants nothing and writes nothing. An executor grant reads exactly its scope's workflow, version and task, else OutsideGrant; when it names no workflow, its scope's is read (an_executor_grant_reads_only_its_own_task).
@@ -968,6 +973,13 @@ obligations:
     tested_by: a_use_needs_its_producer_its_output_and_a_link
 
 agreements:
+  - between: [get_for, summary_for]
+    rule: >
+      workflow_get with summary true answers the same version get_for answers, through the same
+      scope rule: summary_for calls get_for and converts it (PlanSummary::from), never a second
+      read.
+    holds: true
+    tested_by: workflow_get_summary_lists_tasks_without_their_content
   - between: [approval_problems, resolved]
     must: what approval accepts, task_context resolves
     holds: true

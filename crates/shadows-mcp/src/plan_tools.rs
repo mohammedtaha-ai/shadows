@@ -22,6 +22,10 @@ struct PlanArgs {
     #[serde(default)]
     #[schemars(with = "Option<String>")]
     workflow_id: Option<WorkflowId>,
+    /// true answers each task's number, title and counts, not its content; read a task with
+    /// task_get.
+    #[serde(default)]
+    summary: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -148,17 +152,27 @@ impl Shadows {
 
     #[tool(
         description = "Read a plan version: title, goal, tasks, links, revision, state, \
-                       and what blocks approval. Use project for a linked project's slug."
+                       and what blocks approval. Use project for a linked project's slug. \
+                       On a large plan pass summary: true and read tasks with task_get."
     )]
     async fn workflow_get(
         &self,
         Extension(grant): Extension<Grant>,
         Parameters(args): Parameters<PlanArgs>,
     ) -> CallToolResult {
+        let plans = self.core.plans();
+        let (named, project) = (args.workflow_id.as_ref(), args.project.as_deref());
+        if args.summary == Some(true) {
+            return answer(
+                plans
+                    .summary_for(&grant, named, project)
+                    .await
+                    .map_err(Refusal::from),
+            );
+        }
         answer(
-            self.core
-                .plans()
-                .get_for(&grant, args.workflow_id.as_ref(), args.project.as_deref())
+            plans
+                .get_for(&grant, named, project)
                 .await
                 .map_err(Refusal::from),
         )
@@ -241,9 +255,11 @@ impl Shadows {
     // `$defs` still sees every nested object once. `mcp_tools` parses it as ops.
     #[tool(description = concat!(
         "Edit a draft plan version at expected_revision with a list of \
-         operations: plan_put, task_add, task_update, task_remove, link_put, \
-         link_remove, phases_set. phases_set replaces the ordered phase list: \
-         retain existing ids, omit ids for new phases. Numbers are server-derived. \
+         operations: plan_put, task_add, task_update, task_patch, task_remove, link_put, \
+         link_remove, phases_set. task_patch {number, set} replaces only the fields set \
+         gives (title, goal, reads, writes, acceptance, contract; a list given empty is \
+         emptied, contract null removes it) and keeps the rest. phases_set replaces \
+         the ordered phase list: retain existing ids, omit ids for new phases. Numbers are server-derived. \
          Put changes made together in one call. A task may carry contract: its \
          files (path, action, purpose), its symbols (id, path, kind, name, inputs, \
          returns, behavior, errors), what it produces and what it uses; task_add and \

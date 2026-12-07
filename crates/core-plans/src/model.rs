@@ -266,6 +266,61 @@ impl Plan {
     }
 }
 
+/// One task of a summary read: its number, title and how much it holds, never its content.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct TaskSummary {
+    pub number: u32,
+    pub title: String,
+    pub reads: usize,
+    pub writes: usize,
+    pub acceptance: usize,
+}
+
+/// A plan version read in summary: what a large plan answers before its tasks are read one
+/// by one.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, utoipa::ToSchema)]
+pub struct PlanSummary {
+    pub id: WorkflowId,
+    pub plan_id: PlanId,
+    pub version: i64,
+    pub revision: i64,
+    pub state: WorkflowState,
+    pub plan_state: PlanState,
+    pub title: String,
+    pub goal: String,
+    pub links: Vec<Link>,
+    pub blockers: Vec<Problem>,
+    pub tasks: Vec<TaskSummary>,
+}
+
+impl From<&Plan> for PlanSummary {
+    fn from(plan: &Plan) -> Self {
+        Self {
+            id: plan.id.clone(),
+            plan_id: plan.plan_id.clone(),
+            version: plan.version,
+            revision: plan.revision,
+            state: plan.state,
+            plan_state: plan.plan_state,
+            title: plan.title.clone(),
+            goal: plan.goal.clone(),
+            links: plan.links.clone(),
+            blockers: plan.blockers.clone(),
+            tasks: plan
+                .tasks
+                .iter()
+                .map(|task| TaskSummary {
+                    number: task.content.number,
+                    title: task.content.title.clone(),
+                    reads: task.content.reads.len(),
+                    writes: task.content.writes.len(),
+                    acceptance: task.content.acceptance.len(),
+                })
+                .collect(),
+        }
+    }
+}
+
 /// What an edit did, fixed when it committed, so a replay answers exactly
 /// that and not the plan as it is later.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
