@@ -21,7 +21,7 @@ call.
 | `GET /api/workflows/{workflow}/versions/{version}/usage` | — | `PlanUsage { tasks: TaskUsage[], total: Spent, partial: boolean, unknown: number }` |
 
 - `Confirmation { state: "none" \| "waiting" \| "running" \| "passed" \| "not_passed", waiting_for: ConfirmationWait \| null, head: string \| null }`
-- `ConfirmationWait { kind: "executor" \| "check", task: number \| null }` (`task` null after a restart)
+- `ConfirmationWait { kind: "executor" \| "check" \| "recheck", task: number \| null }` (`task` null for a recheck and after a restart)
 - `TaskUsage { task: number, attempts: AttemptUsage[] }`
 - `AttemptUsage { attempt_id: string, number: number, spent: Spent, partial: boolean, work_seconds: number \| null, check_wait_seconds: number \| null, check_seconds: number \| null }`; `partial` while its turn runs (spent so far)
 - `Spent { tokens: Tokens \| null, tool_calls: number \| null }`; null means unknown (no transcript)
@@ -30,7 +30,10 @@ call.
 `TaskProgressChanged` refreshes the task run and its checks; a check row's start now journals it
 too (B-285), as its finish does, so an open panel moves `waiting → running → passed`.
 `Confirmation.head` is set only when every finished check ran at one HEAD; otherwise each
-`CheckResult.head_after` is shown on its own row. A `contract` check that could not run ends
+`CheckResult` shows its own `head_after`, or `head_before → head_after` when the HEAD moved
+during it. Whom a wait names changes on another attempt's event, so the web rereads every
+checks read in `waiting` on any `TaskProgressChanged`, `RecheckStarted` or `RecheckFinished` of
+the project. A `contract` check that could not run ends
 the wait (`passed`, its row `not_run`).
 
 ## Errors

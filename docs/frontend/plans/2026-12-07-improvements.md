@@ -83,6 +83,7 @@ B-285 (confirmation) and B-289 (usage). Shared request:
 **Files:**
 - Modify: `web/src/api/schema.d.ts` (generated), `web/src/api/runs.ts` (`attemptChecksQuery` returns `AttemptChecks`; export `Confirmation`)
 - Modify: `web/src/app/tasks/checks-panel.tsx`, `web/src/test/contract-fixtures.ts`, `web/src/test/fake-daemon.ts`
+- Modify: `web/src/stream/refresh.ts` (the `waiting-checks` target), `web/src/stream/refresh.test.tsx`, `web/src/stream/contract.yaml`
 - Modify: `web/src/app/tasks/contract.yaml`, `web/src/api/contract.yaml`, `docs/frontend/codebase/README.md` (row for the new test)
 - Test: `web/src/app/tasks/checks-panel.test.tsx` (new)
 
@@ -90,24 +91,40 @@ B-285 (confirmation) and B-289 (usage). Shared request:
 - The panel's first line, from `confirmation`:
   - `waiting` + `{ kind: "executor", task: n }` → "Waiting for T{n}'s executor to finish"
   - `waiting` + `{ kind: "check", task: n }` → "Waiting for T{n}'s check to finish"
+  - `waiting` + `{ kind: "recheck" }` → "Waiting for the project recheck to finish"
   - `waiting` + `null` → "Waiting for a quiet project"
   - `running` → "Shadows is running the checks"
   - `passed` → "Passed at {head:7}"; `not_passed` → "Did not pass at {head:7}"; with `head` null
-    either reads "Passed" or "Did not pass" alone, and each row shows its own `head_after:7`
+    either reads "Passed" or "Did not pass" alone, and each row shows its own HEAD: `head_after:7`,
+    or `head_before:7 → head_after:7` when the two differ (the HEAD moved during that check)
   - `none` → "No checks"
 - The rows draw as today from `checks`; a `contract` row `not_run` reads as today.
-- The panel rereads on `TaskProgressChanged` for the attempt (already wired); B-285 journals a
-  check's start, so the line moves without a reload.
+- The panel rereads on `TaskProgressChanged` for its own attempt (already wired, `attempt-reads`
+  in `web/src/stream/refresh.ts`); B-285 journals a check's start, so `waiting → running → passed`
+  moves without a reload.
+- Whom a wait names changes on **another** attempt's event (T2's turn ends, now T3 holds the
+  lock), which today refreshes only T2's reads. `refresh.ts` adds one target: on every
+  `TaskProgressChanged`, `RecheckStarted` and `RecheckFinished` with a `project_id`,
+  `{ kind: 'waiting-checks' }`, which invalidates every `runKeys.checks` query whose cached data
+  has `confirmation.state === 'waiting'` (TanStack `invalidateQueries` with a `predicate`). No
+  query in another state is touched.
 
 - [ ] **Step 1:** `checks-panel.test.tsx`: one test per line above (`waiting_names_the_executors_task`,
   `waiting_names_the_checks_task`, `waiting_without_a_task_says_quiet_project`,
   `running_says_running`, `passed_names_its_head`, `not_passed_names_its_head`, `none_says_no_checks`,
-  `two_heads_show_on_their_rows`, and `an_open_panel_follows_waiting_running_passed`: the panel
+  `a_recheck_wait_names_the_recheck`, `two_heads_show_on_their_rows`; in `refresh.test.tsx`
+  `progress_of_one_attempt_refreshes_every_waiting_checks_read` (a waiting and a passed checks
+  query cached; one `TaskProgressChanged` of another attempt invalidates only the waiting one);
+  `a_head_that_moved_shows_before_and_after`,
+  `the_named_task_follows_another_attempts_event` (the panel open on T1 reads "T2's executor";
+  the fake project stream sends `TaskProgressChanged` for **T2's** attempt and the next read
+  names T3's check: the line changes with no event for T1), and
+  `an_open_panel_follows_waiting_running_passed`: the panel
   open, the fake project stream sends `TaskProgressChanged` three times while the fake daemon's
   checks answer `waiting`, then `running`, then `passed`; the line follows with no remount).
 - [ ] **Step 2:** `npx vitest run src/app/tasks/checks-panel.test.tsx` fails.
 - [ ] **Step 3:** `npm run gen:api`; implement.
-- [ ] **Step 4:** It passes, with `npx vitest run src/app/tasks` and the global checks.
+- [ ] **Step 4:** It passes, with `npx vitest run src/app/tasks src/stream/refresh.test.tsx` and the global checks.
 - [ ] **Step 5:** Commit `feat(frontend): F-166 the checks panel shows the confirmation`.
 
 ## F-167 · What each attempt spent, and the plan's total

@@ -345,7 +345,8 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   run of 2026-12-06: three tasks ran together, the planner read each commit as it landed, and
   `task_done` answered "checks did not pass" for checks that had not run yet). An attempt's checks
   read with their **confirmation**: `none` (no check is due), `waiting` (for whom: another task's
-  executor turn, or another task's check holding the lock, named by its task), `running`,
+  executor turn, another task's check holding the lock, named by its task, or a project
+  recheck), `running`,
   `passed` or `not_passed` (a `contract` check that could not run ends the wait and is not a
   failure), and the HEAD the finished checks ran at when they all ran at one HEAD. A check's
   start reaches the project stream as its finish does. Who it waits for is live state

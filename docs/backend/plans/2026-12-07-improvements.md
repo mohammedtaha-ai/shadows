@@ -67,7 +67,9 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
 
 **Files:**
 - Modify: `crates/core-runs/src/model.rs` (`Confirmation`, `ConfirmationState`, `ConfirmationWait`, `AttemptChecks`; `TaskRun.confirmation`)
-- Modify: `crates/core-runs/src/checks.rs` (`wait_for_quiet` records the wait; `check_results` → `attempt_checks`)
+- Modify: `crates/core-runs/src/checks.rs` (`wait_for_quiet` records the wait; the lock's holder; `check_results` → `attempt_checks`)
+- Modify: `crates/core-runs/src/recheck.rs` (a batch sets and clears `Holder::Recheck` around the lock)
+- Modify: `crates/core-runs/src/store/mod.rs` (`task_of_thread`, beside the other attempt reads)
 - Modify: `crates/core-runs/src/lib.rs` (the live map in `inner`; `task` fills `confirmation`)
 - Modify: `crates/core-runs/src/planner.rs` (`checks_for` answers `AttemptChecks`)
 - Modify: `crates/core-runs/src/error.rs`, `crates/core-runs/src/store/marks.rs`
@@ -81,43 +83,62 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
 **Interfaces:**
 - Produces in `core-runs` (serde `snake_case`, `utoipa::ToSchema`):
   - `enum ConfirmationState { None, Waiting, Running, Passed, NotPassed }`
-  - `enum WaitKind { Executor, Check }`; `struct ConfirmationWait { kind: WaitKind, task: Option<u32> }`
+  - `enum WaitKind { Executor, Check, Recheck }`; `struct ConfirmationWait { kind: WaitKind, task: Option<u32> }`
   - `struct Confirmation { state: ConfirmationState, waiting_for: Option<ConfirmationWait>, head: Option<String> }`
   - `struct AttemptChecks { confirmation: Confirmation, checks: Vec<CheckResult> }`
   - `Runs::attempt_checks(&self, id: &AttemptId) -> Result<AttemptChecks, RunsError>` (replaces `check_results` as the public read; HTTP and `checks_for` both call it)
   - `TaskRun.confirmation: Option<Confirmation>`: the latest attempt's when it is `Committed`, else `None`
   - `RunsError::ChecksNotConfirmed { checks: Vec<String> }`, code `checks_not_confirmed`, text
     `"Shadows has not checked this attempt yet: {checks}; wait for its report with task_wait, or mark it done with a reason"`
-  - `RunsError::ChecksNotPassed { checks: Vec<String>, head: Option<String> }`, text
-    `"checks did not pass at {head}: {checks}; mark it done only with a reason"` (`at an unknown HEAD` when `None`)
-- State rule (one private method, `confirmation_of(&self, attempt, rows) -> Confirmation`), in
-  this order: no due check and no `contract` due → `None`; the live map says this attempt's
-  checks are running → `Running`; a due check with no row, or a row started and not finished
-  while the live map says nothing (left by a restart, before recovery reaches it) → `Waiting`
-  with the live map's wait or `None`; every due
-  row finished and one of them not passed → `NotPassed`; every due row finished and none failed
-  → `Passed`. "Not passed" excepts a finished `contract` row with outcome `not_run`, as `put_mark`
-  does: such a row is finished and counts toward `Passed`; the row itself still reads `not_run`.
-- `head`: `Some(h)` only when every finished row's `head_after` is the same `h`; otherwise
-  `None`, and each `CheckResult` keeps its own `head_after` for the screen to show per row.
+  - `RunsError::ChecksNotPassed { checks: Vec<String>, head: String }` (see `HeadLine` below)
+- State rule (one private method, `confirmation_of(&self, attempt, rows, live) -> Confirmation`),
+  first match wins:
+  1. No due check and no `contract` due → `None`.
+  2. Every due check has a finished row (`finished_at` set) → `NotPassed` when one of them is
+     not `passed`, else `Passed`. A finished `contract` row with outcome `not_run` is not a
+     failure (as `put_mark` reads it); the row itself still reads `not_run`. Finished results
+     win over the live map, so a read between the last finish and the map's clearing is final.
+  3. The live map says `Running` → `Running`.
+  4. Otherwise → `Waiting`, with the live map's wait or `None`. This covers a due check with no
+     row, a row `task_report` wrote with neither `started_at` nor `finished_at`, and a row started
+     and not finished that a restart left (before recovery reaches it).
+- `head`: `Some(h)` only when every finished row has `head_before == head_after == h`, the same
+  `h` for all; otherwise `None`. `CheckResult` already carries `head_before` and `head_after`;
+  the screen shows a row's own `head_before → head_after` when they differ.
+- One private `HeadLine::of(rows) -> String` spells it for text: `"at abc1234"` (one HEAD),
+  `"at several HEADs"`, or `"at an unknown HEAD"` (no finished row). `ChecksNotPassed` and
+  `project_state` use it; each name in `checks` adds `" (abc1234 → def5678)"` for a row whose HEAD
+  moved during its run.
 - `start_check` journals `TaskProgressChanged` for the attempt (`attempt_progress_in`) in the
-  same write that records the row's start, as `finish_check` already does, so a page open on
-  the attempt sees `waiting → running` without a reload. A change of whom a wait names needs no
-  event of its own: it follows an executor's turn end or a check's finish, which journal already.
-- Live map: `inner.confirming: std::sync::Mutex<HashMap<AttemptId, Live>>`, with the private
-  `enum Live { Waiting(ConfirmationWait), Running }`; `confirm_attempt` sets `Running` once it
-  holds the project's check lock and the quiet wait passed.
-  `wait_for_quiet` sets `Live::Waiting` with `Executor { task }` for the first busy thread's attempt task
-  (`RunsStore::running_task_of_thread(thread) -> Option<u32>`; `None` when the thread runs a
-  question turn), the lock wait sets `Live::Waiting` with `Check { task }` of the attempt holding the project lock
-  (keep that attempt's task beside the lock), and `confirm_attempt` removes the entry when it
-  returns, on every path.
-- `put_mark`: classify each expected check as missing/unfinished or finished-not-passed. Any
-  finished-not-passed → `ChecksNotPassed` naming all of both kinds with the latest finished
-  `head_after`; else any missing → `ChecksNotConfirmed`.
+  same write that records the row's start, as `finish_check` already does.
+- Whom a wait names changes when another attempt's turn ends or its check finishes; those
+  events name the other attempt, so the web refreshes every waiting checks read of the project on
+  them (F-166). Runs writes nothing for it.
+- Live map: `inner.confirming: std::sync::Mutex<HashMap<AttemptId, Live>>`, private
+  `enum Live { Waiting(ConfirmationWait), Running }`, plus `inner.check_holders:
+  std::sync::Mutex<HashMap<ProjectId, Holder>>`, private `enum Holder { Task(u32), Recheck }`, set
+  right after the project's check lock is taken (by `confirm_attempt`, by a recheck batch) and
+  removed right before it is released.
+  - `wait_for_quiet` sets `Live::Waiting({ kind: Executor, task })` for the first busy thread,
+    `task` from `RunsStore::task_of_thread(thread) -> Option<u32>`:
+    `SELECT task FROM run_attempts WHERE thread_id=? ORDER BY started_at, id LIMIT 1` (an
+    executor thread serves one task; a Planner or question thread has no row → `None`).
+  - Before taking the lock, `confirm_attempt` sets `Live::Waiting` from the holder:
+    `Holder::Task(n)` → `{ kind: Check, task: Some(n) }`; `Holder::Recheck` →
+    `{ kind: Recheck, task: None }`; no holder → keeps the last wait.
+  - Once it holds the lock and the second quiet wait passed, `Live::Running`.
+  - `confirm_attempt` removes the entry on every return path (a guard type whose `Drop` removes
+    it, so an early `?` cannot leave it).
+- `WaitKind` gains `Recheck` (a project recheck holds the lock: up to minutes in `testing8`).
+- `put_mark`: classify each expected check as finished-not-passed, or without a finished row.
+  Any finished-not-passed → `ChecksNotPassed { checks, head: HeadLine::of(rows) }` naming both
+  kinds; else any without a finished row → `ChecksNotConfirmed`. `ChecksNotPassed.head` becomes a
+  `String` (the spelled line), its text `"checks did not pass {head}: {checks}; mark it done only
+  with a reason"`.
 - `next.rs`: in `ResultPhase::Reporting` for a committed attempt, the `task_wait` step's text
   becomes `"hear the attempt's report; Shadows checks it once T{n}'s executor has finished"`
-  (or `"…once T{n}'s check has run"`, or `"…when the project is quiet"` without a task).
+  (or `"…once T{n}'s check has run"`, `"…once the project recheck ends"`, or `"…when the
+  project is quiet"` without a task).
 
 - [ ] **Step 1: Write the failing tests**
   - `checks.rs` `a_waiting_confirmation_names_the_busy_executor`: two attempts; B's executor
@@ -138,7 +159,17 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
     committed attempt with no rows → `ChecksNotConfirmed { checks: ["T1 build"] }`, code
     `checks_not_confirmed`.
   - `planner.rs` `a_failure_wins_over_a_missing_result`: one row `failed` at HEAD `h`, one
-    missing → `ChecksNotPassed { checks: ["T1 build", "T1 test"], head: Some(h) }`.
+    missing → `ChecksNotPassed { checks: ["T1 build", "T1 test"], head: "at h7" }` (h's first 7).
+  - `planner.rs` `a_head_that_moved_during_a_check_is_named`: one row failed with
+    `head_before != head_after` → its name ends `" (a → b)"` and `head` is `"at several HEADs"`.
+  - `checks.rs` `a_report_row_without_a_start_reads_waiting`: the rows `task_report` writes,
+    before any confirmation → `Waiting`.
+  - `checks.rs` `finished_results_win_over_the_live_map`: every row finished, live map still
+    `Running` → `Passed`.
+  - `checks.rs` `a_recheck_holding_the_lock_is_named`: a recheck batch holds the project's check
+    lock; a committed attempt → `Waiting({ kind: Recheck, task: None })`.
+  - `checks.rs` `an_early_error_clears_the_live_entry`: `confirm_attempt` fails on a missing
+    folder → no entry left in the live map (reads `Waiting` with no one named).
   - `project_state_next.rs` `a_waiting_confirmation_names_whom_it_waits_for`: the `task_wait`
     step's text names `T2's executor`.
   - `runs_routes.rs` `attempt_checks_answer_their_confirmation`: `GET /api/attempts/{id}/checks`
@@ -161,7 +192,7 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
 
 **Interfaces:**
 - `EXTERNAL_INSTRUCTIONS` gains, after its approval sentences:
-  `"A task's commit comes before Shadows checks it: do not judge an attempt from project_state or task_runs. Wait with task_wait; it answers once the checks have run, and nothing_yet means call it again. To wait in the background, use the Stop hook Shadows' Settings gives this connection, or POST /api/external/task-wait with this connection's bearer (seconds up to 540)."`
+  `"A task's commit comes before Shadows checks it: do not judge an attempt from project_state or task_runs. Wait with task_wait: it answers reports, each with its kind: an attempt's end (a committed attempt's only after Shadows has checked it, so review the commit then), a conflict, an executor's reply to your question, a recheck; nothing_yet means call it again. To wait in the background, use the Stop hook Shadows' Settings gives this connection, or POST /api/external/task-wait with this connection's bearer (seconds up to 540)."`
 - `TASK_START` replaces "wait for its end with task_wait" by "wait for its report with task_wait (see the instructions for a background wait)".
 - `task_wait` description adds: "It answers reports: an attempt's end (a committed attempt's
   only after Shadows has run its checks, so review the commit then), a conflict, an executor's
@@ -170,7 +201,8 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
 
 - [ ] **Step 1:** `external_instructions_say_how_to_wait` (initialize for an external grant contains
   `"POST /api/external/task-wait"` and `"do not judge an attempt from project_state"`),
-  `task_wait_says_which_reports_it_answers` (its description names conflict, reply and recheck)
+  `task_wait_says_which_reports_it_answers` (its description and the external instructions
+  both name conflict, reply and recheck)
   and `planner_instructions_carry_no_external_wait` in `mcp_server.rs`.
 - [ ] **Step 2:** `cargo test -p shadows --test mcp_server` fails.
 - [ ] **Step 3:** Change the three texts.
@@ -198,7 +230,11 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
   `Option<Option<TaskContract>>` (deserialized with `serde_with::rust::double_option`, or a
   private deserializer if `serde_with` is not already a dependency): absent keeps the contract,
   `null` removes it, a value replaces it. Every other field: absent keeps, a value replaces,
-  `null` is refused by serde. `object()` is `Object::Task(number)`. Applying it
+  `null` is refused by serde. Serializing keeps the difference (`skip_serializing_if =
+  "Option::is_none"` on the outer `Option`; `Some(None)` writes `null`), because `plan_edit`'s
+  command fingerprint is the JSON of its ops (`crates/core-plans/src/lib.rs`, `edit`): a patch
+  without `contract` and one with `contract: null` are two different commands.
+  `object()` is `Object::Task(number)`. Applying it
   on a task that does not exist is the problem `"T{n} does not exist"`; with every field `None`
   it is `"T{n}: task_patch sets nothing"`. `changed_tasks` and `summary` count it as an update.
 
@@ -206,6 +242,7 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
   changed, writes, goal and contract unchanged), `task_patch_to_an_empty_list_empties_it`,
   `task_patch_of_nothing_is_a_problem`, `task_patch_of_a_missing_task_is_a_problem`,
   `task_patch_without_contract_keeps_it_and_null_removes_it`,
+  `task_patch_round_trips_absent_and_null_contract` (serialize then deserialize each: unchanged),
   `task_patch_and_task_update_of_one_task_in_one_batch_are_refused`. In `planner_mcp.rs`:
   `workflow_get_summary_lists_tasks_without_their_content` (no `contract`, `steps` or
   `acceptance` key under `tasks`; `tasks[0].acceptance` is a count).
@@ -221,9 +258,10 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
 - Modify: `crates/core-plans/src/lib.rs` (`edit` computes warnings through `present_files`), `crates/core-plans/src/model.rs` (`EditOutcome.warnings`)
 - Modify: `crates/core-plans/contract.yaml`
 - Modify: `crates/core-runs/src/planner.rs` (`set_executor_for` takes tasks), `crates/core-runs/src/executor_choice.rs`, `crates/core-runs/src/store/executor_choice.rs` (one write for many tasks), `crates/core-runs/contract.yaml`
-- Modify: `crates/shadows-mcp/src/run_tools.rs` (`SetExecutorArgs.task_numbers`), `crates/shadows-mcp/src/contract.yaml`
+- Modify: `crates/shadows-mcp/src/run_tools.rs` (`SetExecutorArgs`), `crates/shadows-mcp/src/contract.yaml`
+- Modify: `crates/project-state/src/next.rs`, `crates/project-state/contract.yaml`
 - Modify: `api/openapi.json` (regenerated: `EditOutcome`)
-- Test: `crates/core-plans/tests/workflow_rules.rs`, `crates/core-plans/tests/task_contract.rs`, `crates/shadows-core/tests/runs_attempts/executor_choice.rs`, `crates/shadows/tests/planner_mcp.rs`
+- Test: `crates/core-plans/tests/workflow_rules.rs`, `crates/core-plans/tests/task_contract.rs`, `crates/shadows-core/tests/runs_attempts/executor_choice.rs`, `crates/shadows-core/tests/project_state_next.rs`, `crates/shadows/tests/planner_mcp.rs`
 
 **Interfaces:**
 - Edit problem, for each `reads`/`writes` entry `p` of a task: `p` starts with `/`, contains `\`
@@ -244,15 +282,26 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
   version, or whose target moved since the check, is `NotFound` with nothing written; then each
   choice is written in task order. A version replaced or a grant revoked between the read and
   the write writes nothing.
-- `SetExecutorArgs.task_numbers: Vec<u32>` (non-empty) replaces `task_number`; no alias is kept
-  (Mohammed: no back-compat; an MCP client reads the tool's schema each session).
+- `SetExecutorArgs { command_id: String, workflow_id, task_numbers: Vec<u32> (non-empty), harness, model, effort }`:
+  `task_numbers` replaces `task_number` with no alias (Mohammed: no back-compat; an MCP client
+  reads the tool's schema each session), and `command_id` is the caller's, as every other MCP
+  write takes it; `set_executor_for` takes it instead of generating `planner-executor-<id>`.
+  The same `command_id` with the same tasks and choice replays; with another choice or other
+  tasks it is `CommandConflict`.
+- `project_state.next` names the new arguments in the same commit: its `task_executor_set` step's
+  `needs` is `{ "workflow_id", "task_numbers": [n] }` (`crates/project-state/src/next.rs`,
+  `task_steps`), and the tool's description tells the agent to pass every task that takes the
+  same executor in one call.
 
 - [ ] **Step 1:** `a_path_that_leaves_the_project_is_a_problem` (four forms: `/etc/x`, `C:/x`,
   `a\\b`, `../x`), `a_missing_exact_read_warns_and_a_pattern_does_not`,
   `a_read_another_task_writes_does_not_warn`, `a_function_without_a_return_names_the_spelling`,
   `one_call_sets_the_executor_of_many_tasks`, `an_unknown_task_saves_no_choice`,
   `a_revoked_grant_between_check_and_write_saves_no_choice` (the store's `save_gate` holds the
-  write; revoke; release: nothing written), `a_retry_of_a_batch_replays_it`.
+  write; revoke; release: nothing written), `a_retry_of_a_batch_replays_it`, and in
+  `planner_mcp.rs` `task_executor_set_replays_by_command_id` (the same call twice over MCP: one
+  saved set) and `task_executor_set_with_another_choice_conflicts`; in `project_state_next.rs`
+  `the_executor_step_names_task_numbers`.
 - [ ] **Step 2:** The four test commands of **Files** fail.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** They pass, with `cargo test -p shadows --test openapi` after regenerating.
@@ -263,6 +312,10 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
 **Files:**
 - Create: `crates/shadows-agent/src/transcript.rs` (one job: reading a CLI's session file into usage)
 - Modify: `crates/shadows-agent/src/lib.rs` (module and re-exports)
+- Modify: `crates/shadows-agent/src/codex/mapping.rs` (its "count only when the running total grew"
+  rule moves into `CodexTally`, which the live mapping and the transcript reader both feed)
+- Modify: `crates/shadows-agent/Cargo.toml` (`time = { workspace = true }`: infrastructure, to
+  compare RFC 3339 times; already in the workspace)
 - Modify: `crates/core-harness/src/lib.rs` (`transcript`, `live_session_id`), `crates/core-harness/contract.yaml`
 - Create: `crates/core-runs/src/usage.rs` (one job: adding up attempts' usage)
 - Modify: `crates/core-runs/src/lib.rs`, `crates/core-runs/src/model.rs`, `crates/core-runs/contract.yaml`
@@ -276,10 +329,16 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
   - `pub struct Transcript { kind: TranscriptKind, path: PathBuf }`; `pub enum TranscriptKind { Claude, Codex }`
   - `Transcript::claude(config_dir: &Path, cwd: &Path, session: &str) -> Transcript`: path
     `<config_dir>/projects/<cwd with every char not [A-Za-z0-9] replaced by '-'>/<session>.jsonl`
-  - `Transcript::codex(home: &Path, session: &str) -> Option<Transcript>`: the one file
-    `<home>/sessions/**/rollout-*-<session>.jsonl`
-  - `Transcript::spent(&self, from: &str, to: Option<&str>) -> Spent` over lines whose
-    `timestamp` (RFC 3339) is `>= from` and `< to`. A missing or unreadable file gives
+  - `Transcript::codex(home: &Path, session: &str) -> Option<Transcript>`: the one file under
+    `<home>/sessions/<yyyy>/<mm>/<dd>/` whose name ends `-<session>.jsonl` (std `read_dir`, three
+    levels, newest year first; no glob crate). The session is Codex's thread id, which names the
+    rollout file (`rollout-2026-11-29T22-07-54-01a228b4-….jsonl` in `codex-home`).
+  - `Transcript::spent(&self, from: OffsetDateTime, to: Option<OffsetDateTime>) -> Spent` over
+    lines whose `timestamp` parses as RFC 3339 (`time::format_description::well_known::Rfc3339`)
+    and is `>= from` and `< to`; a line with no or a bad `timestamp` is skipped. Runs parses its
+    own `Storage::now` strings the same way before calling. The file is read line by line
+    (`BufRead::lines`), never whole into memory: a Codex session reached 1.1M tokens in 29
+    requests in `testing9`. A missing or unreadable file gives
     `Spent { tokens: None, tool_calls: None }`; a read file with no usage line in the window gives
     `tokens: None`; `tool_calls` of a read file is its count, 0 included.
   - `pub struct Spent { pub tokens: Option<Tokens>, pub tool_calls: Option<u32> }`;
@@ -288,14 +347,26 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
     (the last line of that id wins): `input_tokens`, `output_tokens`,
     `cache_read_input_tokens`, `cache_creation_input_tokens`. Tool calls: distinct `id`s of
     `message.content[]` items with `type == "tool_use"`.
-  - Codex lines: `type == "event_msg"` with `payload.type == "token_count"`: add
-    `payload.info.last_token_usage`; `input = input_tokens - cached_input_tokens`,
-    `cache_read = cached_input_tokens`, `cache_write = cache_write_input_tokens`,
-    `output = output_tokens`. Tool calls: `type == "response_item"` whose `payload.type` ends in `_call`.
+  - Codex lines: `type == "event_msg"` with `payload.type == "token_count"` and a non-null
+    `payload.info`. A line counts only when `info.total_token_usage.total_tokens` is greater than
+    the last counted one: Codex can write the same counts again when only its rate limits change
+    (openai/codex#14489), and our live mapping already guards this way
+    (`crates/shadows-agent/src/codex/mapping.rs`, `update`). That rule becomes one private
+    `CodexTally { last_total: Option<u64>, sum: Counts }` with
+    `fn add(&mut self, total: u64, last: Counts)`, used by the live mapping (camelCase fields of
+    `thread/tokenUsage/updated`) and by the reader (snake_case fields of the rollout): one rule,
+    two field spellings. A counted line adds `info.last_token_usage`:
+    `input = input_tokens - cached_input_tokens`, `cache_read = cached_input_tokens`,
+    `cache_write = cache_write_input_tokens` (0 when absent), `output = output_tokens`.
+    The lines before the window still feed `last_total`, so a repeat at the window's edge is not
+    counted. Tool calls: `type == "response_item"` whose `payload.type` ends in `_call`.
 - `Harness::transcript(&self, harness: &str, cwd: &Path, session: &str) -> Option<Transcript>`:
-  `claude-code` → `Transcript::claude` with the executor's config folder (`CLAUDE_CONFIG_DIR` the
-  executor runs with, else `<home>/.claude` from `HOME`, else `USERPROFILE`); `codex` →
-  `Transcript::codex` with the `CodexProgram`'s home; else `None`.
+  `claude-code` → `Transcript::claude` with the config folder the executor's process runs with:
+  the `CLAUDE_CONFIG_DIR` of the `ProcessSpec` env Harness built for it (an isolation profile
+  sets one; an executor today has none), else `<USERPROFILE>\.claude` on Windows and
+  `<HOME>/.claude` elsewhere, read from the daemon's environment as `claude.rs`'s `INHERITED`
+  passes it; `codex` → `Transcript::codex` with the `CodexProgram`'s home; else `None`. `cwd` is
+  the project folder the executor ran in (the attempt's project, through `Projects`).
 - In `core-runs` (serde, ToSchema):
   - `struct AttemptUsage { attempt_id: AttemptId, number: u32, spent: Spent, partial: bool, work_seconds: Option<u64>, check_wait_seconds: Option<u64>, check_seconds: Option<u64> }`
   - `struct TaskUsage { task: u32, attempts: Vec<AttemptUsage> }`; `struct PlanUsage { tasks: Vec<TaskUsage>, total: Spent, partial: bool, unknown: u32 }`
@@ -327,7 +398,12 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
   - `transcript.rs`: `claude_usage_counts_each_message_once` (two lines of one `message.id`, one
     of another; tokens are the last line of each id summed), `claude_counts_tool_uses`,
     `codex_usage_adds_last_token_usage_and_splits_cached`, `codex_counts_calls`,
-    `a_window_keeps_only_its_lines`, `a_missing_file_is_unknown`,
+    `codex_counts_a_repeated_total_once` (three `token_count` lines, the second repeating the
+    first's `total_token_usage` with only `rate_limits` changed: counted twice, not three times),
+    `codex_a_repeat_at_the_window_edge_is_not_counted` (the repeat is the window's first line),
+    `the_live_mapping_and_the_reader_agree` (the same three counts fed to the live mapping as
+    `thread/tokenUsage/updated` params and to the reader as rollout lines give equal sums),
+    `a_window_keeps_only_its_lines`, `a_missing_file_is_unknown`, `a_line_without_a_timestamp_is_skipped`,
     `a_broken_line_is_skipped`, `claude_path_encodes_the_folder`
     (`C:\work\rasid` → `C--work-rasid`). Fixture lines are written in the test with the shapes above.
   - `usage.rs`: `each_attempt_counts_only_its_own_turn` (two attempts and one question
@@ -339,9 +415,14 @@ Source: the Rasid field report (2026-12-06) and Codex's review of it (2026-12-07
   - `runs_routes/live.rs` `#[ignore = "live: Claude subscription"]`
     `live_a_claude_executors_usage_reads_from_its_transcript`: a real Claude Code executor
     attempt; while it runs `plan_usage` reads `partial: true` with tokens (its first turn, before
-    the session is recorded); after it, `tokens.output > 0` and `tool_calls > 0`.
+    the session is recorded); after it, `tokens.output > 0`, and `tool_calls` equals the number of
+    `ToolCall` entries Shadows stored in the executor's thread for that operation (a second,
+    independent count).
   - `runs_routes/live.rs` `#[ignore = "live: Codex signed in"]`
-    `live_a_codex_executors_usage_reads_from_its_rollout`: the same on a Codex executor.
+    `live_a_codex_executors_usage_reads_from_its_rollout`: the same on a Codex executor, and for
+    an attempt that is its thread's only turn, `input + cache_read + output` equals the rollout's
+    last `total_token_usage` (`input_tokens + output_tokens`): a double count fails it, where
+    `output > 0` alone would pass.
 - [ ] **Step 2:** `cargo test -p shadows-agent --test transcript` and `cargo test -p shadows-core --test runs_attempts usage::` fail.
 - [ ] **Step 3:** Implement the reader, `Harness::transcript`, `Runs::plan_usage`, the route and the tool.
 - [ ] **Step 4:** Step 2 passes, with `cargo test -p shadows --test runs_routes --test openapi --test codemap`;

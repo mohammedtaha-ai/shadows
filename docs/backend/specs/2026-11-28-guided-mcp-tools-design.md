@@ -164,8 +164,8 @@ of waiting, so it read each commit before Shadows had checked it.
   `{"type_name": "()"}` for one that returns nothing; the tool's schema says the same.
 - **Waiting is said where the agent reads it.** The external instructions and the `task_start`
   and `task_wait` descriptions say: an attempt's commit comes before Shadows' checks, so do not
-  judge it from `project_state` or `task_runs`; wait with `task_wait` (it answers once the
-  checks have run), call it again on `nothing_yet`, and for a wait in the background use the Stop
+  judge it from `project_state` or `task_runs`; wait with `task_wait`: it answers reports, each with its kind (an attempt's end, a committed
+  one's only after its checks ran; a conflict; an executor's reply; a recheck); call it again on `nothing_yet`, and for a wait in the background use the Stop
   hook Shadows' Settings gives the connection, or `POST /api/external/task-wait` with the
   connection's bearer (up to 540 seconds a call).
 
