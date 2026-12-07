@@ -122,7 +122,8 @@ B-244 to B-248 are done and shipped in PR #79 (`6680cfd8`), so the backend revie
 left; their entries are in `docs/backend/stages.md` at `6680cfd8`. B-199 is open, paused: the
 `testing8` run is finished and its findings below remain. The tasks that PRs #75 to #81
 delivered are in the Shipped table, and their open remainders are in Known and left. B-262
-is the one external-agent task left open, in its section above.
+is the one external-agent task left open, in its section above. The branch `feature/improvements`
+builds B-285 to B-290, in the last section of this file.
 
 ### B-199 · Finish the testing8 live run, and the findings it left
 
@@ -195,3 +196,62 @@ Not owned, so left out:
      answers it at once.
 - Done when: `docs/evidence/<date>-external-agents-like-the-planner-live.md` records the three
   runs and their findings.
+
+## Improvements from the Rasid run (B-285 to B-290)
+
+Plan: [improvements](plans/2026-12-07-improvements.md), approved by Mohammed on 2026-12-07.
+Specs: [executors §4 "What an attempt spent" and §5.4 "The wait is visible"](specs/2026-11-08-executors-design.md);
+[guided MCP tools §6](specs/2026-11-28-guided-mcp-tools-design.md#6-a-large-plan-read-and-edited-in-parts-mohammed-2026-12-07).
+Shared request: [`2026-12-07-improvements.md`](../shared/requests/2026-12-07-improvements.md),
+accepted 2026-12-07. Web plan: `docs/frontend/plans/2026-12-07-improvements.md`.
+
+Rules for every task here: the plan's "Global Constraints", and its task section is the task's
+full text (files, interfaces, tests, commands). Usage is never written to Shadows' database.
+The order below is the build order; B-290 runs last.
+
+### B-285 · The confirmation is visible, and a done mark says which refusal
+- Status: todo
+- Plan: docs/backend/plans/2026-12-07-improvements.md#b-285--the-confirmation-is-visible-and-a-done-mark-says-which-refusal
+- Needs: none
+- Read: `crates/core-runs/contract.yaml` (`confirmation`, `done_checks`); `crates/core-runs/src/checks.rs`; `crates/core-runs/src/store/marks.rs`; `crates/project-state/src/next.rs` (`task_steps`)
+- Touch: the plan's B-285 **Files**
+- Done when: `cargo test -p shadows-core --test runs_attempts`, `cargo test -p shadows-core --test project_state_next` and `cargo test -p shadows --test runs_routes --test openapi` pass, with the plan's new tests
+
+### B-286 · The agent is told how to wait
+- Status: todo
+- Plan: docs/backend/plans/2026-12-07-improvements.md#b-286--the-agent-is-told-how-to-wait
+- Needs: none
+- Read: `crates/shadows-mcp/src/contract.yaml`; `crates/core-runs/contract.yaml` (`author_wait`)
+- Touch: the plan's B-286 **Files**
+- Done when: `cargo test -p shadows --test mcp_server --test mcp_tools` passes, with the plan's three new tests
+
+### B-287 · A large plan read in summary, a task patched by field
+- Status: todo
+- Plan: docs/backend/plans/2026-12-07-improvements.md#b-287--a-large-plan-read-in-summary-a-task-patched-by-field
+- Needs: none
+- Read: `crates/core-plans/contract.yaml` (`get_for`, `task_for`, `edit`, agreements); `crates/core-plans/src/ops.rs`
+- Touch: the plan's B-287 **Files**
+- Done when: `cargo test -p core-plans --test workflow_rules` and `cargo test -p shadows --test planner_mcp --test openapi` pass, with the plan's new tests
+
+### B-288 · Paths stay in the project; missing reads warn; returns say `()`; one executor for many tasks
+- Status: todo
+- Plan: docs/backend/plans/2026-12-07-improvements.md#b-288--paths-stay-in-the-project-missing-reads-warn-returns-say--one-executor-for-many-tasks
+- Needs: B-287 (both touch `crates/core-plans/src/lib.rs` and `model.rs`)
+- Read: `crates/core-plans/contract.yaml` (`present_files`); `crates/core-runs/src/executor_choice.rs`; `crates/core-runs/src/store/executor_choice.rs`
+- Touch: the plan's B-288 **Files**
+- Done when: `cargo test -p core-plans --test workflow_rules --test task_contract`, `cargo test -p shadows-core --test runs_attempts`, `cargo test -p shadows-core --test project_state_next` and `cargo test -p shadows --test planner_mcp --test openapi` pass, with the plan's new tests
+
+### B-289 · What an attempt spent, read from the CLI's transcript
+- Status: todo
+- Plan: docs/backend/plans/2026-12-07-improvements.md#b-289--what-an-attempt-spent-read-from-the-clis-transcript
+- Needs: B-285 (both touch `crates/core-runs/src/model.rs` and `lib.rs`)
+- Read: `crates/core-runs/contract.yaml`; `crates/core-harness/contract.yaml`; `crates/shadows-agent/src/codex/mapping.rs`; `crates/shadows-agent/src/claude.rs`
+- Touch: the plan's B-289 **Files**
+- Done when: `cargo test -p shadows-agent --test transcript`, `cargo test -p shadows-core --test runs_attempts` and `cargo test -p shadows --test runs_routes --test openapi --test codemap` pass; then the two live tests with `-- --ignored`
+
+### B-290 · Acceptance: the Rasid gaps, live
+- Status: todo
+- Plan: docs/backend/plans/2026-12-07-improvements.md#b-290--acceptance-the-rasid-gaps-live
+- Owner: Mohammed with the controller; no code.
+- Needs: B-285 to B-289 and F-165 to F-167 built
+- Done when: `docs/evidence/<date>-improvements-live.md` records the plan's six runs

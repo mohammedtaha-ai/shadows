@@ -2,8 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: **proposed**, waiting for Mohammed's approval. Tasks F-165 to F-167 enter
-[`../stages.md`](../stages.md) only after it. Branch: `feature/improvements` (from `4345a65d`).
+Status: **approved** by Mohammed on 2026-12-07. Its tasks F-165 to F-167 are in
+[`../stages.md`](../stages.md). Branch: `feature/improvements` (from `4345a65d`).
 
 **Goal:** On the task page the person watches the executor work as in a conversation (its
 commands, diffs and the call running now), sees whether Shadows' checks wait (and for which

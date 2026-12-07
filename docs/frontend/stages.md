@@ -21,6 +21,36 @@ flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d6
 Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
 `npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
 
+### Improvements from the Rasid run (branch `feature/improvements`)
+
+Plan [`plans/2026-12-07-improvements.md`](./plans/2026-12-07-improvements.md), approved by Mohammed 2026-12-07;
+shared request `docs/shared/requests/2026-12-07-improvements.md` (accepted). B-285 and B-289 supply the API in
+`api/openapi.json`. Live acceptance is B-290.
+
+### F-165 · The Run tab draws the executor as the conversation does
+- Status: todo
+- Plan: docs/frontend/plans/2026-12-07-improvements.md#f-165--the-run-tab-draws-the-executor-as-the-conversation-does
+- Read: `web/src/app/conversation/contract.yaml`; `web/src/app/conversation/messages.tsx` (`Messages` props); `web/src/app/conversation/use-conversation.ts`
+- Touch: the plan's F-165 **Files**
+- Needs: none (no API change)
+- Done when: `npx vitest run src/app/tasks/run-tab.test.tsx` passes with the plan's four tests, the global checks pass, and a screenshot of a running attempt's Run tab shows tool cards
+
+### F-166 · The checks panel says what the confirmation waits for
+- Status: todo
+- Plan: docs/frontend/plans/2026-12-07-improvements.md#f-166--the-checks-panel-says-what-the-confirmation-waits-for
+- Read: `web/src/app/tasks/contract.yaml`; `web/src/stream/contract.yaml`; `web/src/stream/refresh.ts`
+- Touch: the plan's F-166 **Files**
+- Needs: B-285 built; run `npm run gen:api` first
+- Done when: `npx vitest run src/app/tasks src/stream/refresh.test.tsx` passes with the plan's new tests, and the global checks pass
+
+### F-167 · What each attempt spent, and the plan's total
+- Status: todo
+- Plan: docs/frontend/plans/2026-12-07-improvements.md#f-167--what-each-attempt-spent-and-the-plans-total
+- Read: `web/src/app/tasks/contract.yaml`; `web/src/app/workflows/contract.yaml`; `web/src/api/contract.yaml`
+- Touch: the plan's F-167 **Files**
+- Needs: B-289 built, F-166 (both touch `web/src/api/runs.ts` and the fixtures); run `npm run gen:api` first
+- Done when: `npx vitest run src/app/tasks/spent-line.test.tsx src/app/workflows/plan-page.test.tsx` passes with the plan's new tests, the global checks pass, and a screenshot shows the Report tab line and the plan total
+
 ### Shipped
 
 A shipped task's entry, and its plan once deleted, are in this file in Git at the commit named.

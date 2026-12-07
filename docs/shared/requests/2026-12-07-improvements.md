@@ -1,6 +1,6 @@
 # Improvements from the Rasid run: checks, usage, the Run tab
 
-- Status: asked
+- Status: accepted (Mohammed, 2026-12-07, with the plans; reviewed three times by Codex)
 - Asked by: Mohammed (controller), 2026-12-07
 - Screen: [`docs/frontend/plans/2026-12-07-improvements.md`](../../frontend/plans/2026-12-07-improvements.md)
 
@@ -46,10 +46,10 @@ the wait (`passed`, its row `not_run`).
 
 ## Backend answer
 
-<Hamoud: as asked / with a change. Runs (`crates/core-runs/contract.yaml`), Harness, shadows-agent.>
+As asked, written by the controller with the backend plan: Runs (`crates/core-runs/contract.yaml`) owns the confirmation and usage, Harness finds the transcript, shadows-agent reads it. B-285 and B-289.
 
 ## Frontend reply
 
-<Masada: accepted, or what must stay and why.>
+Accepted with the web plan (F-165 to F-167).
 
 ## Ruling

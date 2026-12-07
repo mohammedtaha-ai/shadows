@@ -135,8 +135,6 @@ no service can call `ProjectState`, which depends on them.
 
 ### 6. A large plan, read and edited in parts (Mohammed, 2026-12-07)
 
-**Proposed** until the plan `docs/backend/plans/2026-12-07-improvements.md` is approved.
-
 From the Rasid run (2026-12-06, an external Claude Code planning 11 tasks): `workflow_get`
 answered 108,600 characters, over the client's tool output limit; changing one task's `reads`
 meant sending the whole task back; the executor was set by 11 calls; a `reads` path outside the

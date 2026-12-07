@@ -95,8 +95,7 @@ A new route for one task of one plan version. The current plan page's task panel
 - **Diff:** the task's commits, newest first, with each file's diff.
 - **Report:** each attempt's executor report and critic verdict; the Planner's decision on a
   failure; the reason when the task stopped for Mohammed.
-- **What an attempt spent** (Mohammed, 2026-12-07; **proposed** until the plan of 2026-12-07 is
-  approved): each attempt shows its tokens (input,
+- **What an attempt spent** (Mohammed, 2026-12-07): each attempt shows its tokens (input,
   output, cache read and cache write, output apart from cache reads), its tool calls, its
   executor time, and how long its checks waited and ran; the plan page shows the plan's total.
   Tokens and tool calls are read from the executor CLI's own transcript each time they are shown,
@@ -340,8 +339,7 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   committed attempt, whether or not its scope is still held: a done mark is refused without a
   reason when any of its checks did not pass or has no finished result yet. The reason is recorded
   and shown with the mark. The Planner still judges (§5.1).
-- **The wait is visible, and the refusal says which it is** (Mohammed, 2026-12-07, **proposed**
-  until the plan of 2026-12-07 is approved; from the Rasid
+- **The wait is visible, and the refusal says which it is** (Mohammed, 2026-12-07, from the Rasid
   run of 2026-12-06: three tasks ran together, the planner read each commit as it landed, and
   `task_done` answered "checks did not pass" for checks that had not run yet). An attempt's checks
   read with their **confirmation**: `none` (no check is due), `waiting` (for whom: another task's

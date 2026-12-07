@@ -2,8 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-Status: **proposed**, waiting for Mohammed's approval. Tasks B-285 to B-290 enter
-`docs/backend/stages.md` only after it. Branch: `feature/improvements` (from `4345a65d`).
+Status: **approved** by Mohammed on 2026-12-07, after three Codex reviews. Its tasks B-285 to
+B-290 are in `docs/backend/stages.md`. Branch: `feature/improvements` (from `4345a65d`).
 
 **Goal:** A planner sees whether Shadows has checked an attempt yet and is refused in words that
 say so; it reads and edits a large plan in parts, sets one executor for many tasks, and is
