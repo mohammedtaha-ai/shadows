@@ -894,6 +894,23 @@ async fn done_over_failed_check_needs_reason() {
 }
 
 #[tokio::test]
+async fn done_while_the_executor_runs_needs_a_reason() {
+    let f = fixture().await;
+    f.hold();
+    let attempt = f.start("start", 3).await.unwrap();
+
+    let error = f
+        .core
+        .runs()
+        .mark_done("judge".into(), &f.workflow, 1, 3, true, None)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), "checks_not_confirmed");
+    assert_eq!(f.state_of(&attempt).await.state, AttemptState::Running);
+    f.finish().await;
+}
+
+#[tokio::test]
 async fn done_before_results_needs_reason() {
     let (f, _, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
     let error = f

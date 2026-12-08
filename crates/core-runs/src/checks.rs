@@ -655,6 +655,8 @@ impl Runs {
                     .iter()
                     .any(|s| key.contains(s))
                     && (["PATH", "HOME"].contains(&key.as_str())
+                        // Docker uses ProgramFiles to discover its system CLI plugins.
+                        || (cfg!(windows) && key == "PROGRAMFILES")
                         || [
                             "GO",
                             "CARGO_",

@@ -104,16 +104,22 @@ impl RunsStore {
                         });
                     }
                     if done && reason.is_none() {
-                        let candidate: Option<String> = sqlx::query_scalar(
-                            "SELECT id FROM run_attempts WHERE workflow_id=? AND version=?
-                             AND task=? AND state='committed' ORDER BY number DESC LIMIT 1",
+                        let candidate: Option<(String, String)> = sqlx::query_as(
+                            "SELECT id,state FROM run_attempts WHERE workflow_id=? AND version=?
+                             AND task=? AND state IN ('running','committed')
+                             ORDER BY number DESC LIMIT 1",
                         )
                         .bind(workflow.as_str())
                         .bind(version)
                         .bind(i64::from(task))
                         .fetch_optional(&mut *conn)
                         .await?;
-                        if let Some(id) = candidate {
+                        if let Some((id, state)) = candidate {
+                            if state == "running" {
+                                return Err(RunsError::ChecksNotConfirmed {
+                                    checks: vec![format!("T{task} executor is still running")],
+                                });
+                            }
                             let id = crate::AttemptId::from_recorded(id);
                             Self::judge_checks_in(conn, &id, task).await?;
                         }

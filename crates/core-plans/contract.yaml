@@ -412,11 +412,11 @@ shapes:
     TaskUpdate: "{ task: TaskContent }"
     TaskPatch: "{ number: u32, set: TaskFields }: replaces only the fields set gives; its object is the task, so a task_update of the same task in one batch is refused; a missing task is 'T{n} does not exist in this plan', every field absent is 'T{n}: task_patch sets nothing'; counted in changed_tasks and summarized 'updated T{n}'"
     TaskRemove: "{ number: u32 }"
+    LinkPut: "{ link: Link }"
+    LinkRemove: "{ task: u32, after: TaskParent, kind: LinkKind }"
   TaskFields: "{ title?, goal?, reads?, writes?, acceptance?, contract?: TaskContract | null }: serde default and deny_unknown_fields; absent keeps, a value replaces (an empty list empties), null refused except contract, where null removes it; serializing skips absent and writes null for a removal, so the edit's fingerprint tells them apart"
   PlanSummary: "{ id, plan_id, version, revision, state, plan_state, title, goal, links, blockers, tasks: [TaskSummary] }: From<&Plan>"
   TaskSummary: "{ number, title, reads, writes, acceptance }: the three counts, never the content"
-    LinkPut: "{ link: Link }"
-    LinkRemove: "{ task: u32, after: TaskParent, kind: LinkKind }"
   Applied:
     # Test-only outside the crate (`testing`): a batch that held.
     content: PlanContent

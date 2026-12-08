@@ -335,10 +335,11 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   starts, such as the files a stopped attempt left: the result would not prove the committed code.
   Files outside every task's `writes` (the person's own) do not count. Only passed counts
   as passed. A flaky check shows as a mismatch with the executor's report, for the Planner to judge.
-- **Done with a check that did not pass needs a reason.** The rule reads the task's latest
-  committed attempt, whether or not its scope is still held: a done mark is refused without a
-  reason when any of its checks did not pass or has no finished result yet. The reason is recorded
-  and shown with the mark. The Planner still judges (§5.1).
+- **Done without confirmed checks needs a reason.** The rule reads the task's latest running
+  or committed attempt. While the executor runs, a done mark without a reason answers
+  `checks_not_confirmed`. For a committed attempt, the rule still applies after its scope is
+  released: a done mark needs a reason if a check did not pass or has no finished result yet.
+  The reason is recorded and shown with the mark. The Planner still judges (§5.1).
 - **The wait is visible, and the refusal says which it is** (Mohammed, 2026-12-07, from the Rasid
   run of 2026-12-06: three tasks ran together, the planner read each commit as it landed, and
   `task_done` answered "checks did not pass" for checks that had not run yet). An attempt's checks
