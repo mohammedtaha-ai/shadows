@@ -491,7 +491,13 @@ fn generate_schema(args: &[String]) -> io::Result<()> {
 }
 
 fn main() -> io::Result<()> {
-    let version = setting("fake-codex-version").unwrap_or_else(|| "0.171.0".into());
+    let version = match setting("fake-codex-version") {
+        Some(version) => version,
+        None => serde_json::from_str::<Value>(TESTED)?["version"]
+            .as_str()
+            .expect("tested protocol version")
+            .to_owned(),
+    };
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().is_some_and(|arg| arg == "--version") {
         println!("codex-cli {version}");

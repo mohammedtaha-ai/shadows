@@ -15,7 +15,7 @@ modules:
   codex.rs: The configured Codex executable, its process-local Planner launch policy and handshake.
   codex/connection.rs: Ordered JSONL dispatch for one app-server child.
   codex/protocol.rs: What Shadows uses of the app-server protocol, compared against a CLI's.
-  codex/tested_protocol.json: The tested protocol extract; its version is the floor.
+  codex/tested_protocol.json: The tested protocol extract. Its version (0.175.0) is the minimum supported Codex CLI version.
   codex/session.rs: Thread opening, MCP inventory verification and native model choices.
   codex/prompt.rs: Turn start, binding to the acknowledged turn and confirmed interruption.
   codex/mapping.rs: Translation of the active turn's notifications to HarnessEvent.

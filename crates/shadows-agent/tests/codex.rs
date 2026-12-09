@@ -47,12 +47,14 @@ impl Peer {
         let spec = program.process_spec(&cwd, &setup).unwrap();
         let mut process = shadows_process::spawn(spec).expect("build fake-codex with test-support");
         let (send, events) = mpsc::unbounded_channel();
+        let protocol: serde_json::Value =
+            serde_json::from_str(include_str!("../src/codex/tested_protocol.json")).unwrap();
         let connection = Connection::open(
             &mut process,
             move |e| {
                 let _ = send.send(e);
             },
-            "0.171.0",
+            protocol["version"].as_str().unwrap(),
         )
         .await
         .unwrap();

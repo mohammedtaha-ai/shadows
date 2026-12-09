@@ -16,6 +16,8 @@ use std::sync::{
 use std::time::Duration;
 use tokio::sync::Notify;
 
+const NEWER_CODEX_VERSION: &str = "100.0.0";
+
 #[derive(Default)]
 struct Audit {
     bearers: Mutex<Vec<String>>,
@@ -1149,7 +1151,7 @@ impl World {
 #[tokio::test]
 async fn a_matching_newer_codex_opens() {
     let w = World::start_codex(&[
-        ("fake-codex-version", "0.172.0"),
+        ("fake-codex-version", NEWER_CODEX_VERSION),
         ("fake-codex-protocol", "added"),
     ])
     .await;
@@ -1181,10 +1183,18 @@ async fn a_changed_codex_is_listed_with_what_changed() {
 
 #[tokio::test]
 async fn an_older_codex_is_refused_without_a_check() {
-    let w = World::start_codex(&[("fake-codex-version", "0.168.0")]).await;
+    let protocol: Value = serde_json::from_str(include_str!(
+        "../../shadows-agent/src/codex/tested_protocol.json"
+    ))
+    .unwrap();
+    let floor = protocol["version"].as_str().unwrap();
+    let w = World::start_codex(&[("fake-codex-version", "0.172.0")]).await;
     let codex = w.codex_listed().await;
     assert_eq!(codex["available"], false);
-    assert_eq!(codex["reason"], "Codex CLI 0.171.0 or later is required");
+    assert_eq!(
+        codex["reason"],
+        format!("Codex CLI {floor} or later is required")
+    );
     w.close().await;
 }
 
@@ -1228,7 +1238,11 @@ async fn a_codex_upgraded_while_running_is_checked_again() {
     let w = World::start_codex(&[]).await;
     w.core.harness().open_session(&w.thread).await.unwrap();
     w.core.harness().terminate(&w.thread).await.unwrap();
-    std::fs::write(w.codex_home().join("fake-codex-version"), "0.172.0").unwrap();
+    std::fs::write(
+        w.codex_home().join("fake-codex-version"),
+        NEWER_CODEX_VERSION,
+    )
+    .unwrap();
     let refused = w
         .core
         .harness()
@@ -1236,7 +1250,10 @@ async fn a_codex_upgraded_while_running_is_checked_again() {
         .await
         .unwrap_err()
         .to_string();
-    assert!(refused.contains("changed to 0.172.0"), "{refused}");
+    assert!(
+        refused.contains(&format!("changed to {NEWER_CODEX_VERSION}")),
+        "{refused}"
+    );
     w.core.harness().open_session(&w.thread).await.unwrap();
     assert_eq!(w.core.harness().codex_checks_for_test(), 2);
     w.close().await;
