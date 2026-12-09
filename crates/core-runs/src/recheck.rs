@@ -1,6 +1,6 @@
 //! Rechecking the recorded checks of the project's done tasks: after the done mark that
 //! completes a plan, or when the person or a Planner asks.
-use crate::checks::CONTRACT_CHECK;
+use crate::checks::{CONTRACT_CHECK, Holder};
 use crate::git::Git;
 use crate::notify::NoticeIntent;
 use crate::store::author::AuthorRow;
@@ -151,6 +151,7 @@ impl Runs {
                 self.wait_for_quiet(&attempt).await?;
                 let lock = self.checking_lock(&attempt.project_id).await;
                 let held = lock.lock().await;
+                let holding = self.hold_checks(&attempt.project_id, Holder::Recheck);
                 self.wait_for_quiet(&attempt).await?;
                 for row in rows.iter().filter(|row| row.finished_at.is_none()) {
                     let attempt = self
@@ -174,6 +175,7 @@ impl Runs {
                         .await?;
                     self.live_finished(id, outcome);
                 }
+                drop(holding);
                 drop(held);
             }
             self.end_recheck(&batch).await?;

@@ -2,6 +2,9 @@
 # stream folded into screen state (`useConversation`), the turn and reply state
 # machines that decide what runs and what the reply text is, the composer's send,
 # queue and stop path, and the draft-to-thread handoff (`useFirstSend`, `carrySend`).
+# The tasks Run tab reads the thread via the public `useConversation` and `Messages`
+# exports and supplies its own empty text. Its read-only entry view displays permission,
+# question and proposal text without mounting the action cards.
 #
 # Trap: a turn's status never comes from one source alone. The operations snapshot
 # and the durable operation events are merged by `turnReducer` by Core's journal `seq`:

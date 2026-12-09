@@ -146,27 +146,34 @@ impl Runs {
         self.start(command, workflow, plan.version, task).await
     }
 
+    /// One executor for every task of `tasks`, under the caller's `command_id`: a retry with the
+    /// same tasks and choice replays them all, other tasks or another choice is CommandConflict.
     pub async fn set_executor_for(
         &self,
         grant: &Grant,
+        command_id: String,
         workflow: &WorkflowId,
-        task: u32,
+        tasks: &[u32],
         input: crate::ExecutorInput,
-    ) -> Result<crate::ExecutorChoice, RunsError> {
+    ) -> Result<Vec<crate::ExecutorChoice>, RunsError> {
         self.planner_plan(grant, workflow).await?;
         self.inner.store.grant_live(grant).await?;
-        let command = format!("planner-executor-{}", AttemptId::generate());
-        self.save_executor(command, workflow, task, input, Some(grant))
+        self.save_executors(command_id, workflow, tasks, input, Some(grant))
             .await
+            .map_err(|error| match error {
+                RunsError::Superseded => RunsError::NotFound,
+                other => other,
+            })
     }
 
-    /// Confirmation results of the task's newest committed attempt, for its Planner.
+    /// The newest committed attempt's checks and where its confirmation stands, for its
+    /// Planner.
     pub async fn checks_for(
         &self,
         grant: &Grant,
         workflow: &WorkflowId,
         task: u32,
-    ) -> Result<Vec<crate::CheckResult>, RunsError> {
+    ) -> Result<crate::AttemptChecks, RunsError> {
         let plan = self.planner_plan(grant, workflow).await?;
         let id = self
             .inner
@@ -174,7 +181,7 @@ impl Runs {
             .latest_committed(workflow, plan.version, task)
             .await?
             .ok_or(RunsError::NotFound)?;
-        self.check_results(&id).await
+        self.attempt_checks(&id).await
     }
 
     /// Starts a recheck of the project of a plan in the grant's project; its result goes to

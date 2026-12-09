@@ -131,3 +131,28 @@ async fn a_done_and_a_not_done_mark_journal_progress_with_no_attempt() {
     );
     f.storage.close().await.unwrap();
 }
+
+#[tokio::test]
+async fn a_check_starting_journals_progress() {
+    use super::checks::{candidate, cmd, started};
+    let slow = cmd(&["git", "-c", "alias.pause=!sleep 3", "pause"]);
+    let (f, id, _, _) = candidate(vec![slow]).await;
+    let of_attempt = |events: Vec<Value>| {
+        events
+            .into_iter()
+            .filter(|event| event["attempt_id"] == id.as_str())
+            .count()
+    };
+    let before = of_attempt(progress_events(&f).await);
+    let runs = f.core.runs().clone();
+    let confirming = {
+        let id = id.clone();
+        tokio::spawn(async move { runs.confirm_for_test(&id).await })
+    };
+    started(&f, &id).await;
+    let rows = f.core.runs().check_results(&id).await.unwrap();
+    assert!(rows[0].finished_at.is_none(), "the check is still running");
+    assert_eq!(of_attempt(progress_events(&f).await), before + 1);
+    let _ = confirming.await.unwrap();
+    f.finish().await;
+}

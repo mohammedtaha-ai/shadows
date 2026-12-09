@@ -22,6 +22,44 @@ mod stream;
 
 use app::{App, call, post};
 
+#[tokio::test]
+async fn plan_usage_is_served() {
+    let (app, workflow) = runs_app().await;
+    let base = format!("/api/workflows/{workflow}/versions");
+    let (status, usage) = call(&app, "GET", &format!("{base}/1/usage"), None).await;
+    assert_eq!(status, 200, "{usage}");
+    assert_eq!(
+        usage,
+        json!({
+            "tasks": [{"task":1,"attempts":[]}, {"task":2,"attempts":[]}],
+            "total":{"tokens":null,"tool_calls":null},"partial":false,"unknown":0
+        })
+    );
+    let (status, _) = call(&app, "GET", &format!("{base}/99/usage"), None).await;
+    assert_eq!(status, 404);
+}
+
+#[tokio::test]
+async fn planners_and_external_grants_read_the_same_plan_usage() {
+    let l = listening::listening_app().await;
+    let workflow = plan::approved_v1(&l.app).await;
+    let planner = listening::thread_client(&l, &l.app.thread).await;
+    let (_, external) = listening::project_client(&l).await;
+    let (status, http) = call(
+        &l.app,
+        "GET",
+        &format!("/api/workflows/{workflow}/versions/1/usage"),
+        None,
+    )
+    .await;
+    assert_eq!(status, 200, "{http}");
+    for client in [planner, external] {
+        let mcp = listening::ok(&client, "plan_usage", json!({"workflow_id":workflow})).await;
+        assert_eq!(mcp, http);
+        client.cancel().await.unwrap();
+    }
+}
+
 fn git(root: &Path, args: &[&str]) -> String {
     let out = std::process::Command::new("git")
         .current_dir(root)
@@ -344,10 +382,25 @@ async fn checks_route_answers_results() {
     recorded_check(&app, &id, "failed").await;
     let (status, body) = call(&app, "GET", &format!("/api/attempts/{id}/checks"), None).await;
     assert_eq!(status, 200, "{body}");
-    assert_eq!(body[0]["id"], "c1");
-    assert_eq!(body[0]["outcome"], "failed");
-    assert_eq!(body[0]["matches"], false);
-    assert_eq!(body[0]["output"], "check output");
+    assert_eq!(body["checks"][0]["id"], "c1");
+    assert_eq!(body["checks"][0]["outcome"], "failed");
+    assert_eq!(body["checks"][0]["matches"], false);
+    assert_eq!(body["checks"][0]["output"], "check output");
+}
+
+#[tokio::test]
+async fn attempt_checks_answer_their_confirmation() {
+    let (app, v1) = runs_app().await;
+    let sha = git(&folder(&app).await, &["rev-parse", "HEAD"])
+        .trim()
+        .to_string();
+    let id = committed(&app, &v1, "checks", sha).await;
+    recorded_check(&app, &id, "failed").await;
+    let (status, body) = call(&app, "GET", &format!("/api/attempts/{id}/checks"), None).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["confirmation"]["state"], "not_passed");
+    assert!(body["confirmation"]["waiting_for"].is_null(), "{body}");
+    assert_eq!(body["checks"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]

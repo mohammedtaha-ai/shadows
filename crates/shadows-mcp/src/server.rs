@@ -20,7 +20,13 @@ use rmcp::model::{
 
 const EXTERNAL_INSTRUCTIONS: &str = "Shadows records the person's approvals. When you propose a \
     vision, map, roadmap or decision, ask the person with your question tool before approving \
-    it, and approve only on their Accept. Never approve without asking.";
+    it, and approve only on their Accept. Never approve without asking. A task's commit comes \
+    before Shadows checks it: do not judge an attempt from project_state or task_runs. Wait with \
+    task_wait: it answers reports, each with its kind: an attempt's end (a committed attempt's \
+    only after Shadows has checked it, so review the commit then), a conflict, an executor's \
+    reply to your question, a recheck; nothing_yet means call it again. To wait in the \
+    background, use the Stop hook Shadows' Settings gives this connection, or POST \
+    /api/external/task-wait with this connection's bearer (seconds up to 540).";
 use rmcp::service::RequestContext;
 use rmcp::{ErrorData, RoleServer, ServerHandler};
 

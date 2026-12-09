@@ -1,5 +1,6 @@
 mod app;
 pub use core_runs::LiveAttempt;
+pub use core_runs::PlanUsage;
 pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};
 pub use core_runs::{Chooser, ExecutorChoice, ExecutorInput};
 pub use core_runs::{LastRecheck, RecheckBegan, RecheckCounts};
@@ -179,6 +180,7 @@ pub use core_runs::{AttemptFile, AttemptNotice, DoneMark, FileDiff, Need, ReadyG
 pub use core_runs::{ConflictDelivery, ConflictEvidence, ConflictInput, TaskConflict};
 pub use core_runs::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 
+pub use core_runs::AttemptChecks;
 pub use core_runs::{AttemptOrigin, CheckOutcome, CheckResult};
 
 pub use core_runs::{AgentMessage, AgentMessageId, AgentMessageState, AgentReplyNotice};

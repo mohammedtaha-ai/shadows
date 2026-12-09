@@ -13,6 +13,98 @@ use crate::events::HarnessEvent;
 
 type Ending = Result<PromptResult, ConnectionError>;
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[tokio::test]
+    async fn two_turns_with_a_repeat_at_their_edge_agree() {
+        live_and_transcript_agree(&[&[19, 19], &[19, 38]], &[1, 1]).await;
+    }
+
+    #[tokio::test]
+    async fn the_live_mapping_and_the_reader_agree() {
+        live_and_transcript_agree(&[&[19, 19, 38]], &[2]).await;
+    }
+
+    async fn live_and_transcript_agree(totals: &[&[u64]], counts: &[u64]) {
+        const EPOCH: i128 = 1_767_225_600_000_000_000;
+        const SECOND: i128 = 1_000_000_000;
+        let home =
+            std::env::temp_dir().join(format!("shadows-codex-tally-{}", uuid::Uuid::new_v4()));
+        let folder = home.join("sessions/2026/01/01");
+        fs::create_dir_all(&folder).unwrap();
+        let mut lines = Vec::new();
+        let prompts = Prompts::new(|_| {});
+        let mut live = Vec::new();
+        for (index, totals) in totals.iter().enumerate() {
+            let (lease, end) = prompts.begin("session", "model").unwrap();
+            let turn = format!("turn-{index}");
+            prompts.bind(turn.clone());
+            for (offset, total) in totals.iter().enumerate() {
+                let second = index * 10 + offset + 1;
+                lines.push(
+                    json!({
+                        "timestamp": format!("2026-01-01T00:00:{second:02}Z"), "type":"event_msg",
+                        "payload":{"type":"token_count","rate_limits":second,"info":{
+                            "total_token_usage":{"total_tokens":total},
+                            "last_token_usage":{
+                                "input_tokens":15,"output_tokens":4,"cached_input_tokens":9
+                            }
+                        }}
+                    })
+                    .to_string(),
+                );
+                prompts.notification(
+                    "thread/tokenUsage/updated",
+                    json!({
+                        "threadId":"session","turnId":turn,"tokenUsage":{
+                            "last":{"inputTokens":15,"outputTokens":4,
+                                    "cachedInputTokens":9,"totalTokens":19},
+                            "total":{"totalTokens":total}
+                        }
+                    }),
+                );
+            }
+            prompts.notification(
+                "turn/completed",
+                json!({
+                    "threadId":"session", "turn":{"id":turn,"status":"completed"}
+                }),
+            );
+            live.push(end.await.unwrap().unwrap().usage.unwrap());
+            drop(lease);
+        }
+        fs::write(folder.join("rollout-session.jsonl"), lines.join("\n")).unwrap();
+        let file = crate::Transcript::codex(&home, "session").unwrap();
+        let comparisons: Vec<_> = live
+            .into_iter()
+            .zip(counts)
+            .enumerate()
+            .map(|(index, (native, requests))| {
+                let from = EPOCH + index as i128 * 10 * SECOND;
+                (
+                    native,
+                    requests,
+                    file.spent(from, Some(from + 10 * SECOND)).tokens,
+                )
+            })
+            .collect();
+        fs::remove_dir_all(&home).unwrap();
+        for (native, requests, read) in comparisons {
+            let read = read.unwrap();
+            assert_eq!(native.input_tokens, 15 * requests);
+            assert_eq!(native.output_tokens, 4 * requests);
+            assert_eq!(native.total_tokens, 19 * requests);
+            assert_eq!(native.input_tokens, read.input + read.cache_read);
+            assert_eq!(native.output_tokens, read.output);
+            assert_eq!(native.cached_read_tokens, read.cache_read);
+            assert_eq!(native.cached_write_tokens, read.cache_write);
+        }
+    }
+}
+
 #[derive(Clone)]
 enum Phase {
     Starting,
@@ -93,6 +185,7 @@ impl Active {
 struct State {
     active: Option<Active>,
     closed: Option<ConnectionError>,
+    last_total: Option<u64>,
     /// The account's latest windows, carried by every usage report.
     limits: Option<Value>,
 }
@@ -106,7 +199,9 @@ struct Lease<'a>(&'a Prompts);
 
 impl Drop for Lease<'_> {
     fn drop(&mut self) {
-        if let Some(mut active) = self.0.state.lock().unwrap().active.take() {
+        let mut state = self.0.state.lock().unwrap();
+        if let Some(mut active) = state.active.take() {
+            state.last_total = active.tokens.last_total();
             active.finish(Err(ConnectionError::Closed));
         }
     }
@@ -141,7 +236,7 @@ impl Prompts {
             turn: None,
             buffered: Vec::new(),
             streamed: HashSet::new(),
-            tokens: mapping::TurnTokens::default(),
+            tokens: mapping::TurnTokens::from_total(state.last_total),
             phase: watch::channel(Phase::Starting).0,
             end: Some(send),
         });
@@ -154,6 +249,7 @@ impl Prompts {
             active,
             closed,
             limits,
+            ..
         } = &mut *state;
         let Some(active) = active.as_mut() else {
             return;

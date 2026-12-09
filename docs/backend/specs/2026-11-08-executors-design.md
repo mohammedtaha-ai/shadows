@@ -95,6 +95,17 @@ A new route for one task of one plan version. The current plan page's task panel
 - **Diff:** the task's commits, newest first, with each file's diff.
 - **Report:** each attempt's executor report and critic verdict; the Planner's decision on a
   failure; the reason when the task stopped for Mohammed.
+- **What an attempt spent** (Mohammed, 2026-12-07): each attempt shows its tokens (input,
+  output, cache read and cache write, output apart from cache reads), its tool calls, its
+  executor time, and how long its checks waited and ran; the plan page shows the plan's total.
+  Tokens and tool calls are read from the executor CLI's own transcript each time they are shown,
+  never written to Shadows' database: Claude Code's session file under its configuration folder,
+  Codex's rollout file under its home. An attempt's share of a session is the entries of its own
+  turn (its operation), never a question asked of its executor on the same thread; while the
+  turn runs, it reads what the transcript holds so far, marked as such. A transcript that is gone (Claude Code
+  removes old ones) or that Shadows cannot read reads "unknown"; nothing is guessed. The times
+  come from the attempt and its check rows. The Planner and an external agent read the same
+  answer through `plan_usage`.
 
 ### The plan page
 
@@ -324,10 +335,26 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   starts, such as the files a stopped attempt left: the result would not prove the committed code.
   Files outside every task's `writes` (the person's own) do not count. Only passed counts
   as passed. A flaky check shows as a mismatch with the executor's report, for the Planner to judge.
-- **Done with a check that did not pass needs a reason.** The rule reads the task's latest
-  committed attempt, whether or not its scope is still held: a done mark is refused without a
-  reason when any of its checks did not pass or has no finished result yet. The reason is recorded
-  and shown with the mark. The Planner still judges (§5.1).
+- **Done without confirmed checks needs a reason.** The rule reads the task's latest running
+  or committed attempt. While the executor runs, a done mark without a reason answers
+  `checks_not_confirmed`. For a committed attempt, the rule still applies after its scope is
+  released: a done mark needs a reason if a check did not pass or has no finished result yet.
+  The reason is recorded and shown with the mark. The Planner still judges (§5.1).
+- **The wait is visible, and the refusal says which it is** (Mohammed, 2026-12-07, from the Rasid
+  run of 2026-12-06: three tasks ran together, the planner read each commit as it landed, and
+  `task_done` answered "checks did not pass" for checks that had not run yet). An attempt's checks
+  read with their **confirmation**: `none` (no check is due), `waiting` (for whom: another task's
+  executor turn, another task's check holding the lock, named by its task, or a project
+  recheck), `running`,
+  `passed` or `not_passed` (a `contract` check that could not run ends the wait and is not a
+  failure), and the HEAD the finished checks ran at when they all ran at one HEAD. A check's
+  start reaches the project stream as its finish does. Who it waits for is live state
+  Runs holds in memory, never written; after a restart a confirmation recovery has not reached
+  yet reads `waiting` with no one named. The task's run carries the same confirmation, so whatever
+  reads a task's progress sees it. A done mark without a reason is refused in one of two ways:
+  `checks_not_confirmed` when no check failed but some have no result yet (it names them and says
+  to wait for the report), and `checks_not_passed` when a finished check did not pass (it names
+  them and the HEAD they ran at). The quiet-project rule does not change.
 - **A restart loses nothing.** A committed attempt whose checks did not all finish runs them again
   at startup; one whose results are complete but whose notice was not sent sends it. A project
   recheck a restart cut short runs its unfinished checks at startup, keeps the finished ones, then

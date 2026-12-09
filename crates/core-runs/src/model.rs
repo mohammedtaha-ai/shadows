@@ -397,6 +397,88 @@ pub struct TaskRun {
     pub executor: Option<ExecutorChoice>,
     /// Whether the latest attempt has a report its external author has not yet acknowledged.
     pub author_waiting: bool,
+    /// Where Shadows' check of the latest attempt stands, while that attempt is committed.
+    #[schema(required)]
+    pub confirmation: Option<Confirmation>,
+}
+
+/// Where Shadows' own check of a committed attempt stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ConfirmationState {
+    /// The attempt has no check Shadows runs.
+    None,
+    Waiting,
+    Running,
+    Passed,
+    NotPassed,
+}
+
+/// What holds a waiting confirmation back.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum WaitKind {
+    /// An executor's turn in the project is still running.
+    Executor,
+    /// Another attempt's check holds the project's check lock.
+    Check,
+    /// A project recheck holds the project's check lock.
+    Recheck,
+}
+
+/// Whom a waiting confirmation waits for; `task` is none when Shadows cannot name one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct ConfirmationWait {
+    pub kind: WaitKind,
+    #[schema(required)]
+    pub task: Option<u32>,
+}
+
+/// A committed attempt's confirmation: its state, whom it waits for, and the one HEAD every
+/// finished check ran at (none when they ran at several, or moved it).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[schema(as = AttemptConfirmation)]
+pub struct Confirmation {
+    pub state: ConfirmationState,
+    #[schema(required)]
+    pub waiting_for: Option<ConfirmationWait>,
+    #[schema(required)]
+    pub head: Option<String>,
+}
+
+/// An attempt's check rows with the confirmation they add up to.
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct AttemptChecks {
+    pub confirmation: Confirmation,
+    pub checks: Vec<CheckResult>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct AttemptUsage {
+    pub attempt_id: AttemptId,
+    pub number: u32,
+    pub spent: shadows_agent::Spent,
+    pub partial: bool,
+    #[schema(required)]
+    pub work_seconds: Option<u64>,
+    #[schema(required)]
+    pub check_wait_seconds: Option<u64>,
+    #[schema(required)]
+    pub check_seconds: Option<u64>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct TaskUsage {
+    pub task: u32,
+    pub attempts: Vec<AttemptUsage>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct PlanUsage {
+    pub tasks: Vec<TaskUsage>,
+    pub total: shadows_agent::Spent,
+    pub partial: bool,
+    pub unknown: u32,
 }
 
 /// One task's progress on the plan page: its done mark and the state of

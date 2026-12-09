@@ -222,7 +222,8 @@ fn a_contract_is_refused_with_every_problem_named() {
         "T1 contract: the symbol `s1` has no name",
         "T1 contract: the symbol `s1` is in `app/B.php`, which the task does not create or modify",
         "T1 contract: an input of `s1` needs a name and a type",
-        "T1 contract: `s1` needs a return type",
+        "T1 contract: `s1` needs a return type; write {\"type_name\": \"()\"} for one that \
+         returns nothing",
         "T1 contract: `s1` says no behavior",
         "T1 contract: a blank line in steps",
         "T1 contract: `two` is described more than once in `app/A.php`",
@@ -396,4 +397,22 @@ fn an_output_and_a_use_are_refused_with_every_problem_named() {
             "{expected}: {refused:?}"
         );
     }
+}
+
+#[test]
+fn a_function_without_a_return_names_the_spelling() {
+    let mut value = serde_json::to_value(find_customer()).unwrap();
+    value["symbols"][0]["returns"] = serde_json::Value::Null;
+    let task = with(serde_json::from_value(value).unwrap());
+    let refused = messages(Ops::apply(&empty(), &[PlanOp::TaskAdd { task }]).unwrap_err());
+    assert!(
+        refused
+            .iter()
+            .any(|m| m.contains(r#"write {"type_name": "()"} for one that returns"#)),
+        "{refused:?}"
+    );
+    let mut value = serde_json::to_value(find_customer()).unwrap();
+    value["symbols"][0]["returns"] = json!({"type_name": "()", "meaning": "Nothing"});
+    let task = with(serde_json::from_value(value).unwrap());
+    assert!(Ops::apply(&empty(), &[PlanOp::TaskAdd { task }]).is_ok());
 }

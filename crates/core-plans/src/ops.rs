@@ -44,6 +44,11 @@ pub enum PlanOp {
     TaskUpdate {
         task: TaskContent,
     },
+    /// Replaces only the fields `set` gives; every other field of the task stays.
+    TaskPatch {
+        number: u32,
+        set: TaskFields,
+    },
     PhasesSet {
         task: u32,
         phases: Vec<crate::PhaseInput>,
@@ -61,6 +66,94 @@ pub enum PlanOp {
         after: TaskParent,
         kind: LinkKind,
     },
+}
+
+/// The fields a `task_patch` replaces. An absent field keeps the task's; a given one replaces
+/// it (an empty list empties it). `contract: null` removes the contract; null is refused for
+/// every other field. Serializing keeps absent and null apart, since an edit's fingerprint is
+/// the JSON of its operations.
+#[derive(
+    Debug,
+    Clone,
+    Default,
+    PartialEq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    schemars::JsonSchema,
+)]
+#[serde(default, deny_unknown_fields)]
+pub struct TaskFields {
+    #[serde(
+        deserialize_with = "TaskFields::given",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub title: Option<String>,
+    #[serde(
+        deserialize_with = "TaskFields::given",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub goal: Option<String>,
+    #[serde(
+        deserialize_with = "TaskFields::given",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub reads: Option<Vec<String>>,
+    #[serde(
+        deserialize_with = "TaskFields::given",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub writes: Option<Vec<String>>,
+    #[serde(
+        deserialize_with = "TaskFields::given",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub acceptance: Option<Vec<super::model::AcceptanceItem>>,
+    /// Absent keeps the contract, null removes it, a value replaces it.
+    #[serde(
+        deserialize_with = "TaskFields::given",
+        skip_serializing_if = "Option::is_none"
+    )]
+    #[schemars(with = "Option<crate::TaskContract>")]
+    #[schema(value_type = Option<crate::TaskContract>)]
+    pub contract: Option<Option<crate::TaskContract>>,
+}
+
+impl TaskFields {
+    /// A field that is present: its value, never read as absent. For `contract` the value is
+    /// itself an Option, so null reads as a removal.
+    fn given<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+        T: serde::Deserialize<'de>,
+    {
+        T::deserialize(deserializer).map(Some)
+    }
+
+    fn sets_nothing(&self) -> bool {
+        *self == Self::default()
+    }
+
+    fn apply(&self, task: &mut TaskContent) {
+        if let Some(title) = &self.title {
+            task.title = title.clone();
+        }
+        if let Some(goal) = &self.goal {
+            task.goal = goal.clone();
+        }
+        if let Some(reads) = &self.reads {
+            task.reads = reads.clone();
+        }
+        if let Some(writes) = &self.writes {
+            task.writes = writes.clone();
+        }
+        if let Some(acceptance) = &self.acceptance {
+            task.acceptance = acceptance.clone();
+        }
+        if let Some(contract) = &self.contract {
+            task.contract = contract.clone();
+        }
+    }
 }
 
 /// A batch that held: the new content, and what it touched.
@@ -113,10 +206,37 @@ impl PlanOp {
                 role,
             } => Object::Binding(*task, agreement_id.clone(), *role),
             PlanOp::TaskAdd { task } | PlanOp::TaskUpdate { task } => Object::Task(task.number),
-            PlanOp::TaskRemove { number } => Object::Task(*number),
+            PlanOp::TaskRemove { number } | PlanOp::TaskPatch { number, .. } => {
+                Object::Task(*number)
+            }
             PlanOp::PhasesSet { task, .. } => Object::Task(*task),
             PlanOp::LinkPut { link } => Object::of_link(link),
             PlanOp::LinkRemove { task, after, kind } => Object::Link(*task, after.clone(), *kind),
+        }
+    }
+
+    /// The task as this operation leaves it, for an op that adds or changes one: what an
+    /// edit's file checks and read warnings look at before the batch is applied.
+    pub(crate) fn task_after(&self, current: &PlanContent) -> Option<TaskContent> {
+        match self {
+            PlanOp::TaskAdd { task } | PlanOp::TaskUpdate { task } => Some(task.clone()),
+            PlanOp::TaskPatch { number, set } => current.tasks.get(number).map(|task| {
+                let mut task = task.clone();
+                set.apply(&mut task);
+                task
+            }),
+            PlanOp::PhasesSet { task, .. } => current.tasks.get(task).cloned(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn edited_task_number(&self) -> Option<u32> {
+        match self {
+            PlanOp::TaskAdd { task } | PlanOp::TaskUpdate { task } => Some(task.number),
+            PlanOp::TaskPatch { number, .. } | PlanOp::PhasesSet { task: number, .. } => {
+                Some(*number)
+            }
+            _ => None,
         }
     }
 
@@ -127,7 +247,7 @@ impl PlanOp {
             PlanOp::BindingPut { binding } => vec![binding.task],
             PlanOp::BindingRemove { task, .. } => vec![*task],
             PlanOp::TaskAdd { task } | PlanOp::TaskUpdate { task } => vec![task.number],
-            PlanOp::TaskRemove { number } => vec![*number],
+            PlanOp::TaskRemove { number } | PlanOp::TaskPatch { number, .. } => vec![*number],
             PlanOp::PhasesSet { task, .. } => vec![*task],
             PlanOp::LinkPut { link } => std::iter::once(link.task)
                 .chain(link.after.local())
@@ -226,6 +346,10 @@ fn apply_one(content: &mut PlanContent, op: &PlanOp, removed: &mut BTreeSet<u32>
             updated.phases = content.tasks[&task.number].phases.clone();
             content.tasks.insert(task.number, updated);
             format!("updated T{}", task.number)
+        }
+        PlanOp::TaskPatch { number, set } => {
+            set.apply(content.tasks.get_mut(number).expect("validated task"));
+            format!("updated T{number}")
         }
         PlanOp::PhasesSet { task, phases } => {
             content.tasks.get_mut(task).expect("validated task").phases = phases
@@ -336,9 +460,13 @@ fn refusal(current: &PlanContent, op: &PlanOp) -> Option<String> {
             task: TaskContent { number, .. },
         }
         | PlanOp::TaskRemove { number }
+        | PlanOp::TaskPatch { number, .. }
             if !exists(number) =>
         {
             Some(format!("T{number} does not exist in this plan"))
+        }
+        PlanOp::TaskPatch { number, set } if set.sets_nothing() => {
+            Some(format!("T{number}: task_patch sets nothing"))
         }
         PlanOp::LinkRemove { task, after, kind }
             if !current

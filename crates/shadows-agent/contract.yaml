@@ -24,6 +24,7 @@ modules:
   policy.rs: Supported harnesses, their allowed modes, and the executor's own mode.
   profile.rs: Explicit provider environment for a Claude invocation.
   usage.rs: Connection-local attribution of cumulative session cost to prompts.
+  transcript.rs: Local CLI transcript usage.
 
 functions:
   Connection::open: Initializes ACP v1 over the managed process pipes.
@@ -49,6 +50,14 @@ functions:
     for AYLUL, `ask` for Codex. Tested by the_initial_and_unattended_modes_are_allowed and
     claude_policy_is_accept_edits_and_auto_and_codex_is_read_only.
   CodexProgram::new: Holds the configured executable and dedicated Codex home.
+  CodexProgram::transcript: Locates the rollout using that same home and the native session id.
+  Transcript::spent: >
+    Streams timestamped JSONL within a half-open RFC 3339 window. A missing or unreadable
+    transcript has unknown spend. Claude keeps the last usage for each assistant message id
+    and counts distinct tool_use ids; Codex counts response items ending in _call and
+    tallies increases of its rolling total, seeded by token_count rows preceding the window.
+    Transcript input excludes cached input. A readable file has a known tool count even
+    when there is no usage in the requested window.
   CodexProgram::process_spec: >
     `app-server --listen stdio://` with apps, plugins, hooks, multi-agent and
     web search off, the project forced untrusted, the bearer variable excluded
@@ -117,7 +126,9 @@ functions:
     thread/tokenUsage/updated for the active turn becomes Usage with
     `last.totalTokens` and `modelContextWindow` (missing or zero is 0,
     unknown); the turn's TurnUsage sums each request once, skipping repeated
-    reports whose total did not grow. Reports for other turns, including
+    reports whose total did not grow, carrying the last total between turns of the same
+    connection. This uses the transcript reader's tally and retains the native input count
+    including cached input. Reports for other turns, including
     those replayed on resume, are dropped.
   codex_limits: >
     account/rateLimits/read, sent in the background at opening so a slow

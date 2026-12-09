@@ -43,7 +43,7 @@ map_change_parent: 'A map_propose change carries parent: the current one keeps t
 decision_tools: 'decision_propose (DecisionInput plus command_id) calls Design::propose_decision; decision_list (the grant''s project) calls Design::decisions; decision_accept { decision_id, version, command_id } (external project grants only) calls Design::accept_decision_as_external. Tested by mcp_server::the_discover_lifecycle_works_without_a_session, mcp_tools::an_external_decision_accept_over_mcp and design_decisions::only_a_planner_proposes.'
 approve_tools: 'vision_approve, map_approve and roadmap_approve take { proposal_id, command_id? } and call the *_as_agent methods with the command_id; the Planner sends none, and the external schema lists command_id in required. Tested by mcp_tools::an_external_approve_needs_a_command_id.'
 external_descriptions: 'external_schema gives an external connection its own descriptions of the four propose tools (ask the person with AskUserQuestion, approve only on Accept, leave a first map with a waiver to the person''s button) and of the approve tools; the Planner''s descriptions stay as they are. Tested by mcp_tools::an_external_connection_lists_the_approve_tools and project_state_next::a_first_map_with_a_waiver_is_left_to_the_person.'
-initialize_instructions: 'ServerHandler::initialize answers an external connection with instructions to ask the person before approving; a thread or executor grant gets none. Tested by mcp_server::only_an_external_connection_is_told_to_ask.'
+initialize_instructions: 'ServerHandler::initialize answers an external connection with instructions to ask the person before approving, and how to wait for a report: not to judge an attempt from project_state or task_runs, to wait with task_wait (the reports it answers, nothing_yet means call again), and to wait in the background through the Stop hook or POST /api/external/task-wait with its bearer; a thread or executor grant gets none. Tested by mcp_server::only_an_external_connection_is_told_to_ask, external_instructions_say_how_to_wait and planner_instructions_carry_no_external_wait.'
 element_tools: >-
   Planner only (thread grant policy). design_element_put calls Design::put_element_for,
   design_element_delete calls Design::delete_element_for, and design_elements calls
@@ -114,8 +114,13 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # task_start_status with the same arguments calls Runs::start_status_for and returns
 # StartAnswer. A Planner uses it for an individual task, including a retry. The read reserves
 # nothing. Tested by mcp_tools::task_start_status_matches_the_task_read.
-# task_executor_set { workflow_id, task_number, harness, model, effort? } saves through Runs.
-# executor_catalog reads the available CLI catalogs through Harness. Both tools are Planner-only.
+# task_executor_set { command_id, workflow_id, task_numbers, harness, model, effort? } saves
+# through Runs and returns the saved choices in task number order. It asks the caller to pass
+# every task that takes the same executor in one call. task_numbers is nonempty.
+# Tested by planner_mcp::task_executor_set_replays_by_command_id and
+# planner_mcp::task_executor_set_with_another_choice_conflicts.
+# executor_catalog reads the available CLI catalogs through Harness.
+# Both tools are available to the Planner and external project grants.
 # task_done { workflow_id, task_number, done } calls Runs::mark_done_for and answers the
 # DoneMark { task, next }; its description says a done mark also closes the executor's
 # session. Only the Planner's grant lists them. Runs' NotFound reads "not found:
@@ -163,7 +168,10 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # task_wait translates { seconds?, ack? } to Runs::author_wait with the connection's project
 # grant and answers its AuthorWait; seconds defaults to 45 and is held to 50, under the about 60
 # seconds an MCP client allows one call. Only an external connection's grant lists it. Tested by
-# mcp_server::task_wait_is_an_external_tool_bounded_under_a_minute.
+# mcp_server::task_wait_is_an_external_tool_bounded_under_a_minute. Its description names the
+# reports it answers (an attempt's end, a committed one's only after Shadows' checks; a conflict;
+# an executor's reply; a recheck), each with its kind; task_start's external description sends a
+# background wait to the instructions. Tested by mcp_server::task_wait_says_which_reports_it_answers.
 # task_brief translates {} to Runs::brief_for with the caller's executor grant and answers its
 # AttemptBrief, the context saved for its own attempt; only the executor's grant lists it, and
 # the executor's grant does not list task_context. A grant with no attempt is refused and an
@@ -174,19 +182,29 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # and states that it grants no execution permission. Scope and approval
 # requirements remain in Plans; no adapter reads tables or grants authority.
 # Optional phase_id selects a phase through Plans. plan_edit describes
-# phases_set with retained IDs, new server identities and derived numbers.
+# phases_set with retained IDs, new server identities and derived numbers, and task_patch,
+# which replaces only the fields its set gives. workflow_get with summary true calls
+# Plans::summary_for (each task's number, title and counts), and its description tells an agent
+# to read a large plan that way and its tasks with task_get. Tested by
+# planner_mcp::workflow_get_summary_lists_tasks_without_their_content.
 # plan_edit's description ends with one complete, valid ops list: a task_add whose task
 # has acceptance items and a contract with one file, symbol, produced output and use, and
 # a link_put. Its input schema is Core's PlanOp unchanged. Tested by
 # mcp_tools::the_plan_edit_example_parses_as_the_ops_it_shows.
+# plan_edit returns the recorded EditOutcome, including its exact-read warnings when present.
 
 task_report_checks: >
   task_report accepts checks (default empty), one ReportedCheck per saved contract check.
   Runs validates and records them with the reported commit; the adapter only translates.
 
+plan_usage: >
+  Planner and external project grants read Runs::plan_usage_for by workflow_id. The answer
+  contains each attempt's transcript spend plus executor and check times, with partial for
+  a running operation and null for unknown values.
+
 task_checks: >
-  task_checks reads the task latest committed confirmation results through Runs::checks_for
-  after its Planner grant check. task_done accepts optional reason and passes it unchanged;
+  task_checks reads the task latest committed attempt's AttemptChecks (its confirmation and its
+  rows) through Runs::checks_for after its Planner grant check. task_done accepts optional reason and passes it unchanged;
   Runs owns normalization, the fingerprint and whether a reason is required.
 
 message_agent: Plain Planner questions translate to Runs::message_agent; Runs owns scope, ordering, deduplication and reply delivery.

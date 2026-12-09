@@ -578,3 +578,88 @@ async fn a_refused_answer_is_starts_refusal() {
     assert!(runs.attempts(&f.workflow, 1, 6).await.unwrap().is_empty());
     f.finish().await;
 }
+
+/// A check row of attempt `id` finished with `outcome` at HEAD `before` → `after`.
+async fn finished_check(
+    f: &Fixture,
+    id: &core_runs::AttemptId,
+    check: &str,
+    outcome: &str,
+    heads: (&str, &str),
+) {
+    sqlx::query(
+        "UPDATE run_checks SET outcome=?,started_at='2026-11-15T00:00:00Z',
+         finished_at='2026-11-15T00:00:01Z',head_before=?,head_after=?
+         WHERE attempt_id=? AND check_id=?",
+    )
+    .bind(outcome)
+    .bind(heads.0)
+    .bind(heads.1)
+    .bind(id.as_str())
+    .bind(check)
+    .execute(f.storage.reader())
+    .await
+    .unwrap();
+}
+
+async fn done_without_reason(f: &Fixture) -> RunsError {
+    f.core
+        .runs()
+        .mark_done("judge".into(), &f.workflow, 1, 3, true, None)
+        .await
+        .unwrap_err()
+}
+
+fn two_checks() -> Vec<Vec<String>> {
+    vec![
+        vec!["git".into(), "--version".into()],
+        vec!["git".into(), "status".into()],
+    ]
+}
+
+#[tokio::test]
+async fn done_before_the_checks_ran_is_not_confirmed() {
+    let (f, _, _, _) = super::checks::candidate(vec![vec!["git".into(), "--version".into()]]).await;
+    let error = done_without_reason(&f).await;
+    assert_eq!(error.code(), "checks_not_confirmed");
+    let RunsError::ChecksNotConfirmed { checks } = &error else {
+        panic!("{error:?}");
+    };
+    assert_eq!(checks, &vec!["T3 c1".to_string()]);
+    assert!(
+        error
+            .to_string()
+            .starts_with("Shadows has not checked this attempt yet: T3 c1;"),
+        "{error}"
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_failure_wins_over_a_missing_result() {
+    let (f, id, _, _) = super::checks::candidate(two_checks()).await;
+    let head = "0123456789abcdef";
+    finished_check(&f, &id, "c1", "failed", (head, head)).await;
+    let error = done_without_reason(&f).await;
+    let RunsError::ChecksNotPassed { checks, head } = &error else {
+        panic!("{error:?}");
+    };
+    assert_eq!(checks, &vec!["T3 c1".to_string(), "T3 c2".to_string()]);
+    assert_eq!(head, "at 0123456");
+    assert_eq!(error.code(), "checks_not_passed");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_head_that_moved_during_a_check_is_named() {
+    let (f, id, _, _) = super::checks::candidate(two_checks()).await;
+    finished_check(&f, &id, "c1", "failed", ("aaaaaaaaaa", "bbbbbbbbbb")).await;
+    finished_check(&f, &id, "c2", "passed", ("bbbbbbbbbb", "bbbbbbbbbb")).await;
+    let error = done_without_reason(&f).await;
+    let RunsError::ChecksNotPassed { checks, head } = &error else {
+        panic!("{error:?}");
+    };
+    assert_eq!(checks, &vec!["T3 c1 (aaaaaaa → bbbbbbb)".to_string()]);
+    assert_eq!(head, "at several HEADs");
+    f.finish().await;
+}

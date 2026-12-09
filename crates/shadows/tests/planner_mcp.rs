@@ -108,9 +108,11 @@ async fn task_checks_reads_latest_commit() {
         }),
     )
     .await;
-    assert_eq!(answer.as_array().unwrap().len(), 1);
-    assert_eq!(answer[0]["outcome"], "passed");
-    assert_eq!(answer[0]["id"], "c1");
+    let checks = &answer["checks"];
+    assert_eq!(checks.as_array().unwrap().len(), 1);
+    assert_eq!(checks[0]["outcome"], "passed");
+    assert_eq!(checks[0]["id"], "c1");
+    assert_eq!(answer["confirmation"]["state"], "passed");
     shut_down_app(l.app).await;
 }
 
@@ -921,4 +923,154 @@ async fn changes_skipped_by_two_commands_reach_the_next_turn_once_and_current() 
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn workflow_get_summary_lists_tasks_without_their_content() {
+    let l = listening_app().await;
+    let workflow = plan::approved_v1(&l.app).await;
+    let client = listening::thread_client(&l, &l.app.thread).await;
+    let summary = listening::ok(
+        &client,
+        "workflow_get",
+        json!({"workflow_id": workflow, "summary": true}),
+    )
+    .await;
+    let tasks = summary["tasks"].as_array().unwrap();
+    assert!(!tasks.is_empty(), "{summary}");
+    for task in tasks {
+        for key in ["contract", "steps", "goal", "phases"] {
+            assert!(task.get(key).is_none(), "{key} in {task}");
+        }
+        assert!(task["acceptance"].is_u64(), "{task}");
+        assert!(task["reads"].is_u64() && task["writes"].is_u64(), "{task}");
+    }
+    assert_eq!(summary["id"], json!(workflow));
+    let full = listening::ok(&client, "workflow_get", json!({"workflow_id": workflow})).await;
+    assert!(full["tasks"][0]["acceptance"].is_array(), "{full}");
+    client.cancel().await.unwrap();
+    shut_down_app(l.app).await;
+}
+
+/// T1 reads `reads` and writes `src/t1.rs`, added to a fresh draft over MCP: the edit's answer.
+async fn edit_with_reads(
+    l: &listening::Listening,
+    reads: Value,
+    also: Option<Value>,
+) -> (Value, Value) {
+    let draft = plan::draft(&l.app).await.workflow_id;
+    let root = project_dir(&l.app).await;
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::write(root.join("docs/here.md"), "here\n").unwrap();
+    l.app
+        .core
+        .codebase()
+        .refresh_inventory(shadows_core::Asker::Person(&l.app.project))
+        .await
+        .unwrap();
+    let client = listening::thread_client(l, &l.app.thread).await;
+    let mut ops = vec![json!({"op": "task_add", "task": {
+        "number": 1, "title": "Reader", "goal": "Reads", "reads": reads,
+        "writes": ["src/t1.rs"], "acceptance": [{"number": 1, "text": "It reads"}],
+    }})];
+    ops.extend(also);
+    let args = json!({"workflow_id": draft, "expected_revision": 0, "ops": ops});
+    let answer = listening::ok(&client, "plan_edit", args.clone()).await;
+    client.cancel().await.unwrap();
+    (args, answer)
+}
+
+#[tokio::test]
+async fn a_missing_exact_read_warns_and_a_pattern_does_not() {
+    let l = listening_app().await;
+    let (args, answer) = edit_with_reads(
+        &l,
+        json!(["docs/missing.md", "docs/here.md", "docs/*.md"]),
+        None,
+    )
+    .await;
+    assert_eq!(
+        answer["warnings"],
+        json!([
+            "T1 reads `docs/missing.md`, which is not in the project and no task of this plan \
+             writes it"
+        ]),
+        "{answer}"
+    );
+    std::fs::write(project_dir(&l.app).await.join("docs/missing.md"), "added\n").unwrap();
+    l.app
+        .core
+        .codebase()
+        .refresh_inventory(shadows_core::Asker::Person(&l.app.project))
+        .await
+        .unwrap();
+    let client = listening::thread_client(&l, &l.app.thread).await;
+    let replay = listening::ok(&client, "plan_edit", args).await;
+    assert_eq!(
+        replay, answer,
+        "a replay returns the warnings recorded at edit time"
+    );
+    client.cancel().await.unwrap();
+    shut_down_app(l.app).await;
+}
+
+#[tokio::test]
+async fn a_read_another_task_writes_does_not_warn() {
+    let l = listening_app().await;
+    let writer = json!({"op": "task_add", "task": {
+        "number": 2, "title": "Writer", "goal": "Writes", "reads": [],
+        "writes": ["gen/*.json"], "acceptance": [{"number": 1, "text": "It writes"}],
+    }});
+    let (_, answer) = edit_with_reads(&l, json!(["gen/out.json"]), Some(writer)).await;
+    assert!(answer.get("warnings").is_none(), "{answer}");
+    assert_eq!(answer["revision"], 1, "{answer}");
+    shut_down_app(l.app).await;
+}
+
+fn executor_set(command: &str, workflow: &WorkflowId, tasks: Value, effort: &str) -> Value {
+    json!({
+        "command_id": command, "workflow_id": workflow, "task_numbers": tasks,
+        "harness": "claude-code", "model": "fake-large", "effort": effort,
+    })
+}
+
+#[tokio::test]
+async fn task_executor_set_replays_by_command_id() {
+    let l = listening_app().await;
+    let workflow = plan::approved_v1(&l.app).await;
+    let client = listening::thread_client(&l, &l.app.thread).await;
+    let call = executor_set("choose-both", &workflow, json!([1, 2]), "low");
+    let first = listening::ok(&client, "task_executor_set", call.clone()).await;
+    let again = listening::ok(&client, "task_executor_set", call).await;
+    assert_eq!(first.as_array().unwrap().len(), 2, "{first}");
+    assert_eq!(again, first);
+    let saves: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM run_executor_saves")
+        .fetch_one(l.app.storage.reader())
+        .await
+        .unwrap();
+    assert_eq!(saves, 1, "one saved set");
+    client.cancel().await.unwrap();
+    shut_down_app(l.app).await;
+}
+
+#[tokio::test]
+async fn task_executor_set_with_another_choice_conflicts() {
+    let l = listening_app().await;
+    let workflow = plan::approved_v1(&l.app).await;
+    let client = listening::thread_client(&l, &l.app.thread).await;
+    listening::ok(
+        &client,
+        "task_executor_set",
+        executor_set("choose", &workflow, json!([1, 2]), "low"),
+    )
+    .await;
+    let refused = listening::refused(
+        &client,
+        "task_executor_set",
+        executor_set("choose", &workflow, json!([1, 2]), "max"),
+    )
+    .await;
+    assert!(refused.contains("command id"), "{refused}");
+    client.cancel().await.unwrap();
+    shut_down_app(l.app).await;
 }

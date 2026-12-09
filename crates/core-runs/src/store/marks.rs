@@ -104,54 +104,24 @@ impl RunsStore {
                         });
                     }
                     if done && reason.is_none() {
-                        let candidate: Option<String> = sqlx::query_scalar(
-                            "SELECT id FROM run_attempts WHERE workflow_id=? AND version=?
-                             AND task=? AND state='committed' ORDER BY number DESC LIMIT 1",
+                        let candidate: Option<(String, String)> = sqlx::query_as(
+                            "SELECT id,state FROM run_attempts WHERE workflow_id=? AND version=?
+                             AND task=? AND state IN ('running','committed')
+                             ORDER BY number DESC LIMIT 1",
                         )
                         .bind(workflow.as_str())
                         .bind(version)
                         .bind(i64::from(task))
                         .fetch_optional(&mut *conn)
                         .await?;
-                        if let Some(id) = candidate {
-                            let id = crate::AttemptId::from_recorded(id);
-                            let expected = Self::specs_in(conn, &id).await?;
-                            let rows:Vec<(u32,String,Option<String>)>=sqlx::query_as(
-                                "SELECT for_task,check_id,outcome FROM run_checks WHERE attempt_id=?
-                                 ORDER BY for_task,ordinal")
-                                .bind(id.as_str()).fetch_all(&mut *conn).await?;
-                            let mut failed = std::collections::BTreeSet::new();
-                            for (for_task, _, check) in expected {
-                                if !rows.iter().any(|(t, c, o)| {
-                                    *t == for_task
-                                        && *c == check.id
-                                        && o.as_deref() == Some("passed")
-                                }) {
-                                    failed.insert(format!("T{for_task} {}", check.id));
-                                }
-                            }
-                            // A due `contract` check not started yet, or unfinished, has no
-                            // result; one that could not be run judged nothing, so it asks no
-                            // reason.
-                            if !rows
-                                .iter()
-                                .any(|(t, c, _)| *t == task && c == CONTRACT_CHECK)
-                                && Self::contract_due_in(conn, &id).await?
-                            {
-                                failed.insert(format!("T{task} {CONTRACT_CHECK}"));
-                            }
-                            for (t, c, o) in rows {
-                                let unjudged =
-                                    c == CONTRACT_CHECK && o.as_deref() == Some("not_run");
-                                if o.as_deref() != Some("passed") && !unjudged {
-                                    failed.insert(format!("T{t} {c}"));
-                                }
-                            }
-                            if !failed.is_empty() {
-                                return Err(RunsError::ChecksNotPassed {
-                                    checks: failed.into_iter().collect(),
+                        if let Some((id, state)) = candidate {
+                            if state == "running" {
+                                return Err(RunsError::ChecksNotConfirmed {
+                                    checks: vec![format!("T{task} executor is still running")],
                                 });
                             }
+                            let id = crate::AttemptId::from_recorded(id);
+                            Self::judge_checks_in(conn, &id, task).await?;
                         }
                     }
                     let (command_id, fingerprint) =
@@ -240,6 +210,75 @@ impl RunsStore {
                 })
             })
             .await
+    }
+
+    /// Refuses a done mark without a reason over attempt `id`'s checks: any finished check
+    /// that did not pass (a failure wins and the refusal names the missing ones too), else any
+    /// expected check with no finished result. A `contract` check that could not run judged
+    /// nothing, so it asks no reason.
+    async fn judge_checks_in(
+        conn: &mut core_db::Tx,
+        id: &crate::AttemptId,
+        task: u32,
+    ) -> Result<(), RunsError> {
+        type CheckRow = (
+            u32,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        );
+        let rows: Vec<CheckRow> = sqlx::query_as(
+            "SELECT for_task,check_id,outcome,finished_at,head_before,head_after
+             FROM run_checks WHERE attempt_id=? ORDER BY for_task,ordinal",
+        )
+        .bind(id.as_str())
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut expected: std::collections::BTreeSet<(u32, String)> = Self::specs_in(conn, id)
+            .await?
+            .into_iter()
+            .map(|(for_task, _, check)| (for_task, check.id))
+            .collect();
+        if Self::contract_due_in(conn, id).await? {
+            expected.insert((task, CONTRACT_CHECK.into()));
+        }
+        expected.extend(rows.iter().map(|row| (row.0, row.1.clone())));
+        let (mut failed, mut missing) = (Vec::new(), Vec::new());
+        for (for_task, check) in &expected {
+            let name = format!("T{for_task} {check}");
+            let row = rows
+                .iter()
+                .find(|row| row.0 == *for_task && row.1 == *check && row.3.is_some());
+            match row {
+                None => missing.push(name),
+                Some((_, _, outcome, _, before, after)) => {
+                    let unjudged = check == CONTRACT_CHECK && outcome.as_deref() == Some("not_run");
+                    if outcome.as_deref() != Some("passed") && !unjudged {
+                        let moved =
+                            crate::checks::HeadLine::moved(before.as_deref(), after.as_deref());
+                        failed.push(format!("{name}{moved}"));
+                    }
+                }
+            }
+        }
+        if !failed.is_empty() {
+            let finished = rows
+                .iter()
+                .filter(|row| row.3.is_some())
+                .map(|row| (row.4.as_deref(), row.5.as_deref()));
+            let mut checks: Vec<String> = failed.into_iter().chain(missing).collect();
+            checks.sort();
+            return Err(RunsError::ChecksNotPassed {
+                checks,
+                head: crate::checks::HeadLine::of(finished),
+            });
+        }
+        if !missing.is_empty() {
+            return Err(RunsError::ChecksNotConfirmed { checks: missing });
+        }
+        Ok(())
     }
 
     /// The attempt a task carried into `plan` without one of its own was

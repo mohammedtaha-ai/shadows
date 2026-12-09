@@ -133,6 +133,40 @@ agent to read `project_state` for its next step. An answer that carried `next` i
 need the adapter to call a second service after the write, and an adapter calls one method;
 no service can call `ProjectState`, which depends on them.
 
+### 6. A large plan, read and edited in parts (Mohammed, 2026-12-07)
+
+From the Rasid run (2026-12-06, an external Claude Code planning 11 tasks): `workflow_get`
+answered 108,600 characters, over the client's tool output limit; changing one task's `reads`
+meant sending the whole task back; the executor was set by 11 calls; a `reads` path outside the
+project passed silently; and the agent polled `project_state` with a script of its own instead
+of waiting, so it read each commit before Shadows had checked it.
+
+- **`workflow_get` takes `summary`.** With `summary: true` it answers the version's identity,
+  state, revision, title and goal, its links and approval blockers, and per task only its
+  number, title and counts of reads, writes and acceptance items. `task_get` reads one task
+  whole. Without `summary` the answer is unchanged. Both reads reach the plan through the same
+  scope check.
+- **`plan_edit` takes `task_patch`:** `{ op: "task_patch", number, set: { title?, goal?,
+  reads?, writes?, acceptance?, contract? } }`. Each field given replaces that field; the others
+  keep their value; `contract: null` removes the contract. It is one more operation of the batch, under the same `expected_revision`,
+  the same rules and the same approval; it changes a draft only, as every op does.
+- **`task_executor_set` takes `task_numbers`,** a list, in place of `task_number`. Every task
+  is checked and saved in one write; one unknown task refuses the whole call and saves nothing.
+- **A path that leaves the project is a problem.** A task's `reads` or `writes` entry that is
+  absolute, names a drive, holds a backslash or a `..` part is refused at edit, as the
+  contract's exact paths already are. An exact `reads` path (no pattern) that is not in the
+  project and that no task of the plan writes is a **warning** in the edit's answer
+  (`warnings`), not a refusal: a task may read what an earlier plan will make. Patterns are not
+  matched against the files.
+- **A symbol that returns nothing says `()`.** The refusal "needs a return type" adds: write
+  `{"type_name": "()"}` for one that returns nothing; the tool's schema says the same.
+- **Waiting is said where the agent reads it.** The external instructions and the `task_start`
+  and `task_wait` descriptions say: an attempt's commit comes before Shadows' checks, so do not
+  judge it from `project_state` or `task_runs`; wait with `task_wait`: it answers reports, each with its kind (an attempt's end, a committed
+  one's only after its checks ran; a conflict; an executor's reply; a recheck); call it again on `nothing_yet`, and for a wait in the background use the Stop
+  hook Shadows' Settings gives the connection, or `POST /api/external/task-wait` with the
+  connection's bearer (up to 540 seconds a call).
+
 ## Elicitation is not this
 
 MCP elicitation sends a form to the client, which shows it to the person, and returns their
@@ -157,7 +191,7 @@ scheduled run, so it does not approve there and the proposal waits for the perso
 checks the answer: Shadows trusts the agent's word, and the distinct record is the safeguard.
 The person's button alone still approves create structure, a first map carrying a waiver, and
 a plan. Claude Code first; the Codex desktop app later. Plan:
-[external approvals](../plans/2026-12-05-external-approvals.md).
+`docs/backend/plans/2026-12-05-external-approvals.md` at `4345a65d`.
 
 **Decided (Mohammed, 2026-12-05): what nobody answered waits, and the person may decline it.**
 A pending external proposal shows on the web's "Waiting for you" page, listed by Core, with
@@ -171,6 +205,10 @@ replacement instead.
 - Python checks left inconclusive by `__pycache__` (finding 5 of the live run) are the checks'
   owner's; it is a separate task.
 - The Planner's instructions keep their standards text; `next` does not replace them.
+- Left from the Rasid report (2026-12-07): screens that lead to each other still take create,
+  create, revise; a check expected to fail until a later task (the plan places such a check
+  where both tasks are done instead); structured deviations in a report; the shell a check runs
+  in; a note to a task not started yet without a new version.
 
 ## Tests
 

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ApiError } from '@/api/error'
 import type { DesignElement } from '@/api/project-state'
 import { type Attempt, type AttemptBrief, type TaskRun, taskRunQuery } from '@/api/runs'
-import { agentEntry, planFixture, planTask, runningOperation, userEntry } from '@/test/contract-fixtures'
+import { agentEntry, attemptChecksFixture, planFixture, planTask, planUsageFixture, runningOperation, userEntry } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
 
@@ -29,7 +29,7 @@ function attempt(extra: Partial<Attempt> = {}): Attempt {
 
 function taskRun(extra: Partial<TaskRun> = {}): TaskRun {
   return {
-    task: 1, author_waiting: false, done: false, done_at: null, done_reason: null, latest: null, needs: [],
+    task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_reason: null, latest: null, needs: [],
     start: { allowed: true, code: null, reason: null },
     executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
     ...extra,
@@ -53,15 +53,37 @@ function pick(label: string, value: string): Promise<void> {
 }
 
 describe('the task page', () => {
+  it('uses the timed usage of each attempt and labels an incomplete read', async () => {
+    const spent = { tokens: { input: 200, output: 107_500, cache_read: 300, cache_write: 0 }, tool_calls: 2 }
+    const a = (app = await startApp(PAGE, answers({
+      attempts: [attempt({ id: 'a2', number: 2 }), attempt({ state: 'committed' })],
+      planUsage: planUsageFixture({ tasks: [{ task: 1, attempts: [
+        { attempt_id: 'a1', number: 1, partial: false, spent, work_seconds: 292,
+          check_wait_seconds: 2, check_seconds: 4 },
+        { attempt_id: 'a2', number: 2, partial: true, spent: { tokens: null, tool_calls: null },
+          work_seconds: null, check_wait_seconds: null, check_seconds: null },
+      ] }] }),
+    })))
+    await until(() => a.button('Report') !== undefined)
+    await click(a.button('Report'))
+    const usage = (id: string) => a.container.querySelector(`#attempt-${id}`)?.textContent ?? ''
+    await until(() => usage('a1').includes('107.5k out'))
+    expect(usage('a1')).toContain('4m 52s work')
+    expect(usage('a1')).toContain('checks waited 2s, ran 4s')
+    expect(usage('a2')).toContain('Tokens unknown')
+    expect(usage('a2')).toContain('so far')
+    expect(usage('a2')).not.toContain('107.5k out')
+  })
+
   it('shows_reported_and_confirmed_checks_with_output_on_request', async () => {
     const committed = attempt({ state: 'committed', commit: 'abc123' })
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
-    routes['GET /api/attempts/a1/checks'] = [{
+    routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('passed', [{
       for_task: 1, id: 'count', by_shadows: false, run: ['go', 'test', './internal/service/...'], folder: '.',
       reported: 'not_run', reported_note: 'Shared build was busy', outcome: 'passed', matches: false,
       exit_code: 0, head_before: 'abc123', head_after: 'abc123', output: '<b>PASS</b>',
       truncated: true, started_at: 'now', finished_at: 'later',
-    }]
+    }], { head: 'abc123' })
     const a = (app = await startApp(PAGE, routes))
     await until(() => a.button('Report') !== undefined)
     await click(a.button('Report'))
@@ -83,11 +105,11 @@ describe('the task page', () => {
   it('shows_the_contract_check_as_shadows_own_without_command_or_reported', async () => {
     const committed = attempt({ state: 'committed', commit: 'abc123' })
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
-    routes['GET /api/attempts/a1/checks'] = [{
+    routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('not_passed', [{
       for_task: 3, id: 'contract', by_shadows: true, run: [], reported: null, matches: null, outcome: 'failed',
       output: 'T3 promises refresh_token in backend/auth/service.py; the code does not have it.',
       truncated: false, started_at: 'now', finished_at: 'later',
-    }]
+    }])
     const a = (app = await startApp(PAGE, routes))
     await until(() => a.button('Report') !== undefined)
     await click(a.button('Report'))
@@ -103,10 +125,10 @@ describe('the task page', () => {
   it('a_check_named_contract_that_shadows_does_not_run_is_an_ordinary_check', async () => {
     const committed = attempt({ state: 'committed', commit: 'abc123' })
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
-    routes['GET /api/attempts/a1/checks'] = [{
+    routes['GET /api/attempts/a1/checks'] = attemptChecksFixture('not_passed', [{
       for_task: 2, id: 'contract', by_shadows: false, run: ['npm', 'run', 'contract'], reported: 'passed',
       matches: false, outcome: 'failed', truncated: false, started_at: 'now', finished_at: 'later',
-    }]
+    }])
     const a = (app = await startApp(PAGE, routes))
     await until(() => a.button('Report') !== undefined)
     await click(a.button('Report'))
@@ -122,10 +144,10 @@ describe('the task page', () => {
     const committed = attempt({ state: 'committed', commit: 'abc123' })
     let finished = false
     const routes = answers({ taskRun: taskRun({ latest: committed }), attempts: [committed] })
-    routes['GET /api/attempts/a1/checks'] = () => Response.json([{
+    routes['GET /api/attempts/a1/checks'] = () => Response.json(attemptChecksFixture(finished ? 'passed' : 'waiting', [{
       for_task: 1, id: 'count', by_shadows: false, run: ['go', 'test'], reported: 'passed',
       outcome: finished ? 'passed' : null, truncated: false, finished_at: finished ? 'now' : null,
-    }])
+    }]))
     const a = (app = await startApp(PAGE, routes))
     await until(() => a.button('Report') !== undefined)
     await click(a.button('Report'))

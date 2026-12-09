@@ -1,7 +1,7 @@
 //! The tools each grant kind permits.
 use super::{GrantKind, Grants};
 /// Only the Planner may show a plan in a person's conversation.
-const THREAD_TOOLS: [&str; 48] = [
+const THREAD_TOOLS: [&str; 49] = [
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -46,6 +46,7 @@ const THREAD_TOOLS: [&str; 48] = [
     "task_diff",
     "task_file",
     "task_checks",
+    "plan_usage",
     "project_recheck",
     "message_agent",
     "person_ask",
@@ -57,7 +58,7 @@ const THREAD_TOOLS: [&str; 48] = [
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 47] = [
+const PROJECT_TOOLS: [&str; 48] = [
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -100,6 +101,7 @@ const PROJECT_TOOLS: [&str; 47] = [
     "task_diff",
     "task_file",
     "task_checks",
+    "plan_usage",
     "project_recheck",
     "project_git_init",
     "message_agent",

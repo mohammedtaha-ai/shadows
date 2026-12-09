@@ -34,9 +34,14 @@ struct TaskStartArgs {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct SetExecutorArgs {
+    /// Your id for this choice: the same id with the same tasks and choice answers the saved
+    /// choices again; a new choice takes a new id.
+    command_id: String,
     #[schemars(with = "String")]
     workflow_id: WorkflowId,
-    task_number: u32,
+    /// Every task that takes this executor, in one call: [3, 4, 7].
+    #[schemars(length(min = 1))]
+    task_numbers: Vec<u32>,
     harness: String,
     model: String,
     /// Required when the model offers efforts.
@@ -155,7 +160,11 @@ impl Shadows {
         answer(Ok(self.core.harness().executor_catalogs().await))
     }
 
-    #[tool(description = "Save the executor choice for a task of the newest plan version.")]
+    #[tool(
+        description = "Save one executor choice for tasks of the newest plan version. Pass every \
+                       task that takes the same executor in task_numbers, in one call. Returns \
+                       the saved choices, one per task in task order."
+    )]
     async fn task_executor_set(
         &self,
         Extension(grant): Extension<Grant>,
@@ -166,8 +175,9 @@ impl Shadows {
                 .runs()
                 .set_executor_for(
                     &grant,
+                    args.command_id,
                     &args.workflow_id,
-                    args.task_number,
+                    &args.task_numbers,
                     shadows_core::ExecutorInput {
                         harness: args.harness,
                         model: args.model,
@@ -488,8 +498,11 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Read the latest committed attempt's checks: executor report, Shadows' \
-        confirmation, outcome, exit code, HEAD and output. Read these before judging the commit."
+        description = "Read the latest committed attempt's checks: confirmation says whether \
+        Shadows has checked it (none, waiting and for whom, running, passed, not_passed, and the \
+        HEAD they ran at); checks holds each row's executor report, outcome, exit code, HEAD and \
+        output. Read these before judging the commit; while confirmation waits, wait with \
+        task_wait."
     )]
     async fn task_checks(
         &self,
@@ -500,6 +513,25 @@ impl Shadows {
             self.core
                 .runs()
                 .checks_for(&grant, &args.workflow_id, args.task_number)
+                .await
+                .map_err(Refusal::from),
+        )
+    }
+
+    #[tool(
+        description = "What each attempt of this plan spent: tokens, tool calls and times, \
+                       read from the executor's transcript and Shadows' own records; null is \
+                       unknown."
+    )]
+    async fn plan_usage(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<TaskReadyArgs>,
+    ) -> CallToolResult {
+        answer(
+            self.core
+                .runs()
+                .plan_usage_for(&grant, &args.workflow_id)
                 .await
                 .map_err(Refusal::from),
         )
@@ -578,7 +610,10 @@ impl Shadows {
                        when seconds (default 45, at most 50) passed while work still runs, \
                        and none_running at once when nothing of yours runs or waits. Pass \
                        the report_ids you read as ack on the next call, or they are answered \
-                       again."
+                       again. It answers reports: an attempt's end (a committed attempt's \
+                       only after Shadows has run its checks, so review the commit then), a \
+                       conflict, an executor's reply to your question, and a recheck. Each \
+                       report says its kind."
     )]
     async fn task_wait(
         &self,

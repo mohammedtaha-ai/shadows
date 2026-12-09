@@ -418,8 +418,8 @@ async fn next_leads_from_an_approved_plan_to_a_start() {
     let unchosen = f.external_state().await;
     assert!(has_step(&unchosen, "executor_catalog"));
     assert_eq!(
-        step(&unchosen, "task_executor_set")["needs"]["task_number"],
-        1
+        step(&unchosen, "task_executor_set")["needs"]["task_numbers"],
+        json!([1])
     );
     f.core
         .runs()
@@ -1030,5 +1030,154 @@ async fn a_first_map_with_a_waiver_is_left_to_the_person() {
             .contains("do not call `map_approve`"),
         "{map_propose}"
     );
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_waiting_confirmation_names_whom_it_waits_for() {
+    let f = Fixture::new().await;
+    let workflow = f.runnable().await;
+    let storage = Arc::new(testing::Storage::open(&f.db).await.unwrap());
+    let attempt = f
+        .insert_attempt(&storage, &workflow, 1, "committed", false)
+        .await;
+    sqlx::query("UPDATE run_attempts SET notice_sent_at=NULL WHERE id=?")
+        .bind(&attempt)
+        .execute(storage.reader())
+        .await
+        .unwrap();
+    // T1's saved context gains a check, so its confirmation has something to wait for.
+    let (project, flow) = (f.project.clone(), workflow.clone());
+    let (executor, busy) = storage
+        .write_txn(move |conn| {
+            Box::pin(async move {
+                let thread = shadows_core::Threads::create_executor_in(
+                    conn,
+                    &project,
+                    "T1".into(),
+                    "claude-code",
+                )
+                .await?;
+                let scope = testing::TaskScope {
+                    workflow: flow.as_str().to_string(),
+                    version: 1,
+                    task: 1,
+                };
+                let (grant, _) =
+                    shadows_core::Grants::issue_executor_grant_in(conn, &project, &thread, scope)
+                        .await?;
+                let busy = shadows_core::Threads::create_executor_in(
+                    conn,
+                    &project,
+                    "T2".into(),
+                    "claude-code",
+                )
+                .await?;
+                Ok((grant, busy))
+            })
+        })
+        .await
+        .unwrap();
+    let context = f
+        .core
+        .plans()
+        .task_context(&executor, Some(&workflow), 1, None)
+        .await
+        .unwrap();
+    let mut context = serde_json::to_value(&context).unwrap();
+    context["task"]["contract"] = json!({
+        "files": [{"path": "seeded/a.txt", "action": "create", "purpose": "The result"}],
+        "checks": [{"id": "c1", "run": ["git", "--version"], "timeout_secs": 5}],
+    });
+    sqlx::query(
+        "INSERT INTO run_attempt_context (attempt_id,context_json,captured_at) VALUES (?,?,?)",
+    )
+    .bind(&attempt)
+    .bind(context.to_string())
+    .bind("2026-11-28T10:00:00Z")
+    .execute(storage.reader())
+    .await
+    .unwrap();
+    // T2's executor is mid-turn on its own thread.
+    sqlx::query(
+        "INSERT INTO run_attempts (id, project_id, workflow_id, version, task, number, thread_id,
+           model, state, writes_json, started_at, command_id, fingerprint)
+         VALUES ('attempt-t2', ?, ?, 1, 2, 1, ?, 'fake-large', 'running', '[\"other/**\"]',
+                 '2026-11-28T10:00:00Z', 'attempt-t2', 'fixture')",
+    )
+    .bind(f.project.as_str())
+    .bind(workflow.as_str())
+    .bind(busy.as_str())
+    .execute(storage.reader())
+    .await
+    .unwrap();
+    let runtime = testing::Runtime::start(storage.clone()).await.unwrap();
+    let settings = shadows_agent::TurnSettings {
+        model: "fake-large".into(),
+        mode: "auto".into(),
+        effort: None,
+    };
+    let turn = testing::turn::new_turn(&busy, &runtime, "working", &settings);
+    let operation = shadows_core::Turns::start_turn_for_test(
+        &storage,
+        &testing::turn::turn_command("busy", &busy, "working", &settings),
+        turn,
+    )
+    .await
+    .unwrap()
+    .operation_id;
+    let runs = f.core.runs().clone();
+    let id = shadows_core::AttemptId::from_recorded(attempt.clone());
+    let confirming = tokio::spawn(async move { runs.confirm_for_test(&id).await });
+    let mut what = String::new();
+    for _ in 0..400 {
+        let state = f.external_state().await;
+        what = step(&state, "task_wait")["what"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        if what.contains("T2's executor") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    assert_eq!(
+        what,
+        "hear the attempt's report; Shadows checks it once T2's executor has finished"
+    );
+    shadows_core::Turns::mark_operation_failed_for_test(
+        &storage,
+        &operation,
+        testing::FailureStage::Prepare,
+        "fixture ended",
+    )
+    .await
+    .unwrap();
+    confirming.await.unwrap().unwrap();
+    storage.close().await.unwrap();
+    f.close().await;
+}
+
+#[tokio::test]
+async fn the_executor_step_names_task_numbers() {
+    let f = Fixture::new().await;
+    let (draft, outcome) = f.draft().await;
+    let (workflow, revision) = f.add_task(&draft).await;
+    f.link_outcome(&draft, outcome).await;
+    f.core
+        .plans()
+        .approve("approve".into(), &workflow, revision)
+        .await
+        .unwrap();
+    f.tool(
+        &f.external,
+        "project_git_init",
+        json!({"project_id": f.project}),
+    )
+    .await;
+    let unchosen = f.external_state().await;
+    let set = step(&unchosen, "task_executor_set");
+    assert_eq!(set["needs"]["task_numbers"], json!([1]), "{set}");
+    assert!(set["needs"].get("task_number").is_none(), "{set}");
     f.close().await;
 }

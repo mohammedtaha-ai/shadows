@@ -6,7 +6,7 @@ import { invalidateProjects } from '@/api/projects'
 import { invalidateEntries, invalidateOperations, invalidateThreadLists } from '@/api/threads'
 import { invalidatePermissions } from '@/api/permissions'
 import { groupKeys } from '@/api/groups'
-import { invalidateAttemptReads, invalidateExecutorChoices, invalidateRecheck, invalidateTaskRun } from '@/api/runs'
+import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
 import type { DurableEvent } from './frames'
 import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } from './thread-registry'
@@ -14,7 +14,7 @@ import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } 
 type RefreshTarget =
   | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' }
   | { kind: 'design' | 'agreements' | 'agreement-versions' | 'project-workflows'; projectId: string }
-  | { kind: 'project-state'; projectId: string }
+  | { kind: 'project-state' | 'waiting-checks'; projectId: string }
   | { kind: 'element-revisions'; projectId: string; elementId: string }
   | { kind: 'entries' | 'operations'; threadId: string }
   | { kind: 'group'; groupId: string }
@@ -50,6 +50,9 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     if (event.kind === 'AgreementChanged') targets.push({ kind: 'agreements', projectId })
     if (REACH_EVENTS.has(event.kind)) targets.push({ kind: 'project-workflows', projectId })
     if (STATE_EVENTS.has(event.kind)) targets.push({ kind: 'project-state', projectId })
+    if (event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
+      targets.push({ kind: 'waiting-checks', projectId })
+    }
     if (event.kind === 'DesignElementChanged' && typeof payload === 'object' && payload !== null &&
         'element_id' in payload && typeof payload.element_id === 'string') {
       targets.push({ kind: 'element-revisions', projectId, elementId: payload.element_id })
@@ -114,9 +117,11 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
       case 'thread-lists': invalidateThreadLists(client); break
       case 'recheck': invalidateRecheck(client, target.workflowId, target.recheckId); break
       case 'attempt-reads': invalidateAttemptReads(client, target.attemptId); break
+      case 'waiting-checks': invalidateWaitingChecks(client, target.projectId); break
       case 'task-progress':
         invalidateTaskRun(client, target.workflowId, target.version, target.task)
         invalidatePlanProgress(client, target.workflowId, target.version)
+        invalidatePlanUsage(client, target.workflowId, target.version)
         break
     }
   }
@@ -148,7 +153,7 @@ function refreshSubscriber(client: QueryClient, current: () => RefreshScope): St
         // Project design and agreement notices must reach dirty editors during replay.
         if (scope.threadId === undefined && target.kind !== 'workflows' && target.kind !== 'project-workflows' &&
             target.kind !== 'project-state' && target.kind !== 'element-revisions' &&
-            target.kind !== 'group' && target.kind !== 'groups' && target.kind !== 'executor-choices' && target.kind !== 'task-progress' && target.kind !== 'attempt-reads' && target.kind !== 'recheck' && !PLAN_EVENTS.has(event.kind)) {
+            target.kind !== 'group' && target.kind !== 'groups' && target.kind !== 'executor-choices' && target.kind !== 'task-progress' && target.kind !== 'attempt-reads' && target.kind !== 'waiting-checks' && target.kind !== 'recheck' && !PLAN_EVENTS.has(event.kind)) {
           dispatchRefresh(client, [target])
         } else pending.set(JSON.stringify(target), target)
       }

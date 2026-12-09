@@ -1,7 +1,10 @@
 import { useLocation } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronDown, GitCommitHorizontal } from 'lucide-react'
-import type { Attempt } from '@/api/runs'
+import { type Attempt, type AttemptUsage, planUsageQuery } from '@/api/runs'
+import { ErrorLine } from '../error-line'
+import { SpentLine } from '../spent-line'
 import { BriefPanel } from './brief-panel'
 import { ConflictPanel } from './conflict-panel'
 import { ChecksPanel } from './checks-panel'
@@ -12,7 +15,7 @@ function attemptTime(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-function AttemptEntry({ a, linked }: { a: Attempt; linked: boolean }) {
+function AttemptEntry({ a, linked, usage }: { a: Attempt; linked: boolean; usage?: AttemptUsage }) {
   const [open, setOpen] = useState(linked)
   const ref = useRef<HTMLLIElement>(null)
   const detailsId = `attempt-${a.id}-details`
@@ -37,6 +40,8 @@ function AttemptEntry({ a, linked }: { a: Attempt; linked: boolean }) {
       <p className="text-xs text-muted-foreground">
         {a.origin === 'checks' ? 'Returned by checks' : a.addition === null ? 'Began from Start' : "Carried on with the Planner's addition"}
       </p>
+      {usage !== undefined && <SpentLine spent={usage.spent} work={usage.work_seconds}
+        checkWait={usage.check_wait_seconds} check={usage.check_seconds} partial={usage.partial} />}
       {a.addition !== null && (
         <p dir="auto" aria-label={a.origin === 'checks' ? 'Check return' : "Planner's addition"} className="mt-1 whitespace-pre-wrap break-words">{a.addition}</p>
       )}
@@ -55,7 +60,7 @@ function AttemptEntry({ a, linked }: { a: Attempt; linked: boolean }) {
         </div>
       )}
       {a.reason !== null && <p dir="auto" className="text-destructive-foreground">{a.reason}</p>}
-      {a.state === 'committed' && <ChecksPanel attemptId={a.id} />}
+      {a.state === 'committed' && <ChecksPanel attemptId={a.id} projectId={a.project_id} />}
       <div id={detailsId} role="region" aria-label={`Details for attempt ${a.number}`} hidden={!open}>
         {open && <div className="space-y-4 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">Context &amp; contract details</h3>
@@ -70,12 +75,18 @@ function AttemptEntry({ a, linked }: { a: Attempt; linked: boolean }) {
 
 /** Each attempt, newest first: its state, model, times, commit, the executor's report and reason; open one to read
  * the context it received and any contract conflict it reported. */
-export function ReportTab({ attempts }: { attempts: readonly Attempt[] }) {
+export function ReportTab({ attempts, workflowId, version, task }: {
+  attempts: readonly Attempt[]; workflowId: string; version: number; task: number
+}) {
   const hash = useLocation({ select: (l) => l.hash }).replace(/^#/, '')
+  const usage = useQuery({ ...planUsageQuery(workflowId, version), enabled: attempts.length > 0 })
+  const taskUsage = usage.data?.tasks.find((row) => row.task === task)?.attempts
   if (attempts.length === 0) return <p className="px-6 py-4 text-sm text-faint-foreground">No attempts yet.</p>
-  return (
+  return <>
+    {usage.error !== null && <div className="px-6 pt-4"><ErrorLine error={usage.error} /></div>}
     <ol aria-label="Attempts" className="space-y-2 px-6 py-4 text-xs">
-      {attempts.map((a) => <AttemptEntry key={a.id} a={a} linked={hash === `attempt-${a.id}`} />)}
+      {attempts.map((a) => <AttemptEntry key={a.id} a={a} linked={hash === `attempt-${a.id}`}
+        usage={taskUsage?.find((row) => row.attempt_id === a.id)} />)}
     </ol>
-  )
+  </>
 }

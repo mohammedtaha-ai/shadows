@@ -49,6 +49,8 @@ export function Messages({
   harness,
   forkFrom,
   projectId,
+  emptyText,
+  readOnly = false,
   onPointAt,
   subagents,
   onOpenSubagent,
@@ -58,6 +60,8 @@ export function Messages({
 }: {
   entries: readonly ThreadEntry[] | undefined
   projectId: string
+  emptyText?: string
+  readOnly?: boolean
   /** A task was clicked in a plan card. */
   onPointAt: (plan: Plan, task: PlanTask) => void
   /** The running turns' subagent cards as the stream last sent them. */
@@ -182,6 +186,7 @@ export function Messages({
       requestedMode={invocationOf(row.entry)?.requested_mode ?? null}
       planningContext={harness === AYLUL_HARNESS ? null : invocationOf(row.entry)?.planning_context ?? null}
       projectId={projectId}
+      readOnly={readOnly}
       onPointAt={onPointAt}
       onOpenSubagent={onOpenSubagent}
       onOpenContext={onOpenContext}
@@ -213,9 +218,9 @@ export function Messages({
               <Sparkles aria-hidden className="size-5 text-accent-line" />
             </div>
             <p className="text-sm font-medium text-muted-foreground">
-              {harness === AYLUL_HARNESS
+              {emptyText ?? (harness === AYLUL_HARNESS
                 ? 'Ask AYLUL anything.'
-                : 'Ask the Planner something about this project.'}
+                : 'Ask the Planner something about this project.')}
             </p>
           </li>
         )}
@@ -313,6 +318,7 @@ const EntryRow = memo(function EntryRow({
   requestedMode,
   planningContext,
   projectId,
+  readOnly,
   onPointAt,
   onOpenSubagent,
   onOpenContext,
@@ -328,6 +334,7 @@ const EntryRow = memo(function EntryRow({
   requestedMode: string | null
   planningContext: PlanningContextState | null
   projectId: string
+  readOnly: boolean
   onPointAt: (plan: Plan, task: PlanTask) => void
   onOpenSubagent: (id: string) => void
   onOpenContext: (operationId: string) => void
@@ -357,12 +364,13 @@ const EntryRow = memo(function EntryRow({
         policy={policy}
         requestedMode={requestedMode}
         projectId={projectId}
+        readOnly={readOnly}
         onPointAt={onPointAt}
         onOpenSubagent={onOpenSubagent}
       />
       {answered !== undefined && <p className="text-xs text-faint-foreground">{answered}</p>}
       <div className={cn(fromPerson && 'flex flex-wrap items-center justify-end gap-2')}>
-        {fromPerson && planningContext !== null && operationId != null &&
+        {!readOnly && fromPerson && planningContext !== null && operationId != null &&
           <ContextMark state={planningContext} onOpen={() => onOpenContext(operationId)} />}
         <MessageActions text={copyText(entry)} forkPoint={forkPoint} />
       </div>

@@ -142,6 +142,7 @@ runs:
   routes:
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task} -> Runs::task (TaskRun with needs, start, executor)'
     - 'GET /api/workflows/{workflow}/versions/{version}/progress -> Runs::progress ([TaskProgress] in task order; 404 as the task read)'
+    - 'GET /api/workflows/{workflow}/versions/{version}/usage -> Runs::plan_usage (PlanUsage; 404 as progress)'
     - 'PUT /api/workflows/{workflow}/versions/{version}/tasks/{task}/executor -> Runs::set_executor (ExecutorChoice)'
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts -> Runs::attempts'
     - 'POST /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts -> Runs::start, 201, run detached'
@@ -206,7 +207,8 @@ route_table:
   tested_by: [the_route_table_builds_on_half_a_megabyte_of_stack]
 
 check_results: >
-  GET /api/attempts/{id}/checks calls Runs::check_results. The done route accepts optional
-  reason and calls the same Runs::mark_done rule as MCP. checks_not_passed is a 409 refusal;
+  GET /api/attempts/{id}/checks calls Runs::attempt_checks (AttemptChecks: confirmation and
+  checks). The done route accepts optional reason and calls the same Runs::mark_done rule as
+  MCP. checks_not_passed and checks_not_confirmed are 409 refusals;
   unknown attempts are 404. No adapter recomputes confirmation or done policy.
 # RecheckNotice and RecheckFailure are named OpenAPI schemas for the Shadows recheck card.

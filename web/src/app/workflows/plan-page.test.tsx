@@ -58,6 +58,28 @@ function getsOfPlan(a: TestApp): number {
 }
 
 describe('the plan page', () => {
+  it('shows Core’s plan usage total with partial and unknown attempts', async () => {
+    let partial = true
+    const routes = answers({ plan: planFixture({ state: 'Frozen' }) })
+    routes['GET /api/workflows/w1/versions/1/usage'] = () => Response.json({
+      tasks: [], total: { tokens: { input: 800, output: 107_500, cache_read: 200_000, cache_write: 0 }, tool_calls: 8 },
+      partial, unknown: 1,
+    })
+    const a = (app = await startApp(PAGE, routes))
+    const usage = () => a.container.querySelector('[aria-label="Plan usage"]')?.textContent ?? ''
+    await until(() => usage().includes('107.5k out'))
+    expect(usage()).toContain('200k cache read')
+    expect(usage()).toContain('so far')
+    expect(usage()).toContain('1 unknown')
+    partial = false
+    const project = a.sources.find(source => new URL(source.url).pathname === '/api/projects/p1/events')!
+    await act(async () => {
+      project.caughtUp(0)
+      project.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: 'a1' })
+    })
+    await until(() => usage().includes('107.5k out') && !usage().includes('so far'))
+  })
+
   it('shows an archive failure so the person can retry it', async () => {
     const routes = answers({ plan: planFixture() })
     routes['POST /api/plans/plan1/archive'] = () => Response.json(

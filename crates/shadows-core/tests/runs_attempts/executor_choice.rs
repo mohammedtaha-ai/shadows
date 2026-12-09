@@ -158,10 +158,16 @@ async fn a_replayed_older_save_keeps_the_latest() {
     let proposed = f
         .core
         .runs()
-        .set_executor_for(&grant, &f.workflow, 3, input("fake-large", Some("high")))
+        .set_executor_for(
+            &grant,
+            "planner-choice".into(),
+            &f.workflow,
+            &[3],
+            input("fake-large", Some("high")),
+        )
         .await
         .unwrap();
-    assert_eq!(proposed.chosen_by, Chooser::Planner);
+    assert_eq!(proposed[0].chosen_by, Chooser::Planner);
     let a = save(&f, "a", "low").await;
     let b = save(&f, "b", "max").await;
     assert_eq!(save(&f, "a", "low").await, a);
@@ -187,6 +193,34 @@ async fn a_replayed_older_save_keeps_the_latest() {
             .await
             .unwrap();
     assert_eq!(events, 3);
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_settings_save_recorded_before_batches_still_replays() {
+    let f = fixture().await;
+    let first = save(&f, "before-batches", "low").await;
+    let fingerprint = CommandContext::fingerprint(
+        "run.executor_set",
+        &serde_json::json!({
+            "workflow": f.workflow, "task": 3, "harness": "claude-code",
+            "model": "fake-large", "effort": "low",
+        }),
+    );
+    sqlx::query("UPDATE command_record SET request_fingerprint=? WHERE command_id=?")
+        .bind(fingerprint)
+        .bind("before-batches")
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    sqlx::query("UPDATE run_executor_saves SET result_json=?")
+        .bind(serde_json::to_string(&first).unwrap())
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    let latest = save(&f, "after-batches", "max").await;
+    assert_eq!(save(&f, "before-batches", "low").await, first);
+    assert_eq!(chosen(&f, 3).await, Some(latest));
     f.finish().await;
 }
 
@@ -434,6 +468,157 @@ async fn an_addition_keeps_the_attempts_own_choice() {
     assert_eq!(
         operation.invocation.unwrap().requested_effort.as_deref(),
         Some("low")
+    );
+    f.finish().await;
+}
+
+async fn batch(
+    f: &Fixture,
+    grant: &shadows_core::Grant,
+    command: &str,
+    tasks: &[u32],
+    effort: &str,
+) -> Result<Vec<ExecutorChoice>, RunsError> {
+    f.core
+        .runs()
+        .set_executor_for(
+            grant,
+            command.into(),
+            &f.workflow,
+            tasks,
+            input("fake-large", Some(effort)),
+        )
+        .await
+}
+
+async fn chosen(f: &Fixture, task: u32) -> Option<ExecutorChoice> {
+    f.core
+        .runs()
+        .task(&f.workflow, 1, task)
+        .await
+        .unwrap()
+        .executor
+}
+
+#[tokio::test]
+async fn one_call_sets_the_executor_of_many_tasks() {
+    let f = fixture().await;
+    let grant = planner_grant(&f).await;
+    let saved = batch(&f, &grant, "many", &[5, 3, 4, 3], "low")
+        .await
+        .unwrap();
+    assert_eq!(saved.len(), 3, "sorted, without repeats");
+    for task in [3, 4, 5] {
+        assert_eq!(
+            chosen(&f, task).await.unwrap().effort.as_deref(),
+            Some("low")
+        );
+    }
+    assert!(chosen(&f, 1).await.is_none());
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn an_unknown_task_saves_no_choice() {
+    let f = fixture().await;
+    let grant = planner_grant(&f).await;
+    let refused = batch(&f, &grant, "unknown", &[3, 99], "low").await;
+    assert!(matches!(refused, Err(RunsError::NotFound)), "{refused:?}");
+    assert!(chosen(&f, 3).await.is_none());
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_revoked_grant_between_check_and_write_saves_no_choice() {
+    let f = fixture().await;
+    let grant = planner_grant(&f).await;
+    let runs = f.core.runs().clone();
+    let (reached, release) = runs.pause_next_save_for_test();
+    let saving = tokio::spawn({
+        let (grant, workflow) = (grant.clone(), f.workflow.clone());
+        async move {
+            runs.set_executor_for(
+                &grant,
+                "revoked".into(),
+                &workflow,
+                &[3, 4],
+                input("fake-large", Some("low")),
+            )
+            .await
+        }
+    });
+    reached.await.unwrap();
+    sqlx::query("UPDATE mcp_grant SET revoked_at='2026-12-07T00:00:00Z' WHERE id=?")
+        .bind(grant.id.as_str())
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    release.send(()).unwrap();
+    assert!(saving.await.unwrap().is_err());
+    assert!(chosen(&f, 3).await.is_none() && chosen(&f, 4).await.is_none());
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_batch_racing_a_new_version_saves_no_choice() {
+    let f = fixture().await;
+    let grant = planner_grant(&f).await;
+    let runs = f.core.runs().clone();
+    let (reached, release) = runs.pause_next_save_for_test();
+    let saving = tokio::spawn({
+        let workflow = f.workflow.clone();
+        async move {
+            runs.set_executor_for(
+                &grant,
+                "superseded-batch".into(),
+                &workflow,
+                &[3, 4],
+                input("fake-large", Some("low")),
+            )
+            .await
+        }
+    });
+    reached.await.unwrap();
+    draft(&f).await;
+    release.send(()).unwrap();
+    assert!(matches!(saving.await.unwrap(), Err(RunsError::NotFound)));
+    assert!(chosen(&f, 3).await.is_none() && chosen(&f, 4).await.is_none());
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_retry_of_a_batch_replays_it() {
+    let f = fixture().await;
+    let grant = planner_grant(&f).await;
+    let first = batch(&f, &grant, "retry", &[3, 4], "low").await.unwrap();
+    let again = batch(&f, &grant, "retry", &[4, 3], "low").await.unwrap();
+    assert_eq!(again, first);
+    assert!(matches!(
+        batch(&f, &grant, "retry", &[3], "low").await,
+        Err(RunsError::CommandConflict)
+    ));
+    assert!(matches!(
+        batch(&f, &grant, "retry", &[3, 4], "max").await,
+        Err(RunsError::CommandConflict)
+    ));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_retry_replays_even_when_the_catalog_is_down() {
+    let f = fixture().await;
+    let grant = planner_grant(&f).await;
+    let first = batch(&f, &grant, "down", &[3, 4], "low").await.unwrap();
+    let harness = f.core.harness();
+    harness.age_catalog_for_test("claude-code").await;
+    harness.fail_next_probe_for_test("claude-code");
+    let probes = harness.catalog_probes_for_test("claude-code");
+    let again = batch(&f, &grant, "down", &[3, 4], "low").await.unwrap();
+    assert_eq!(again, first);
+    assert_eq!(
+        harness.catalog_probes_for_test("claude-code"),
+        probes,
+        "a replay never asks the catalog"
     );
     f.finish().await;
 }

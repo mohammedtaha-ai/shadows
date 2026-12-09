@@ -186,11 +186,12 @@ async fn an_external_grant_reaches_git_init() {
 async fn an_external_agent_sets_a_tasks_executor() {
     let f = fixture().await;
     let runs = f.core.runs();
-    let choice = runs
+    let choices = runs
         .set_executor_for(
             &f.grant,
+            "external-choice".into(),
             &f.workflow,
-            1,
+            &[1],
             core_runs::ExecutorInput {
                 harness: "claude-code".into(),
                 model: "fake-large".into(),
@@ -199,8 +200,9 @@ async fn an_external_agent_sets_a_tasks_executor() {
         )
         .await
         .unwrap();
+    assert_eq!(choices.len(), 1);
     assert_eq!(
-        serde_json::to_value(choice).unwrap()["chosen_by"],
+        serde_json::to_value(&choices[0]).unwrap()["chosen_by"],
         "external"
     );
     let saved = runs

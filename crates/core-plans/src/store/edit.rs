@@ -26,8 +26,8 @@ impl PlansStore {
     /// from its event, before any revision check), then the revision, then
     /// the change with its event and command record in one transaction.
     /// `operation` is a Planner's running turn, which its event names.
-    /// `present` is which worked files the project has, `None` when that
-    /// cannot be told and the check is skipped.
+    /// `present` is which worked files and exact reads the project has.
+    /// `None` skips the inventory-based checks and warnings.
     #[allow(clippy::too_many_arguments)]
     pub async fn edit_plan(
         &self,
@@ -136,12 +136,16 @@ impl PlansStore {
                     .bind(workflow.as_str())
                     .execute(&mut *conn)
                     .await?;
+                    let warnings = present.as_ref().map_or_else(Vec::new, |present| {
+                        crate::rules::Rules::read_warnings(&applied.content, &ops, present)
+                    });
                     let outcome = EditOutcome {
                         workflow_id: workflow.clone(),
                         version: plan.version,
                         revision: plan.revision + 1,
                         summary: applied.summary,
                         changed_tasks: applied.changed_tasks,
+                        warnings,
                     };
                     let event = plan_event("WorkflowEdited", &writer, &project, operation.as_ref())
                         .with_payload(serde_json::to_value(&outcome)?);

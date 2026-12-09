@@ -32,7 +32,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The recorded command confirmations for one attempt. */
+        /** One attempt's check rows and where Shadows' confirmation of it stands. */
         get: operations["checks"];
         put?: never;
         post?: never;
@@ -2257,6 +2257,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflows/{workflow}/versions/{version}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transcript usage for each attempt of this plan version. */
+        get: operations["plan_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2579,6 +2596,20 @@ export interface components {
             consumers_more: boolean;
             context: components["schemas"]["TaskContext"];
         };
+        /** @description An attempt's check rows with the confirmation they add up to. */
+        AttemptChecks: {
+            checks: components["schemas"]["CheckResult"][];
+            confirmation: components["schemas"]["AttemptConfirmation"];
+        };
+        /**
+         * @description A committed attempt's confirmation: its state, whom it waits for, and the one HEAD every
+         *     finished check ran at (none when they ran at several, or moved it).
+         */
+        AttemptConfirmation: {
+            head: string | null;
+            state: components["schemas"]["ConfirmationState"];
+            waiting_for: null | components["schemas"]["ConfirmationWait"];
+        };
         /** @description One file as an attempt's commit holds it; deleted or binary files have no text. */
         AttemptFile: {
             cut: boolean;
@@ -2622,6 +2653,19 @@ export interface components {
          * @enum {string}
          */
         AttemptState: "running" | "committed" | "stopped" | "interrupted" | "failed";
+        AttemptUsage: {
+            attempt_id: components["schemas"]["AttemptId"];
+            /** Format: int64 */
+            check_seconds: number | null;
+            /** Format: int64 */
+            check_wait_seconds: number | null;
+            /** Format: int32 */
+            number: number;
+            partial: boolean;
+            spent: components["schemas"]["Spent"];
+            /** Format: int64 */
+            work_seconds: number | null;
+        };
         /** @description One report kept for an external author, as a wait answers it. */
         AuthorReport: {
             attempt_id?: null | components["schemas"]["AttemptId"];
@@ -2750,6 +2794,17 @@ export interface components {
         };
         /** @enum {string} */
         Confirmation: "file_and_symbol" | "file_only";
+        /**
+         * @description Where Shadows' own check of a committed attempt stands.
+         * @enum {string}
+         */
+        ConfirmationState: "none" | "waiting" | "running" | "passed" | "not_passed";
+        /** @description Whom a waiting confirmation waits for; `task` is none when Shadows cannot name one. */
+        ConfirmationWait: {
+            kind: components["schemas"]["WaitKind"];
+            /** Format: int32 */
+            task: number | null;
+        };
         /**
          * @description Whether the Planner's notice of a conflict was enqueued on its
          *     conversation. `delivered` is a durable enqueue, not a reply.
@@ -3113,6 +3168,8 @@ export interface components {
             summary: string;
             /** Format: int64 */
             version: number;
+            /** @description Exact reads that were absent from the project at edit time and that no task writes. */
+            warnings?: string[];
             workflow_id: components["schemas"]["WorkflowId"];
         };
         EffectiveStandards: {
@@ -4088,6 +4145,12 @@ export interface components {
             op: "task_update";
             task: components["schemas"]["TaskContent"];
         } | {
+            /** Format: int32 */
+            number: number;
+            /** @enum {string} */
+            op: "task_patch";
+            set: components["schemas"]["TaskFields"];
+        } | {
             /** @enum {string} */
             op: "phases_set";
             phases: components["schemas"]["PhaseInput"][];
@@ -4137,6 +4200,13 @@ export interface components {
             /** Format: int64 */
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
+        };
+        PlanUsage: {
+            partial: boolean;
+            tasks: components["schemas"]["TaskUsage"][];
+            total: components["schemas"]["Spent"];
+            /** Format: int32 */
+            unknown: number;
         };
         /** @description One plan with every version, oldest first. */
         PlanVersions: {
@@ -4697,6 +4767,11 @@ export interface components {
             /** @enum {string} */
             kind: "shadows";
         };
+        Spent: {
+            tokens: null | components["schemas"]["Tokens"];
+            /** Format: int32 */
+            tool_calls: number | null;
+        };
         /** @enum {string} */
         Stage: "idea" | "vision" | "map" | "roadmap" | "plans";
         StageView: {
@@ -4972,6 +5047,26 @@ export interface components {
             number: number;
             ownership: components["schemas"]["TaskOwnership"];
         };
+        /**
+         * @description The fields a `task_patch` replaces. An absent field keeps the task's; a given one replaces
+         *     it (an empty list empties it). `contract: null` removes the contract; null is refused for
+         *     every other field. Serializing keeps absent and null apart, since an edit's fingerprint is
+         *     the JSON of its operations.
+         */
+        TaskFields: {
+            /** @default null */
+            acceptance: components["schemas"]["AcceptanceItem"][] | null;
+            /** @default null */
+            contract: null | components["schemas"]["TaskContract"];
+            /** @default null */
+            goal: string | null;
+            /** @default null */
+            reads: string[] | null;
+            /** @default null */
+            title: string | null;
+            /** @default null */
+            writes: string[] | null;
+        };
         /** Format: uuid */
         TaskId: string;
         /** @description One task: whether it is marked done, and its latest attempt's state. */
@@ -5028,6 +5123,7 @@ export interface components {
         TaskRun: {
             /** @description Whether the latest attempt has a report its external author has not yet acknowledged. */
             author_waiting: boolean;
+            confirmation: null | components["schemas"]["AttemptConfirmation"];
             done: boolean;
             done_at: string | null;
             done_reason: string | null;
@@ -5041,6 +5137,11 @@ export interface components {
         };
         TaskStopped: {
             stopped: boolean;
+        };
+        TaskUsage: {
+            attempts: components["schemas"]["AttemptUsage"][];
+            /** Format: int32 */
+            task: number;
         };
         TaskWait: {
             /** @description The report ids an earlier call handed to its session. */
@@ -5113,6 +5214,16 @@ export interface components {
         Toggle: {
             command_id: string;
             enabled: boolean;
+        };
+        Tokens: {
+            /** Format: int64 */
+            cache_read: number;
+            /** Format: int64 */
+            cache_write: number;
+            /** Format: int64 */
+            input: number;
+            /** Format: int64 */
+            output: number;
         };
         ToolCallCard: {
             /** Format: int32 */
@@ -5290,6 +5401,11 @@ export interface components {
             revision: number;
         };
         /**
+         * @description What holds a waiting confirmation back.
+         * @enum {string}
+         */
+        WaitKind: "executor" | "check" | "recheck";
+        /**
          * @description How an external author's wait ended.
          * @enum {string}
          */
@@ -5445,7 +5561,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CheckResult"][];
+                    "application/json": components["schemas"]["AttemptChecks"];
                 };
             };
             /** @description no such attempt */
@@ -12486,7 +12602,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description command_conflict or checks_not_passed */
+            /** @description command_conflict, checks_not_passed (a check failed), or checks_not_confirmed (Shadows has not checked it yet) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12547,6 +12663,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    plan_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The plan version */
+                workflow: components["schemas"]["WorkflowId"];
+                /** @description Its version number */
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanUsage"];
+                };
+            };
+            /** @description no such plan version */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description STORAGE_UNAVAILABLE */

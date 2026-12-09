@@ -188,6 +188,9 @@ functions:
     attachment: Reads bytes only through a live thread ownership reference.
     record_harness_session:
       signature: "(&self, thread: &ThreadId, session: &str) -> Result<bool, ThreadsError>"
+    harness_session_id:
+      signature: "(&self, thread: &ThreadId) -> Result<Option<String>, ThreadsError>"
+      # Reads the same durable id for live and retained removed threads. Not part of PlanningThread.
     list_for_profile: Read live agent conversations newest first by created_at then id.
     list:
       signature: "(&self, project: &ProjectId) -> Result<Vec<PlanningThread>, ThreadsError>"

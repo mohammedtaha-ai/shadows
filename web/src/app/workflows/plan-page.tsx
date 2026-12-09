@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Viewport } from '@xyflow/react'
 import { type PhaseEndpoint, type Plan, archivePlan, unarchivePlan } from '@/api/workflows'
 import { planProgressQuery, planVersionsQuery, workflowsKey } from '@/api/workflows'
+import { planUsageQuery } from '@/api/runs'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -17,6 +18,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ErrorLine } from '../error-line'
+import { SpentLine } from '../spent-line'
 import { ApproveBar } from './approve-bar'
 import { TaskView } from './task-view'
 import { RecheckControl, RecheckLine } from './recheck-control'
@@ -310,6 +312,8 @@ function DeliveryLinks({ plan, projectId }: { plan: Plan; projectId: string }) {
  * While the read is pending or fails the count shows "— done" and the error line says why. */
 function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
   const progress = useQuery(planProgressQuery(plan.id, plan.version))
+  const usage = useQuery({ ...planUsageQuery(plan.id, plan.version), enabled: plan.state === 'Frozen' })
+  const total = usage.data
   const rows = progress.data
   const count = plan.tasks.length
   const done = rows?.filter((t) => t.done).length
@@ -318,6 +322,8 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
       <p className="text-xs tabular-nums">
         {count} {count === 1 ? 'task' : 'tasks'} · {done ?? '—'} done
       </p>
+      {total !== undefined && (total.total.tokens !== null || total.total.tool_calls !== null || total.unknown > 0) &&
+        <div aria-label="Plan usage"><SpentLine spent={total.total} partial={total.partial} unknown={total.unknown} /></div>}
       <div role="progressbar" aria-label="Tasks done" aria-valuemin={0} aria-valuemax={count}
         aria-valuenow={done ?? 0}
         className="h-1.5 w-full overflow-hidden rounded-full bg-muted ring-1 ring-accent-line/20">
@@ -342,6 +348,7 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
         })}
       </div>
       {progress.isError && <ErrorLine error={progress.error} />}
+      {usage.isError && <ErrorLine error={usage.error} />}
     </section>
   )
 }

@@ -14,8 +14,17 @@ pub enum RunsError {
     EmptyMessage,
     #[error("T{task}'s agent is answering a message; send the addition after its reply")]
     AgentAnswering { task: u32 },
-    #[error("checks did not pass: {}; mark it done only with a reason", checks.join(", "))]
-    ChecksNotPassed { checks: Vec<String> },
+    #[error(
+        "checks did not pass {head}: {}; mark it done only with a reason",
+        checks.join(", ")
+    )]
+    ChecksNotPassed { checks: Vec<String>, head: String },
+    #[error(
+        "Shadows has not checked this attempt yet: {}; wait for its report with task_wait, or \
+         mark it done with a reason",
+        checks.join(", ")
+    )]
+    ChecksNotConfirmed { checks: Vec<String> },
     #[error("the report's checks do not match the task's: {0}")]
     ReportedChecks(String),
     #[error("only an approved plan version can be run")]
@@ -137,6 +146,7 @@ impl RunsError {
             Self::EmptyMessage => "empty_message",
             Self::AgentAnswering { .. } => "agent_answering",
             Self::ChecksNotPassed { .. } => "checks_not_passed",
+            Self::ChecksNotConfirmed { .. } => "checks_not_confirmed",
             Self::ReportedChecks(_) => "reported_checks",
             Self::NotFrozen => "not_frozen",
             Self::Superseded => "superseded",

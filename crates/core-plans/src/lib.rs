@@ -49,6 +49,8 @@ mod scope;
 mod signal;
 pub use signal::UiSignal;
 mod store;
+mod write_paths;
+pub use write_paths::WritePaths;
 
 use std::sync::Arc;
 
@@ -65,7 +67,8 @@ pub use model::{
     PlanVersions, TaskContent, TaskDelivery, TaskId, VersionLine, WorkflowId, WorkflowState,
     WrittenBy,
 };
-pub use ops::PlanOp;
+pub use model::{PlanSummary, TaskSummary};
+pub use ops::{PlanOp, TaskFields};
 pub use rules::Problem;
 
 use scope::Scope;
@@ -178,9 +181,10 @@ impl Plans {
         }
     }
 
-    /// Which files a contract in `ops` or the version's tasks would create,
-    /// modify or delete the project has, as Code's file list says; `None`
-    /// when the list cannot answer, so the edit skips that check.
+    /// Which files the project has, as Code's file list says, among those a contract in `ops`
+    /// or the version's tasks would create, modify or delete, and the exact `reads` of the
+    /// tasks `ops` adds or changes; `None` when the list cannot answer, so the edit skips
+    /// those checks and warns of nothing.
     async fn present_files(
         &self,
         workflow: &WorkflowId,
@@ -188,11 +192,15 @@ impl Plans {
     ) -> Result<Option<std::collections::HashSet<String>>, PlansError> {
         let plan = self.store.get_plan(workflow).await?;
         let content = plan.content();
-        let added = ops.iter().filter_map(|op| match op {
-            PlanOp::TaskAdd { task } | PlanOp::TaskUpdate { task } => Some(task),
-            _ => None,
-        });
-        let paths = task_contract::ContractRules::worked_paths(content.tasks.values().chain(added));
+        let changed: Vec<TaskContent> = ops
+            .iter()
+            .filter_map(|op| op.task_after(&content))
+            .collect();
+        let mut paths =
+            task_contract::ContractRules::worked_paths(content.tasks.values().chain(&changed));
+        for task in &changed {
+            paths.extend(rules::Rules::exact_reads(task).map(str::to_string));
+        }
         if paths.is_empty() {
             return Ok(Some(Default::default()));
         }
@@ -290,6 +298,17 @@ impl Plans {
                 .await;
         }
         self.in_scope(grant, named, false).await
+    }
+
+    /// `workflow_get` with `summary`: the same version `get_for` answers, its tasks as counts.
+    pub async fn summary_for(
+        &self,
+        grant: &Grant,
+        named: Option<&WorkflowId>,
+        project: Option<&str>,
+    ) -> Result<PlanSummary, PlansError> {
+        let plan = self.get_for(grant, named, project).await?;
+        Ok(PlanSummary::from(&plan))
     }
 
     /// `task_get`: one task, by its number, of a plan version the grant reaches.

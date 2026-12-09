@@ -882,9 +882,13 @@ layout_only: "PartContent and StageView use the regenerated schema without start
 
 checks_results:
   owner: runs.ts
-  operations: attemptChecksQuery reads GET /api/attempts/{id}/checks and has no interval; TaskProgressChanged refreshes it (invalidateAttemptReads).
-  types: CheckResult, AgentReplyNotice, AgentNotice are generated-schema aliases or their presentation union.
+  operations: attemptChecksQuery reads GET /api/attempts/{id}/checks with no interval. Its cache key follows the attempt with the project so attempt progress refreshes it by attempt and project progress or rechecks refresh only waiting confirmations in that project.
+  types: AttemptChecks, Confirmation, CheckResult, AgentReplyNotice, AgentNotice are generated-schema aliases or their presentation union.
   done: markTaskDone carries optional reason and preserves Core refusal text.
+
+plan_usage:
+  owner: runs.ts
+  operations: planUsageQuery reads Core's per-attempt usage and total for one workflow version. TaskProgressChanged invalidates that version's usage query, shared by the plan header and the Report tab.
 # workflows.ts re-exports PlanDelivery, the generated delivery block of a Plan read
 # (outcomes, parts, task ownership and approval_missing).
 

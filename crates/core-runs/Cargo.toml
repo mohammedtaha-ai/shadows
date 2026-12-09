@@ -22,7 +22,6 @@ core-plans = { path = "../core-plans" }
 core-projects = { path = "../core-projects" }
 core-threads = { path = "../core-threads" }
 core-turns = { path = "../core-turns" }
-globset = "0.4"
 shadows-agent = { path = "../shadows-agent" }
 shadows-process = { path = "../shadows-process" }
 serde = { workspace = true }

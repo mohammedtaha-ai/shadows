@@ -57,7 +57,7 @@ modules:
   lib.rs: the Runs service, its queries and done marks
   model.rs: attempt types
   error.rs: run refusals
-  scope.rs: the pattern matcher shared by the overlap check and the report check
+  scope.rs: task write-scope enforcement over Plans' WritePaths
   ready.rs: whether a task may start now
   ready_group.rs: the tasks the Planner may start together
   git.rs: git calls in a project folder
@@ -67,6 +67,7 @@ modules:
   amend.rs: carrying an attempt on with the Planner's addition
   brief.rs: reading the context an attempt was given
   checks.rs: confirming an attempt's task checks
+  usage.rs: measuring the attempt's own turn
   message.rs: plain questions to a task's executor
   executor_choice.rs: task executor choice validation
   question.rs: answering an executor's question about its own attempt
@@ -90,10 +91,16 @@ modules:
   store/recover.rs: startup SQL
 
 dependencies:
-  plans: Plans reads the frozen version, its tasks, its links and the tasks other plans' links reach; Plans::execution_plan_in decides, inside Runs' snapshot or write, whether a version may start work. Plans::task_context_in assembles, inside the same write, the context an attempt saves. Plans::task_lineage_in and Plans::version_in give, in a done mark's read snapshot, the earlier versions a carried task came from (carried_attempt).
-  harness: Harness opens the executor session in its project's folder on the attempt's harness, model, effort and mode, releases it, and answers a CLI's catalog, which an executor choice is checked against before it is saved.
-  turns: Turns sends the first turn and stops it, and queues the Planner's notice in the executor's name (Turns::queue_notice).
-  threads: Threads creates the executor thread inside the Start write, and reads the executor's entries for a lessons record and a failed notice's last message.
+  plans: >-
+    Plans reads the frozen version, its tasks, its links and the tasks other plans' links reach.
+    Plans::execution_plan_in decides, inside Runs' snapshot or write, whether a version may start work.
+    Plans::task_context_in assembles, inside the same write, the context an attempt saves.
+    Plans::task_lineage_in and Plans::version_in give, in a done mark's read snapshot, the earlier
+    versions a carried task came from (carried_attempt). WritePaths matches project files against
+    a task's declared write patterns.
+  harness: Harness opens the executor session in its project's folder on the attempt's harness, model, effort and mode, releases it, and answers a CLI's catalog, which an executor choice is checked against before it is saved. For plan_usage it finds the executor CLI's transcript (Harness::transcript) and names the open session before Threads records it (Harness::live_session_id).
+  turns: Turns sends the first turn and stops it, and queues the Planner's notice in the executor's name (Turns::queue_notice). plan_usage reads an attempt's own operation window (Turns::operations).
+  threads: Threads creates the executor thread inside the Start write, and reads the executor's entries for a lessons record and a failed notice's last message; plan_usage reads the executor thread's recorded session (Threads::harness_session_id).
   grants: Grants revokes an interrupted attempt's grant at startup; an executor grant names the attempt's task. Grants::check_live_in rechecks a task question's grant inside a read RunsStore opens on the shared storage, and a conflict's grant inside the conflict's own write; no Grants SQL is in Runs.
   projects: Projects names the folder git runs in.
   code_record: CodeRecord::verify compares the attempt's own contract with the code for the `contract` check, its verdict stored under the attempt id, and a recheck's under recheck:{attempt_id}, which each recheck replaces, so the table does not grow per batch; a done mark's record is written by CodeRecord::record_done_in and removed by forget_done_in with the mark's project inside put_mark's write; CodeRecord never calls Runs.
@@ -114,7 +121,12 @@ shapes:
     effort: the effort the attempt runs on, null for a model that offers none; kept like harness
   # start_head, the commit HEAD named at Start (none on a branch with no commit), is stored, not served.
   Need: "{ task: TaskParent, title, done }: a task this one needs, in link order"
-  TaskRun: "{ task, done, done_at, done_reason, latest, needs, start: StartAnswer, executor, author_waiting }: author_waiting is true while the latest attempt has an ended or conflict run_author_report row not yet acknowledged (claimed or not)"
+  TaskRun: "{ task, done, done_at, done_reason, latest, needs, start: StartAnswer, executor, author_waiting, confirmation }: author_waiting is true while the latest attempt has an ended or conflict run_author_report row not yet acknowledged (claimed or not); confirmation is attempt_checks' confirmation of the latest attempt while it is Committed, else null"
+  Confirmation: "{ state: ConfirmationState, waiting_for: Option<ConfirmationWait>, head: Option<String> }: served as AttemptConfirmation (code-record already serves a Confirmation); head only when every finished due row ran at one HEAD and left it unmoved"
+  ConfirmationState: [none, waiting, running, passed, not_passed]
+  ConfirmationWait: "{ kind: WaitKind, task: Option<u32> }"
+  WaitKind: "[executor, check, recheck]: a busy executor turn, another attempt's check holding the project lock, a recheck holding it"
+  AttemptChecks: "{ confirmation: Confirmation, checks: [CheckResult] }: GET /api/attempts/{id}/checks and task_checks"
   TaskProgress: "{ task, done, done_at, state }: state is the latest attempt's AttemptState, null with none"
   StartAnswer: "{ allowed, code, reason }: code and reason null when allowed"
   DoneMark: "{ task: TaskRun, next: [ReadyTask] }: what the Planner's mark answers; next is ready_group's tasks for a done mark, else empty; empty too when the marked version admits no new attempt. MCP only, no route serves it"
@@ -142,7 +154,7 @@ shapes:
   TaskLesson: "{ workflow_id, version, task, title, attempts: [LessonAttempt], commands: [LessonCommand], stopped_by, plan_should_have_said, recorded_at }: the record a task leaves when it stops on the cap, stored as run_lessons.record_json; the two Planner fields null until it writes them. No route serves it"
   LessonAttempt: "{ number, addition, commit, report }: the chain from the Start to the stopped attempt, oldest first; addition is what was missing"
   LessonCommand: "{ command, status, error }: a ToolCall entry of kind execute on the executor's thread: its title, its card's status as its wire text and its error; no output is stored"
-  RunsError: [ReportedChecks, ChecksNotPassed, NotFrozen, Superseded, Archived, Waiting, TaskBusy, Overlap, NotGit, DirtyScope, MissingInput, InputUnavailable, AlreadyCommitted, UnknownCommit, NotOnBranch, NotNew, EmptyCommit, OutsideWrites, BinaryFiles, AlreadyGit, NoFolder, NotListed, NoExecutorChoice, ExecutorNotOffered, CatalogUnavailable, NotAwaiting, EmptyAddition, AdditionsSpent, NoLesson, EmptyLesson, CommandConflict, ContextNotRecorded, InvalidQuestion, QuestionTooLarge, InvalidConflict, ContractConflict, NotFound, BadScope, Unavailable, Grants, Code, Storage]
+  RunsError: [ReportedChecks, ChecksNotPassed, ChecksNotConfirmed, NotFrozen, Superseded, Archived, Waiting, TaskBusy, Overlap, NotGit, DirtyScope, MissingInput, InputUnavailable, AlreadyCommitted, UnknownCommit, NotOnBranch, NotNew, EmptyCommit, OutsideWrites, BinaryFiles, AlreadyGit, NoFolder, NotListed, NoExecutorChoice, ExecutorNotOffered, CatalogUnavailable, NotAwaiting, EmptyAddition, AdditionsSpent, NoLesson, EmptyLesson, CommandConflict, ContextNotRecorded, InvalidQuestion, QuestionTooLarge, InvalidConflict, ContractConflict, NotFound, BadScope, Unavailable, Grants, Code, Storage]
   # InvalidQuestion (invalid_question): a selector, after or limit Plans refused. QuestionTooLarge
   # (question_too_large): the answer is over 64 KiB; nothing is cut, a narrower selector is asked
   # for. Grants (grant) and Code (code) carry the owner's own refusal, which adapters translate
@@ -176,7 +188,15 @@ functions:
   due_notices: 'private store: owed unsent notices, ordered by ended_at/id; recovery retries them using the saved payload and command id'
   last_ended: 'private store: newest attempt with the same task number across the plan version ids; only released Stopped, Interrupted or Failed without a commit qualifies'
   live_for: '(grant, workflow) -> Vec<LiveAttempt>; Planner or external project reach, every version from Plans::plan, unreleased scopes ordered by version/task/number, conflict flag read with the attempt'
-  checks_for: '(grant, workflow, task) -> Vec<CheckResult>; Planner or external project reach, latest committed attempt, NotFound when absent'
+  checks_for: '(grant, workflow, task) -> AttemptChecks; Planner or external project reach, latest committed attempt, NotFound when absent'
+  attempt_checks: '(attempt) -> AttemptChecks; unknown attempt NotFound; check_results with confirmation_of over the due checks (check_specs, the contract when due, and every recorded row); HTTP and checks_for read it'
+  confirmation_of: >-
+    private: (attempt, due, rows) -> Confirmation; first match wins: no due check None;
+    every due check finished: NotPassed when one is not passed (a finished contract not_run
+    is not a failure), else Passed, whatever the live map says; the live map Running: Running;
+    else Waiting with the live map's wait: Quiet(task) is {executor, task}, Lock reads
+    check_holders for the project at the time of the read ({check, n}, {recheck, null}, or
+    {check, null} with no holder); no entry (a restart, an early error) waits for no one
   check_results: '(attempt) -> Vec<CheckResult>; unknown attempt NotFound; reported outcomes apart from nullable Shadows outcomes; by_shadows true only for the `contract` row (CONTRACT_CHECK), as in a recheck notice''s CheckResults; own task first then used task and ordinal'
   confirm: 'private: a committed attempt whose turn ended; waits for quiet, serializes per project, records commands, then returns a failed confirmation at most twice or notifies the Planner; a check inconclusive only for another attempt''s uncommitted files never returns; only the latest attempt acts'
   new: "(storage, plans, harness, turns, operations, projects, threads, code, code_record) -> Runs; AppCore constructs the service; operations answers the quiet wait (Operations::thread_is_busy, one row per executor thread)"
@@ -192,8 +212,17 @@ functions:
   conflict: "(attempt) -> Option<TaskConflict>; unknown attempt NotFound; null for an attempt with no conflict. Reads only"
   report: "(grant, commit, report, checks) -> Attempt; the executor grant's attempt must be Running (Committed is AlreadyCommitted); then, in order: commit is a hex SHA git resolves to a commit (UnknownCommit), reachable from HEAD (NotOnBranch), not reachable from start_head (NotNew); changes at least one file (EmptyCommit with its full sha when Git::changes is empty); every path it changes against its first parent (a root commit against nothing, a rename as both ends) lies inside writes, a path outside the project folder outside them (OutsideWrites, all listed); none it adds or modifies is binary by git's numstat (BinaryFiles, all listed), a check skipped when the attempt's plan version (read_plan) is the setup plan, is_setup: its title trimmed equals Setup in any case; last, dirty finds nothing uncommitted inside writes (DirtyScope, all listed; a change outside writes does not refuse it). A refusal leaves the attempt Running. On acceptance the attempt becomes Committed with the full sha and the trimmed report; only a Running attempt with no conflict_json moves, in the record's own write; a report that loses to an accepted conflict, even one accepted after its preflight, is ContractConflict"
   init_git: "(grant) -> String; a Thread (Planner) or external Project grant, else NotFound; the folder from Projects (NoFolder when none); a folder inside any work tree, its own or a parent's, is AlreadyGit; then Codebase::refresh_inventory and Codebase::inventory page by page (prefix empty, limit 200, after the page's next), collecting every entry whose excluded_reason is secret or dependencies; a page Indexing or Missing, or InventoryStale after one fresh start from the first page, is NotListed, nothing written yet; then git init; Git::exclude appends one line per collected path to .git/info/exclude (`/` + the path, its backslash, star, question mark, brackets, bang and hash escaped by a backslash, a trailing `/` for a path that is a folder on disk, a link not followed); then Git::commit_all, git add -A and one commit `Initial commit` as Shadows <shadows@localhost> with --allow-empty, so an empty folder gets one; a git failure Unavailable; answers the full sha, writes no project file, logs runs.git_initialised with the commit and the number of paths left out"
-  set_executor: "(command, workflow, version, task, input) -> ExecutorChoice; a person saves on the newest version"
-  set_executor_for: "(grant, workflow, task, input) -> ExecutorChoice; the Planner or external project grant is carried into the shared save; a Planner's choice is chosen_by planner under Thread/<thread>, an external project grant's is chosen_by external under Grant/<grant id>, both only on the grant's own project; the read maps person, planner and external and refuses any other stored value as a storage error"
+  set_executor: "(command, workflow, version, task, input) -> ExecutorChoice; a person saves one choice through the shared write on the newest version, keeping the Settings command fingerprint and replaying older single-choice outcomes"
+  set_executor_for: >-
+    (grant, command_id, workflow, tasks, input) -> Vec<ExecutorChoice>; a Planner or external
+    project grant only on its own project. The nonempty task list is sorted and deduplicated
+    for the run.executor_set fingerprint. A replay answers every recorded choice before
+    validating the live catalog, and changed tasks or choice yield CommandConflict. Validate
+    the catalog once. The write checks replay first, then the live grant and every target ID
+    on the newest version before saving any choice. A missing, moved or superseded target
+    yields NotFound. Each choice and its TaskExecutorChosen
+    event is written in task number order with one command outcome. A Planner is chosen_by
+    planner under Thread/<thread>; an external grant is external under Grant/<grant id>.
   start_for: "(grant, workflow, task) -> Attempt; the Planner or external project grant checked, then Start on the saved choice with a fresh command id"
   mark_done_for: "(grant, workflow, task, done, reason) -> DoneMark; a Planner or external project grant checked as start_for, then mark_done with the reason; a done mark answers next from ready_group, which the Planner starts on its own (Mohammed, 2026-11-11); a mark on a version that admits no new attempt still succeeds, with next empty, and starts nothing"
   ready_for: "(grant, workflow) -> ReadyGroup; a Thread or Project grant checked as start_for (same project, else NotFound); Plans::execution_plan's refusal is Archived, NotFrozen or Superseded; else the version's ready_group, empty when nothing is ready. MCP task_ready only"
@@ -219,6 +248,20 @@ functions:
   task: "(workflow, version, task) -> TaskRun; needs from the version's needs links and the done marks, start from start_answer, executor the nearest saved choice along the task copy ancestry"
   attempts: "(workflow, version, task) -> Vec<Attempt>, newest first"
   progress: "(workflow, version) -> Vec<TaskProgress>, one per task in plan order; NotFound as task for a version that is not the plan's; marks and latest attempt states in one store query; reads only"
+  plan_usage: >
+    (workflow, version) -> PlanUsage, NotFound as progress. Lists attempts newest first
+    for each task in plan order. An attempt reads its own operation's half-open time window
+    through Turns, with partial=true only while the operation runs. For a running
+    operation the upper bound is sampled before reading its state, so a subsequent
+    turn cannot enter the earlier window while the transcript is being read.
+    Questions and other turns on the thread have no share of that window. Threads supplies
+    the recorded session id, with Harness's open session as fallback. Harness finds the
+    CLI transcript for the project's directory on a bounded blocking worker. Missing
+    operation, session or transcript leaves spend unknown. Work, check wait and check
+    duration use the recorded operation and check times in whole seconds. A started check
+    without an end leaves check duration unknown. The plan's total includes each attempt
+    with known tokens, including partial amounts, and unknown counts the other attempts.
+  plan_usage_for: "(grant, workflow) -> PlanUsage; same project and grant-kind check as checks_for, then plan_usage"
   attempt: "(attempt) -> Attempt; one attempt as it stands, NotFound for an unknown id"
   set_first_prompt_for_tests: "test-support only: (prompt) scripts the first prompt of later attempts"
   mark_done: "(command, workflow, version, task, done, reason) -> TaskRun; the reason is trimmed, blank is none, and is in the fingerprint only when present (a mark without one fingerprints as { workflow, version, task, done }); the command record keeps every mark command: a replay writes nothing and answers before the checks rule, the same id with other input is CommandConflict; then done_checks.rule; put_mark records, in the mark's own write, judged_attempt_id: the task's latest attempt when it is Committed and still holds its scope, none for a not-done mark; put_mark answers that attempt while it is unreleased and the mark is still this command's, also on a replay, so a replay finishes the release its first call began and never frees an attempt admitted after it; that attempt is released (session closed, scope freed) unless a question to its agent is waiting or sent, when close_if_idle releases it after the reply; a fresh done mark that completes its plan version (plan_complete_in: every task of the version marked done, as the write sees it) also begins, in the same write, a recheck batch of the project's other done tasks (rechecks), which mark_done spawns after the release; any other mark begins none; before the write a done mark reads its DoneRecord (done_record): the task's latest committed attempt, its saved context's contract, its commit and CodeRecord::verdict(attempt id), or with no committed attempt in this version the attempt it was carried from (carried_attempt: along Plans::task_lineage_in, in one read snapshot, the newest earlier version, walked by previous through Plans::version_in, with a committed attempt at the task gives its latest, only when that version's task is marked done no earlier than that attempt ended, compared as instants) with its commit, saved contract and verdict, when that contract equals the frozen one; otherwise the frozen version's contract with attempt, commit and verdict none; none when the task has no contract. Inside put_mark's write, after the mark (a replay returns before it and writes nothing), record_in: done with a DoneRecord calls CodeRecord::record_done_in, its verdict set to none when this version has a committed attempt that is not the record's; not done or no contract calls CodeRecord::forget_done_in, so the record and the mark never disagree"
@@ -264,6 +307,12 @@ shared_in_transaction:
   report_id: "(kind, source_id) -> String; AuthorRow's id, read by keep_for_author (author.rs) to ask whether a report is kept: `kind:source_id`, the same across every answer of one report"
 
 agreements:
+  - between: [attempt_checks, checks_for, task]
+    rule: >
+      The checks route, the Planner's task_checks and TaskRun.confirmation answer the same
+      confirmation_of over the same due checks; a finished result wins over the live map.
+    holds: true
+    tested_by: [attempt_checks_answer_their_confirmation, finished_results_win_over_the_live_map, a_task_with_no_checks_reads_none]
   - between: [begin_attempt, continue_attempt]
     rule: >
       A Start and an addition each save their new attempt's context the same
@@ -358,6 +407,8 @@ obligations:
     tested_by: [starting_an_attempt_journals_progress_once, an_attempt_ending_without_done_journals_progress, a_report_journals_progress, a_stop_and_a_startup_interruption_journal_progress, a_done_and_a_not_done_mark_journal_progress_with_no_attempt, a_finished_check_journals_progress_for_its_attempt, a_conflict_and_its_delivery_journal_progress]
   - rule: A done mark writes the task's code record in its own write, each promised symbol with its verdict's state, and a not-done mark removes it.
     tested_by: [marking_done_writes_the_code_record_and_undone_removes_it]
+  - rule: A fresh done mark without a reason is refused while the task's executor is still running.
+    tested_by: [done_while_the_executor_runs_needs_a_reason]
   - rule: A task carried into a new version and marked done there with no attempt of its own keeps the verdict of the attempt it was marked done on in the earlier version, with that attempt's commit, only when its contract is that attempt's unchanged; a changed contract, or an earlier mark made before that attempt committed, records it unchecked.
     tested_by: [a_task_carried_with_its_contract_unchanged_keeps_its_verdict, a_task_carried_with_a_changed_contract_stays_unchecked]
   - rule: A task whose contract promises symbols gets a `contract` check even with no checks of its own; a missing symbol returns to the executor by name, a found contract passes and the notice says so; a verdict past 4,000 chars still returns its first missing symbol, and its row is by_shadows; done before the row exists or while it is unfinished needs a reason; a not_run contract check (no language server) is shown, never returned, and asks no reason; Plans refuses a task check named `contract`.
@@ -409,6 +460,8 @@ obligations:
     tested_by: [the_planners_diff_shows_patches_up_to_its_bound]
   - rule: Repository paths must stay under the project prefix and contain no empty, dot or parent component.
     tested_by: [a_path_under_the_folder_is_admitted_and_one_that_climbs_is_not]
+  - rule: An executor batch validates all targets and its live grant before writing, replays every choice without the catalog, and preserves Settings command replays.
+    tested_by: [one_call_sets_the_executor_of_many_tasks, an_unknown_task_saves_no_choice, a_revoked_grant_between_check_and_write_saves_no_choice, a_batch_racing_a_new_version_saves_no_choice, a_retry_of_a_batch_replays_it, a_retry_replays_even_when_the_catalog_is_down, a_settings_save_recorded_before_batches_still_replays]
   - rule: On the subscription the Planner reads the commit with its own tools after the notice before judging.
     tested_by: [live_the_planner_reads_the_commit_before_it_judges]
   - rule: Start opens one Running attempt on an executor thread with the saved choice's harness, model and effort, recording the HEAD it saw.
@@ -556,8 +609,18 @@ confirmation:
     hash changed, in path order; 20 at most, then ` and N more`). Any executor operation overlapping a check causes a bounded rerun;
     every project executor thread is checked, even a released one. Check-folder real paths
     must stay in the project. Commands use shadows-process without a shell and close stdin.
+    The allowlisted environment includes Windows ProgramFiles for system CLI plugin discovery.
     The prompts carry check_line; the return adds 4,000 chars of each failing output
     (output_excerpt: the first for `contract`, the last for any other).
+  live: >
+    Whom a confirmation waits for is in-memory state of Runs, never journaled: inner.confirming
+    maps an attempt in confirm_attempt to Quiet(task), Lock or Running (a guard removes it on
+    every return path), and inner.check_holders names the project lock's holder (Task(n) by
+    confirm_attempt, Recheck by a recheck batch), set right after the lock is taken and removed
+    right before it is released. wait_for_quiet names, on each pass, the first busy thread's task
+    (RunsStore::task_of_thread: the thread's first attempt; a Planner or question thread has
+    none). start_check journals TaskProgressChanged for the attempt in the write that starts the
+    row, as finish_check does; a change of whom a wait names writes nothing.
   contract_check: >
     Shadows' own check, id `contract` (Plans refuses a task check with that id). It is due when
     the attempt's own saved contract has a symbol whose file the task creates or modifies
@@ -591,15 +654,21 @@ confirmation:
 done_checks:
   rule: >
     mark_done normalizes the optional reason and includes it in the command fingerprint only when present.
-    put_mark classifies replay first, then in that same transaction reads the latest committed
-    attempt, its own and used check specs through specs_in, and recorded outcomes. Missing,
-    unfinished or non-passed confirmations require a nonblank reason (checks_not_passed); a
-    finished `contract` row whose outcome is not_run does not; a due `contract` check with no row
+    put_mark classifies replay first, then in that same transaction reads the latest running or
+    committed attempt. A running attempt asks for a nonblank reason with checks_not_confirmed.
+    For a committed attempt, put_mark reads its own and used check specs through specs_in and
+    recorded outcomes. Missing,
+    unfinished or non-passed confirmations require a nonblank reason: any finished row not
+    passed is ChecksNotPassed { checks, head } (checks_not_passed) naming the missing ones too,
+    a row whose HEAD moved during its run named with " (a → b)", head HeadLine::of the finished
+    rows ("at abc1234", "at several HEADs", "at an unknown HEAD"); else any expected check with
+    no finished row is ChecksNotConfirmed { checks } (checks_not_confirmed). A finished
+    `contract` row whose outcome is not_run asks no reason; a due `contract` check with no row
     yet counts as missing.
     Freed scopes do not bypass the rule. TaskRun.done_reason reads the stored reason.
   checks_for: >
     A Planner or external grant reaches only its project's requested workflow; checks_for returns the
-    newest committed attempt's check_results, or NotFound. HTTP reads an explicit attempt id.
+    newest committed attempt's attempt_checks, or NotFound. HTTP reads an explicit attempt id.
 
 agent_messages:
   method: Runs::message_agent(grant, workflow, task, message) -> AgentMessage

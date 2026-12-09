@@ -303,7 +303,7 @@ shapes:
     kind: SymbolKind
     name: String                 # bare, or Class.method; CodeRecord matches it exactly
     inputs: Vec<ContractValue>   # serde default
-    returns: Option<ContractValue>  # serde default; null for a class
+    returns: Option<ContractValue>  # `()` for nothing; null for a class
     behavior: Vec<String>        # short sentences, never code
     errors: Vec<String>          # serde default
   SymbolKind:
@@ -389,6 +389,7 @@ shapes:
     revision: i64
     summary: String
     changed_tasks: Vec<u32>
+    warnings: Vec<String>  # advisory exact reads, omitted when empty, recorded with the edit
   DraftStarted:
     workflow_id: WorkflowId
     plan_id: PlanId
@@ -409,9 +410,13 @@ shapes:
     PlanPut: "{ title: String, goal: String }"
     TaskAdd: "{ task: TaskContent }"
     TaskUpdate: "{ task: TaskContent }"
+    TaskPatch: "{ number: u32, set: TaskFields }: replaces only the fields set gives; its object is the task, so a task_update of the same task in one batch is refused; a missing task is 'T{n} does not exist in this plan', every field absent is 'T{n}: task_patch sets nothing'; counted in changed_tasks and summarized 'updated T{n}'"
     TaskRemove: "{ number: u32 }"
     LinkPut: "{ link: Link }"
     LinkRemove: "{ task: u32, after: TaskParent, kind: LinkKind }"
+  TaskFields: "{ title?, goal?, reads?, writes?, acceptance?, contract?: TaskContract | null }: serde default and deny_unknown_fields; absent keeps, a value replaces (an empty list empties), null refused except contract, where null removes it; serializing skips absent and writes null for a removal, so the edit's fingerprint tells them apart"
+  PlanSummary: "{ id, plan_id, version, revision, state, plan_state, title, goal, links, blockers, tasks: [TaskSummary] }: From<&Plan>"
+  TaskSummary: "{ number, title, reads, writes, acceptance }: the three counts, never the content"
   Applied:
     # Test-only outside the crate (`testing`): a batch that held.
     content: PlanContent
@@ -498,6 +503,7 @@ functions:
       signature: "(&self, grant: &Grant, archived: bool, project: Option<&str>) -> Result<Vec<PlanListing>, PlansError>"
     # Active plans, or archived ones too when requested.
     get_for: "(&self, grant: &Grant, named: Option<&WorkflowId>, project: Option<&str>) -> Result<Plan, PlansError>"
+    summary_for: "(&self, grant: &Grant, named: Option<&WorkflowId>, project: Option<&str>) -> Result<PlanSummary, PlansError>; get_for, then PlanSummary::from: workflow_get with summary true"
     task_context:
       signature: "(&self, grant: &Grant, workflow: Option<&WorkflowId>, task: u32, phase: Option<&PhaseId>) -> Result<TaskContext, PlansError>"
       rule: Same-project live grant, explicitly named Frozen version, task/layout/standards/part associations read in one snapshot, and the resolved contract of each output the task uses; grants nothing and writes nothing. An executor grant reads exactly its scope's workflow, version and task, else OutsideGrant; when it names no workflow, its scope's is read (an_executor_grant_reads_only_its_own_task).
@@ -543,12 +549,16 @@ functions:
       # created by such a task. Else PlanInvalid naming the task and the path.
       # Skipped when Code's file list cannot answer (no folder, first listing
       # unfinished).
+      # An absolute path, backslash, colon, or `..` component in reads or writes
+      # is a plan problem. An absent exact read on an added or edited task warns
+      # when no task's writes match it. The warning uses the applied draft and
+      # is saved in the edit's outcome, so a replay returns the original warnings.
     present_files:
       signature: "(&self, workflow: &WorkflowId, ops: &[PlanOp]) -> Result<Option<HashSet<String>>, PlansError>"
       private: true
-      # Every create/modify/delete path of the version's tasks and of the ops'
-      # TaskAdd/TaskUpdate, through Codebase::files_present; `edit` and
-      # `edit_plan_for_test` call it, the bindings edit passes None.
+      # Every create/modify/delete path of the version's tasks and the tasks the
+      # ops add or edit, plus those ops' exact reads, through Codebase::files_present.
+      # `edit` and `edit_plan_for_test` call it; the bindings edit passes None.
     show:
       signature: "(&self, grant: &Grant, args: PlanShow) -> Result<(PlanShown, OperationId, ThreadId), PlansError>"
       # "PlanShow", params { workflow, task_number, place }, id anchored to the
@@ -666,7 +676,8 @@ functions:
       # repeated symbol id `{id}`; the symbol `{id}` has no name; the symbol
       # `{id}` is in `{path}`, which the task does not create or modify;
       # `{name}` is described more than once in `{path}`; an input of `{id}`
-      # needs a name and a type; `{id}` needs a return type (not for a class);
+      # needs a name and a type; `{id}` needs a return type (not for a class)
+      # and the message gives {"type_name": "()"} for a symbol returning nothing;
       # `{id}` says no behavior; a blank line in {steps|invariants|forbidden};
       # then missing or repeated output id `{id}`; the output `{id}` names
       # exactly one of a symbol or an artifact; ... names the symbol `{s}`,
@@ -749,6 +760,10 @@ shared_in_transaction:
 obligations:
   - rule: live_versions answers each Active plan's highest Frozen version with its tasks' element pins and its parts; a Draft is named and adds no task; an archived plan is left out.
     tested_by: [live_versions_name_the_highest_frozen_version_and_skip_drafts]
+  - rule: Reads and writes stay in the project. An exact read absent from inventory and uncovered by the applied plan's write patterns warns in the edit response, including on replay. The inventory check skips reads containing `*`, `?` or `[`.
+    tested_by: [a_path_that_leaves_the_project_is_a_problem, a_missing_exact_read_warns_and_a_pattern_does_not, a_read_another_task_writes_does_not_warn]
+  - rule: A symbol returning nothing still names its return type as `()`.
+    tested_by: [a_function_without_a_return_names_the_spelling]
   - rule: >
       A file a task's contract will modify or delete must exist, and one it
       creates must not (§17, 2026-11-18 and 2026-11-19): an edit is refused
@@ -968,6 +983,13 @@ obligations:
     tested_by: a_use_needs_its_producer_its_output_and_a_link
 
 agreements:
+  - between: [get_for, summary_for]
+    rule: >
+      workflow_get with summary true answers the same version get_for answers, through the same
+      scope rule: summary_for calls get_for and converts it (PlanSummary::from), never a second
+      read.
+    holds: true
+    tested_by: workflow_get_summary_lists_tasks_without_their_content
   - between: [approval_problems, resolved]
     must: what approval accepts, task_context resolves
     holds: true
@@ -1300,6 +1322,7 @@ modules:
   task_context.rs: Approved task context boundary
   execution.rs: whether a plan version may start work now
   task_contract.rs: task contract types with their one-task rules
+  write_paths.rs: matching project files against task write patterns (Plans' read warnings, Runs' scope)
   contract_uses.rs: resolving the uses of one plan version, from either end
   contract_questions.rs: what one task's contract promises within its Frozen version
   store/task_context.rs: Snapshot task context assembly

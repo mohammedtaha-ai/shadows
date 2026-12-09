@@ -37,6 +37,14 @@ pub(super) type Slot = Arc<Mutex<Option<Live>>>;
 pub(super) type LiveMap = Mutex<HashMap<ThreadId, Slot>>;
 
 impl Sessions {
+    pub(super) async fn live_session_id(&self, thread: &ThreadId) -> Option<String> {
+        let slot = self.live.lock().await.get(thread)?.clone();
+        let live = slot.lock().await;
+        live.as_ref()
+            .filter(|live| live.usable)
+            .map(|live| live.opened.session_id.clone())
+    }
+
     pub(super) async fn open_live(
         &self,
         thread: &ThreadId,

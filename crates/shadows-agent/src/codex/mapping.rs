@@ -6,17 +6,69 @@ use serde_json::{Value, json};
 use crate::connection::ConnectionError;
 use crate::events::{CallKind, HarnessEvent, ToolFacts, TurnUsage};
 
-/// One turn's token reports. Codex reports each model request as `last` and
-/// the thread's running sum as `total`, so a report whose total did not grow
-/// repeats one already counted.
+#[derive(Default)]
+pub(crate) struct Counts {
+    pub(crate) input: u64,
+    pub(crate) output: u64,
+    pub(crate) cache_read: u64,
+    pub(crate) cache_write: u64,
+    pub(crate) total: u64,
+}
+
+/// Codex reports each model request and the thread's cumulative total. Rate
+/// limit updates can repeat the same total without a new model request.
+#[derive(Default)]
+pub(crate) struct CodexTally {
+    pub(crate) last_total: Option<u64>,
+    pub(crate) sum: Option<Counts>,
+}
+
+impl CodexTally {
+    pub(crate) fn accepts(&self, total: u64) -> bool {
+        self.last_total.is_none_or(|seen| total > seen)
+    }
+
+    pub(crate) fn observe(&mut self, total: u64) -> bool {
+        let accepted = self.accepts(total);
+        if accepted {
+            self.last_total = Some(total);
+        }
+        accepted
+    }
+
+    pub(crate) fn add(&mut self, total: u64, last: Counts) {
+        if self.observe(total) {
+            let sum = self.sum.get_or_insert_with(Counts::default);
+            sum.input = sum.input.saturating_add(last.input);
+            sum.output = sum.output.saturating_add(last.output);
+            sum.cache_read = sum.cache_read.saturating_add(last.cache_read);
+            sum.cache_write = sum.cache_write.saturating_add(last.cache_write);
+            sum.total = sum.total.saturating_add(last.total);
+        }
+    }
+}
+
 #[derive(Default)]
 pub(super) struct TurnTokens {
-    total: Option<u64>,
-    sum: Option<TurnUsage>,
+    tally: CodexTally,
     context: Option<(u64, u64)>,
 }
 
 impl TurnTokens {
+    pub(super) fn from_total(last_total: Option<u64>) -> Self {
+        Self {
+            tally: CodexTally {
+                last_total,
+                sum: None,
+            },
+            context: None,
+        }
+    }
+
+    pub(super) fn last_total(&self) -> Option<u64> {
+        self.tally.last_total
+    }
+
     /// Reads one `thread/tokenUsage/updated`. The context figure is the last
     /// request alone: its input already holds the cached part, and `total` is
     /// a running sum, never occupancy. A missing or zero window stays 0, which
@@ -32,24 +84,17 @@ impl TurnTokens {
         let used = count(last, "totalTokens")?;
         let total = count(&usage["total"], "totalTokens")?;
         let size = usage["modelContextWindow"].as_u64().unwrap_or(0);
-        if self.total.is_none_or(|seen| total > seen) {
-            let (input, output) = (count(last, "inputTokens")?, count(last, "outputTokens")?);
-            let cached = count(last, "cachedInputTokens")?;
-            let written = last["cacheWriteInputTokens"].as_u64().unwrap_or(0);
-            let sum = self.sum.get_or_insert(TurnUsage {
-                input_tokens: 0,
-                output_tokens: 0,
-                cached_read_tokens: 0,
-                cached_write_tokens: 0,
-                total_tokens: 0,
-                cost: None,
-            });
-            sum.input_tokens += input;
-            sum.output_tokens += output;
-            sum.cached_read_tokens += cached;
-            sum.cached_write_tokens += written;
-            sum.total_tokens += used;
-            self.total = Some(total);
+        if self.tally.accepts(total) {
+            self.tally.add(
+                total,
+                Counts {
+                    input: count(last, "inputTokens")?,
+                    output: count(last, "outputTokens")?,
+                    cache_read: count(last, "cachedInputTokens")?,
+                    cache_write: last["cacheWriteInputTokens"].as_u64().unwrap_or(0),
+                    total: used,
+                },
+            );
         }
         self.context = Some((used, size));
         Ok(())
@@ -68,7 +113,14 @@ impl TurnTokens {
     }
 
     pub(super) fn take(&mut self) -> Option<TurnUsage> {
-        self.sum.take()
+        self.tally.sum.take().map(|sum| TurnUsage {
+            input_tokens: sum.input,
+            output_tokens: sum.output,
+            cached_read_tokens: sum.cache_read,
+            cached_write_tokens: sum.cache_write,
+            total_tokens: sum.total,
+            cost: None,
+        })
     }
 }
 

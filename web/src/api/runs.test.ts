@@ -7,7 +7,7 @@ it('query keys follow the agreement', () => {
 })
 
 it('checks_and_conflict_have_no_interval', () => {
-  for (const options of [attemptChecksQuery('a1'), attemptConflictQuery('a1')]) expect('refetchInterval' in options).toBe(false)
+  for (const options of [attemptChecksQuery('a1', 'p1'), attemptConflictQuery('a1')]) expect('refetchInterval' in options).toBe(false)
 })
 
 it('the_last_recheck_has_no_interval', () => {

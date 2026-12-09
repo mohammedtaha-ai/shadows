@@ -50,6 +50,7 @@ export function Entry({
   policy,
   requestedMode,
   projectId,
+  readOnly,
   onPointAt,
   onOpenSubagent,
 }: {
@@ -58,6 +59,7 @@ export function Entry({
   /** The mode the entry's turn asked for, when known. */
   requestedMode: string | null
   projectId: string
+  readOnly?: boolean
   onPointAt: (plan: Plan, task: PlanTask) => void
   onOpenSubagent: (id: string) => void
 }) {
@@ -87,6 +89,11 @@ export function Entry({
     )
   }
   if (entry.kind === 'AgentMessage') return <ReplyText text={entry.body} />
+  if (readOnly && (entry.kind === 'PersonQuestion' || entry.kind === 'PermissionAsked' ||
+    entry.kind === 'VisionProposal' || entry.kind === 'MapProposal' ||
+    entry.kind === 'RoadmapProposal' || entry.kind === 'DecisionProposal')) {
+    return <p dir="auto" className="whitespace-pre-wrap text-sm text-muted-foreground">{entry.body}</p>
+  }
   if (entry.kind === 'PersonQuestion') return <PersonQuestionCard entry={entry} />
   if (entry.kind === 'ProjectChange') return <ProjectChangeLine entry={entry} />
   if (entry.kind === 'PermissionAsked') {

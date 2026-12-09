@@ -13,11 +13,13 @@ import type { ProviderInput } from '@/api/aylul-profiles'
 import type { HarnessInfo } from '@/api/harnesses'
 import {
   agentEntry,
+  attemptChecksFixture,
   claudeHarness,
   choice,
   codexHarness,
   fakeChoices,
   planFixture,
+  planUsageFixture,
   planVersionsFixture,
   projectFixture,
   taskProgress,
@@ -81,6 +83,8 @@ interface Overrides {
   plan?: Answer
   /** `GET /api/workflows/w1/versions/1/progress`; every task of the plan, not done and not started, by default. */
   progress?: Answer
+  /** `GET /api/workflows/w1/versions/1/usage`; empty by default. */
+  planUsage?: Answer
   /** `POST /api/workflows/w1/approve` */
   approve?: Answer
   /** `GET /api/workflows/w1/versions/1/tasks/1`; an unstarted task Start may run. */
@@ -221,6 +225,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
       return Response.json(all.filter((p) => p.plan_state !== 'Archived'))
     },
     'GET /api/workflows/w1': o.plan ?? planFixture(),
+    'GET /api/workflows/w1/versions/1/usage': o.planUsage ?? planUsageFixture(),
     'GET /api/workflows/w1/versions/1/progress': o.progress ?? (() => {
       const basePlan = typeof o.plan === 'function' ? planFixture() : (o.plan ?? planFixture())
       return Response.json((basePlan as Plan).tasks.map((t) => taskProgress(t.number)))
@@ -250,6 +255,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
       task: 1, author_waiting: false, done: false, done_at: null, done_reason: null, latest: null, needs: [],
       start: { allowed: true, code: null, reason: null },
       executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
+      confirmation: null,
     },
     'GET /api/workflows/w1/versions/1/tasks/1/attempts': o.attempts ?? [],
     'POST /api/workflows/w1/versions/1/tasks/1/attempts': o.startAttempt ??
@@ -259,8 +265,8 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'PUT /api/workflows/w1/versions/1/tasks/1/done': o.markDone ??
       (() => Response.json({ code: 'command_conflict', reason: 'the command id was used for another request' }, { status: 409 })),
     'GET /api/attempts/a1/diff': o.attemptDiff ?? [],
-    'GET /api/attempts/a1/checks': [],
-    'GET /api/attempts/a2/checks': [],
+    'GET /api/attempts/a1/checks': attemptChecksFixture(),
+    'GET /api/attempts/a2/checks': attemptChecksFixture(),
     'GET /api/projects/p1/planner-instructions': () => Response.json(instructions),
     'PUT /api/projects/p1/planner-instructions': async (r: Request) => {
       const { body } = (await r.json()) as { body: string }
