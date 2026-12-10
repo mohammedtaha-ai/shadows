@@ -235,6 +235,9 @@ fn the_document_names_every_route() {
             "GET /api/projects/{id}/events",
             "GET /api/projects/{id}/executions",
             "GET /api/projects/{id}/map-proposals",
+            "GET /api/projects/{id}/mockups",
+            "GET /api/projects/{id}/mockups/{mockup_id}/revisions/{revision}",
+            "GET /api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview",
             "GET /api/projects/{id}/plan-map",
             "GET /api/projects/{id}/planner-extensions",
             "GET /api/projects/{id}/planner-instructions",
@@ -291,6 +294,7 @@ fn the_document_names_every_route() {
             "POST /api/projects/{id}/design/edits",
             "POST /api/projects/{id}/map-proposals/{proposal_id}/approve",
             "POST /api/projects/{id}/map-proposals/{proposal_id}/decline",
+            "POST /api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/approve",
             "POST /api/projects/{id}/roadmap-proposals/{proposal_id}/approve",
             "POST /api/projects/{id}/roadmap-proposals/{proposal_id}/decline",
             "POST /api/projects/{id}/threads",
@@ -365,6 +369,10 @@ fn ids_errors_and_the_stream_are_described_as_clients_rely_on() {
         for (method, op) in item.as_object().unwrap() {
             for (status, response) in op["responses"].as_object().unwrap() {
                 if status.starts_with('4') || status.starts_with('5') {
+                    if path.ends_with("/revisions/{revision}/preview") {
+                        assert_eq!(response["content"]["text/html"]["schema"]["type"], "string");
+                        continue;
+                    }
                     // The one exception: a refused run is 409 with Runs' own
                     // code and reason, the pair a task's `start` answer carries;
                     // reading a file outside the task's writes is one, and so is the

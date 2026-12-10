@@ -47,6 +47,10 @@ pub use core_design::{
     ScreenContent, ScreenLink, TableColumn, TableContent,
 };
 pub use core_design::{DeclineOutcome, DeclineTarget, Finding, MapRefusal};
+pub use core_design::{
+    MockupFile, MockupFileContent, MockupFileInput, MockupPage, MockupQuery, MockupRegion,
+    MockupRevision, SaveMockup,
+};
 pub use core_design::{ProposalStatus, VisionAction, VisionProposal, VisionPropose};
 pub use core_design::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub use core_events::{Delivery, Events, StoredEvent, Subscription};

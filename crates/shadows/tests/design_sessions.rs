@@ -118,6 +118,63 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     .await;
     assert_eq!(report["card"]["source_entry_id"], message["id"]);
     assert_eq!(report["author"]["id"], child_id.as_str());
+    let targets = listening::ok(&child_mcp, "mockup_targets", json!({})).await;
+    assert_eq!(targets[0]["id"], screen["id"]);
+    let mut input = json!({
+        "command_id":"save-login", "screen":{"id":screen["id"],"revision":screen["revision"]},
+        "expected_revision":0,
+        "files":[{"path":"index.html","encoding":"utf8","content":"<main><h1>Login</h1></main>"}],
+    });
+    let first = listening::ok(&child_mcp, "mockup_save", input.clone()).await;
+    let id = first["mockup_id"].as_str().unwrap();
+    let list = format!("/api/projects/{project}/mockups");
+    let (_, listed) = app::call(&server.app, "GET", &list, None).await;
+    assert_eq!(listed["items"], json!([first]));
+    let (status, approved) = app::post(
+        &server.app,
+        &format!("{list}/{id}/revisions/1/approve"),
+        json!({"command_id":"approve-login","expected_screen_revision":screen["revision"]}),
+    )
+    .await;
+    assert_eq!(status, 200, "{approved}");
+    assert!(approved["approved_at"].is_string());
+    assert_eq!(
+        listening::ok(&child_mcp, "mockup_save", input.clone()).await,
+        first
+    );
+
+    input["command_id"] = json!("save-login-2");
+    input["expected_revision"] = json!(1);
+    input["files"][0]["content"] = json!("<main><h1>Sign in</h1></main>");
+    let second = listening::ok(&child_mcp, "mockup_save", input).await;
+    assert_eq!(second["revision"], 2);
+    assert!(second["approved_at"].is_null());
+    let file = listening::ok(
+        &planner,
+        "mockup_file",
+        json!({
+            "mockup_id":id, "revision":1, "path":"index.html"
+        }),
+    )
+    .await;
+    assert_eq!(file["content"], "<main><h1>Login</h1></main>");
+    let stored = server
+        .app
+        .core
+        .design()
+        .mockup_preview(project, id, 1, "index.html")
+        .await
+        .unwrap();
+    assert!(stored.contains("<h1>Login</h1>"));
+    assert!(
+        server
+            .app
+            .core
+            .design()
+            .mockup_preview(project, id, 1, "../index.html")
+            .await
+            .is_err()
+    );
     child_mcp.cancel().await.unwrap();
 
     server.app.core.turns().stop(&turn).await.unwrap();

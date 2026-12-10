@@ -59,6 +59,7 @@ impl Tools {
             + Shadows::code_tool_router()
             + Shadows::turn_tool_router()
             + Shadows::design_session_tool_router()
+            + Shadows::mockup_tool_router()
             + Shadows::agreement_tool_router()
             + Shadows::workspace_tool_router()
             + Shadows::decision_tool_router()

@@ -65,6 +65,12 @@ pattern to follow, not merely an example.
 | `crates/core-threads/src/store/design_session.rs` | linked design conversation persistence | `crates/core-threads/contract.yaml` |
 | `crates/core-turns/src/design_session.rs` | linked design conversation commands | `crates/core-turns/contract.yaml` |
 | `crates/shadows-mcp/src/design_session_tools.rs` | design conversation MCP translation | `crates/shadows-mcp/src/contract.yaml` |
+| `crates/core-design/src/mockups.rs` | mockup revision boundary | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/mockup_bundle.rs` | immutable mockup file storage | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/mockup_preview.rs` | static preview rendering | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/store/mockups.rs` | mockup revision persistence | `crates/core-design/contract.yaml` |
+| `crates/shadows-http/src/mockups.rs` | mockup HTTP translation | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-mcp/src/mockup_tools.rs` | mockup MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/core-runs/src/recheck.rs` | rechecking done tasks | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/rechecks.rs` | recheck persistence | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/recheck_live.rs` | a running recheck's output in memory | `crates/core-runs/contract.yaml` |

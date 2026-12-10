@@ -255,6 +255,8 @@ async fn no_get_route_changes_state() {
                 "outcome" => outcome.to_string(),
                 "element" => "E1".into(),
                 "recheck" => "read-recheck".into(),
+                "mockup_id" => "missing-mockup".into(),
+                "revision" if template.contains("/mockups/") => "1".into(),
                 _ => panic!("unseeded path parameter {name} in {template}"),
             };
             path = path.replace(&format!("{{{name}}}"), &value);
@@ -267,6 +269,27 @@ async fn no_get_route_changes_state() {
             path.push_str("?path=src/t1.rs");
         }
         let before = observer.version().await.unwrap();
+        if template.ends_with("/revisions/{revision}/preview") {
+            let response = a
+                .router
+                .clone()
+                .oneshot(Request::get(&path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::NOT_FOUND);
+            assert_eq!(
+                response.headers()[header::X_CONTENT_TYPE_OPTIONS],
+                "nosniff"
+            );
+            assert!(
+                response.headers()[header::CONTENT_SECURITY_POLICY]
+                    .to_str()
+                    .unwrap()
+                    .contains("sandbox")
+            );
+            assert_eq!(before, observer.version().await.unwrap());
+            continue;
+        }
         if template.ends_with("/attachments/{attachment_id}") {
             let response = a
                 .router
@@ -290,7 +313,8 @@ async fn no_get_route_changes_state() {
         let not_found = (template == "/api/attempts/{id}/files" && status == 404)
             || (template == "/api/attempts/{id}/brief" && status == 409)
             || (template.ends_with("/elements/{element}/revisions") && status == 404)
-            || (template.starts_with("/api/rechecks/") && status == 404);
+            || (template.starts_with("/api/rechecks/") && status == 404)
+            || (template.contains("/mockups/{mockup_id}/") && status == 404);
         assert!(
             (200..300).contains(&status) || not_found,
             "{path}: {status} {body}"

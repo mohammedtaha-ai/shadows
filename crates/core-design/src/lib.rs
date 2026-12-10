@@ -11,6 +11,13 @@ mod decisions;
 mod decline;
 pub use decline::{DeclineOutcome, DeclineTarget};
 mod elements;
+mod mockup_bundle;
+mod mockup_preview;
+mod mockups;
+pub use mockups::{
+    MockupFile, MockupFileContent, MockupFileInput, MockupPage, MockupQuery, MockupRegion,
+    MockupRevision, SaveMockup,
+};
 mod map_proposals;
 mod map_rules;
 pub use map_proposals::{MapAction, MapProposal, MapPropose, ProposedPart, ProposedWaiver};

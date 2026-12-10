@@ -11,7 +11,7 @@
 # Owns project design edits (§18.2, §18.10–18.11), first called by person HTTP.
 # Reads lazily return an empty revision-zero vision for a live project.
 # Map paths reject Windows device names. Map approval opens Roadmap.
-# Design records layout but writes no folders or files.
+# Mockup publications write only to the daemon's owned data directory.
 # Replay precedes project/revision validation and returns an immutable result.
 name: design
 # Approval stores derive principal/agent/request in one transaction (§24.1).
@@ -19,6 +19,12 @@ name: design
 version: 1
 status: current
 source: crates/core-design/src
+mockups: >
+  The designer can read its offered Screens and save revisions for those
+  Screens. Files are immutable under projects/<project>/visualizations/<mockup>/v<revision>,
+  with manifests and approval in SQLite. The Planner reads project files
+  through the manifest. Approvals compare the live Screen revision. Preview
+  inlines supported local stylesheets and raster images without executable markup.
 
 shapes:
   ElementContent:

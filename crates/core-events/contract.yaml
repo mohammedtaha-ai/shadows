@@ -170,7 +170,7 @@ functions:
       # PlanArchived, PlanUnarchived, ProjectDesignChanged, PlanDependenciesChanged,
       # ProjectLinked, ProjectUnlinked, ProjectRemoved, AgreementChanged,
       # ProjectStandardsSaved, TaskExecutorChosen, DesignElementChanged, CodeRecordChanged,
-      # TaskProgressChanged, ThreadRetitled, ThreadRemoved, OperationCompleted,
+      # MockupSaved, MockupApproved, TaskProgressChanged, ThreadRetitled, ThreadRemoved, OperationCompleted,
       # OperationFailed, OperationCancelled, OperationInterrupted (the thread list's
       # changes; payloads unchanged), RecheckStarted, RecheckFinished
       # ({project_id, workflow_id, recheck_id}), ProjectChangeNoted ({project_id,

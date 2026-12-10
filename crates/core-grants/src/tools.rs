@@ -29,6 +29,8 @@ const THREAD_TOOLS: &[&str] = &[
     "design_session_offer",
     "design_session_follow_up",
     "design_session_transcript",
+    "mockup_list",
+    "mockup_file",
     "project_state",
     "code_where",
     "workspace_get",
@@ -130,7 +132,14 @@ impl Grants {
             GrantKind::Thread => THREAD_TOOLS,
             GrantKind::Project => &PROJECT_TOOLS,
             GrantKind::Executor => &EXECUTOR_TOOLS,
-            GrantKind::Designer => &["design_session_report", "design_session_transcript"],
+            GrantKind::Designer => &[
+                "design_session_report",
+                "design_session_transcript",
+                "mockup_targets",
+                "mockup_save",
+                "mockup_list",
+                "mockup_file",
+            ],
         }
     }
 }

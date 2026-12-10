@@ -4,6 +4,7 @@ invocation_context :: harness
 context_forget :: harness
 design_thread_anchor :: design
 design_session_offer :: threads
+mockup_revision :: design
 attachment :: threads
 agreement :: design
 agreement_operation_identity :: design

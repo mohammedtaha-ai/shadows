@@ -12,6 +12,7 @@ mod map_proposal_read;
 mod map_proposal_shape;
 mod map_proposals;
 mod map_versions;
+mod mockups;
 mod outcome_edit;
 mod outcomes;
 mod part_edit;

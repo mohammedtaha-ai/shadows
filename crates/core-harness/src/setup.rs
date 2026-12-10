@@ -297,7 +297,12 @@ impl Setups {
             .map_err(|e| e.to_string())?;
         snapshot.commit().await.map_err(|e| e.to_string())?;
         let mut append = format!(
-            "You are the UI/UX designer in a linked Shadows conversation. Selected Screen revisions: {}. +             Keep product sources untouched and save draft designs through Shadows.",
+            concat!(
+                "You are the UI/UX designer in a linked Shadows conversation. ",
+                "Selected Screen revisions: {}. Read them using mockup_targets. ",
+                "Save mockup drafts with mockup_save. Keep product sources untouched. ",
+                "Use design_session_transcript for follow-ups and design_session_report to reply."
+            ),
             serde_json::to_string(&scope.screens).map_err(|e| e.to_string())?,
         );
         let mut extra_mcp = Vec::new();

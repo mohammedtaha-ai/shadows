@@ -1,0 +1,296 @@
+//! Validation and storage of static mockup files.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+};
+
+use base64::{Engine, engine::general_purpose::STANDARD};
+use core_db::StorageError;
+use sha2::{Digest, Sha256};
+
+use crate::{DesignError, MockupFile, MockupRevision, SaveMockup};
+
+const MAX_BYTES: usize = 512 * 1024;
+
+pub(super) struct Bundle {
+    pub files: BTreeMap<String, Vec<u8>>,
+}
+
+impl Bundle {
+    pub(super) fn from_input(input: &SaveMockup) -> Result<Self, DesignError> {
+        let mut names = BTreeSet::new();
+        let mut files = BTreeMap::new();
+        let mut total = 0;
+        if input.files.is_empty() || input.files.len() > 16 {
+            return Err(DesignError::InvalidCommand(
+                "a mockup needs 1 to 16 files".into(),
+            ));
+        }
+        for file in &input.files {
+            if !safe_path(&file.path) || !names.insert(file.path.to_ascii_lowercase()) {
+                return Err(DesignError::InvalidCommand(format!(
+                    "invalid or duplicate path {}",
+                    file.path
+                )));
+            }
+            if file.content.len() > MAX_BYTES.div_ceil(3) * 4 {
+                return Err(DesignError::InvalidCommand("mockup exceeds 512 KiB".into()));
+            }
+            let media = Self::media(&file.path)?;
+            let bytes = match (media, file.encoding.as_str()) {
+                ("text/html" | "text/css", "utf8") => file.content.as_bytes().to_vec(),
+                ("image/png" | "image/jpeg" | "image/webp", "base64") => {
+                    STANDARD.decode(&file.content).map_err(|_| {
+                        DesignError::InvalidCommand(format!("invalid base64 for {}", file.path))
+                    })?
+                }
+                _ => {
+                    return Err(DesignError::InvalidCommand(format!(
+                        "invalid encoding for {}",
+                        file.path
+                    )));
+                }
+            };
+            let valid = match media {
+                "image/png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+                "image/jpeg" => bytes.starts_with(b"\xff\xd8\xff"),
+                "image/webp" => bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP"),
+                _ => true,
+            };
+            if !valid {
+                return Err(DesignError::InvalidCommand(format!(
+                    "invalid raster image {}",
+                    file.path
+                )));
+            }
+            total += bytes.len();
+            if total > MAX_BYTES {
+                return Err(DesignError::InvalidCommand("mockup exceeds 512 KiB".into()));
+            }
+            files.insert(file.path.clone(), bytes);
+        }
+        if !files.contains_key("index.html") {
+            return Err(DesignError::InvalidCommand("index.html is required".into()));
+        }
+        let bundle = Self { files };
+        let mut regions = BTreeSet::new();
+        for region in &input.regions {
+            if !slug(&region.id)
+                || region.label.trim().is_empty()
+                || region.label.len() > 160
+                || !regions.insert(&region.id)
+                || !bundle.files.contains_key(&region.page)
+                || !region.page.ends_with(".html")
+            {
+                return Err(DesignError::InvalidCommand(format!(
+                    "invalid region {}",
+                    region.id
+                )));
+            }
+        }
+        for path in bundle.files.keys().filter(|path| path.ends_with(".html")) {
+            let expected = input
+                .regions
+                .iter()
+                .filter(|r| r.page == *path)
+                .map(|r| r.id.clone())
+                .collect();
+            bundle.preview(path, Some(&expected))?;
+        }
+        Ok(bundle)
+    }
+
+    pub(super) fn media(path: &str) -> Result<&'static str, DesignError> {
+        match path.rsplit_once('.').map(|(_, extension)| extension) {
+            Some("html") => Ok("text/html"),
+            Some("css") => Ok("text/css"),
+            Some("png") => Ok("image/png"),
+            Some("jpg" | "jpeg") => Ok("image/jpeg"),
+            Some("webp") => Ok("image/webp"),
+            _ => Err(DesignError::InvalidCommand(format!(
+                "unsupported mockup file {path}"
+            ))),
+        }
+    }
+
+    pub(super) fn manifest(&self) -> Result<Vec<MockupFile>, DesignError> {
+        self.files
+            .iter()
+            .map(|(path, bytes)| {
+                Ok(MockupFile {
+                    path: path.clone(),
+                    media_type: Self::media(path)?.into(),
+                    bytes: bytes.len() as u32,
+                    sha256: digest(bytes),
+                })
+            })
+            .collect()
+    }
+
+    pub(super) fn publish(
+        &self,
+        root: &Path,
+        revision: &MockupRevision,
+    ) -> Result<(), DesignError> {
+        let folder = bundle_folder(root, revision, true)?;
+        if folder.exists() {
+            check_local(&folder)?;
+            if self.files.iter().all(|(name, bytes)| {
+                exact_bytes(&folder, name, bytes.len()).is_ok_and(|found| found == *bytes)
+            }) {
+                return Ok(());
+            }
+            let orphan = folder.with_file_name(format!(".orphan-{}", uuid::Uuid::new_v4()));
+            fs::rename(&folder, orphan).map_err(io_failure)?;
+        }
+        let parent = folder.parent().expect("revision folder has parent");
+        let temp = tempfile::tempdir_in(parent).map_err(io_failure)?;
+        for (name, bytes) in &self.files {
+            let path = temp.path().join(name);
+            fs::create_dir_all(path.parent().expect("file has parent")).map_err(io_failure)?;
+            let mut file = fs::File::create(&path).map_err(io_failure)?;
+            std::io::Write::write_all(&mut file, bytes).map_err(io_failure)?;
+            file.sync_all().map_err(io_failure)?;
+        }
+        fs::rename(temp.path(), &folder).map_err(io_failure)?;
+        Ok(())
+    }
+
+    pub(super) fn read_one(
+        root: &Path,
+        revision: &MockupRevision,
+        path: &str,
+    ) -> Result<Vec<u8>, DesignError> {
+        let file = revision
+            .files
+            .iter()
+            .find(|file| file.path == path)
+            .ok_or(StorageError::NotFound("mockup file"))?;
+        let folder = bundle_folder(root, revision, false)?;
+        let bytes = exact_bytes(&folder, path, file.bytes as usize)?;
+        if digest(&bytes) != file.sha256 {
+            return Err(StorageError::Unavailable(format!("mockup file changed: {path}")).into());
+        }
+        Ok(bytes)
+    }
+
+    pub(super) fn read(root: &Path, revision: &MockupRevision) -> Result<Self, DesignError> {
+        let mut files = BTreeMap::new();
+        for file in &revision.files {
+            files.insert(
+                file.path.clone(),
+                Self::read_one(root, revision, &file.path)?,
+            );
+        }
+        Ok(Self { files })
+    }
+}
+
+fn slug(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 100
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b))
+}
+
+fn safe_path(path: &str) -> bool {
+    path.len() <= 240
+        && path.split('/').all(|part| {
+            let stem = part.split('.').next().unwrap_or("").to_ascii_uppercase();
+            !stem.is_empty()
+                && !part.ends_with('.')
+                && !part.starts_with('.')
+                && !matches!(stem.as_str(), "CON" | "NUL" | "AUX" | "PRN")
+                && !(stem.len() == 4
+                    && (stem.starts_with("COM") || stem.starts_with("LPT"))
+                    && stem.as_bytes()[3].is_ascii_digit())
+                && part
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+        })
+}
+
+fn digest(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+fn io_failure(error: std::io::Error) -> StorageError {
+    StorageError::Unavailable(format!("mockup storage: {}", error.kind()))
+}
+
+fn check_local(path: &Path) -> Result<fs::Metadata, StorageError> {
+    let metadata = fs::symlink_metadata(path).map_err(io_failure)?;
+    #[cfg(windows)]
+    let redirected = {
+        use std::os::windows::fs::MetadataExt;
+        metadata.file_attributes() & 0x400 != 0
+    };
+    #[cfg(not(windows))]
+    let redirected = metadata.is_symlink();
+    if redirected {
+        return Err(StorageError::Unavailable(
+            "mockup path is redirected".into(),
+        ));
+    }
+    Ok(metadata)
+}
+
+fn bundle_folder(
+    root: &Path,
+    revision: &MockupRevision,
+    create: bool,
+) -> Result<PathBuf, DesignError> {
+    let mut path = root.to_path_buf();
+    for part in [
+        "projects",
+        revision.project_id.as_str(),
+        "visualizations",
+        &revision.mockup_id,
+    ] {
+        if !slug(part) {
+            return Err(StorageError::Unavailable("invalid stored mockup id".into()).into());
+        }
+        path.push(part);
+        if create {
+            match fs::create_dir(&path) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(error) => return Err(io_failure(error).into()),
+            }
+        }
+        if !check_local(&path)?.is_dir() {
+            return Err(StorageError::Unavailable("mockup folder is invalid".into()).into());
+        }
+    }
+    Ok(path.join(format!("v{}", revision.revision)))
+}
+
+fn exact_bytes(folder: &Path, name: &str, length: usize) -> Result<Vec<u8>, StorageError> {
+    if !safe_path(name) || length > MAX_BYTES || !check_local(folder)?.is_dir() {
+        return Err(StorageError::Unavailable(
+            "invalid stored mockup file".into(),
+        ));
+    }
+    let mut path = folder.to_path_buf();
+    for part in name.split('/') {
+        path.push(part);
+        check_local(&path)?;
+    }
+    let metadata = check_local(&path)?;
+    if !metadata.is_file() || metadata.len() != length as u64 {
+        return Err(StorageError::Unavailable(format!(
+            "mockup file changed: {name}"
+        )));
+    }
+    let mut data = Vec::with_capacity(length);
+    fs::File::open(&path)
+        .map_err(io_failure)?
+        .take(length as u64 + 1)
+        .read_to_end(&mut data)
+        .map_err(io_failure)?;
+    Ok(data)
+}
