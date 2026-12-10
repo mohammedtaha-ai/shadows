@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans inline, or superpowers:subagent-driven-development if Mohammed chooses delegation. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Let a person set up the UI/UX agent, open its linked conversation, review mockup versions in the existing Side Panel, and inspect the approved reference on a React task.
+**Goal:** Open an independent Claude or Codex design conversation from either Planner, review and approve portable mockups in the Side Panel, and reopen the exact reference from the implementation task.
 
 **Architecture:** Reuse project creation/settings, the conversation route and stream, the sidebar project tree, the resizable conversation dock and the Screen and Task detail views. The client renders Core's metadata and commands through the existing API and query boundaries. Mockup HTML stays inside a sandboxed preview frame.
 
@@ -22,7 +22,7 @@
 
 ## Review Focus
 
-1. Registration succeeds but the user skips or installation fails. The project stays open and the setup action stays reachable in Project settings. Task 1.
+1. Skipping Claude setup or encountering an installation conflict keeps Codex available and offers recovery for Claude. Task 1.
 2. The Planner offers a design session, the Start reply is lost, or its conversation is revisited. Open the same child and expand it under its parent. Task 2.
 3. A new mockup revision arrives while the person reviews an older one. The iframe, approval action and URL keep the selected revision. Task 3.
 4. The preview cannot load, the dock narrows, or the person closes it from the keyboard. The command feedback and chat remain usable, and focus returns to the toggle. Task 3.
@@ -38,13 +38,16 @@
 | `app/project-state/state-page.tsx`, `screens-view.tsx`, `element-panel.tsx` | Add the project-wide Mockups section and exact revision links for a Screen. |
 | `app/tasks/details-tab.tsx`, `brief-panel.tsx` | Surface the reference plus the existing task implementation details. |
 
-## Task 1 · Show the installation offer
+## Task 1 · Configure the Codex designer and install the Claude project agent
+
+- [ ] Add a Codex UI/UX designer section to Project settings. Show the bundled prompt, starter skills and editable project instructions. Reuse the project instructions editor and extension library controls to add skills and MCP servers and toggle designer enablement. Indicate which other extension types Codex supports and when saved changes will apply. Keep the Claude project agent as a separate action.
+- [ ] Use Core's generated designer settings types and role-scoped queries and mutations. Test a fresh project's defaults, edit and clear instructions, add and enable a skill and MCP server, reload the page, and verify the Planner's settings are independent. Cover incompatible extensions and failed saves.
 
 **Needs:** Core Task 1.
 
 **Files:** Create `web/src/app/project-settings/agent-setup.tsx` and `agent-setup.test.tsx`. Modify `web/src/api/projects.ts`, `app/project-settings/project-settings.tsx`, `app/new-project/new-project-dialog.tsx` and `web/src/router.tsx` for the settings route focus parameter `setup=ui-ux`. Update API/settings/new-project contracts and code map.
 
-**Interfaces:** `agentSetupQuery(projectId: string)`, `setAgentSetup(projectId, commandId, action): Promise<AgentSetup>`; `AgentSetup({ projectId }: { projectId: string }): JSX.Element`. Route the new project flow to its settings offer, with **Install agent** and **Skip**. Use the same component for later installation.
+**Interfaces:** `agentSetupQuery(projectId: string)`, `setAgentSetup(projectId, commandId, action): Promise<AgentSetup>`; `AgentSetup({ projectId }: { projectId: string }): JSX.Element`. Route the new project flow to its settings offer, with **Install agent** and **Skip**. Use the same component for later installation. Label the shortcut as required only for a Claude designer. Skipping keeps the Codex designer available from either Planner. A Claude designer requires the configured project agent.
 
 - [ ] **Write the interaction test.** `declining_setup_keeps_the_project_open_and_allows_later_install` checks Skip, settings recovery, and that install posts only after the person clicks. `an_agent_file_conflict_explains_the_existing_file` checks the Core conflict status and relative path.
 - [ ] **Run Red.** From `web/`, run `npx vitest run src/app/project-settings/agent-setup.test.tsx`. The setup tests fail.
@@ -58,11 +61,11 @@
 
 **Files:** Create `web/src/app/conversation/design-session-card.tsx` and `design-session.test.tsx`. Modify `web/src/api/threads.ts`, `app/conversation/entry.tsx`, `conversation.tsx`, `app/sidebar/thread-list.tsx`, and the API, conversation and sidebar contracts and code map.
 
-**Interfaces:** `startDesignSession(projectId, parentThreadId, commandId, offerId): Promise<PlanningThread>`; `DesignSessionCard({ projectId, parentThreadId, offer }): JSX.Element`, with `offer` derived from the persisted card shape. The existing thread route uses the response's `id`.
+**Interfaces:** `startDesignSession(projectId, parentThreadId, commandId, offerId, designerHarness): Promise<PlanningThread>`; `DesignSessionCard({ projectId, parentThreadId, offer }): JSX.Element`, with `offer` derived from the persisted card shape. The existing thread route uses the response's `id`.
 
-- [ ] **Write the browser-flow fixture.** `opens_one_design_child_from_the_card_and_keeps_it_under_the_parent` asserts one linked child after retry, parent expansion when a child route is selected, and no unrelated conversation entries copied into the child. Cover a removed parent by displaying its live child at the project root.
+- [ ] **Write the browser-flow fixture.** `opens_one_design_child_from_the_card_and_keeps_it_under_the_parent` asserts one linked child after retry, parent expansion when a child route is selected, and no unrelated conversation entries copied into the child. Cover a removed parent by displaying its live child at the project root. Exercise both parent harnesses. Skip Claude setup for a Codex designer and complete it for a Claude designer. The card offers the configured designer harnesses independently of the parent, shows the selected harness and reopens the same child after retry.
 - [ ] **Run Red.** `npx vitest run src/app/conversation/design-session.test.tsx` fails at the missing card or nesting.
-- [ ] **Implement the card and sidebar.** Render selected screen names/IDs and route to the returned thread after Start. Reuse normal composer, turn state, stream and Stop in the child. Group summaries by `design_parent_thread_id` and toggle the nested list with an accessible expand button. Show a link back to the parent when it is live. Invalidate the project thread query when Start succeeds.
+- [ ] **Implement the card and sidebar.** Send the person's explicit designer choice with Start. On reopen show the recorded designer. Render child reports in the parent with sender and source-entry link, and distinguish direct user turns from Planner messages in the child. Render selected screen names/IDs and route to the returned thread after Start. Reuse normal composer, turn state, stream and Stop in the child. Group summaries by `design_parent_thread_id` and toggle the nested list with an accessible expand button. Show a link back to the parent when it is live. Invalidate the project thread query when Start succeeds.
 - [ ] **Run Green.** Generate API types and run `npx vitest run src/app/conversation/design-session.test.tsx src/app/conversation/conversation.test.tsx` and typecheck.
 - [ ] **Commit** `feat(web): show linked ui ux design conversations`.
 
@@ -74,13 +77,13 @@
 
 **Interfaces:** `mockupsQuery(projectId, filters)`, `mockupRevisionQuery(projectId, mockupId, revision)`, `mockupPreviewUrl(projectId, mockupId, revision, file)`, `approveMockup(projectId, mockupId, revision, commandId, expectedScreenRevision)`. Reusable `MockupPreview({ href, title }): JSX.Element` renders an iframe with an empty `sandbox` attribute, accessible title and `referrerPolicy="no-referrer"`. Use the query error for missing metadata. Show the daemon's failure message inside the frame when a stored preview fails, with a Reload preview button outside the frame.
 
-- [ ] **Write revision and isolation tests.** `mockups_tab_pins_a_revision_through_background_refresh` opens v1, adds v2 to the fake daemon, and asserts the iframe URL and approval still name v1. `screen_and_project_links_open_the_exact_mockup` checks the section route, filters and exact deep link. Cover empty data, failed preview, tab close/reopen, and narrow dock focus.
+- [ ] **Write revision and isolation tests.** `mockups_tab_pins_a_revision_through_background_refresh` opens v1, adds v2 to the fake daemon, and asserts the iframe URL and approval still name v1. `screen_and_project_links_open_the_exact_mockup` checks the section route, filters and exact deep link. Cover empty data, failed preview, tab close/reopen, and narrow dock focus. Advance the Screen after draft save and before approval. Assert the stale message, unchanged selection and recovery link.
 - [ ] **Run Red.** `npx vitest run src/app/conversation/conversation-dock.test.tsx src/app/project-state/mockups-view.test.tsx` fails at the missing Mockups tab or links.
-- [ ] **Implement the project query and preview flow.** Reuse dock navigation and add Mockups to the launcher and plus menu. In the child, default to the current design session's results. In the project section, show mockups across the project with an optional Screen filter, readable revision and approval labels and exact selections. Select each HTML page from the saved manifest. A save card in the active child can open that revision in the dock. Keep older selections pinned on SSE refresh. Send approval only for the current explicit revision and refresh its metadata.
+- [ ] **Implement the project query and preview flow.** Reuse dock navigation and add Mockups to the launcher and plus menu. In the child, default to the current design session's results. In the project section, show mockups across the project with an optional Screen filter, readable revision and approval labels and exact selections. Select each HTML page from the saved manifest. A save card in the active child can open that revision in the dock. Keep older selections pinned on SSE refresh. Send approval only for the current explicit revision and refresh its metadata. On a stale Screen, show which revision the draft targeted and link to the live parent Planner for a current offer. If the parent was removed, link to the project's planning entry instead. Keep the old draft available for review.
 - [ ] **Run Green.** Generate API types and run the dock, project-state and stream refresh tests. Inspect iframe attributes and confirm that a missing item is shown alongside the still-usable conversation.
 - [ ] **Commit** `feat(web): review and approve mockups beside the conversation`.
 
-## Task 4 · Show the design reference on the React task
+## Task 4 · Show the exact design reference on the implementation task
 
 **Needs:** Core Task 4 and Web Task 3.
 
@@ -96,9 +99,9 @@
 
 ## End-to-end acceptance
 
-Run this after both sides are implemented. Use a fixture project for the automated journey. Repeat with an explicitly selected project and the configured real Claude adapter for acceptance.
+Run the fixture journey with both Planner harnesses. Follow Core Task 2's real-adapter check with browser acceptance of both crossed provider pairs. Record the Planner harness, designer skill and build.
 
-1. Register the project and approve installation. Record that the single agent file appeared with the expected content. Create a Planner conversation and choose a Screen, such as Rasid's `E15 · Routers`.
-2. Ask the Planner to offer a design session for that screen. Start it from its card with the Planner on Codex and confirm Claude opens as its sidebar child. Send a design message, save two revisions and compare both in the Side Panel. Approve v2 explicitly.
-3. Return to the Planner. In a draft, pin v2 and write the React instructions. For `/routers`, name `frontend/src/routes/Routers.tsx` as a scoped file, the table and badge components to use, the exact project tokens for each status, the placement and permission of the add action, loading/empty/error behavior, responsive and RTL behavior and the acceptance checks. Pin `router-status` when the task only covers that region.
-4. Approve the plan via its ordinary flow. Save a newer design revision. Open the approved task and its executor attempt. Verify the exact v2 link and that the executor retrieves v2 files separately and applies the written instructions. Check the rendered React route against v2 in the browser and attach the verification evidence to the branch.
+1. Register a fixture project, choose a Screen in the Planner and exercise both setup paths. For Codex, skip Claude setup and customize the designer in Shadows. For Claude, install and verify the project agent and confirm that its own role instructions apply.
+2. Choose a Claude designer from a Codex Planner, then repeat with a Codex designer from a Claude Planner. Send the designer a correction directly. From the parent, have the Planner read the correction in the child transcript and send a follow-up. Open the designer's linked report from the parent. Reopen the designer and verify that its messages and Stop action belong to that session. Save two revisions with an alternate state page, local CSS and an image. Reopen both revisions from Shadows, verify icons, layout and colors render without the provider viewer, then explicitly approve v2.
+3. Have the person and Planner review v2 and its source. Record the states, placement and interactions in the matching Screen. If this changes its revision, follow the stale recovery flow and approve a matching design before pinning it. In the Task specify the project's files, components, tokens, permissions, RTL and checks. Exercise a React component example and a Flutter widget example from the same visual design.
+4. Approve the plan, save a later design and start or resume an attempt. Open the original revision through its human-facing task and brief links. Verify the executor can implement the frozen Screen and Task requirements without design-file access. Compare the resulting UI with the exact approved preview in the project's runtime.
