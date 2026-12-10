@@ -24,7 +24,9 @@ mockups: >
   Screens. Files are immutable under projects/<project>/visualizations/<mockup>/v<revision>,
   with manifests and approval in SQLite. The Planner reads project files
   through the manifest. Approvals compare the live Screen revision. Preview
-  inlines supported local stylesheets and raster images without executable markup.
+  inlines local stylesheets and manifest raster images, including relative CSS
+  url() references, without executable markup or external assets. Broken or
+  unsupported CSS asset references refuse the draft before publication.
 
 shapes:
   ElementContent:

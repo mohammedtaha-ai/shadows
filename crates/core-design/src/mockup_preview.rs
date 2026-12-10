@@ -1,9 +1,13 @@
 //! Render a static preview from verified, manifest-listed files.
 
-use std::collections::BTreeSet;
+use std::{
+    cell::{Cell, RefCell},
+    collections::BTreeSet,
+};
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use lol_html::{RewriteStrSettings, element, html_content::ContentType, rewrite_str};
+use cssparser::{ParseError, Parser, ParserInput, Token};
+use lol_html::{RewriteStrSettings, element, html_content::ContentType, rewrite_str, text};
 
 use crate::{DesignError, mockup_bundle::Bundle};
 
@@ -18,13 +22,26 @@ impl Bundle {
         }
         let html = self.text(page)?;
         let mut found = BTreeSet::new();
-        let mut inlined = 0;
+        let inlined = Cell::new(0);
+        let style = RefCell::new(String::new());
         let output = rewrite_str(html, RewriteStrSettings {
             element_content_handlers: vec![
                 element!("script,iframe,frame,frameset,object,embed,base,form,svg,math,video,audio,source,template,noscript", |_| {
                     Err(reject("unsupported active element").into())
                 }),
                 element!("meta[http-equiv]", |_| Err(reject("HTTP metadata is unsupported").into())),
+                text!("style", |chunk| {
+                    let mut style = style.borrow_mut();
+                    style.push_str(chunk.as_str());
+                    if chunk.last_in_text_node() {
+                        let css = self.preview_css(page, &style, &inlined)?;
+                        chunk.replace(&css, ContentType::Html);
+                        style.clear();
+                    } else {
+                        chunk.remove();
+                    }
+                    Ok(())
+                }),
                 element!("*", |el| {
                     for attr in el.attributes() {
                         let key = attr.name();
@@ -38,20 +55,21 @@ impl Bundle {
                         return Err(reject("duplicate region marker").into());
                     }
                     let tag = el.tag_name();
+                    if let Some(css) = el.get_attribute("style") {
+                        el.set_attribute("style", &self.preview_css(page, &css, &inlined)?)?;
+                    }
                     if tag == "link" {
                         if el.get_attribute("rel").as_deref() != Some("stylesheet") {
                             return Err(reject("only local stylesheet links are supported").into());
                         }
                         let relative = el.get_attribute("href").ok_or_else(|| reject("missing stylesheet href"))?;
-                        let key = asset_path(page, &relative);
+                        let key = asset_path(page, &relative)?;
                         if Self::media(&key)? != "text/css" {
                             return Err(reject("stylesheet must name CSS").into());
                         }
                         let css = self.text(&key)?;
-                        inlined += css.len();
-                        if inlined > 2 * 1024 * 1024 {
-                            return Err(reject("preview is too large after inlining assets").into());
-                        }
+                        add_inline_bytes(&inlined, css.len(), page)?;
+                        let css = self.preview_css(&key, css, &inlined)?;
                         if css.contains('<') {
                             return Err(reject("invalid CSS markup").into());
                         }
@@ -62,17 +80,7 @@ impl Bundle {
                             if tag != "img" {
                                 return Err(reject("only local raster images may have a source").into());
                             }
-                            let key = asset_path(page, &relative);
-                            let media = Self::media(&key)?;
-                            if !media.starts_with("image/") {
-                                return Err(reject("image source must name a local raster asset").into());
-                            }
-                            let bytes = self.files.get(&key).ok_or_else(|| reject("image is absent from the mockup"))?;
-                            inlined += bytes.len().div_ceil(3) * 4;
-                            if inlined > 2 * 1024 * 1024 {
-                                return Err(reject("preview is too large after inlining assets").into());
-                            }
-                            el.set_attribute("src", &format!("data:{media};base64,{}", STANDARD.encode(bytes)))?;
+                            el.set_attribute("src", &self.preview_image(page, &relative, &inlined)?)?;
                         }
                     }
                     Ok(())
@@ -96,13 +104,116 @@ impl Bundle {
             .ok_or_else(|| invalid(path, "file absent from the mockup"))?;
         std::str::from_utf8(bytes).map_err(|_| invalid(path, "invalid UTF-8"))
     }
+
+    fn preview_image(
+        &self,
+        source: &str,
+        relative: &str,
+        inlined: &Cell<usize>,
+    ) -> Result<String, DesignError> {
+        let key = asset_path(source, relative)?;
+        let media = Self::media(&key)?;
+        if !media.starts_with("image/") {
+            return Err(invalid(&key, "image source must name a local raster asset"));
+        }
+        let bytes = self
+            .files
+            .get(&key)
+            .ok_or_else(|| invalid(&key, "image is absent from the mockup"))?;
+        add_inline_bytes(inlined, bytes.len().div_ceil(3) * 4, source)?;
+        Ok(format!("data:{media};base64,{}", STANDARD.encode(bytes)))
+    }
+
+    fn preview_css(
+        &self,
+        source: &str,
+        css: &str,
+        inlined: &Cell<usize>,
+    ) -> Result<String, DesignError> {
+        let mut input = ParserInput::new(css);
+        let mut output = String::with_capacity(css.len());
+        let mut cursor = 0;
+        let mut image = |range: std::ops::Range<usize>, url: &str| {
+            let data = self.preview_image(source, url, inlined)?;
+            output.push_str(&css[cursor..range.start]);
+            output.push_str(&format!("url({data})"));
+            cursor = range.end;
+            Ok(())
+        };
+        css_urls(&mut Parser::new(&mut input), 0, &mut image).map_err(|error| {
+            match error.kind {
+                cssparser::ParseErrorKind::Custom(error) => error,
+                cssparser::ParseErrorKind::Basic(_) => invalid(source, "invalid CSS URL"),
+            }
+        })?;
+        output.push_str(&css[cursor..]);
+        Ok(output)
+    }
 }
 
-fn asset_path(page: &str, relative: &str) -> String {
-    page.rsplit_once('/').map_or_else(
-        || relative.to_owned(),
-        |(dir, _)| format!("{dir}/{relative}"),
-    )
+fn css_urls<'i>(
+    parser: &mut Parser<'i, '_>,
+    depth: usize,
+    image: &mut impl FnMut(std::ops::Range<usize>, &str) -> Result<(), DesignError>,
+) -> Result<(), ParseError<'i, DesignError>> {
+    if depth > 64 {
+        return Err(parser.new_custom_error(invalid("CSS", "nesting is too deep")));
+    }
+    while !parser.is_exhausted() {
+        let start = parser.position().byte_index();
+        let token = parser.next_including_whitespace_and_comments()?.clone();
+        let url = match token {
+            Token::UnquotedUrl(url) => url,
+            Token::Function(name) if name.eq_ignore_ascii_case("url") => {
+                parser.parse_nested_block(|block| Ok(block.expect_string_cloned()?))?
+            }
+            Token::AtKeyword(name) if name.eq_ignore_ascii_case("import") => {
+                return Err(parser.new_custom_error(invalid("CSS", "@import is unsupported")));
+            }
+            Token::Function(name)
+                if ["image-set", "-webkit-image-set", "src"]
+                    .iter()
+                    .any(|unsupported| name.eq_ignore_ascii_case(unsupported)) =>
+            {
+                return Err(parser.new_custom_error(invalid("CSS", "use url() for raster assets")));
+            }
+            Token::Function(_)
+            | Token::ParenthesisBlock
+            | Token::SquareBracketBlock
+            | Token::CurlyBracketBlock => {
+                parser.parse_nested_block(|nested| css_urls(nested, depth + 1, image))?;
+                continue;
+            }
+            Token::BadUrl(_) => return Err(parser.new_custom_error(invalid("CSS", "invalid URL"))),
+            _ => continue,
+        };
+        image(start..parser.position().byte_index(), &url)
+            .map_err(|error| parser.new_custom_error(error))?;
+    }
+    Ok(())
+}
+
+fn asset_path(source: &str, relative: &str) -> Result<String, DesignError> {
+    let mut parts = source.split('/').collect::<Vec<_>>();
+    parts.pop();
+    for part in relative.split('/') {
+        match part {
+            "." => (),
+            ".." if parts.pop().is_some() => (),
+            "" | ".." => return Err(invalid(source, "asset must be inside the mockup")),
+            part => parts.push(part),
+        }
+    }
+    Ok(parts.join("/"))
+}
+
+fn add_inline_bytes(inlined: &Cell<usize>, bytes: usize, page: &str) -> Result<(), DesignError> {
+    let total = inlined.get() + bytes;
+    if total > 2 * 1024 * 1024 {
+        return Err(invalid(page, "preview is too large after inlining assets"));
+    }
+    inlined.set(total);
+    Ok(())
 }
 
 fn reject(message: &'static str) -> std::io::Error {

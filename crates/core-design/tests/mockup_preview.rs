@@ -1,6 +1,55 @@
 use core_design::{MockupFileInput, MockupRegion, SaveMockup};
 
 #[test]
+fn css_backgrounds_resolve_against_their_source_file() {
+    let file = |path: &str, encoding: &str, content: &str| MockupFileInput {
+        path: path.into(),
+        encoding: encoding.into(),
+        content: content.into(),
+    };
+    let mut input = SaveMockup {
+        screen: core_threads::DesignScreenRef {
+            id: "E1".into(),
+            revision: 1,
+        },
+        expected_revision: 0,
+        files: vec![
+            file(
+                "index.html",
+                "utf8",
+                concat!(
+                    r#"<link rel="stylesheet" href="css/main.css">"#,
+                    r#"<style>aside { background-image: url(css/cover.png) }</style>"#,
+                    r#"<main style="background-image: url(css/cover.png)">Login</main>"#,
+                ),
+            ),
+            file(
+                "css/main.css",
+                "utf8",
+                r#"main { background-image: URL("cover.png") }"#,
+            ),
+            file("css/cover.png", "base64", "iVBORw0KGgo="),
+        ],
+        regions: vec![],
+    };
+    let preview = input.preview_for_test().unwrap();
+    assert_eq!(
+        preview
+            .matches("data:image/png;base64,iVBORw0KGgo=")
+            .count(),
+        3
+    );
+    input.files[1].content = "main { background-image: url(missing.png) }".into();
+    assert!(
+        input
+            .preview_for_test()
+            .unwrap_err()
+            .to_string()
+            .contains("css/missing.png")
+    );
+}
+
+#[test]
 fn portable_preview_inlines_styles_and_keeps_external_effects_out() {
     let input = SaveMockup {
         screen: core_threads::DesignScreenRef { id: "E1".into(), revision: 1 },
