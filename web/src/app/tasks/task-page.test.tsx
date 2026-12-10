@@ -716,13 +716,16 @@ describe('the task page', () => {
       ? [{ name: 'user_id', type_name: 'uuid', references: { table: 'E1', column: 'id' } }] : [{ name: 'id', type_name: 'uuid', primary_key: true }] },
     ...extra,
   })
-  async function openBrief(elements: DesignElement[] | undefined) {
+  async function openBrief(elements: DesignElement[] | undefined, mockup?: {
+    mockup_id: string; revision: number; screen_id: string; screen_revision: number; regions: string[]
+  }) {
     const saved: AttemptBrief = {
       attempt: attempt({ state: 'committed' }), captured_at: '2026-11-08T10:00:01Z', consumers: [], consumers_more: false,
       context: {
         map_revision: 1, parts: [], plan: { plan_id: 'plan1', title: 'Plan', version: 1, workflow_id: 'w1' },
         standards: { base: 1, additions: null },
-        task: { acceptance: [], goal: 'g', number: 1, reads: [], title: 'Login', writes: [] },
+        task: { acceptance: [], goal: 'g', number: 1, reads: [], title: 'Login', writes: [],
+          ...(mockup ? { contract: { mockups: [mockup] } } : {}) },
         unowned_paths: [], ...(elements === undefined ? {} : { elements }),
       } as unknown as AttemptBrief['context'],
     }
@@ -750,6 +753,15 @@ describe('the task page', () => {
     await openBrief(undefined)
     expect(document.querySelector('[aria-label="Pinned elements"]')).toBeNull()
     expect(document.querySelector('[aria-label="Attempt brief"]')!.textContent).not.toContain('Tables and screens')
+  })
+
+  it('links the recorded mockup revision and region from the attempt brief', async () => {
+    await openBrief(undefined, { mockup_id: 'login', revision: 2, screen_id: 'E1', screen_revision: 4, regions: ['login-form'] })
+    const pinned = document.querySelector('[aria-label="Approved mockups"]')!
+    expect(pinned.textContent).toContain('login-form')
+    const href = new URL(pinned.querySelector('a')!.href)
+    expect(href.searchParams.get('mockup_id')).toBe('login')
+    expect(href.searchParams.get('revision')).toBe('2')
   })
 })
 

@@ -3978,6 +3978,15 @@ export interface components {
             /** Format: int64 */
             next?: number | null;
         };
+        MockupPin: {
+            mockup_id: string;
+            regions?: string[];
+            /** Format: int64 */
+            revision: number;
+            screen_id: string;
+            /** Format: int64 */
+            screen_revision: number;
+        };
         MockupRegion: {
             id: string;
             label: string;
@@ -5257,6 +5266,8 @@ export interface components {
             elements?: components["schemas"]["DesignElement"][];
             /** Format: int64 */
             map_revision: number;
+            /** @description Manifests of the exact approved designs captured with the task. */
+            mockup_revisions?: components["schemas"]["MockupRevision"][];
             /** @description The outcomes the plan serves now; absent from briefs saved before. */
             outcomes?: components["schemas"]["DeliveryOutcome"][];
             ownership?: null | components["schemas"]["TaskOwnership"];
@@ -5281,6 +5292,8 @@ export interface components {
             forbidden?: string[];
             /** @description What must stay true. */
             invariants?: string[];
+            /** @description Approved mockup revisions for Screens this task implements. */
+            mockups?: components["schemas"]["MockupPin"][];
             produces?: components["schemas"]["ProducedOutput"][];
             /** @description The order of work, when it matters. */
             steps?: string[];

@@ -347,6 +347,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/index.ts` | Expose app/design public capabilities | `web/src/app/design/contract.yaml` |
 | `web/src/app/error-line.tsx` | Inline line saying why a daemon call failed | `web/src/app/copy-button.tsx` |
 | `web/src/app/mockup-browser.tsx` | Saved mockup revision browser | `web/src/api/contract.yaml` |
+| `web/src/app/tasks/mockup-references.tsx` | Pinned mockup links | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/check-row.tsx` | One check's result row | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/spent-line.tsx` | Measured executor usage for an attempt or plan | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/spent-line.test.tsx` | Formatting of recorded usage | `web/src/app/tasks/contract.yaml` |

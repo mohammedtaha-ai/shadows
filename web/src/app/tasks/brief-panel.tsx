@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { attemptBriefQuery, contextNotRecorded, type AttemptBrief } from '@/api/runs'
 import { ElementContent } from '../element-content'
 import { ErrorLine } from '../error-line'
+import { MockupReferences } from './mockup-references'
 
 type TaskContract = NonNullable<AttemptBrief['context']['task']['contract']>
 type ProducedOutput = NonNullable<TaskContract['produces']>[number]
@@ -125,6 +126,7 @@ function Brief({ brief }: { brief: AttemptBrief }) {
       </p>
       <List label="Reads" items={context.task.reads} />
       <List label="Writes" items={context.task.writes} />
+      <MockupReferences projectId={attempt.project_id} pins={contract?.mockups} />
       {contract != null && (
         <div aria-label="Original contract" className="space-y-1">
           <List label="Steps" items={contract.steps} />

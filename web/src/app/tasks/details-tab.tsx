@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { PlanDelivery, PlanTask } from '@/api/workflows'
 import type { ReactNode } from 'react'
+import { MockupReferences } from './mockup-references'
 
 type Scope = PlanDelivery['tasks'][number]['ownership']['reads'][number]
 
@@ -68,6 +69,15 @@ export function DetailsTab({ task, executor, delivery, projectId }: {
       )}
       <Paths name="Writes" paths={task.writes} scopes={owned?.writes} projectId={projectId} titles={titles} />
       <Paths name="Reads" paths={task.reads} scopes={owned?.reads} projectId={projectId} titles={titles} />
+      <MockupReferences projectId={projectId} pins={task.contract?.mockups} />
+      {!!task.contract?.steps?.length && (
+        <section className="mb-4">
+          <Heading name="Implementation steps" />
+          <ol className="ml-4 list-decimal space-y-1 text-xs">
+            {task.contract.steps.map((step, index) => <li key={index} dir="auto">{step}</li>)}
+          </ol>
+        </section>
+      )}
       <section className="mb-4">
         <Heading name="Acceptance" />
         <ol className="space-y-1">
