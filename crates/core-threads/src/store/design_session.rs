@@ -50,18 +50,16 @@ impl Threads {
         thread: &ThreadId,
         after: i64,
         limit: u32,
-        linked_only: bool,
     ) -> Result<Vec<crate::ThreadEntry>, StorageError> {
         let rows: Vec<super::entry::EntryRow> = sqlx::query_as(
             "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
                     created_at, operation_id, card_json, attachments_json
              FROM thread_entry WHERE thread_id=? AND ordinal>?
-               AND (kind='DesignSessionMessage' OR (NOT ? AND kind IN ('UserMessage','AgentMessage')))
+               AND kind IN ('DesignSessionMessage','UserMessage','AgentMessage')
              ORDER BY ordinal LIMIT ?",
         )
         .bind(thread.as_str())
         .bind(after)
-        .bind(linked_only)
         .bind(limit)
         .fetch_all(conn)
         .await?;

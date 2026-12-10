@@ -17,7 +17,7 @@ modules:
   plan_tools.rs: Plans service MCP translation
   code_tools.rs: Code service MCP translation
   turn_tools.rs: Turns service MCP translation
-  design_session_tools.rs: linked design conversation MCP translation
+  design_session_tools.rs: scoped design transcript with direct messages and reportable ordinals
   mockup_tools.rs: static mockup translation for authors and pinned executor reads
   agreement_tools.rs: grant scoped agreement translation
   workspace_tools.rs: workspace read translation

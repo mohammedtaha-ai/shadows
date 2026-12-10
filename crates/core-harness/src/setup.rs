@@ -16,7 +16,7 @@ use crate::executor::ExecutorSession;
 use core_db::{Storage, StorageError};
 use core_grants::GrantId;
 use core_instructions::{Instructions, InstructionsVersion};
-use core_projects::{ProjectId, Projects};
+use core_projects::{AgentSetupStatus, ProjectId, Projects};
 use core_standards::{EffectiveStandards, Standards};
 use core_threads::{DesignOfferId, ThreadId, ThreadKind};
 use shadows_agent::connection::{McpServerSpec, SessionSetup};
@@ -94,6 +94,7 @@ pub struct ContextFacts {
 pub(crate) struct Setups {
     storage: Arc<Storage>,
     instructions: Instructions,
+    projects: Projects,
     grants: core_grants::Grants,
     mcp_url: Option<String>,
     /// The library a Planner's switched-on skills and servers come from.
@@ -112,12 +113,14 @@ impl Setups {
         instructions: Instructions,
         mcp_url: Option<String>,
         grants: core_grants::Grants,
+        projects: Projects,
         extensions: Arc<core_extensions::Extensions>,
         aylul_root: Option<PathBuf>,
     ) -> Self {
         Self {
             storage,
             instructions,
+            projects,
             grants,
             mcp_url,
             extensions,
@@ -349,6 +352,17 @@ impl Setups {
                     .map(super::profile_home::Homes::mcp_spec),
             );
         } else {
+            let agent = self
+                .projects
+                .agent_setup(project)
+                .await
+                .map_err(|error| error.to_string())?;
+            if agent.status != AgentSetupStatus::Installed {
+                return Err(
+                    "Install the Claude designer agent in Project settings before opening this session."
+                        .into(),
+                );
+            }
             setup.claude_agent = Some("ui-ux");
             setup.setting_sources = Some(vec!["user".into(), "project".into(), "local".into()]);
             setup.tools = Some(

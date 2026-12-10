@@ -194,6 +194,21 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
             .await
             .is_err()
     );
+    app::start_and_finish_on(&server.app, child_id.as_str(), "Change the login heading", app::default_settings()).await;
+    let direct = listening::ok(&child_mcp, "design_session_transcript", json!({"child_thread_id": child_id})).await;
+    let source = direct.as_array().unwrap().iter()
+        .find(|entry| entry["body"] == "Change the login heading").expect("direct designer message is readable");
+    let direct_report = listening::ok(&child_mcp, "design_session_report", json!({
+        "command_id":"report-direct", "source_ordinal":source["ordinal"], "message":"Changed the heading."
+    })).await;
+    assert_eq!(direct_report["card"]["source_entry_id"], source["id"]);
+
+    server.app.core.harness().close_session(&child_id).await.unwrap();
+    let project = server.app.core.projects().get(project).await.unwrap();
+    let folder = project.directory.as_deref().unwrap();
+    std::fs::remove_file(std::path::Path::new(folder).join(".claude/agents/ui-ux.md")).unwrap();
+    let error = server.app.core.harness().open_session(&child_id).await.unwrap_err();
+    assert!(error.to_string().contains("Project settings"), "{error}");
     child_mcp.cancel().await.unwrap();
 
     server.app.core.turns().stop(&turn).await.unwrap();

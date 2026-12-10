@@ -61,7 +61,8 @@
 name: harness
 designer_opening: >
   The stored design offer selects the designer setup for a planning thread.
-  Claude receives the named project agent. Codex receives the designer's
+  Claude receives the named project agent after its install is verified at
+  each native open or resume. Codex receives the designer's
   compiled role, project additions, enabled skills and configured MCP servers.
   The opening receives its own grant and never inherits Planner instructions.
 layer_catalog: 'Planner standards text lists every kind presence and its layers with required/optional roles and allowed dependencies. The prompt explains places, module patterns, not-used reasons and grouping parts. Tested by planner_mcp::the_standards_text_lists_backend_layers.'

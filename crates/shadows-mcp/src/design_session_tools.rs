@@ -50,7 +50,7 @@ struct ReportArgs {
 #[tool_router(router = design_session_tool_router, vis = "pub(super)")]
 impl Shadows {
     #[tool(
-        description = "Read the visible transcript of your linked design conversation after an ordinal. From the designer, read Planner follow-ups in the current child."
+        description = "Read your linked design conversation after an ordinal, including direct messages, designer responses and Planner follow-ups. From the designer, only the current child is readable."
     )]
     async fn design_session_transcript(
         &self,

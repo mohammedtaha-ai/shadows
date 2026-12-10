@@ -25,8 +25,7 @@ impl Turns {
     ) -> Result<Vec<ThreadEntry>, TurnsError> {
         let mut snapshot = self.storage.reader().begin().await?;
         let source = design_source(&mut snapshot, grant).await?;
-        let linked_only = grant.kind == GrantKind::Designer;
-        if linked_only {
+        if grant.kind == GrantKind::Designer {
             if source != *child {
                 return Err(StorageError::NotFound("linked design conversation").into());
             }
@@ -41,7 +40,6 @@ impl Turns {
             child,
             after,
             limit.clamp(1, 50),
-            linked_only,
         )
         .await?)
     }
