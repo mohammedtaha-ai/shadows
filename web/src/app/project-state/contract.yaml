@@ -6,6 +6,9 @@
 # answer again, checks a length or counts what Core counted.
 
 name: web-project-state
+mockups: >
+  The Mockups view accepts a Screen filter and an exact mockup revision.
+  Selection stays on that revision whenever background queries refresh.
 version: 1
 status: current
 source: web/src/app/project-state

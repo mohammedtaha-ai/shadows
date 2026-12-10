@@ -134,13 +134,17 @@ const stateRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/state',
   validateSearch: (search: Record<string, unknown>): {
-    view?: 'state' | 'tables' | 'screens' | 'where'; part?: string; element?: string; removed?: boolean; topic?: string
+    view?: 'state' | 'tables' | 'screens' | 'where' | 'mockups'; part?: string; element?: string
+    removed?: boolean; topic?: string; mockup_id?: string; revision?: number
   } => ({
-    view: search.view === 'tables' || search.view === 'screens' || search.view === 'where' ? search.view : 'state',
+    view: search.view === 'tables' || search.view === 'screens' || search.view === 'where' || search.view === 'mockups' ? search.view : 'state',
     part: typeof search.part === 'string' ? search.part : undefined,
     element: typeof search.element === 'string' ? search.element : undefined,
     removed: search.removed === true || search.removed === 'true' ? true : undefined,
     topic: typeof search.topic === 'string' ? search.topic : undefined,
+    mockup_id: typeof search.mockup_id === 'string' ? search.mockup_id : undefined,
+    revision: typeof search.revision === 'number' && Number.isSafeInteger(search.revision) && search.revision > 0
+      ? search.revision : undefined,
   }),
   component: ProjectStatePage,
 })

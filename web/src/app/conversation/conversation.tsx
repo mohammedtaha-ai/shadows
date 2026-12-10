@@ -11,6 +11,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { agentsQuery } from '@/api/aylul-profiles'
 import type { Plan, PlanTask } from '@/api/workflows'
 import type { ProjectExecution } from '@/api/runs'
+import type { MockupSelection } from '@/api/mockups'
 import type { Project } from '@/api/projects'
 import type { PlanningThread, ThreadEntry } from '@/api/threads'
 import { harnessesQuery } from '@/api/harnesses'
@@ -19,6 +20,7 @@ import { threadQuery, threadsQuery } from '@/api/threads'
 import { type PlanShowFrame, type SubagentCard, toLimits } from '@/stream'
 import {UseWithCompanion} from '@/app/desktop'
 import { ErrorLine } from '../error-line'
+import { MockupBrowser } from '../mockup-browser'
 import { useCarriedSend } from './carried-send'
 import { CliPicker } from './cli-picker'
 import { AgentBoard } from './agent-board'
@@ -109,6 +111,7 @@ function Conversation({
   const restoreComposer = useRef(false)
   const [shownPlan, setShownPlan] = useState<SideShown | null>(null)
   const [selectedExecution, setSelectedExecution] = useState<ProjectExecution | null>(null)
+  const [selectedMockup, setSelectedMockup] = useState<MockupSelection | null>(null)
   const planViewport = useRef<{ workflowId: string; viewport: Viewport } | null>(null)
   const [containerWidth, setContainerWidth] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -359,6 +362,10 @@ function Conversation({
           {({ narrow }) => {
             if (dock.active === 'executors') {
               return <DockExecutors projectId={projectId} selected={selectedExecution} onSelectAttempt={setSelectedExecution} />
+            }
+            if (dock.active === 'mockups') {
+              return <MockupBrowser projectId={projectId} designThreadId={parentId ? threadId : undefined}
+                selection={selectedMockup} onSelect={setSelectedMockup} parentId={parent?.id} />
             }
             if (shownPlan === null) return <DockPlans projectId={projectId} onOpenPlan={openPlan} />
             return (

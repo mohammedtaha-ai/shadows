@@ -1,10 +1,10 @@
-import { ChevronRight, Plus, SquareTerminal, Workflow, X } from 'lucide-react'
+import { ChevronRight, PanelsTopLeft, Plus, SquareTerminal, Workflow, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { DockDivider } from './dock-divider'
 
-export type ConversationDockTab = 'plans' | 'executors'
+export type ConversationDockTab = 'plans' | 'executors' | 'mockups'
 
 export type ConversationDockState = {
   open: boolean
@@ -15,8 +15,9 @@ export type ConversationDockState = {
 const TOOLS = {
   plans: { label: 'Plans', icon: Workflow },
   executors: { label: 'Executors', icon: SquareTerminal },
+  mockups: { label: 'Mockups', icon: PanelsTopLeft },
 } as const
-const TOOL_TABS: readonly ConversationDockTab[] = ['plans', 'executors']
+const TOOL_TABS: readonly ConversationDockTab[] = ['plans', 'executors', 'mockups']
 
 function openDockTab(state: ConversationDockState, tab: ConversationDockTab): ConversationDockState {
   return { open: true, tabs: state.tabs.includes(tab) ? state.tabs : [...state.tabs, tab], active: tab }

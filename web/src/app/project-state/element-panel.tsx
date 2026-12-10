@@ -72,6 +72,10 @@ export function ElementPanel({ projectId, view, names, onClose }: {
         )}
         {state.confirmed === 'file_and_symbol' && <p>File and symbol confirmed</p>}
         {state.confirmed === 'file_only' && <p>File confirmed</p>}
+        {element.content.kind === 'screen' && (
+          <Link to="/projects/$projectId/state" params={{ projectId }}
+            search={{ view: 'mockups', element: element.id }} className={link}>Screen mockups</Link>
+        )}
         <div className="space-y-1">
           <h3 className="font-medium">Built by</h3>
           <TaskLines projectId={projectId} tasks={state.done} />

@@ -8,13 +8,14 @@ import { invalidatePermissions } from '@/api/permissions'
 import { groupKeys } from '@/api/groups'
 import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateProjectExecutions, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
+import { invalidateMockups } from '@/api/mockups'
 import type { DurableEvent } from './frames'
 import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } from './thread-registry'
 
 type RefreshTarget =
   | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' }
   | { kind: 'design' | 'agreements' | 'agreement-versions' | 'project-workflows'; projectId: string }
-  | { kind: 'project-state' | 'waiting-checks' | 'project-executions'; projectId: string }
+  | { kind: 'project-state' | 'waiting-checks' | 'project-executions' | 'mockups'; projectId: string }
   | { kind: 'element-revisions'; projectId: string; elementId: string }
   | { kind: 'entries' | 'operations'; threadId: string }
   | { kind: 'group'; groupId: string }
@@ -50,6 +51,7 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     if (event.kind === 'AgreementChanged') targets.push({ kind: 'agreements', projectId })
     if (REACH_EVENTS.has(event.kind)) targets.push({ kind: 'project-workflows', projectId })
     if (STATE_EVENTS.has(event.kind)) targets.push({ kind: 'project-state', projectId })
+    if (event.kind === 'MockupSaved' || event.kind === 'MockupApproved') targets.push({ kind: 'mockups', projectId })
     if (event.kind === 'TaskProgressChanged') targets.push({ kind: 'project-executions', projectId })
     if (event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
       targets.push({ kind: 'waiting-checks', projectId })
@@ -112,6 +114,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
         void client.invalidateQueries({ queryKey: groupKeys.messages(target.groupId) })
         break
       case 'project-state': invalidateProjectState(client, target.projectId); break
+      case 'mockups': void invalidateMockups(client, target.projectId); break
       case 'project-executions': invalidateProjectExecutions(client, target.projectId); break
       case 'element-revisions': invalidateElementRevisions(client, target.projectId, target.elementId); break
       case 'entries': invalidateEntries(client, target.threadId); break

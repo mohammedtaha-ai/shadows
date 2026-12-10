@@ -1,5 +1,5 @@
 // The project's state page: its tabs over one project, read only.
-import { Link, useParams, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { Activity } from 'lucide-react'
 import { Panel } from '@/components/ui/panel'
@@ -7,6 +7,7 @@ import { ScreensView } from './screens-view'
 import { StateView } from './state-view'
 import { TablesView } from './tables-view'
 import { WhereView } from './where-view'
+import { MockupBrowser } from '../mockup-browser'
 
 const tab = (active: boolean) =>
   cn(
@@ -16,7 +17,8 @@ const tab = (active: boolean) =>
 
 export function ProjectStatePage() {
   const { projectId } = useParams({ from: '/projects/$projectId/state' })
-  const { view, part, element, removed, topic } = useSearch({ from: '/projects/$projectId/state' })
+  const { view, part, element, removed, topic, mockup_id, revision } = useSearch({ from: '/projects/$projectId/state' })
+  const navigate = useNavigate()
   const activeView = view ?? 'state'
   return (
     <main className="flex-1 overflow-y-auto bg-background p-6">
@@ -59,6 +61,8 @@ export function ProjectStatePage() {
             >
               Screens
             </Link>
+            <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'mockups' }}
+              className={tab(activeView === 'mockups')}>Mockups</Link>
             <Link
               to="/projects/$projectId/state"
               params={{ projectId }}
@@ -73,6 +77,11 @@ export function ProjectStatePage() {
           <TablesView key={projectId} projectId={projectId} element={element} removed={removed === true} />
         ) : view === 'screens' ? (
           <ScreensView key={projectId} projectId={projectId} element={element} removed={removed === true} />
+        ) : view === 'mockups' ? (
+          <MockupBrowser key={`${projectId}:${element ?? ''}`} projectId={projectId} screenId={element}
+            selection={mockup_id && revision ? { mockup_id, revision } : null}
+            onSelect={selection => { void navigate({ to: '/projects/$projectId/state', params: { projectId },
+              search: { view: 'mockups', element, ...selection } }) }} />
         ) : view === 'where' ? (
           <WhereView key={projectId} projectId={projectId} topic={topic} />
         ) : (

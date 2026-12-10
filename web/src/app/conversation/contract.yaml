@@ -35,6 +35,9 @@ design_session_cards: >
   A DesignSessionOffer lets the person select a configured designer or reopen
   its existing child. A DesignSessionMessage renders the sender and links to
   the source when present. An active child can return to its live Planner.
+mockups_dock: >
+  The existing dock lists mockup revisions and retains the person's selection.
+  A design child filters the list to revisions saved in that conversation.
 version: 1
 status: current
 reply_text: The group log reuses the conversation Markdown renderer and its per-block text direction.

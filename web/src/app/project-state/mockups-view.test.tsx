@@ -1,0 +1,35 @@
+// @vitest-environment happy-dom
+
+import { act } from 'react'
+import { afterEach, expect, it } from 'vitest'
+import { answers } from '@/test/fake-daemon'
+import { startApp, until, type TestApp } from '@/test/test-app'
+
+let app: TestApp | null = null
+afterEach(() => { app?.unmount(); app = null })
+
+it('previews and approves the exact linked mockup after a newer revision appears', async () => {
+  const table = answers()
+  const base = '/api/projects/p1/mockups'
+  const exact = `${base}/m1/revisions/1`
+  const saved = {
+    project_id: 'p1', mockup_id: 'm1', revision: 1, screen_id: 'E1', screen_revision: 2,
+    design_thread_id: 'd1', created_at: '2026-12-11', approved_at: null, entry_file: 'index.html',
+    regions: [], files: [{ path: 'index.html', media_type: 'text/html', bytes: 12, sha256: 'fixture' }],
+  }
+  table[`GET ${base}`] = { items: [{ ...saved, revision: 2 }, saved], next: null }
+  table[`GET ${exact}`] = saved
+  table[`POST ${exact}/approve`] = () => {
+    const approved = { ...saved, approved_at: '2026-12-11T00:00:00Z' }
+    table[`GET ${exact}`] = approved
+    return Response.json(approved)
+  }
+  const view = (app = await startApp('/projects/p1/state?view=mockups&mockup_id=m1&revision=1', table))
+  await until(() => view.button('Approve revision 1')?.disabled === false)
+  const preview = document.querySelector('iframe')
+  expect(preview?.getAttribute('sandbox')).toBe('')
+  expect(preview?.getAttribute('src')).toContain(`${exact}/preview`)
+  await act(async () => view.button('Approve revision 1')!.click())
+  await until(() => view.calls.includes(`POST ${exact}/approve`))
+  expect(view.bodies).toContainEqual(expect.objectContaining({ expected_screen_revision: 2 }))
+})

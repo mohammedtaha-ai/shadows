@@ -19,6 +19,7 @@
 #  - `tab-id.ts` keeps its id in memory only. A reload is a new tab by design.
 
 name: web-stream
+mockups_refresh: Project MockupSaved and MockupApproved events refresh revision queries.
 version: 1
 status: current
 source: web/src/stream
