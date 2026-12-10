@@ -261,6 +261,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/operational-label.ts` | Maps a harness meta label to a person's line | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-card.tsx` | Plan version shown as a card in the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-side-panel.tsx` | Plan version shown beside the conversation | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/dock-plans.tsx` | Project plan index in the conversation dock | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply-text.tsx` | Renders the Planner's markdown in the reply voice | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply.ts` | Transient streamed reply text with its lifetime | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/design/proposal-approval.tsx` | Render proposal status, attribution, approval control, errors | `web/src/app/design/contract.yaml` |

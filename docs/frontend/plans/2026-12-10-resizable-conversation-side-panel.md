@@ -127,7 +127,7 @@ The width values, keyboard behavior and narrow layout are proposed defaults for 
 **Files**
 
 - Create `web/src/app/conversation/dock-plans.tsx`.
-- Modify `web/src/app/conversation/conversation.tsx`, `plan-side-panel.tsx`, `plan-in-conversation.test.tsx`, the conversation `contract.yaml`, and `docs/frontend/codebase/README.md`.
+- Modify `web/src/app/conversation/conversation.tsx`, `composer.tsx`, `plan-side-panel.tsx`, `plan-in-conversation.test.tsx`, the conversation `contract.yaml`, and `docs/frontend/codebase/README.md`.
 
 **Interfaces**
 

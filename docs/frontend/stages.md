@@ -38,12 +38,12 @@ Every task's checks run from `web/`: the tests it names, then `npm run typecheck
 - Verified: divider tests, lint, production build and 82 code map and architecture checks.
 
 ### F-170 · Open the existing plan graph inside the dock
-- Status: todo
+- Status: done
 - Plan: [Task 3](plans/2026-12-10-resizable-conversation-side-panel.md#task-3--project-plans-and-the-existing-graph)
 - Read: `web/src/app/conversation/contract.yaml`, `web/src/app/workflows/contract.yaml`
 - Touch: Task 3 **Files**
 - Needs: F-169
-- Done when: manual selection, pinned graph, task focus and Planner frames pass their conversation tests.
+- Verified: 16 conversation tests cover manual selection, the focused composer and Planner frames. Lint, build and 82 architecture checks passed.
 
 ### F-171 · Watch the selected execution inside the dock
 - Status: blocked

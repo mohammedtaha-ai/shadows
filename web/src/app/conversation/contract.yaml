@@ -44,10 +44,11 @@ loading: Initial content reads use labelled SkeletonContent regions; placeholder
 planning_context_record:
   mark: A Planner user message shows its operation's heard or prepared state. A missing record has no mark.
   panel: Fetch the selected operation's immutable record only on open. Read acknowledgement from the refreshed operations list.
-  side_panels: Context, plan, subagent, and background tasks share one panel slot. A deleted conversation can inspect its context record.
+  side_panels: Context, subagent, and background tasks share the side area with the conversation dock. A deleted conversation can inspect its context record.
 conversation_dock:
   header: The compact header exposes Conversation details and Side panel. Details contains the existing stage, planning anchor and context resend controls.
   launcher: A Planner conversation opens the dock on demand. With no tabs open the dock centers Plans and Executors. Tabs and active selection survive collapse or a temporary auxiliary panel.
+  plans: Plans reads the project index before a user selects a workflow version. The selected version's graph lives in that tab and its camera survives switching tabs. A live targeted side plan-show opens the same tab, and replay leaves it alone. Selecting a graph task on a narrow view closes the dock and focuses the composer.
   width: The dock width defaults to 46 percent. The divider clamps width to 320 through 760 pixels while reserving 360 pixels for the conversation and 8 for the divider. Below 736 pixels the dock occupies the body. Closing returns focus to the toggle; the desktop width survives.
   mode: The Planner mode switch is gated off by SHOW_PLANNER_MODE_SWITCH. The Chat and Agent view handlers and the board remain available for enabling it.
   tested_by: [opens the launcher and remembers a tab across collapse, shows the messages while the mode switch is hidden]
@@ -433,8 +434,8 @@ hooks:
     # Draft delivery calls to.draft. Unchanged retries reuse the command; conflict
     # drops it. focusOf uses the task id in the attempt and the request alike.
     # Send success drops sent images, resets the attempt, clears continued plan and
-    # prompt, clears the pointed task, then calls onStarted. Queue success drops
-    # images, clears prompt and attempt, then refreshes the queue; focus/plan remain.
+    # prompt, then calls onStarted. Queue success drops images, clears prompt and
+    # attempt, then refreshes the queue. The pointed task remains until dismissed or replaced.
     # inFlight is computed once for image intake and the composer controls;
     # sending preserves the settings hook's busy input independently of queuing.
     # A thread send first settles a carried anchor recovery (see planning_anchor.recovery);

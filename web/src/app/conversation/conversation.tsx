@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { Code2, MessageSquare } from 'lucide-react'
+import type { Viewport } from '@xyflow/react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { agentsQuery } from '@/api/aylul-profiles'
 import type { Plan, PlanTask } from '@/api/workflows'
@@ -28,6 +29,7 @@ import { ConversationHeader } from './conversation-header'
 import { ContextRing } from './context-ring'
 import { ContextRecordPanel } from './context-record-panel'
 import { DeletedConversation } from './deleted-conversation'
+import { DockPlans } from './dock-plans'
 import type { PointedTask } from './focus-chip'
 import { Messages } from './messages'
 import { PlanSidePanel, type SideShown } from './plan-side-panel'
@@ -79,7 +81,6 @@ export function ConversationRoute() {
 }
 
 type ConversationPanel =
-  | { kind: 'plan'; shown: SideShown }
   | { kind: 'subagent'; id: string }
   | { kind: 'tasks' }
   | { kind: 'context'; operationId: string }
@@ -100,6 +101,10 @@ function Conversation({
   const [dock, setDock] = useState<ConversationDockState>({ open: false, tabs: [], active: null })
   const layout = useRef<HTMLDivElement>(null)
   const dockButton = useRef<HTMLButtonElement>(null)
+  const messageBox = useRef<HTMLTextAreaElement>(null)
+  const restoreComposer = useRef(false)
+  const [shownPlan, setShownPlan] = useState<SideShown | null>(null)
+  const planViewport = useRef<{ workflowId: string; viewport: Viewport } | null>(null)
   const [containerWidth, setContainerWidth] = useState<number | null>(null)
   useLayoutEffect(() => {
     const container = layout.current
@@ -115,10 +120,22 @@ function Conversation({
   }, [])
   const [pointed, setPointed] = useState<PointedTask | null>(null)
   const [view, setView] = useState<'chat' | 'agent'>('chat')
+  const openPlan = (shown: SideShown) => {
+    setSide(null)
+    if (shown.taskNumber !== null || planViewport.current?.workflowId !== shown.workflowId) {
+      planViewport.current = null
+    }
+    setShownPlan(shown)
+    setDock(current => ({
+      open: true,
+      tabs: current.tabs.includes('plans') ? current.tabs : [...current.tabs, 'plans'],
+      active: 'plans',
+    }))
+  }
   // Only a live `plan-show` for this tab arrives here (see `useConversation`).
   const showHere = (show: PlanShowFrame) => {
     if (show.place === 'side') {
-      setSide({ kind: 'plan', shown: { workflowId: show.workflowId, taskNumber: show.taskNumber } })
+      openPlan({ workflowId: show.workflowId, taskNumber: show.taskNumber })
     } else if (show.place === 'page') {
       void navigate({
         to: '/projects/$projectId/workflows/$workflowId',
@@ -140,6 +157,11 @@ function Conversation({
   const planner = harness !== 'aylul' && project?.assistant !== true
   const narrow = containerWidth !== null && containerWidth < 736
   const narrowDock = planner && dock.open && side === null && narrow
+  useLayoutEffect(() => {
+    if (narrowDock || !restoreComposer.current) return
+    restoreComposer.current = false
+    messageBox.current?.focus()
+  }, [narrowDock])
   const closeDock = () => {
     setDock(current => ({ ...current, open: false }))
     dockButton.current?.focus()
@@ -304,21 +326,12 @@ function Conversation({
           ring={<ContextRing usage={c.context} limits={limits} />}
           onStarted={c.started}
           pointed={pointed}
-          // Only the chip that was sent or dismissed: a task clicked meanwhile stays.
+          inputRef={messageBox}
+          // A task clicked while a different chip is being dismissed stays selected.
           onPointed={(done) => setPointed((now) => (now === done ? null : now))}
         />
       </div>
       {side?.kind === 'tasks' && <BackgroundTasks threadId={threadId} tasks={c.stream.tasks} onClose={() => setSide(null)} />}
-      {side?.kind === 'plan' && (
-        <PlanSidePanel
-          // Another version is another graph, fitted afresh.
-          key={side.shown.workflowId}
-          shown={side.shown}
-          projectId={projectId}
-          onClose={() => setSide(null)}
-          onPointAt={onPointAt}
-        />
-      )}
       {agentCard !== null && (
         <SubagentPanel key={agentCard.id} card={agentCard} onClose={() => setSide(null)} />
       )}
@@ -326,10 +339,33 @@ function Conversation({
         <ContextRecordPanel operationId={side.operationId} state={contextState} onClose={() => setSide(null)} />
       )}
       {planner && (
-        <ConversationDock state={dock} onStateChange={setDock} containerWidth={containerWidth}
+        <ConversationDock state={dock} onStateChange={next => {
+          if (!next.tabs.includes('plans')) {
+            setShownPlan(null)
+            planViewport.current = null
+          }
+          setDock(next)
+        }} containerWidth={containerWidth}
           narrow={narrow} suspended={side !== null} onClose={closeDock}
         >
-          {() => <SkeletonContent label={dock.active === 'plans' ? 'Reading plans…' : 'Reading executions…'} layout="detail" />}
+          {({ narrow }) => {
+            if (dock.active !== 'plans') return <SkeletonContent label="Reading executions…" layout="detail" />
+            if (shownPlan === null) return <DockPlans projectId={projectId} onOpenPlan={openPlan} />
+            return (
+              <PlanSidePanel key={shownPlan.workflowId} shown={shownPlan} projectId={projectId}
+                onClose={() => setShownPlan(null)}
+                initialViewport={planViewport.current?.workflowId === shownPlan.workflowId ? planViewport.current.viewport : undefined}
+                onViewportChange={viewport => { planViewport.current = { workflowId: shownPlan.workflowId, viewport } }}
+                onPointAt={(plan, task) => {
+                  onPointAt(plan, task)
+                  if (narrow) {
+                    restoreComposer.current = true
+                    setDock(current => ({ ...current, open: false }))
+                  }
+                }}
+              />
+            )
+          }}
         </ConversationDock>
       )}
       </div>
