@@ -47,6 +47,7 @@ planning_context_record:
   side_panels: Context, subagent, and background tasks share the side area with the conversation dock. A deleted conversation can inspect its context record.
 conversation_dock:
   header: The compact Planner header exposes Conversation details and Side panel. Details keeps the existing stage, planning anchor and context resend controls mounted so a lost resend reply keeps its command ID across closing the popover. The AYLUL agent name remains visible in its conversation header.
+  header_controls: The shell reserves space in the header for the collapsed sidebar's reveal button. The Side panel control displays an icon with an accessible name and a tooltip on hover.
   launcher: A Planner conversation opens the dock on demand. With no tabs open the dock centers Plans and Executors. Tabs and active selection survive collapse or a temporary auxiliary panel.
   plans: Plans reads the project index before a user selects a workflow version. The selected version's graph lives in that tab and its camera survives switching tabs. A live targeted side plan-show opens the same tab, and replay leaves it alone. Selecting a graph task on a narrow view closes the dock and focuses the composer.
   executions: Executors reads the project's running and recent attempts while visible. RunTab shows the selected attempt's read-only thread. A retry or list refresh keeps the selected attempt open, using its last summary if it leaves the list.

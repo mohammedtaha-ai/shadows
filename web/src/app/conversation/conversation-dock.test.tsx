@@ -24,7 +24,9 @@ async function click(view: TestApp, label: string) {
 
 it('opens the launcher and remembers a tab across collapse', async () => {
   const view = await openConversation()
-  expect(view.button('Side panel')?.getAttribute('aria-expanded')).toBe('false')
+  const toggle = view.button('Side panel')
+  expect(toggle?.getAttribute('aria-expanded')).toBe('false')
+  expect(toggle?.textContent?.trim()).toBe('')
   await click(view, 'Side panel')
   expect(view.container.querySelector('[aria-label="Available side panel tools"]')).not.toBeNull()
   await click(view, 'Plans')
