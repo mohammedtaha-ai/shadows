@@ -33,7 +33,9 @@
 name: web-conversation
 design_session_cards: >
   A DesignSessionOffer lets the person select a configured designer or reopen
-  its existing child. A DesignSessionMessage renders the sender and links to
+  its existing child. Offers copied to forks link to the original Planner.
+  MockupSaved opens the exact saved revision in the side panel.
+  A DesignSessionMessage renders the sender and links to
   the source when present. An active child can return to its live Planner.
 mockups_dock: >
   The existing dock lists mockup revisions and retains the person's selection.

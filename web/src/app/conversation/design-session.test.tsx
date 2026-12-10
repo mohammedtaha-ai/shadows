@@ -2,6 +2,7 @@
 
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
+import type { ThreadEntry } from '@/api/threads'
 import { answers, codexConfigured } from '@/test/fake-daemon'
 import { agentEntry, claudeHarness, threadFixture } from '@/test/contract-fixtures'
 import { startApp, until, type TestApp } from '@/test/test-app'
@@ -35,4 +36,36 @@ it('opens a Codex designer under its Claude Planner', async () => {
   expect(view.bodies).toContainEqual(expect.objectContaining({ offer_id: 'offer', designer_harness: 'codex' }))
   await until(() => document.querySelector('li ul a[href="/projects/p1/threads/d1"]') !== null)
   expect(view.text()).not.toContain('Design the login')
+})
+
+it('opens the original Planner from an offer copied to a fork', async () => {
+  const offer: ThreadEntry = {
+    ...agentEntry('copied-offer', 'Original offer'), kind: 'DesignSessionOffer',
+    card: { offer_id: 'offer', parent_thread_id: 'original', screens: [{ id: 'E1', revision: 2 }] },
+  }
+  const view = (app = await startApp('/projects/p1/threads/t1', answers({ entries: [offer] })))
+  await until(() => view.container.querySelector('a[href="/projects/p1/threads/original"]') !== null)
+  expect(view.button('Start UI/UX design session')).toBeUndefined()
+})
+
+it('opens a saved revision in the conversation dock from its card', async () => {
+  const draft = {
+    mockup_id: 'm1', revision: 1, screen_id: 'E1', screen_revision: 2, design_thread_id: 't1',
+    entry_file: 'index.html', files: [{ path: 'index.html', media_type: 'text/html' }],
+  }
+  const entry: ThreadEntry = {
+    ...agentEntry('saved-mockup', 'Mockup saved'), kind: 'MockupSaved',
+    card: { mockup_id: draft.mockup_id, revision: draft.revision, screen_id: draft.screen_id },
+  }
+  const table = answers({ entries: [entry] })
+  const base = '/api/projects/p1/mockups'
+  const exact = `${base}/m1/revisions/1`
+  table[`GET ${base}`] = { items: [{ ...draft, revision: 2 }, draft], next: null }
+  table[`GET ${exact}`] = draft
+  table[`GET ${exact}/preview`] = () => new Response('<p>First design</p>')
+  const view = (app = await startApp('/projects/p1/threads/t1', table))
+  await until(() => view.button('Open mockup v1') !== undefined)
+  await act(async () => view.button('Open mockup v1')!.click())
+  await until(() => view.container.querySelector('iframe[title="Mockup E1 revision 1"]') !== null)
+  expect(view.calls).toContain(`GET ${exact}/preview`)
 })

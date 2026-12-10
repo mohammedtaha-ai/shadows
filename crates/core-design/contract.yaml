@@ -27,6 +27,8 @@ mockups: >
   inlines local stylesheets and manifest raster images, including relative CSS
   url() references, without executable markup or external assets. Broken or
   unsupported CSS asset references refuse the draft before publication.
+  Each successful save records its exact revision in the design conversation
+  in the same transaction. Replay does not append a second entry.
 
 shapes:
   ElementContent:

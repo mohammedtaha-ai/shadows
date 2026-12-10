@@ -56,7 +56,7 @@ modules:
   attachment.rs: image upload validation
   store/attachment.rs: immutable image persistence
   lib.rs: thread command boundary
-  model.rs: public thread values with opaque provenance references
+  model.rs: public thread values with opaque provenance references and saved mockup cards
   error.rs: thread refusal mapping
   title.rs: conversation title normalization
   testing.rs: test-only thread entry points

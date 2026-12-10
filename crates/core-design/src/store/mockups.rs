@@ -3,7 +3,7 @@
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError, Tx};
 use core_grants::Grant;
 use core_projects::{ProjectId, Projects};
-use core_threads::{DesignScreenRef, ThreadId};
+use core_threads::{DesignScreenRef, NewThreadEntry, ThreadEntryKind, ThreadId, Threads};
 use sqlx::FromRow;
 
 use crate::{
@@ -158,9 +158,18 @@ impl super::DesignStore {
                 .bind(metadata.design_thread_id.as_str()).bind(&metadata.created_at)
                 .bind(serde_json::to_string(&(&metadata.files, &metadata.regions))?)
                 .execute(&mut *conn).await?;
-            record(conn, &ctx, project, &metadata, "MockupSaved",
-                Actor { kind: "Thread".into(), id: metadata.design_thread_id.to_string() },
-                &metadata.created_at).await?;
+            let actor = Actor { kind: "Thread".into(), id: metadata.design_thread_id.to_string() };
+            let card = serde_json::json!({"mockup_id":metadata.mockup_id,
+                "revision":metadata.revision,"screen_id":metadata.screen_id});
+            Threads::append_entry_in(conn, &metadata.design_thread_id, NewThreadEntry {
+                kind: ThreadEntryKind::MockupSaved,
+                author: actor.clone(),
+                body: "Mockup saved",
+                refs: &[],
+                card: Some(&card),
+                operation_id: None,
+            }, &metadata.created_at).await?;
+            record(conn, &ctx, project, &metadata, "MockupSaved", actor, &metadata.created_at).await?;
             Ok(metadata)
         })).await
     }

@@ -10,7 +10,11 @@ import { ErrorLine } from '../error-line'
 
 export function DesignSessionCard({ projectId, entry }: { projectId: string; entry: ThreadEntry }) {
   const offer = entry.card
-  if (typeof offer?.offer_id !== 'string' || !Array.isArray(offer.screens)) return null
+  if (typeof offer?.offer_id !== 'string' || typeof offer.parent_thread_id !== 'string' || !Array.isArray(offer.screens)) return null
+  if (offer.parent_thread_id !== entry.thread_id) {
+    return <Link className="text-sm text-primary underline" to="/projects/$projectId/threads/$threadId"
+      params={{ projectId, threadId: offer.parent_thread_id }}>Open original Planner for this design offer</Link>
+  }
   return <Offer projectId={projectId} parent={entry.thread_id} offerId={offer.offer_id} screens={offer.screens} />
 }
 
@@ -76,13 +80,13 @@ function Offer({ projectId, parent, offerId, screens }: {
             onClick={() => start.mutate(harness)}>
             Start UI/UX design session
           </Button>
-          {setup.data && setup.data.status !== 'installed' && (
-            <Link className="text-xs text-primary underline" to="/projects/$projectId/settings"
-              params={{ projectId }} search={{ setup: 'ui-ux' }}>
-              Set up Claude designer
-            </Link>
-          )}
         </div>
+      )}
+      {setup.data && setup.data.status !== 'installed' && (!child || child.harness === 'claude-code') && (
+        <Link className="block text-xs text-primary underline" to="/projects/$projectId/settings"
+          params={{ projectId }} search={{ setup: 'ui-ux' }}>
+          Set up Claude designer
+        </Link>
       )}
       {start.error && <ErrorLine error={start.error} />}
     </section>

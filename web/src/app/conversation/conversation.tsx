@@ -128,6 +128,15 @@ function Conversation({
   }, [])
   const [pointed, setPointed] = useState<PointedTask | null>(null)
   const [view, setView] = useState<'chat' | 'agent'>('chat')
+  const openMockup = useCallback((selection: MockupSelection) => {
+    setSide(null)
+    setSelectedMockup(selection)
+    setDock(current => ({
+      open: true,
+      tabs: current.tabs.includes('mockups') ? current.tabs : [...current.tabs, 'mockups'],
+      active: 'mockups',
+    }))
+  }, [])
   const openPlan = (shown: SideShown) => {
     setSide(null)
     if (shown.taskNumber !== null || planViewport.current?.workflowId !== shown.workflowId) {
@@ -317,6 +326,7 @@ function Conversation({
             todos={c.stream.todos}
             onOpenSubagent={openAgent}
             onOpenContext={openContext}
+            onOpenMockup={openMockup}
           />
         )}
         <WaitingMessages threadId={threadId} running={c.running !== null} />

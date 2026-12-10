@@ -9,6 +9,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
 import type { Plan, PlanTask } from '@/api/workflows'
+import type { MockupSelection } from '@/api/mockups'
 import type { Choice } from '@/api/sessions'
 import type { Operation, ThreadEntry } from '@/api/threads'
 import { type HarnessPolicy, harnessesQuery, policyOf } from '@/api/harnesses'
@@ -55,6 +56,7 @@ export function Messages({
   subagents,
   onOpenSubagent,
   onOpenContext,
+  onOpenMockup,
   tools,
   todos,
 }: {
@@ -68,6 +70,7 @@ export function Messages({
   subagents: readonly SubagentCard[]
   onOpenSubagent: (id: string) => void
   onOpenContext: (operationId: string) => void
+  onOpenMockup?: (selection: MockupSelection) => void
   /** The running turn's tool calls as the stream last sent them, by call id. */
   tools: Readonly<Record<string, ToolFrame>>
   /** The running turn's task lists as the stream last sent them, by operation. */
@@ -190,6 +193,7 @@ export function Messages({
       onPointAt={onPointAt}
       onOpenSubagent={onOpenSubagent}
       onOpenContext={onOpenContext}
+      onOpenMockup={onOpenMockup}
       answered={answered.get(row.entry.id)}
       {...(forkFrom !== null && forkAt !== null && row.entry.id === forkAt.shownId
         ? { forkProjectId: forkFrom.projectId, forkThreadId: forkFrom.threadId, forkEntryId: forkAt.entryId }
@@ -322,6 +326,7 @@ const EntryRow = memo(function EntryRow({
   onPointAt,
   onOpenSubagent,
   onOpenContext,
+  onOpenMockup,
   answered,
   forkProjectId,
   forkThreadId,
@@ -338,6 +343,7 @@ const EntryRow = memo(function EntryRow({
   onPointAt: (plan: Plan, task: PlanTask) => void
   onOpenSubagent: (id: string) => void
   onOpenContext: (operationId: string) => void
+  onOpenMockup?: (selection: MockupSelection) => void
   answered: string | undefined
   /** Where a fork from this row goes; set on the fork anchor only, as plain
    * values so that a new object each render does not redraw the row. */
@@ -367,6 +373,7 @@ const EntryRow = memo(function EntryRow({
         readOnly={readOnly}
         onPointAt={onPointAt}
         onOpenSubagent={onOpenSubagent}
+        onOpenMockup={onOpenMockup}
       />
       {answered !== undefined && <p className="text-xs text-faint-foreground">{answered}</p>}
       <div className={cn(fromPerson && 'flex flex-wrap items-center justify-end gap-2')}>

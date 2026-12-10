@@ -144,6 +144,11 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         listening::ok(&child_mcp, "mockup_save", input.clone()).await,
         first
     );
+    let (_, child_entries) = app::call(&server.app, "GET", &format!("/api/threads/{child_id}/entries"), None).await;
+    let cards = child_entries.as_array().unwrap().iter()
+        .filter(|entry| entry["kind"] == "MockupSaved").collect::<Vec<_>>();
+    assert_eq!(cards.len(), 1, "{child_entries}");
+    assert_eq!(cards[0]["card"], json!({"mockup_id":id,"revision":1,"screen_id":screen["id"]}));
 
     input["command_id"] = json!("save-login-2");
     input["expected_revision"] = json!(1);

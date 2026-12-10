@@ -4,6 +4,8 @@
 
 import { CircleCheck, ShieldX } from 'lucide-react'
 import { Suspense, lazy } from 'react'
+import { Link } from '@tanstack/react-router'
+import type { MockupSelection } from '@/api/mockups'
 import { type Plan, type PlanTask } from '@/api/workflows'
 import { attachmentUrl, type ThreadEntry } from '@/api/threads'
 import { readTodoList } from '@/stream'
@@ -19,6 +21,7 @@ import { noticeOf, subagentOf } from './tool-text'
 import { PermissionCard } from './permission-card'
 import { PersonQuestionCard } from './person-question-card'
 import { DesignSessionCard, DesignSessionMessage } from './design-session-card'
+import { Button } from '@/components/ui/button'
 
 // Streamdown and its code highlighting are most of this app's weight, so they
 // are a chunk of their own, and not in the one every screen waits for. The
@@ -54,6 +57,7 @@ export function Entry({
   readOnly,
   onPointAt,
   onOpenSubagent,
+  onOpenMockup,
 }: {
   entry: ThreadEntry
   policy: HarnessPolicy
@@ -63,6 +67,7 @@ export function Entry({
   readOnly?: boolean
   onPointAt: (plan: Plan, task: PlanTask) => void
   onOpenSubagent: (id: string) => void
+  onOpenMockup?: (selection: MockupSelection) => void
 }) {
   if (entry.kind === 'UserMessage') {
     const notice = noticeOf(entry)
@@ -94,6 +99,22 @@ export function Entry({
     return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
   }
   if (entry.kind === 'DesignSessionMessage') return <DesignSessionMessage projectId={projectId} entry={entry} />
+  if (entry.kind === 'MockupSaved') {
+    const { mockup_id, revision, screen_id } = entry.card ?? {}
+    if (typeof mockup_id !== 'string' || typeof revision !== 'number') return <p>{entry.body}</p>
+    const selection = { mockup_id, revision }
+    return (
+      <div className="surface-panel flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
+        <span>{typeof screen_id === 'string' ? `${screen_id} · ` : ''}Mockup saved</span>
+        {onOpenMockup && !readOnly ? (
+          <Button size="sm" variant="outline" onClick={() => onOpenMockup(selection)}>Open mockup v{revision}</Button>
+        ) : (
+          <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'mockups', ...selection }}
+            className="text-primary underline">Open mockup v{revision}</Link>
+        )}
+      </div>
+    )
+  }
   if (readOnly && (entry.kind === 'PersonQuestion' || entry.kind === 'PermissionAsked' ||
     entry.kind === 'VisionProposal' || entry.kind === 'MapProposal' ||
     entry.kind === 'RoadmapProposal' || entry.kind === 'DecisionProposal')) {

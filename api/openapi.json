@@ -11199,7 +11199,8 @@
           "PersonQuestion",
           "ProjectChange",
           "DesignSessionOffer",
-          "DesignSessionMessage"
+          "DesignSessionMessage",
+          "MockupSaved"
         ],
         "type": "string"
       },
