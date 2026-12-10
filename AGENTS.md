@@ -209,6 +209,9 @@ protocol is in [`.codex/README.md`](.codex/README.md). Read it before using a ro
 - **A change to a module updates its contract in the same commit.**
 - **Compose a dispatch once.** Task, interfaces, rulings and constraints go in the
   first message. Only fix rounds get follow-ups.
+- **Never use an Astra-family model for review.** This prohibition applies to
+  every reviewer role and review task, including future Astra variants. Select
+  a non-Astra model before dispatching a reviewer.
 - **A reviewer fixes what it finds,** runs the gate, commits, and reports everything,
   including what it left. It never silently contradicts a plan or spec.
 - **The controller checks a report is true** (commits, diff, gate, counts) and does
