@@ -16,7 +16,7 @@ export function ConversationHeader({
   return (
     <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 py-1.5 sm:px-4">
       <Popover>
-        <h1 className="min-w-0">
+        <h1 aria-label={title} className="min-w-0">
           <PopoverTrigger
             aria-label="Conversation details"
             className="flex max-w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-muted"
@@ -25,7 +25,7 @@ export function ConversationHeader({
             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           </PopoverTrigger>
         </h1>
-        <PopoverContent align="start" aria-label="Conversation details" className="space-y-2">
+        <PopoverContent keepMounted align="start" aria-label="Conversation details" className="space-y-2">
           {details}
         </PopoverContent>
       </Popover>

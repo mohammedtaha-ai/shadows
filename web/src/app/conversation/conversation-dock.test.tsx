@@ -4,6 +4,7 @@ import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { answers } from '@/test/fake-daemon'
 import { FakeResizeObserver, resize } from '@/test/fake-resize-observer'
+import { runningOperation, toolCardEntry, toolCardFixture } from '@/test/contract-fixtures'
 import { startApp, type TestApp, until } from '@/test/test-app'
 
 let app: TestApp | undefined
@@ -73,4 +74,46 @@ it('resizes with pointer and keyboard and restores the desktop width after a nar
   await click(view, 'Side panel')
   await act(async () => resize(layout, 1000, 620))
   expect(width()).toBe('632')
+})
+
+it('keeps the selected executor thread when a newer attempt appears', async () => {
+  const first = {
+    id: 'a1', workflow_id: 'w1', version: 1, task: 2, number: 1, thread_id: 'executor-a1',
+    state: 'running', harness: 'claude-code', model: 'fake-large', effort: 'high',
+    started_at: '2026-12-10T00:00:00Z', ended_at: null,
+    plan_title: 'Router Onboarding', task_title: 'Router checks',
+  }
+  const second = { ...first, id: 'a2', number: 2, thread_id: 'executor-a2' }
+  let executions = [first]
+  const route = 'GET /api/projects/p1/executions'
+  const routes = answers()
+  routes[route] = () => Response.json(executions)
+  routes['GET /api/threads/executor-a1/operations'] = [runningOperation()]
+  routes['GET /api/threads/executor-a1/entries'] = [toolCardEntry('tool', 'Bash', toolCardFixture({
+    tool: 'Bash', kind: 'execute', target: 'git diff --stat',
+  }))]
+  const view = app = await startApp('/projects/p1/threads/t1', routes)
+  await until(() => view.button('Side panel') !== undefined)
+  const project = view.sources.find(source => source.url.includes('/projects/p1/events'))!
+  await act(async () => project.caughtUp(0))
+  expect(view.calls).not.toContain(route)
+
+  await click(view, 'Side panel')
+  await click(view, 'Executors')
+  await until(() => view.button('T2 · Router checks · Attempt 1') !== undefined)
+  expect(view.calls.filter(call => call === route)).toHaveLength(1)
+  await click(view, 'T2 · Router checks · Attempt 1')
+  await until(() => view.sources.some(source => source.param('thread_id') === 'executor-a1'))
+  await act(async () => view.sources.find(source => source.param('thread_id') === 'executor-a1')?.caughtUp(0))
+  await until(() => view.text().includes('git diff --stat'))
+  expect(view.container.querySelector('[role="tabpanel"] textarea')).toBeNull()
+
+  executions = [second]
+  await act(async () => project.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 2 }))
+  await until(() => view.calls.filter(call => call === route).length === 2)
+  expect(view.text()).toContain('git diff --stat')
+  expect(view.sources.some(source => source.param('thread_id') === 'executor-a2')).toBe(false)
+  expect(view.calls.some(call => /\/tasks\/\d+\/attempts$/.test(call))).toBe(false)
+  await click(view, 'Back to executions')
+  await until(() => view.button('T2 · Router checks · Attempt 2') !== undefined)
 })

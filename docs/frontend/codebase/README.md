@@ -262,6 +262,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/plan-card.tsx` | Plan version shown as a card in the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-side-panel.tsx` | Plan version shown beside the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/dock-plans.tsx` | Project plan index in the conversation dock | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/dock-executors.tsx` | Project execution picker in the conversation dock | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/executor-run.tsx` | Read-only executor thread | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply-text.tsx` | Renders the Planner's markdown in the reply voice | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply.ts` | Transient streamed reply text with its lifetime | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/design/proposal-approval.tsx` | Render proposal status, attribution, approval control, errors | `web/src/app/design/contract.yaml` |
@@ -427,7 +429,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/tasks/task-header.tsx` | The task header: state, needs, Start or Stop, mark done | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/details-tab.tsx` | The Details tab | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-settings.tsx` | Editing a task's saved executor choice | `web/src/app/tasks/contract.yaml` |
-| `web/src/app/tasks/run-tab.tsx` | The latest attempt's executor thread | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/run-tab.tsx` | Executor thread entry for the task page | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/run-tab.test.tsx` | Executor thread rendering in the Run tab | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/diff-tab.tsx` | The Diff tab: the open file above, the changed files below | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/file-view.tsx` | One file at the attempt's commit with its changes marked | `web/src/app/tasks/contract.yaml` |

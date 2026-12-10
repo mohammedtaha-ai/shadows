@@ -10,6 +10,7 @@ import type { Viewport } from '@xyflow/react'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { agentsQuery } from '@/api/aylul-profiles'
 import type { Plan, PlanTask } from '@/api/workflows'
+import type { ProjectExecution } from '@/api/runs'
 import type { Project } from '@/api/projects'
 import type { PlanningThread, ThreadEntry } from '@/api/threads'
 import { harnessesQuery } from '@/api/harnesses'
@@ -29,6 +30,7 @@ import { ConversationHeader } from './conversation-header'
 import { ContextRing } from './context-ring'
 import { ContextRecordPanel } from './context-record-panel'
 import { DeletedConversation } from './deleted-conversation'
+import { DockExecutors } from './dock-executors'
 import { DockPlans } from './dock-plans'
 import type { PointedTask } from './focus-chip'
 import { Messages } from './messages'
@@ -104,6 +106,7 @@ function Conversation({
   const messageBox = useRef<HTMLTextAreaElement>(null)
   const restoreComposer = useRef(false)
   const [shownPlan, setShownPlan] = useState<SideShown | null>(null)
+  const [selectedExecution, setSelectedExecution] = useState<ProjectExecution | null>(null)
   const planViewport = useRef<{ workflowId: string; viewport: Viewport } | null>(null)
   const [containerWidth, setContainerWidth] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -344,12 +347,15 @@ function Conversation({
             setShownPlan(null)
             planViewport.current = null
           }
+          if (!next.tabs.includes('executors')) setSelectedExecution(null)
           setDock(next)
         }} containerWidth={containerWidth}
           narrow={narrow} suspended={side !== null} onClose={closeDock}
         >
           {({ narrow }) => {
-            if (dock.active !== 'plans') return <SkeletonContent label="Reading executions…" layout="detail" />
+            if (dock.active === 'executors') {
+              return <DockExecutors projectId={projectId} selected={selectedExecution} onSelectAttempt={setSelectedExecution} />
+            }
             if (shownPlan === null) return <DockPlans projectId={projectId} onOpenPlan={openPlan} />
             return (
               <PlanSidePanel key={shownPlan.workflowId} shown={shownPlan} projectId={projectId}

@@ -1254,6 +1254,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The project's running and recently ended attempts. */
+        get: operations["project_executions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/map-proposals": {
         parameters: {
             query?: never;
@@ -4290,6 +4307,26 @@ export interface components {
             /** @description Whether the Planner on Claude Code receives the project directory's CLAUDE.md. */
             planner_reads_claude_md: boolean;
             slug: string;
+        };
+        /** @description The recorded identity and display fields needed to inspect an executor. */
+        ProjectExecution: {
+            effort?: string | null;
+            ended_at?: string | null;
+            harness: string;
+            id: components["schemas"]["AttemptId"];
+            model: string;
+            /** Format: int32 */
+            number: number;
+            plan_title?: string | null;
+            started_at: string;
+            state: components["schemas"]["AttemptState"];
+            /** Format: int32 */
+            task: number;
+            task_title?: string | null;
+            thread_id: components["schemas"]["ThreadId"];
+            /** Format: int64 */
+            version: number;
+            workflow_id: components["schemas"]["WorkflowId"];
         };
         /** Format: uuid */
         ProjectId: string;
@@ -9650,6 +9687,46 @@ export interface operations {
             };
             /** @description Unknown or removed project */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    project_executions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectExecution"][];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

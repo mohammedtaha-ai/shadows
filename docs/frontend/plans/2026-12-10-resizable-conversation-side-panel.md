@@ -159,8 +159,8 @@ The width values, keyboard behavior and narrow layout are proposed defaults for 
 
 **Files**
 
-- Create `web/src/app/conversation/dock-executors.tsx`.
-- Modify `web/src/app/conversation/conversation.tsx`, `conversation-dock.test.tsx`, `web/src/app/tasks/run-tab.tsx`, `web/src/api/runs.ts`, `web/src/api/schema.d.ts` (generated), `web/src/stream/refresh.ts`, and `refresh.test.tsx`.
+- Create `web/src/app/conversation/dock-executors.tsx` and `web/src/app/conversation/executor-run.tsx`.
+- Modify `web/src/app/conversation/conversation.tsx`, `index.ts`, `conversation-dock.test.tsx`, `web/src/app/tasks/run-tab.tsx`, `web/src/api/runs.ts`, `web/src/api/schema.d.ts` (generated), `web/src/stream/refresh.ts`, and `refresh.test.tsx`.
 - Update the conversation, tasks, API and stream `contract.yaml` files and `docs/frontend/codebase/README.md`.
 
 **Interfaces**

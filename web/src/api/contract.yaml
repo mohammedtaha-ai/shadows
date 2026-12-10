@@ -57,6 +57,7 @@ runs:
   awaitingJudgment: True when the task's latest attempt is committed, the task is not done and Core refuses Start with task_busy (a task stopped on the cap may be started, so it does not wait); the only place the web reads it.
   taskRunQuery: Read a task's run state; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); retry only a lost call (up to 3), never Core's answer.
   attemptsQuery: Read a task's attempts, newest first; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); retry only a lost call (up to 3), never Core's answer.
+  projectExecutionsQuery: Reads one project's executions from GET /api/projects/{id}/executions. TaskProgressChanged and the project catch-up invalidate the exact project-executions key. The query has no interval.
   startAttempt: Start an attempt on Core's saved choice using only the caller's command id; a refusal's ApiError message is Core's reason.
   setTaskExecutor: Save the chosen CLI, model and effort with a caller-provided command id; a refusal retains Core's reason.
   invalidateExecutorChoices: Reconcile saved choices and readiness by refreshing task run queries.

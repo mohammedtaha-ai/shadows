@@ -46,12 +46,12 @@ Every task's checks run from `web/`: the tests it names, then `npm run typecheck
 - Verified: 16 conversation tests cover manual selection, the focused composer and Planner frames. Lint, build and 82 architecture checks passed.
 
 ### F-171 · Watch the selected execution inside the dock
-- Status: blocked
+- Status: done
 - Plan: [Task 4](plans/2026-12-10-resizable-conversation-side-panel.md#task-4--open-live-executor-activity-in-the-dock)
 - Read: `web/src/app/tasks/contract.yaml`, `web/src/stream/contract.yaml`, `web/src/api/contract.yaml`
 - Touch: Task 4 **Files**
 - Needs: F-168 and B-291 with generated OpenAPI
-- Done when: the selected executor stays pinned while the project list refreshes.
+- Verified: dock, stream refresh and read-only Run tab tests pass. The execution test keeps the selected attempt pinned when new attempts refresh the project list. Lint and production build pass.
 
 ### Improvements from the Rasid run (branch `feature/improvements`)
 

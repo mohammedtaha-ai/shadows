@@ -1,0 +1,31 @@
+import type { Attempt } from '@/api/runs'
+import { ErrorLine } from '../error-line'
+import { Messages } from './messages'
+import { useConversation } from './use-conversation'
+
+type ExecutorThread = Pick<Attempt, 'thread_id' | 'harness' | 'model' | 'effort'>
+
+/** The read-only executor thread shared by the task page and the conversation dock. */
+export function RunTab({ attempt, projectId }: { attempt: ExecutorThread | null; projectId: string }) {
+  if (attempt === null) return <p className="px-6 py-4 text-sm text-faint-foreground">No attempt yet.</p>
+  return <>
+    <dl className="flex flex-wrap gap-x-6 gap-y-2 border-b border-border px-6 py-3 text-xs">
+      <div><dt className="text-muted-foreground">CLI</dt><dd>{attempt.harness}</dd></div>
+      <div><dt className="text-muted-foreground">Model</dt><dd>{attempt.model}</dd></div>
+      <div><dt className="text-muted-foreground">Effort</dt><dd>{attempt.effort ?? 'None recorded'}</dd></div>
+    </dl>
+    <RunThread key={attempt.thread_id} attempt={attempt} projectId={projectId} />
+  </>
+}
+
+function RunThread({ attempt, projectId }: { attempt: ExecutorThread; projectId: string }) {
+  const run = useConversation(attempt.thread_id, undefined, projectId)
+  return <>
+    {run.entries.isError && <div className="px-6 py-4"><ErrorLine error={run.entries.error} /></div>}
+    <Messages entries={run.entries.data} loading={!run.stream.caughtUp && !run.entries.isError}
+      reply={run.reply} running={run.running !== null} thinking={run.thinking} label={run.label}
+      operations={run.operations} models={[]} harness={attempt.harness} forkFrom={null} projectId={projectId}
+      readOnly emptyText="No executor messages yet." onPointAt={() => {}} subagents={[]} tools={run.stream.tools}
+      todos={run.stream.todos} onOpenSubagent={() => {}} onOpenContext={() => {}} />
+  </>
+}

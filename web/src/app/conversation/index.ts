@@ -3,6 +3,7 @@ export { ReplyText } from './reply-text'
 // The read-only executor Run tab shares the conversation view and its thread state.
 export { Messages } from './messages'
 export { useConversation } from './use-conversation'
+export { RunTab } from './executor-run'
 export { PermissionAnswer } from './permission-answer'
 export { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
 export { initialTurnState, runningTurn, turnReducer } from './turn-state'
