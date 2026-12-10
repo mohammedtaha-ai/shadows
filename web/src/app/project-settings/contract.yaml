@@ -39,6 +39,14 @@ components:
   InstructionsEditor:
     signature: "({ projectId: string }) => JSX.Element"
     # Renders its Editor only once the saved version has loaded.
+  AgentSetup:
+    signature: "({ projectId: string, focused: boolean }) => JSX.Element"
+    # Offers install or skip with a replayable command. A focused onboarding
+    # visit continues to the new conversation after either successful action.
+  DesignerSettings:
+    signature: "({ projectId: string }) => JSX.Element"
+    # Shows the compiled role and skill defaults with isolated project
+    # additions, library switches and Core's reasons for unsupported items.
   ProjectModes:
     signature: "({ project: Project }) => JSX.Element"
     # One checkbox per mode each harness lists (GET /api/harnesses); a toggle sends the whole new set.
@@ -60,10 +68,9 @@ pure:
     # value when it does not parse.
 
 private_helpers:
-  Editor:
+  InstructionFields:
     # The instructions text area. Keeps its base version and rebases the draft only
     # when the person has not typed since.
-    private: true
   LinkedRow:
     private: true
   LinkPicker:

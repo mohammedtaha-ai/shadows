@@ -98,6 +98,9 @@ const planMapRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/settings',
+  validateSearch: (search: Record<string, unknown>): { setup?: 'ui-ux' } => ({
+    setup: search.setup === 'ui-ux' ? 'ui-ux' : undefined,
+  }),
   component: ProjectSettings,
 })
 

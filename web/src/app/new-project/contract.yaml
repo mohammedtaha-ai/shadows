@@ -58,7 +58,8 @@ components:
     # Owns the open flag and renders the one dialog beside its children.
   NewProjectDialog:
     signature: "({ open: boolean, onOpenChange: (open: boolean) => void }) => JSX.Element"
-    # Wraps NewProjectForm in the popup, so each opening starts blank.
+    # Each opening starts blank. Registration closes the dialog and focuses
+    # the optional Claude designer agent setup on the new project's settings.
   FolderBrowser:
     signature: "({ state: FolderState, dispatch: Dispatch<FolderAction> }) => JSX.Element"
     # Lists `state.at` (or the roots) with the Up row, subfolders, and NewFolder.

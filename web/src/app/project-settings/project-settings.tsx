@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { projectsQuery } from '@/api/projects'
+import { AgentSetup } from './agent-setup'
 import { CodeIndex } from './code-index'
+import { DesignerSettings } from './designer-settings'
 import { InstructionsEditor } from './instructions-editor'
 import { PlannerSwitches } from './planner-switches'
 import { ProjectModes } from './project-modes'
@@ -11,6 +13,7 @@ const route = getRouteApi('/projects/$projectId/settings')
 
 export function ProjectSettings() {
   const { projectId } = route.useParams()
+  const { setup } = route.useSearch()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
 
   return (
@@ -28,6 +31,9 @@ export function ProjectSettings() {
           )}
         </header>
         {/* The router keeps this page mounted when only the project changes. */}
+        {project !== undefined && (
+          <AgentSetup key={projectId} projectId={projectId} focused={setup === 'ui-ux'} />
+        )}
         <InstructionsEditor key={`instructions-${projectId}`} projectId={projectId} />
         {project !== undefined && (
           <ProjectModes key={`modes-${projectId}`} project={project} />
@@ -35,6 +41,7 @@ export function ProjectSettings() {
         {project !== undefined && (
           <PlannerSwitches key={`planner-${projectId}`} project={project} />
         )}
+        {project !== undefined && <DesignerSettings key={`designer-${projectId}`} projectId={projectId} />}
         {project !== undefined && (
           <>
             <CodeIndex key={`code-${projectId}`} project={project} />

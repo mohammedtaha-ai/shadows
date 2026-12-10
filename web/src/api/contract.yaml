@@ -181,6 +181,10 @@ threads_and_turns:
 projects_and_code:
   listProjects: "() -> Promise<Project[]>; also the reachability probe"
   createProject: "(body: CreateProject) -> Promise<Project>"
+  agentSetupQuery: "GET /api/projects/{id}/agent-setup; project-scoped setup state"
+  setAgentSetup: "PUT /api/projects/{id}/agent-setup; caller command_id and install or skip"
+  designerInstructionsQuery: "GET /api/projects/{id}/codex-designer-instructions; role defaults and project additions"
+  saveDesignerInstructions: "PUT /api/projects/{id}/codex-designer-instructions; caller command_id and role-scoped body"
   setProjectModes: "(projectId: string, commandId: string, allowedModes: Record<string, string[]>)
       -> Promise<Project>"
   removeProject: "(projectId: string, commandId: string) -> Promise<Project>"
@@ -695,6 +699,8 @@ extensions:
   setAgentExtension: "PUT /api/aylul/agents/{slug}/extensions/{kind}/{id} with caller command_id and enabled; resolves AgentItem; no automatic mutation retry"
   projectExtensionsQuery: "GET /api/projects/{id}/planner-extensions; ['aylul-project-extensions', projectId]; the library with this project's switches"
   setProjectExtension: "PUT /api/projects/{id}/planner-extensions/{kind}/{item}, kind skill or mcp, with caller command_id and enabled; resolves AgentItem"
+  designerExtensionsQuery: "GET /api/projects/{id}/codex-designer-extensions; designer switches and unsupported entries"
+  setDesignerExtension: "PUT /api/projects/{id}/codex-designer-extensions/{kind}/{item}; caller command_id and enabled"
 
 image_attachments:
   source: "threads.ts; Attachment is an alias from schema.d.ts"

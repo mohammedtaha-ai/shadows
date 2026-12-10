@@ -4,7 +4,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { type InstructionsVersion, saveInstructions } from '@/api/projects'
+import { type InstructionsVersion, saveInstructions, saveDesignerInstructions, saveDesignerInstructionsAnswer } from '@/api/projects'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { instructionsQuery } from '@/api/projects'
 import { saveInstructionsAnswer } from '@/api/projects'
@@ -25,12 +25,16 @@ export function InstructionsEditor({ projectId }: { projectId: string }) {
       </div>
       {saved.isPending && <SkeletonContent label="Loading instructions…" layout="form" />}
       {saved.error !== null && <ErrorLine error={saved.error} />}
-      {saved.data !== undefined && <Editor projectId={projectId} saved={saved.data} />}
+      {saved.data !== undefined && <InstructionFields projectId={projectId} saved={saved.data} />}
     </section>
   )
 }
 
-function Editor({ projectId, saved }: { projectId: string; saved: InstructionsVersion | null }) {
+export function InstructionFields({ projectId, saved, designer = false }: {
+  projectId: string
+  saved: InstructionsVersion | null
+  designer?: boolean
+}) {
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState(saved?.body ?? '')
   // The version the draft was last in step with. A newer one — this page's
@@ -46,10 +50,10 @@ function Editor({ projectId, saved }: { projectId: string; saved: InstructionsVe
 
   const save = useMutation({
     mutationFn: ({ commandId, body }: { commandId: string; body: string }) =>
-      saveInstructions(projectId, commandId, body),
+      (designer ? saveDesignerInstructions : saveInstructions)(projectId, commandId, body),
     onSuccess: async (version) => {
       pending.current = null
-      await saveInstructionsAnswer(queryClient, projectId, version)
+      await (designer ? saveDesignerInstructionsAnswer : saveInstructionsAnswer)(queryClient, projectId, version)
     },
   })
 
@@ -65,16 +69,16 @@ function Editor({ projectId, saved }: { projectId: string; saved: InstructionsVe
     <div className="space-y-2">
       <textarea
         dir="auto"
-        aria-label="Planner instructions"
+        aria-label={designer ? 'Codex designer instructions' : 'Planner instructions'}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         rows={10}
-        placeholder="How the Planner should work in this project…"
+        placeholder={designer ? 'Project-specific design instructions…' : 'How the Planner should work in this project…'}
         className="w-full resize-y rounded-lg border border-input bg-input-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       />
       <div className="flex items-center gap-3">
         <Button size="sm" onClick={submit} disabled={save.isPending || unchanged}>
-          Save
+          {designer ? 'Save designer instructions' : 'Save'}
         </Button>
         <span className="text-xs text-faint-foreground">
           {saved === null

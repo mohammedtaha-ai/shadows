@@ -53,6 +53,15 @@ Every task's checks run from `web/`: the tests it names, then `npm run typecheck
 - Needs: F-168 and B-291 with generated OpenAPI
 - Verified: dock, stream refresh and read-only Run tab tests pass. The execution test keeps the selected attempt pinned when new attempts refresh the project list. Lint and production build pass.
 
+### F-172 · Configure project UI/UX designers
+
+- Status: done
+- Plan: [Task 1](plans/2026-12-10-ui-ux-mockups.md#task-1--configure-the-codex-designer-and-install-the-claude-project-agent)
+- Read: `web/src/app/project-settings/contract.yaml`, `web/src/app/new-project/contract.yaml`, `web/src/api/contract.yaml`
+- Touch: Task 1 **Files**, including the shared instructions editor and library query
+- Needs: B-292
+- Verified: 112 frontend tests including onboarding, settings, code map and architecture. Typecheck, lint and production build pass.
+
 ### Improvements from the Rasid run (branch `feature/improvements`)
 
 Plan [`plans/2026-12-07-improvements.md`](./plans/2026-12-07-improvements.md), approved by Mohammed 2026-12-07;
