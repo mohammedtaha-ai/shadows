@@ -151,7 +151,7 @@ it('send_again_says_the_next_message_carries_it', async () => {
 it('not_shown_for_aylul', async () => {
   const routes = answers()
   routes['GET /api/projects/p1/threads'] = [{ ...threadFixture, harness: 'aylul' }]
-  const app = await show(routes)
+  const app = open = await startApp('/projects/p1/threads/t1', routes)
   await until(() => app.text().includes(threadFixture.title))
   expect(app.button('Send context again')).toBeUndefined()
   expect(app.calls).not.toContain('GET /api/threads/t1/anchor')

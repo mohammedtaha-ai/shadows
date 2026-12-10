@@ -101,7 +101,7 @@ it('a_plan_show_replaces_the_context_panel', async () => {
   await act(async () => stream.emit('plan-show', JSON.stringify({
     thread_id: 't1', target_tab: tabId(), workflow_id: 'w1', version: 1, task_number: null, place: 'side',
   })))
-  await until(() => opened.button('Close plan') !== undefined)
+  await until(() => opened.button('Back to plans') !== undefined)
   expect(panel(opened)).toBeNull()
 })
 

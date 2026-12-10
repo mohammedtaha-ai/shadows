@@ -15,7 +15,7 @@ export function ConversationHeader({
 }) {
   return (
     <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 py-1.5 sm:px-4">
-      <Popover>
+      {onToggleDock ? <Popover>
         <h1 aria-label={title} className="min-w-0">
           <PopoverTrigger
             aria-label="Conversation details"
@@ -25,10 +25,17 @@ export function ConversationHeader({
             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           </PopoverTrigger>
         </h1>
-        <PopoverContent keepMounted align="start" aria-label="Conversation details" className="space-y-2">
+        <PopoverContent keepMounted align="start" aria-label="Conversation details" className="space-y-2"
+          render={(props, state) => <div {...props} role={state.open ? 'dialog' : undefined} />}
+        >
           {details}
         </PopoverContent>
-      </Popover>
+      </Popover> : (
+        <div className="min-w-0">
+          <h1 dir="auto" className="truncate text-sm font-medium">{title}</h1>
+          {details}
+        </div>
+      )}
       <div className="flex min-w-0 items-center justify-end gap-2">
         {controls}
         {status}
