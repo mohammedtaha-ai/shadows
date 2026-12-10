@@ -30,9 +30,10 @@ function TaskLines({ projectId, tasks }: { projectId: string; tasks: ElementTask
   )
 }
 
-export function ElementPanel({ projectId, view, names, onClose }: {
+export function ElementPanel({ projectId, view, revision, names, onClose }: {
   projectId: string
   view: ElementView
+  revision?: number
   names: (id: string) => string | undefined
   onClose: () => void
 }) {
@@ -103,7 +104,8 @@ export function ElementPanel({ projectId, view, names, onClose }: {
                 </>
               )}
               {all.map(item => (
-                <details key={item.revision} className="rounded-lg border border-border p-2">
+                <details key={item.revision} open={item.revision === revision}
+                  className="rounded-lg border border-border p-2">
                   <summary className="cursor-pointer">
                     r{item.revision} · {item.created_at}{item.deleted ? ' · deleted' : ''}
                   </summary>

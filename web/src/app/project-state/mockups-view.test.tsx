@@ -3,6 +3,7 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { answers } from '@/test/fake-daemon'
+import { threadFixture } from '@/test/contract-fixtures'
 import { startApp, until, type TestApp } from '@/test/test-app'
 
 let app: TestApp | null = null
@@ -34,7 +35,33 @@ it('previews and approves the exact linked mockup after a newer revision appears
   expect(preview?.getAttribute('sandbox')).toBe('')
   expect(preview?.getAttribute('src')).toBeNull()
   expect(view.calls).toContain(`GET ${exact}/preview`)
+  expect(view.container.querySelector('a[href*="view=screens"][href*="element=E1"]')?.getAttribute('href'))
+    .toContain('revision=2')
   await act(async () => view.button('Approve revision 1')!.click())
   await until(() => view.calls.includes(`POST ${exact}/approve`))
   expect(view.bodies).toContainEqual(expect.objectContaining({ expected_screen_revision: 2 }))
+})
+
+it('returns a stale design to the Planner that offered it', async () => {
+  const table = answers()
+  const base = '/api/projects/p1/mockups'
+  const exact = `${base}/m1/revisions/1`
+  const design = { ...threadFixture, id: 'd1', design_parent_thread_id: 't1' }
+  table['GET /api/projects/p1/threads'] = [threadFixture, design]
+  table['GET /api/threads/d1'] = design
+  const draft = {
+    mockup_id: 'm1', revision: 1, screen_id: 'E1', screen_revision: 2, design_thread_id: design.id,
+    entry_file: 'index.html', files: [{ path: 'index.html', media_type: 'text/html' }],
+  }
+  table[`GET ${base}`] = { items: [draft], next: null }
+  table[`GET ${exact}`] = draft
+  table[`GET ${exact}/preview`] = () => new Response('<p>Draft</p>')
+  table[`POST ${exact}/approve`] = () => Response.json({
+    code: 'REVISION_CONFLICT', message: 'Screen changed', current_revision: 3,
+  }, { status: 409 })
+  const view = (app = await startApp('/projects/p1/state?view=mockups&mockup_id=m1&revision=1', table))
+  await until(() => view.button('Approve revision 1')?.disabled === false)
+  await act(async () => view.button('Approve revision 1')!.click())
+  await until(() => [...view.container.querySelectorAll('a')].some(link =>
+    link.textContent === 'Back to Planner' && link.getAttribute('href') === '/projects/p1/threads/t1'))
 })

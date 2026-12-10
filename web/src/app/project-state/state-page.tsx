@@ -76,7 +76,7 @@ export function ProjectStatePage() {
         {view === 'tables' ? (
           <TablesView key={projectId} projectId={projectId} element={element} removed={removed === true} />
         ) : view === 'screens' ? (
-          <ScreensView key={projectId} projectId={projectId} element={element} removed={removed === true} />
+          <ScreensView key={projectId} projectId={projectId} element={element} revision={revision} removed={removed === true} />
         ) : view === 'mockups' ? (
           <MockupBrowser key={`${projectId}:${element ?? ''}`} projectId={projectId} screenId={element}
             selection={mockup_id && revision ? { mockup_id, revision } : null}

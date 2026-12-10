@@ -9,6 +9,8 @@ name: web-project-state
 mockups: >
   The Mockups view accepts a Screen filter and an exact mockup revision.
   Selection stays on that revision whenever background queries refresh.
+  Screen links open the matching revision. A stale draft links to the live
+  Planner that offered it when the conversation is still available.
 version: 1
 status: current
 source: web/src/app/project-state

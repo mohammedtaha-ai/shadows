@@ -7,6 +7,7 @@ import {
   type MockupRevision, type MockupSelection,
 } from '@/api/mockups'
 import { ApiError } from '@/api/error'
+import { threadQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from './error-line'
@@ -71,13 +72,18 @@ function RevisionPreview({ projectId, revision, parentId }: {
     },
   })
   const stale = approve.error instanceof ApiError && approve.error.problem.kind === 'daemon'
-    && approve.error.problem.status === 409
+    && approve.error.problem.code === 'REVISION_CONFLICT'
+  const design = useQuery({ ...threadQuery(revision.design_thread_id), enabled: stale && !parentId })
+  const plannerId = parentId ?? design.data?.design_parent_thread_id
+  const planner = useQuery({ ...threadQuery(plannerId ?? ''), enabled: stale && Boolean(plannerId) })
+  const findingPlanner = (!parentId && design.isPending) || (plannerId && planner.isPending)
   const pages = revision.files.filter(item => item.media_type === 'text/html')
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <Link to="/projects/$projectId/state" params={{ projectId }}
-          search={{ view: 'screens', element: revision.screen_id }} className="text-primary underline">
+          search={{ view: 'screens', element: revision.screen_id, revision: revision.screen_revision }}
+          className="text-primary underline">
           Screen {revision.screen_id} · r{revision.screen_revision}
         </Link>
         {revision.approved_at ? <p className="text-success">Approved revision {revision.revision}</p> : (
@@ -90,9 +96,12 @@ function RevisionPreview({ projectId, revision, parentId }: {
       {stale && (
         <p className="text-sm">
           The Screen changed. The draft is still available.{' '}
-          {parentId ? <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: parentId }}
+          {planner.data && !planner.data.removed_at ? (
+            <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: planner.data.id }}
             className="text-primary underline">Back to Planner</Link>
-            : <Link to="/projects/$projectId/new" params={{ projectId }} className="text-primary underline">Open Planner</Link>}
+          ) : findingPlanner ? 'Finding the Planner…' : (
+            <Link to="/projects/$projectId/new" params={{ projectId }} className="text-primary underline">Open Planner</Link>
+          )}
         </p>
       )}
       <div className="flex items-center justify-between gap-2">
