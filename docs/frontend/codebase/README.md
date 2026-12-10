@@ -235,6 +235,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/conversation.tsx` | Open conversation pane, assembled from its parts | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/conversation-header.tsx` | Compact conversation header | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/conversation-dock.tsx` | Side panel tool navigation | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/dock-divider.tsx` | Side panel resize grip | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/conversation-dock.test.tsx` | Side panel interaction checks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/deleted-conversation.tsx` | Readable history of a removed conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft.tsx` | Render the draft conversation routes | `web/src/app/conversation/contract.yaml` |

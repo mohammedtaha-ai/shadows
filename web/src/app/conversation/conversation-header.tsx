@@ -1,9 +1,9 @@
 import { ChevronDown, PanelRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 export function ConversationHeader({
-  title, details, status, controls, dockOpen, onToggleDock,
+  title, details, status, controls, dockOpen, onToggleDock, dockButtonRef,
 }: {
   title: string
   details: ReactNode
@@ -11,6 +11,7 @@ export function ConversationHeader({
   controls: ReactNode
   dockOpen: boolean
   onToggleDock?: () => void
+  dockButtonRef?: Ref<HTMLButtonElement>
 }) {
   return (
     <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 py-1.5 sm:px-4">
@@ -32,7 +33,7 @@ export function ConversationHeader({
         {controls}
         {status}
         {onToggleDock && (
-          <button type="button" aria-label="Side panel" aria-expanded={dockOpen}
+          <button ref={dockButtonRef} type="button" aria-label="Side panel" aria-expanded={dockOpen}
             onClick={onToggleDock}
             className="flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs hover:bg-muted aria-expanded:bg-accent/20"
           >

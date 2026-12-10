@@ -1,7 +1,8 @@
 import { ChevronRight, Plus, SquareTerminal, Workflow, X } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { DockDivider } from './dock-divider'
 
 export type ConversationDockTab = 'plans' | 'executors'
 
@@ -21,13 +22,28 @@ function openDockTab(state: ConversationDockState, tab: ConversationDockTab): Co
   return { open: true, tabs: state.tabs.includes(tab) ? state.tabs : [...state.tabs, tab], active: tab }
 }
 
-export function ConversationDock({ state, onStateChange, children }: {
+export function ConversationDock({
+  state, onStateChange, children, containerWidth, narrow, suspended, onClose,
+}: {
   state: ConversationDockState
   onStateChange: (next: ConversationDockState) => void
-  children: ReactNode
+  children: (layout: { narrow: boolean }) => ReactNode
+  containerWidth: number | null
+  narrow: boolean
+  suspended: boolean
+  onClose: () => void
 }) {
   const id = useId()
+  const panel = useRef<HTMLElement>(null)
+  const [preferredWidth, setPreferredWidth] = useState<number | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const visible = state.open && !suspended
+  const min = 320
+  const max = containerWidth === null ? 760 : Math.min(760, containerWidth - 360 - 8)
+  const width = Math.max(min, Math.min(max, preferredWidth ?? Math.round((containerWidth ?? 1000) * 0.46)))
+  useEffect(() => {
+    if (visible && narrow) panel.current?.focus()
+  }, [visible, narrow])
   const [active, tabs] = [state.active, state.tabs]
   const open = (tab: ConversationDockTab) => {
     setMenuOpen(false)
@@ -49,9 +65,19 @@ export function ConversationDock({ state, onStateChange, children }: {
     )
   })
 
-  if (!state.open) return null
+  if (!visible) return null
   return (
-    <aside aria-label="Conversation side panel" className="flex min-h-0 w-[46%] min-w-72 max-w-full shrink-0 flex-col border-l border-border bg-card">
+    <>
+    {!narrow && <DockDivider width={width} min={min} max={max} onWidthChange={setPreferredWidth} />}
+    <aside ref={panel} tabIndex={-1} aria-label="Conversation side panel"
+      className={cn('flex min-h-0 w-[46%] max-w-full shrink-0 flex-col bg-card focus:outline-none', narrow && 'w-full')}
+      style={narrow || containerWidth === null ? undefined : { width }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented || menuOpen) return
+        event.preventDefault()
+        onClose()
+      }}
+    >
       <div className="flex min-h-10 shrink-0 items-center gap-1 border-b border-border px-2">
         {tabs.length !== 0 && (
           <div role="tablist" aria-label="Side panel tabs" className="flex min-w-0 items-center gap-1">
@@ -93,7 +119,7 @@ export function ConversationDock({ state, onStateChange, children }: {
         </Popover>
         <button type="button" aria-label="Close side panel"
           className="ms-auto grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted"
-          onClick={() => onStateChange({ ...state, open: false })}
+          onClick={onClose}
         ><X className="size-4" aria-hidden /></button>
       </div>
       {active === null ? (
@@ -102,9 +128,10 @@ export function ConversationDock({ state, onStateChange, children }: {
         </div>
       ) : (
         <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${active}`} className="flex min-h-0 flex-1 flex-col">
-          {children}
+          {children({ narrow })}
         </div>
       )}
     </aside>
+    </>
   )
 }

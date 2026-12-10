@@ -30,12 +30,12 @@ Every task's checks run from `web/`: the tests it names, then `npm run typecheck
 - Verified: 20 conversation tests, typecheck, lint, build and 82 code map and architecture checks.
 
 ### F-169 · Resize the conversation dock
-- Status: todo
+- Status: done
 - Plan: [Task 2](plans/2026-12-10-resizable-conversation-side-panel.md#task-2--resize-the-dock-without-losing-conversation-space)
 - Read: `web/src/app/conversation/contract.yaml`
 - Touch: Task 2 **Files**
 - Needs: F-168
-- Done when: the dock supports pointer and keyboard resizing within the conversation width.
+- Verified: divider tests, lint, production build and 82 code map and architecture checks.
 
 ### F-170 · Open the existing plan graph inside the dock
 - Status: todo

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { Code2, MessageSquare } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { agentsQuery } from '@/api/aylul-profiles'
 import type { Plan, PlanTask } from '@/api/workflows'
 import type { Project } from '@/api/projects'
@@ -98,6 +98,21 @@ function Conversation({
   const navigate = useNavigate()
   const [side, setSide] = useState<ConversationPanel | null>(null)
   const [dock, setDock] = useState<ConversationDockState>({ open: false, tabs: [], active: null })
+  const layout = useRef<HTMLDivElement>(null)
+  const dockButton = useRef<HTMLButtonElement>(null)
+  const [containerWidth, setContainerWidth] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const container = layout.current
+    if (container === null) return
+    const width = container.getBoundingClientRect().width
+    if (width > 0) setContainerWidth(Math.floor(width))
+    const observer = new ResizeObserver(entries => {
+      const next = entries[0]?.contentRect.width
+      if (next !== undefined && next > 0) setContainerWidth(Math.floor(next))
+    })
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [])
   const [pointed, setPointed] = useState<PointedTask | null>(null)
   const [view, setView] = useState<'chat' | 'agent'>('chat')
   // Only a live `plan-show` for this tab arrives here (see `useConversation`).
@@ -123,6 +138,12 @@ function Conversation({
   const carried = useCarriedSend(threadId)
   const harness = thread?.harness ?? DEFAULT_HARNESS
   const planner = harness !== 'aylul' && project?.assistant !== true
+  const narrow = containerWidth !== null && containerWidth < 736
+  const narrowDock = planner && dock.open && side === null && narrow
+  const closeDock = () => {
+    setDock(current => ({ ...current, open: false }))
+    dockButton.current?.focus()
+  }
   const info = useQuery(harnessesQuery).data?.find((h) => h.kind === harness)
   // The kind itself until the list has answered.
   const label = info?.label ?? harness
@@ -153,6 +174,7 @@ function Conversation({
     <div className="flex h-full min-h-0 flex-col">
       <ConversationHeader
         title={thread?.title ?? 'Conversation'}
+        dockButtonRef={dockButton}
         dockOpen={side === null && dock.open}
         onToggleDock={planner ? () => {
           setSide(null)
@@ -215,8 +237,8 @@ function Conversation({
             />
         </>}
       />
-      <div className="flex min-h-0 flex-1">
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div ref={layout} className="flex min-h-0 flex-1">
+      <div hidden={narrowDock} className={cn('min-w-0 flex-1', !narrowDock && 'flex flex-col')}>
         <StreamBanner
           connection={c.stream.connection}
           problem={c.stream.problem}
@@ -303,9 +325,11 @@ function Conversation({
       {side?.kind === 'context' && contextState != null && (
         <ContextRecordPanel operationId={side.operationId} state={contextState} onClose={() => setSide(null)} />
       )}
-      {planner && side === null && (
-        <ConversationDock state={dock} onStateChange={setDock}>
-          <SkeletonContent label={dock.active === 'plans' ? 'Reading plans…' : 'Reading executions…'} layout="detail" />
+      {planner && (
+        <ConversationDock state={dock} onStateChange={setDock} containerWidth={containerWidth}
+          narrow={narrow} suspended={side !== null} onClose={closeDock}
+        >
+          {() => <SkeletonContent label={dock.active === 'plans' ? 'Reading plans…' : 'Reading executions…'} layout="detail" />}
         </ConversationDock>
       )}
       </div>
