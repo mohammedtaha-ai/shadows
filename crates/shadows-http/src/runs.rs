@@ -18,8 +18,8 @@ use super::AppState;
 use super::failure::{ErrorBody, RunFailure, RunRefusal};
 use super::transport::Transport;
 use shadows_core::{
-    Attempt, AttemptBrief, AttemptFile, AttemptId, FileDiff, PlanUsage, RecheckOutput,
-    TaskConflict, TaskProgress, TaskRun, WorkflowId,
+    Attempt, AttemptBrief, AttemptFile, AttemptId, FileDiff, PlanUsage, ProjectExecution,
+    ProjectId, RecheckOutput, TaskConflict, TaskProgress, TaskRun, WorkflowId,
 };
 
 /// A task of a plan version: `/api/workflows/{workflow}/versions/{version}/tasks/{task}`.
@@ -163,6 +163,25 @@ pub(super) async fn plan_usage(
     Path((workflow, version)): Path<(WorkflowId, i64)>,
 ) -> Result<Json<PlanUsage>, RunFailure> {
     Ok(Json(s.core.runs().plan_usage(&workflow, version).await?))
+}
+
+/// The project's running and recently ended attempts.
+#[utoipa::path(
+    get,
+    path = "/api/projects/{id}/executions",
+    tag = "runs",
+    params(("id" = ProjectId, Path, description = "The project")),
+    responses(
+        (status = 200, body = Vec<ProjectExecution>),
+        (status = 404, description = "NOT_FOUND", body = ErrorBody),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn project_executions(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+) -> Result<Json<Vec<ProjectExecution>>, RunFailure> {
+    Ok(Json(s.core.runs().project_executions(&project).await?))
 }
 
 /// The task's attempts, newest first.

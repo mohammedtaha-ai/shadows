@@ -1,9 +1,9 @@
 mod app;
-pub use core_runs::LiveAttempt;
 pub use core_runs::PlanUsage;
 pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};
 pub use core_runs::{Chooser, ExecutorChoice, ExecutorInput};
 pub use core_runs::{LastRecheck, RecheckBegan, RecheckCounts};
+pub use core_runs::{LiveAttempt, ProjectExecution};
 pub use core_runs::{ProjectRecheck, RecheckFailure, RecheckNotice};
 pub use core_runs::{RecheckOutput, RecheckRow, RecheckWatch};
 pub use core_runtime::RuntimeError;

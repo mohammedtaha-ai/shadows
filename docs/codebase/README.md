@@ -159,7 +159,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/harness.rs` | the routes over harnesses, their sessions included | `crates/shadows-http/src/harness.rs` |
 | `crates/shadows-http/src/thread.rs` | the routes that change a planning thread itself | `crates/shadows-http/src/thread.rs` |
 | `crates/shadows-http/src/workflow.rs` | the routes over plan versions | `crates/shadows-http/src/workflow.rs` |
-| `crates/shadows-http/src/runs.rs` | the routes over a task's attempts | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-http/src/runs.rs` | routes over executor runs | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/grants.rs` | the routes over external agents' MCP grants | `crates/shadows-http/src/grants.rs` |
 | `crates/shadows-http/src/external_wait.rs` | an external connection's wait for its reports over HTTP | `crates/shadows-http/src/external_wait.rs` |
 | `crates/shadows-http/src/instructions.rs` | the routes over a project's Planner instructions | `crates/shadows-http/src/instructions.rs` |

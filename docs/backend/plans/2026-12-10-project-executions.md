@@ -37,7 +37,7 @@
 - Modify `crates/core-runs/src/lib.rs`, `src/model.rs`, `src/store/mod.rs` and `crates/core-runs/contract.yaml`.
 - Modify `crates/shadows-core/src/lib.rs` to re-export the response type.
 - Modify `crates/shadows-http/src/runs.rs`, `src/routes/core.rs`, `src/contract.yaml` and `api/openapi.json` (generated).
-- Extend `crates/shadows/tests/runs_routes.rs` and the existing integration target `crates/shadows-core/tests/runs_attempts.rs`. Put project summary scenarios in `crates/shadows-core/tests/runs_attempts/project_executions.rs`. Update `docs/codebase/README.md` for ownership of the new route or module.
+- Extend `crates/shadows/tests/runs_routes.rs` for data and route verification and `crates/shadows/tests/openapi.rs` for the expected route inventory. Update `docs/codebase/README.md` for ownership of the route.
 
 **Interfaces**
 
@@ -65,4 +65,4 @@
 - [ ] **Run the red route test.** `cargo test --locked -p shadows --test runs_routes project_executions` fails at the missing endpoint.
 - [ ] **Implement and document the read.** Validate the project through `Projects::get`. Select only the shared request's recorded columns from `run_attempts`, with the project predicate on both the running and recent-ended groups, and a SQL limit of 20 on the ended group. Read both groups in one SQL snapshot. Order starts using parsed timestamps with a stable attempt ID tie-break. Resolve labels once per unique workflow ID in the service through its existing plan read. A missing version or task produces a null label. Propagate actual storage failures. Limit this task to the Runs service, the thin adapter and generated contract. Verify the existing project index serves the predicate before considering a migration.
 - [ ] **Regenerate OpenAPI.** In PowerShell from the root, run `$env:UPDATE_OPENAPI='1'` and then `cargo test --locked -p shadows --test openapi`. Unset `Env:UPDATE_OPENAPI` before verifying the committed snapshot. Inspect the snapshot diff for the new route and projected schema.
-- [ ] **Run the green checks.** Run `cargo test --locked -p shadows-core --test runs_attempts project_executions`, `cargo test --locked -p shadows --test runs_routes --test openapi --test codemap` and `cargo fmt --all --check`. Commit the scoped changes with `feat(runs): list project execution summaries`.
+- [ ] **Run the green checks.** Run `cargo test --locked -p shadows --test runs_routes --test openapi --test codemap` and `cargo fmt --all --check`. Commit the scoped changes with `feat(runs): list project execution summaries`.

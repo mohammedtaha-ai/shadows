@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use sqlx::SqliteConnection;
 
-use crate::model::{Attempt, AttemptId, AttemptState, Need};
+use crate::model::{Attempt, AttemptId, AttemptState, Need, ProjectExecution};
 use crate::scope::Scope;
 use crate::{Runs, RunsError};
 use core_db::{Actor, JournalEntry, Storage, StorageError};
@@ -50,6 +50,50 @@ struct AttemptRow {
     report: Option<String>,
     addition: Option<String>,
     origin: String,
+}
+
+#[derive(sqlx::FromRow)]
+struct ExecutionRow {
+    id: String,
+    workflow_id: String,
+    version: i64,
+    task: i64,
+    number: i64,
+    thread_id: String,
+    state: String,
+    harness: String,
+    model: String,
+    effort: Option<String>,
+    started_at: String,
+    ended_at: Option<String>,
+}
+
+impl TryFrom<ExecutionRow> for ProjectExecution {
+    type Error = StorageError;
+
+    fn try_from(row: ExecutionRow) -> Result<Self, Self::Error> {
+        let small = |n: i64| {
+            u32::try_from(n).map_err(|_| StorageError::Constraint("run_attempts number".into()))
+        };
+        let state = AttemptState::parse(&row.state)
+            .ok_or_else(|| StorageError::Constraint(format!("run_attempts.state {}", row.state)))?;
+        Ok(Self {
+            id: AttemptId::from_recorded(row.id),
+            workflow_id: WorkflowId::from_recorded(row.workflow_id),
+            version: row.version,
+            task: small(row.task)?,
+            number: small(row.number)?,
+            thread_id: ThreadId::from_recorded(row.thread_id),
+            state,
+            harness: row.harness,
+            model: row.model,
+            effort: row.effort,
+            started_at: row.started_at,
+            ended_at: row.ended_at,
+            plan_title: None,
+            task_title: None,
+        })
+    }
 }
 
 pub(super) struct RunsStore {
@@ -890,6 +934,37 @@ impl RunsStore {
                 })
             })
             .await
+    }
+
+    pub async fn project_executions(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<ProjectExecution>, RunsError> {
+        let rows: Vec<ExecutionRow> = sqlx::query_as(
+            "WITH project_attempts AS (
+                 SELECT id, workflow_id, version, task, number, thread_id, state,
+                        harness, model, effort, started_at, ended_at,
+                        substr(started_at, 1, 19) ||
+                            substr(rtrim(substr(started_at, 21), 'Z') || '000000000', 1, 9) AS start_key
+                 FROM run_attempts WHERE project_id = ?
+             )
+             SELECT id, workflow_id, version, task, number, thread_id, state,
+                    harness, model, effort, started_at, ended_at
+             FROM project_attempts
+             WHERE state = 'running' OR id IN (
+                 SELECT id FROM project_attempts WHERE state <> 'running'
+                 ORDER BY start_key DESC, id DESC
+                 LIMIT 20
+             )
+             ORDER BY (state = 'running') DESC, start_key DESC, id DESC",
+        )
+        .bind(project.as_str())
+        .fetch_all(self.storage.reader())
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(ProjectExecution::try_from)
+            .collect::<Result<_, _>>()?)
     }
 
     /// A task's attempts, newest first.

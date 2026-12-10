@@ -230,6 +230,7 @@ fn the_document_names_every_route() {
             "GET /api/projects/{id}/elements",
             "GET /api/projects/{id}/elements/{element}/revisions",
             "GET /api/projects/{id}/events",
+            "GET /api/projects/{id}/executions",
             "GET /api/projects/{id}/map-proposals",
             "GET /api/projects/{id}/plan-map",
             "GET /api/projects/{id}/planner-extensions",

@@ -7516,6 +7516,83 @@
         ],
         "type": "object"
       },
+      "ProjectExecution": {
+        "description": "The recorded identity and display fields needed to inspect an executor.",
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "harness": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/AttemptId"
+          },
+          "model": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "plan_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AttemptState"
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "task_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thread_id": {
+            "$ref": "#/components/schemas/ThreadId"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "workflow_id": {
+            "$ref": "#/components/schemas/WorkflowId"
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "version",
+          "task",
+          "number",
+          "thread_id",
+          "state",
+          "harness",
+          "model",
+          "started_at"
+        ],
+        "type": "object"
+      },
       "ProjectId": {
         "format": "uuid",
         "type": "string"
@@ -17622,6 +17699,61 @@
         "summary": "A project's plan/design notifications, replayed then live on the same\njournal tail as `/api/subscribe`. `durable` carries `{seq, kind,\noperation_id, thread_id, payload: {plan_id, workflow_id}}`, no plan content.\nArchive notifications name the plan's latest version to refetch.\nProjectDesignChanged carries project_id, revision, changed_parts,\nchanged_outcomes and vision_changed, never the vision content.\nPermissionsChanged names a request_id and waiting/answered/refused state on\nthe AYLUL project; clients refetch GET /api/aylul/permissions for current options.\nMessageAdded carries a group_id and group-local seq in its payload.\nUse the outer durable seq to resume the project stream.",
         "tags": [
           "stream"
+        ]
+      }
+    },
+    "/api/projects/{id}/executions": {
+      "get": {
+        "operationId": "project_executions",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectExecution"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "The project's running and recently ended attempts.",
+        "tags": [
+          "runs"
         ]
       }
     },

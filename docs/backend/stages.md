@@ -37,12 +37,12 @@ The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-
 at `627a0e94`.
 
 ### B-291 · Serve the project execution summary
-- Status: todo
+- Status: done
 - Plan: [Task 1](plans/2026-12-10-project-executions.md#task-1--serve-the-project-execution-summary)
 - Read: `crates/core-runs/contract.yaml`, `docs/shared/requests/2026-12-10-project-executions.md`
 - Touch: Task 1 **Files**
 - Needs: accepted project executions request
-- Done when: project scope, running and recent ordering, exact thread IDs, and generated OpenAPI are verified.
+- Verified: 18 run-route tests, 10 OpenAPI tests and the backend code map pass. The route test checks the exact 20 recent IDs, project isolation, legacy timestamp precision, nullable labels and thread identity.
 
 ### Shipped
 

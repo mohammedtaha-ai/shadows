@@ -23,6 +23,97 @@ mod stream;
 use app::{App, call, post};
 
 #[tokio::test]
+async fn project_executions_lists_only_running_and_the_newest_twenty_starts() {
+    let (app, workflow) = runs_app().await;
+    let path = format!("/api/projects/{}/executions", app.project);
+    assert_eq!(call(&app, "GET", &path, None).await, (200, json!([])));
+    assert_eq!(
+        call(&app, "GET", "/api/projects/missing/executions", None)
+            .await
+            .0,
+        404
+    );
+    let (other, _) = app::other_project(&app).await;
+    let project = app.project.to_string();
+    let workflow = workflow.to_string();
+    let thread = app.thread.to_string();
+    app.storage
+        .write_txn(move |conn| {
+            Box::pin(async move {
+                for number in 1..=24 {
+                    let id = format!("attempt-{number:02}");
+                    let owner = if number == 24 { other.as_str() } else { &project };
+                    let starts = match number {
+                        18 => "2026-12-10T00:00:19.100000001Z".into(),
+                        19 => "2026-12-10T00:00:19.1Z".into(),
+                        22 | 23 => "2026-12-10T00:00:22Z".into(),
+                        _ => format!("2026-12-10T00:00:{number:02}Z"),
+                    };
+                    let ended = (number <= 21).then(|| {
+                        if number == 1 { "2026-12-11T00:00:00Z" } else { "2026-12-10T01:00:00Z" }
+                    });
+                    sqlx::query(
+                        "INSERT INTO run_attempts
+                         (id, project_id, workflow_id, version, task, number, thread_id,
+                          model, state, writes_json, started_at, ended_at, command_id, fingerprint, report)
+                         VALUES (?, ?, ?, 1, 1, ?, ?, 'fixture', ?, '[]', ?, ?, ?, 'fixture', 'internal report')",
+                    )
+                    .bind(&id)
+                    .bind(owner)
+                    .bind(if number == 22 { "unavailable-workflow" } else { &workflow })
+                    .bind(number)
+                    .bind(if number == 22 { "old-executor-thread" } else { &thread })
+                    .bind(if ended.is_some() { "failed" } else { "running" })
+                    .bind(starts)
+                    .bind(ended)
+                    .bind(&id)
+                    .execute(&mut *conn)
+                    .await?;
+                }
+                Ok(())
+            })
+        })
+        .await
+        .unwrap();
+    let (status, body) = call(&app, "GET", &path, None).await;
+    assert_eq!(status, 200, "{body}");
+    let rows = body.as_array().unwrap();
+    let ids: Vec<_> = rows.iter().map(|row| row["id"].as_str().unwrap()).collect();
+    assert_eq!(
+        ids,
+        [
+            "attempt-23",
+            "attempt-22",
+            "attempt-21",
+            "attempt-20",
+            "attempt-18",
+            "attempt-19",
+            "attempt-17",
+            "attempt-16",
+            "attempt-15",
+            "attempt-14",
+            "attempt-13",
+            "attempt-12",
+            "attempt-11",
+            "attempt-10",
+            "attempt-09",
+            "attempt-08",
+            "attempt-07",
+            "attempt-06",
+            "attempt-05",
+            "attempt-04",
+            "attempt-03",
+            "attempt-02"
+        ]
+    );
+    assert_eq!(rows[1]["thread_id"], "old-executor-thread");
+    assert_eq!(rows[1]["state"], "running");
+    assert!(rows[0]["task_title"].is_string());
+    assert!(rows[1]["task_title"].is_null());
+    assert!(rows.iter().all(|row| row.get("report").is_none()));
+}
+
+#[tokio::test]
 async fn plan_usage_is_served() {
     let (app, workflow) = runs_app().await;
     let base = format!("/api/workflows/{workflow}/versions");

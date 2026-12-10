@@ -238,6 +238,25 @@ pub struct Attempt {
     pub ended_at: Option<String>,
 }
 
+/// The recorded identity and display fields needed to inspect an executor.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, utoipa::ToSchema)]
+pub struct ProjectExecution {
+    pub id: AttemptId,
+    pub workflow_id: WorkflowId,
+    pub version: i64,
+    pub task: u32,
+    pub number: u32,
+    pub thread_id: ThreadId,
+    pub state: AttemptState,
+    pub harness: String,
+    pub model: String,
+    pub effort: Option<String>,
+    pub started_at: String,
+    pub ended_at: Option<String>,
+    pub plan_title: Option<String>,
+    pub task_title: Option<String>,
+}
+
 /// An attempt whose scope has not yet been released.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct LiveAttempt {
