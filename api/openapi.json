@@ -2696,6 +2696,10 @@
         ],
         "type": "object"
       },
+      "DesignOfferId": {
+        "format": "uuid",
+        "type": "string"
+      },
       "DesignOp": {
         "oneOf": [
           {
@@ -7437,6 +7441,26 @@
           "created_at": {
             "type": "string"
           },
+          "design_offer_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DesignOfferId"
+              }
+            ]
+          },
+          "design_parent_thread_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadId"
+              }
+            ]
+          },
           "forked_from_thread": {
             "description": "The thread this one was forked from, if it is a fork.",
             "type": [
@@ -9725,6 +9749,25 @@
         ],
         "type": "object"
       },
+      "StartDesignSession": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "designer_harness": {
+            "type": "string"
+          },
+          "offer_id": {
+            "$ref": "#/components/schemas/DesignOfferId"
+          }
+        },
+        "required": [
+          "command_id",
+          "offer_id",
+          "designer_harness"
+        ],
+        "type": "object"
+      },
       "StartTurn": {
         "description": "Starts a turn as one command.",
         "properties": {
@@ -10965,7 +11008,9 @@
           "RoadmapProposal",
           "DecisionProposal",
           "PersonQuestion",
-          "ProjectChange"
+          "ProjectChange",
+          "DesignSessionOffer",
+          "DesignSessionMessage"
         ],
         "type": "string"
       },
@@ -19502,6 +19547,94 @@
           }
         },
         "summary": "Creates a planning thread in a project.",
+        "tags": [
+          "threads"
+        ]
+      }
+    },
+    "/api/projects/{id}/threads/{parent}/design-sessions": {
+      "post": {
+        "operationId": "start_design_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "parent",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartDesignSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningThread"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
         "tags": [
           "threads"
         ]

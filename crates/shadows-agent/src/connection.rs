@@ -51,6 +51,9 @@ pub struct SessionSetup {
     /// The only skills the session lists (`_meta.claudeCode.options.skills`).
     /// `None` sends none.
     pub skills: Option<Vec<String>>,
+    /// A named project agent chosen for the managed Claude designer.
+    pub claude_agent: Option<&'static str>,
+    pub codex_designer: bool,
 }
 
 /// Transport settings. The header and environment values stay out of Debug.

@@ -50,6 +50,7 @@ struct Routers {
     project: ToolRouter<Shadows>,
     external: ToolRouter<Shadows>,
     executor: ToolRouter<Shadows>,
+    designer: ToolRouter<Shadows>,
 }
 
 impl Tools {
@@ -57,6 +58,7 @@ impl Tools {
         let every = Shadows::plan_tool_router()
             + Shadows::code_tool_router()
             + Shadows::turn_tool_router()
+            + Shadows::design_session_tool_router()
             + Shadows::agreement_tool_router()
             + Shadows::workspace_tool_router()
             + Shadows::decision_tool_router()
@@ -80,12 +82,14 @@ impl Tools {
             only(shadows_core::Grants::tools_for(GrantKind::Executor)),
         );
         let external = project.clone() + Shadows::external_tool_router();
+        let designer = only(shadows_core::Grants::tools_for(GrantKind::Designer));
         Self(Arc::new(Routers {
             every,
             thread,
             project,
             external,
             executor,
+            designer,
         }))
     }
 
@@ -94,6 +98,7 @@ impl Tools {
             GrantKind::Thread => &self.0.thread,
             GrantKind::Project => &self.0.project,
             GrantKind::Executor => &self.0.executor,
+            GrantKind::Designer => &self.0.designer,
         }
     }
 }

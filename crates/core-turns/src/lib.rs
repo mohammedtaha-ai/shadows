@@ -18,6 +18,7 @@
 //! through `Turns` only.
 
 mod changes;
+mod design_session;
 mod entries;
 mod error;
 mod handles;
@@ -360,10 +361,15 @@ impl Turns {
                 .await;
             return Err(TurnsError::ThreadBusy);
         }
-        let planning = self
-            .planning_context(&thread_id, &context.project_id)
-            .await
-            .map_err(|error| error.to_string());
+        let planning = if context.design_offer_id.is_some() {
+            self.designer_context(&thread_id)
+                .await
+                .map_err(|error| error.to_string())
+        } else {
+            self.planning_context(&thread_id, &context.project_id)
+                .await
+                .map_err(|error| error.to_string())
+        };
         let turn = Turn {
             command: &command,
             attachments: &attachments,

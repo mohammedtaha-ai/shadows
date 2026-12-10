@@ -59,6 +59,11 @@
 # owns whether it replaces the title.
 
 name: harness
+designer_opening: >
+  The stored design offer selects the designer setup for a planning thread.
+  Claude receives the named project agent. Codex receives the designer's
+  compiled role, project additions, enabled skills and configured MCP servers.
+  The opening receives its own grant and never inherits Planner instructions.
 layer_catalog: 'Planner standards text lists every kind presence and its layers with required/optional roles and allowed dependencies. The prompt explains places, module patterns, not-used reasons and grouping parts. Tested by planner_mcp::the_standards_text_lists_backend_layers.'
 # Planner instructions map responsibilities into the chosen framework's layout.
 # Map approval opens Roadmap; framework scaffolding is a task of the Setup plan,

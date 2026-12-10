@@ -257,11 +257,16 @@ impl CodexProgram {
 }
 
 fn planner_server(setup: &SessionSetup) -> Result<(&str, &str), ConnectionError> {
-    let [McpServerSpec::Http { name, url, headers }] = setup.mcp.as_slice() else {
+    let Some(McpServerSpec::Http { name, url, headers }) = setup.mcp.first() else {
         return Err(ConnectionError::Protocol(
             "Codex needs one Shadows HTTP MCP server",
         ));
     };
+    if !setup.codex_designer && setup.mcp.len() != 1 {
+        return Err(ConnectionError::Protocol(
+            "Codex needs one Shadows HTTP MCP server",
+        ));
+    }
     let token = headers
         .iter()
         .find(|(key, _)| key.eq_ignore_ascii_case("Authorization"))

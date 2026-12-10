@@ -63,6 +63,12 @@ modules:
   store/mod.rs: private ThreadsStore handle
   store/thread.rs: planning thread records
   store/entry.rs: ordinal entry persistence
+  store/design_session.rs: linked design conversation persistence
+  # design_offer_in and designer_offer_in resolve the immutable Screen scope.
+  # record_design_offer_in and create_design_child_in persist one child per offer.
+  # is_designer_in derives the role from the stored association.
+  # designer_entries_in, designer_report_source_in, recent_designer_messages_in
+  # and design_delivery_in read visible entries in the caller's snapshot.
   store/fork.rs: completed-entry forks
   store/remove.rs: atomic thread removal
   store/title.rs: title replacement persistence

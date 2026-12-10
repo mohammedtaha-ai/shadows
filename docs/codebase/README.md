@@ -62,6 +62,9 @@ pattern to follow, not merely an example.
 
 | Module | Its one job | Reference file |
 |---|---|---|
+| `crates/core-threads/src/store/design_session.rs` | linked design conversation persistence | `crates/core-threads/contract.yaml` |
+| `crates/core-turns/src/design_session.rs` | linked design conversation commands | `crates/core-turns/contract.yaml` |
+| `crates/shadows-mcp/src/design_session_tools.rs` | design conversation MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/core-runs/src/recheck.rs` | rechecking done tasks | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/rechecks.rs` | recheck persistence | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/recheck_live.rs` | a running recheck's output in memory | `crates/core-runs/contract.yaml` |

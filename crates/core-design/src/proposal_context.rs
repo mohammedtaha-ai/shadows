@@ -79,7 +79,9 @@ impl Design {
                 let ctx = external.command(kind, params, Self::external_command_id(command_id)?);
                 Ok((Approver::External(external), ctx))
             }
-            GrantKind::Executor => Err(core_grants::GrantsError::GrantScope.into()),
+            GrantKind::Executor | GrantKind::Designer => {
+                Err(core_grants::GrantsError::GrantScope.into())
+            }
         }
     }
 }

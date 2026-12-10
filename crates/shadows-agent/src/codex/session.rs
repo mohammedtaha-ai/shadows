@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::{Connection, GRANT_ENV, planner_server};
 use crate::TurnSettings;
 use crate::choices::{Choice, Offered, OptionIds};
-use crate::connection::{ConnectionError, Opened, SessionSetup, SessionStart};
+use crate::connection::{ConnectionError, McpServerSpec, Opened, SessionSetup, SessionStart};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -240,6 +240,42 @@ impl Connection {
                 }
             }
         });
+        let mut designer_servers = std::collections::BTreeSet::new();
+        if setup.codex_designer {
+            for server in setup.mcp.iter().skip(1) {
+                let (name, config) = match server {
+                    McpServerSpec::Http { name, url, headers } => {
+                        let headers: std::collections::BTreeMap<_, _> = headers
+                            .iter()
+                            .map(|(name, value)| (name.as_str(), value.as_str()))
+                            .collect();
+                        (
+                            name,
+                            json!({"url": url, "http_headers": headers, "required": true}),
+                        )
+                    }
+                    McpServerSpec::Stdio {
+                        name,
+                        command,
+                        args,
+                        env,
+                    } => {
+                        let env: std::collections::BTreeMap<_, _> = env
+                            .iter()
+                            .map(|(name, value)| (name.as_str(), value.as_str()))
+                            .collect();
+                        (
+                            name,
+                            json!({"command": command, "args": args, "env": env, "required": true}),
+                        )
+                    }
+                };
+                if name == "shadows" || !designer_servers.insert(name.as_str()) {
+                    return Err(ConnectionError::Protocol("duplicate designer MCP server"));
+                }
+                params["config"][format!("mcp_servers.{name}")] = config;
+            }
+        }
         if let (Value::Object(params), Value::Object(mode)) = (&mut params, policy.thread_params())
         {
             params.extend(mode);
@@ -259,7 +295,13 @@ impl Connection {
                 "thread/fork"
             }
         };
-        let opened: Value = self.rpc.request(method, params).await?;
+        let opened: Value = self.rpc.request(method, params).await.map_err(|error| {
+            if designer_servers.is_empty() {
+                error
+            } else {
+                ConnectionError::Protocol("Codex could not open the configured designer session")
+            }
+        })?;
         let thread = opened.pointer("/thread/id").and_then(Value::as_str).ok_or(
             ConnectionError::Protocol("Codex did not return a thread ID"),
         )?;
@@ -292,7 +334,8 @@ impl Connection {
                 "Codex did not accept the Planner sandbox policy",
             ));
         }
-        self.verify_tools(thread, permitted_tools).await?;
+        self.verify_tools(thread, permitted_tools, designer_servers)
+            .await?;
         let catalog = self.catalog().await?;
         let model = opened["model"].as_str().ok_or(ConnectionError::Protocol(
             "Codex did not report its selected model",
@@ -324,7 +367,12 @@ impl Connection {
         })
     }
 
-    async fn verify_tools(&self, thread: &str, permitted: &[&str]) -> Result<(), ConnectionError> {
+    async fn verify_tools(
+        &self,
+        thread: &str,
+        permitted: &[&str],
+        mut designer_servers: std::collections::BTreeSet<&str>,
+    ) -> Result<(), ConnectionError> {
         let inventory: Value = self
             .rpc
             .request(
@@ -352,6 +400,12 @@ impl Connection {
                     "Codex returned an invalid MCP tool list",
                 ))?;
             let empty = |name: &str| server[name].as_array().is_some_and(Vec::is_empty);
+            if server["name"]
+                .as_str()
+                .is_some_and(|name| designer_servers.remove(name))
+            {
+                continue;
+            }
             if !empty("resources") || !empty("resourceTemplates") {
                 return Err(ConnectionError::Protocol(
                     "Codex exposed unexpected MCP resources",
@@ -371,6 +425,11 @@ impl Connection {
                     ));
                 }
             }
+        }
+        if !designer_servers.is_empty() {
+            return Err(ConnectionError::Protocol(
+                "Codex did not initialize every configured designer MCP server",
+            ));
         }
         if !shadows {
             return Err(ConnectionError::Protocol(

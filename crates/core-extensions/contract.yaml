@@ -68,6 +68,7 @@ shapes:
     note: Agent library and resolved MCP servers with a private guard held through home projection.
 
 functions:
+  designer_snapshot: "Resolves the enabled Codex designer MCP servers and skills under the extension library guard."
   designer_extensions: "Lists project-specific Codex designer skill and MCP switches, plus unsupported plugins with a reason."
   set_designer_extension: "Sets a Codex designer skill or MCP switch by an idempotent person command without changing any Planner switch."
   new: "public: (storage: Arc<Storage>, secrets: Arc<Secrets>, home_root: Option<PathBuf>) -> Arc<Extensions>"

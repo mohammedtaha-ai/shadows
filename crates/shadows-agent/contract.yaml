@@ -1,4 +1,9 @@
 name: shadows-agent
+designer_opening: >
+  The Claude adapter receives the named UI/UX agent option. A Codex designer
+  may add explicit session MCP configuration after Shadows. The app-server
+  inventory must include every configured server, with Shadows still matching
+  its exact grant tool list.
 version: 1
 status: current
 source: crates/shadows-agent/src

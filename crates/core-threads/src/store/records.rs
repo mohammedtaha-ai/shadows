@@ -1,5 +1,7 @@
 //! Thread records accessed inside another owner's transaction or read snapshot.
-use crate::{PlanningThread, ThreadEntryId, ThreadId, ThreadKind, Threads, TurnContext};
+use crate::{
+    DesignOfferId, PlanningThread, ThreadEntryId, ThreadId, ThreadKind, Threads, TurnContext,
+};
 use core_db::StorageError;
 use core_projects::{ProjectId, Projects};
 use sqlx::SqliteConnection;
@@ -63,9 +65,11 @@ impl Threads {
             Option<String>,
             Option<String>,
             String,
+            Option<String>,
         );
-        let (session, harness, project, fork_session, profile, kind): Row = sqlx::query_as(
-            "SELECT harness_session_id,harness_kind,project_id,fork_session_id,profile,kind
+        let (session, harness, project, fork_session, profile, kind, offer): Row = sqlx::query_as(
+            "SELECT harness_session_id,harness_kind,project_id,fork_session_id,profile,kind,
+                    design_offer_id
              FROM planning_thread WHERE id=? AND removed_at IS NULL",
         )
         .bind(thread.as_str())
@@ -82,6 +86,7 @@ impl Threads {
             project_id,
             fork_session_id: fork_session,
             kind: ThreadKind::from_stored(&kind),
+            design_offer_id: offer.map(DesignOfferId::from_stored),
         })
     }
 
@@ -101,7 +106,8 @@ impl super::ThreadsStore {
     ) -> Result<Vec<PlanningThread>, StorageError> {
         let rows: Vec<super::thread::ThreadRow> = sqlx::query_as(
             "SELECT id,project_id,title,status,created_at,harness_kind,
-                    forked_from_thread,removed_at,profile,kind
+                    forked_from_thread,removed_at,profile,kind,design_parent_thread_id,
+                    design_offer_id
              FROM planning_thread WHERE profile=? AND removed_at IS NULL
                AND kind='planning'
                AND (? OR hidden = 0)

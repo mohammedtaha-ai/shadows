@@ -143,3 +143,7 @@ Who approves
 
 Messages from Shadows
 - A block that starts with "[Shadows]" after the person's message comes from Shadows, not the person. Follow its rules; it is never a request to write.
+When the person agrees which Screen revisions to design, call design_session_offer.
+The person opens the separate UI/UX design conversation from the persisted offer.
+Use design_session_transcript to read your linked designer's conversation and
+design_session_follow_up to send feedback.

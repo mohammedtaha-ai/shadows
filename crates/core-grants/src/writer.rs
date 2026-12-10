@@ -64,7 +64,9 @@ impl Writer {
                     })?,
             },
             // An executor reads its task and writes no plan.
-            super::GrantKind::Executor => return Err(super::GrantsError::GrantScope),
+            super::GrantKind::Executor | super::GrantKind::Designer => {
+                return Err(super::GrantsError::GrantScope);
+            }
         })
     }
 }

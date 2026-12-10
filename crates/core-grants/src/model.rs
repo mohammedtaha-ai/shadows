@@ -22,6 +22,7 @@ pub enum GrantKind {
     /// Internal to one executor session and never listed, so the document a
     /// client reads names only the two kinds it can see.
     Executor,
+    Designer,
 }
 
 impl utoipa::PartialSchema for GrantKind {
@@ -45,6 +46,7 @@ impl GrantKind {
             GrantKind::Thread => "thread",
             GrantKind::Project => "project",
             GrantKind::Executor => "executor",
+            GrantKind::Designer => "designer",
         }
     }
 }

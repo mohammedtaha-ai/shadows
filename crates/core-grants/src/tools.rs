@@ -1,7 +1,7 @@
 //! The tools each grant kind permits.
 use super::{GrantKind, Grants};
 /// Only the Planner may show a plan in a person's conversation.
-const THREAD_TOOLS: [&str; 49] = [
+const THREAD_TOOLS: &[&str] = &[
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -26,6 +26,9 @@ const THREAD_TOOLS: [&str; 49] = [
     "design_element_put",
     "design_element_delete",
     "design_elements",
+    "design_session_offer",
+    "design_session_follow_up",
+    "design_session_transcript",
     "project_state",
     "code_where",
     "workspace_get",
@@ -124,9 +127,10 @@ const EXECUTOR_TOOLS: [&str; 5] = [
 impl Grants {
     pub fn tools_for(kind: GrantKind) -> &'static [&'static str] {
         match kind {
-            GrantKind::Thread => &THREAD_TOOLS,
+            GrantKind::Thread => THREAD_TOOLS,
             GrantKind::Project => &PROJECT_TOOLS,
             GrantKind::Executor => &EXECUTOR_TOOLS,
+            GrantKind::Designer => &["design_session_report", "design_session_transcript"],
         }
     }
 }

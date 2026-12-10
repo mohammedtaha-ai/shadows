@@ -207,6 +207,14 @@ impl Extensions {
             .await
     }
 
+    pub async fn designer_snapshot(
+        &self,
+        project: &core_projects::ProjectId,
+    ) -> Result<crate::AgentExtensionSnapshot, ExtensionsError> {
+        self.snapshot(&crate::model::Holder::CodexDesigner(project.clone()))
+            .await
+    }
+
     async fn snapshot(
         &self,
         holder: &crate::model::Holder,

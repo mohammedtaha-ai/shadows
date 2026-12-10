@@ -196,7 +196,7 @@ impl Runs {
         let (asker, asker_grant) = match grant.kind {
             GrantKind::Thread => (grant.thread_id.clone(), None),
             GrantKind::Project => (None, Some(grant.id.clone())),
-            GrantKind::Executor => (None, None),
+            GrantKind::Executor | GrantKind::Designer => (None, None),
         };
         self.ask_project_recheck(command, workflow, asker, asker_grant)
             .await

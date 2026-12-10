@@ -54,6 +54,7 @@ version: 1
 status: current
 source: crates/core-turns/src
 modules:
+  design_session.rs: linked design conversation commands
   planning/mod.rs: Planning context compilation
   planning/block.rs: Planning context rendering
   planning/budget.rs: Planning context budgets

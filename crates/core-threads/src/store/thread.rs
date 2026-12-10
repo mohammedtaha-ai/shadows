@@ -131,7 +131,8 @@ impl super::ThreadsStore {
         // varying precision. Other entries must not promote a conversation.
         let rows: Vec<ThreadRow> = sqlx::query_as(
             "SELECT t.id, t.project_id, t.title, t.status, t.created_at, t.harness_kind,
-                    t.forked_from_thread, t.removed_at, t.profile, t.kind
+                    t.forked_from_thread, t.removed_at, t.profile, t.kind,
+                    t.design_parent_thread_id, t.design_offer_id
                FROM planning_thread t
                LEFT JOIN durable_event e
                  ON e.thread_id = t.id AND e.kind = 'PlanningThreadCreated'
@@ -155,7 +156,7 @@ impl super::ThreadsStore {
 /// transaction. `NotFound`, not the foreign key's constraint failure: a
 /// thread asked for under a project that does not exist names something
 /// missing, not a conflict with what is stored.
-async fn insert_thread(
+pub(super) async fn insert_thread(
     conn: &mut SqliteConnection,
     project_id: &ProjectId,
     title: &str,
@@ -203,6 +204,8 @@ pub(super) type ThreadRow = (
     Option<String>,
     Option<String>,
     String,
+    Option<String>,
+    Option<String>,
 );
 
 impl super::ThreadsStore {
@@ -218,6 +221,8 @@ impl super::ThreadsStore {
             removed_at: r.7,
             profile: r.8,
             kind: ThreadKind::from_stored(&r.9),
+            design_parent_thread_id: r.10.map(ThreadId::from_stored),
+            design_offer_id: r.11.map(crate::DesignOfferId::from_stored),
         }
     }
 }
@@ -229,7 +234,7 @@ impl super::ThreadsStore {
     ) -> Result<PlanningThread, StorageError> {
         let row: ThreadRow = sqlx::query_as(
             "SELECT id, project_id, title, status, created_at, harness_kind, \
-         forked_from_thread, removed_at, profile, kind
+         forked_from_thread, removed_at, profile, kind, design_parent_thread_id, design_offer_id
            FROM planning_thread WHERE id = ?",
         )
         .bind(id.as_str())
@@ -328,6 +333,9 @@ impl crate::Threads {
         actor: Actor,
         ts: &str,
     ) -> Result<PlanningThread, crate::ThreadsError> {
+        if crate::Threads::is_designer_in(conn, thread).await? {
+            return Err(crate::ThreadsError::HarnessLocked);
+        }
         sqlx::query("UPDATE planning_thread SET harness_kind = ? WHERE id = ?")
             .bind(harness)
             .bind(thread.as_str())

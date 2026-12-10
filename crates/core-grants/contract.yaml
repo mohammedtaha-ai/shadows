@@ -95,6 +95,7 @@ shapes:
     Thread: unit
     Project: unit
     Executor: unit
+    Designer: "Internal thread grant derived from the stored design link and scoped to designer tools."
   Token:
     # `shd_` and two simple v4 UUIDs: 68 characters, 244 random bits.
     # Private field; Debug never prints it.
@@ -116,6 +117,7 @@ modules:
   error.rs: grant refusal mapping
   store/mod.rs: grant persistence
   tools.rs: grant tool policy
+  # check_designer_in validates the grant identity, project, thread, and role in the caller's snapshot.
   testing.rs: test-only grant entry points
 
 dependencies:

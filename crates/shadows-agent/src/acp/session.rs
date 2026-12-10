@@ -58,6 +58,9 @@ impl SessionSetup {
         if let Some(sources) = &self.setting_sources {
             options.insert("settingSources".into(), serde_json::json!(sources));
         }
+        if let Some(agent) = self.claude_agent {
+            options.insert("agent".into(), serde_json::json!(agent));
+        }
         if !self.permissions.is_empty() {
             options.insert(
                 "settings".into(),

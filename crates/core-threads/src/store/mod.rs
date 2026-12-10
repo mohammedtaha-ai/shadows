@@ -1,6 +1,7 @@
 //! Threads' private persistence over the shared database handle.
 
 mod attachment;
+mod design_session;
 mod entry;
 mod fork;
 mod records;

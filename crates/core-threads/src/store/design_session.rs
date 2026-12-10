@@ -1,0 +1,203 @@
+//! Durable links from Planner offers to separate design conversations.
+
+use core_db::{Actor, StorageError, Tx};
+use core_projects::ProjectId;
+
+use super::ThreadsStore;
+use super::thread::insert_thread;
+use crate::model::CreatedTitle;
+use crate::{
+    DesignOfferId, DesignScreenRef, DesignSessionOffer, PlanningThread, ThreadId, Threads,
+};
+
+impl Threads {
+    pub async fn recent_designer_messages_in(
+        conn: &mut Tx,
+        thread: &ThreadId,
+    ) -> Result<Vec<crate::ThreadEntry>, StorageError> {
+        let rows: Vec<super::entry::EntryRow> = sqlx::query_as(
+            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                    created_at, operation_id, card_json, attachments_json
+             FROM thread_entry WHERE thread_id=? AND kind='DesignSessionMessage'
+             ORDER BY ordinal DESC LIMIT 4",
+        )
+        .bind(thread.as_str())
+        .fetch_all(conn)
+        .await?;
+        rows.into_iter()
+            .rev()
+            .map(ThreadsStore::into_entry)
+            .collect()
+    }
+
+    pub async fn designer_offer_in(
+        conn: &mut Tx,
+        thread: &ThreadId,
+    ) -> Result<DesignSessionOffer, StorageError> {
+        let offer: String = sqlx::query_scalar(
+            "SELECT design_offer_id FROM planning_thread
+             WHERE id=? AND removed_at IS NULL AND design_offer_id IS NOT NULL",
+        )
+        .bind(thread.as_str())
+        .fetch_optional(&mut *conn)
+        .await?
+        .ok_or(StorageError::NotFound("linked design conversation"))?;
+        Self::design_offer_in(conn, &DesignOfferId::from_stored(offer)).await
+    }
+
+    pub async fn designer_entries_in(
+        conn: &mut Tx,
+        thread: &ThreadId,
+        after: i64,
+        limit: u32,
+        linked_only: bool,
+    ) -> Result<Vec<crate::ThreadEntry>, StorageError> {
+        let rows: Vec<super::entry::EntryRow> = sqlx::query_as(
+            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                    created_at, operation_id, card_json, attachments_json
+             FROM thread_entry WHERE thread_id=? AND ordinal>?
+               AND (kind='DesignSessionMessage' OR (NOT ? AND kind IN ('UserMessage','AgentMessage')))
+             ORDER BY ordinal LIMIT ?",
+        )
+        .bind(thread.as_str())
+        .bind(after)
+        .bind(linked_only)
+        .bind(limit)
+        .fetch_all(conn)
+        .await?;
+        rows.into_iter().map(ThreadsStore::into_entry).collect()
+    }
+
+    pub async fn designer_report_source_in(
+        conn: &mut Tx,
+        thread: &ThreadId,
+        ordinal: i64,
+    ) -> Result<crate::ThreadEntry, StorageError> {
+        let row: super::entry::EntryRow = sqlx::query_as(
+            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                    created_at, operation_id, card_json, attachments_json
+             FROM thread_entry WHERE thread_id=? AND ordinal=?
+               AND kind IN ('UserMessage','AgentMessage','DesignSessionMessage')",
+        )
+        .bind(thread.as_str())
+        .bind(ordinal)
+        .fetch_optional(conn)
+        .await?
+        .ok_or(StorageError::NotFound("source entry"))?;
+        ThreadsStore::into_entry(row)
+    }
+
+    pub async fn design_delivery_in(
+        conn: &mut Tx,
+        thread: &ThreadId,
+        entry_id: &str,
+    ) -> Result<crate::ThreadEntry, StorageError> {
+        let row: super::entry::EntryRow = sqlx::query_as(
+            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                    created_at, operation_id, card_json, attachments_json
+             FROM thread_entry WHERE thread_id=? AND id=? AND kind='DesignSessionMessage'",
+        )
+        .bind(thread.as_str())
+        .bind(entry_id)
+        .fetch_optional(conn)
+        .await?
+        .ok_or(StorageError::NotFound("design conversation message"))?;
+        ThreadsStore::into_entry(row)
+    }
+
+    pub async fn is_designer_in(conn: &mut Tx, thread: &ThreadId) -> Result<bool, StorageError> {
+        Ok(
+            sqlx::query_scalar(
+                "SELECT design_offer_id IS NOT NULL FROM planning_thread WHERE id=?",
+            )
+            .bind(thread.as_str())
+            .fetch_optional(conn)
+            .await?
+            .unwrap_or(false),
+        )
+    }
+
+    pub async fn design_offer_in(
+        conn: &mut Tx,
+        id: &DesignOfferId,
+    ) -> Result<DesignSessionOffer, StorageError> {
+        let (parent, screens): (String, String) = sqlx::query_as(
+            "SELECT parent_thread_id, screens_json FROM design_session_offer WHERE id = ?",
+        )
+        .bind(id.as_str())
+        .fetch_optional(conn)
+        .await?
+        .ok_or(StorageError::NotFound("design session offer"))?;
+        Ok(DesignSessionOffer {
+            offer_id: id.clone(),
+            parent_thread_id: ThreadId::from_stored(parent),
+            screens: serde_json::from_str(&screens)?,
+        })
+    }
+
+    pub async fn record_design_offer_in(
+        conn: &mut Tx,
+        parent: &ThreadId,
+        screens: Vec<DesignScreenRef>,
+    ) -> Result<DesignSessionOffer, StorageError> {
+        let id = DesignOfferId::generate();
+        sqlx::query(
+            "INSERT INTO design_session_offer(id, parent_thread_id, screens_json) VALUES (?,?,?)",
+        )
+        .bind(id.as_str())
+        .bind(parent.as_str())
+        .bind(serde_json::to_string(&screens)?)
+        .execute(conn)
+        .await?;
+        Ok(DesignSessionOffer {
+            offer_id: id,
+            parent_thread_id: parent.clone(),
+            screens,
+        })
+    }
+
+    pub async fn design_child_in(
+        conn: &mut Tx,
+        offer: &DesignOfferId,
+    ) -> Result<Option<PlanningThread>, StorageError> {
+        let child: Option<String> =
+            sqlx::query_scalar("SELECT id FROM planning_thread WHERE design_offer_id = ?")
+                .bind(offer.as_str())
+                .fetch_optional(&mut *conn)
+                .await?;
+        match child {
+            Some(id) => Ok(Some(
+                ThreadsStore::load_thread(conn, &ThreadId::from_stored(id)).await?,
+            )),
+            None => Ok(None),
+        }
+    }
+
+    pub async fn create_design_child_in(
+        conn: &mut Tx,
+        project: &ProjectId,
+        offer: &DesignSessionOffer,
+        harness: &str,
+        ts: &str,
+    ) -> Result<PlanningThread, StorageError> {
+        let id = insert_thread(
+            conn,
+            project,
+            "UI/UX design",
+            CreatedTitle::Client,
+            harness,
+            Actor::user("local"),
+            ts,
+        )
+        .await?;
+        sqlx::query(
+            "UPDATE planning_thread SET design_offer_id=?,design_parent_thread_id=? WHERE id=?",
+        )
+        .bind(offer.offer_id.as_str())
+        .bind(offer.parent_thread_id.as_str())
+        .bind(id.as_str())
+        .execute(&mut *conn)
+        .await?;
+        ThreadsStore::load_thread(conn, &id).await
+    }
+}

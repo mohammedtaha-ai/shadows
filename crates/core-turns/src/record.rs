@@ -101,7 +101,11 @@ impl Turns {
                     runtime: self.runtime.instance_id(),
                     prompt,
                     attachments,
-                    role: "Planner",
+                    role: if context.design_offer_id.is_some() {
+                        "Designer"
+                    } else {
+                        "Planner"
+                    },
                     harness_kind: &context.harness,
                     harness_path: &harness_path,
                     harness_version: adapter.adapter_version(),

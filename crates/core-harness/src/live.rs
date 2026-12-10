@@ -193,6 +193,7 @@ impl Sessions {
                         thread,
                         &context.project_id,
                         context.kind,
+                        context.design_offer_id.as_ref(),
                         &context.harness,
                         &cwd,
                     )
@@ -268,6 +269,7 @@ impl Sessions {
                             thread,
                             &context.project_id,
                             context.kind,
+                            context.design_offer_id.as_ref(),
                             &context.harness,
                             &cwd,
                         )
@@ -286,6 +288,11 @@ impl Sessions {
                             core_grants::Grants::tools_for(match context.kind {
                                 core_threads::ThreadKind::Executor => {
                                     core_grants::GrantKind::Executor
+                                }
+                                core_threads::ThreadKind::Planning
+                                    if context.design_offer_id.is_some() =>
+                                {
+                                    core_grants::GrantKind::Designer
                                 }
                                 core_threads::ThreadKind::Planning => {
                                     core_grants::GrantKind::Thread

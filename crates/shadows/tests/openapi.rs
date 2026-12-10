@@ -294,6 +294,7 @@ fn the_document_names_every_route() {
             "POST /api/projects/{id}/roadmap-proposals/{proposal_id}/approve",
             "POST /api/projects/{id}/roadmap-proposals/{proposal_id}/decline",
             "POST /api/projects/{id}/threads",
+            "POST /api/projects/{id}/threads/{parent}/design-sessions",
             "POST /api/projects/{id}/vision-proposals/{proposal_id}/approve",
             "POST /api/projects/{id}/vision-proposals/{proposal_id}/decline",
             "POST /api/threads/{id}/attachments",
