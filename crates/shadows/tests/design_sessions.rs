@@ -166,6 +166,7 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         .await
         .unwrap();
     assert!(stored.contains("<h1>Login</h1>"));
+    verify_task_mockup(&server, id, &screen).await;
     assert!(
         server
             .app
@@ -180,4 +181,100 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     server.app.core.turns().stop(&turn).await.unwrap();
     planner.cancel().await.unwrap();
     app::shut_down_app(server.app).await;
+}
+
+async fn verify_task_mockup(
+    server: &listening::Listening,
+    mockup: &str,
+    screen: &serde_json::Value,
+) {
+    let app = &server.app;
+    let workflow = plan::draft(app).await.workflow_id;
+    let mut task = plan::task(1, "Build the React login Screen");
+    task.reads.clear();
+    task.writes = vec!["web/Login.tsx".into()];
+    let contract = |revision| {
+        serde_json::from_value(json!({
+        "files":[{"path":"web/Login.tsx","action":"create","purpose":"Render the login form"}],
+        "elements":[{"id":screen["id"],"revision":screen["revision"],"action":"create","file":"web/Login.tsx"}],
+        "mockups":[{"mockup_id":mockup,"revision":revision,
+            "screen_id":screen["id"],"screen_revision":screen["revision"]}],
+        "steps":["Use the shared form fields; keep the heading and spacing from the approved design."],
+    })).unwrap()
+    };
+    task.contract = Some(contract(2));
+    let draft = [shadows_core::PlanOp::TaskAdd { task: task.clone() }];
+    let writer = shadows_core::Writer::Person;
+    let refusal = app
+        .core
+        .plans()
+        .edit_plan_for_test(
+            &plan::edit_ctx(&writer, &workflow, 0, &draft),
+            &writer,
+            None,
+            &workflow,
+            0,
+            &draft,
+        )
+        .await
+        .unwrap_err();
+    assert!(refusal.to_string().contains("approved mockup"), "{refusal}");
+
+    task.contract = Some(contract(1));
+    let next = plan::edit(app, &workflow, 0, &[shadows_core::PlanOp::TaskAdd { task }]).await;
+    app.core
+        .plans()
+        .approve_plan_for_test(
+            &app::ctx("approve-mockup-plan", "PlanApprove"),
+            &workflow,
+            next,
+        )
+        .await
+        .unwrap();
+    let project = app.project.clone();
+    let (token, context) = app.storage.write_txn_as::<_, _, shadows_core::PlansError>(move |tx| {
+        Box::pin(async move {
+            use shadows_core::{Grants, Plans, Threads, testing::TaskScope};
+            let context = Plans::task_context_in(tx, &project, &workflow, 1, None).await?;
+            let executor = Threads::create_executor_in(tx, &project, "Test task".into(), "claude-code").await?;
+            sqlx::query(
+                "INSERT INTO run_attempts
+                 (id,project_id,workflow_id,version,task,number,thread_id,model,state,writes_json,started_at,command_id,fingerprint)
+                 VALUES ('mockup-attempt',?,?,1,1,1,?,'fake-large','running','[]','2026-12-11T00:00:00Z','start-mockup','fixture')",
+            ).bind(project.as_str()).bind(workflow.as_str()).bind(executor.as_str()).execute(&mut *tx).await?;
+            sqlx::query(
+                "INSERT INTO run_attempt_context(attempt_id,context_json,captured_at)
+                 VALUES ('mockup-attempt',?,'2026-12-11T00:00:00Z')",
+            ).bind(serde_json::to_string(&context).unwrap()).execute(&mut *tx).await?;
+            let (_, token) = Grants::issue_executor_grant_in(tx, &project, &executor, TaskScope {
+                workflow: workflow.to_string(), version: 1, task: 1,
+            }).await?;
+            Ok((token, context))
+        })
+    }).await.unwrap();
+    assert_eq!(context.mockup_revisions[0].revision, 1);
+    let executor = listening::mcp_client(&server.base, token.as_str()).await;
+    let file = listening::ok(
+        &executor,
+        "task_mockup_file",
+        json!({
+            "mockup_id":mockup,"revision":1,"path":"index.html",
+        }),
+    )
+    .await;
+    assert_eq!(file["content"], "<main><h1>Login</h1></main>");
+    for (revision, path) in [(2, "index.html"), (1, "../index.html")] {
+        assert!(
+            listening::call(
+                &executor,
+                "task_mockup_file",
+                json!({
+                    "mockup_id":mockup,"revision":revision,"path":path,
+                })
+            )
+            .await
+            .0
+        );
+    }
+    executor.cancel().await.unwrap();
 }

@@ -63,3 +63,7 @@ may be checking at once: a lock, busy or port error is not a failure. Go on with
 try again later. When your work is done and a check still cannot run, commit and report it
 not_run. In task_report give every check's outcome. Shadows confirms once the project is free
 and sends you back if they do not pass.
+If task_brief has mockup_revisions, use task_mockup_file to inspect the exact
+approved HTML, CSS or raster asset you need. Implement the written task in its
+project files and framework. Preserve the Screen's recorded behavior and the
+specific components, spacing, states, accessibility and checks in the task.

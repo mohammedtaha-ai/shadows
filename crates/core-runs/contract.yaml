@@ -44,6 +44,9 @@
 # a replay journals nothing.
 
 name: runs
+task_mockup_file: >
+  Resolves the attempt from its executor grant before requesting a verified
+  file through Plans. Access is limited to that attempt's saved mockup pins.
 version: 1
 status: current
 source: crates/core-runs/src

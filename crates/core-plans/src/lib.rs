@@ -36,14 +36,15 @@ mod ops;
 mod rules;
 mod task_context;
 mod task_contract;
+pub use core_design::MockupFileContent as PinnedMockupFile;
 pub use task_context::{
     ContextPlan, ContextStandards, PhaseDependency, ScopeOwner, ScopePath, TaskContext,
     TaskOwnership, TaskPart, TaskPath,
 };
 pub use task_contract::{
     ContractSource, ContractTarget, ContractUse, ContractValue, ElementAction, ElementPin,
-    FileAction, FileWork, ProducedOutput, ResolvedContract, SymbolKind, SymbolWork, TaskCheck,
-    TaskContract,
+    FileAction, FileWork, MockupPin, ProducedOutput, ResolvedContract, SymbolKind, SymbolWork,
+    TaskCheck, TaskContract,
 };
 mod scope;
 mod signal;

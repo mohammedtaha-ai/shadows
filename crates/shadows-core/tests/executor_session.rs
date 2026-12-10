@@ -341,7 +341,8 @@ async fn an_executor_grant_lists_only_its_tools() {
             "task_question",
             "code_lsp",
             "task_report",
-            "task_conflict"
+            "task_conflict",
+            "task_mockup_file"
         ]
     );
 }

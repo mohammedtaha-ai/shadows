@@ -39,6 +39,22 @@ struct FileArgs {
 
 #[tool_router(router = mockup_tool_router, vis = "pub(super)")]
 impl Shadows {
+    #[tool(
+        description = "Read one source file from the exact approved mockup pinned in your saved task_brief. Use the manifest paths from the brief."
+    )]
+    async fn task_mockup_file(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<FileArgs>,
+    ) -> CallToolResult {
+        answer(
+            self.core
+                .runs()
+                .task_mockup_file(&grant, &args.mockup_id, args.revision, &args.path)
+                .await
+                .map_err(Refusal::from),
+        )
+    }
     #[tool(description = "Read the exact Screen revisions selected for this design conversation.")]
     async fn mockup_targets(&self, Extension(grant): Extension<Grant>) -> CallToolResult {
         answer(

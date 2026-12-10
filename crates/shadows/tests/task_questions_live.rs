@@ -408,6 +408,7 @@ fn go_task(n: u32, file: &str, name: &str, behavior: &str, uses: ContractUse) ->
             checks: Vec::new(),
             decisions: Vec::new(),
             elements: Vec::new(),
+            mockups: Vec::new(),
         }),
     }
 }

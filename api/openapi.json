@@ -5731,6 +5731,38 @@
         ],
         "type": "object"
       },
+      "MockupPin": {
+        "additionalProperties": false,
+        "properties": {
+          "mockup_id": {
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "screen_id": {
+            "type": "string"
+          },
+          "screen_revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mockup_id",
+          "revision",
+          "screen_id",
+          "screen_revision"
+        ],
+        "type": "object"
+      },
       "MockupRegion": {
         "properties": {
           "id": {
@@ -10450,6 +10482,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "mockup_revisions": {
+            "description": "Manifests of the exact approved designs captured with the task.",
+            "items": {
+              "$ref": "#/components/schemas/MockupRevision"
+            },
+            "type": "array"
+          },
           "outcomes": {
             "description": "The outcomes the plan serves now; absent from briefs saved before.",
             "items": {
@@ -10558,6 +10597,13 @@
             "description": "What must stay true.",
             "items": {
               "type": "string"
+            },
+            "type": "array"
+          },
+          "mockups": {
+            "description": "Approved mockup revisions for Screens this task implements.",
+            "items": {
+              "$ref": "#/components/schemas/MockupPin"
             },
             "type": "array"
           },

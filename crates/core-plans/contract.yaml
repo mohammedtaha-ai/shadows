@@ -30,6 +30,12 @@
 # parameters reach this service.
 
 name: plans
+mockup_pins: >
+  A task pins an approved mockup only when it builds or changes the exact
+  Screen revision in the manifest. Region ids must exist. Edits and approvals
+  validate pins. Task contexts carry verified revision identities and file
+  manifests without source bytes. The pinned-file read checks the saved task,
+  captured manifest, project and requested path.
 external_connections: External MCP reads resolve dependency previews and diagnostics within the selected project. Connection writers cannot add dependencies on another project's plans. Draft references stay bound to the scoped project grant.
 # approve_plan_with validates Planner authority transactionally and records §24 provenance.
 version: 2

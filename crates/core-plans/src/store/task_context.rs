@@ -117,6 +117,13 @@ impl PlansStore {
             }
         }
         let layout = Design::layout_in(tx, &plan.project_id).await?;
+        let mut mockup_revisions = Vec::new();
+        for pin in task.contract.iter().flat_map(|contract| &contract.mockups) {
+            mockup_revisions.push(
+                Design::mockup_revision_in(tx, &plan.project_id, &pin.mockup_id, pin.revision)
+                    .await?,
+            );
+        }
         let ownership = crate::task_context::TaskOwnership::resolve(&layout, &task);
         let outcomes = Plans::delivery_outcomes_in(tx, &plan.project_id, &plan.plan_id).await?;
         let claims = ownership.union();
@@ -158,6 +165,7 @@ impl PlansStore {
             contracts,
             decisions,
             elements,
+            mockup_revisions,
             parts,
             unowned_paths,
             standards: ContextStandards {

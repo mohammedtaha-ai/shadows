@@ -118,12 +118,13 @@ const PROJECT_TOOLS: [&str; 48] = [
 /// contract and the code it needs, and reports the commit it made or the
 /// contract conflict that stops it. It has no fresh `task_context`, so it
 /// never reads a layout its attempt was not given.
-const EXECUTOR_TOOLS: [&str; 5] = [
+const EXECUTOR_TOOLS: [&str; 6] = [
     "task_brief",
     "task_question",
     "code_lsp",
     "task_report",
     "task_conflict",
+    "task_mockup_file",
 ];
 
 impl Grants {

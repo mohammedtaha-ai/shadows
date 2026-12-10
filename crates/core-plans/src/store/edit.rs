@@ -257,6 +257,18 @@ impl PlansStore {
                     if !readiness.blockers.is_empty() {
                         return Err(crate::PlansError::PlanInvalid(readiness.blockers));
                     }
+                    let content = plan.content();
+                    let pinned_tasks: Vec<_> = content
+                        .tasks
+                        .iter()
+                        .filter_map(|(number, task)| {
+                            task.contract
+                                .as_ref()
+                                .filter(|contract| !contract.mockups.is_empty())
+                                .map(|_| *number)
+                        })
+                        .collect();
+                    pins(conn, &project, &content, &pinned_tasks).await?;
                     sqlx::query(
                         "UPDATE workflow SET state = 'Frozen', frozen_at = ?, updated_at = ?,
                      approved_principal='user:local',approved_agent=?,approved_request_entry=?
@@ -369,6 +381,42 @@ async fn pins(
             };
             if let Some(message) = element_pin_problem(conn, project, *number, pin, layout).await? {
                 problems.push(crate::Problem::new(message));
+            }
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for pin in &contract.mockups {
+            let same_screen = contract.elements.iter().any(|element| {
+                element.id == pin.screen_id
+                    && element.revision == pin.screen_revision
+                    && element.action != crate::ElementAction::Delete
+            });
+            let found = match core_design::Design::mockup_revision_in(
+                conn,
+                project,
+                &pin.mockup_id,
+                pin.revision,
+            )
+            .await
+            {
+                Ok(found) => Some(found),
+                Err(core_design::DesignError::Storage(StorageError::NotFound(_))) => None,
+                Err(error) => return Err(error.into()),
+            };
+            if !seen.insert((&pin.mockup_id, pin.revision))
+                || !same_screen
+                || found.is_none_or(|mockup| {
+                    mockup.approved_at.is_none()
+                        || mockup.screen_id != pin.screen_id
+                        || mockup.screen_revision != pin.screen_revision
+                        || pin
+                            .regions
+                            .iter()
+                            .any(|region| !mockup.regions.iter().any(|named| &named.id == region))
+                })
+            {
+                problems.push(crate::Problem::new(format!(
+                    "T{number} must pin an approved mockup with matching Screen revision and existing regions"
+                )));
             }
         }
     }

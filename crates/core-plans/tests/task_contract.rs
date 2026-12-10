@@ -416,3 +416,22 @@ fn a_function_without_a_return_names_the_spelling() {
     let task = with(serde_json::from_value(value).unwrap());
     assert!(Ops::apply(&empty(), &[PlanOp::TaskAdd { task }]).is_ok());
 }
+#[test]
+fn a_mockup_pin_round_trips_and_empty_pins_preserve_the_legacy_shape() {
+    let value = serde_json::json!({"mockups":[{
+        "mockup_id":"m1", "revision":2, "screen_id":"E1", "screen_revision":4,
+        "regions":["router-status"]
+    }]});
+    let contract: core_plans::TaskContract = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(
+        serde_json::to_value(&contract).unwrap()["mockups"],
+        value["mockups"]
+    );
+    let legacy: core_plans::TaskContract = serde_json::from_value(serde_json::json!({})).unwrap();
+    assert!(
+        serde_json::to_value(legacy)
+            .unwrap()
+            .get("mockups")
+            .is_none()
+    );
+}

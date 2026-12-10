@@ -103,6 +103,7 @@ fn contract(files: &[(&str, FileAction)], symbols: &[(&str, &str, &str)]) -> Tas
         checks: Vec::new(),
         decisions: Vec::new(),
         elements: Vec::new(),
+        mockups: Vec::new(),
     }
 }
 

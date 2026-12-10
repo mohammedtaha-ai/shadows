@@ -103,6 +103,7 @@ fn producer(behavior: Vec<String>) -> TaskContract {
         checks: Vec::new(),
         decisions: vec![],
         elements: Vec::new(),
+        mockups: Vec::new(),
     }
 }
 
@@ -139,6 +140,7 @@ fn consumer(dir: &str, uses: Vec<ContractUse>) -> TaskContract {
         checks: Vec::new(),
         decisions: vec![],
         elements: Vec::new(),
+        mockups: Vec::new(),
     }
 }
 

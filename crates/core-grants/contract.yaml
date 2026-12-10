@@ -96,6 +96,7 @@ shapes:
     Project: unit
     Executor: unit
     Designer: "Internal thread grant derived from the stored design link; covers linked communication and Screen-scoped mockup tools."
+    executor_mockup_read: task_mockup_file reads files by the saved attempt's own approved pins.
   Token:
     # `shd_` and two simple v4 UUIDs: 68 characters, 244 random bits.
     # Private field; Debug never prints it.
