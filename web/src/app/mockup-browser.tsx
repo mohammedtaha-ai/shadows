@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import {
-  approveMockup, invalidateMockups, mockupPreviewUrl, mockupRevisionQuery, mockupsQuery,
+  approveMockup, invalidateMockups, mockupPreviewQuery, mockupRevisionQuery, mockupsQuery,
   type MockupRevision, type MockupSelection,
 } from '@/api/mockups'
 import { ApiError } from '@/api/error'
@@ -56,7 +56,7 @@ function RevisionPreview({ projectId, revision, parentId }: {
 }) {
   const client = useQueryClient()
   const [file, setFile] = useState(revision.entry_file)
-  const [reload, setReload] = useState(0)
+  const preview = useQuery(mockupPreviewQuery(projectId, revision, file))
   const attempt = useRef<Attempt | null>(null)
   const approve = useMutation({
     mutationFn: () => {
@@ -81,7 +81,7 @@ function RevisionPreview({ projectId, revision, parentId }: {
           Screen {revision.screen_id} · r{revision.screen_revision}
         </Link>
         {revision.approved_at ? <p className="text-success">Approved revision {revision.revision}</p> : (
-          <Button size="sm" disabled={approve.isPending || stale} onClick={() => approve.mutate()}>
+          <Button size="sm" disabled={approve.isPending || stale || !preview.isSuccess} onClick={() => approve.mutate()}>
             Approve revision {revision.revision}
           </Button>
         )}
@@ -100,11 +100,17 @@ function RevisionPreview({ projectId, revision, parentId }: {
           className="max-w-full rounded-md border border-input bg-card p-1.5 text-sm">
           {pages.map(page => <option key={page.path} value={page.path}>{page.path}</option>)}
         </select>
-        <Button size="sm" variant="ghost" onClick={() => setReload(current => current + 1)}>Reload preview</Button>
+        <Button size="sm" variant="ghost" disabled={preview.isFetching} onClick={() => void preview.refetch()}>
+          Reload preview
+        </Button>
       </div>
-      <iframe key={reload} title={`Mockup ${revision.screen_id} revision ${revision.revision}`}
-        sandbox="" referrerPolicy="no-referrer" src={mockupPreviewUrl(projectId, revision, file)}
-        className="min-h-[28rem] w-full rounded-lg border border-border bg-white" />
+      {preview.isPending && <SkeletonContent label="Loading preview…" />}
+      {preview.isError && <ErrorLine error={preview.error} />}
+      {preview.isSuccess && (
+        <iframe title={`Mockup ${revision.screen_id} revision ${revision.revision}`}
+          sandbox="" referrerPolicy="no-referrer" srcDoc={preview.data}
+          className="min-h-[28rem] w-full rounded-lg border border-border bg-white" />
+      )}
     </div>
   )
 }

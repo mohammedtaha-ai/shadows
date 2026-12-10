@@ -19,16 +19,21 @@ it('previews and approves the exact linked mockup after a newer revision appears
   }
   table[`GET ${base}`] = { items: [{ ...saved, revision: 2 }, saved], next: null }
   table[`GET ${exact}`] = saved
+  const html = '<!doctype html><p>Saved design version 1</p>'
+  table[`GET ${exact}/preview`] = () => new Response(html, {
+    headers: { 'Content-Type': 'text/html' },
+  })
   table[`POST ${exact}/approve`] = () => {
     const approved = { ...saved, approved_at: '2026-12-11T00:00:00Z' }
     table[`GET ${exact}`] = approved
     return Response.json(approved)
   }
   const view = (app = await startApp('/projects/p1/state?view=mockups&mockup_id=m1&revision=1', table))
-  await until(() => view.button('Approve revision 1')?.disabled === false)
+  await until(() => document.querySelector('iframe')?.getAttribute('srcdoc') === html)
   const preview = document.querySelector('iframe')
   expect(preview?.getAttribute('sandbox')).toBe('')
-  expect(preview?.getAttribute('src')).toContain(`${exact}/preview`)
+  expect(preview?.getAttribute('src')).toBeNull()
+  expect(view.calls).toContain(`GET ${exact}/preview`)
   await act(async () => view.button('Approve revision 1')!.click())
   await until(() => view.calls.includes(`POST ${exact}/approve`))
   expect(view.bodies).toContainEqual(expect.objectContaining({ expected_screen_revision: 2 }))

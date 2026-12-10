@@ -1,5 +1,7 @@
+use axum::{body::{Body, to_bytes}, http::{Request, StatusCode, header}};
 use serde_json::json;
 use shadows_core::testing::acp;
+use tower::ServiceExt;
 
 #[path = "fixtures/app.rs"]
 mod app;
@@ -166,6 +168,22 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         .await
         .unwrap();
     assert!(stored.contains("<h1>Login</h1>"));
+    let (_, shutdown) = tokio::sync::watch::channel(false);
+    let origin = "http://localhost:5173";
+    let router = shadows::cli::router(shadows_http::AppState {
+        core: server.app.core.clone(), allowed_origins: vec![origin.into()], shutdown,
+    });
+    let preview = router.oneshot(Request::builder()
+        .uri(format!("{list}/{id}/revisions/1/preview"))
+        .header(header::ORIGIN, origin)
+        .header("sec-fetch-site", "cross-site")
+        .body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(preview.status(), StatusCode::OK);
+    assert_eq!(preview.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], origin);
+    let bytes = to_bytes(preview.into_body(), 4096).await.unwrap();
+    let document = std::str::from_utf8(&bytes).unwrap();
+    assert!(document.contains("http-equiv=\"Content-Security-Policy\""));
+    assert!(document.contains("<h1>Login</h1>"));
     verify_task_mockup(&server, id, &screen).await;
     assert!(
         server

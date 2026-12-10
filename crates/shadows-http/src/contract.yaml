@@ -25,7 +25,7 @@ modules:
   planning_context.rs: Planning context HTTP translation
   harness.rs: Harness session HTTP translation
   design.rs: Design service HTTP translation, including the project waiting queue
-  mockups.rs: mockup HTTP translation with an isolated preview policy
+  mockups.rs: mockup HTTP translation with header and document preview policies
   # The four decline routes dispatch to Design; decisions carry their revision.
   project_state.rs: ProjectState service HTTP translation
   code_record.rs: CodeRecord service HTTP translation

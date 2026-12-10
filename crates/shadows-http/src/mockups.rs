@@ -10,7 +10,8 @@ use shadows_core::{MockupPage, MockupQuery, MockupRevision, ProjectId};
 
 use super::{AppState, Failure, failure::ErrorBody};
 
-const PREVIEW_POLICY: &str = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
+const PREVIEW_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; \
+    img-src data:; base-uri 'none'; form-action 'none'";
 
 #[utoipa::path(
     get, path="/api/projects/{id}/mockups", tag="design", operation_id="list_mockups",
@@ -110,18 +111,24 @@ pub(super) async fn preview(
         Ok(html) => (StatusCode::OK, html),
         Err(error) => {
             let status = Failure::from(error).into_response().status();
-            (status, "<!doctype html><meta charset=utf-8><p>The saved mockup preview could not be opened.</p>".into())
+            (status, "<p>The saved mockup preview could not be opened.</p>".into())
         }
     };
+    // The document policy also applies when the web client renders fetched HTML in srcdoc.
+    let document = format!(
+        "<!doctype html><meta charset=utf-8>\
+         <meta http-equiv=\"Content-Security-Policy\" content=\"{PREVIEW_POLICY}\">{body}"
+    );
+    let policy = format!("sandbox; {PREVIEW_POLICY}");
     (
         status,
         [
-            (header::CONTENT_SECURITY_POLICY, PREVIEW_POLICY),
+            (header::CONTENT_SECURITY_POLICY, policy.as_str()),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
             (header::CACHE_CONTROL, "no-store"),
             (header::REFERRER_POLICY, "no-referrer"),
         ],
-        Html(body),
+        Html(document),
     )
         .into_response()
 }

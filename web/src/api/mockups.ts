@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import type { components, paths } from './schema'
-import { client, DAEMON_URL, unwrap } from './transport'
+import { client, unwrap } from './transport'
 
 export type MockupRevision = components['schemas']['MockupRevision']
 type MockupQuery = NonNullable<paths['/api/projects/{id}/mockups']['get']['parameters']['query']>
@@ -25,12 +25,16 @@ export function mockupRevisionQuery(projectId: string, selection: MockupSelectio
   })
 }
 
-export function mockupPreviewUrl(projectId: string, selection: MockupSelection, file: string) {
-  const project = encodeURIComponent(projectId)
-  const id = encodeURIComponent(selection.mockup_id)
-  const url = new URL(`/api/projects/${project}/mockups/${id}/revisions/${selection.revision}/preview`, DAEMON_URL)
-  url.searchParams.set('file', file)
-  return url.toString()
+export function mockupPreviewQuery(projectId: string, selection: MockupSelection, file: string) {
+  const { mockup_id, revision } = selection
+  return queryOptions({
+    queryKey: ['mockups', projectId, 'preview', mockup_id, revision, file],
+    retry: false,
+    queryFn: ({ signal }) => unwrap(client.GET('/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview', {
+      params: { path: { id: projectId, mockup_id, revision }, query: { file } },
+      parseAs: 'text', signal,
+    })),
+  })
 }
 
 export function approveMockup(projectId: string, selected: MockupRevision, commandId: string) {

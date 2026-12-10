@@ -22,9 +22,9 @@
 
 name: web-api
 mockup_queries: >
-  Metadata and approval use the generated mockup endpoints. Preview links name
-  the exact saved revision and page. One project prefix invalidates its list
-  and its selected metadata.
+  Metadata, approval and preview use the generated mockup endpoints. Preview
+  fetches the exact saved revision and page for a sandboxed iframe. One project
+  prefix invalidates its lists, metadata and previews.
 project_thread_order: "threadsQuery preserves Core's latest-assistant-reply order; unanswered conversations follow by newest creation sequence."
 part_layers: 'PartContent carries folder and layers through the existing design operations.'
 version: 1
