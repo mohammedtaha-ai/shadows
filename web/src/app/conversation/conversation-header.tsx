@@ -1,0 +1,46 @@
+import { ChevronDown, PanelRight } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+
+export function ConversationHeader({
+  title, details, status, controls, dockOpen, onToggleDock,
+}: {
+  title: string
+  details: ReactNode
+  status: ReactNode
+  controls: ReactNode
+  dockOpen: boolean
+  onToggleDock?: () => void
+}) {
+  return (
+    <header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 py-1.5 sm:px-4">
+      <Popover>
+        <h1 className="min-w-0">
+          <PopoverTrigger
+            aria-label="Conversation details"
+            className="flex max-w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-muted"
+          >
+            <bdi className="truncate">{title}</bdi>
+            <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          </PopoverTrigger>
+        </h1>
+        <PopoverContent align="start" aria-label="Conversation details" className="space-y-2">
+          {details}
+        </PopoverContent>
+      </Popover>
+      <div className="flex min-w-0 items-center justify-end gap-2">
+        {controls}
+        {status}
+        {onToggleDock && (
+          <button type="button" aria-label="Side panel" aria-expanded={dockOpen}
+            onClick={onToggleDock}
+            className="flex shrink-0 items-center gap-1.5 rounded-md border border-border px-2 py-1.5 text-xs hover:bg-muted aria-expanded:bg-accent/20"
+          >
+            <PanelRight className="size-4" aria-hidden />
+            <span className="hidden sm:inline">Side panel</span>
+          </button>
+        )}
+      </div>
+    </header>
+  )
+}

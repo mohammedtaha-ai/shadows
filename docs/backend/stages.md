@@ -36,6 +36,14 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
+### B-291 · Serve the project execution summary
+- Status: todo
+- Plan: [Task 1](plans/2026-12-10-project-executions.md#task-1--serve-the-project-execution-summary)
+- Read: `crates/core-runs/contract.yaml`, `docs/shared/requests/2026-12-10-project-executions.md`
+- Touch: Task 1 **Files**
+- Needs: accepted project executions request
+- Done when: project scope, running and recent ordering, exact thread IDs, and generated OpenAPI are verified.
+
 ### Shipped
 
 A shipped task's entry, and its plan once deleted, are in this file in Git at the commit named.

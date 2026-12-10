@@ -10,7 +10,7 @@
 
 **Spec:** [Shared request](../../shared/requests/2026-12-10-project-executions.md) and [frontend interaction](../../frontend/plans/2026-12-10-resizable-conversation-side-panel.md#interaction-spec).
 
-**Status:** Proposed. Enter stages after approval of the plan and build against the accepted shared request.
+**Status:** Approved for inline implementation on 2026-12-10. B-291 is in [stages](../stages.md).
 
 ## Global Constraints
 
@@ -61,7 +61,7 @@
   assert_eq!(historic_row.task_title.as_deref(), Some("Original task title"));
   ```
 
-  Use the fixtures' public operations for normal lifecycle coverage. A test fixture that needs identical timestamps or an orphaned title can seed that state inside the Runs store's private test boundary. Assert descending IDs among equal starts, running before ended, and `None` with preserved `thread_id` for a missing historic title.
+  Use the fixtures' public operations for normal lifecycle coverage. Seed 21 ended attempts, including the earliest starter finishing last. Assert all 20 expected IDs in newest-start order and the exclusion of the earliest starter. A fixture that needs exact timestamps or an orphaned title can seed that state inside the Runs store's private test boundary. Assert descending IDs among equal starts, running before ended, and `None` with preserved `thread_id` for a missing historic title.
 - [ ] **Run the red route test.** `cargo test --locked -p shadows --test runs_routes project_executions` fails at the missing endpoint.
 - [ ] **Implement and document the read.** Validate the project through `Projects::get`. Select only the shared request's recorded columns from `run_attempts`, with the project predicate on both the running and recent-ended groups, and a SQL limit of 20 on the ended group. Read both groups in one SQL snapshot. Order starts using parsed timestamps with a stable attempt ID tie-break. Resolve labels once per unique workflow ID in the service through its existing plan read. A missing version or task produces a null label. Propagate actual storage failures. Limit this task to the Runs service, the thin adapter and generated contract. Verify the existing project index serves the predicate before considering a migration.
 - [ ] **Regenerate OpenAPI.** In PowerShell from the root, run `$env:UPDATE_OPENAPI='1'` and then `cargo test --locked -p shadows --test openapi`. Unset `Env:UPDATE_OPENAPI` before verifying the committed snapshot. Inspect the snapshot diff for the new route and projected schema.

@@ -19,7 +19,9 @@ const outcome: Outcome = {
 }
 
 async function show(routes = answers()) {
-  return open = await startApp('/projects/p1/threads/t1', routes)
+  const app = open = await startApp('/projects/p1/threads/t1', routes)
+  await click(app, 'Conversation details')
+  return app
 }
 
 async function click(app: TestApp, label: string) {

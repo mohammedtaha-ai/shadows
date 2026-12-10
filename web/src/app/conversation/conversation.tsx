@@ -23,6 +23,8 @@ import { AgentBoard } from './agent-board'
 import { AnchorChip } from './anchor-chip'
 import { BackgroundTasks } from './background-tasks'
 import { Composer } from './composer'
+import { ConversationDock, type ConversationDockState } from './conversation-dock'
+import { ConversationHeader } from './conversation-header'
 import { ContextRing } from './context-ring'
 import { ContextRecordPanel } from './context-record-panel'
 import { DeletedConversation } from './deleted-conversation'
@@ -42,6 +44,7 @@ const route = getRouteApi('/projects/$projectId/threads/$threadId')
 
 /** Threads without a CLI use Claude Code. */
 export const DEFAULT_HARNESS = 'claude-code'
+const SHOW_PLANNER_MODE_SWITCH = false
 
 /** The route's component. Keyed by thread, so switching conversations starts
  * the next one's state from nothing rather than from the last one's. */
@@ -94,6 +97,7 @@ function Conversation({
 }) {
   const navigate = useNavigate()
   const [side, setSide] = useState<ConversationPanel | null>(null)
+  const [dock, setDock] = useState<ConversationDockState>({ open: false, tabs: [], active: null })
   const [pointed, setPointed] = useState<PointedTask | null>(null)
   const [view, setView] = useState<'chat' | 'agent'>('chat')
   // Only a live `plan-show` for this tab arrives here (see `useConversation`).
@@ -118,6 +122,7 @@ function Conversation({
   const session = useSession(threadId)
   const carried = useCarriedSend(threadId)
   const harness = thread?.harness ?? DEFAULT_HARNESS
+  const planner = harness !== 'aylul' && project?.assistant !== true
   const info = useQuery(harnessesQuery).data?.find((h) => h.kind === harness)
   // The kind itself until the list has answered.
   const label = info?.label ?? harness
@@ -145,26 +150,27 @@ function Conversation({
   }, [])
 
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header
-          className="flex items-center justify-between gap-4 border-b border-border bg-background/80 px-6 py-3 backdrop-blur-md"
-        >
-          <div className="min-w-0">
-            <h1 dir="auto" className="truncate text-start text-sm font-medium">
-              {thread?.title ?? 'Conversation'}
-            </h1>
-            {harness !== 'aylul' && <>
-              <StageChip projectId={projectId} />
-              <AnchorChip projectId={projectId} threadId={threadId} />
-            </>}
+    <div className="flex h-full min-h-0 flex-col">
+      <ConversationHeader
+        title={thread?.title ?? 'Conversation'}
+        dockOpen={side === null && dock.open}
+        onToggleDock={planner ? () => {
+          setSide(null)
+          setDock(current => ({ ...current, open: side !== null || !current.open }))
+        } : undefined}
+        details={<>
             <p className="truncate text-xs text-faint-foreground">
               <bdi>{harness === 'aylul' ? agentLabel : project?.name ?? '…'}</bdi>
               {project?.assistant === true ? null : ' · Planner'}
             </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <div
+            {harness !== 'aylul' && <>
+              <StageChip projectId={projectId} />
+              <AnchorChip projectId={projectId} threadId={threadId} />
+            </>}
+        </>}
+        status={<StatusBadge running={c.running} latest={c.latest} />}
+        controls={<>
+            {(!planner || SHOW_PLANNER_MODE_SWITCH) && <div
               role="group"
               aria-label="Mode"
               className="flex items-center rounded-xl border border-accent-line/25 bg-card p-0.5"
@@ -189,7 +195,7 @@ function Conversation({
                   <span>{text}</span>
                 </button>
               ))}
-            </div>
+            </div>}
             {c.stream.tasks.length > 0 && <button type="button" aria-expanded={side?.kind === 'tasks'} onClick={() => setSide({ kind: 'tasks' })} className="text-xs text-muted-foreground hover:text-foreground">
               Background tasks: {c.stream.tasks.filter(task => task.state === 'running').length} running
             </button>}
@@ -202,14 +208,15 @@ function Conversation({
               // A fork keeps its source's harness because another harness cannot continue that session.
               locked={c.latest !== null || thread?.forked_from_thread != null}
             />
-            <StatusBadge running={c.running} latest={c.latest} />
             <UseWithCompanion
               threadId={threadId}
               profile={thread?.profile ?? null}
               harness={harness}
             />
-          </div>
-        </header>
+        </>}
+      />
+      <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
         <StreamBanner
           connection={c.stream.connection}
           problem={c.stream.problem}
@@ -296,6 +303,12 @@ function Conversation({
       {side?.kind === 'context' && contextState != null && (
         <ContextRecordPanel operationId={side.operationId} state={contextState} onClose={() => setSide(null)} />
       )}
+      {planner && side === null && (
+        <ConversationDock state={dock} onStateChange={setDock}>
+          <SkeletonContent label={dock.active === 'plans' ? 'Reading plans…' : 'Reading executions…'} layout="detail" />
+        </ConversationDock>
+      )}
+      </div>
     </div>
   )
 }

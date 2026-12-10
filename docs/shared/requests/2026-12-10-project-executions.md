@@ -1,6 +1,6 @@
 # Project executions for the conversation dock
 
-- Status: asked
+- Status: accepted (approved for implementation by Mohammed, 2026-12-10)
 - Asked by: Masada, 2026-12-10
 - Screen: [Resizable conversation side panel](../../frontend/plans/2026-12-10-resizable-conversation-side-panel.md#task-4--open-live-executor-activity-in-the-dock)
 
@@ -32,8 +32,8 @@ Return every running attempt followed by at most 20 ended attempts. Order within
 
 ## Backend answer
 
-Awaiting acceptance. Proposed owner is [Core Runs](../../../crates/core-runs/contract.yaml). See the [companion implementation task](../../backend/plans/2026-12-10-project-executions.md).
+As asked. [Core Runs](../../../crates/core-runs/contract.yaml) owns the summary and resolves titles through Plans for the exact recorded versions. Existing project and thread streams provide refresh and activity. See [B-291](../../backend/plans/2026-12-10-project-executions.md).
 
 ## Frontend reply
 
-Awaiting the backend answer before implementation.
+Accepted with the conversation side panel plan. F-171 uses the generated response and the existing read-only Run view.

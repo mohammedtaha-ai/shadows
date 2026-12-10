@@ -45,6 +45,11 @@ planning_context_record:
   mark: A Planner user message shows its operation's heard or prepared state. A missing record has no mark.
   panel: Fetch the selected operation's immutable record only on open. Read acknowledgement from the refreshed operations list.
   side_panels: Context, plan, subagent, and background tasks share one panel slot. A deleted conversation can inspect its context record.
+conversation_dock:
+  header: The compact header exposes Conversation details and Side panel. Details contains the existing stage, planning anchor and context resend controls.
+  launcher: A Planner conversation opens the dock on demand. With no tabs open the dock centers Plans and Executors. Tabs and active selection survive collapse or a temporary auxiliary panel.
+  mode: The Planner mode switch is gated off by SHOW_PLANNER_MODE_SWITCH. The Chat and Agent view handlers and the board remain available for enabling it.
+  tested_by: [opens the launcher and remembers a tab across collapse, shows the messages while the mode switch is hidden]
 planning_anchor:
   AnchorChip: Shows the Planner thread's selected, absent or removed anchor.
   AnchorPicker: Browses paginated design parts or outcomes by parent.

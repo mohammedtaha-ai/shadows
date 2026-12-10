@@ -21,6 +21,38 @@ flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d6
 Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
 `npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
 
+### F-168 · Open the conversation dock from the compact header
+- Status: done
+- Plan: [Task 1](plans/2026-12-10-resizable-conversation-side-panel.md#task-1--compact-header-and-dock-shell)
+- Read: `web/src/app/conversation/contract.yaml`
+- Touch: Task 1 **Files**
+- Needs: none
+- Verified: 20 conversation tests, typecheck, lint, build and 82 code map and architecture checks.
+
+### F-169 · Resize the conversation dock
+- Status: todo
+- Plan: [Task 2](plans/2026-12-10-resizable-conversation-side-panel.md#task-2--resize-the-dock-without-losing-conversation-space)
+- Read: `web/src/app/conversation/contract.yaml`
+- Touch: Task 2 **Files**
+- Needs: F-168
+- Done when: the dock supports pointer and keyboard resizing within the conversation width.
+
+### F-170 · Open the existing plan graph inside the dock
+- Status: todo
+- Plan: [Task 3](plans/2026-12-10-resizable-conversation-side-panel.md#task-3--project-plans-and-the-existing-graph)
+- Read: `web/src/app/conversation/contract.yaml`, `web/src/app/workflows/contract.yaml`
+- Touch: Task 3 **Files**
+- Needs: F-169
+- Done when: manual selection, pinned graph, task focus and Planner frames pass their conversation tests.
+
+### F-171 · Watch the selected execution inside the dock
+- Status: blocked
+- Plan: [Task 4](plans/2026-12-10-resizable-conversation-side-panel.md#task-4--open-live-executor-activity-in-the-dock)
+- Read: `web/src/app/tasks/contract.yaml`, `web/src/stream/contract.yaml`, `web/src/api/contract.yaml`
+- Touch: Task 4 **Files**
+- Needs: F-168 and B-291 with generated OpenAPI
+- Done when: the selected executor stays pinned while the project list refreshes.
+
 ### Improvements from the Rasid run (branch `feature/improvements`)
 
 Plan [`plans/2026-12-07-improvements.md`](./plans/2026-12-07-improvements.md), approved by Mohammed 2026-12-07;

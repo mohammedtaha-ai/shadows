@@ -114,23 +114,14 @@ describe('AgentBoard', () => {
   })
 })
 
-describe('the Agent Mode switch', () => {
-  it('shows the board and switches back to the messages', async () => {
+describe('the Planner conversation', () => {
+  it('shows the messages while the mode switch is hidden', async () => {
     const a = (app = await startApp(
       '/projects/p1/threads/t1',
       answers({ entries: [userEntry('u1', 'Plan the thing')] }),
     ))
-    const mode = (name: string) =>
-      [...a.container.querySelectorAll<HTMLButtonElement>('[aria-label="Mode"] button')].find((b) =>
-        b.textContent?.includes(name),
-      )
-    await until(() => mode('Agent Mode') !== undefined)
-    expect(mode('Chat Mode')?.getAttribute('aria-pressed')).toBe('true')
-    await act(async () => mode('Agent Mode')?.click())
-    await until(() => a.container.querySelector('[aria-label="Agent execution"]') !== null)
-    expect(mode('Agent Mode')?.getAttribute('aria-pressed')).toBe('true')
-    await act(async () => mode('Chat Mode')?.click())
-    await until(() => a.container.querySelector('[aria-label="Agent execution"]') === null)
-    expect(a.container.textContent).toContain('Plan the thing')
+    await until(() => a.container.textContent.includes('Plan the thing'))
+    expect(a.container.querySelector('[role="group"][aria-label="Mode"]')).toBeNull()
+    expect(a.container.querySelector('[aria-label="Agent execution"]')).toBeNull()
   })
 })

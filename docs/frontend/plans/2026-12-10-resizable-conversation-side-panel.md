@@ -10,12 +10,12 @@
 
 **Spec:** [Approved interaction](#interaction-spec), [conversation contract](../../../web/src/app/conversation/contract.yaml), [plan graph contract](../../../web/src/app/workflows/contract.yaml), and [executor Run view](../../backend/specs/2026-11-08-executors-design.md#4-what-the-person-sees).
 
-**Status:** Proposed for review. The approved mockup established the dock flow. The follow-up established resizing and retaining the task reference across sends. Issue numbers and stages entries follow approval of this plan.
+**Status:** Approved for inline implementation on 2026-12-10. Tasks F-168 to F-171 are in [stages](../stages.md).
 
 ## Global Constraints
 
 - One dock per existing Planner conversation. The initial dock state is closed. The first open reveals a centered launcher for `Plans` and `Executors`. A collapsed dock restores its open tabs and active content.
-- Preserve the Shadows layout and theme. Use one compact conversation header with a persistent `Side panel` action. Hide the Planner's `Chat Mode / Agent Mode` switch and keep the regular conversation view. Keep the existing turn status, Stop, stage, anchor, context resend, and background-task access reachable.
+- Preserve the Shadows layout and theme. Use one compact conversation header with a persistent `Side panel` action. Temporarily hide the Planner's `Chat Mode / Agent Mode` switch and show the regular conversation view. Preserve `AgentBoard` and the existing view-switch behavior for re-enabling. Keep the existing turn status, Stop, stage, anchor, context resend, and background-task access reachable.
 - Read APIs through `web/src/api/`. Use the shared query keys and the existing project event connection. Generate `web/src/api/schema.d.ts` from `api/openapi.json`. Use existing dependencies.
 - Each task updates the affected web contracts and adds code-map rows for new files in the same commit. Reuse the current tests where they already cover the behavior.
 - Run each task's checks from `web/`, then `npm run typecheck`, `npm run lint`, `npm run build`, and `npx vitest run src/codemap.test.ts src/architecture`.
@@ -61,7 +61,7 @@ The width values, keyboard behavior and narrow layout are proposed defaults for 
 **Files**
 
 - Create `web/src/app/conversation/conversation-header.tsx`, `web/src/app/conversation/conversation-dock.tsx`, and `web/src/app/conversation/conversation-dock.test.tsx`.
-- Modify `web/src/app/conversation/conversation.tsx`, its `contract.yaml`, and `docs/frontend/codebase/README.md`.
+- Modify `web/src/app/conversation/conversation.tsx`, `agent-board.test.tsx`, `anchor-chip.test.tsx`, `conversation.test.tsx`, the conversation `contract.yaml`, and `docs/frontend/codebase/README.md`.
 
 **Interfaces**
 
@@ -69,11 +69,13 @@ The width values, keyboard behavior and narrow layout are proposed defaults for 
 - `type ConversationDockState = { open: boolean; tabs: readonly ConversationDockTab[]; active: ConversationDockTab | null }`.
 - `ConversationDock({ state, onStateChange, children }: { state: ConversationDockState; onStateChange: (next: ConversationDockState) => void; children: ReactNode }): JSX.Element`. It owns the launcher and tab strip. Conversation supplies the active content.
 - `ConversationHeader({ title, details, status, controls, dockOpen, onToggleDock }: { title: string; details: ReactNode; status: ReactNode; controls: ReactNode; dockOpen: boolean; onToggleDock: () => void }): JSX.Element`. Reuse the existing controls as elements so validation and writes keep their current owner.
+- `const SHOW_PLANNER_MODE_SWITCH = false` in `conversation.tsx`. This private flag gates rendering of the existing switch in the new header. Setting it to `true` later restores the existing Chat and Agent view handlers.
+
+- [ ] **Update the existing switch integration test.** In `agent-board.test.tsx`, wait for the fixture's normal chat entry and assert the Mode group and Agent execution board are absent under the default setting. Keep the direct `AgentBoard` tests.
 
 - [ ] **Write the shell regression.** In `conversation-dock.test.tsx`, use the real test app and existing conversation fixture.
 
   ```ts
-  expect(app.button('Agent Mode')).toBeUndefined()
   expect(app.button('Side panel')?.getAttribute('aria-expanded')).toBe('false')
   // Open the panel, select Plans, use + to open Executors, then close both tabs.
   expect(dock.querySelector('[aria-label="Available side panel tools"]')).not.toBeNull()
@@ -82,9 +84,9 @@ The width values, keyboard behavior and narrow layout are proposed defaults for 
   expect(dock.querySelector('[data-dock-tab="plans"]')?.getAttribute('aria-selected')).toBe('true')
   ```
 
-- [ ] **Run the red test.** `npx vitest run src/app/conversation/conversation-dock.test.tsx` fails at the missing `Side panel` control.
-- [ ] **Implement the two components.** Use the existing Popover for details and the add menu. Use accessible tab buttons with a separate close button. The conversation remains the owner of the view state. Give the dock state the planner thread identity, and retain it while the existing auxiliary panels are open. Keep the current auxiliary surfaces usable. The Plans and Executors tabs initially have loading placeholders until their own tasks wire them. Retain the AgentBoard component as source while removing the Planner switch from the active view.
-- [ ] **Run the shell test and global web checks.** Pass the new dock test and `src/app/conversation/conversation.test.tsx`. Update contracts/map, stage only listed changes, and commit `feat(web): add the conversation side panel shell`.
+- [ ] **Run the red tests.** `npx vitest run src/app/conversation/conversation-dock.test.tsx src/app/conversation/agent-board.test.tsx` fails at the missing `Side panel` control and the currently visible Mode group.
+- [ ] **Implement the two components.** Use the existing Popover for details and the add menu. Use accessible tab buttons with a separate close button. The conversation remains the owner of the view state. Give the dock state the planner thread identity, and retain it while the existing auxiliary panels are open. Keep the current auxiliary surfaces usable. The Plans and Executors tabs initially have loading placeholders until their own tasks wire them. Gate the existing Planner switch with `SHOW_PLANNER_MODE_SWITCH`, keeping its view state, handlers and AgentBoard rendering available for re-enabling.
+- [ ] **Run the shell and mode tests and global web checks.** Pass both files from the red run and `src/app/conversation/conversation.test.tsx`. Update contracts/map, stage only listed changes, and commit `feat(web): add the conversation side panel shell`.
 
 ## Task 2 · Resize the dock without losing conversation space
 
