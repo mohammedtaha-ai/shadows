@@ -94,6 +94,19 @@ export function invalidateThreadLists(client: QueryClient): void {
 
 export type PlanningThread = components['schemas']['PlanningThread']
 
+export function startDesignSession(
+  projectId: string,
+  parentId: string,
+  commandId: string,
+  offerId: string,
+  harness: string,
+): Promise<PlanningThread> {
+  return unwrap(client.POST('/api/projects/{id}/threads/{parent}/design-sessions', {
+    params: { path: { id: projectId, parent: parentId } },
+    body: { command_id: commandId, offer_id: offerId, designer_harness: harness },
+  }))
+}
+
 export type ThreadEntry = components['schemas']['ThreadEntry']
 
 export type ToolCallCard = components['schemas']['ToolCallCard']

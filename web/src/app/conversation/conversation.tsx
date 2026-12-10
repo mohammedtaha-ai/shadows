@@ -3,7 +3,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 // the plan, subagent or background tasks shown beside them.
 
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { Link, getRouteApi, useNavigate } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { Code2, MessageSquare } from 'lucide-react'
 import type { Viewport } from '@xyflow/react'
@@ -99,6 +99,8 @@ function Conversation({
   project: Project | undefined
 }) {
   const navigate = useNavigate()
+  const parentId = thread?.design_parent_thread_id
+  const parent = useQuery(threadsQuery(projectId)).data?.find(item => item.id === parentId)
   const [side, setSide] = useState<ConversationPanel | null>(null)
   const [dock, setDock] = useState<ConversationDockState>({ open: false, tabs: [], active: null })
   const layout = useRef<HTMLDivElement>(null)
@@ -208,9 +210,11 @@ function Conversation({
         details={<>
             <p className="truncate text-xs text-faint-foreground">
               <bdi>{harness === 'aylul' ? agentLabel : project?.name ?? '…'}</bdi>
-              {project?.assistant === true ? null : ' · Planner'}
+              {project?.assistant === true ? null : parentId ? ' · UI/UX designer' : ' · Planner'}
             </p>
-            {harness !== 'aylul' && <>
+            {parent && <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"
+              params={{ projectId, threadId: parent.id }}>Back to Planner</Link>}
+            {harness !== 'aylul' && !parentId && <>
               <StageChip projectId={projectId} />
               <AnchorChip projectId={projectId} threadId={threadId} />
             </>}

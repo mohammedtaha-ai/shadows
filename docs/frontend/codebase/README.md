@@ -365,6 +365,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/project-settings/instructions-editor.tsx` | Editor for role-specific project instructions | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/agent-setup.tsx` | Claude designer agent consent | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/designer-settings.tsx` | Codex designer configuration | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/conversation/design-session-card.tsx` | linked design conversation cards | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/project-settings/planner-switches.tsx` | Switches for what the Planner may use | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/project-modes.tsx` | Checklist of the project's allowed modes | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/project-settings.tsx` | Project settings page, assembled from its sections | `web/src/app/project-settings/contract.yaml` |

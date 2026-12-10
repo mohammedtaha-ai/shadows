@@ -14,6 +14,9 @@
 # them here; the archived fold is a local toggle, not a second request.
 
 name: web-sidebar
+linked_design_threads: >
+  Design conversations are nested beneath a live parent and appear at the
+  project root when that parent is removed. Selecting a child opens its branch.
 version: 1
 status: current
 source: web/src/app/sidebar

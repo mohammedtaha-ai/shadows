@@ -18,6 +18,7 @@ import { NoticeItem, ProjectChangeLine } from './notice-item'
 import { noticeOf, subagentOf } from './tool-text'
 import { PermissionCard } from './permission-card'
 import { PersonQuestionCard } from './person-question-card'
+import { DesignSessionCard, DesignSessionMessage } from './design-session-card'
 
 // Streamdown and its code highlighting are most of this app's weight, so they
 // are a chunk of their own, and not in the one every screen waits for. The
@@ -89,6 +90,10 @@ export function Entry({
     )
   }
   if (entry.kind === 'AgentMessage') return <ReplyText text={entry.body} />
+  if (entry.kind === 'DesignSessionOffer') {
+    return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
+  }
+  if (entry.kind === 'DesignSessionMessage') return <DesignSessionMessage projectId={projectId} entry={entry} />
   if (readOnly && (entry.kind === 'PersonQuestion' || entry.kind === 'PermissionAsked' ||
     entry.kind === 'VisionProposal' || entry.kind === 'MapProposal' ||
     entry.kind === 'RoadmapProposal' || entry.kind === 'DecisionProposal')) {

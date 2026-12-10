@@ -1609,6 +1609,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/threads/{parent}/design-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start_design_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/vision-proposals": {
         parameters: {
             query?: never;
@@ -3128,6 +3144,8 @@ export interface components {
             /** @description The Planner's thread id. */
             written_by: string;
         };
+        /** Format: uuid */
+        DesignOfferId: string;
         DesignOp: {
             before?: null | components["schemas"]["OutcomeId"];
             content: components["schemas"]["OutcomeContent"];
@@ -4330,6 +4348,8 @@ export interface components {
         PlanningContextState: "heard" | "prepared";
         PlanningThread: {
             created_at: string;
+            design_offer_id?: null | components["schemas"]["DesignOfferId"];
+            design_parent_thread_id?: null | components["schemas"]["ThreadId"];
             /** @description The thread this one was forked from, if it is a fork. */
             forked_from_thread: string | null;
             /**
@@ -4961,6 +4981,11 @@ export interface components {
             /** @description The idempotency key: the same key and body answer the first attempt. */
             command_id: string;
         };
+        StartDesignSession: {
+            command_id: string;
+            designer_harness: string;
+            offer_id: components["schemas"]["DesignOfferId"];
+        };
         /** @description Starts a turn as one command. */
         StartTurn: {
             attachments?: components["schemas"]["AttachmentId"][];
@@ -5321,7 +5346,7 @@ export interface components {
          *     Each variant uses its name for storage and serialization.
          * @enum {string}
          */
-        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange";
+        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage";
         /** Format: uuid */
         ThreadId: string;
         ThreadPlanningAnchor: {
@@ -10940,6 +10965,64 @@ export interface operations {
                 };
             };
             /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    start_design_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                parent: components["schemas"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartDesignSession"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningThread"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;
