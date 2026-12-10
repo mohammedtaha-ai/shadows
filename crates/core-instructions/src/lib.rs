@@ -3,13 +3,15 @@
 //!
 //! `model` holds the type, `store` the queries.
 
+mod designer;
 mod model;
 mod store;
 
 use std::sync::Arc;
 
+pub use designer::{DesignerInstructions, DesignerSkill};
 pub use model::InstructionsVersion;
-use store::InstructionsStore;
+use store::{InstructionRole, InstructionsStore};
 
 mod error;
 use core_db::{CommandContext, Storage};
@@ -35,7 +37,10 @@ impl Instructions {
         &self,
         project: &ProjectId,
     ) -> Result<Option<InstructionsVersion>, InstructionsError> {
-        Ok(self.store.current(project).await?)
+        Ok(self
+            .store
+            .current(project, InstructionRole::Planner)
+            .await?)
     }
 
     /// Saves `body` as the project's next version: "PlannerInstructionsSave",
@@ -48,6 +53,9 @@ impl Instructions {
     ) -> Result<InstructionsVersion, InstructionsError> {
         let params = serde_json::json!({ "project": project, "body": body });
         let c = CommandContext::user(command_id, "PlannerInstructionsSave", params);
-        Ok(self.store.save(&c, project, body).await?)
+        Ok(self
+            .store
+            .save(&c, project, body, InstructionRole::Planner)
+            .await?)
     }
 }

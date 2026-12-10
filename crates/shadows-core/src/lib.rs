@@ -51,8 +51,8 @@ pub use core_design::{ProposalStatus, VisionAction, VisionProposal, VisionPropos
 pub use core_design::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub use core_events::{Delivery, Events, StoredEvent, Subscription};
 pub use core_extensions::{
-    AgentExtensions, AgentItem, AgentTools, ExtensionKind, ExtensionLibrary, Extensions,
-    ExtensionsError, Item, McpInput, McpItem, McpTool, ToolRule, ToolRuleEntry,
+    AgentExtensions, AgentItem, AgentTools, DesignerExtensions, ExtensionKind, ExtensionLibrary,
+    Extensions, ExtensionsError, Item, McpInput, McpItem, McpTool, ToolRule, ToolRuleEntry,
 };
 pub use core_grants::{ExternalConnection, ExternalConnectionId, IssuedExternalConnection};
 pub use core_grants::{Grant, GrantId, GrantKind, Grants, GrantsError};
@@ -61,7 +61,7 @@ pub use core_harness::{
     HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError, OpenSession,
     PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
 };
-pub use core_instructions::{Instructions, InstructionsVersion};
+pub use core_instructions::{DesignerInstructions, Instructions, InstructionsVersion};
 pub use core_messages::{
     Address, Group, GroupId, Member, Message, MessageKind, MessagesError, Speaker,
 };
@@ -84,7 +84,8 @@ pub use core_plans::{
     ElementAction, ElementPin, ProducedOutput, ResolvedContract,
 };
 pub use core_projects::{
-    DirectoryEntry, DirectoryError, DirectoryListing, Project, ProjectId, Projects,
+    AgentSetup, AgentSetupAction, DirectoryEntry, DirectoryError, DirectoryListing, Project,
+    ProjectId, Projects,
 };
 pub use core_providers::{
     ListedModel, PresetRegion, Provider, ProviderInput, ProviderModel, ProviderModelInput,

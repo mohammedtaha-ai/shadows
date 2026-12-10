@@ -68,12 +68,18 @@ pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppS
             crate::project::remove_project
         ))
         .routes(routes!(
+            crate::project::get_agent_setup,
+            crate::project::set_agent_setup
+        ))
+        .routes(routes!(
             crate::project::list_threads,
             crate::project::create_thread
         ))
         .routes(routes!(crate::planner_switches::extensions))
         .routes(routes!(crate::planner_switches::set_extension))
         .routes(routes!(crate::planner_switches::set_claude_md))
+        .routes(routes!(crate::planner_switches::designer_extensions))
+        .routes(routes!(crate::planner_switches::set_designer_extension))
         .routes(routes!(crate::conversation::list_entries))
         .routes(routes!(crate::conversation::list_operations))
         .routes(routes!(crate::conversation::start_turn))
@@ -155,6 +161,10 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(
             crate::instructions::get_instructions,
             crate::instructions::save_instructions
+        ))
+        .routes(routes!(
+            crate::instructions::get_designer_instructions,
+            crate::instructions::save_designer_instructions
         ))
 }
 

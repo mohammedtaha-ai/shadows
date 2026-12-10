@@ -1,0 +1,128 @@
+use serde_json::{Value, json};
+use shadows_core::testing::acp;
+use std::path::Path;
+
+#[path = "fixtures/app.rs"]
+mod app;
+
+async fn register(app: &app::App, root: &Path) -> String {
+    let (status, project) = app::call(
+        app,
+        "POST",
+        "/api/projects",
+        Some(json!({
+            "command_id": "register",
+            "slug": "setup",
+            "name": "Setup",
+            "directory": root,
+        })),
+    )
+    .await;
+    assert_eq!(status, 200, "{project}");
+    format!(
+        "/api/projects/{}/agent-setup",
+        project["id"].as_str().unwrap()
+    )
+}
+
+async fn set(app: &app::App, uri: &str, command_id: &str, action: &str) -> (u16, Value) {
+    app::call(
+        app,
+        "PUT",
+        uri,
+        Some(json!({ "command_id": command_id, "action": action })),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn registration_and_skip_leave_dot_claude_untouched() {
+    let daemon = tempfile::tempdir().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let app = app::test_app_at(daemon.path()).await;
+    let uri = register(&app, root.path()).await;
+    let (status, body) = app::call(&app, "GET", &uri, None).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(
+        body,
+        json!({"status":"pending","path":".claude/agents/ui-ux.md"})
+    );
+    assert!(!root.path().join(".claude").exists());
+
+    let (status, body) = set(&app, &uri, "skip", "skip").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "skipped");
+    assert!(!root.path().join(".claude").exists());
+    app::shut_down_app(app).await;
+
+    let reopened = app::test_app_at(daemon.path()).await;
+    let (_, body) = app::call(&reopened, "GET", &uri, None).await;
+    assert_eq!(body["status"], "skipped");
+    let (status, body) = set(&reopened, &uri, "install", "install").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "installed");
+    assert!(root.path().join(".claude/agents/ui-ux.md").is_file());
+    app::shut_down_app(reopened).await;
+}
+
+#[tokio::test]
+async fn install_replays_and_preserves_an_existing_agent() {
+    let app = app::test_app().await;
+    let root = tempfile::tempdir().unwrap();
+    let uri = register(&app, root.path()).await;
+    let agent = root.path().join(".claude/agents/ui-ux.md");
+    std::fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    std::fs::write(&agent, "my existing agent").unwrap();
+    let (status, body) = set(&app, &uri, "install", "install").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "conflict");
+    assert_eq!(
+        std::fs::read_to_string(&agent).unwrap(),
+        "my existing agent"
+    );
+    let (status, conflict) = set(&app, &uri, "install", "skip").await;
+    assert_eq!(status, 409, "{conflict}");
+    assert_eq!(conflict["code"], "COMMAND_CONFLICT");
+
+    std::fs::remove_file(&agent).unwrap();
+    assert_eq!(set(&app, &uri, "install", "install").await, (200, body));
+    assert!(!agent.exists());
+    let (status, body) = set(&app, &uri, "retry", "install").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "installed");
+    let installed = std::fs::read(&agent).unwrap();
+    assert_eq!(set(&app, &uri, "retry", "install").await, (200, body));
+    assert_eq!(std::fs::read(&agent).unwrap(), installed);
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn a_redirected_claude_directory_is_left_untouched() {
+    let app = app::test_app().await;
+    let root = tempfile::tempdir().unwrap();
+    let redirected = tempfile::tempdir().unwrap();
+    let claude = root.path().join(".claude");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(redirected.path(), &claude).unwrap();
+    #[cfg(windows)]
+    {
+        let output = std::process::Command::new("cmd")
+            .current_dir(root.path())
+            .args(["/D", "/C", "mklink", "/J", ".claude"])
+            .arg(redirected.path())
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(claude.is_dir());
+    }
+    let uri = register(&app, root.path()).await;
+    let (status, body) = set(&app, &uri, "install", "install").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "conflict");
+    assert!(redirected.path().read_dir().unwrap().next().is_none());
+    app::shut_down_app(app).await;
+}

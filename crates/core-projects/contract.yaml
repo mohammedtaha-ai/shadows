@@ -36,6 +36,8 @@ modules:
   model.rs: public project values
   error.rs: project refusals
   directory.rs: project directory validation
+  agent_setup.rs: consented Claude designer provisioning
+  store/agent_setup.rs: agent setup decision persistence
   browse.rs: directory selection
   harness_policy.rs: allowed project harnesses
   store/mod.rs: private project persistence
@@ -102,6 +104,15 @@ functions:
     retained_metadata_in: "(conn, id) -> Result<Option<(name, directory, removed)>, StorageError>; retained metadata for previews"
     is_live_in: "(conn, id) -> Result<bool, StorageError>; delegates to require_live_in"
   service:
+    agent_setup:
+      signature: "(&self, project: &ProjectId) -> Result<AgentSetup, ProjectsError>"
+      # Inspects the registered project for the managed agent without writes.
+      # Reports a different file or redirected managed path as a conflict.
+    set_agent_setup:
+      signature: "(&self, command_id: String, project: &ProjectId, action: AgentSetupAction) -> Result<AgentSetup, ProjectsError>"
+      # Person command project.agent_setup. Skip only records the decision.
+      # Install publishes only the managed file without overwriting existing bytes.
+      # An equal replay returns its recorded status before any filesystem work.
     list:
       signature: "(&self) -> Result<Vec<Project>, ProjectsError>"
       # Oldest first by the `ProjectCreated` event's seq.

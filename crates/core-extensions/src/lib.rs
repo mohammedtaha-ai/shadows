@@ -11,9 +11,9 @@ mod tool_rules;
 pub use error::ExtensionsError;
 pub use mcp::McpServerConfig;
 pub use model::{
-    AgentExtensions, AgentItem, AgentMcpItem, AgentTools, ExtensionKind, ExtensionLibrary, Item,
-    McpInput, McpItem, McpTool, McpTransport, McpTransportInput, McpValue, McpValueInput, ToolRule,
-    ToolRuleEntry,
+    AgentExtensions, AgentItem, AgentMcpItem, AgentTools, DesignerExtensions, ExtensionKind,
+    ExtensionLibrary, Item, McpInput, McpItem, McpTool, McpTransport, McpTransportInput, McpValue,
+    McpValueInput, ToolRule, ToolRuleEntry, UnsupportedDesignerExtension,
 };
 
 use core_db::{CommandContext, Storage};
@@ -80,6 +80,60 @@ impl Extensions {
             return Ok(AgentExtensions::default());
         }
         self.store.holder_library(&holder).await
+    }
+
+    pub async fn designer_extensions(
+        &self,
+        project: &ProjectId,
+    ) -> Result<DesignerExtensions, ExtensionsError> {
+        let library = self
+            .store
+            .holder_library(&Holder::CodexDesigner(project.clone()))
+            .await?;
+        let unsupported = library
+            .plugins
+            .into_iter()
+            .map(|plugin| model::UnsupportedDesignerExtension {
+                id: plugin.item.id,
+                name: plugin.item.name,
+                reason: "Plugins are disabled for the managed Codex designer.",
+            })
+            .collect();
+        Ok(DesignerExtensions {
+            skills: library.skills,
+            mcp: library.mcp,
+            unsupported,
+        })
+    }
+
+    pub async fn set_designer_extension(
+        &self,
+        command_id: String,
+        project: &ProjectId,
+        kind: ExtensionKind,
+        id: &str,
+        enabled: bool,
+    ) -> Result<AgentItem, ExtensionsError> {
+        if kind == ExtensionKind::Plugin {
+            return Err(ExtensionsError::Invalid(
+                "plugins are disabled for the managed Codex designer".into(),
+            ));
+        }
+        let _guard = self.extension_guard().await;
+        let c = CommandContext::user(
+            command_id,
+            "extension.codex_designer_toggle",
+            serde_json::json!({"project":project,"kind":kind,"id":id,"enabled":enabled}),
+        );
+        self.store
+            .toggle(
+                c,
+                &Holder::CodexDesigner(project.clone()),
+                kind,
+                id,
+                enabled,
+            )
+            .await
     }
 
     pub async fn add_extension(

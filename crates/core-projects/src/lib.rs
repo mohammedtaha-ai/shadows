@@ -11,6 +11,7 @@
 //! modes may name, `browse` the disk a person picks from, and `store` the
 //! queries.
 
+mod agent_setup;
 mod browse;
 mod directory;
 mod harness_policy;
@@ -23,6 +24,7 @@ use std::sync::Arc;
 
 use shadows_agent::policy;
 
+pub use agent_setup::{AgentSetup, AgentSetupAction, AgentSetupStatus};
 pub use browse::{DirectoryEntry, DirectoryListing};
 pub use directory::{DirectoryError, ProjectDirectory};
 pub use model::{Project, ProjectId};

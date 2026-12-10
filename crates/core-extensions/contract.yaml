@@ -38,7 +38,7 @@ shapes:
   ExtensionsStore:
     storage: Arc<Storage> # Private to extensions; shares the existing pool.
     tool_rules: Owns aylul_agent_mcp_tool_rule in the shared database.
-    project_switches: Owns project_extension and project_mcp in the shared database.
+    project_switches: Owns independent Planner and Codex designer switches in the shared database.
   Holder:
     note: crate-private; who a switch belongs to, Agent(slug) or Project(ProjectId). No public signature names it.
   ExtensionsError:
@@ -68,6 +68,8 @@ shapes:
     note: Agent library and resolved MCP servers with a private guard held through home projection.
 
 functions:
+  designer_extensions: "Lists project-specific Codex designer skill and MCP switches, plus unsupported plugins with a reason."
+  set_designer_extension: "Sets a Codex designer skill or MCP switch by an idempotent person command without changing any Planner switch."
   new: "public: (storage: Arc<Storage>, secrets: Arc<Secrets>, home_root: Option<PathBuf>) -> Arc<Extensions>"
   extensions: List the shared extension library ordered by name and id.
   add_extension: Import a bounded immutable local copy under one replayable command; a replay answers before copying, the copy (staged as .import-<id>, then renamed) runs before the database writer is taken, and one short write records it (its folder is removed if that write refuses).

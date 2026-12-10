@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use super::failure::ErrorBody;
 use super::{AppState, Failure};
-use shadows_core::{PlanningThread, Project, ProjectId};
+use shadows_core::{AgentSetup, AgentSetupAction, PlanningThread, Project, ProjectId};
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
 pub(super) struct CreateProject {
@@ -75,6 +75,59 @@ pub(super) async fn create_project(
         s.core
             .project_lifecycle()
             .create(command_id, &slug, &name, &directory)
+            .await?,
+    ))
+}
+
+/// Reports the Claude designer agent setup for this project.
+#[utoipa::path(
+    get,
+    path = "/api/projects/{id}/agent-setup",
+    tag = "projects",
+    params(("id" = ProjectId, Path)),
+    responses(
+        (status = 200, body = AgentSetup),
+        (status = 404, body = ErrorBody),
+        (status = 500, body = ErrorBody),
+    )
+)]
+pub(super) async fn get_agent_setup(
+    State(s): State<AppState>,
+    Path(id): Path<ProjectId>,
+) -> Result<Json<AgentSetup>, Failure> {
+    Ok(Json(s.core.projects().agent_setup(&id).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct SetAgentSetup {
+    command_id: String,
+    action: AgentSetupAction,
+}
+
+/// Installs or skips the Claude designer agent with the person's consent.
+#[utoipa::path(
+    put,
+    path = "/api/projects/{id}/agent-setup",
+    tag = "projects",
+    params(("id" = ProjectId, Path)),
+    request_body = SetAgentSetup,
+    responses(
+        (status = 200, body = AgentSetup),
+        (status = 403, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody),
+        (status = 500, body = ErrorBody),
+    )
+)]
+pub(super) async fn set_agent_setup(
+    State(s): State<AppState>,
+    Path(id): Path<ProjectId>,
+    Json(body): Json<SetAgentSetup>,
+) -> Result<Json<AgentSetup>, Failure> {
+    Ok(Json(
+        s.core
+            .projects()
+            .set_agent_setup(body.command_id, &id, body.action)
             .await?,
     ))
 }

@@ -10,13 +10,13 @@
 
 **Spec:** [Draft shared request](../../shared/requests/2026-12-10-ui-ux-mockups.md).
 
-**Status:** Proposed for review. [Web companion plan](../../frontend/plans/2026-12-10-ui-ux-mockups.md).
+**Status:** Approved for implementation. [Web companion plan](../../frontend/plans/2026-12-10-ui-ux-mockups.md).
 
 ## Global Constraints
 
 - Opening a child, installing the Claude project agent and approving a revision each require a replayable person action. Codex starts with its Shadows configuration. Claude starts with the registered project’s configured UI/UX agent.
 - Store immutable bundles under the daemon data directory. Accept static HTML/CSS and PNG, JPEG or WebP, up to 16 files and 512 KiB decoded per revision. The entry file is `index.html`.
-- An approved pin identifies the source for the person and Planner. Executors receive the written Screen and Task requirements. Preserve JSON and fingerprints of existing briefs without pins.
+- An approved pin identifies the source for the person and Planner. Executors receive the written Screen and Task requirements and can read manifest files for exact pins in the saved attempt. Preserve JSON and fingerprints of existing briefs without pins.
 - Service stores are private. Preserve the AppCore dependency direction. Update changed contracts and code maps in each implementation commit. Generate OpenAPI with the existing test generator.
 - Use the existing workspace build cache. Schedule tasks in the stages files after approval of this plan and acceptance of the shared request.
 
@@ -26,7 +26,7 @@
 2. An offer is replayed with a new browser request ID, the parent disappears, or a selected screen changes before Start. Keep one child per offer, and refuse stale and removed targets. Task 2.
 3. Draft publication is interrupted between publishing files and committing metadata, or an approved file is later missing or changed on disk. Recover a replay without publishing a second revision and report unreadable or altered bytes explicitly. Task 3.
 4. A generated preview contains network URLs, unsafe markup, or paths that resolve outside its own bundle. Refuse invalid file names and keep preview effects inside its isolated static frame. Task 3.
-5. A task pins v2. A newer design or Screen revision arrives before an executor restarts. The saved attempt retains its written scope and v2 provenance. Its grant cannot list or read design source. Task 4.
+5. A task pins v2. A newer design or Screen revision arrives before an executor restarts. The saved attempt retains its written scope and v2 provenance. Its grant can read manifest files for v2 through the attempt tool and has no general design inventory. Task 4.
 
 ## Code inspected and ownership
 
@@ -52,6 +52,7 @@
 **Files**
 
 - Create `crates/core-projects/assets/ui-ux.md`, `crates/core-projects/src/agent_setup.rs`, `crates/core-projects/src/store/agent_setup.rs`, `crates/core-db/migrations/0090_project_agent_setup.sql` and `crates/shadows/tests/project_agent_setup.rs`.
+- Create `crates/core-instructions/src/designer.rs`, its compiled role and skill files in `assets/ui-ux/`, and `0091_codex_designer_settings.sql`. Modify the Instructions store, Extensions holder and toggles, matching HTTP adapters and `planner_switches.rs` integration tests.
 - Modify the Projects module exports/contract, `crates/shadows-http/src/project.rs`, `src/routes/core.rs` and HTTP contract, the OpenAPI snapshot/inventory, and the backend code map.
 
 **Interfaces**
@@ -60,6 +61,7 @@
 - `Projects::set_agent_setup(&self, command_id: String, project: &ProjectId, action: AgentSetupAction) -> Result<AgentSetup, ProjectsError>`.
 - The installed `.claude/agents/ui-ux.md` is the Claude designer role. Select that named project agent in the managed Claude session and verify its instructions and native skill/tool settings take effect on start and resume. If missing or conflicting, direct the person to setup. Apply the Shadows-managed prompt and extension settings only to Codex.
 - `AgentSetup { status, path }` and `AgentSetupAction { Install, Skip }` follow the shared request. Use the existing project error type and mapping.
+- `GET/PUT /api/projects/{id}/codex-designer-instructions` reads defaults and saves a separate version of additions. `GET /api/projects/{id}/codex-designer-extensions` lists skill and MCP choices and unsupported plugins. `PUT /api/projects/{id}/codex-designer-extensions/{kind}/{item}` toggles one choice.
 
 - [ ] **Add the route tests.** `registration_and_skip_leave_dot_claude_untouched` asserts status `pending` after registration and `skipped` after Skip, with absent `.claude`. `install_replays_and_preserves_an_existing_agent` asserts identical file bytes on replay, `COMMAND_CONFLICT` for changed replay input, and that an existing different `ui-ux.md` or redirected parent remains untouched.
 - [ ] **Run Red.** `cargo test -p shadows --test project_agent_setup` fails at the missing routes.
@@ -71,7 +73,7 @@
 
 **Files**
 
-- Create `crates/core-turns/src/design_session.rs`, `crates/core-threads/src/store/design_session.rs`, `crates/core-db/migrations/0091_design_sessions.sql`, `crates/shadows-mcp/src/design_session_tools.rs`, and `crates/shadows/tests/design_sessions.rs`.
+- Create `crates/core-turns/src/design_session.rs`, `crates/core-threads/src/store/design_session.rs`, `crates/core-db/migrations/0092_design_sessions.sql`, `crates/shadows-mcp/src/design_session_tools.rs`, and `crates/shadows/tests/design_sessions.rs`.
 - Modify `core-threads/src/model.rs`, `lib.rs` and affected thread/turn-context projections, `core-turns/src/prompt.rs` and `planning/mod.rs`, `core-harness/src/setup.rs` and `prompt.txt`, `core-grants/src/{model,tools,lib}.rs` and its grant store, MCP routing/auth contracts, `shadows-http/src/project.rs` and `routes/core.rs`. Update OpenAPI and owner contracts/code map.
 
 **Interfaces**
@@ -93,7 +95,7 @@
 
 **Files**
 
-- Create `crates/core-design/src/mockups.rs`, `mockup_bundle.rs`, `mockup_preview.rs`, `store/mockups.rs`, `crates/core-db/migrations/0092_mockup_revisions.sql`, `crates/shadows-http/src/mockups.rs`, `crates/shadows-mcp/src/mockup_tools.rs`, and `crates/shadows/tests/mockup_routes.rs`.
+- Create `crates/core-design/src/mockups.rs`, `mockup_bundle.rs`, `mockup_preview.rs`, `store/mockups.rs`, `crates/core-db/migrations/0093_mockup_revisions.sql`, `crates/shadows-http/src/mockups.rs`, `crates/shadows-mcp/src/mockup_tools.rs`, and `crates/shadows/tests/mockup_routes.rs`.
 - Modify `crates/core-design/src/lib.rs`, `crates/shadows-core/src/app.rs`, binary startup config wiring, MCP inventories/routes, HTTP routes and contracts, project event vocabulary, OpenAPI and the backend code map.
 
 **Interfaces**
@@ -122,11 +124,11 @@
 **Interfaces**
 
 - `TaskContract.mockups: Vec<MockupPin>`, defaulted and omitted when empty. `MockupPin { mockup_id: MockupId, revision: i64, screen_id: String, screen_revision: i64, regions: Vec<String> }`.
-- The existing attempt brief carries the frozen Task and its referenced Screen requirements, plus metadata for the human-facing revision link. The executor inventory exposes no design source read.
+- The existing attempt brief carries the frozen Task and its referenced Screen requirements, plus the exact pin and manifest paths. Executor MCP `task_mockup_file({mockup_id, revision, path})` resolves the attempt from its grant, matches the saved pin, and reads that file through Design's verified revision reader.
 
-- [ ] **Write the pin tests.** Refuse draft, foreign or mismatched revisions, unknown regions and missing matching Screen pins. Save a v2 attempt, change the design and Screen, reopen the attempt and assert its original requirements and provenance. Assert executor tool discovery and direct invocation both exclude design reads. Check the old no-pin fingerprint fixture.
+- [ ] **Write the pin tests.** Refuse draft, foreign or mismatched revisions, unknown regions and missing matching Screen pins. Save a v2 attempt, change the design and Screen, reopen the attempt and assert its original requirements and provenance. Assert the scoped executor tool reads v2 and refuses v1, v3, unlisted paths and foreign pins. Check that the general design tools stay unavailable to executors and that the old no-pin fingerprint matches.
 - [ ] **Run Red.** `cargo test -p shadows-core --test task_contract --test attempt_briefs` fails at the missing pin shape or saved reference.
 - [ ] **Validate references through Plans.** On task edit and approval, use Design's transaction-local read to require an approved revision, the same screen revision as the task's create/modify screen pin, and named regions from that revision. Preserve the existing rules for current screen pins on new edits and frozen history on saved reads. Carry pin metadata through the existing Attempt Brief serialization. Keep mockup source out of prompt blocks, plan JSON and captured context.
-- [ ] **Document the handoff.** Have the Planner and person settle layout, states and interactions in the Screen. Pin a design approved against that Screen revision. If agreement changes the Screen, create and approve a matching draft first. In the Task name the target project files, components, tokens, behavior and checks. Exercise React and Flutter examples whose executors can implement the written requirements without opening the bundle.
+- [ ] **Document the handoff.** Settle Screen behavior before approving the design. If that agreement changes the Screen revision, create and approve a matching draft first. In the Task name the target project files, components, tokens, behavior and checks. Exercise React and Flutter examples whose executors open their exact approved files on demand and implement the written requirements.
 - [ ] **Run Green.** Regenerate OpenAPI, then run `cargo test -p core-plans --test task_contract`, `cargo test -p shadows-core --test task_contract --test attempt_briefs`, `cargo test -p shadows --test mockup_routes --test planner_mcp --test mcp_tools --test openapi --test architecture --test codemap` and formatting. Historical briefs keep decoding and the v2 fixture passes after v3 approval.
 - [ ] **Commit** `feat(plans): pin approved mockup revisions in task contracts`.

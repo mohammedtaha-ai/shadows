@@ -15,7 +15,10 @@ aylul_extension :: extensions
 aylul_extension_declined :: extensions
 aylul_mcp_server :: extensions
 project_extension :: extensions
+project_agent_setup :: projects
 project_mcp :: extensions
+codex_designer_extension :: extensions
+codex_designer_mcp :: extensions
 aylul_person :: person
 aylul_provider :: providers
 aylul_usage :: usage
@@ -66,6 +69,7 @@ operation :: operations
 person_question :: turns
 plan :: plans
 planner_instructions_version :: instructions
+codex_designer_instructions_version :: instructions
 planning_thread :: threads
 project :: projects
 project_link :: codebase

@@ -19,6 +19,7 @@ tracing = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
+tempfile = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 utoipa = { workspace = true }
@@ -28,6 +29,5 @@ uuid = { workspace = true }
 test-support = ["core-db/test-support"]
 
 [dev-dependencies]
-tempfile = { workspace = true }
 # Command-context fixtures compile only for tests.
 core-projects = { path = ".", features = ["test-support"] }

@@ -1,13 +1,13 @@
 # UI/UX design sessions and mockups
 
-**Status:** asked. Draft for Mohammed's review. The owner and interface choices below are proposals for this feature.
+**Status:** accepted for implementation by Mohammed on 2026-12-10.
 
 ## Need
 
 1. After registration, people using Claude can optionally install the UI/UX agent definition at `.claude/agents/ui-ux.md` in the project. Installation requires consent and remains available in settings. Starting the Claude designer requires the configured project agent. Skip keeps Codex available and allows Claude setup later.
 2. Once the person and Planner agree on the existing Screens to design, the Planner offers a card naming their revisions. Start opens a fresh linked design conversation on the configured Claude or Codex harness selected by the person, with its own history and grant, whether the Planner uses Claude or Codex. The sidebar nests it under the Planner. Reopening the offer returns the same child.
 3. The designer reads the selected screen revisions and saves static HTML/CSS and optional local raster assets. The person reviews draft revisions in a **Mockups** tab in the existing conversation Side Panel, asks for revisions in chat, and approves an exact revision with the UI. The project state page also provides a **Mockups** section, with links to the related Screens and their exact revisions.
-4. The person and Planner use the approved revision to write the Screen’s layout, states and behavior and the Task’s project-specific implementation and checks. An executor implements this written Screen and Task contract using the project’s stack. The person can reopen the exact design from the task or attempt.
+4. The person and Planner settle Screen behavior before design approval. With the approved revision available, they write the Task’s project-specific implementation details and checks. The executor reads the approved design files referenced by its attempt and implements the written contract using the project’s stack. The person can reopen the exact design from the task or attempt.
 
 ## Boundaries for the first release
 
@@ -40,10 +40,11 @@ All HTTP writes carry `command_id`. Core returns the same recorded result on rep
 | `GET /api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview?file=index.html` | Return static, self-contained HTML rendered inside the isolated iframe. `file` names a manifest HTML page. |
 | `POST /api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/approve` | `{command_id, expected_screen_revision}` → exact approved metadata. A newer mockup draft preserves the selection. If the underlying Screen changed, return a stale-revision conflict, keep the draft readable, and route the person back to planning for an offer on the current Screen. |
 | Planner and Designer MCP `mockup_list`, `mockup_file` | List revision metadata and read a verified file by `{mockup_id, revision, path}`. Scope the Planner to its project and the Designer to its offered Screen revisions. The person opens the stored revision through the preview. Executor grants have neither tool. |
+| Executor MCP `task_mockup_file` | Read one manifest file by `{mockup_id, revision, path}` if that exact revision is pinned to the saved attempt under the grant. The attempt brief supplies the pin and file references. The tool returns verified bytes on demand. |
 
 `MockupRevision` includes `mockup_id`, `revision`, `screen_id`, `screen_revision`, `design_thread_id`, `created_at`, `approved_at` (nullable), `entry_file`, `regions` and files with relative path, type, byte count and SHA-256. Preview routes use project identity plus exact revision. API metadata carries neither filesystem roots nor document contents. Use existing error envelopes for unknown/cross-project targets, invalid inputs, stale revisions and storage failures.
 
-A `TaskContract.mockups` entry records `mockup_id`, `revision`, `screen_id`, `screen_revision` and optional named regions for human traceability. An empty region list covers the whole Screen. The Planner records UI decisions in the matching Screen and writes stack-specific files, components, tokens, interactions, accessibility and acceptance checks in the Task. Capture these written requirements for the attempt. A pin grants no source access. For example, the same status indicator can be implemented with an existing React component or a Flutter widget.
+A `TaskContract.mockups` entry records `mockup_id`, `revision`, `screen_id`, `screen_revision` and optional named regions. An empty region list covers the whole Screen. The Planner writes stack-specific files, components, tokens, interactions, accessibility and acceptance checks in the Task. Capture these written requirements and the pin for the attempt. The attempt can read the pinned files through `task_mockup_file`. Source bytes stay out of task and prompt context. For example, the same status indicator can be implemented with an existing React component or a Flutter widget.
 
 ## Plans for review
 

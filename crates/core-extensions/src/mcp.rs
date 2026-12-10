@@ -231,7 +231,9 @@ impl Extensions {
             let item = agent_item.item.clone();
             let rules = match holder {
                 crate::model::Holder::Agent(slug) => self.store.tool_rules(slug, &item.id).await?,
-                crate::model::Holder::Project(_) => Vec::new(),
+                crate::model::Holder::Project(_) | crate::model::Holder::CodexDesigner(_) => {
+                    Vec::new()
+                }
             };
             let declared = match &item.transport {
                 McpTransport::Http { headers, .. } => headers,

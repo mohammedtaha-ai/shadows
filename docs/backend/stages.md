@@ -44,6 +44,14 @@ at `627a0e94`.
 - Needs: accepted project executions request
 - Verified: 18 run-route tests, 10 OpenAPI tests and the backend code map pass. The route test checks the exact 20 recent IDs, project isolation, legacy timestamp precision, nullable labels and thread identity.
 
+### B-292 · Configure project UI/UX designers
+
+- Status: done
+- Plan: [Task 1](plans/2026-12-10-ui-ux-mockups.md#task-1--configure-the-codex-designer-and-install-the-claude-project-agent)
+- Read: `crates/core-projects/contract.yaml`, `crates/core-instructions/contract.yaml`, `crates/core-extensions/contract.yaml`, `docs/shared/requests/2026-12-10-ui-ux-mockups.md`
+- Touch: Task 1 **Files**
+- Verified: 3 agent setup, 11 switch, 10 OpenAPI and 1 code map tests. Opening provider sessions with the saved settings belongs to Task 2.
+
 ### Shipped
 
 A shipped task's entry, and its plan once deleted, are in this file in Git at the commit named.

@@ -550,6 +550,8 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-projects/src/lib.rs` | project registration boundary | `crates/core-projects/contract.yaml` |
 | `crates/core-projects/src/error.rs` | project refusals | `crates/core-projects/contract.yaml` |
 | `crates/core-projects/src/directory.rs` | project directory validation | `crates/core-projects/contract.yaml` |
+| `crates/core-projects/src/agent_setup.rs` | Claude designer agent provisioning | `crates/core-projects/contract.yaml` |
+| `crates/core-projects/src/store/agent_setup.rs` | agent setup decision persistence | `crates/core-projects/contract.yaml` |
 
 | `crates/core-usage/src/lib.rs` | measured usage boundary | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/error.rs` | usage refusals | `crates/core-usage/contract.yaml` |
@@ -558,6 +560,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-person/src/error.rs` | person refusals | `crates/core-person/contract.yaml` |
 
 | `crates/core-instructions/src/lib.rs` | numbered instructions boundary | `crates/core-instructions/contract.yaml` |
+| `crates/core-instructions/src/designer.rs` | Codex designer instructions | `crates/core-instructions/contract.yaml` |
 | `crates/core-instructions/src/model.rs` | public saved instructions | `crates/core-instructions/contract.yaml` |
 | `crates/core-instructions/src/error.rs` | instructions failures | `crates/core-instructions/contract.yaml` |
 | `crates/core-instructions/src/store/` | private instructions SQL | `crates/core-instructions/contract.yaml` |

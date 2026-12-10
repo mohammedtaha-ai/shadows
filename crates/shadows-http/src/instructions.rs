@@ -8,7 +8,7 @@ use axum::extract::{Path, State};
 
 use super::failure::ErrorBody;
 use super::{AppState, Failure};
-use shadows_core::{InstructionsVersion, ProjectId};
+use shadows_core::{DesignerInstructions, InstructionsVersion, ProjectId};
 
 /// The project's current instructions — its highest-numbered version — or
 /// `null` before the first save.
@@ -65,6 +65,50 @@ pub(super) async fn save_instructions(
         s.core
             .instructions()
             .save(body.command_id, &project, &body.body)
+            .await?,
+    ))
+}
+
+#[utoipa::path(
+    get,
+    path = "/api/projects/{id}/codex-designer-instructions",
+    tag = "projects",
+    params(("id" = ProjectId, Path)),
+    responses((status = 200, body = DesignerInstructions), (status = 404, body = ErrorBody))
+)]
+pub(super) async fn get_designer_instructions(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+) -> Result<Json<DesignerInstructions>, Failure> {
+    Ok(Json(
+        s.core
+            .instructions()
+            .designer_instructions(&project)
+            .await?,
+    ))
+}
+
+#[utoipa::path(
+    put,
+    path = "/api/projects/{id}/codex-designer-instructions",
+    tag = "projects",
+    params(("id" = ProjectId, Path)),
+    request_body = SaveInstructions,
+    responses(
+        (status = 200, body = InstructionsVersion),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody)
+    )
+)]
+pub(super) async fn save_designer_instructions(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+    Json(body): Json<SaveInstructions>,
+) -> Result<Json<InstructionsVersion>, Failure> {
+    Ok(Json(
+        s.core
+            .instructions()
+            .save_designer_instructions(body.command_id, &project, &body.body)
             .await?,
     ))
 }

@@ -75,6 +75,20 @@ pub struct AgentExtensions {
     pub mcp: Vec<AgentMcpItem>,
 }
 
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct DesignerExtensions {
+    pub skills: Vec<AgentItem>,
+    pub mcp: Vec<AgentMcpItem>,
+    pub unsupported: Vec<UnsupportedDesignerExtension>,
+}
+
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct UnsupportedDesignerExtension {
+    pub id: String,
+    pub name: String,
+    pub reason: &'static str,
+}
+
 #[derive(Clone, serde::Deserialize, utoipa::ToSchema)]
 pub struct McpValueInput {
     pub name: String,
@@ -143,4 +157,5 @@ pub struct AgentMcpItem {
 pub(crate) enum Holder {
     Agent(String),
     Project(core_projects::ProjectId),
+    CodexDesigner(core_projects::ProjectId),
 }

@@ -40,6 +40,7 @@ shapes:
 
 modules:
   lib.rs: numbered instructions boundary
+  designer.rs: Codex designer instructions
   error.rs: instructions failures
   model.rs: public saved instructions
   store/mod.rs: private instructions SQL
@@ -58,19 +59,27 @@ functions:
       # "PlannerInstructionsSave", principal User/local, schema 1, params
       # { project, body } → `InstructionsStore::save`. Refusals: NotFound
       # (no such project); CommandConflict.
+    designer_instructions:
+      signature: "(&self, project: &ProjectId) -> Result<DesignerInstructions, InstructionsError>"
+      # Compiled role prompt and starter skill versions plus the latest project
+      # additions. An unknown or removed project is refused.
+    save_designer_instructions:
+      signature: "(&self, command_id: String, project: &ProjectId, body: &str) -> Result<InstructionsVersion, InstructionsError>"
+      # CodexDesignerInstructionsSave records a version independently of the
+      # Planner. An empty body clears the additions. Replay returns that version.
   store:
     save:
-      signature: "(&self, ctx: &CommandContext, project: &ProjectId, body: &str) -> Result<InstructionsVersion, StorageError>"
+      signature: "(&self, ctx: &CommandContext, project: &ProjectId, body: &str, role: InstructionRole) -> Result<InstructionsVersion, StorageError>"
       # One write: classify (scope Project; a replay answers the version it
       # saved) → `Projects::require_live_in` → MAX(number)+1 → the row →
       # `PlannerInstructionsSaved` { number } → record_command.
     current:
-      signature: "(&self, project: &ProjectId) -> Result<Option<InstructionsVersion>, StorageError>"
+      signature: "(&self, project: &ProjectId, role: InstructionRole) -> Result<Option<InstructionsVersion>, StorageError>"
       # Reached by Turns and Harness through `Instructions::current`. None for a
       # removed project, as for an unknown one (§4.2): `require_live_in`'s
       # NotFound on the same reader connection, then the highest version.
     load_version:
-      signature: "(conn, id: &str) -> Result<InstructionsVersion, StorageError>"
+      signature: "(conn, id: &str, role: InstructionRole) -> Result<InstructionsVersion, StorageError>"
       private: true
 
 

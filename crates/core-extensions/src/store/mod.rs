@@ -78,11 +78,13 @@ impl ExtensionsStore {
     ) -> Result<(), ExtensionsError> {
         match holder {
             Holder::Agent(slug) => Ok(Agents::require_live_in(conn, slug).await?),
-            Holder::Project(project) => match Projects::require_live_in(conn, project).await {
-                Ok(()) => Ok(()),
-                Err(StorageError::NotFound(_)) => Err(ExtensionsError::NotFound),
-                Err(error) => Err(error.into()),
-            },
+            Holder::Project(project) | Holder::CodexDesigner(project) => {
+                match Projects::require_live_in(conn, project).await {
+                    Ok(()) => Ok(()),
+                    Err(StorageError::NotFound(_)) => Err(ExtensionsError::NotFound),
+                    Err(error) => Err(error.into()),
+                }
+            }
         }
     }
 
@@ -110,6 +112,12 @@ impl ExtensionsStore {
          ORDER BY e.name,e.id",
             )
             .bind(project.as_str()),
+            Holder::CodexDesigner(project) => sqlx::query(
+                "SELECT e.*,COALESCE(d.enabled,0) AS enabled FROM aylul_extension e
+         LEFT JOIN codex_designer_extension d ON d.extension_id=e.id AND d.project_id=?
+         ORDER BY e.name,e.id",
+            )
+            .bind(project.as_str()),
         }
         .fetch_all(&mut *conn)
         .await?;
@@ -122,7 +130,7 @@ impl ExtensionsStore {
             };
             if row.get::<String, _>("kind") == "plugin" {
                 // A plugin runs its own hooks, so none is offered to a Planner.
-                if matches!(holder, Holder::Agent(_)) {
+                if !matches!(holder, Holder::Project(_)) {
                     out.plugins.push(v);
                 }
             } else {
@@ -138,6 +146,12 @@ impl ExtensionsStore {
             Holder::Project(project) => sqlx::query(
                 "SELECT e.*,COALESCE(p.enabled,0) AS enabled FROM aylul_mcp_server e
              LEFT JOIN project_mcp p ON p.mcp_id=e.id AND p.project_id=? ORDER BY e.name,e.id",
+            )
+            .bind(project.as_str()),
+            Holder::CodexDesigner(project) => sqlx::query(
+                "SELECT e.*,COALESCE(d.enabled,0) AS enabled FROM aylul_mcp_server e
+             LEFT JOIN codex_designer_mcp d ON d.mcp_id=e.id AND d.project_id=?
+             ORDER BY e.name,e.id",
             )
             .bind(project.as_str()),
         }
@@ -343,6 +357,12 @@ impl ExtensionsStore {
                              ON CONFLICT(project_id,mcp_id) DO UPDATE SET enabled=excluded.enabled",
                             )
                             .bind(project.as_str()),
+                            Holder::CodexDesigner(project) => sqlx::query(
+                                "INSERT INTO codex_designer_mcp(project_id,mcp_id,enabled)
+                                 VALUES (?,?,?) ON CONFLICT(project_id,mcp_id)
+                                 DO UPDATE SET enabled=excluded.enabled",
+                            )
+                            .bind(project.as_str()),
                         }
                         .bind(&id)
                         .bind(enabled)
@@ -379,6 +399,12 @@ impl ExtensionsStore {
                             "INSERT INTO project_extension(project_id,extension_id,enabled)
             VALUES (?,?,?) ON CONFLICT(project_id,extension_id)
             DO UPDATE SET enabled=excluded.enabled",
+                        )
+                        .bind(project.as_str()),
+                        Holder::CodexDesigner(project) => sqlx::query(
+                            "INSERT INTO codex_designer_extension(project_id,extension_id,enabled)
+                             VALUES (?,?,?) ON CONFLICT(project_id,extension_id)
+                             DO UPDATE SET enabled=excluded.enabled",
                         )
                         .bind(project.as_str()),
                     }

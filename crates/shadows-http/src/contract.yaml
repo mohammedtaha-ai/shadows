@@ -71,6 +71,16 @@ planner_switches: >
   planner_switches::the_routes_list_and_switch_a_project_s_items,
   planner_switches::the_routes_refuse_a_plugin_and_an_unknown_project and
   planner_switches::the_claude_md_route_sets_the_project.
+agent_setup: >
+  GET /api/projects/{id}/agent-setup calls Projects::agent_setup.
+  PUT on that path calls Projects::set_agent_setup with the person's command and action.
+  Both answer AgentSetup. An existing different file or redirected managed path is a
+  conflict status, while changed replay input is 409 COMMAND_CONFLICT.
+codex_designer_settings: >
+  GET and PUT /api/projects/{id}/codex-designer-instructions use the Instructions
+  service. GET /api/projects/{id}/codex-designer-extensions and PUT
+  /api/projects/{id}/codex-designer-extensions/{kind}/{item} use Extensions.
+  These routes address the Codex designer's settings. The Planner routes are independent.
 code_where: >
   GET /api/projects/{id}/code-where?topic= calls CodeRecord::code_where (asking as
   Asker::Person of the project) and answers WhereAnswer. An unknown or removed project is 404;
