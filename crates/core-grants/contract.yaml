@@ -367,8 +367,8 @@ agreements:
     holds: true
     why: >
       Both read `mcp_grant.revoked_at` for the grant: `grant_for_token`
-      filters `revoked_at IS NULL`, `check_writer` refuses a row whose
-      `revoked_at` is set, and neither reads anything else to decide liveness.
+      and `check_writer` filter `revoked_at IS NULL`, and neither reads
+      anything else to decide liveness.
     tested_by:
       - a_revoked_grant_no_longer_resolves
       - an_edit_by_a_revoked_grant_writes_nothing

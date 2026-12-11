@@ -18,6 +18,14 @@ pub(super) struct GrantsStore {
     storage: Arc<Storage>,
 }
 
+#[derive(sqlx::FromRow)]
+struct WriterGrantRow {
+    kind: String,
+    thread_id: Option<String>,
+    project_id: String,
+    designer: bool,
+}
+
 impl GrantsStore {
     pub(super) fn with_storage(storage: Arc<Storage>) -> Self {
         Self { storage }
@@ -426,25 +434,24 @@ impl Grants {
         let Some(grant) = writer.grant() else {
             return Ok(());
         };
-        let row: Option<(String, Option<String>, String, Option<String>, bool)> = sqlx::query_as(
-            "SELECT kind, thread_id, project_id, revoked_at, designer FROM mcp_grant WHERE id = ?",
+        let row: WriterGrantRow = sqlx::query_as(
+            "SELECT kind, thread_id, project_id, designer FROM mcp_grant
+             WHERE id = ? AND revoked_at IS NULL",
         )
         .bind(grant.as_str())
         .fetch_optional(&mut *conn)
-        .await?;
-        let Some((kind, grant_thread, grant_project, None, designer)) = row else {
-            return Err(GrantsError::GrantInvalid);
-        };
+        .await?
+        .ok_or(GrantsError::GrantInvalid)?;
         let in_scope = match writer {
             Writer::Planner {
                 thread: own_thread, ..
             } => {
-                kind == "thread"
-                    && !designer
-                    && grant_thread.as_deref() == Some(own_thread.as_str())
-                    && grant_project == project.as_str()
+                row.kind == "thread"
+                    && !row.designer
+                    && row.thread_id.as_deref() == Some(own_thread.as_str())
+                    && row.project_id == project.as_str()
             }
-            Writer::External { .. } => kind == "project" && grant_project == project.as_str(),
+            Writer::External { .. } => row.kind == "project" && row.project_id == project.as_str(),
             Writer::Person => true,
         };
         if in_scope {
