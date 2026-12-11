@@ -55,7 +55,9 @@ impl Shadows {
                 .map_err(Refusal::from),
         )
     }
-    #[tool(description = "Read the exact Screen revisions selected for this design conversation.")]
+    #[tool(
+        description = "Read the offered Screens and each Screen's expected_revision for mockup_save. Refresh after a draft conflict."
+    )]
     async fn mockup_targets(&self, Extension(grant): Extension<Grant>) -> CallToolResult {
         answer(
             self.core
@@ -67,7 +69,7 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Publish an immutable mockup draft for a selected Screen. Include index.html, optional local CSS and raster assets, and optional named regions. expected_revision is zero for a first draft."
+        description = "Publish an immutable mockup draft for a selected Screen. Include index.html, optional local CSS and raster assets, and optional named regions. Use expected_revision from mockup_targets even when the Screen revision changes."
     )]
     async fn mockup_save(
         &self,

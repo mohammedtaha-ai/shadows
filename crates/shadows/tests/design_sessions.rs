@@ -125,12 +125,15 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(report["author"]["id"], child_id.as_str());
     let targets = listening::ok(&child_mcp, "mockup_targets", json!({})).await;
     assert_eq!(targets[0]["id"], screen["id"]);
+    assert_eq!(targets[0]["expected_revision"], 0);
     let mut input = json!({
         "command_id":"save-login", "screen":{"id":screen["id"],"revision":screen["revision"]},
         "expected_revision":0,
         "files":[{"path":"index.html","encoding":"utf8","content":"<main><h1>Login</h1></main>"}],
     });
     let first = listening::ok(&child_mcp, "mockup_save", input.clone()).await;
+    let updated = listening::ok(&child_mcp, "mockup_targets", json!({})).await;
+    assert_eq!(updated[0]["expected_revision"], 1);
     let id = first["mockup_id"].as_str().unwrap();
     let list = format!("/api/projects/{project}/mockups");
     let (_, listed) = app::call(&server.app, "GET", &list, None).await;
@@ -251,6 +254,52 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         "command_id":"report-direct", "source_ordinal":source["ordinal"], "message":"Changed the heading."
     })).await;
     assert_eq!(direct_report["card"]["source_entry_id"], source["id"]);
+
+    let revised = listening::ok(
+        &planner,
+        "design_element_put",
+        json!({
+            "command_id":"revise-login", "id":screen["id"], "expected_revision":screen["revision"],
+            "part_id":seed.frontend, "outcomes":[seed.outcome],
+            "content":{"kind":"screen","name":"Login","purpose":"Sign in with email"}
+        }),
+    )
+    .await;
+    let target = json!({"id":revised["id"], "revision":revised["revision"]});
+    assert_ne!(target["revision"], screen["revision"]);
+    let next_offer = listening::ok(
+        &planner,
+        "design_session_offer",
+        json!({
+            "command_id":"offer-revised-login", "screens":[target]
+        }),
+    )
+    .await;
+    let (status, next) = app::post(&server.app, &uri, json!({
+        "command_id":"start-revised-login","offer_id":next_offer["offer_id"],"designer_harness":"claude-code"
+    })).await;
+    assert_eq!(status, 200, "{next}");
+    let next_id = shadows_core::ThreadId::from_recorded(next["id"].as_str().unwrap().into());
+    let designer = listening::thread_client(&server, &next_id).await;
+    let targets = listening::ok(&designer, "mockup_targets", json!({})).await;
+    assert_eq!(targets[0]["expected_revision"], 2);
+    assert_eq!(
+        listening::ok(&designer, "mockup_list", json!({})).await["items"],
+        json!([])
+    );
+    let third = listening::ok(
+        &designer,
+        "mockup_save",
+        json!({
+            "command_id":"save-revised-login", "screen":target,
+            "expected_revision":targets[0]["expected_revision"],
+            "files":[{"path":"index.html","encoding":"utf8","content":"<main>Email login</main>"}]
+        }),
+    )
+    .await;
+    assert_eq!(third["revision"], 3);
+    assert_eq!(third["mockup_id"], id);
+    designer.cancel().await.unwrap();
 
     server
         .app

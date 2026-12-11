@@ -1,5 +1,8 @@
 use core_design::{MockupFileInput, MockupRegion, SaveMockup};
 
+const PNG: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
 #[test]
 fn css_backgrounds_resolve_against_their_source_file() {
     let file = |path: &str, encoding: &str, content: &str| MockupFileInput {
@@ -28,17 +31,29 @@ fn css_backgrounds_resolve_against_their_source_file() {
                 "utf8",
                 r#"main { background-image: URL("cover.png") }"#,
             ),
-            file("css/cover.png", "base64", "iVBORw0KGgo="),
+            file("css/cover.png", "base64", PNG),
         ],
         regions: vec![],
     };
     let preview = input.preview_for_test().unwrap();
     assert_eq!(
         preview
-            .matches("data:image/png;base64,iVBORw0KGgo=")
+            .matches(&format!("data:image/png;base64,{PNG}"))
             .count(),
         3
     );
+    for (name, header) in [
+        ("cover.png", "iVBORw0KGgo="),
+        ("cover.jpg", "/9j/"),
+        ("cover.webp", "UklGRgAAAABXRUJQ"),
+    ] {
+        input.files.push(file(name, "base64", header));
+        assert!(
+            input.preview_for_test().is_err(),
+            "{name} header is not an image"
+        );
+        input.files.pop();
+    }
     input.files[1].content = "main { background-image: url(missing.png) }".into();
     assert!(
         input

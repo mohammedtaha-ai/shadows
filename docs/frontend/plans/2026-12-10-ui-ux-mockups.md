@@ -40,6 +40,8 @@
 
 ## Task 1 · Configure the Codex designer and install the Claude project agent
 
+**Implemented** in 1375ec44. See [stages](../stages.md) for outstanding acceptance.
+
 - [ ] Add a Codex UI/UX designer section to Project settings. Show the bundled prompt, starter skills and editable project instructions. Reuse the project instructions editor and extension library controls to add skills and MCP servers and toggle designer enablement. Indicate which other extension types Codex supports and when saved changes will apply. Keep the Claude project agent as a separate action.
 - [ ] Use Core's generated designer settings types and role-scoped queries and mutations. Test a fresh project's defaults, edit and clear instructions, add and enable a skill and MCP server, reload the page, and verify the Planner's settings are independent. Cover incompatible extensions and failed saves.
 
@@ -53,9 +55,11 @@
 - [ ] **Run Red.** From `web/`, run `npx vitest run src/app/project-settings/agent-setup.test.tsx`. The setup tests fail.
 - [ ] **Implement the offer and command state.** Reuse the existing command attempt helper for a lost response. Show pending, skipped, installed, conflict and retry within the settings section. Close the existing New project dialog after registration and put focus on the new project's setup surface.
 - [ ] **Run Green.** Generate API types, rerun the test and run typecheck. Both new-project and settings flows reach the expected state.
-- [ ] **Commit** `feat(web): offer ui ux agent setup after project creation`.
+- [x] **Commit** `feat(web): offer ui ux agent setup after project creation`.
 
 ## Task 2 · Open the child from the Planner card
+
+**Implemented** in a77873d4. See [stages](../stages.md) for outstanding acceptance.
 
 **Needs:** Core Task 2.
 
@@ -67,9 +71,11 @@
 - [ ] **Run Red.** `npx vitest run src/app/conversation/design-session.test.tsx` fails at the missing card or nesting.
 - [ ] **Implement the card and sidebar.** Send the person's explicit designer choice with Start. On reopen show the recorded designer. Render child reports in the parent with sender and source-entry link, and distinguish direct user turns from Planner messages in the child. Render selected screen names/IDs and route to the returned thread after Start. Reuse normal composer, turn state, stream and Stop in the child. Group summaries by `design_parent_thread_id` and toggle the nested list with an accessible expand button. Show a link back to the parent when it is live. Invalidate the project thread query when Start succeeds.
 - [ ] **Run Green.** Generate API types and run `npx vitest run src/app/conversation/design-session.test.tsx src/app/conversation/conversation.test.tsx` and typecheck.
-- [ ] **Commit** `feat(web): show linked ui ux design conversations`.
+- [x] **Commit** `feat(web): show linked ui ux design conversations`.
 
 ## Task 3 · Review and approve mockups in the dock
+
+**Implemented** in ec2b5338. See [stages](../stages.md) for outstanding acceptance.
 
 **Needs:** Core Task 3.
 
@@ -81,9 +87,11 @@
 - [ ] **Run Red.** `npx vitest run src/app/conversation/conversation-dock.test.tsx src/app/project-state/mockups-view.test.tsx` fails at the missing Mockups tab or links.
 - [ ] **Implement the project query and preview flow.** Reuse dock navigation and add Mockups to the launcher and plus menu. In the child, default to the current design session's results. In the project section, show mockups across the project with an optional Screen filter, readable revision and approval labels and exact selections. Select each HTML page from the saved manifest. A save card in the active child can open that revision in the dock. Keep older selections pinned on SSE refresh. Send approval only for the current explicit revision and refresh its metadata. On a stale Screen, show which revision the draft targeted and link to the live parent Planner for a current offer. If the parent was removed, link to the project's planning entry instead. Keep the old draft available for review.
 - [ ] **Run Green.** Generate API types and run the dock, project-state and stream refresh tests. Inspect iframe attributes and confirm that a missing item is shown alongside the still-usable conversation.
-- [ ] **Commit** `feat(web): review and approve mockups beside the conversation`.
+- [x] **Commit** `feat(web): review and approve mockups beside the conversation`.
 
 ## Task 4 · Show the exact design reference on the implementation task
+
+**Implemented** in fe5b0aac. See [stages](../stages.md) for outstanding acceptance.
 
 **Needs:** Core Task 4 and Web Task 3.
 
@@ -95,7 +103,7 @@
 - [ ] **Run Red.** `npx vitest run src/app/tasks/mockup-references.test.tsx` fails at the missing exact links.
 - [ ] **Implement the reference section.** Render the pins next to the task's existing file list, implementation steps and acceptance criteria. Show the same recorded pins in the attempt's Brief. Return to the exact mockup through the canonical route.
 - [ ] **Run Green.** Regenerate types. Run the reference tests and `npm run typecheck`, `npm run lint`, `npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
-- [ ] **Commit** `feat(web): show pinned designs on tasks and attempts`.
+- [x] **Commit** `feat(web): show pinned designs on tasks and attempts`.
 
 ## End-to-end acceptance
 

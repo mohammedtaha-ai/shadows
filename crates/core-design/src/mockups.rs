@@ -32,6 +32,13 @@ pub struct SaveMockup {
     pub regions: Vec<MockupRegion>,
 }
 
+#[derive(Debug, Serialize)]
+pub struct MockupTarget {
+    #[serde(flatten)]
+    pub screen: DesignElement,
+    pub expected_revision: i64,
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
 pub struct MockupFile {
     pub path: String,
@@ -89,7 +96,7 @@ impl Design {
     pub async fn mockup_targets_for(
         &self,
         grant: &Grant,
-    ) -> Result<Vec<DesignElement>, DesignError> {
+    ) -> Result<Vec<MockupTarget>, DesignError> {
         let mut conn = self.store.storage.reader().begin().await?;
         let (_, screens) = Self::designer_scope(&mut conn, grant).await?;
         let mut elements = Vec::with_capacity(screens.len());
@@ -102,7 +109,12 @@ impl Design {
             )
             .await?
             .ok_or(StorageError::NotFound("Screen revision"))?;
-            elements.push(element);
+            let expected_revision =
+                Self::mockup_head_in(&mut conn, &grant.project_id, &screen.id).await?;
+            elements.push(MockupTarget {
+                screen: element,
+                expected_revision,
+            });
         }
         Ok(elements)
     }
@@ -113,7 +125,11 @@ impl Design {
         command_id: String,
         input: SaveMockup,
     ) -> Result<MockupRevision, DesignError> {
-        let bundle = Bundle::from_input(&input)?;
+        let (input, bundle) = tokio::task::spawn_blocking(move || {
+            Bundle::from_input(&input).map(|bundle| (input, bundle))
+        })
+        .await
+        .map_err(|_| StorageError::Unavailable("mockup validation task stopped".into()))??;
         self.store
             .save_mockup(grant.clone(), command_id, input, bundle)
             .await

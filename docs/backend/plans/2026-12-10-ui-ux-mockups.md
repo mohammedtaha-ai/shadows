@@ -45,6 +45,8 @@
 
 ## Task 1 · Configure the Codex designer and install the Claude project agent
 
+**Implemented** in 79e87751. See [stages](../stages.md) for outstanding acceptance.
+
 - [ ] For Codex, ship the designer prompt and versioned starter skills with the application. Make the bundled defaults available even when the optional library is empty. Extend Instructions to own project instructions scoped to the designer and Extensions to own its project-scoped switches. Keep existing Planner settings and migration defaults intact. Expose the role-scoped settings through the existing instructions and extension adapter patterns, including command replay, generated schema and owner contracts.
 - [ ] In Task 2, have Harness assemble the base prompt plus saved designer instructions for Codex, resolve bundled and enabled skills, and configure enabled MCP servers alongside the scoped Shadows tools. Reuse extension resolution and its tool policies. Implement the designer's Codex opening under its own scoped configuration. Check actual skill content and tool discovery on Codex. Compare settings on resume and apply changes once, preserving the child history. Surface incompatible extensions in the settings response.
 - [ ] Exercise defaults, added and cleared instructions, skill import and enablement, MCP addition and removal, persistence across reopen, and isolation from a second project and its Planner. On the real Codex adapter, have the designer follow a distinctive custom instruction, use a selected skill and invoke a configured fixture MCP tool.
@@ -67,9 +69,11 @@
 - [ ] **Run Red.** `cargo test -p shadows --test project_agent_setup` fails at the missing routes.
 - [ ] **Implement the owner commands.** Resolve the live canonical project root once per command. Check every managed path component, including Windows directory reparse points. Publish only `.claude/agents/ui-ux.md` with an atomic no-replacement operation. Identical preexisting bytes can finish a retry. Record consent, status and result with the existing command journal. Allow Install after Skip. Derive `conflict` from a different or redirected file and report it without adopting that file. Forward one call per handler.
 - [ ] **Run Green.** Regenerate OpenAPI, then run `cargo test -p shadows --test project_agent_setup --test openapi --test codemap` and `cargo fmt --all --check`. Project registration and consent routes pass.
-- [ ] **Commit** `feat(projects): install the ui ux agent with consent`.
+- [x] **Commit** `feat(projects): install the ui ux agent with consent`.
 
 ## Task 2 · Offer and open the linked design conversation
+
+**Implemented** in 8f1a57f0. See [stages](../stages.md) for outstanding acceptance.
 
 **Files**
 
@@ -89,9 +93,11 @@
 - [ ] **Run Green.** Regenerate OpenAPI; run `cargo test -p shadows --test design_sessions --test fork --test thread_routes --test planner_mcp --test mcp_tools --test openapi --test codemap` and formatting. The child, replay and existing Planner/fork fixtures pass.
 - [ ] **Connect the linked conversations.** Route parent follow-ups and child reports through the normal turn delivery path, preserving sender identity, ordering and idempotency when the person also sends a turn. Scope parent transcript reads to visible entries of its linked child, with cursor paging. Link reports to their originating entry. Test unrelated threads and cross-project requests are refused.
 - [ ] **Verify both real adapters before Task 3.** Exercise Codex Planner → Claude designer and Claude Planner → Codex designer. For each, demonstrate the designer’s skill, a direct user correction, a parent transcript read and follow-up, a linked reply, and resumption of the same child. Record versions and results.
-- [ ] **Commit** `feat(conversations): open linked ui ux sessions`.
+- [x] **Commit** `feat(conversations): open linked ui ux sessions`.
 
 ## Task 3 · Store and approve static mockup revisions
+
+**Implemented** in 4b579287. See [stages](../stages.md) for outstanding acceptance.
 
 **Files**
 
@@ -112,9 +118,11 @@
 - [ ] **Implement bundle publication.** Design places the normalized files at the documented root and stores a digest of each file. Reject absolute paths, traversal, duplicate names including Windows case aliases, filesystem links, forbidden file types, duplicate/missing region markers and bundles outside the limits. Use a temporary directory under the same filesystem, close all writes, then rename into the version directory. Serialize allocation using the existing write path. On crash-window replay an uncommitted directory with an identical manifest is reusable; discard or quarantine an orphan with different bytes under the same owner lock before trying again. Live reads expose only committed rows. Emit a project event for save and approval; derive prior approvals from immutable revision metadata.
 - [ ] **Implement isolated preview.** Build self-contained static HTML from the requested manifest page, its CSS and local raster assets. Use an established HTML parser/sanitizer, record any new parser dependency as infrastructure, and restrict active elements, navigation, URL-bearing attributes and remote content. Serve a restrictive HTTP CSP with `default-src 'none'`, `style-src 'unsafe-inline'`, `img-src data:`, `base-uri 'none'`, `form-action 'none'` and sandbox restrictions, plus `nosniff`. Asset reads check digest against the manifest before serving. On preview failure serve a fixed error page with the corresponding HTTP status and the same restrictions. Keep source files separate from preview HTML. Validate every page before publication. Report unresolved viewer dependencies, missing assets or unsupported markup affecting the design with the file and reason. Use a multi-page fixture with local CSS and an image, reopen it without the provider viewer and check the styled alternate state.
 - [ ] **Run Green.** Regenerate OpenAPI, then run `cargo test -p shadows --test mockup_routes --test mcp_tools --test project_events --test openapi --test codemap` and formatting. Preview, approvals, crash recovery and scoped reads pass.
-- [ ] **Commit** `feat(design): save and approve mockup revisions`.
+- [x] **Commit** `feat(design): save and approve mockup revisions`.
 
 ## Task 4 · Pin the review reference and freeze the written handoff
+
+**Implemented** in fed51823. See [stages](../stages.md) for outstanding acceptance.
 
 **Files**
 
@@ -131,4 +139,4 @@
 - [ ] **Validate references through Plans.** On task edit and approval, use Design's transaction-local read to require an approved revision, the same screen revision as the task's create/modify screen pin, and named regions from that revision. Preserve the existing rules for current screen pins on new edits and frozen history on saved reads. Carry pin metadata through the existing Attempt Brief serialization. Keep mockup source out of prompt blocks, plan JSON and captured context.
 - [ ] **Document the handoff.** Settle Screen behavior before approving the design. If that agreement changes the Screen revision, create and approve a matching draft first. In the Task name the target project files, components, tokens, behavior and checks. Exercise React and Flutter examples whose executors open their exact approved files on demand and implement the written requirements.
 - [ ] **Run Green.** Regenerate OpenAPI, then run `cargo test -p core-plans --test task_contract`, `cargo test -p shadows-core --test task_contract --test attempt_briefs`, `cargo test -p shadows --test mockup_routes --test planner_mcp --test mcp_tools --test openapi --test architecture --test codemap` and formatting. Historical briefs keep decoding and the v2 fixture passes after v3 approval.
-- [ ] **Commit** `feat(plans): pin approved mockup revisions in task contracts`.
+- [x] **Commit** `feat(plans): pin approved mockup revisions in task contracts`.

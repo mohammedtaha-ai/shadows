@@ -52,6 +52,11 @@ at `627a0e94`.
 - Touch: Task 1 **Files**
 - Verified: 3 agent setup, 11 switch, 10 OpenAPI and 1 code map tests. Opening provider sessions with the saved settings belongs to Task 2.
 
+### B-293 through B-295 · Linked designers, revisions and attempt pins
+
+- [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `8f1a57f0`, `4b579287`, `fed51823`.
+- Pending live acceptance with both crossed provider pairs, including designer instructions, skills, MCP and resume.
+
 ### Shipped
 
 A shipped task's entry, and its plan once deleted, are in this file in Git at the commit named.

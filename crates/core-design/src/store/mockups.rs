@@ -43,6 +43,16 @@ impl MockupRow {
 }
 
 impl Design {
+    pub(crate) async fn mockup_head_in(
+        conn: &mut Tx,
+        project: &ProjectId,
+        screen: &str,
+    ) -> Result<i64, DesignError> {
+        Ok(sqlx::query_scalar(
+            "SELECT COALESCE(MAX(revision), 0) FROM mockup_revision WHERE project_id=? AND mockup_id=?",
+        ).bind(project.as_str()).bind(mockup_identity(project, screen)).fetch_one(conn).await?)
+    }
+
     pub async fn mockup_revision_in(
         conn: &mut Tx,
         project: &ProjectId,
@@ -61,6 +71,42 @@ impl Design {
         .ok_or_else(|| DesignError::from(StorageError::NotFound("mockup revision")))?
         .into_revision()
     }
+}
+
+fn mockup_identity(project: &ProjectId, screen: &str) -> String {
+    CommandContext::fingerprint("mockup.identity", &serde_json::json!([project, screen]))
+}
+
+async fn check_draft(
+    conn: &mut Tx,
+    grant: &Grant,
+    screen: &DesignScreenRef,
+    expected: i64,
+    ctx: &CommandContext,
+) -> Result<Option<MockupRevision>, DesignError> {
+    let (_, screens) = Design::designer_scope(conn, grant).await?;
+    if !screens
+        .iter()
+        .any(|s| s.id == screen.id && s.revision == screen.revision)
+    {
+        return Err(DesignError::GrantScope(
+            "Screen revision is outside this design offer".into(),
+        ));
+    }
+    let project = &grant.project_id;
+    if let Some(out) = CommandContext::classify(conn, ctx, "Project", project.as_str()).await? {
+        return Ok(Some(serde_json::from_str(&out)?));
+    }
+    Design::require_screen_revision(conn, project, &screen.id, screen.revision).await?;
+    let current = Design::mockup_head_in(conn, project, &screen.id).await?;
+    if current != expected {
+        return Err(StorageError::RevisionConflict {
+            current,
+            summary: "mockup draft advanced".into(),
+        }
+        .into());
+    }
+    Ok(None)
 }
 
 impl super::DesignStore {
@@ -117,49 +163,67 @@ impl super::DesignStore {
         bundle: Bundle,
     ) -> Result<MockupRevision, DesignError> {
         let root = self.data_dir.clone();
+        let thread = grant
+            .thread_id
+            .clone()
+            .ok_or(core_grants::GrantsError::GrantScope)?;
+        let project = &grant.project_id;
+        let files = bundle.manifest()?;
+        let params = serde_json::json!({
+            "screen":input.screen, "expected_revision":input.expected_revision,
+            "files":files, "regions":input.regions,
+        });
+        let mut ctx = CommandContext::user(command_id, "mockup.save", params);
+        ctx.principal_kind = "Thread".into();
+        ctx.principal_id = thread.to_string();
+        let mut reader = self.storage.reader().begin().await?;
+        if let Some(saved) = check_draft(
+            &mut reader,
+            &grant,
+            &input.screen,
+            input.expected_revision,
+            &ctx,
+        )
+        .await?
+        {
+            return Ok(saved);
+        }
+        reader.commit().await?;
+        let mockup_id = mockup_identity(project, &input.screen.id);
+        let revision = input
+            .expected_revision
+            .checked_add(1)
+            .ok_or_else(|| StorageError::Unavailable("mockup revisions exhausted".into()))?;
+        let mut metadata = MockupRevision {
+            project_id: project.clone(),
+            mockup_id,
+            revision,
+            screen_id: input.screen.id.clone(),
+            screen_revision: input.screen.revision,
+            design_thread_id: thread,
+            created_at: Storage::now(),
+            approved_at: None,
+            entry_file: "index.html".into(),
+            regions: input.regions,
+            files,
+        };
+        let publication = metadata.clone();
+        let staged = tokio::task::spawn_blocking(move || bundle.stage(&root, &publication))
+            .await
+            .map_err(|_| StorageError::Unavailable("mockup staging task stopped".into()))??;
         self.storage.write_txn_as(move |conn| Box::pin(async move {
-            let (thread, screens) = Design::designer_scope(conn, &grant).await?;
+            // Another writer can advance the draft or revoke the grant during staging.
+            if let Some(saved) = check_draft(conn, &grant, &input.screen, input.expected_revision, &ctx).await? {
+                return Ok(saved);
+            }
             let project = &grant.project_id;
-            if !screens.iter().any(|s| s.id == input.screen.id && s.revision == input.screen.revision) {
-                return Err(DesignError::GrantScope("Screen revision is outside this design offer".into()));
-            }
-            let files = bundle.manifest()?;
-            let params = serde_json::json!({
-                "screen":input.screen, "expected_revision":input.expected_revision,
-                "files":files, "regions":input.regions,
-            });
-            let mut ctx = CommandContext::user(command_id, "mockup.save", params);
-            ctx.principal_kind = "Thread".into();
-            ctx.principal_id = thread.to_string();
-            let scope = ("Project", project.as_str());
-            if let Some(out) = CommandContext::classify(conn, &ctx, scope.0, scope.1).await? {
-                return Ok(serde_json::from_str(&out)?);
-            }
-            Design::require_screen_revision(conn, project, &input.screen.id, input.screen.revision).await?;
-            let mockup_id = CommandContext::fingerprint("mockup.identity",
-                &serde_json::json!([project, input.screen.id]));
-            let current: i64 = sqlx::query_scalar(
-                "SELECT COALESCE(MAX(revision), 0) FROM mockup_revision WHERE project_id=? AND mockup_id=?",
-            ).bind(scope.1).bind(&mockup_id).fetch_one(&mut *conn).await?;
-            if current != input.expected_revision {
-                return Err(StorageError::RevisionConflict { current, summary: "mockup draft advanced".into() }.into());
-            }
-            let revision = current.checked_add(1).ok_or_else(|| StorageError::Unavailable("mockup revisions exhausted".into()))?;
-            let metadata = MockupRevision {
-                project_id: project.clone(), mockup_id, revision, screen_id: input.screen.id,
-                screen_revision: input.screen.revision, design_thread_id: thread,
-                created_at: Storage::now(), approved_at: None, entry_file: "index.html".into(),
-                regions: input.regions, files,
-            };
-            let publication = metadata.clone();
-            let staged = tokio::task::spawn_blocking(move || bundle.stage(&root, &publication))
-                .await.map_err(|_| StorageError::Unavailable("mockup staging task stopped".into()))??;
+            metadata.created_at = Storage::now();
             staged.publish()?;
             sqlx::query(
                 "INSERT INTO mockup_revision
                  (project_id,mockup_id,revision,screen_id,screen_revision,design_thread_id,created_at,manifest)
                  VALUES (?,?,?,?,?,?,?,?)",
-            ).bind(scope.1).bind(&metadata.mockup_id).bind(metadata.revision)
+            ).bind(project.as_str()).bind(&metadata.mockup_id).bind(metadata.revision)
                 .bind(&metadata.screen_id).bind(metadata.screen_revision)
                 .bind(metadata.design_thread_id.as_str()).bind(&metadata.created_at)
                 .bind(serde_json::to_string(&(&metadata.files, &metadata.regions))?)
@@ -189,9 +253,28 @@ impl super::DesignStore {
         command_id: String,
     ) -> Result<MockupRevision, DesignError> {
         let root = self.data_dir.clone();
+        let ctx = CommandContext::user(
+            command_id,
+            "mockup.approve",
+            serde_json::json!({"id":id,"revision":revision,"expected_screen_revision":expected}),
+        );
+        let mut reader = self.storage.reader().begin().await?;
+        if let Some(out) =
+            CommandContext::classify(&mut reader, &ctx, "Project", project.as_str()).await?
+        {
+            return Ok(serde_json::from_str(&out)?);
+        }
+        let read = Design::mockup_revision_in(&mut reader, &project, &id, revision).await?;
+        reader.commit().await?;
+        // The revision's manifest is immutable. Approval and Screen state can still change.
+        if read.approved_at.is_none() {
+            tokio::task::spawn_blocking(move || {
+                Bundle::read(&root, &read)?.validate_previews(&read.regions)
+            })
+            .await
+            .map_err(|_| StorageError::Unavailable("mockup verification task stopped".into()))??;
+        }
         self.storage.write_txn_as(move |conn| Box::pin(async move {
-            let ctx = CommandContext::user(command_id, "mockup.approve",
-                serde_json::json!({"id":id,"revision":revision,"expected_screen_revision":expected}));
             if let Some(out) = CommandContext::classify(conn, &ctx, "Project", project.as_str()).await? {
                 return Ok(serde_json::from_str(&out)?);
             }
@@ -204,11 +287,6 @@ impl super::DesignStore {
             }
             let now = Storage::now();
             if found.approved_at.is_none() {
-                let read = found.clone();
-                tokio::task::spawn_blocking(move || {
-                    Bundle::read(&root, &read)?.validate_previews(&read.regions)
-                })
-                    .await.map_err(|_| StorageError::Unavailable("mockup verification task stopped".into()))??;
                 sqlx::query(
                     "UPDATE mockup_revision SET approved_at=? WHERE project_id=? AND mockup_id=? AND revision=?",
                 ).bind(&now).bind(project.as_str()).bind(&id).bind(revision)

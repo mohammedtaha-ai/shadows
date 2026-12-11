@@ -80,18 +80,6 @@ impl Bundle {
                     )));
                 }
             };
-            let valid = match media {
-                "image/png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
-                "image/jpeg" => bytes.starts_with(b"\xff\xd8\xff"),
-                "image/webp" => bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP"),
-                _ => true,
-            };
-            if !valid {
-                return Err(DesignError::InvalidCommand(format!(
-                    "invalid raster image {}",
-                    file.path
-                )));
-            }
             total += bytes.len();
             if total > MAX_BYTES {
                 return Err(DesignError::InvalidCommand("mockup exceeds 512 KiB".into()));
@@ -125,6 +113,22 @@ impl Bundle {
         &self,
         regions: &[crate::MockupRegion],
     ) -> Result<(), DesignError> {
+        for (path, bytes) in &self.files {
+            let format = match Self::media(path)? {
+                "image/png" => image::ImageFormat::Png,
+                "image/jpeg" => image::ImageFormat::Jpeg,
+                "image/webp" => image::ImageFormat::WebP,
+                _ => continue,
+            };
+            // Compressed size alone cannot bound the memory required for pixels.
+            let mut limits = image::Limits::default();
+            limits.max_alloc = Some(128 * 1024 * 1024);
+            let mut reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), format);
+            reader.limits(limits);
+            reader.decode().map_err(|_| {
+                DesignError::InvalidCommand(format!("invalid or oversized raster image {path}"))
+            })?;
+        }
         for path in self.files.keys().filter(|path| path.ends_with(".html")) {
             let expected = regions
                 .iter()

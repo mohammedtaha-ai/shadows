@@ -62,6 +62,11 @@ Every task's checks run from `web/`: the tests it names, then `npm run typecheck
 - Needs: B-292
 - Verified: 112 frontend tests including onboarding, settings, code map and architecture. Typecheck, lint and production build pass.
 
+### F-173 through F-175 · Linked conversations, previews and task references
+
+- [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `a77873d4`, `ec2b5338`, `fe5b0aac`.
+- Pending browser acceptance of the full design journey with both crossed provider pairs.
+
 ### Improvements from the Rasid run (branch `feature/improvements`)
 
 Plan [`plans/2026-12-07-improvements.md`](./plans/2026-12-07-improvements.md), approved by Mohammed 2026-12-07;

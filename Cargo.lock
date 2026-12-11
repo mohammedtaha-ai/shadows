@@ -709,6 +709,7 @@ dependencies = [
  "core-standards",
  "core-threads",
  "cssparser",
+ "image",
  "jsonschema",
  "lol_html",
  "schemars 1.2.2",

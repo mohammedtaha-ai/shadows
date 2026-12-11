@@ -16,7 +16,7 @@ mod mockup_preview;
 mod mockups;
 pub use mockups::{
     MockupFile, MockupFileContent, MockupFileInput, MockupPage, MockupQuery, MockupRegion,
-    MockupRevision, SaveMockup,
+    MockupRevision, MockupTarget, SaveMockup,
 };
 mod map_proposals;
 mod map_rules;
