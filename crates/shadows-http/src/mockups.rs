@@ -111,7 +111,10 @@ pub(super) async fn preview(
         Ok(html) => (StatusCode::OK, html),
         Err(error) => {
             let status = Failure::from(error).into_response().status();
-            (status, "<p>The saved mockup preview could not be opened.</p>".into())
+            (
+                status,
+                "<p>The saved mockup preview could not be opened.</p>".into(),
+            )
         }
     };
     // The document policy also applies when the web client renders fetched HTML in srcdoc.

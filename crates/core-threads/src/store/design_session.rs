@@ -4,7 +4,6 @@ use core_db::{Actor, StorageError, Tx};
 use core_projects::ProjectId;
 
 use super::ThreadsStore;
-use super::thread::insert_thread;
 use crate::model::CreatedTitle;
 use crate::{
     DesignOfferId, DesignScreenRef, DesignSessionOffer, PlanningThread, ThreadId, Threads,
@@ -178,7 +177,7 @@ impl Threads {
         harness: &str,
         ts: &str,
     ) -> Result<PlanningThread, StorageError> {
-        let id = insert_thread(
+        let id = ThreadsStore::insert_thread(
             conn,
             project,
             "UI/UX design",

@@ -96,9 +96,13 @@ impl Design {
         ))
     }
 
-    pub fn new(storage: Arc<Storage>, operations: core_operations::Operations) -> Self {
+    pub fn new(
+        storage: Arc<Storage>,
+        operations: core_operations::Operations,
+        data_dir: std::path::PathBuf,
+    ) -> Self {
         Self {
-            store: Arc::new(store::DesignStore { storage }),
+            store: Arc::new(store::DesignStore { storage, data_dir }),
             operations,
         }
     }

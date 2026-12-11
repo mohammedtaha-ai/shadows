@@ -186,7 +186,7 @@ impl Design {
         page: &str,
     ) -> Result<String, DesignError> {
         let revision = self.mockup_revision(project, id, revision).await?;
-        let root = self.store.storage.data_dir().to_owned();
+        let root = self.store.data_dir.clone();
         let page = page.to_owned();
         tokio::task::spawn_blocking(move || Bundle::read(&root, &revision)?.preview(&page, None))
             .await
@@ -228,7 +228,7 @@ impl Design {
         revision: MockupRevision,
         path: &str,
     ) -> Result<MockupFileContent, DesignError> {
-        let root = self.store.storage.data_dir().to_owned();
+        let root = self.store.data_dir.clone();
         let path = path.to_owned();
         tokio::task::spawn_blocking(move || {
             let bytes = Bundle::read_one(&root, &revision, &path)?;

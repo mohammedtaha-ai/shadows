@@ -19,6 +19,32 @@ pub(super) struct Bundle {
     pub files: BTreeMap<String, Vec<u8>>,
 }
 
+pub(super) struct StagedBundle {
+    bundle: Bundle,
+    folder: PathBuf,
+    staging: tempfile::TempDir,
+}
+
+impl StagedBundle {
+    /// The writer still owns the revision allocation when this changes the public folder.
+    pub(super) fn publish(self) -> Result<(), DesignError> {
+        if self.folder.exists() {
+            check_local(&self.folder)?;
+            if self.bundle.files.iter().all(|(name, bytes)| {
+                exact_bytes(&self.folder, name, bytes.len()).is_ok_and(|found| found == *bytes)
+            }) {
+                return Ok(());
+            }
+            let orphan = self
+                .folder
+                .with_file_name(format!(".orphan-{}", uuid::Uuid::new_v4()));
+            fs::rename(&self.folder, orphan).map_err(io_failure)?;
+        }
+        fs::rename(self.staging.path(), &self.folder).map_err(io_failure)?;
+        Ok(())
+    }
+}
+
 impl Bundle {
     pub(super) fn from_input(input: &SaveMockup) -> Result<Self, DesignError> {
         let mut names = BTreeSet::new();
@@ -91,16 +117,23 @@ impl Bundle {
                 )));
             }
         }
-        for path in bundle.files.keys().filter(|path| path.ends_with(".html")) {
-            let expected = input
-                .regions
+        bundle.validate_previews(&input.regions)?;
+        Ok(bundle)
+    }
+
+    pub(super) fn validate_previews(
+        &self,
+        regions: &[crate::MockupRegion],
+    ) -> Result<(), DesignError> {
+        for path in self.files.keys().filter(|path| path.ends_with(".html")) {
+            let expected = regions
                 .iter()
                 .filter(|r| r.page == *path)
                 .map(|r| r.id.clone())
                 .collect();
-            bundle.preview(path, Some(&expected))?;
+            self.preview(path, Some(&expected))?;
         }
-        Ok(bundle)
+        Ok(())
     }
 
     pub(super) fn media(path: &str) -> Result<&'static str, DesignError> {
@@ -130,33 +163,26 @@ impl Bundle {
             .collect()
     }
 
-    pub(super) fn publish(
-        &self,
+    pub(super) fn stage(
+        self,
         root: &Path,
         revision: &MockupRevision,
-    ) -> Result<(), DesignError> {
+    ) -> Result<StagedBundle, DesignError> {
         let folder = bundle_folder(root, revision, true)?;
-        if folder.exists() {
-            check_local(&folder)?;
-            if self.files.iter().all(|(name, bytes)| {
-                exact_bytes(&folder, name, bytes.len()).is_ok_and(|found| found == *bytes)
-            }) {
-                return Ok(());
-            }
-            let orphan = folder.with_file_name(format!(".orphan-{}", uuid::Uuid::new_v4()));
-            fs::rename(&folder, orphan).map_err(io_failure)?;
-        }
         let parent = folder.parent().expect("revision folder has parent");
-        let temp = tempfile::tempdir_in(parent).map_err(io_failure)?;
+        let staging = tempfile::tempdir_in(parent).map_err(io_failure)?;
         for (name, bytes) in &self.files {
-            let path = temp.path().join(name);
+            let path = staging.path().join(name);
             fs::create_dir_all(path.parent().expect("file has parent")).map_err(io_failure)?;
             let mut file = fs::File::create(&path).map_err(io_failure)?;
             std::io::Write::write_all(&mut file, bytes).map_err(io_failure)?;
             file.sync_all().map_err(io_failure)?;
         }
-        fs::rename(temp.path(), &folder).map_err(io_failure)?;
-        Ok(())
+        Ok(StagedBundle {
+            bundle: self,
+            folder,
+            staging,
+        })
     }
 
     pub(super) fn read_one(
@@ -293,4 +319,45 @@ fn exact_bytes(folder: &Path, name: &str, length: usize) -> Result<Vec<u8>, Stor
         .read_to_end(&mut data)
         .map_err(io_failure)?;
     Ok(data)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Bundle, MockupRevision};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn late_staging_does_not_touch_a_published_revision() {
+        let root = tempfile::tempdir().unwrap();
+        let bundle = |body: &str| Bundle {
+            files: BTreeMap::from([("index.html".into(), body.as_bytes().to_vec())]),
+        };
+        let retry = bundle("saved by the retry");
+        let revision = MockupRevision {
+            project_id: core_projects::ProjectId::from_recorded("project".into()),
+            mockup_id: "login".into(),
+            revision: 1,
+            screen_id: "E1".into(),
+            screen_revision: 1,
+            design_thread_id: core_threads::ThreadId::from_recorded("designer".into()),
+            created_at: String::new(),
+            approved_at: None,
+            entry_file: "index.html".into(),
+            files: retry.manifest().unwrap(),
+            regions: vec![],
+        };
+        retry
+            .stage(root.path(), &revision)
+            .unwrap()
+            .publish()
+            .unwrap();
+
+        // A canceled request can finish staging even after the retry has published.
+        drop(bundle("old draft").stage(root.path(), &revision).unwrap());
+
+        assert_eq!(
+            Bundle::read_one(root.path(), &revision, "index.html").unwrap(),
+            b"saved by the retry",
+        );
+    }
 }

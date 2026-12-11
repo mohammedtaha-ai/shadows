@@ -72,7 +72,16 @@ impl super::DesignStore {
     ) -> Result<MockupPage, DesignError> {
         let mut conn = self.storage.reader().begin().await?;
         Projects::require_live_in(&mut conn, project).await?;
-        let allowed = screens.map(serde_json::to_string).transpose()?;
+        // Both sides encode each pair as a complete JSON array, including its brackets.
+        let allowed = screens
+            .map(|screens| {
+                let keys: Vec<_> = screens
+                    .iter()
+                    .map(|screen| (&screen.id, screen.revision))
+                    .collect();
+                serde_json::to_string(&keys)
+            })
+            .transpose()?;
         let offset = query.after.unwrap_or(0).min(i64::MAX as u64);
         let limit = query.limit.unwrap_or(25).clamp(1, 50);
         let rows = sqlx::query_as::<_, MockupRow>(
@@ -80,11 +89,7 @@ impl super::DesignStore {
              WHERE project_id=?1
                AND (?2 IS NULL OR screen_id=?2)
                AND (?3 IS NULL OR design_thread_id=?3)
-               AND (?4 IS NULL OR EXISTS (
-                 SELECT 1 FROM json_each(?4) AS allowed
-                 WHERE json_extract(allowed.value, '$.id')=screen_id
-                   AND json_extract(allowed.value, '$.revision')=screen_revision
-               ))
+               AND (?4 IS NULL OR instr(?4, json_array(screen_id, screen_revision)) > 0)
              ORDER BY mockup_id, revision DESC LIMIT ?5 OFFSET ?6",
         )
         .bind(project.as_str())
@@ -111,7 +116,7 @@ impl super::DesignStore {
         input: SaveMockup,
         bundle: Bundle,
     ) -> Result<MockupRevision, DesignError> {
-        let root = self.storage.data_dir().to_owned();
+        let root = self.data_dir.clone();
         self.storage.write_txn_as(move |conn| Box::pin(async move {
             let (thread, screens) = Design::designer_scope(conn, &grant).await?;
             let project = &grant.project_id;
@@ -147,8 +152,9 @@ impl super::DesignStore {
                 regions: input.regions, files,
             };
             let publication = metadata.clone();
-            tokio::task::spawn_blocking(move || bundle.publish(&root, &publication))
-                .await.map_err(|_| StorageError::Unavailable("mockup publish task stopped".into()))??;
+            let staged = tokio::task::spawn_blocking(move || bundle.stage(&root, &publication))
+                .await.map_err(|_| StorageError::Unavailable("mockup staging task stopped".into()))??;
+            staged.publish()?;
             sqlx::query(
                 "INSERT INTO mockup_revision
                  (project_id,mockup_id,revision,screen_id,screen_revision,design_thread_id,created_at,manifest)
@@ -182,7 +188,7 @@ impl super::DesignStore {
         expected: i64,
         command_id: String,
     ) -> Result<MockupRevision, DesignError> {
-        let root = self.storage.data_dir().to_owned();
+        let root = self.data_dir.clone();
         self.storage.write_txn_as(move |conn| Box::pin(async move {
             let ctx = CommandContext::user(command_id, "mockup.approve",
                 serde_json::json!({"id":id,"revision":revision,"expected_screen_revision":expected}));
@@ -199,7 +205,9 @@ impl super::DesignStore {
             let now = Storage::now();
             if found.approved_at.is_none() {
                 let read = found.clone();
-                tokio::task::spawn_blocking(move || Bundle::read(&root, &read))
+                tokio::task::spawn_blocking(move || {
+                    Bundle::read(&root, &read)?.validate_previews(&read.regions)
+                })
                     .await.map_err(|_| StorageError::Unavailable("mockup verification task stopped".into()))??;
                 sqlx::query(
                     "UPDATE mockup_revision SET approved_at=? WHERE project_id=? AND mockup_id=? AND revision=?",

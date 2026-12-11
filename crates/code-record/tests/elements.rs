@@ -43,6 +43,7 @@ async fn element_states_read_the_record_and_the_folder() {
         core_design::Design::new(
             storage.clone(),
             core_operations::Operations::new(storage.clone()),
+            db.path().into(),
         ),
     );
     let workflow = WorkflowId::from_recorded("workflow".into());

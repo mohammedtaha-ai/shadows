@@ -21,14 +21,18 @@ status: current
 source: crates/core-design/src
 mockups: >
   The designer can read its offered Screens and save revisions for those
-  Screens. Files are immutable under projects/<project>/visualizations/<mockup>/v<revision>,
+  Screens. AppCore supplies the data root. Files are immutable under
+  projects/<project>/visualizations/<mockup>/v<revision>,
   with manifests and approval in SQLite. The Planner reads project files
-  through the manifest. Approvals compare the live Screen revision. Preview
+  through the manifest. Approval compares the live Screen revision and checks
+  that the stored pages still render. Preview
   inlines local stylesheets and manifest raster images, including relative CSS
   url() references, without executable markup or external assets. Broken or
   unsupported CSS asset references refuse the draft before publication.
   Each successful save records its exact revision in the design conversation
   in the same transaction. Replay does not append a second entry.
+  Private staging can finish after a canceled request. Only the serialized
+  writer can publish the staged bundle to the numbered revision folder.
 
 shapes:
   ElementContent:

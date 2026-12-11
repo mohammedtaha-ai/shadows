@@ -40,6 +40,7 @@ use crate::{DecisionRecord, DesignError, MapProposal, ProjectId, RoadmapProposal
 
 pub(super) struct DesignStore {
     pub(super) storage: Arc<Storage>,
+    pub(super) data_dir: std::path::PathBuf,
 }
 
 pub(super) struct WaitingRows {

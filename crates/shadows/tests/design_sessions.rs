@@ -1,4 +1,7 @@
-use axum::{body::{Body, to_bytes}, http::{Request, StatusCode, header}};
+use axum::{
+    body::{Body, to_bytes},
+    http::{Request, StatusCode, header},
+};
 use serde_json::json;
 use shadows_core::testing::acp;
 use tower::ServiceExt;
@@ -132,6 +135,8 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     let list = format!("/api/projects/{project}/mockups");
     let (_, listed) = app::call(&server.app, "GET", &list, None).await;
     assert_eq!(listed["items"], json!([first]));
+    let designer_list = listening::ok(&child_mcp, "mockup_list", json!({})).await;
+    assert_eq!(designer_list["items"], json!([first]));
     let (status, approved) = app::post(
         &server.app,
         &format!("{list}/{id}/revisions/1/approve"),
@@ -144,11 +149,24 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         listening::ok(&child_mcp, "mockup_save", input.clone()).await,
         first
     );
-    let (_, child_entries) = app::call(&server.app, "GET", &format!("/api/threads/{child_id}/entries"), None).await;
-    let cards = child_entries.as_array().unwrap().iter()
-        .filter(|entry| entry["kind"] == "MockupSaved").collect::<Vec<_>>();
+    let (_, child_entries) = app::call(
+        &server.app,
+        "GET",
+        &format!("/api/threads/{child_id}/entries"),
+        None,
+    )
+    .await;
+    let cards = child_entries
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entry| entry["kind"] == "MockupSaved")
+        .collect::<Vec<_>>();
     assert_eq!(cards.len(), 1, "{child_entries}");
-    assert_eq!(cards[0]["card"], json!({"mockup_id":id,"revision":1,"screen_id":screen["id"]}));
+    assert_eq!(
+        cards[0]["card"],
+        json!({"mockup_id":id,"revision":1,"screen_id":screen["id"]})
+    );
 
     input["command_id"] = json!("save-login-2");
     input["expected_revision"] = json!(1);
@@ -176,15 +194,26 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     let (_, shutdown) = tokio::sync::watch::channel(false);
     let origin = "http://localhost:5173";
     let router = shadows::cli::router(shadows_http::AppState {
-        core: server.app.core.clone(), allowed_origins: vec![origin.into()], shutdown,
+        core: server.app.core.clone(),
+        allowed_origins: vec![origin.into()],
+        shutdown,
     });
-    let preview = router.oneshot(Request::builder()
-        .uri(format!("{list}/{id}/revisions/1/preview"))
-        .header(header::ORIGIN, origin)
-        .header("sec-fetch-site", "cross-site")
-        .body(Body::empty()).unwrap()).await.unwrap();
+    let preview = router
+        .oneshot(
+            Request::builder()
+                .uri(format!("{list}/{id}/revisions/1/preview"))
+                .header(header::ORIGIN, origin)
+                .header("sec-fetch-site", "cross-site")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
     assert_eq!(preview.status(), StatusCode::OK);
-    assert_eq!(preview.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], origin);
+    assert_eq!(
+        preview.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        origin
+    );
     let bytes = to_bytes(preview.into_body(), 4096).await.unwrap();
     let document = std::str::from_utf8(&bytes).unwrap();
     assert!(document.contains("http-equiv=\"Content-Security-Policy\""));
@@ -199,20 +228,47 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
             .await
             .is_err()
     );
-    app::start_and_finish_on(&server.app, child_id.as_str(), "Change the login heading", app::default_settings()).await;
-    let direct = listening::ok(&child_mcp, "design_session_transcript", json!({"child_thread_id": child_id})).await;
-    let source = direct.as_array().unwrap().iter()
-        .find(|entry| entry["body"] == "Change the login heading").expect("direct designer message is readable");
+    app::start_and_finish_on(
+        &server.app,
+        child_id.as_str(),
+        "Change the login heading",
+        app::default_settings(),
+    )
+    .await;
+    let direct = listening::ok(
+        &child_mcp,
+        "design_session_transcript",
+        json!({"child_thread_id": child_id}),
+    )
+    .await;
+    let source = direct
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entry| entry["body"] == "Change the login heading")
+        .expect("direct designer message is readable");
     let direct_report = listening::ok(&child_mcp, "design_session_report", json!({
         "command_id":"report-direct", "source_ordinal":source["ordinal"], "message":"Changed the heading."
     })).await;
     assert_eq!(direct_report["card"]["source_entry_id"], source["id"]);
 
-    server.app.core.harness().close_session(&child_id).await.unwrap();
+    server
+        .app
+        .core
+        .harness()
+        .close_session(&child_id)
+        .await
+        .unwrap();
     let project = server.app.core.projects().get(project).await.unwrap();
     let folder = project.directory.as_deref().unwrap();
     std::fs::remove_file(std::path::Path::new(folder).join(".claude/agents/ui-ux.md")).unwrap();
-    let error = server.app.core.harness().open_session(&child_id).await.unwrap_err();
+    let error = server
+        .app
+        .core
+        .harness()
+        .open_session(&child_id)
+        .await
+        .unwrap_err();
     assert!(error.to_string().contains("Project settings"), "{error}");
     child_mcp.cancel().await.unwrap();
 

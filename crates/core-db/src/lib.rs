@@ -33,7 +33,6 @@ const MAX_SEQ: &str = "SELECT MAX(seq) FROM durable_event";
 
 /// One serialized BEGIN IMMEDIATE writer plus a WAL reader pool.
 pub struct Storage {
-    data_dir: std::path::PathBuf,
     read: SqlitePool,
     write: Arc<Mutex<Option<SqliteConnection>>>,
     committed: Arc<watch::Sender<i64>>,
@@ -89,11 +88,6 @@ impl Storage {
         let highest: Option<i64> = sqlx::query_scalar(MAX_SEQ).fetch_one(&read).await?;
 
         Ok(Self {
-            data_dir: db_path
-                .parent()
-                .filter(|path| !path.as_os_str().is_empty())
-                .unwrap_or_else(|| Path::new("."))
-                .to_path_buf(),
             read,
             write: Arc::new(Mutex::new(Some(write))),
             committed: Arc::new(watch::channel(highest.unwrap_or(0)).0),
@@ -104,10 +98,6 @@ impl Storage {
 
     pub fn reader(&self) -> &SqlitePool {
         &self.read
-    }
-
-    pub fn data_dir(&self) -> &Path {
-        &self.data_dir
     }
 
     /// Releases every database connection before its directory can be removed.

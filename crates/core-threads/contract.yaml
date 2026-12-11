@@ -63,7 +63,7 @@ modules:
   store/mod.rs: private ThreadsStore handle
   store/thread.rs: planning thread records
   store/entry.rs: ordinal entry persistence
-  store/design_session.rs: linked design conversation persistence with visible entries ordered by ordinal
+  store/design_session.rs: linked design conversation persistence through the shared thread-row insertion method
   # design_offer_in and designer_offer_in resolve the immutable Screen scope.
   # record_design_offer_in and create_design_child_in persist one child per offer.
   # is_designer_in derives the role from the stored association.

@@ -56,7 +56,7 @@ impl super::ThreadsStore {
                         core_agents::Agents::require_live_in(conn, profile).await?;
                     }
                     let actor = Actor::user(&ctx.principal_id);
-                    let id = insert_thread(
+                    let id = Self::insert_thread(
                         conn,
                         &project_id,
                         &title,
@@ -151,46 +151,48 @@ impl super::ThreadsStore {
     }
 }
 
-/// Creates an open thread in `project_id`, named by `named_by`, and
-/// journals `PlanningThreadCreated` by `actor`, inside the caller's
-/// transaction. `NotFound`, not the foreign key's constraint failure: a
-/// thread asked for under a project that does not exist names something
-/// missing, not a conflict with what is stored.
-pub(super) async fn insert_thread(
-    conn: &mut SqliteConnection,
-    project_id: &ProjectId,
-    title: &str,
-    named_by: CreatedTitle,
-    harness: &str,
-    actor: Actor,
-    ts: &str,
-) -> Result<ThreadId, StorageError> {
-    core_projects::Projects::require_live_in(conn, project_id).await?;
-    let id = ThreadId::generate();
-    sqlx::query(
-        "INSERT INTO planning_thread
+impl super::ThreadsStore {
+    /// Creates an open thread in `project_id`, named by `named_by`, and
+    /// journals `PlanningThreadCreated` by `actor`, inside the caller's
+    /// transaction. `NotFound`, not the foreign key's constraint failure: a
+    /// thread asked for under a project that does not exist names something
+    /// missing, not a conflict with what is stored.
+    pub(super) async fn insert_thread(
+        conn: &mut SqliteConnection,
+        project_id: &ProjectId,
+        title: &str,
+        named_by: CreatedTitle,
+        harness: &str,
+        actor: Actor,
+        ts: &str,
+    ) -> Result<ThreadId, StorageError> {
+        core_projects::Projects::require_live_in(conn, project_id).await?;
+        let id = ThreadId::generate();
+        sqlx::query(
+            "INSERT INTO planning_thread
            (id, project_id, title, title_source, status, next_entry_ordinal, harness_kind,
             created_at)
          VALUES (?,?,?,?, 'Open', 1, ?, ?)",
-    )
-    .bind(id.as_str())
-    .bind(project_id.as_str())
-    .bind(title)
-    .bind(named_by.as_str())
-    .bind(harness)
-    .bind(ts)
-    .execute(&mut *conn)
-    .await?;
-    JournalEntry::append_event(
-        conn,
-        core_db::JournalEntry::new("PlanningThreadCreated", actor)
-            .with_project(project_id.as_str())
-            .with_thread(id.as_str())
-            .with_payload(serde_json::json!({ "title": title, "harness": harness })),
-        ts,
-    )
-    .await?;
-    Ok(id)
+        )
+        .bind(id.as_str())
+        .bind(project_id.as_str())
+        .bind(title)
+        .bind(named_by.as_str())
+        .bind(harness)
+        .bind(ts)
+        .execute(&mut *conn)
+        .await?;
+        JournalEntry::append_event(
+            conn,
+            core_db::JournalEntry::new("PlanningThreadCreated", actor)
+                .with_project(project_id.as_str())
+                .with_thread(id.as_str())
+                .with_payload(serde_json::json!({ "title": title, "harness": harness })),
+            ts,
+        )
+        .await?;
+        Ok(id)
+    }
 }
 
 pub(super) type ThreadRow = (
@@ -267,7 +269,7 @@ impl crate::Threads {
         core_projects::Projects::harness_fits_in(conn, project, shadows_agent::policy::AYLUL)
             .await?;
         core_agents::Agents::require_live_in(conn, profile).await?;
-        let id = insert_thread(
+        let id = super::ThreadsStore::insert_thread(
             conn,
             project,
             title,
@@ -293,7 +295,7 @@ impl crate::Threads {
         harness: &str,
     ) -> Result<ThreadId, StorageError> {
         let now = Storage::now();
-        let id = insert_thread(
+        let id = super::ThreadsStore::insert_thread(
             conn,
             project,
             &title,
