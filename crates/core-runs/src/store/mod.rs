@@ -941,22 +941,20 @@ impl RunsStore {
         project: &ProjectId,
     ) -> Result<Vec<ProjectExecution>, RunsError> {
         let rows: Vec<ExecutionRow> = sqlx::query_as(
-            "WITH project_attempts AS (
-                 SELECT id, workflow_id, version, task, number, thread_id, state,
-                        harness, model, effort, started_at, ended_at,
-                        substr(started_at, 1, 19) ||
-                            substr(rtrim(substr(started_at, 21), 'Z') || '000000000', 1, 9) AS start_key
-                 FROM run_attempts WHERE project_id = ?
-             )
-             SELECT id, workflow_id, version, task, number, thread_id, state,
+            "SELECT id, workflow_id, version, task, number, thread_id, state,
                     harness, model, effort, started_at, ended_at
-             FROM project_attempts
-             WHERE state = 'running' OR id IN (
-                 SELECT id FROM project_attempts WHERE state <> 'running'
-                 ORDER BY start_key DESC, id DESC
+             FROM run_attempts
+             WHERE project_id = ?1 AND (state = 'running' OR id IN (
+                 SELECT id FROM run_attempts WHERE project_id = ?1 AND state <> 'running'
+                 ORDER BY substr(started_at, 1, 19) ||
+                          substr(rtrim(substr(started_at, 21), 'Z') || '000000000', 1, 9) DESC,
+                          id DESC
                  LIMIT 20
-             )
-             ORDER BY (state = 'running') DESC, start_key DESC, id DESC",
+             ))
+             ORDER BY (state = 'running') DESC,
+                      substr(started_at, 1, 19) ||
+                      substr(rtrim(substr(started_at, 21), 'Z') || '000000000', 1, 9) DESC,
+                      id DESC",
         )
         .bind(project.as_str())
         .fetch_all(self.storage.reader())

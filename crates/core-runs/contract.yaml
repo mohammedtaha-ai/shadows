@@ -250,7 +250,7 @@ functions:
   file_for: "(grant, workflow, task, path) -> AttemptFile; file of planner_commit with path"
   task: "(workflow, version, task) -> TaskRun; needs from the version's needs links and the done marks, start from start_answer, executor the nearest saved choice along the task copy ancestry"
   attempts: "(workflow, version, task) -> Vec<Attempt>, newest first"
-  project_executions: "(project) -> Vec<ProjectExecution>. Validates project through Projects. Returns all running attempts then up to 20 ended attempts. Each group sorts by recorded UTC start descending, then ID descending, preserving fractional precision for older timestamps. Plans supplies optional historic titles. No report content is read."
+  project_executions: "(project) -> Vec<ProjectExecution>. Validates project through Projects. Reads all running attempts and up to 20 ended attempts in one project-scoped statement, returning running first. Each group sorts by recorded UTC start descending, then ID descending, preserving fractional precision for older timestamps. Plans supplies optional historic titles. No report content is read."
   progress: "(workflow, version) -> Vec<TaskProgress>, one per task in plan order; NotFound as task for a version that is not the plan's; marks and latest attempt states in one store query; reads only"
   plan_usage: >
     (workflow, version) -> PlanUsage, NotFound as progress. Lists attempts newest first
