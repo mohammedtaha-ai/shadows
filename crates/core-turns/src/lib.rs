@@ -18,6 +18,7 @@
 //! through `Turns` only.
 
 mod changes;
+mod design_context;
 mod design_publication;
 mod design_selection;
 mod design_session;

@@ -186,6 +186,40 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     listed.sort_unstable();
     expected.sort_unstable();
     assert_eq!(listed, expected);
+    let dir = std::path::PathBuf::from(
+        server
+            .app
+            .core
+            .projects()
+            .get(project)
+            .await
+            .unwrap()
+            .directory
+            .unwrap(),
+    );
+    std::fs::write(dir.join("neighbor.any"), "theme: teal\nback: /routers").unwrap();
+    let read_neighbor = json!({"file":"neighbor.any","start_line":1,"line_count":2});
+    let neighbor = listening::ok(&child_mcp, "code_read", read_neighbor.clone()).await;
+    assert_eq!(neighbor["text"], "theme: teal\nback: /routers");
+    assert!(
+        listening::call(
+            &child_mcp,
+            "code_lsp",
+            json!({"operation":"workspaceSymbol","project":"foreign","query":"theme"})
+        )
+        .await
+        .0
+    );
+    let catalog = listening::ok(&child_mcp, "design_screens", json!({})).await;
+    assert_eq!(catalog["items"][0]["selected"], true);
+    let context = listening::ok(
+        &child_mcp,
+        "design_screen_context",
+        json!({"screen":child["targets"][0]["screen"]}),
+    )
+    .await;
+    assert!(!context["requirements"].as_array().unwrap().is_empty());
+    assert!(context["source"].is_array());
     assert!(
         child_mcp
             .call_tool(rmcp::model::CallToolRequestParams::new("plan_edit"))
@@ -400,6 +434,12 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         2
     );
 
+    assert_eq!(
+        listening::ok(&independent, "code_read", read_neighbor).await,
+        neighbor
+    );
+    let design_page = listening::ok(&independent, "design_screens", json!({})).await;
+    assert_eq!(design_page["items"][0]["selected"], true);
     let set_url = format!("/api/threads/{direct_id}/design-targets");
     let clear = json!({"command_id":"empty","expected_scope_revision":1,"targets":[]});
     let (status, cleared) = app::call(&server.app, "PUT", &set_url, Some(clear.clone())).await;

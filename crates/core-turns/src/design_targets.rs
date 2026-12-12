@@ -219,6 +219,17 @@ impl Turns {
         p: &ProjectId,
         filter: TargetFilter,
     ) -> Result<DesignPage, TurnsError> {
+        let mut tx = self.storage.reader().begin().await?;
+        let ev = Evidence::load(&mut tx, p).await?;
+        self.target_page(&mut tx, p, filter, &ev).await
+    }
+    pub(crate) async fn target_page(
+        &self,
+        tx: &mut Tx,
+        p: &ProjectId,
+        filter: TargetFilter,
+        ev: &Evidence,
+    ) -> Result<DesignPage, TurnsError> {
         let task = match (filter.workflow_id, filter.version, filter.task) {
             (Some(workflow_id), Some(version), Some(task)) => Some(DesignTaskRef {
                 workflow_id,
@@ -232,10 +243,7 @@ impl Turns {
                 ));
             }
         };
-        let mut tx = self.storage.reader().begin().await?;
-        let ev = Evidence::load(&mut tx, p).await?;
-        let mut elements = Design::screens_in(&mut tx, p).await?;
-        tx.commit().await?;
+        let mut elements = Design::screens_in(tx, p).await?;
         elements.sort_by(|a, b| a.id.cmp(&b.id));
         let limit = filter.limit.unwrap_or(25).clamp(1, 100);
         elements.retain(|e| {

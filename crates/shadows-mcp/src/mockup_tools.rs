@@ -38,8 +38,65 @@ struct FileArgs {
     path: String,
 }
 
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+struct BrowseScreens {
+    after: Option<String>,
+    limit: Option<usize>,
+    screen_id: Option<String>,
+    workflow_id: Option<String>,
+    version: Option<i64>,
+    task: Option<u32>,
+}
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+struct ContextArgs {
+    screen: ScreenRef,
+}
 #[tool_router(router = mockup_tool_router, vis = "pub(super)")]
 impl Shadows {
+    #[tool(
+        description = "Browse project Screens, navigation and implementation evidence. The selected flag marks this session's design targets."
+    )]
+    async fn design_screens(
+        &self,
+        Extension(g): Extension<Grant>,
+        Parameters(q): Parameters<BrowseScreens>,
+    ) -> CallToolResult {
+        let filter = shadows_core::TargetFilter {
+            after: q.after,
+            limit: q.limit,
+            screen_id: q.screen_id,
+            workflow_id: q.workflow_id,
+            version: q.version,
+            task: q.task,
+        };
+        answer(
+            self.core
+                .turns()
+                .design_screens(&g, filter)
+                .await
+                .map_err(Refusal::from),
+        )
+    }
+    #[tool(
+        description = "Read the selected Screen's matched requirements and current availability of recorded source files."
+    )]
+    async fn design_screen_context(
+        &self,
+        Extension(g): Extension<Grant>,
+        Parameters(q): Parameters<ContextArgs>,
+    ) -> CallToolResult {
+        let screen = DesignScreenRef {
+            id: q.screen.id,
+            revision: q.screen.revision,
+        };
+        answer(
+            self.core
+                .turns()
+                .design_screen_context(&g, screen)
+                .await
+                .map_err(Refusal::from),
+        )
+    }
     #[tool(
         description = "Read one source file from the exact approved mockup pinned in your saved task_brief. Use the manifest paths from the brief."
     )]

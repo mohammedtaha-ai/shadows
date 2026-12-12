@@ -132,6 +132,11 @@ impl Grants {
         match origin {
             core_threads::DesignOrigin::Standalone => &[
                 "design_target_suggest",
+                "design_screens",
+                "design_screen_context",
+                "project_files",
+                "code_read",
+                "code_lsp",
                 "mockup_targets",
                 "mockup_save",
                 "mockup_list",
@@ -149,6 +154,11 @@ impl Grants {
             GrantKind::Designer => &[
                 "design_session_report",
                 "design_session_transcript",
+                "design_screens",
+                "design_screen_context",
+                "project_files",
+                "code_read",
+                "code_lsp",
                 "mockup_targets",
                 "mockup_save",
                 "mockup_list",

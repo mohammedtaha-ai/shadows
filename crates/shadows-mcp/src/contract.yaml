@@ -1,3 +1,4 @@
+# Designers use project-only LSP scope. code_read, design_screens and design_screen_context delegate to Codebase or Turns.
 # design_target_suggest sends standalone designer proposals to Turns without changing scope.
 # Turns supplies task evidence to mockup_targets and checks expected_workflow_revision for Draft saves.
 # design_session_offer accepts a task reference for Draft-based design.
