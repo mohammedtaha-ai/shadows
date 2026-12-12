@@ -655,3 +655,4 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-turns/src/design_targets.rs` | design eligibility per conversation origin | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/project_conversation.rs` | project conversation creation | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/design_publication.rs` | design task revalidation at mockup publication | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/design_selection.rs` | person-confirmed design scope changes | `crates/core-turns/contract.yaml` |

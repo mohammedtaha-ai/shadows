@@ -1,3 +1,4 @@
+# set_design_targets requires idle standalone scope and current evidence. suggest_design_targets proposes only. dismiss_suggestion consumes a pending suggestion.
 # create_project_conversation validates the selected role. Designer saves and first approvals require exact live evidence; a Draft save includes expected_workflow_revision.
 # conversation_roles and design_targets separate linked Draft eligibility from standalone approved or delivered pins. Check the original offer at first Start.
 # Only a project Planner may offer a child. Both designer origins take the designer prompt and record Designer invocations.

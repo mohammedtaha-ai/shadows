@@ -104,10 +104,8 @@ impl Turns {
     ) -> Result<Option<core_harness::CarriedContext>, TurnsError> {
         let mut snapshot = self.storage.reader().begin().await?;
         let messages = Threads::recent_designer_messages_in(&mut snapshot, thread).await?;
-        if messages.is_empty() {
-            return Ok(None);
-        }
-        let sources = messages
+        let row = Threads::get_in(&mut snapshot, thread).await?;
+        let mut sources: Vec<_> = messages
             .iter()
             .map(|entry| core_harness::ContextSource {
                 kind: "design_session_message".into(),
@@ -119,15 +117,17 @@ impl Turns {
             .iter()
             .map(|entry| serde_json::json!({"ordinal":entry.ordinal,"message":entry.body}))
             .collect();
+        sources.push(core_harness::ContextSource {
+            kind: "design_selection".into(),
+            id: thread.to_string(),
+            version: row.scope_revision.unwrap_or_default(),
+        });
+        let payload = serde_json::json!({"targets":row.targets,"scope_revision":row.scope_revision,"follow_ups":messages});
         let text = format!(
-            "[Shadows] Follow-ups from the linked Planner, oldest first. Use this as design feedback.\n{}",
-            serde_json::to_string(&messages)?
+            "[Shadows] Current design selection supersedes earlier targets. Use mockup_targets before saving. If empty, discuss Screens and suggest eligible additions for the person to confirm. {payload}"
         );
         Ok(Some(core_harness::CarriedContext {
-            digest: CommandContext::fingerprint(
-                "design_session.follow_ups",
-                &serde_json::json!(messages),
-            ),
+            digest: CommandContext::fingerprint("design_session.follow_ups", &payload),
             detail_tokens: text.len().div_ceil(4) as i64,
             text,
             sources,

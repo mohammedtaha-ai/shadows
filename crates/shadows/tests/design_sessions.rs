@@ -382,7 +382,9 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(direct["design_origin"], "standalone");
     assert!(direct["design_parent_thread_id"].is_null());
     assert_eq!(
-        app::post(&server.app, &create_url, direct_body).await.1["id"],
+        app::post(&server.app, &create_url, direct_body.clone())
+            .await
+            .1["id"],
         direct["id"]
     );
     let direct_id = shadows_core::ThreadId::from_recorded(direct["id"].as_str().unwrap().into());
@@ -396,6 +398,75 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(
         listening::ok(&independent, "mockup_targets", json!({})).await[0]["expected_revision"],
         2
+    );
+
+    let set_url = format!("/api/threads/{direct_id}/design-targets");
+    let clear = json!({"command_id":"empty","expected_scope_revision":1,"targets":[]});
+    let (status, cleared) = app::call(&server.app, "PUT", &set_url, Some(clear.clone())).await;
+    assert_eq!(status, 200, "{cleared}");
+    assert_eq!(cleared["scope_revision"], 2);
+    assert_eq!(
+        listening::ok(&independent, "mockup_targets", json!({})).await,
+        json!([])
+    );
+    let suggest = json!({"command_id":"suggest-login","candidates":direct_body["targets"],"reason":"Match the sign-in flow"});
+    let proposal = listening::ok(&independent, "design_target_suggest", suggest.clone()).await;
+    assert_eq!(
+        proposal,
+        listening::ok(&independent, "design_target_suggest", suggest.clone()).await
+    );
+    assert_eq!(
+        listening::ok(&independent, "mockup_targets", json!({})).await,
+        json!([])
+    );
+    let mut second = suggest.clone();
+    second["command_id"] = "skip-login".into();
+    let skip = listening::ok(&independent, "design_target_suggest", second).await;
+    let dismiss = format!(
+        "/api/threads/{direct_id}/design-target-suggestions/{}/dismiss",
+        skip["entry_id"].as_str().unwrap()
+    );
+    for _ in 0..2 {
+        let (status, card) = app::post(&server.app, &dismiss, json!({"command_id":"skip"})).await;
+        assert_eq!(status, 200, "{card}");
+        assert_eq!(card["status"], "dismissed");
+    }
+    assert_eq!(
+        app::post(&server.app, &dismiss, json!({"command_id":"skip-again"}))
+            .await
+            .0,
+        404
+    );
+    let mut choose = json!({"command_id":"choose","expected_scope_revision":2,"targets":direct_body["targets"],"suggestion_entry_id":proposal["entry_id"]});
+    let (status, chosen) = app::call(&server.app, "PUT", &set_url, Some(choose.clone())).await;
+    assert_eq!(status, 200, "{chosen}");
+    assert_eq!(chosen["scope_revision"], 3);
+    assert_eq!(chosen["id"], direct["id"]);
+    assert_eq!(
+        listening::ok(&independent, "mockup_targets", json!({})).await[0]["expected_revision"],
+        2
+    );
+    choose["command_id"] = "stale".into();
+    assert_eq!(
+        app::call(&server.app, "PUT", &set_url, Some(choose))
+            .await
+            .0,
+        409
+    );
+    assert_eq!(
+        app::call(&server.app, "PUT", &set_url, Some(clear)).await.1["scope_revision"],
+        3
+    );
+    assert_ne!(
+        app::call(
+            &server.app,
+            "PUT",
+            &format!("/api/threads/{child_id}/design-targets"),
+            Some(json!({"command_id":"bad","expected_scope_revision":1,"targets":[]}))
+        )
+        .await
+        .0,
+        200
     );
     independent.cancel().await.unwrap();
     let revised = listening::ok(

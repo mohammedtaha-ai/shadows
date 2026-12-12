@@ -12,7 +12,7 @@ This file tracks the existing Shadows Core backend only. See
 - [x] B1: Persist project roles independently of conversation links
 - [x] B2: Resolve Draft, Frozen and completed work by entry path
 - [x] B3: Create standalone designers and guard publication
-- [ ] B3a: Edit targets and confirm designer suggestions
+- [x] B3a: Edit targets and confirm designer suggestions
 - [ ] B4: Read the current implementation and adjacent Screens
 - [ ] B5: Deliver an approved design with an optional confirmed question
 

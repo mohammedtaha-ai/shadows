@@ -226,3 +226,39 @@ impl Threads {
         ThreadsStore::load_thread(conn, &id).await
     }
 }
+
+impl Threads {
+    pub async fn set_design_targets_in(
+        tx: &mut Tx,
+        id: &ThreadId,
+        targets: &[crate::ScreenScope],
+    ) -> Result<PlanningThread, StorageError> {
+        sqlx::query("UPDATE planning_thread SET scope_revision=scope_revision+1,design_targets=? WHERE id=? AND removed_at IS NULL AND agent_role='ui_ux' AND design_offer_id IS NULL").bind(serde_json::to_string(targets)?).bind(id.as_str()).execute(&mut *tx).await?;
+        Self::get_in(tx, id).await
+    }
+    pub async fn suggestion_in(
+        tx: &mut Tx,
+        thread: &ThreadId,
+        id: &str,
+    ) -> Result<serde_json::Value, StorageError> {
+        let data:String=sqlx::query_scalar("SELECT card_json FROM thread_entry WHERE id=? AND thread_id=? AND kind='DesignTargetSuggestion' AND NOT EXISTS(SELECT 1 FROM design_target_resolution WHERE entry_id=?)").bind(id).bind(thread.as_str()).bind(id).fetch_optional(tx).await?.ok_or(StorageError::NotFound("pending suggestion"))?;
+        Ok(serde_json::from_str(&data)?)
+    }
+    pub async fn resolve_suggestion_in(
+        tx: &mut Tx,
+        thread: &ThreadId,
+        id: &str,
+        status: &str,
+        ts: &str,
+    ) -> Result<(), StorageError> {
+        Self::suggestion_in(tx, thread, id).await?;
+        sqlx::query("INSERT INTO design_target_resolution(entry_id,status) VALUES (?,?)")
+            .bind(id)
+            .bind(status)
+            .execute(&mut *tx)
+            .await?;
+        let row = Self::get_in(tx, thread).await?;
+        core_db::JournalEntry::append_event(tx,core_db::JournalEntry::new("DesignTargetSuggestionResolved",Actor::user("local")).with_thread(thread.as_str()).with_project(row.project_id.as_str()).with_payload(serde_json::json!({"thread_id":thread,"project_id":row.project_id,"entry_id":id,"status":status})),ts).await?;
+        Ok(())
+    }
+}

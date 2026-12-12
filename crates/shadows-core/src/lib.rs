@@ -10,6 +10,7 @@ pub use core_runtime::RuntimeError;
 pub use core_threads::OfferedScreen;
 pub use core_threads::{DesignOrigin, DesignTaskRef, ScreenScope};
 pub use core_turns::CreateThread;
+pub use core_turns::SetDesignTargets;
 pub use core_turns::{
     DesignPage, DesignTarget, ProjectRole, RoleCatalog, RoleChoice, TargetFilter, TaskEvidence,
 };

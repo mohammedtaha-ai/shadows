@@ -263,6 +263,7 @@ pub enum ThreadEntryKind {
     DesignSessionOffer,
     DesignSessionMessage,
     MockupSaved,
+    DesignTargetSuggestion,
 }
 
 impl ThreadEntryKind {
@@ -288,6 +289,7 @@ impl ThreadEntryKind {
             Self::DesignSessionOffer => "DesignSessionOffer",
             Self::DesignSessionMessage => "DesignSessionMessage",
             Self::MockupSaved => "MockupSaved",
+            Self::DesignTargetSuggestion => "DesignTargetSuggestion",
         }
     }
 
@@ -313,6 +315,7 @@ impl ThreadEntryKind {
             Self::DesignSessionOffer,
             Self::DesignSessionMessage,
             Self::MockupSaved,
+            Self::DesignTargetSuggestion,
         ]
         .into_iter()
         .find(|kind| kind.as_str() == s)

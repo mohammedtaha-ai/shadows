@@ -55,8 +55,51 @@ struct ReportArgs {
     message: String,
 }
 
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+struct SuggestArgs {
+    command_id: String,
+    reason: String,
+    candidates: Vec<Candidate>,
+}
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+struct Candidate {
+    screen: ScreenRef,
+    task: Option<OfferTask>,
+}
+
 #[tool_router(router = design_session_tool_router, vis = "pub(super)")]
 impl Shadows {
+    #[tool(
+        description = "Suggest eligible additional Screens. This creates a review card. Wait for the person to confirm before saving."
+    )]
+    async fn design_target_suggest(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<SuggestArgs>,
+    ) -> CallToolResult {
+        let candidates = args
+            .candidates
+            .into_iter()
+            .map(|c| shadows_core::ScreenScope {
+                screen: shadows_core::DesignScreenRef {
+                    id: c.screen.id,
+                    revision: c.screen.revision,
+                },
+                task: c.task.map(|t| shadows_core::DesignTaskRef {
+                    workflow_id: t.workflow_id,
+                    version: t.version,
+                    task: t.task,
+                }),
+            })
+            .collect();
+        answer(
+            self.core
+                .turns()
+                .suggest_design_targets(&grant, args.command_id, candidates, args.reason)
+                .await
+                .map_err(Refusal::from),
+        )
+    }
     #[tool(
         description = "Read your linked design conversation after an ordinal, including direct messages, designer responses and Planner follow-ups. From the designer, only the current child is readable."
     )]

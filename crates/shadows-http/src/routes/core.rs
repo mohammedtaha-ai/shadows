@@ -116,6 +116,8 @@ pub(super) fn session(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             crate::thread::remove_thread
         ))
         .routes(routes!(crate::thread::fork_thread))
+        .routes(routes!(crate::thread::set_design_targets))
+        .routes(routes!(crate::thread::dismiss_suggestion))
         .routes(routes!(crate::thread::answer_question))
         .routes(routes!(
             crate::planning_context::get_anchor,

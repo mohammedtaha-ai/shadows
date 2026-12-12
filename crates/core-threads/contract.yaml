@@ -1,3 +1,4 @@
+# set_design_targets_in updates selection and revision. suggestion_in and resolve_suggestion_in bind decisions to one pending entry. Reads project the resolution.
 # create_designer_in starts a standalone thread with scope revision one.
 # Linked offers preserve an optional exact workflow/task and Draft revision for each offered Screen.
 # Project roles are persisted independently of the parent. A linked designer reads offer targets, a standalone designer reads its selection. Designer forks and CLI changes are locked.

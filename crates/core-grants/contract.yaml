@@ -1,3 +1,4 @@
+# Only standalone designers can call design_target_suggest.
 # Designer tool profiles use the live thread origin at authentication. Only linked designers receive parent dialogue.
 # Thread identities and transaction methods are imported from core-threads.
 # Project identities and registration methods are imported from core-projects.

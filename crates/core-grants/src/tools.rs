@@ -131,6 +131,7 @@ impl Grants {
     pub fn designer_tools(origin: core_threads::DesignOrigin) -> &'static [&'static str] {
         match origin {
             core_threads::DesignOrigin::Standalone => &[
+                "design_target_suggest",
                 "mockup_targets",
                 "mockup_save",
                 "mockup_list",

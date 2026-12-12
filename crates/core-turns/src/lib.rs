@@ -19,7 +19,9 @@
 
 mod changes;
 mod design_publication;
+mod design_selection;
 mod design_session;
+pub use design_selection::SetDesignTargets;
 mod design_targets;
 mod project_conversation;
 pub use design_targets::{

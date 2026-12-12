@@ -1,3 +1,4 @@
+# PUT design-targets and POST design-target-suggestions/{entry_id}/dismiss delegate person decisions to Turns.
 # Existing thread creation accepts optional agent_role and targets. Approval goes through Turns.
 # Project role choices and paged design-target reads use Turns.
 # Events errors translate through CoreError with unchanged responses.
