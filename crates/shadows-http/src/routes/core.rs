@@ -80,6 +80,8 @@ pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppS
             crate::project::create_thread
         ))
         .routes(routes!(crate::project::start_design_session))
+        .routes(routes!(crate::project::conversation_roles))
+        .routes(routes!(crate::project::design_targets))
         .routes(routes!(crate::planner_switches::extensions))
         .routes(routes!(crate::planner_switches::set_extension))
         .routes(routes!(crate::planner_switches::set_claude_md))

@@ -3,13 +3,13 @@
 use std::collections::HashSet;
 
 use core_db::{CommandContext, Storage, StorageError, Tx};
-use core_design::{Design, ElementContent};
+
 use core_grants::{Grant, GrantKind, Grants, Writer};
 use core_operations::Operations;
 use core_projects::{AgentSetupStatus, ProjectId};
 use core_threads::{
-    DesignOfferId, DesignScreenRef, DesignSessionOffer, NewThreadEntry, PlanningThread,
-    ThreadEntry, ThreadEntryKind, ThreadId, ThreadKind, Threads,
+    DesignOfferId, DesignSessionOffer, NewThreadEntry, OfferedScreen, PlanningThread, ThreadEntry,
+    ThreadEntryKind, ThreadId, ThreadKind, Threads,
 };
 use shadows_agent::policy;
 
@@ -140,7 +140,7 @@ impl Turns {
         &self,
         grant: &Grant,
         command_id: String,
-        screens: Vec<DesignScreenRef>,
+        mut screens: Vec<OfferedScreen>,
     ) -> Result<DesignSessionOffer, TurnsError> {
         let Some(parent) = grant
             .thread_id
@@ -194,7 +194,7 @@ impl Turns {
                         .ok_or_else(|| {
                             TurnsError::InvalidCommand("start a Planner turn first".into())
                         })?;
-                    check_screens(conn, &project, &screens).await?;
+                    Self::check_offer(conn, &project, &mut screens, true).await?;
                     let offer = Threads::record_design_offer_in(conn, &parent, screens).await?;
                     let card = serde_json::to_value(&offer)?;
                     let ts = Storage::now();
@@ -257,7 +257,7 @@ impl Turns {
                 Box::pin(async move {
                     let scope = ("Project", project.as_str());
                     let replay = CommandContext::classify(conn, &command, scope.0, scope.1).await?;
-                    let offer = Threads::design_offer_in(conn, &offer_id).await?;
+                    let mut offer = Threads::design_offer_in(conn, &offer_id).await?;
                     if offer.parent_thread_id != parent
                         || Threads::project_in(conn, &parent).await? != project
                     {
@@ -274,7 +274,7 @@ impl Turns {
                         Some(_) => return Err(StorageError::CommandConflict.into()),
                         None => {
                             check_design_parent(conn, &project, &parent).await?;
-                            check_screens(conn, &project, &offer.screens).await?;
+                            Self::check_offer(conn, &project, &mut offer.screens, false).await?;
                             if harness == policy::CLAUDE_CODE
                                 && projects.agent_setup(&project).await?.status
                                     != AgentSetupStatus::Installed
@@ -346,27 +346,6 @@ async fn check_design_parent(
         || !matches!(thread.harness.as_str(), policy::CLAUDE_CODE | policy::CODEX)
     {
         return Err(StorageError::NotFound("Planner conversation").into());
-    }
-    Ok(())
-}
-
-async fn check_screens(
-    conn: &mut Tx,
-    project: &ProjectId,
-    screens: &[DesignScreenRef],
-) -> Result<(), TurnsError> {
-    for chosen in screens {
-        let screen = Design::element_in(conn, project, &chosen.id, None)
-            .await?
-            .filter(|screen| !screen.deleted && matches!(screen.content, ElementContent::Screen(_)))
-            .ok_or(StorageError::NotFound("Screen"))?;
-        if screen.revision != chosen.revision {
-            return Err(StorageError::RevisionConflict {
-                current: screen.revision,
-                summary: format!("Screen {} changed after selection", chosen.id),
-            }
-            .into());
-        }
     }
     Ok(())
 }

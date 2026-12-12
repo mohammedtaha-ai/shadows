@@ -223,9 +223,9 @@ impl super::ThreadsStore {
             _ => return Err(StorageError::Constraint("unknown project role".into())),
         };
         let targets = if r.design_offer_id.is_some() {
-            serde_json::from_str::<Vec<crate::DesignScreenRef>>(&r.targets)?
+            serde_json::from_str::<Vec<crate::OfferedScreen>>(&r.targets)?
                 .into_iter()
-                .map(|screen| crate::ScreenScope { screen, task: None })
+                .map(|s| s.scope())
                 .collect()
         } else {
             serde_json::from_str(&r.targets)?

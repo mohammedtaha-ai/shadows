@@ -7,7 +7,11 @@ pub use core_runs::{LiveAttempt, ProjectExecution};
 pub use core_runs::{ProjectRecheck, RecheckFailure, RecheckNotice};
 pub use core_runs::{RecheckOutput, RecheckRow, RecheckWatch};
 pub use core_runtime::RuntimeError;
+pub use core_threads::OfferedScreen;
 pub use core_threads::{DesignOrigin, DesignTaskRef, ScreenScope};
+pub use core_turns::{
+    DesignPage, DesignTarget, ProjectRole, RoleCatalog, RoleChoice, TargetFilter, TaskEvidence,
+};
 mod error;
 pub use core_project_lifecycle::ProjectLifecycle;
 #[cfg(feature = "test-support")]

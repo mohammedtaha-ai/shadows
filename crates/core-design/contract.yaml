@@ -1,3 +1,4 @@
+# screens_in returns live Screens at their current revision in the caller transaction.
 # Harness invocation and session APIs are imported from core-harness.
 # Grant authority and approval provenance are imported from core-grants.
 # Thread identities and transaction methods are imported from core-threads.

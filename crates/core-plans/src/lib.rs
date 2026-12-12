@@ -25,6 +25,7 @@ mod dependency_graph;
 mod execution;
 mod live_versions;
 pub use execution::{ExecutionPlan, ExecutionRefusal};
+pub use store::DesignTask;
 mod map;
 mod model;
 mod phases;

@@ -11,11 +11,13 @@
 pub(super) mod binding_participants;
 mod bindings;
 mod dependencies;
+mod design_targets;
 mod draft;
 mod edit;
 mod graph;
 mod linked;
 mod live_versions;
+pub use design_targets::DesignTask;
 mod map;
 pub(super) mod notifications;
 mod phase_projection;

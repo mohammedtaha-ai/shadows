@@ -5,9 +5,7 @@ use core_projects::ProjectId;
 
 use super::ThreadsStore;
 use crate::model::CreatedTitle;
-use crate::{
-    DesignOfferId, DesignScreenRef, DesignSessionOffer, PlanningThread, ThreadId, Threads,
-};
+use crate::{DesignOfferId, DesignSessionOffer, OfferedScreen, PlanningThread, ThreadId, Threads};
 
 impl Threads {
     pub async fn recent_designer_messages_in(
@@ -144,7 +142,7 @@ impl Threads {
     pub async fn record_design_offer_in(
         conn: &mut Tx,
         parent: &ThreadId,
-        screens: Vec<DesignScreenRef>,
+        screens: Vec<OfferedScreen>,
     ) -> Result<DesignSessionOffer, StorageError> {
         let id = DesignOfferId::generate();
         sqlx::query(

@@ -651,3 +651,5 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-plans/src/phases.rs` | ordered phase contracts | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/phase_refs.rs` | exact phase target resolution | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/phase_projection.rs` | pinned foreign-phase previews | `crates/core-plans/contract.yaml` |
+| `crates/core-plans/src/store/design_targets.rs` | task pin evidence for project design | `crates/core-plans/contract.yaml` |
+| `crates/core-turns/src/design_targets.rs` | design eligibility per conversation origin | `crates/core-turns/contract.yaml` |

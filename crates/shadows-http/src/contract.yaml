@@ -1,3 +1,4 @@
+# Project role choices and paged design-target reads use Turns.
 # Events errors translate through CoreError with unchanged responses.
 # ProjectLifecycle errors translate through CoreError with unchanged responses.
 # Turns errors translate through CoreError with unchanged responses.

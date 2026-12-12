@@ -283,8 +283,12 @@ impl Design {
             .clone()
             .ok_or(core_grants::GrantsError::GrantScope)?;
         Grants::check_designer_in(conn, grant, &thread).await?;
-        let offer = Threads::designer_offer_in(conn, &thread).await?;
-        Ok((thread, offer.screens))
+        let screens = Threads::design_targets_in(conn, &thread)
+            .await?
+            .into_iter()
+            .map(|target| target.screen)
+            .collect();
+        Ok((thread, screens))
     }
 
     pub(super) async fn require_screen_revision(

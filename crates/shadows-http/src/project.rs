@@ -323,3 +323,31 @@ pub(super) async fn remove_project(
             .await?,
     ))
 }
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in=Query)]
+pub(super) struct RoleFilter {
+    offer_id: Option<String>,
+}
+
+#[utoipa::path(get,path="/api/projects/{id}/conversation-roles", tag="threads", params(("id"=ProjectId,Path),RoleFilter), responses((status=200,body=shadows_core::RoleCatalog),(status=404,body=ErrorBody)))]
+pub(super) async fn conversation_roles(
+    State(s): State<AppState>,
+    Path(p): Path<ProjectId>,
+    Query(q): Query<RoleFilter>,
+) -> Result<Json<shadows_core::RoleCatalog>, Failure> {
+    Ok(Json(
+        s.core
+            .turns()
+            .conversation_roles(&p, q.offer_id.map(DesignOfferId::from_recorded))
+            .await?,
+    ))
+}
+#[utoipa::path(get,path="/api/projects/{id}/design-targets", tag="design",params(("id"=ProjectId,Path),shadows_core::TargetFilter),responses((status=200,body=shadows_core::DesignPage),(status=422,body=ErrorBody)))]
+pub(super) async fn design_targets(
+    State(s): State<AppState>,
+    Path(p): Path<ProjectId>,
+    Query(q): Query<shadows_core::TargetFilter>,
+) -> Result<Json<shadows_core::DesignPage>, Failure> {
+    Ok(Json(s.core.turns().design_targets(&p, q).await?))
+}

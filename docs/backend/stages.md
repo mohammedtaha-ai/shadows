@@ -10,7 +10,7 @@ This file tracks the existing Shadows Core backend only. See
 [Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
 
 - [x] B1: Persist project roles independently of conversation links
-- [ ] B2: Resolve Draft, Frozen and completed work by entry path
+- [x] B2: Resolve Draft, Frozen and completed work by entry path
 - [ ] B3: Create standalone designers and guard publication
 - [ ] B3a: Edit targets and confirm designer suggestions
 - [ ] B4: Read the current implementation and adjacent Screens

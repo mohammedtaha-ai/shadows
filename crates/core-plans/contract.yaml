@@ -1,3 +1,4 @@
+# design_task_evidence_in reads task contracts and workflow state including Draft versions without exposing Draft executor briefs.
 # Design values and transaction APIs are imported from core-design.
 # Harness invocation and session APIs are imported from core-harness.
 # Operations lifecycle and transaction reads are imported from core-operations.

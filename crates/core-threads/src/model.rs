@@ -80,11 +80,31 @@ pub struct DesignScreenRef {
     pub revision: i64,
 }
 
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct OfferedScreen {
+    pub id: String,
+    pub revision: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task: Option<DesignTaskRef>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workflow_revision: Option<i64>,
+}
+impl OfferedScreen {
+    pub fn scope(&self) -> ScreenScope {
+        ScreenScope {
+            screen: DesignScreenRef {
+                id: self.id.clone(),
+                revision: self.revision,
+            },
+            task: self.task.clone(),
+        }
+    }
+}
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct DesignSessionOffer {
     pub offer_id: DesignOfferId,
     pub parent_thread_id: ThreadId,
-    pub screens: Vec<DesignScreenRef>,
+    pub screens: Vec<OfferedScreen>,
 }
 
 impl ThreadKind {

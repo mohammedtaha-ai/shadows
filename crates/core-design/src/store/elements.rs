@@ -44,6 +44,19 @@ impl ElementRow {
     }
 }
 
+impl Design {
+    pub async fn screens_in(
+        tx: &mut core_db::Tx,
+        project: &ProjectId,
+    ) -> Result<Vec<DesignElement>, DesignError> {
+        Projects::require_live_in(tx, project).await?;
+        Ok(latest_elements(tx, project, true)
+            .await?
+            .into_iter()
+            .filter(|e| !e.deleted && matches!(e.content, ElementContent::Screen(_)))
+            .collect())
+    }
+}
 impl DesignStore {
     pub(crate) async fn write_element_in(
         &self,

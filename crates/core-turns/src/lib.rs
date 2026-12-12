@@ -19,6 +19,10 @@
 
 mod changes;
 mod design_session;
+mod design_targets;
+pub use design_targets::{
+    DesignPage, DesignTarget, ProjectRole, RoleCatalog, RoleChoice, TargetFilter, TaskEvidence,
+};
 mod entries;
 mod error;
 mod handles;

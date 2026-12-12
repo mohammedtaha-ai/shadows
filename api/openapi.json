@@ -3081,6 +3081,26 @@
         ],
         "type": "string"
       },
+      "DesignPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DesignTarget"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "DesignScreenRef": {
         "properties": {
           "id": {
@@ -3094,6 +3114,82 @@
         "required": [
           "id",
           "revision"
+        ],
+        "type": "object"
+      },
+      "DesignTarget": {
+        "properties": {
+          "behind": {
+            "type": "boolean"
+          },
+          "build_state": {
+            "$ref": "#/components/schemas/BuildState"
+          },
+          "built_revision": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "confirmed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmation"
+              }
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "implemented_files": {
+            "items": {
+              "$ref": "#/components/schemas/ElementTask"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screen": {
+            "$ref": "#/components/schemas/DesignScreenRef"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskEvidence"
+            },
+            "type": "array"
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "screen",
+          "name",
+          "behind",
+          "build_state",
+          "implemented_files",
+          "eligible",
+          "tasks"
         ],
         "type": "object"
       },
@@ -8017,6 +8113,43 @@
         ],
         "type": "object"
       },
+      "ProjectRole": {
+        "properties": {
+          "entry_modes": {
+            "items": {
+              "$ref": "#/components/schemas/DesignOrigin"
+            },
+            "type": "array"
+          },
+          "harnesses": {
+            "items": {
+              "$ref": "#/components/schemas/RoleChoice"
+            },
+            "type": "array"
+          },
+          "icon_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "icon_key",
+          "tone",
+          "entry_modes",
+          "harnesses"
+        ],
+        "type": "object"
+      },
       "ProjectStateView": {
         "description": "The project's stage, its parts with their plans and elements, and its gaps.",
         "properties": {
@@ -9210,6 +9343,55 @@
           "status",
           "outdated",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "RoleCatalog": {
+        "properties": {
+          "default_role": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectRole"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "default_role",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "RoleChoice": {
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "entry_mode": {
+            "$ref": "#/components/schemas/DesignOrigin"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recovery": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "entry_mode",
+          "available"
         ],
         "type": "object"
       },
@@ -10778,6 +10960,48 @@
         "required": [
           "number",
           "ownership"
+        ],
+        "type": "object"
+      },
+      "TaskEvidence": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ElementAction"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/DesignTaskRef"
+          },
+          "state": {
+            "type": "string"
+          },
+          "symbol_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "workflow_revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "workflow_revision",
+          "state",
+          "title",
+          "action",
+          "file",
+          "completed"
         ],
         "type": "object"
       },
@@ -17742,6 +17966,54 @@
         ]
       }
     },
+    "/api/projects/{id}/conversation-roles": {
+      "get": {
+        "operationId": "conversation_roles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offer_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleCatalog"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "threads"
+        ]
+      }
+    },
     "/api/projects/{id}/decisions": {
       "get": {
         "operationId": "decisions",
@@ -17959,6 +18231,98 @@
             "description": ""
           },
           "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/design-targets": {
+      "get": {
+        "operationId": "design_targets",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workflow_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "screen_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
             "content": {
               "application/json": {
                 "schema": {

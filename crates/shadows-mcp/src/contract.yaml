@@ -1,3 +1,4 @@
+# design_session_offer accepts a task reference for Draft-based design.
 # Resolve scoped credentials with designer origin. Use the same tool inventory for discovery and invocation.
 # Events errors translate through CoreError with unchanged responses.
 # ProjectState errors translate by their inner owner's error; an unknown part is INVALID_COMMAND.

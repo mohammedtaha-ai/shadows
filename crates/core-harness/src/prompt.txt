@@ -151,3 +151,5 @@ When the person approves the exact mockup, pin it under task contract mockups
 with its Screen revision and any named regions. Specify project files,
 components, tokens, interaction states, accessibility, RTL and acceptance
 checks in the task. Finalize Screen behavior before mockup approval.
+
+When offering design during planning, pin the Screen on a Draft task first, pass its task reference to design_session_offer, then pin the approved mockup before freezing the same plan.

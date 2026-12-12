@@ -1,3 +1,4 @@
+# element_pins_in reads ordered implementation evidence in the caller transaction.
 # Owns the rule "does the code hold what the contract promised", its verdicts
 # and the record a done mark writes (code-record plan, Rulings for every task).
 # It reads Design's elements, layout and path owners to answer code_where.

@@ -5,7 +5,7 @@ use rmcp::{
     model::CallToolResult,
     tool, tool_router,
 };
-use shadows_core::{DesignScreenRef, Grant};
+use shadows_core::{Grant, OfferedScreen};
 
 use super::{
     refusal::{Refusal, answer},
@@ -13,7 +13,15 @@ use super::{
 };
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
+struct OfferTask {
+    workflow_id: String,
+    version: i64,
+    task: u32,
+}
+#[derive(serde::Deserialize, schemars::JsonSchema)]
 struct ScreenRef {
+    #[serde(default)]
+    task: Option<OfferTask>,
     id: String,
     revision: i64,
 }
@@ -109,7 +117,7 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Offer a fresh linked UI/UX design conversation for the chosen Screen revisions. The person starts it from a card."
+        description = "Offer a fresh linked UI/UX design conversation for the chosen Screen revisions. For a Draft include task: {workflow_id, version, task} on each matching Screen. The person starts it from a card."
     )]
     async fn design_session_offer(
         &self,
@@ -119,7 +127,13 @@ impl Shadows {
         let screens = args
             .screens
             .into_iter()
-            .map(|screen| DesignScreenRef {
+            .map(|screen| OfferedScreen {
+                task: screen.task.map(|t| shadows_core::DesignTaskRef {
+                    workflow_id: t.workflow_id,
+                    version: t.version,
+                    task: t.task,
+                }),
+                workflow_revision: None,
                 id: screen.id,
                 revision: screen.revision,
             })

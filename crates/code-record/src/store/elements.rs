@@ -84,6 +84,15 @@ impl CodeRecordStore {
         &self,
         project: &ProjectId,
     ) -> Result<BTreeMap<String, Vec<ElementTask>>, CodeRecordError> {
+        let mut tx = self.storage.reader().begin().await?;
+        crate::CodeRecord::element_pins_in(&mut tx, project).await
+    }
+}
+impl crate::CodeRecord {
+    pub async fn element_pins_in(
+        tx: &mut Tx,
+        project: &ProjectId,
+    ) -> Result<BTreeMap<String, Vec<ElementTask>>, CodeRecordError> {
         let rows = sqlx::query(
             "SELECT e.element_id, e.workflow_id, e.version, e.task, e.revision, e.action,
                     e.path, e.symbol_id, s.state
@@ -94,7 +103,7 @@ impl CodeRecordStore {
               ORDER BY e.element_id, e.revision DESC, e.workflow_id, e.version, e.task",
         )
         .bind(project.as_str())
-        .fetch_all(self.storage.reader())
+        .fetch_all(tx)
         .await?;
         let mut elements: BTreeMap<String, Vec<ElementTask>> = BTreeMap::new();
         for row in rows {
