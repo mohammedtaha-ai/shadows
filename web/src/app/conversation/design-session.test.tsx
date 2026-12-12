@@ -13,6 +13,7 @@ afterEach(() => { app?.unmount(); app = null })
 it('opens a Codex designer under its Claude Planner', async () => {
   const parent = '/projects/p1/threads/t1'
   const child = { ...threadFixture, id: 'd1', title: 'UI/UX design', harness: 'codex',
+    agent_role: 'ui_ux', design_origin: 'linked',
     design_offer_id: 'offer', design_parent_thread_id: 't1' }
   const entry = {
     ...agentEntry('offer-entry', 'Design the login'),
@@ -31,10 +32,15 @@ it('opens a Codex designer under its Claude Planner', async () => {
   }
   const view = (app = await startApp(parent, table))
   await until(() => view.button('Start UI/UX design session')?.disabled === false)
+  await until(() => view.container.querySelector('section[aria-label="UI/UX design session"] h3 svg[aria-label="UI/UX Designer"]') !== null)
+  const offerArt = view.container.querySelector('section[aria-label="UI/UX design session"] h3 svg path')?.getAttribute('d')
+  expect(offerArt).toBeTruthy()
   await act(async () => view.button('Start UI/UX design session')!.click())
   await until(() => view.path() === '/projects/p1/threads/d1')
   expect(view.bodies).toContainEqual(expect.objectContaining({ offer_id: 'offer', designer_harness: 'codex' }))
   await until(() => document.querySelector('li ul a[href="/projects/p1/threads/d1"]') !== null)
+  await until(() => view.container.querySelector('[data-conversation-header] h1 svg[aria-label="UI/UX Designer"][width="20"]') !== null)
+  expect(view.container.querySelector('[data-conversation-header] h1 svg path')?.getAttribute('d')).toBe(offerArt)
   expect(view.text()).not.toContain('Design the login')
 })
 

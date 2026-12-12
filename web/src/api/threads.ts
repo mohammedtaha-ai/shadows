@@ -92,6 +92,7 @@ export function invalidateThreadLists(client: QueryClient): void {
   } })
 }
 
+/** Core supplies the persisted role and design origin on both list and detail reads. */
 export type PlanningThread = components['schemas']['PlanningThread']
 
 export function startDesignSession(

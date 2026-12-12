@@ -1,12 +1,15 @@
 import { ChevronDown, PanelRight } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
+import type { RoleAppearance } from '@/api/conversation-roles'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { RoleIcon } from '../role-icon'
 
 export function ConversationHeader({
-  title, details, status, controls, dockOpen, onToggleDock, dockButtonRef,
+  title, role, details, status, controls, dockOpen, onToggleDock, dockButtonRef,
 }: {
   title: string
+  role?: RoleAppearance
   details: ReactNode
   status: ReactNode
   controls: ReactNode
@@ -14,14 +17,17 @@ export function ConversationHeader({
   onToggleDock?: () => void
   dockButtonRef?: Ref<HTMLButtonElement>
 }) {
+  const heading = role ? `${title} · ${role.label}` : title
+  const icon = role && <RoleIcon {...role} size={20} />
   return (
     <header data-conversation-header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 py-1.5 sm:px-4">
       {onToggleDock ? <Popover>
-        <h1 aria-label={title} className="min-w-0">
+        <h1 aria-label={heading} className="min-w-0">
           <PopoverTrigger
             aria-label="Conversation details"
             className="flex max-w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-muted"
           >
+            {icon}
             <bdi className="truncate">{title}</bdi>
             <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           </PopoverTrigger>
@@ -33,7 +39,9 @@ export function ConversationHeader({
         </PopoverContent>
       </Popover> : (
         <div className="min-w-0">
-          <h1 dir="auto" className="truncate text-sm font-medium">{title}</h1>
+          <h1 aria-label={role ? heading : undefined} className="flex items-center gap-1.5 text-sm font-medium">
+            {icon}<bdi className="truncate">{title}</bdi>
+          </h1>
           {details}
         </div>
       )}

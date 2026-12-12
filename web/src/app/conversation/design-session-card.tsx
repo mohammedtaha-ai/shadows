@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
+import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { harnessesQuery } from '@/api/harnesses'
 import { agentSetupQuery } from '@/api/projects'
 import { startDesignSession, threadsQuery, type ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
+import { RoleIcon } from '../role-icon'
 
 export function DesignSessionCard({ projectId, entry }: { projectId: string; entry: ThreadEntry }) {
   const offer = entry.card
@@ -28,6 +30,8 @@ function Offer({ projectId, parent, offerId, screens }: {
   const harnesses = useQuery(harnessesQuery)
   const setup = useQuery(agentSetupQuery(projectId))
   const listing = useQuery(threadsQuery(projectId))
+  const { data: catalog } = useQuery(conversationRolesQuery(projectId))
+  const role = roleAppearance(catalog, 'ui_ux', 'UI/UX design session')
   const child = listing.data?.find(thread => thread.design_offer_id === offerId)
   const choices = (harnesses.data ?? []).filter(harness =>
     harness.kind === 'codex' || harness.kind === 'claude-code')
@@ -52,7 +56,7 @@ function Offer({ projectId, parent, offerId, screens }: {
 
   return (
     <section className="surface-panel space-y-3 rounded-xl p-4" aria-label="UI/UX design session">
-      <h3 className="text-sm font-medium">UI/UX design session</h3>
+      <h3 className="flex items-center gap-2 text-sm font-medium"><RoleIcon {...role} />UI/UX design session</h3>
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {screens.map(value => {
           if (typeof value !== 'object' || value === null || !('id' in value) || !('revision' in value)) return null
@@ -95,9 +99,12 @@ function Offer({ projectId, parent, offerId, screens }: {
 
 export function DesignSessionMessage({ projectId, entry }: { projectId: string; entry: ThreadEntry }) {
   const card = entry.card
+  const { data: catalog } = useQuery(conversationRolesQuery(projectId))
+  const isPlanner = card?.sender === 'Planner'
+  const role = isPlanner ? roleAppearance(catalog, 'planner', 'Planner') : roleAppearance(catalog, 'ui_ux', 'UI/UX Designer')
   return (
     <div className="surface-panel space-y-1 rounded-lg p-3 text-sm">
-      <p className="text-xs font-medium text-muted-foreground">{card?.sender === 'Planner' ? 'Planner' : 'UI/UX designer'}</p>
+      <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><RoleIcon {...role} />{role.label}</p>
       <p dir="auto" className="whitespace-pre-wrap">{entry.body}</p>
       {typeof card?.source_thread_id === 'string' && typeof card?.source_ordinal === 'number' && (
         <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"

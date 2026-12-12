@@ -15,6 +15,7 @@ import type { MockupSelection } from '@/api/mockups'
 import type { Project } from '@/api/projects'
 import type { PlanningThread, ThreadEntry } from '@/api/threads'
 import { harnessesQuery } from '@/api/harnesses'
+import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { projectsQuery } from '@/api/projects'
 import { threadQuery, threadsQuery } from '@/api/threads'
 import { type PlanShowFrame, type SubagentCard, toLimits } from '@/stream'
@@ -171,9 +172,12 @@ function Conversation({
   const session = useSession(threadId)
   const carried = useCarriedSend(threadId)
   const harness = thread?.harness ?? DEFAULT_HARNESS
-  const planner = harness !== 'aylul' && project?.assistant !== true
+  const projectWorkspace = harness !== 'aylul' && project?.assistant !== true
+  const roleId = projectWorkspace ? thread?.agent_role : null
+  const { data: catalog } = useQuery({ ...conversationRolesQuery(projectId), enabled: roleId != null })
+  const role = roleId == null ? undefined : roleAppearance(catalog, roleId)
   const narrow = containerWidth !== null && containerWidth < 736
-  const narrowDock = planner && dock.open && side === null && narrow
+  const narrowDock = projectWorkspace && dock.open && side === null && narrow
   useLayoutEffect(() => {
     if (narrowDock || !restoreComposer.current) return
     restoreComposer.current = false
@@ -213,27 +217,28 @@ function Conversation({
     <div className="flex h-full min-h-0 flex-col">
       <ConversationHeader
         title={thread?.title ?? 'Conversation'}
+        role={role}
         dockButtonRef={dockButton}
         dockOpen={side === null && dock.open}
-        onToggleDock={planner ? () => {
+        onToggleDock={projectWorkspace ? () => {
           setSide(null)
           setDock(current => ({ ...current, open: side !== null || !current.open }))
         } : undefined}
         details={<>
             <p className="truncate text-xs text-faint-foreground">
               <bdi>{harness === 'aylul' ? agentLabel : project?.name ?? '…'}</bdi>
-              {project?.assistant === true ? null : parentId ? ' · UI/UX designer' : ' · Planner'}
+              {role && <> · <bdi>{role.label}</bdi></>}
             </p>
             {parent && <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"
               params={{ projectId, threadId: parent.id }}>Back to Planner</Link>}
-            {harness !== 'aylul' && !parentId && <>
+            {roleId === 'planner' && <>
               <StageChip projectId={projectId} />
               <AnchorChip projectId={projectId} threadId={threadId} />
             </>}
         </>}
         status={<StatusBadge running={c.running} latest={c.latest} />}
         controls={<>
-            {(!planner || SHOW_PLANNER_MODE_SWITCH) && <div
+            {(!projectWorkspace || SHOW_PLANNER_MODE_SWITCH) && <div
               role="group"
               aria-label="Mode"
               className="flex items-center rounded-xl border border-accent-line/25 bg-card p-0.5"
@@ -358,7 +363,7 @@ function Conversation({
       {side?.kind === 'context' && contextState != null && (
         <ContextRecordPanel operationId={side.operationId} state={contextState} onClose={() => setSide(null)} />
       )}
-      {planner && (
+      {projectWorkspace && (
         <ConversationDock state={dock} onStateChange={next => {
           if (!next.tabs.includes('plans')) {
             setShownPlan(null)

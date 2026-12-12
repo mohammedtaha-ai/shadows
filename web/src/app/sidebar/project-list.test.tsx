@@ -10,7 +10,7 @@ import type { Answer } from '@/test/test-app'
 import { threadsQuery } from '@/api/threads'
 import { projectsQuery } from '@/api/projects'
 import { waitingQuery } from '@/api/design'
-import { projectFixture, threadFixture, waitingVision } from '@/test/contract-fixtures'
+import { conversationRolesFixture, projectFixture, threadFixture, waitingVision } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
@@ -47,6 +47,36 @@ afterEach(() => {
   app?.unmount()
   app = null
   window.localStorage.clear()
+})
+
+it('same_title_distinct_roles', async () => {
+  const title = 'مراجعة الواجهة'
+  const planner = { ...threadFixture, title }
+  const codexPlanner = { ...planner, id: 'p-codex', harness: 'codex' }
+  const designer = { ...planner, id: 'd1', agent_role: 'ui_ux', design_origin: 'standalone', harness: 'codex' }
+  const reviewer = { ...planner, id: 'r1', agent_role: 'reviewer' }
+  const a = app = await startApp('/projects/p1/threads/t1', {
+    ...answers(),
+    'GET /api/projects/p1/threads': [planner, codexPlanner, designer, reviewer],
+    'GET /api/projects/p1/conversation-roles': {
+      ...conversationRolesFixture, roles: [...conversationRolesFixture.roles,
+        { id: 'reviewer', label: 'Delivery Reviewer', icon_key: 'future-key', tone: 'future-tone', entry_modes: [], harnesses: [] }],
+    },
+  })
+  const linkFor = (id: string) => a.container.querySelector(`#app-sidebar a[href="/projects/p1/threads/${id}"]`)
+  await until(() => linkFor('r1') !== null)
+  await until(() => linkFor('t1')?.getAttribute('aria-label') === `${title} · Planner`)
+  expect(linkFor('t1')?.getAttribute('aria-current')).toBe('page')
+  expect(linkFor('d1')?.getAttribute('aria-label')).toBe(`${title} · UI/UX Designer`)
+  expect(linkFor('r1')?.getAttribute('aria-label')).toBe(`${title} · Delivery Reviewer`)
+  const art = (id: string) => linkFor(id)?.querySelector('svg')
+  expect(art('t1')?.getAttribute('aria-hidden')).toBe('true')
+  expect(art('d1')?.getAttribute('width')).toBe('16')
+  expect(linkFor('d1')?.querySelector('[dir="auto"]')?.textContent).toBe(title)
+  const shape = (id: string) => art(id)?.querySelector('path')?.getAttribute('d')
+  expect(shape('t1')).toBeTruthy()
+  expect(shape('p-codex')).toBe(shape('t1'))
+  expect(new Set([shape('t1'), shape('d1'), shape('r1')]).size).toBe(3)
 })
 
 it('a_folded_project_shows_the_dot_and_the_open_sidebar_link_comes_first', async () => {

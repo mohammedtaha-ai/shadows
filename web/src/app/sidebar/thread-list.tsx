@@ -8,6 +8,8 @@ import { useState } from 'react'
 import type { PlanningThread } from '@/api/threads'
 import { threadsQuery } from '@/api/threads'
 import { agentThreadsQuery } from '@/api/aylul-profiles'
+import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
+import { RoleIcon } from '@/app/role-icon'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import {
@@ -17,6 +19,10 @@ import { DeleteThreadDialog } from './delete-thread-dialog'
 
 export function ThreadList({ projectId, selected, profile }: { projectId: string; selected?: string; profile?: string }) {
   const { data: threads, isPending } = useQuery(profile === undefined ? threadsQuery(projectId) : agentThreadsQuery(profile))
+  const { data: catalog } = useQuery({
+    ...conversationRolesQuery(projectId),
+    enabled: profile === undefined && threads?.some(thread => thread.agent_role != null) === true,
+  })
   const [deleting, setDeleting] = useState<PlanningThread | null>(null)
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
@@ -29,6 +35,9 @@ export function ThreadList({ projectId, selected, profile }: { projectId: string
   function renderThread(thread: PlanningThread, children: PlanningThread[] = []) {
     const isSelected = thread.id === selected
     const showChildren = expanded[thread.id] ?? children.some(child => child.id === selected)
+    const role = profile === undefined && thread.agent_role != null
+      ? roleAppearance(catalog, thread.agent_role)
+      : null
     return (
       <li key={thread.id}>
         <div className="group/thread flex items-center gap-0.5">
@@ -48,14 +57,15 @@ export function ThreadList({ projectId, selected, profile }: { projectId: string
                 to="/projects/$projectId/threads/$threadId"
                 params={{ projectId, threadId: thread.id }}
                 aria-current={isSelected ? 'page' : undefined}
+                aria-label={role ? `${thread.title} · ${role.label}` : undefined}
                 className={cn(
-                  'flex min-w-0 flex-1 items-center gap-2 rounded-r-lg border-l-2 px-2.5 py-1.5 text-xs transition-all',
+                  'flex min-w-0 flex-1 items-center gap-2 rounded-r-lg border-l-2 px-2.5 py-1.5 text-xs transition-all focus-visible:outline focus-visible:outline-ring',
                   isSelected
                     ? 'border-accent-line bg-gradient-to-r from-accent/35 to-secondary/70 font-medium text-secondary-foreground'
                     : 'border-transparent text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
                 )}
               >
-                <MessageSquare className={cn('size-3.5 shrink-0', isSelected && 'text-accent-line')} />
+                {role ? <RoleIcon {...role} /> : <MessageSquare aria-hidden className={cn('size-3.5 shrink-0', isSelected && 'text-accent-line')} />}
                 <span dir="auto" className="min-w-0 flex-1 truncate text-left">
                   {thread.title}
                 </span>

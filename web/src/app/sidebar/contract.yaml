@@ -17,6 +17,11 @@ name: web-sidebar
 linked_design_threads: >
   Design conversations are nested beneath a live parent and appear at the
   project root when that parent is removed. Selecting a child opens its branch.
+project_conversation_roles: >
+  Both levels use the saved agent role to render shared 16px artwork with the
+  project's catalog label in the link's accessible name. The decorative SVG
+  has no tab stop. Unavailable artwork uses the neutral faceted outline.
+  Profile-scoped AYLUL conversation rows keep their own presentation.
 version: 1
 status: current
 source: web/src/app/sidebar
@@ -45,7 +50,7 @@ shapes:
 external:
   Desktop: "Native-only Local activity link and Hide to tray; failures shown locally"
   Project: "web/src/api/projects; id, slug, name, directory"
-  PlanningThread: "web/src/api/threads; id, project_id, title, removed_at"
+  PlanningThread: "web/src/api/threads; id, project_id, title, removed_at, agent_role, design_parent_thread_id"
   PlanListing: "web/src/api/workflows; id, plan_id, plan_state, title, state, version"
   Agent: "web/src/api/aylul-profiles; slug, name, provider, default_model"
 

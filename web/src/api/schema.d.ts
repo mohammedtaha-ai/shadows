@@ -1116,6 +1116,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/conversation-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["conversation_roles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/decisions": {
         parameters: {
             query?: never;
@@ -1158,6 +1174,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["decline_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/design-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["design_targets"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1427,6 +1459,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["approve_mockup_revision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["handoff"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1943,6 +1991,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/threads/{id}/design-target-suggestions/{entry_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismiss_suggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/threads/{id}/design-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_design_targets"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3104,11 +3184,11 @@ export interface components {
             slug: string;
         };
         CreateThread: {
-            /** @description The idempotency key, scoped to the project. */
+            agent_role?: string | null;
             command_id: string;
-            /** @description The CLI for this conversation; `claude-code` when omitted. */
             harness?: string | null;
             profile?: string | null;
+            targets?: components["schemas"]["ScreenScope"][];
             title: string;
         };
         DecisionAccept: {
@@ -3213,6 +3293,13 @@ export interface components {
             /** @description The Planner's thread id. */
             written_by: string;
         };
+        DesignHandoff: {
+            action?: components["schemas"]["HandoffAction"];
+            command_id: string;
+            destination: components["schemas"]["PlannerDestination"];
+            note?: string | null;
+            question?: null | components["schemas"]["HandoffQuestion"];
+        };
         /** Format: uuid */
         DesignOfferId: string;
         DesignOp: {
@@ -3286,6 +3373,39 @@ export interface components {
             kind: "PlanLinkRemove";
             plan: components["schemas"]["PlanId"];
         };
+        /** @enum {string} */
+        DesignOrigin: "standalone" | "linked";
+        DesignPage: {
+            items: components["schemas"]["DesignTarget"][];
+            next?: string | null;
+        };
+        DesignScreenRef: {
+            id: string;
+            /** Format: int64 */
+            revision: number;
+        };
+        DesignTarget: {
+            behind: boolean;
+            build_state: components["schemas"]["BuildState"];
+            /** Format: int64 */
+            built_revision?: number | null;
+            confirmed?: null | components["schemas"]["Confirmation"];
+            eligible: boolean;
+            implemented_files: components["schemas"]["ElementTask"][];
+            name: string;
+            reason?: string | null;
+            route?: string | null;
+            screen: components["schemas"]["DesignScreenRef"];
+            tasks: components["schemas"]["TaskEvidence"][];
+            why?: string | null;
+        };
+        DesignTaskRef: {
+            /** Format: int32 */
+            task: number;
+            /** Format: int64 */
+            version: number;
+            workflow_id: string;
+        };
         DesignerExtensions: {
             mcp: components["schemas"]["AgentMcpItem"][];
             skills: components["schemas"]["AgentItem"][];
@@ -3339,6 +3459,9 @@ export interface components {
             parent?: string | null;
             /** @description The directory listed, canonical. `None` for the roots. */
             path?: string | null;
+        };
+        DismissSuggestion: {
+            command_id: string;
         };
         Edit: {
             command_id: string;
@@ -3591,6 +3714,30 @@ export interface components {
         };
         /** Format: uuid */
         GroupId: string;
+        /** @enum {string} */
+        HandoffAction: "reference" | "ask";
+        HandoffAsk: {
+            command_id: string;
+            effort: string | null;
+            mode: string;
+            model: string;
+            prompt: string;
+        };
+        HandoffQuestion: {
+            effort: string | null;
+            mode: string;
+            model: string;
+            text: string;
+        };
+        HandoffResult: {
+            action: components["schemas"]["HandoffAction"];
+            ask?: null | components["schemas"]["HandoffAsk"];
+            entry_id: string;
+            mockup_id: string;
+            /** Format: int64 */
+            revision: number;
+            thread_id: components["schemas"]["ThreadId"];
+        };
         HarnessCatalog: {
             harness: string;
             models: components["schemas"]["CatalogModel"][];
@@ -4451,14 +4598,25 @@ export interface components {
             state: components["schemas"]["PlanState"];
             versions: components["schemas"]["VersionLine"][];
         };
+        PlannerDestination: {
+            /** @enum {string} */
+            kind: "existing";
+            thread_id: components["schemas"]["ThreadId"];
+        } | {
+            harness: string;
+            /** @enum {string} */
+            kind: "new";
+        };
         /**
          * @description Whether the session acknowledged a recorded planning context.
          * @enum {string}
          */
         PlanningContextState: "heard" | "prepared";
         PlanningThread: {
+            agent_role?: string | null;
             created_at: string;
             design_offer_id?: null | components["schemas"]["DesignOfferId"];
+            design_origin?: null | components["schemas"]["DesignOrigin"];
             design_parent_thread_id?: null | components["schemas"]["ThreadId"];
             /** @description The thread this one was forked from, if it is a fork. */
             forked_from_thread: string | null;
@@ -4472,7 +4630,10 @@ export interface components {
             project_id: components["schemas"]["ProjectId"];
             /** @description Set when this conversation was removed; its history remains readable. */
             removed_at: string | null;
+            /** Format: int64 */
+            scope_revision?: number | null;
             status: string;
+            targets: components["schemas"]["ScreenScope"][];
             title: string;
         };
         PostServer: components["schemas"]["AddedServer"] & {
@@ -4568,6 +4729,14 @@ export interface components {
         ProjectRecheck: {
             /** @description The batch begun; none when no done task of the project has checks to run. */
             recheck_id: string | null;
+        };
+        ProjectRole: {
+            entry_modes: components["schemas"]["DesignOrigin"][];
+            harnesses: components["schemas"]["RoleChoice"][];
+            icon_key: string;
+            id: string;
+            label: string;
+            tone: string;
         };
         /** @description The project's stage, its parts with their plans and elements, and its gaps. */
         ProjectStateView: {
@@ -4876,6 +5045,17 @@ export interface components {
             status: components["schemas"]["ProposalStatus"];
             thread_id: null | components["schemas"]["ThreadId"];
         };
+        RoleCatalog: {
+            default_role: string;
+            roles: components["schemas"]["ProjectRole"][];
+        };
+        RoleChoice: {
+            available: boolean;
+            entry_mode: components["schemas"]["DesignOrigin"];
+            kind: string;
+            reason?: string | null;
+            recovery?: string | null;
+        };
         RuleText: {
             id: string;
             text: string;
@@ -4929,6 +5109,10 @@ export interface components {
             /** @description The target screen's element id. */
             screen: string;
             when: string;
+        };
+        ScreenScope: {
+            screen: components["schemas"]["DesignScreenRef"];
+            task?: null | components["schemas"]["DesignTaskRef"];
         };
         SendMessage: {
             command_id: string;
@@ -5002,6 +5186,13 @@ export interface components {
         SetAnchor: {
             anchor: null | components["schemas"]["ThreadPlanningAnchor"];
             command_id: string;
+        };
+        SetDesignTargets: {
+            command_id: string;
+            /** Format: int64 */
+            expected_scope_revision: number;
+            suggestion_entry_id?: string | null;
+            targets: components["schemas"]["ScreenScope"][];
         };
         SetEnv: {
             command_id: string;
@@ -5317,6 +5508,17 @@ export interface components {
             number: number;
             ownership: components["schemas"]["TaskOwnership"];
         };
+        TaskEvidence: {
+            action: components["schemas"]["ElementAction"];
+            completed: boolean;
+            file: string;
+            ref: components["schemas"]["DesignTaskRef"];
+            state: string;
+            symbol_id?: string | null;
+            title: string;
+            /** Format: int64 */
+            workflow_revision: number;
+        };
         /**
          * @description The fields a `task_patch` replaces. An absent field keeps the task's; a given one replaces
          *     it (an empty list empties it). `contract: null` removes the contract; null is refused for
@@ -5460,7 +5662,7 @@ export interface components {
          *     Each variant uses its name for storage and serialization.
          * @enum {string}
          */
-        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage" | "MockupSaved";
+        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage" | "MockupSaved" | "DesignHandoff" | "DesignTargetSuggestion";
         /** Format: uuid */
         ThreadId: string;
         ThreadPlanningAnchor: {
@@ -9651,6 +9853,37 @@ export interface operations {
             };
         };
     };
+    conversation_roles: {
+        parameters: {
+            query?: {
+                offer_id?: string;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleCatalog"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     decisions: {
         parameters: {
             query?: never;
@@ -9798,6 +10031,42 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    design_targets: {
+        parameters: {
+            query?: {
+                workflow_id?: string;
+                version?: number;
+                task?: number;
+                screen_id?: string;
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignPage"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10486,6 +10755,57 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    handoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                mockup_id: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignHandoff"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffResult"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12008,6 +12328,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_suggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ThreadId"];
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissSuggestion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_design_targets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDesignTargets"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningThread"];
                 };
             };
             409: {

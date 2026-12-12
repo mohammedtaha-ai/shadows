@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { answers } from '@/test/fake-daemon'
 import { threadFixture } from '@/test/contract-fixtures'
 import { startApp, until, type TestApp } from '@/test/test-app'
+import { threadsQuery } from '@/api/threads'
 let app: TestApp | null = null
 const sidebar = () => document.querySelector('#app-sidebar')
 const button = (s: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${s}"]`)
@@ -11,6 +12,31 @@ const click = (s: string) => act(() => button(s)?.click())
 const input = () => document.querySelector<HTMLInputElement>('input[aria-label="Filter sidebar"]')
 const media = (narrow: boolean) => vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: narrow, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
 afterEach(() => { app?.unmount(); app = null; vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); localStorage.clear() })
+
+it('linked_child_keeps_its_role_without_parent', async () => {
+  const child = { ...threadFixture, id: 'd1', title: threadFixture.title,
+    agent_role: 'ui_ux', design_origin: 'linked', design_parent_thread_id: 't1', design_offer_id: 'offer' }
+  const path = '/projects/p1/threads/d1'
+  let threads = [threadFixture, child]
+  app = await startApp(path, {
+    ...answers(),
+    'GET /api/projects/p1/threads': () => Response.json(threads),
+    'GET /api/threads/d1/entries': [],
+    'GET /api/threads/d1/operations': [],
+  })
+  const link = () => sidebar()?.querySelector(`a[href="${path}"]`)
+  await until(() => link()?.getAttribute('aria-label') === `${child.title} · UI/UX Designer`)
+  expect(link()?.closest('ul')?.parentElement?.tagName).toBe('LI')
+  const art = link()?.querySelector('svg path')?.getAttribute('d')
+  threads = [child]
+  await act(async () => { await app!.queryClient.invalidateQueries({ queryKey: threadsQuery('p1').queryKey }) })
+  await until(() => link()?.closest('ul')?.parentElement?.id === 'project-p1-section')
+  expect(link()?.getAttribute('aria-current')).toBe('page')
+  expect(link()?.getAttribute('aria-label')).toBe(`${child.title} · UI/UX Designer`)
+  expect(link()?.querySelector('svg path')?.getAttribute('d')).toBe(art)
+  expect(sidebar()?.querySelector('[aria-label^="Design conversations for"]')).toBeNull()
+})
+
 it('refreshes conversation order when an assistant reply arrives', async () => {
   const older = { ...threadFixture, title: 'Older conversation' }
   const newer = { ...threadFixture, id: 't2', title: 'Newer conversation', created_at: '2026-11-03T00:00:00Z' }

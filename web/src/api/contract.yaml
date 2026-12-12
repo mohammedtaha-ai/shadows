@@ -21,6 +21,10 @@
 # exposes its operations, query identities and generated schema aliases together.
 
 name: web-api
+conversation_roles:
+  query: conversationRolesQuery reads the generated project catalog with an optional offer_id. The query key includes both project ID and the offer slot (null for project-wide reads).
+  appearance: roleAppearance resolves the saved role ID through the returned label, icon key and tone. Missing metadata leaves the identity available for neutral artwork.
+  thread: PlanningThread carries Core's role and design origin independently of CLI and parent link.
 mockup_queries: >
   Metadata, approval and preview use the generated mockup endpoints. Preview
   fetches the exact saved revision and page for a sandboxed iframe. The shared

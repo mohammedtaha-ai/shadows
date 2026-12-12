@@ -31,12 +31,19 @@
 # A created draft thread is targeted before session opening; binding errors remain
 # independent of the command and never replace its idempotency key.
 name: web-conversation
+project_conversation_roles: >
+  The active conversation header uses the thread's saved role and catalog
+  label with shared 20px artwork. The role is part of the heading's accessible
+  name. The CLI and running status keep their own controls. Stage and planning
+  anchor controls appear for the persisted Planner role. AYLUL has no project
+  role artwork.
 design_session_cards: >
   A DesignSessionOffer lets the person select a configured designer or reopen
   its existing child. Offers copied to forks link to the original Planner.
   MockupSaved opens the exact saved revision in the side panel.
-  A DesignSessionMessage renders the sender and links to
-  the source when present. An active child can return to its live Planner.
+  The offer shows Designer artwork. A DesignSessionMessage displays the
+  sender's role artwork and links to the source when present. An active child
+  can return to its live Planner.
 mockups_dock: >
   The existing dock lists mockup revisions and retains the person's selection.
   A design child filters the list to revisions saved in that conversation.

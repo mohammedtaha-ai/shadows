@@ -9,7 +9,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 [Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
 
-- [ ] F1: Replace project conversation bubbles with role icons
+- [x] F1: Replace project conversation bubbles with role icons
 - [ ] F2: Pick CLI and role before sending
 - [ ] F3: Select and revise standalone targets in the same session
 - [ ] F3a: Review suggestions from the designer
