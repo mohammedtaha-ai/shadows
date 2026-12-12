@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task after approval. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Revised for review · 2026-12-12 · checked against `cbb8e9eb`. Product decisions confirmed. No implementation or stage entries until Mohammed approves and the shared request is accepted.
+**Status:** Revised for review · 2026-12-12 · checked against `cbb8e9eb`. Approved for inline implementation on 2026-12-12.
 
 
 **Goal:** Let Mohammed choose an agent in New conversation, recognize each role in the sidebar, redesign existing work and send an approved revision to a Planner.
@@ -56,7 +56,7 @@ person's Codex screenshot, adapted to the existing Shadows violet/dark identity.
 
 ## Tasks
 
-### F1 · Replace project conversation bubbles with role icons
+### Task F1: Replace project conversation bubbles with role icons
 
 **Needs** B1 for identity, B2 for catalog metadata. **Files** Create `api/conversation-roles.ts`, `app/role-icon.tsx`, `app/role-icon.test.tsx`. Modify `api/threads.ts`, `app/sidebar/thread-list.tsx`, `app/conversation/{conversation,conversation-header,design-session-card}.tsx`, `test/contract-fixtures.ts`, `test/fake-daemon.ts`. Tests `app/sidebar/{project-list,sidebar}.test.tsx`, `app/conversation/design-session.test.tsx`.
 
@@ -65,7 +65,7 @@ person's Codex screenshot, adapted to the existing Shadows violet/dark identity.
 - [ ] Replace `MessageSquare` in the shared `renderThread` path for roots and children. Preserve disclosure controls, selection, search, keyboard focus, nesting, title truncation and deletion. Show orphaned links at root with their original identity. Keep project role artwork separate from AYLUL profile avatars.
 - [ ] Rerun F1 suites and `npm run typecheck`. Verify a third role from a fake catalog renders without adding a conditional in the tree. Commit `feat(web): identify project conversations by agent role`.
 
-### F2 · Pick CLI and role before sending
+### Task F2: Pick CLI and role before sending
 
 **Needs** F1 and B3. **Files** Create `app/conversation/role-picker.tsx`. Modify `app/conversation/{draft,cli-picker,composer,composer-surface,conversation,design-session-card}.tsx`, `app/conversation/{first-send,draft-session,carried-send}.ts`, `api/threads.ts`, `app/project-settings/agent-setup.tsx` only for return navigation. Tests `app/conversation/{draft,conversation,aylul-composer,design-session}.test.tsx`, `api/threads.test.ts`, `app/project-settings/agent-setup.test.tsx`.
 
@@ -76,7 +76,7 @@ person's Codex screenshot, adapted to the existing Shadows violet/dark identity.
 - [ ] Extend `useFirstSend` with role and normalized selections. Include them in the create retry identity. Keep the legacy Planner request when appropriate. A draft abandoned before Send creates nothing. Reuse an already-created thread when opening or starting fails. Preserve images, settings, Stop and navigation if a response arrives late. Keep role immutable once created and honor existing CLI lock rules.
 - [ ] Keep planning-only anchors, plan continuation and focus out of designer sends. Ask before clearing an existing Planner context. Retain compatible composer controls and a path back to Planner. Rerun F2 suites and typecheck. Commit `feat(web): choose a project role before first send`.
 
-### F3 · Select and revise standalone targets in the same session
+### Task F3: Select and revise standalone targets in the same session
 
 **Needs** F2, B3a and B4 for contextual evidence. **Files** Create `api/design-targets.ts`, `app/conversation/design-targets.tsx`, `app/conversation/design-targets.test.tsx`. Modify `app/conversation/{draft,conversation,design-session-card}.tsx`, `app/mockup-browser.tsx`, `stream/{refresh,use-project-events,use-thread-stream}.ts`, `test/fake-daemon.ts`. Tests `app/conversation/design-session.test.tsx`, `app/project-state/mockups-view.test.tsx`, `stream/refresh.test.tsx`.
 
@@ -87,7 +87,7 @@ person's Codex screenshot, adapted to the existing Shadows violet/dark identity.
 - [ ] Disable scope mutation while sending, running or queued. On an uncertain reply reuse the original request. Refetch on conflict or replay and preserve the user's pending edits for comparison. Never replace a newer selection with a late response. Invalidate the active thread, project list, roles, targets and related cards on `DesignTargetsChanged`, `DesignTargetSuggestionResolved`, workflow edits/freezes, archive changes, Screen or CodeRecord changes and reconnect. Use event project/thread IDs and fetch current entries. Linked scopes stay fixed with no editor. Parent removal never makes a child editable.
 - [ ] Keep the interactive Mockups dock and old revision links. If an approved target changes, show eligible replacements for explicit reselection in the same standalone thread. For linked work show the original Planner when available. With no eligible task return to planning. Run F3 suites plus `src/stream/use-project-events.test.tsx` and `src/stream/use-thread-stream.test.tsx` and typecheck. Commit `feat(web): edit designer targets without losing the conversation`.
 
-### F3a · Review suggestions from the designer
+### Task F3a: Review suggestions from the designer
 
 **Needs** B3a and F3. **Files** Create `app/conversation/design-target-suggestion.tsx` and `app/conversation/design-target-suggestion.test.tsx`. Modify `app/conversation/entry.tsx`, `api/design-targets.ts`, `stream/refresh.ts` and `test/fake-daemon.ts`.
 
@@ -96,7 +96,7 @@ person's Codex screenshot, adapted to the existing Shadows violet/dark identity.
 - [ ] Confirm only checked additions plus the existing set using F3's PUT with the card's own `base_scope_revision` and entry ID. Cancel calls the dismiss route once. Never invent an acceptance on behalf of the user. Preserve the command on uncertain delivery. Disable pending, resolved, stale, copied and foreign cards. Offer the current editor after a conflict. A linked conversation never displays selection controls.
 - [ ] Rerun the new suite, `src/app/conversation/design-targets.test.tsx` and `src/stream/refresh.test.tsx`. Verify a stale tab cannot restore an already removed target. Commit `feat(web): confirm or dismiss suggested design targets`.
 
-### F4 · Start design from a Screen or an existing task
+### Task F4: Start design from a Screen or an existing task
 
 **Needs** F3. **Files** Modify `router.tsx`, `app/project-state/{screens-view,element-panel,elements-view}.tsx`, `app/tasks/{details-tab,brief-panel}.tsx`, `app/conversation/draft.tsx`. Tests `app/project-state/screens-view.test.tsx`, `app/tasks/{task-page,brief-panel}.test.tsx`, `app/conversation/draft.test.tsx`.
 
@@ -105,7 +105,7 @@ person's Codex screenshot, adapted to the existing Shadows violet/dark identity.
 - [ ] Resolve all entries against Core before Send. Preselect a sole exact match. Show a picker for multiple matches. Keep disabled reasons and recovery for deleted, changed, foreign or unapproved targets. For a Draft-only task, offer a route to its Planner to request linked design. Preserve the visible difference between a completed r1 and an eligible r2. The r1 shortcut never preselects r2. Refuse partial parameters. Preserve the original task, previous links and Browser Back behavior.
 - [ ] Rerun F4 suites. Commit `feat(web): open a design draft from screens and tasks`.
 
-### F5 · Choose reference-only or ask the Planner
+### Task F5: Choose reference-only or ask the Planner
 
 **Needs** F3 and B5. **Files** Create `app/design-handoff.tsx` and `app/project-state/design-handoff.test.tsx`. Modify `api/mockups.ts`, `app/mockup-browser.tsx`, `app/conversation/{entry,design-session-card}.tsx`, `stream/refresh.ts`. Reuse `api/{threads,sessions,harnesses}.ts` for queue, current choices and catalog. Tests `app/project-state/mockups-view.test.tsx`, `app/conversation/design-session.test.tsx`, `api/threads.test.ts`, `stream/refresh.test.tsx`.
 

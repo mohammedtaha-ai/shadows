@@ -1,10 +1,10 @@
 # Project roles and design after implementation
 
-- Status: asked · review draft · 2026-12-12. No implementation or stage assignments.
+- Status: accepted for implementation by Mohammed on 2026-12-12.
 - Requested by Mohammed for Shadows Core and web.
 - Durable owners: [role catalog](../../core/specs/2026-09-24-harness-controls-design.md#project-conversation-roles), [Screen eligibility](../../core/specs/2026-10-03-project-planning-workspace-design.md#designer-eligibility-and-scope), [Planner handoff](../../core/specs/2026-10-03-project-planning-workspace-design.md#sending-an-approved-design-to-a-planner) and [role icons](../../frontend/specs/2026-11-01-visual-direction.md#project-role-icons).
 - Screen: [Web plan](../../frontend/plans/2026-12-12-project-agent-roles.md) · [Core plan](../../backend/plans/2026-12-12-project-agent-roles.md)
-- Extends [linked design sessions and Mockups](2026-12-10-ui-ux-mockups.md). Mohammed confirmed the product decisions below on 2026-12-12. Wire contracts and implementation remain under review.
+- Extends [linked design sessions and Mockups](2026-12-10-ui-ux-mockups.md). Mohammed confirmed the product decisions below on 2026-12-12. Implementation follows the paired plans.
 
 ## Need
 
@@ -171,11 +171,11 @@ Screens, run tasks or approve designs. Instruct both CLIs to leave the repositor
 
 ## Backend answer
 
-Pending review.
+Accepted for implementation under the approved plan.
 
 ## Frontend reply
 
-Pending review.
+Accepted for implementation under the approved plan.
 
 ## Ruling
 

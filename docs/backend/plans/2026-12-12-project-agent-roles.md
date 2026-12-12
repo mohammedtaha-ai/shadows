@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task after approval. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Revised for review · 2026-12-12 · checked against `cbb8e9eb`. Product decisions confirmed. No implementation or stage entries until Mohammed approves and the shared request is accepted.
+**Status:** Revised for review · 2026-12-12 · checked against `cbb8e9eb`. Approved for inline implementation on 2026-12-12.
 
 
 **Goal:** Let a person design a planned or delivered Screen with an independent or linked designer, read neighboring implementation code and hand an approved design to a Planner.
@@ -37,7 +37,7 @@
 - Plans already depends on Design. Keep the combined eligibility check in Turns, which can call both owners. Never add a Design → Plans dependency. The `core-agents` identities in AppCore are for AYLUL.
 - Current designer grants expose six dialogue/mockup tools. `Grants::tools_for` and MCP `Tools::of` currently use kind alone. Include the authenticated origin at both list and call. The ordinary `Asker::Grant` path in `codebase/src/scope.rs` includes linked projects. Reuse its existing single-project behavior for designer code reads.
 
-### B1 · Persist project roles independently of conversation links
+### Task B1: Persist project roles independently of conversation links
 
 **Files** Create `core-db/migrations/0094_project_conversation_roles.sql` (confirm next available number), `core-db/tests/project_roles.rs`. Modify `core-threads/src/{lib,model,store/thread,store/records,store/design_session,store/fork}.rs`, `core-grants/src/{lib,model,store/mod,tools}.rs`, `core-harness/src/{setup,sessions,fork}.rs`, `core-turns/src/design_session.rs`, `shadows-mcp/src/{auth,server}.rs`, `shadows/tests/{thread_routes,design_sessions,mcp_tools}.rs`.
 
@@ -48,7 +48,7 @@
 - [ ] Rerun both commands plus `cargo test -p shadows-core --test thread_session --test codex_session`. Verify session reopening, old replay fingerprints and unchanged Planner forks. Regenerate HTTP types per global constraints.
 - [ ] Commit `feat(threads): persist project roles independently of design offers`.
 
-### B2 · Resolve Draft, Frozen and completed work by entry path
+### Task B2: Resolve Draft, Frozen and completed work by entry path
 
 **Needs** B1. **Files** Create `core-turns/src/design_targets.rs`, `core-plans/src/store/design_targets.rs` and `shadows/tests/design_targets.rs`. Modify `core-turns/src/{lib,design_session}.rs`, `core-plans/src/{lib,store/mod,store/live_versions}.rs`, `code-record/src/{elements,store/elements,store/mod}.rs`, `core-threads/src/{model,store/design_session}.rs`, `core-harness/src/{offers,lib}.rs`, `core-harness/src/prompt.txt`, `shadows-mcp/src/design_session_tools.rs`, `shadows-http/src/{project,failure/mod,failure/other}.rs` and `shadows/tests/design_sessions.rs`.
 
@@ -60,7 +60,7 @@
 - [ ] Adapt `design_sessions.rs`, which offers a Screen **before** creating a task. Seed a Draft with its element pin first. Offer that task, save and approve a design, edit the same Draft to pin it and freeze exactly once. Keep unapproved-pin refusal and executor assertions. Seed a matching new task before the later revised-Screen offer. Cover task removal, unchanged pin surviving freeze, duplicate IDs, over 32 targets, missing parent, foreign task and page two.
 - [ ] Rerun B2 suites plus `cargo test -p shadows --test element_mcp --test openapi`. Commit `feat(design): distinguish linked draft work from independent redesign`.
 
-### B3 · Create standalone designers and guard publication
+### Task B3: Create standalone designers and guard publication
 
 **Needs** B1–B2. **Files** Modify `core-turns/src/{lib,design_session,design_targets,prompt,store/turn,queue,steer}.rs`, `core-threads/src/{lib,store/thread,store/design_session}.rs`, `core-grants/src/{tools,store/mod}.rs`, `core-harness/src/{sessions,setup,mode}.rs`, `core-design/src/{lib,mockups,store/mockups}.rs`, `shadows-http/src/{project,thread,planning_context,mockups}.rs`, `shadows-mcp/src/{mockup_tools,design_session_tools}.rs`, `shadows/tests/{design_sessions,thread_routes}.rs`. Create `shadows/tests/independent_design.rs` and `core-db/migrations/0095_mockup_task_evidence.sql` (next free number).
 
@@ -71,7 +71,7 @@
 - [ ] Capture task references, workflow state and observed revision per Screen at save in an optional evidence column. Keep the existing manifest encoding and old command results readable. For first approval recheck the recorded binding in the approval write after file verification. Selection removal alone cannot invalidate a saved design. A stale Screen or lost task blocks fresh approval. For legacy rows without evidence resolve an exact eligible match under the original origin or explain recovery. Never infer evidence from today's selection. Preserve authorized replays and previously approved history.
 - [ ] Verify same-workflow freeze, concurrent saves, lost replies, old linked resume, missing setup, pre-send CLI changes, wrong project and revoked grants. Rerun B3 suites, `cargo test -p shadows --test thread_routes --test mcp_tools` and `cargo test -p core-design --test mockup_preview`. Commit `feat(design): open standalone designers and protect saved evidence`.
 
-### B3a · Edit targets and confirm designer suggestions
+### Task B3a: Edit targets and confirm designer suggestions
 
 **Needs** B3. **Files** Create `core-turns/src/design_selection.rs` and `shadows/tests/design_selection.rs`. Modify `core-turns/src/{lib,design_session,store/queue}.rs`, `core-threads/src/{model,store/design_session,store/entry}.rs`, `core-grants/src/tools.rs`, `shadows-mcp/src/{design_session_tools,server}.rs`, `shadows-http/src/thread.rs`, `core-db/tests/journal_vocabulary.rs`. Include durable suggestion resolution under Threads in `core-db/migrations/0096_design_suggestions.sql` (next free number).
 
@@ -80,7 +80,7 @@
 - [ ] Implement `Turns::suggest_design_targets` through `design_target_suggest` for standalone designers. Validate candidates, persist one typed card with its original scope revision and return its ID. The tool cannot apply changes. Resolve confirmation via the same person PUT and dismissal via the person POST. Reject stale, foreign, copied or already-decided cards. Keep resolution separate from the append-only entry and project its status on reload.
 - [ ] Test subset confirmation, cancel, clearing the last or a stale target, linked denial, queued send, lost reply after a newer change and same-ID mismatch. Check mockup list/file/save after removal and the person's historical access. Rerun B3a plus `cargo test -p shadows --test mcp_tools --test independent_design`. Commit `feat(design): edit standalone targets and review suggestions`.
 
-### B4 · Read the current implementation and adjacent Screens
+### Task B4: Read the current implementation and adjacent Screens
 
 **Needs** B3a. **Files** Create `core-turns/src/design_context.rs`, `codebase/src/source.rs`, `codebase/tests/source.rs`, `shadows/tests/designer_code.rs`. Modify `core-turns/src/{lib,prompt,design_session,design_targets}.rs`, `codebase/src/{lib,scope,inventory}.rs`, `core-grants/src/tools.rs`, `core-instructions/assets/ui-ux/role.md`, `core-harness/src/setup.rs`, `shadows-mcp/src/{code_tools,mockup_tools,server,refusal}.rs`, `shadows/tests/{code_lsp,mcp_tools}.rs`.
 
@@ -90,7 +90,7 @@
 - [ ] Deliver the same reading guidance on new and resumed Claude and Codex turns through the designer context in Turns. Keep the Codex role consistent. Preserve installed Claude agents byte-for-byte because setup detects changes as conflicts. Test both linked and direct designers reading E14 from E15, shared theme, route transitions and return behavior without a permission prompt. No Screen-based file filter. Verify E14 save still fails until selected, and Planner edits, executor actions and approvals remain absent. Report missing evidence honestly.
 - [ ] Run `cargo test -p codebase --test source --test inventory` and B4 tests plus `cargo test -p shadows --test mcp_tools --test design_sessions`. Commit `feat(design): read project source and navigation through existing code services`.
 
-### B5 · Deliver an approved design with an optional confirmed question
+### Task B5: Deliver an approved design with an optional confirmed question
 
 **Needs** B3. **Files** Create `core-turns/src/design_handoff.rs` and `shadows/tests/design_handoff.rs`. Modify `core-turns/src/{lib,prompt,planning/mod,store/turn}.rs`, `core-threads/src/{model,store/entry,store/thread}.rs`, `shadows-http/src/mockups.rs`. Reuse `core-turns/src/queue.rs` through `shadows-http/src/queue.rs`. Test `shadows/tests/{message_queue,planner_turn}.rs`.
 

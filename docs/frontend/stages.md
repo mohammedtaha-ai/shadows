@@ -5,6 +5,18 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 ## Now
 
+### Project roles and independent design
+
+[Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
+
+- [ ] F1: Replace project conversation bubbles with role icons
+- [ ] F2: Pick CLI and role before sending
+- [ ] F3: Select and revise standalone targets in the same session
+- [ ] F3a: Review suggestions from the designer
+- [ ] F4: Start design from a Screen or an existing task
+- [ ] F5: Choose reference-only or ask the Planner
+
+
 PR #81 (`4345a65d`) is on `main`: the "Waiting for you" queue (F-158 to F-164). The page lists each proposal and
 decision that waits for the person, with Accept, Skip and Decline; the sidebar counts them; the design pages link to
 the queue; an approval made through an external connection names it; declined and answered items show what became

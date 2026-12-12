@@ -5,6 +5,18 @@ This file tracks the existing Shadows Core backend only. See
 
 ## Now
 
+### Project roles and independent design
+
+[Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
+
+- [ ] B1: Persist project roles independently of conversation links
+- [ ] B2: Resolve Draft, Frozen and completed work by entry path
+- [ ] B3: Create standalone designers and guard publication
+- [ ] B3a: Edit targets and confirm designer suggestions
+- [ ] B4: Read the current implementation and adjacent Screens
+- [ ] B5: Deliver an approved design with an optional confirmed question
+
+
 Rules for every task: CLAUDE.md "Code structure"; its strict rule binds every task: start at
 `AppCore`, work only in the owning service. Live keys: only `OPENROUTER` and `API_KEY_MINIMAX`,
 read with a loop, never `. ./.env`, never printed or committed. Before dispatch the controller
