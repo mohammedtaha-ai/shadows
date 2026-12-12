@@ -34,6 +34,7 @@ pub use proposals::{ProposalStatus, VisionAction, VisionProposal, VisionPropose}
 pub use roadmap_proposals::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub mod stage;
 mod store;
+pub use store::{Preparation, PreparedApproval, PreparedMockup};
 mod vision_items;
 mod waiting;
 mod workspace;

@@ -8,6 +8,27 @@ use crate::model::CreatedTitle;
 use crate::{DesignOfferId, DesignSessionOffer, OfferedScreen, PlanningThread, ThreadId, Threads};
 
 impl Threads {
+    pub async fn create_designer_in(
+        tx: &mut Tx,
+        project: &ProjectId,
+        title: &str,
+        harness: &str,
+        targets: &[crate::ScreenScope],
+        now: &str,
+    ) -> Result<PlanningThread, StorageError> {
+        let id = ThreadsStore::insert_thread(
+            tx,
+            project,
+            title,
+            CreatedTitle::Client,
+            harness,
+            Actor::user("local"),
+            now,
+        )
+        .await?;
+        sqlx::query("UPDATE planning_thread SET agent_role='ui_ux',scope_revision=1,design_targets=? WHERE id=?").bind(serde_json::to_string(targets)?).bind(id.as_str()).execute(&mut *tx).await?;
+        Self::get_in(tx, &id).await
+    }
     pub async fn recent_designer_messages_in(
         conn: &mut Tx,
         thread: &ThreadId,

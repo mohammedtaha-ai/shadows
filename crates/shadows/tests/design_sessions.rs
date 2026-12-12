@@ -224,9 +224,10 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     let targets = listening::ok(&child_mcp, "mockup_targets", json!({})).await;
     assert_eq!(targets[0]["id"], screen["id"]);
     assert_eq!(targets[0]["expected_revision"], 0);
+    assert_eq!(targets[0]["workflow_revision"], 1);
     let mut input = json!({
         "command_id":"save-login", "screen":{"id":screen["id"],"revision":screen["revision"]},
-        "expected_revision":0,
+        "expected_revision":0,"expected_workflow_revision":1,
         "files":[
             {"path":"index.html","encoding":"utf8","content":"<main><h1>Login</h1></main>"},
             {"path":"add-error.html","encoding":"utf8","content":"<form><svg><path d='M1 2h8'/></svg><button>Try</button></form><script src='app.js'></script>"},
@@ -234,6 +235,9 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
             {"path":"Login.dart","encoding":"utf8","content":"class Login {}"}
         ],
     });
+    let mut stale = input.clone();
+    stale["expected_workflow_revision"] = 0.into();
+    assert!(listening::call(&child_mcp, "mockup_save", stale).await.0);
     let first = listening::ok(&child_mcp, "mockup_save", input.clone()).await;
     let updated = listening::ok(&child_mcp, "mockup_targets", json!({})).await;
     assert_eq!(updated[0]["expected_revision"], 1);
@@ -371,6 +375,29 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         approved_targets["items"][0]["eligible"], true,
         "{approved_targets}"
     );
+    let create_url = format!("/api/projects/{project}/threads");
+    let direct_body = json!({"command_id":"direct","title":"Independent","harness":"claude-code","agent_role":"ui_ux","targets":[{"screen":{"id":screen["id"],"revision":screen["revision"]}}]});
+    let (status, direct) = app::post(&server.app, &create_url, direct_body.clone()).await;
+    assert_eq!(status, 200, "{direct}");
+    assert_eq!(direct["design_origin"], "standalone");
+    assert!(direct["design_parent_thread_id"].is_null());
+    assert_eq!(
+        app::post(&server.app, &create_url, direct_body).await.1["id"],
+        direct["id"]
+    );
+    let direct_id = shadows_core::ThreadId::from_recorded(direct["id"].as_str().unwrap().into());
+    let independent = listening::thread_client(&server, &direct_id).await;
+    let tools = independent.list_all_tools().await.unwrap();
+    assert!(
+        tools
+            .iter()
+            .all(|tool| tool.name != "design_session_report" && tool.name != "plan_edit")
+    );
+    assert_eq!(
+        listening::ok(&independent, "mockup_targets", json!({})).await[0]["expected_revision"],
+        2
+    );
+    independent.cancel().await.unwrap();
     let revised = listening::ok(
         &planner,
         "design_element_put",
@@ -422,7 +449,7 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         "mockup_save",
         json!({
             "command_id":"save-revised-login", "screen":target,
-            "expected_revision":targets[0]["expected_revision"],
+            "expected_revision":targets[0]["expected_revision"],"expected_workflow_revision":targets[0]["workflow_revision"],
             "files":[{"path":"index.html","encoding":"utf8","content":"<main>Email login</main>"}]
         }),
     )

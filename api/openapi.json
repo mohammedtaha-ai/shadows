@@ -2330,12 +2330,16 @@
       },
       "CreateThread": {
         "properties": {
+          "agent_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "command_id": {
-            "description": "The idempotency key, scoped to the project.",
             "type": "string"
           },
           "harness": {
-            "description": "The CLI for this conversation; `claude-code` when omitted.",
             "type": [
               "string",
               "null"
@@ -2346,6 +2350,12 @@
               "string",
               "null"
             ]
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenScope"
+            },
+            "type": "array"
           },
           "title": {
             "type": "string"

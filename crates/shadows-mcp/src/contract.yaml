@@ -1,3 +1,4 @@
+# Turns supplies task evidence to mockup_targets and checks expected_workflow_revision for Draft saves.
 # design_session_offer accepts a task reference for Draft-based design.
 # Resolve scoped credentials with designer origin. Use the same tool inventory for discovery and invocation.
 # Events errors translate through CoreError with unchanged responses.

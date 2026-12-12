@@ -192,15 +192,7 @@ pub(super) async fn list_threads(
     Ok(Json(s.core.threads().list(&project_id).await?))
 }
 
-#[derive(serde::Deserialize, utoipa::ToSchema)]
-pub(super) struct CreateThread {
-    /// The idempotency key, scoped to the project.
-    command_id: String,
-    title: String,
-    /// The CLI for this conversation; `claude-code` when omitted.
-    harness: Option<String>,
-    profile: Option<String>,
-}
+use shadows_core::CreateThread;
 
 /// Creates a planning thread in a project.
 #[utoipa::path(
@@ -232,14 +224,8 @@ pub(super) async fn create_thread(
 ) -> Result<Json<PlanningThread>, Failure> {
     Ok(Json(
         s.core
-            .threads()
-            .create(
-                body.command_id,
-                &project_id,
-                &body.title,
-                body.harness.as_deref(),
-                body.profile.as_deref(),
-            )
+            .turns()
+            .create_project_conversation(s.core.threads(), &project_id, body)
             .await?,
     ))
 }

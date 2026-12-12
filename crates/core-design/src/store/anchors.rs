@@ -26,6 +26,11 @@ impl DesignStore {
                         return Ok(serde_json::from_str(&answer)?);
                     }
                     let context = Threads::turn_context_in(conn, &thread).await?;
+                    if context.design_origin.is_some() {
+                        return Err(DesignError::InvalidCommand(
+                            "Designers use Screen targets".into(),
+                        ));
+                    }
                     if context.harness == "aylul" {
                         return Err(DesignError::InvalidCommand(
                             "AYLUL conversations cannot have a planning anchor".into(),

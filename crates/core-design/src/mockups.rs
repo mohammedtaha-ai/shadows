@@ -119,19 +119,20 @@ impl Design {
         Ok(elements)
     }
 
-    pub async fn save_mockup_for(
+    pub async fn prepare_mockup_for(
         &self,
         grant: &Grant,
         command_id: String,
         input: SaveMockup,
-    ) -> Result<MockupRevision, DesignError> {
+        workflow_revision: Option<i64>,
+    ) -> Result<crate::Preparation<crate::PreparedMockup>, DesignError> {
         let (input, bundle) = tokio::task::spawn_blocking(move || {
             Bundle::from_input(&input).map(|bundle| (input, bundle))
         })
         .await
         .map_err(|_| StorageError::Unavailable("mockup validation task stopped".into()))??;
         self.store
-            .save_mockup(grant.clone(), command_id, input, bundle)
+            .prepare_mockup(grant.clone(), command_id, input, bundle, workflow_revision)
             .await
     }
 
@@ -175,16 +176,16 @@ impl Design {
         Self::mockup_revision_in(&mut conn, project, id, revision).await
     }
 
-    pub async fn approve_mockup(
+    pub async fn prepare_approval(
         &self,
         project: &ProjectId,
         id: &str,
         revision: i64,
         expected_screen_revision: i64,
         command_id: String,
-    ) -> Result<MockupRevision, DesignError> {
+    ) -> Result<crate::Preparation<crate::PreparedApproval>, DesignError> {
         self.store
-            .approve_mockup(
+            .prepare_approval(
                 project.clone(),
                 id.to_owned(),
                 revision,

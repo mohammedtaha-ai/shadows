@@ -25,6 +25,7 @@ struct SaveArgs {
     command_id: String,
     screen: ScreenRef,
     expected_revision: i64,
+    expected_workflow_revision: Option<i64>,
     files: Vec<MockupFileInput>,
     #[serde(default)]
     regions: Vec<MockupRegion>,
@@ -61,7 +62,7 @@ impl Shadows {
     async fn mockup_targets(&self, Extension(grant): Extension<Grant>) -> CallToolResult {
         answer(
             self.core
-                .design()
+                .turns()
                 .mockup_targets_for(&grant)
                 .await
                 .map_err(Refusal::from),
@@ -69,7 +70,7 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Save a Screen draft using expected_revision from mockup_targets. Supply index.html with local CSS, inline SVG, forms and optional inline or bundled .js/.mjs scripts. JavaScript runs on demand with sample data only. No remote dependencies, form submissions or nested frames. Or supply one SVG/PNG/JPEG/WebP export and leave room for generated index.html. Attach source in any language as UTF-8 text. Use encoding utf8 for text and SVG, base64 for raster images. Max 16 files and 512 KiB decoded including index.html. Optional named regions must match data-mockup-region markers."
+        description = "Save a Screen draft using expected_revision from mockup_targets and passing workflow_revision as expected_workflow_revision if present. Supply index.html with local CSS, inline SVG, forms and optional inline or bundled .js/.mjs scripts. JavaScript runs on demand with sample data only. No remote dependencies, form submissions or nested frames. Or supply one SVG/PNG/JPEG/WebP export and leave room for generated index.html. Attach source in any language as UTF-8 text. Use encoding utf8 for text and SVG, base64 for raster images. Max 16 files and 512 KiB decoded including index.html. Optional named regions must match data-mockup-region markers."
     )]
     async fn mockup_save(
         &self,
@@ -87,8 +88,13 @@ impl Shadows {
         };
         answer(
             self.core
-                .design()
-                .save_mockup_for(&grant, args.command_id, input)
+                .turns()
+                .save_mockup_for(
+                    &grant,
+                    args.command_id,
+                    input,
+                    args.expected_workflow_revision,
+                )
                 .await
                 .map_err(Refusal::from),
         )

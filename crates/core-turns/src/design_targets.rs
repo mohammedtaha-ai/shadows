@@ -82,6 +82,24 @@ pub(crate) struct Evidence {
     done: std::collections::BTreeMap<String, Vec<code_record::ElementTask>>,
 }
 impl Evidence {
+    pub async fn standalone_available(
+        &self,
+        tx: &mut Tx,
+        p: &ProjectId,
+    ) -> Result<bool, TurnsError> {
+        Ok(Design::screens_in(tx, p).await?.into_iter().any(|e| {
+            !self
+                .matches(
+                    &DesignScreenRef {
+                        id: e.id,
+                        revision: e.revision,
+                    },
+                    None,
+                    false,
+                )
+                .is_empty()
+        }))
+    }
     pub async fn load(tx: &mut Tx, p: &ProjectId) -> Result<Self, TurnsError> {
         let tasks = if Design::stage_view_in(tx, p).await?.stage == Stage::Plans {
             Plans::design_task_evidence_in(tx, p).await?
@@ -277,17 +295,7 @@ impl Turns {
     ) -> Result<RoleCatalog, TurnsError> {
         let mut tx = self.storage.reader().begin().await?;
         let ev = Evidence::load(&mut tx, p).await?;
-        let direct = Design::screens_in(&mut tx, p).await?.into_iter().any(|e| {
-            !ev.matches(
-                &DesignScreenRef {
-                    id: e.id,
-                    revision: e.revision,
-                },
-                None,
-                false,
-            )
-            .is_empty()
-        });
+        let direct = ev.standalone_available(&mut tx, p).await?;
         let linked = if let Some(id) = offer {
             let mut o = Threads::design_offer_in(&mut tx, &id).await?;
             if Threads::project_in(&mut tx, &o.parent_thread_id).await? != *p {

@@ -44,6 +44,7 @@ impl Turns {
         turn: SendTurn,
         notice: Option<Notice>,
     ) -> Result<Queued, TurnsError> {
+        self.reject_design_focus(&thread, &turn).await?;
         let derived = start_command(idle_start_id(&turn.command_id), &thread, &turn, None);
         if let Some(replay) = self.store.replayed_turn(&derived, &thread).await? {
             return Ok(Queued::Started {

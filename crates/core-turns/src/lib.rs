@@ -18,11 +18,14 @@
 //! through `Turns` only.
 
 mod changes;
+mod design_publication;
 mod design_session;
 mod design_targets;
+mod project_conversation;
 pub use design_targets::{
     DesignPage, DesignTarget, ProjectRole, RoleCatalog, RoleChoice, TargetFilter, TaskEvidence,
 };
+pub use project_conversation::CreateThread;
 mod entries;
 mod error;
 mod handles;
@@ -272,6 +275,7 @@ impl Turns {
         dequeue: Option<Dequeued>,
         default_effort: bool,
     ) -> Result<OperationId, TurnsError> {
+        self.reject_design_focus(&thread_id, &turn).await?;
         let notice = dequeue.as_ref().and_then(|(_, _, notice)| notice.as_ref());
         let mut command = start_command(turn.command_id.clone(), &thread_id, &turn, notice);
         if default_effort {

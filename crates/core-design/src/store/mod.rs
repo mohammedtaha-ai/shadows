@@ -13,6 +13,7 @@ mod map_proposal_shape;
 mod map_proposals;
 mod map_versions;
 mod mockups;
+pub use mockups::{Preparation, PreparedApproval, PreparedMockup};
 mod outcome_edit;
 mod outcomes;
 mod part_edit;

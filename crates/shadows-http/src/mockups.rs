@@ -65,7 +65,7 @@ pub(super) async fn approve(
 ) -> Result<Json<MockupRevision>, Failure> {
     Ok(Json(
         s.core
-            .design()
+            .turns()
             .approve_mockup(
                 &project,
                 &mockup,
