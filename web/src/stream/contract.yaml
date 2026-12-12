@@ -27,7 +27,7 @@ source: web/src/stream
 executor_choice_refresh: "TaskExecutorChosen refreshes task run queries. Replay batches refreshes at catch-up, and this invalidates the saved choice and Start readiness together."
 
 refresh_pinning:
-  conversation_order: "ThreadEntryAppended with kind AgentMessage invalidates thread lists; user messages and tool entries do not. Other background threads use the existing list polling."
+  conversation_order: "ThreadEntryAppended refreshes destination entries. AgentMessage and DesignHandoff entries also invalidate thread lists. Other background threads use the existing list polling."
   groups: "MessageAdded invalidates the affected group detail and log, plus the group list."
   group_members: "The group page holds the normal refresh for each member thread while open."
   project: "pins project refresh for %s covers all five plan event kinds: design, agreement versions, project maps/lists, plan versions, sibling versions and project neighbours."

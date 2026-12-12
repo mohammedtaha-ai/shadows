@@ -47,3 +47,12 @@ export function approveMockup(projectId: string, selected: MockupRevision, comma
 export function invalidateMockups(client: QueryClient, projectId: string) {
   return client.invalidateQueries({ queryKey: ['mockups', projectId] })
 }
+
+export type DesignHandoff = components['schemas']['DesignHandoff']
+export type HandoffAsk = components['schemas']['HandoffAsk']
+
+export function handoffDesign(projectId: string, selected: MockupSelection, body: DesignHandoff) {
+  return unwrap(client.POST('/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/handoff', {
+    params: { path: { id: projectId, mockup_id: selected.mockup_id, revision: selected.revision } }, body,
+  }))
+}

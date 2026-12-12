@@ -14,7 +14,11 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 - [x] F3: Select and revise standalone targets in the same session
 - [x] F3a: Review suggestions from the designer
 - [x] F4: Start design from a Screen or an existing task
-- [ ] F5: Choose reference-only or ask the Planner
+- [x] F5: Choose reference-only or ask the Planner
+
+F5 covers explicit confirmation, exact-revision delivery, and idempotent question recovery.
+Core exposes saved task evidence on the destination card. The preview API lacks this evidence
+before delivery. Joint real-provider acceptance remains open.
 
 
 PR #81 (`4345a65d`) is on `main`: the "Waiting for you" queue (F-158 to F-164). The page lists each proposal and

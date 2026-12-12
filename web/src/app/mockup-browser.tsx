@@ -1,3 +1,4 @@
+import { SendDesign } from './design-handoff'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -94,6 +95,7 @@ function RevisionPreview({ projectId, revision, parentId }: {
           </Button>
         )}
       </div>
+      {revision.approved_at && <SendDesign projectId={projectId} revision={revision} />}
       {approve.error && <ErrorLine error={approve.error} />}
       {stale && (
         <p className="text-sm">

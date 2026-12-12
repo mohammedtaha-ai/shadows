@@ -52,6 +52,13 @@ it.each(['AgentMessage', 'UserMessage', 'ToolCall'])('only assistant entries ref
   client.clear()
 })
 
+it('refreshes thread lists and the destination entries after a design handoff', () => {
+  expect(classifyRefresh({
+    kind: 'ThreadEntryAppended', seq: 1, threadId: 't1', operationId: null,
+    payload: { ordinal: 1, kind: 'DesignHandoff' },
+  })).toEqual([{ kind: 'entries', threadId: 't1' }, { kind: 'thread-lists' }])
+})
+
 it.each(['DecisionProposed', 'DecisionAccepted'])('decision_events_refetch_the_decisions: %s', kind => {
   const client = new QueryClient()
   const key = designKeys.decisions('p1')

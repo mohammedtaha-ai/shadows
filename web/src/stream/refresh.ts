@@ -100,7 +100,7 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
   // A project tail has no thread scope, so these refresh the lists whatever the scope.
   if (event.kind === 'ThreadRetitled' || event.kind === 'ThreadRemoved' || event.kind.startsWith('Operation')) targets.push({ kind: 'thread-lists' })
   if (event.kind === 'ThreadEntryAppended' && typeof payload === 'object' && payload !== null &&
-      'kind' in payload && payload.kind === 'AgentMessage') targets.push({ kind: 'thread-lists' })
+      'kind' in payload && (payload.kind === 'AgentMessage' || payload.kind === 'DesignHandoff')) targets.push({ kind: 'thread-lists' })
   return targets
 }
 

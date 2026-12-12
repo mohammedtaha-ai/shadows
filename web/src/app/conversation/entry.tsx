@@ -1,3 +1,4 @@
+import { HandoffCard } from '../design-handoff'
 import { DesignTargetSuggestion } from './design-target-suggestion'
 // One job: how one durable thread entry reads in the conversation — a
 // message, a subagent's card, a plan card, or a system line. Tool calls are
@@ -100,6 +101,7 @@ export function Entry({
     return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
   }
   if (entry.kind === 'DesignSessionMessage') return <DesignSessionMessage projectId={projectId} entry={entry} />
+  if (entry.kind === 'DesignHandoff') return <HandoffCard projectId={projectId} entry={entry} readOnly={readOnly} />
   if (entry.kind === 'DesignTargetSuggestion') {
     return readOnly ? <p dir="auto">{entry.body}</p> : <DesignTargetSuggestion entry={entry} projectId={projectId} />
   }
