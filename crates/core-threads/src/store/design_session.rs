@@ -8,6 +8,66 @@ use crate::model::CreatedTitle;
 use crate::{DesignOfferId, DesignSessionOffer, OfferedScreen, PlanningThread, ThreadId, Threads};
 
 impl Threads {
+    pub async fn handoff_planner_in(
+        tx: &mut Tx,
+        p: &ProjectId,
+        harness: &str,
+        ts: &str,
+    ) -> Result<ThreadId, StorageError> {
+        ThreadsStore::insert_thread(
+            tx,
+            p,
+            "Design review",
+            CreatedTitle::Client,
+            harness,
+            Actor::user("local"),
+            ts,
+        )
+        .await
+    }
+    pub async fn design_references_in(
+        tx: &mut Tx,
+        thread: &ThreadId,
+        before: Option<&str>,
+    ) -> Result<Vec<crate::ThreadEntry>, StorageError> {
+        let rows: Vec<super::entry::EntryRow> = sqlx::query_as(
+            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                    created_at, operation_id, card_json, attachments_json
+             FROM thread_entry WHERE thread_id=? AND kind='DesignHandoff'
+             AND json_extract(card_json,'$.action')='reference'
+             AND json_extract(card_json,'$.thread_id')=thread_id
+             AND (? IS NULL OR created_at<?)
+             ORDER BY ordinal",
+        )
+        .bind(thread.as_str())
+        .bind(before)
+        .bind(before)
+        .fetch_all(tx)
+        .await?;
+        rows.into_iter().map(ThreadsStore::into_entry).collect()
+    }
+    pub async fn check_handoff_question_in(
+        tx: &mut Tx,
+        thread: &ThreadId,
+        ask: &serde_json::Value,
+    ) -> Result<(), StorageError> {
+        let raw: String = sqlx::query_scalar(
+            "SELECT card_json FROM thread_entry WHERE thread_id=? AND kind='DesignHandoff'
+             AND json_extract(card_json,'$.thread_id')=thread_id
+             AND json_extract(card_json,'$.ask.command_id')=? ORDER BY ordinal LIMIT 1",
+        )
+        .bind(thread.as_str())
+        .bind(ask["command_id"].as_str())
+        .fetch_optional(tx)
+        .await?
+        .ok_or(StorageError::NotFound("handoff"))?;
+        let card: serde_json::Value = serde_json::from_str(&raw)?;
+        if &card["ask"] != ask {
+            return Err(StorageError::CommandConflict);
+        }
+        Ok(())
+    }
+
     pub async fn create_designer_in(
         tx: &mut Tx,
         project: &ProjectId,

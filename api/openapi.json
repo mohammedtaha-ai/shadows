@@ -2722,6 +2722,41 @@
         ],
         "type": "object"
       },
+      "DesignHandoff": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/HandoffAction"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/PlannerDestination"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HandoffQuestion"
+              }
+            ]
+          }
+        },
+        "required": [
+          "command_id",
+          "destination"
+        ],
+        "type": "object"
+      },
       "DesignOfferId": {
         "format": "uuid",
         "type": "string"
@@ -4341,6 +4376,108 @@
       "GroupId": {
         "format": "uuid",
         "type": "string"
+      },
+      "HandoffAction": {
+        "enum": [
+          "reference",
+          "ask"
+        ],
+        "type": "string"
+      },
+      "HandoffAsk": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "prompt",
+          "model",
+          "mode",
+          "effort"
+        ],
+        "type": "object"
+      },
+      "HandoffQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "model",
+          "mode",
+          "effort"
+        ],
+        "type": "object"
+      },
+      "HandoffResult": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/HandoffAction"
+          },
+          "ask": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HandoffAsk"
+              }
+            ]
+          },
+          "entry_id": {
+            "type": "string"
+          },
+          "mockup_id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "thread_id": {
+            "$ref": "#/components/schemas/ThreadId"
+          }
+        },
+        "required": [
+          "thread_id",
+          "entry_id",
+          "mockup_id",
+          "revision",
+          "action"
+        ],
+        "type": "object"
       },
       "HarnessCatalog": {
         "properties": {
@@ -7764,6 +7901,46 @@
           "versions"
         ],
         "type": "object"
+      },
+      "PlannerDestination": {
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "existing"
+                ],
+                "type": "string"
+              },
+              "thread_id": {
+                "$ref": "#/components/schemas/ThreadId"
+              }
+            },
+            "required": [
+              "thread_id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "harness": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "new"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "harness",
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "PlanningContextState": {
         "description": "Whether the session acknowledged a recorded planning context.",
@@ -11571,6 +11748,7 @@
           "DesignSessionOffer",
           "DesignSessionMessage",
           "MockupSaved",
+          "DesignHandoff",
           "DesignTargetSuggestion"
         ],
         "type": "string"
@@ -19443,6 +19621,93 @@
             "description": ""
           },
           "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/handoff": {
+      "post": {
+        "operationId": "handoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mockup_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignHandoff"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffResult"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
             "content": {
               "application/json": {
                 "schema": {

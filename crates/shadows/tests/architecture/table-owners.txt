@@ -87,6 +87,7 @@ task_agreement_binding :: plans
 task_parent :: plans
 task_plan_parent :: plans
 thread_attachment :: threads
+design_target_resolution :: threads
 thread_entry :: threads
 workflow :: plans
 # secrets owner source: crates/core-secrets/src/store/

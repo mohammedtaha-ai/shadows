@@ -14,7 +14,7 @@ This file tracks the existing Shadows Core backend only. See
 - [x] B3: Create standalone designers and guard publication
 - [x] B3a: Edit targets and confirm designer suggestions
 - [x] B4: Read the current implementation and adjacent Screens
-- [ ] B5: Deliver an approved design with an optional confirmed question
+- [x] B5: Deliver an approved design with an optional confirmed question
 
 
 Rules for every task: CLAUDE.md "Code structure"; its strict rule binds every task: start at

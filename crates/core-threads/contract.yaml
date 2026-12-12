@@ -1,3 +1,4 @@
+# handoff_planner_in creates a Planner in the card transaction. design_references_in and check_handoff_question_in check the original destination.
 # set_design_targets_in updates selection and revision. suggestion_in and resolve_suggestion_in bind decisions to one pending entry. Reads project the resolution.
 # create_designer_in starts a standalone thread with scope revision one.
 # Linked offers preserve an optional exact workflow/task and Draft revision for each offered Screen.

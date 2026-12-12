@@ -312,6 +312,86 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         json!({"mockup_id":id,"revision":1,"screen_id":screen["id"]})
     );
 
+    let handoff = format!("{list}/{id}/revisions/1/handoff");
+    let reference = json!({"command_id":"deliver","destination":{"kind":"new","harness":"claude-code"},"note":"Match login"});
+    let (status, delivered) = app::post(&server.app, &handoff, reference.clone()).await;
+    assert_eq!(status, 200, "{delivered}");
+    assert_eq!(
+        app::post(&server.app, &handoff, reference).await.1,
+        delivered
+    );
+    assert!(delivered["ask"].is_null());
+    let new_id = delivered["thread_id"].as_str().unwrap();
+    let (_, entries) = app::call(
+        &server.app,
+        "GET",
+        &format!("/api/threads/{new_id}/entries"),
+        None,
+    )
+    .await;
+    assert_eq!(entries.as_array().unwrap().len(), 1);
+    assert_eq!(entries[0]["kind"], "DesignHandoff");
+    assert_eq!(entries[0]["card"]["revision"], 1);
+    assert_eq!(entries[0]["card"]["source_thread_id"], child["id"]);
+    let another = json!({"command_id":"more","destination":{"kind":"existing","thread_id":new_id},"note":"Also review links"});
+    assert_eq!(app::post(&server.app, &handoff, another).await.0, 200);
+    for (text, expected) in [("/help", 0), ("review cards", 2), ("review again", 0)] {
+        let op = app::start_on(&server.app, new_id, text, app::default_settings()).await;
+        app::wait_terminal(&server.app, &op).await;
+        let record = server.app.sessions.context_record(&op).await.unwrap();
+        let count = record.map_or(0, |(c, heard)| {
+            assert!(heard);
+            c.sources
+                .iter()
+                .filter(|s| s.kind == "design_handoff")
+                .count()
+        });
+        assert_eq!(count, expected, "{text}");
+    }
+    let mut q = app::default_settings();
+    q["text"] = "Review the approved login".into();
+    let ask = json!({"command_id":"ask","destination":{"kind":"existing","thread_id":parent},"action":"ask","question":q});
+    let (status, requested) = app::post(&server.app, &handoff, ask.clone()).await;
+    assert_eq!(status, 200, "{requested}");
+    assert_eq!(
+        app::post(&server.app, &handoff, ask.clone()).await.1,
+        requested
+    );
+    let mut idle = ask.clone();
+    idle["destination"]["thread_id"] = new_id.into();
+    idle["command_id"] = "ask-idle".into();
+    let (status, idle) = app::post(&server.app, &handoff, idle).await;
+    assert_eq!(status, 200, "{idle}");
+    let idle_url = format!("/api/threads/{new_id}/queue");
+    let (_, started) = app::post(&server.app, &idle_url, idle["ask"].clone()).await;
+    assert_eq!(started["status"], "started", "{started}");
+    assert_eq!(
+        app::post(&server.app, &idle_url, idle["ask"].clone())
+            .await
+            .1,
+        started
+    );
+    assert_ne!(
+        app::post(&server.app, &idle_url, requested["ask"].clone())
+            .await
+            .0,
+        202
+    );
+    let mut invalid = ask;
+    invalid["question"]["text"] = "different".into();
+    assert_eq!(
+        app::post(&server.app, &handoff, invalid.clone()).await.0,
+        409
+    );
+    invalid["command_id"] = "bad-mode".into();
+    invalid["question"]["mode"] = "bad".into();
+    assert_ne!(app::post(&server.app, &handoff, invalid).await.0, 200);
+    let ask_body = requested["ask"].clone();
+    assert!(ask_body["prompt"].as_str().unwrap().contains(id));
+    let queue = format!("/api/threads/{parent}/queue");
+    let (_, queued) = app::post(&server.app, &queue, ask_body.clone()).await;
+    assert_eq!(queued["status"], "waiting", "{queued}");
+    assert_eq!(app::post(&server.app, &queue, ask_body).await.1, queued);
     input["command_id"] = json!("save-login-2");
     input["expected_revision"] = json!(1);
     input["files"][0]["content"] = json!("<main><h1>Sign in</h1></main>");

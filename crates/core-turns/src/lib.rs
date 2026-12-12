@@ -19,6 +19,8 @@
 
 mod changes;
 mod design_context;
+mod design_handoff;
+pub use design_handoff::{DesignHandoff, HandoffResult};
 mod design_publication;
 mod design_selection;
 mod design_session;
@@ -377,9 +379,14 @@ impl Turns {
                 .await
                 .map_err(|error| error.to_string())
         } else {
-            self.planning_context(&thread_id, &context.project_id)
-                .await
-                .map_err(|error| error.to_string())
+            self.planner_delivery_context(
+                &thread_id,
+                &context.project_id,
+                dequeue.as_ref().map(|d| &d.0),
+                notice.is_none() && !default_effort,
+            )
+            .await
+            .map_err(|error| error.to_string())
         };
         let turn = Turn {
             command: &command,

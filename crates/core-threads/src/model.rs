@@ -263,6 +263,7 @@ pub enum ThreadEntryKind {
     DesignSessionOffer,
     DesignSessionMessage,
     MockupSaved,
+    DesignHandoff,
     DesignTargetSuggestion,
 }
 
@@ -289,6 +290,7 @@ impl ThreadEntryKind {
             Self::DesignSessionOffer => "DesignSessionOffer",
             Self::DesignSessionMessage => "DesignSessionMessage",
             Self::MockupSaved => "MockupSaved",
+            Self::DesignHandoff => "DesignHandoff",
             Self::DesignTargetSuggestion => "DesignTargetSuggestion",
         }
     }
@@ -315,6 +317,7 @@ impl ThreadEntryKind {
             Self::DesignSessionOffer,
             Self::DesignSessionMessage,
             Self::MockupSaved,
+            Self::DesignHandoff,
             Self::DesignTargetSuggestion,
         ]
         .into_iter()

@@ -658,3 +658,4 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-turns/src/design_selection.rs` | person-confirmed design scope changes | `crates/core-turns/contract.yaml` |
 | `crates/codebase/src/source.rs` | Read bounded UTF-8 source through the current inventory | `crates/codebase/contract.yaml` |
 | `crates/core-turns/src/design_context.rs` | Project selected Screen requirements for a designer | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/design_handoff.rs` | Deliver approved revisions to a chosen Planner | `crates/core-turns/contract.yaml` |

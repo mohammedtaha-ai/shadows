@@ -136,3 +136,17 @@ pub(super) async fn preview(
     )
         .into_response()
 }
+
+#[utoipa::path(post,path="/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/handoff",tag="design",
+    params(("id"=ProjectId,Path),("mockup_id"=String,Path),("revision"=i64,Path)),
+    request_body=shadows_core::DesignHandoff,
+    responses((status=200,body=shadows_core::HandoffResult),(status=404,body=ErrorBody),(status=409,body=ErrorBody),(status=422,body=ErrorBody)))]
+pub(super) async fn handoff(
+    State(s): State<AppState>,
+    Path((p, id, revision)): Path<(ProjectId, String, i64)>,
+    Json(req): Json<shadows_core::DesignHandoff>,
+) -> Result<Json<shadows_core::HandoffResult>, Failure> {
+    Ok(Json(
+        s.core.turns().handoff_design(p, id, revision, req).await?,
+    ))
+}

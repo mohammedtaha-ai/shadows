@@ -178,7 +178,7 @@ impl Turns {
                         .map_err(|_| {
                             TurnsError::InvalidCommand("the Planner grant is not active".into())
                         })?;
-                    check_design_parent(conn, &project, &parent).await?;
+                    Self::check_design_parent(conn, &project, &parent).await?;
                     let scope = ("PlanningThread", parent.as_str());
                     if let Some(id) =
                         CommandContext::classify(conn, &command, scope.0, scope.1).await?
@@ -273,7 +273,7 @@ impl Turns {
                         }
                         Some(_) => return Err(StorageError::CommandConflict.into()),
                         None => {
-                            check_design_parent(conn, &project, &parent).await?;
+                            Self::check_design_parent(conn, &project, &parent).await?;
                             Self::check_offer(conn, &project, &mut offer.screens, false).await?;
                             if harness == policy::CLAUDE_CODE
                                 && projects.agent_setup(&project).await?.status
@@ -333,19 +333,21 @@ async fn design_source(conn: &mut Tx, grant: &Grant) -> Result<ThreadId, TurnsEr
     Ok(thread)
 }
 
-async fn check_design_parent(
-    conn: &mut Tx,
-    project: &ProjectId,
-    parent: &ThreadId,
-) -> Result<(), TurnsError> {
-    Threads::require_live_in(conn, parent).await?;
-    let thread = Threads::get_in(conn, parent).await?;
-    if &thread.project_id != project
-        || thread.kind != ThreadKind::Planning
-        || thread.agent_role.as_deref() != Some("planner")
-        || !matches!(thread.harness.as_str(), policy::CLAUDE_CODE | policy::CODEX)
-    {
-        return Err(StorageError::NotFound("Planner conversation").into());
+impl Turns {
+    pub(crate) async fn check_design_parent(
+        conn: &mut Tx,
+        project: &ProjectId,
+        parent: &ThreadId,
+    ) -> Result<(), TurnsError> {
+        Threads::require_live_in(conn, parent).await?;
+        let thread = Threads::get_in(conn, parent).await?;
+        if &thread.project_id != project
+            || thread.kind != ThreadKind::Planning
+            || thread.agent_role.as_deref() != Some("planner")
+            || !matches!(thread.harness.as_str(), policy::CLAUDE_CODE | policy::CODEX)
+        {
+            return Err(StorageError::NotFound("Planner conversation").into());
+        }
+        Ok(())
     }
-    Ok(())
 }

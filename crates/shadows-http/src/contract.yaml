@@ -1,3 +1,4 @@
+# POST mockup revision handoff returns a Planner card reference and an optional explicit queue request.
 # PUT design-targets and POST design-target-suggestions/{entry_id}/dismiss delegate person decisions to Turns.
 # Existing thread creation accepts optional agent_role and targets. Approval goes through Turns.
 # Project role choices and paged design-target reads use Turns.
