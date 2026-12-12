@@ -1,3 +1,5 @@
+import { DesignTargets } from './design-targets'
+import type { ScreenScope } from '@/api/design-targets'
 import { RolePicker } from './role-picker'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { RoleIcon } from '../role-icon'
@@ -79,7 +81,8 @@ function Draft({ projectId, planId, profile, provider, defaultModel, agentName, 
   const meta = roles.data?.roles.find(r => r.id === role)
   const availability = meta?.harnesses.find(h => h.kind === harness && h.entry_mode === 'standalone')
   const selectedAnchor = projectDraft && role === 'planner' ? anchor : undefined
-  const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role)
+  const [targets, setTargets] = useState<ScreenScope[]>([])
+  const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role, targets)
   function chooseRole(next: string) {
     if (role === next) return
     if (next !== 'planner' && (planId || anchor)) {
@@ -132,6 +135,7 @@ function Draft({ projectId, planId, profile, provider, defaultModel, agentName, 
           {projectDraft && <RolePicker projectId={projectId} role={role} roles={roles.data?.roles ?? []} harness={harness} onPick={chooseRole} />}
         </div>
       </header>
+      {projectDraft && role === 'ui_ux' && <DesignTargets projectId={projectId} selected={targets} onChange={setTargets} />}
       {projectDraft && !availability?.available && !roles.isPending && (
         <div role="status" className="flex flex-wrap items-center gap-2 px-5 py-2 text-xs">
           {availability?.reason ?? 'Role unavailable. Refresh to check this CLI.'}

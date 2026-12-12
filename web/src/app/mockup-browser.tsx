@@ -98,7 +98,10 @@ function RevisionPreview({ projectId, revision, parentId }: {
       {stale && (
         <p className="text-sm">
           The Screen changed. The draft is still available.{' '}
-          {planner.data && !planner.data.removed_at ? (
+          {design.data?.design_origin === 'standalone' && design.data.removed_at == null ? (
+            <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: revision.design_thread_id }}
+              className="text-primary underline">Review targets in this designer</Link>
+          ) : planner.data && !planner.data.removed_at ? (
             <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: planner.data.id }}
             className="text-primary underline">Back to Planner</Link>
           ) : findingPlanner ? 'Finding the Planner…' : (

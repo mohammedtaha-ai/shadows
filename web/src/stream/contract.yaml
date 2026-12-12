@@ -1,3 +1,4 @@
+# Refresh design scope from thread events or project evidence changes and reconnect.
 # Owns the client half of spec §2.10 for the two event streams: one thread's
 # (`/api/subscribe`) and one project's plan and design notifications
 # (`/api/projects/{id}/events`). It owns the resume cursor, the at-most-once rule

@@ -1,3 +1,4 @@
+# designTargetsQuery scopes target pages by filters. setDesignTargets guards replacement by scope revision. Refresh authoritative data after replies.
 # Owns the one door from the web client to the daemon's HTTP API, and the rules
 # that go with it: how each call is shaped, how every failure becomes one typed
 # `ApiError`, which idempotency key a form attaches to a retry, and the TanStack

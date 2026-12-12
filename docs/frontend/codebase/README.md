@@ -183,6 +183,9 @@ it is that folder's `contract.yaml`.
 | `web/src/api/external-connections.ts` | External connection server state | `web/src/api/contract.yaml` |
 | `web/src/api/sessions.ts` | Harness session server state | `web/src/api/contract.yaml` |
 | `web/src/api/threads.ts` | Thread server state | `web/src/api/contract.yaml` |
+| `web/src/app/conversation/design-targets.tsx` | Review or replace designer save targets | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/design-targets.test.tsx` | Check editable design scope | `web/src/app/conversation/contract.yaml` |
+| `web/src/api/design-targets.ts` | Authoritative Screen selection queries | `web/src/api/contract.yaml` |
 | `web/src/app/conversation/role-picker.tsx` | Pick one available role for the draft CLI | `web/src/app/conversation/contract.yaml` |
 | `web/src/api/workflows.ts` | Workflow server state | `web/src/api/contract.yaml` |
 | `web/src/api/runs.ts` | A task's runs server state | `web/src/api/contract.yaml` |

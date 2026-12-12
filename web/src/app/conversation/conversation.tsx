@@ -1,3 +1,4 @@
+import { DesignTargets } from './design-targets'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: the open conversation's pane — header, messages, composer, and
 // the plan, subagent or background tasks shown beside them.
@@ -283,6 +284,8 @@ function Conversation({
             />
         </>}
       />
+      {thread?.agent_role === 'ui_ux' && !narrowDock && <DesignTargets projectId={projectId}
+        thread={thread} selected={thread.targets ?? []} running={!c.known || c.running !== null} />}
       <div ref={layout} className="flex min-h-0 flex-1">
       <div hidden={narrowDock} className={cn('min-w-0 flex-1', !narrowDock && 'flex flex-col')}>
         <StreamBanner

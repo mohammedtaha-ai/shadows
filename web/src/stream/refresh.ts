@@ -1,3 +1,4 @@
+import { refreshDesignScope } from '@/api/design-targets'
 import type { QueryClient } from '@tanstack/react-query'
 import { invalidateWorkflows, invalidateProjectWorkflows, invalidatePlanProgress } from '@/api/workflows'
 import { invalidateDesign } from '@/api/design'
@@ -13,6 +14,7 @@ import type { DurableEvent } from './frames'
 import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } from './thread-registry'
 
 type RefreshTarget =
+  | { kind: 'design-scope'; projectId: string; threadId?: string }
   | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' }
   | { kind: 'design' | 'agreements' | 'agreement-versions' | 'project-workflows'; projectId: string }
   | { kind: 'project-state' | 'waiting-checks' | 'project-executions' | 'mockups'; projectId: string }
@@ -45,6 +47,11 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     if (projectId !== undefined) targets.push({ kind: 'design', projectId }, { kind: 'agreement-versions', projectId })
   }
   if (projectId !== undefined) {
+    if (event.kind === 'DesignTargetsChanged' || event.kind === 'DesignTargetSuggestionResolved') {
+      const threadId = event.threadId ?? (typeof payload === 'object' && payload !== null &&
+        'thread_id' in payload && typeof payload.thread_id === 'string' ? payload.thread_id : undefined)
+      targets.push({ kind: 'design-scope', projectId, threadId })
+    }
     if (DESIGN_EVENTS.has(event.kind)) targets.push({ kind: 'design', projectId })
     // A saved outcome or part link changes what a plan read says it serves.
     if (event.kind === 'ProjectDesignChanged' && !targets.some(t => t.kind === 'workflows')) targets.push({ kind: 'workflows' })
@@ -113,7 +120,13 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
         void client.invalidateQueries({ queryKey: groupKeys.detail(target.groupId) })
         void client.invalidateQueries({ queryKey: groupKeys.messages(target.groupId) })
         break
-      case 'project-state': invalidateProjectState(client, target.projectId); break
+      case 'project-state':
+        invalidateProjectState(client, target.projectId)
+        void refreshDesignScope(client, target.projectId)
+        break
+      case 'design-scope':
+        void refreshDesignScope(client, target.projectId, target.threadId)
+        break
       case 'mockups': void invalidateMockups(client, target.projectId); break
       case 'project-executions': invalidateProjectExecutions(client, target.projectId); break
       case 'element-revisions': invalidateElementRevisions(client, target.projectId, target.elementId); break
@@ -151,7 +164,7 @@ function refreshSubscriber(client: QueryClient, current: () => RefreshScope): St
       const plan = targets.some(target => target.kind === 'workflows')
       if (scope.plansOnly && !plan) return
       if (scope.threadId !== undefined && !plan) {
-        targets = targets.filter(target => target.kind === 'entries' || target.kind === 'operations' || target.kind === 'thread-lists')
+        targets = targets.filter(target => target.kind === 'design-scope' || target.kind === 'entries' || target.kind === 'operations' || target.kind === 'thread-lists')
       }
       if (live) dispatchRefresh(client, targets)
       else for (const target of targets) {
@@ -164,7 +177,9 @@ function refreshSubscriber(client: QueryClient, current: () => RefreshScope): St
       }
     },
     onCaughtUp: () => {
-      const targets = new Map(baseline(current()).map(target => [JSON.stringify(target), target]))
+      const scope = current()
+      if (!scope.plansOnly && scope.threadId && scope.projectId) void refreshDesignScope(client, scope.projectId, scope.threadId)
+      const targets = new Map(baseline(scope).map(target => [JSON.stringify(target), target]))
       for (const [key, target] of pending) targets.set(key, target)
       dispatchRefresh(client, [...targets.values()])
       pending.clear()
