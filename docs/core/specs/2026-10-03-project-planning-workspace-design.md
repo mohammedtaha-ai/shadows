@@ -436,3 +436,73 @@ revision of the element, by the same rules.
 **Events.** Each write journals `DesignElementChanged { project_id, element_id, revision }` in its
 own transaction; a replay journals nothing. Project removal leaves the rows, as it leaves
 decisions; reads of a removed project refuse.
+
+### Screen mockups
+
+**Existing behavior on the project branch, 2026-12-12.** A Screen defines behavior
+and navigation. Its mockup captures how a particular Screen revision looks.
+Each save creates an immutable revision in the same sequence for that Screen,
+even when the Screen definition changes. The person can reopen an earlier
+revision and approve a specific one while its target Screen revision is current.
+The Planner pins that exact approved design and optional regions in a matching
+task. An attempt retains the pin and can read its manifest files on demand.
+New drafts never move an existing pin.
+
+The shared web client opens previews with scripts off. The person can run local
+JavaScript in an isolated frame with sample data and reset it by stopping the
+preview. Source in any language may accompany a browser-ready export. The
+preview does not build or execute arbitrary project source. Inspecting a
+running application belongs to the [desktop browser proposal](../../aylul/future.md#embedded-desktop-browser).
+
+### Designer eligibility and scope
+
+**Agreed with Mohammed on 2026-12-12, pending implementation.** Apply the
+[project conversation role](2026-09-24-harness-controls-design.md#project-conversation-roles)
+to an existing project at the Plans stage. A design target must be a live
+registered Screen with a matching create or modify task pin for its current
+revision. A source file alone cannot establish eligibility.
+
+| Evidence for the current Screen | Linked via Planner | Standalone |
+|---|---|---|
+| Only a Draft task in an active plan | The Planner can offer that task before the first plan approval | Unavailable |
+| Approved task in the active plan's current Frozen version | Available | Available |
+| Verified completed task with a matching approved pin, including archived work | Available | Available |
+| No qualifying task | Return to planning | Return to planning |
+
+For new work the Planner can add the approved mockup to the same Draft before
+freezing it. For delivered work, create an improvement task and preserve the
+original task and attempt. Show the current Screen revision beside the latest
+implemented revision. A previous implementation remains useful for reading
+when a Screen changes. It cannot authorize a save against the newer revision.
+
+Both designers can inspect neighboring project Screens for layout, navigation,
+shared styles and return behavior. Start from the recorded files and symbols,
+use the project's language servers when available and fall back to permitted
+source text. Distinguish current disk contents from historical evidence.
+The task guides reading by instruction. Selecting a Screen controls where the
+designer can save. Reading a different Screen never selects it.
+
+An accepted Planner offer fixes the linked targets. A standalone designer can
+discuss eligible Screens before selection and propose additions using a card.
+Only the person can confirm or dismiss the proposal, add or remove targets,
+or clear the selection in that same conversation. A stale proposal cannot
+overwrite a newer selection. Recheck eligibility and selection when publishing.
+Removal stops new saves for that Screen and retains history, approvals and
+earlier designs. Only the person approves a revision.
+
+### Sending an approved design to a Planner
+
+**Agreed with Mohammed on 2026-12-12, pending implementation.** The person
+chooses a new or existing Planner in the same project and the exact approved
+revision. Show its Screen, regions and task evidence as captured at save time.
+
+- **Send reference** delivers a card without starting a turn. Include the
+  reference in the next ordinary message the person sends to that Planner.
+- **Send and ask Planner** also shows the question and destination settings
+  for confirmation. After confirmation use the [existing message queue](2026-10-05-message-queue-design.md)
+  to start immediately when idle or wait when busy. If the card arrived and
+  the message failed, retry the message alone. Replays must never duplicate
+  the Planner, card or question.
+
+Approving a mockup never sends it automatically. Neither action by itself
+approves a plan, starts implementation or shares the designer's transcript.

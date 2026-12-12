@@ -2,6 +2,7 @@
 
 - Status: asked · review draft · 2026-12-12. No implementation or stage assignments.
 - Requested by Mohammed for Shadows Core and web.
+- Durable owners: [role catalog](../../core/specs/2026-09-24-harness-controls-design.md#project-conversation-roles), [Screen eligibility](../../core/specs/2026-10-03-project-planning-workspace-design.md#designer-eligibility-and-scope), [Planner handoff](../../core/specs/2026-10-03-project-planning-workspace-design.md#sending-an-approved-design-to-a-planner) and [role icons](../../frontend/specs/2026-11-01-visual-direction.md#project-role-icons).
 - Screen: [Web plan](../../frontend/plans/2026-12-12-project-agent-roles.md) · [Core plan](../../backend/plans/2026-12-12-project-agent-roles.md)
 - Extends [linked design sessions and Mockups](2026-12-10-ui-ux-mockups.md). Mohammed confirmed the product decisions below on 2026-12-12. Wire contracts and implementation remain under review.
 
@@ -101,19 +102,10 @@ fresh person action. The existing conversation controls own pending messages and
 original destination using the original payload. If delivery is unknown, label it unconfirmed until
 the idempotent queue reply resolves it. A copied or forked entry never triggers delivery.
 
-**Role metadata.** Core declares each project role's stable ID, display name, icon key, tone,
-supported CLIs, independent/linked entry modes, prompt source, skills, MCP policy and grant policy.
-Only expose display data, `entry_modes` and CLI availability to the picker. Register additional roles
-through the existing owners when implemented. No UI for creating arbitrary executable roles in this slice.
-Existing projects keep their Planner and designer settings. Never copy AYLUL profiles into this list.
-
-**One role, contextual capabilities.** Threads supplies durable identity. Harness resolves compatible
-providers and configuration. Grants maps the authenticated role and origin to a capability set used
-by native setup, MCP listing and invocation. A linked designer gets the common tools plus linked
-dialogue. A standalone designer gets the common tools plus target suggestions. Neither may change
-selection by MCP. The browser may hide unavailable actions, but sends no permissions or origin.
-Adding a supported provider never grants new tools. An unknown role or invalid combination fails
-closed. Existing CLI settings and built-in tool controls remain separate from Shadows MCP grants.
+**Role metadata.** [Project conversation roles in §12.6](../../core/specs/2026-09-24-harness-controls-design.md#project-conversation-roles)
+owns role identity, capabilities and future expansion. Expose only display data, `entry_modes`
+and CLI availability to the picker. The browser sends no permissions or origin. Neither designer
+may change selection by MCP. Preserve existing project settings and keep AYLUL profiles separate.
 
 **Target changes.** Standalone scope starts at 1. Replace it atomically while idle with no queued work.
 Compare the expected revision, normalize order, validate the resulting set and increment once on change.

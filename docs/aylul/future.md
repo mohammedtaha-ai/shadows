@@ -22,7 +22,7 @@ written beyond the vision). A feature leaves this list when it is delivered.
 
 Preliminary structure discussed on 2026-12-12. Engine choice and permission rules remain open.
 
-1. **Shadows Mockups.** Core owns [saved designs, revisions, approval and task references](../shared/requests/2026-12-10-ui-ux-mockups.md).
+1. **Shadows Mockups.** Core owns [saved designs, revisions, approval and task references](../core/specs/2026-10-03-project-planning-workspace-design.md#screen-mockups).
    The shared web client previews the design and its local interactions without requiring Desktop.
 2. **AYLUL Desktop.** Use the existing [Tauri shell](native/specs/2026-10-26-desktop-architecture-design.md)
    with a maintained browser engine. Keep the shared Shadows UI alongside a separate Browser panel.
