@@ -3235,6 +3235,9 @@
             "name": {
               "type": "string"
             },
+            "outputSchema": {
+              "description": "JSON Schema for the `structuredContent` payload. Supply this for tools that return `structuredContent` on success and `errorMessage` on failure in Code Mode."
+            },
             "type": {
               "enum": [
                 "function"
@@ -3267,6 +3270,9 @@
             "inputSchema": true,
             "name": {
               "type": "string"
+            },
+            "outputSchema": {
+              "description": "JSON Schema for the `structuredContent` payload. Supply this for tools that return `structuredContent` on success and `errorMessage` on failure in Code Mode."
             },
             "type": {
               "enum": [
@@ -3929,10 +3935,10 @@
       ]
     },
     "v2/ImageGenerationInputImage": {
-      "description": "A local image file successfully read for this exact image-generation request.",
+      "description": "An image file read for this request, with the path as it appears on the source computer.",
       "properties": {
         "path": {
-          "$ref": "#/definitions/v2/AbsolutePathBuf"
+          "$ref": "#/definitions/v2/LegacyAppPathString"
         },
         "sha256": {
           "description": "Lowercase SHA-256 of the file bytes read before image normalization.",
@@ -4298,6 +4304,13 @@
         },
         "httpOrigin": {
           "description": "HTTP origin of the effective configured endpoint, including plugin servers. Excludes credentials, path, query, and fragment; null for non-HTTP transports.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "httpUrl": {
+          "description": "Full configured HTTP endpoint URL, including any path and query. Null for stdio. Older servers omit this field.",
           "type": [
             "string",
             "null"
@@ -5013,6 +5026,9 @@
         "self_serve_business_usage_based",
         "business",
         "ent26",
+        "hc_consumption",
+        "law",
+        "finserv",
         "enterprise_cbp_automation",
         "enterprise_cbp_usage_based",
         "enterprise",
@@ -7261,6 +7277,13 @@
             }
           ],
           "description": "Optional client-supplied analytics source classification for this forked thread."
+        },
+        "useSearchMcp": {
+          "description": "Select MCP with true or native web search with false. If Apps is unavailable or managed settings require standalone search, Core uses native routing, including its existing hosted fallback. Omit to use existing routing.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -8206,7 +8229,7 @@
               "type": "object"
             },
             "inputImages": {
-              "description": "Observed local inputs for a completed generation, absent on older items.",
+              "description": "Observed file inputs for a completed generation, absent on older items.",
               "items": {
                 "$ref": "#/definitions/v2/ImageGenerationInputImage"
               },
@@ -8523,6 +8546,13 @@
         },
         "threadId": {
           "type": "string"
+        },
+        "useSearchMcp": {
+          "description": "Select MCP with true or native web search with false. If Apps is unavailable or managed settings require standalone search, Core uses native routing, including its existing hosted fallback. Omit to use existing routing.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
@@ -8954,6 +8984,13 @@
             }
           ],
           "description": "Optional client-supplied analytics source classification for this thread."
+        },
+        "useSearchMcp": {
+          "description": "Select MCP with true or native web search with false. If Apps is unavailable or managed settings require standalone search, Core uses native routing, including its existing hosted fallback. Omit to use existing routing.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "title": "ThreadStartParams",
@@ -9289,6 +9326,13 @@
     },
     "v2/Turn": {
       "properties": {
+        "clientTurnId": {
+          "description": "Opaque identifier supplied by the caller when starting this turn, if any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "completedAt": {
           "description": "Unix timestamp (in seconds) when the turn completed.",
           "format": "int64",
@@ -10312,5 +10356,5 @@
       "type": "object"
     }
   },
-  "version": "0.175.0"
+  "version": "0.177.3"
 }
