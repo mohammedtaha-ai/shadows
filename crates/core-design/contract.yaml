@@ -26,10 +26,14 @@ mockups: >
   projects/<project>/visualizations/<mockup>/v<revision>,
   with manifests and approval in SQLite. The Planner reads project files
   through the manifest. Approval compares the live Screen revision and checks
-  that the stored pages still render. Preview
-  inlines local stylesheets and manifest raster images, including relative CSS
-  url() references, without executable markup or external assets. Broken or
-  unsupported CSS asset references refuse the draft before publication.
+  that the stored pages still render. Preview preserves inline SVG, forms,
+  event handlers and scripts. It removes submission targets, preserves fragment
+  references and embeds local CSS, images and browser-ready .js/.mjs from
+  the manifest. Broken asset references and nested frames refuse the draft.
+  One exported image without index.html gets a generated entry within the
+  same file and byte limits. Standalone SVG requires a complete SVG root in
+  the SVG namespace. SVG, scripts and source attachments in other languages
+  round-trip as UTF-8. Unrecognized source types are inert text/plain.
   Each successful save records its exact revision in the design conversation
   in the same transaction. Replay does not append a second entry.
   Save and approval decode PNG, JPEG and WebP with a 128 MiB decoder allocation

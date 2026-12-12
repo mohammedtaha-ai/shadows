@@ -1,4 +1,4 @@
-//! MCP translation for static mockup authoring.
+//! MCP translation for portable mockup authoring.
 
 use rmcp::{
     handler::server::{tool::Extension, wrapper::Parameters},
@@ -69,7 +69,7 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Publish an immutable mockup draft for a selected Screen. Include index.html, optional local CSS and raster assets, and optional named regions. Use expected_revision from mockup_targets even when the Screen revision changes."
+        description = "Save a Screen draft using expected_revision from mockup_targets. Supply index.html with local CSS, inline SVG, forms and optional inline or bundled .js/.mjs scripts. JavaScript runs on demand with sample data only. No remote dependencies, form submissions or nested frames. Or supply one SVG/PNG/JPEG/WebP export and leave room for generated index.html. Attach source in any language as UTF-8 text. Use encoding utf8 for text and SVG, base64 for raster images. Max 16 files and 512 KiB decoded including index.html. Optional named regions must match data-mockup-region markers."
     )]
     async fn mockup_save(
         &self,

@@ -253,16 +253,17 @@ impl Design {
                 .into_iter()
                 .find(|file| file.path == path)
                 .ok_or(StorageError::NotFound("mockup file"))?;
-            let (encoding, content) = if file.media_type.starts_with("text/") {
-                (
-                    "utf8",
-                    String::from_utf8(bytes).map_err(|_| {
-                        StorageError::Unavailable("mockup text is not UTF-8".into())
-                    })?,
-                )
-            } else {
-                ("base64", STANDARD.encode(bytes))
-            };
+            let (encoding, content) =
+                if file.media_type.starts_with("text/") || file.media_type == "image/svg+xml" {
+                    (
+                        "utf8",
+                        String::from_utf8(bytes).map_err(|_| {
+                            StorageError::Unavailable("mockup text is not UTF-8".into())
+                        })?,
+                    )
+                } else {
+                    ("base64", STANDARD.encode(bytes))
+                };
             Ok(MockupFileContent {
                 file,
                 encoding,

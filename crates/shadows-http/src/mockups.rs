@@ -11,7 +11,8 @@ use shadows_core::{MockupPage, MockupQuery, MockupRevision, ProjectId};
 use super::{AppState, Failure, failure::ErrorBody};
 
 const PREVIEW_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; \
-    img-src data:; base-uri 'none'; form-action 'none'";
+    img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; \
+    frame-src 'none'; worker-src 'none'; object-src 'none'";
 
 #[utoipa::path(
     get, path="/api/projects/{id}/mockups", tag="design", operation_id="list_mockups",
@@ -117,12 +118,12 @@ pub(super) async fn preview(
             )
         }
     };
-    // The document policy also applies when the web client renders fetched HTML in srcdoc.
+    // Direct navigation stays inert. The client must explicitly enable scripts in its sandbox.
     let document = format!(
         "<!doctype html><meta charset=utf-8>\
-         <meta http-equiv=\"Content-Security-Policy\" content=\"{PREVIEW_POLICY}\">{body}"
+         <meta http-equiv=\"Content-Security-Policy\" content=\"{PREVIEW_POLICY}; script-src 'unsafe-inline' data:\">{body}"
     );
-    let policy = format!("sandbox; {PREVIEW_POLICY}");
+    let policy = format!("sandbox; script-src 'none'; {PREVIEW_POLICY}");
     (
         status,
         [

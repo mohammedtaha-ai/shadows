@@ -23,8 +23,11 @@
 name: web-api
 mockup_queries: >
   Metadata, approval and preview use the generated mockup endpoints. Preview
-  fetches the exact saved revision and page for a sandboxed iframe. One project
-  prefix invalidates its lists, metadata and previews.
+  fetches the exact saved revision and page for a sandboxed iframe. The shared
+  browser opens it with scripts disabled. Explicit activation runs that page
+  in a nested allow-scripts sandbox with an opaque origin. Stop, reload, page
+  and revision changes reset activation. One project prefix invalidates its
+  lists, metadata and previews.
 project_thread_order: "threadsQuery preserves Core's latest-assistant-reply order; unanswered conversations follow by newest creation sequence."
 part_layers: 'PartContent carries folder and layers through the existing design operations.'
 version: 1

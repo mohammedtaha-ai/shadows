@@ -73,7 +73,7 @@ fn portable_preview_inlines_styles_and_keeps_external_effects_out() {
             MockupFileInput {
                 path: "index.html".into(),
                 encoding: "utf8".into(),
-                content: r#"<link rel="stylesheet" href="main.css"><main data-mockup-region="login"><h1>Login</h1><script>document.title='bad'</script></main>"#.into(),
+                content: r#"<link rel="stylesheet" href="main.css"><main data-mockup-region="login"><h1>Login</h1><iframe src="https://example.invalid"></iframe></main>"#.into(),
             },
             MockupFileInput {
                 path: "main.css".into(),
@@ -94,4 +94,125 @@ fn portable_preview_inlines_styles_and_keeps_external_effects_out() {
     assert!(!preview.contains("href="));
     valid.files[0].path = "../index.html".into();
     assert!(valid.preview_for_test().is_err());
+}
+
+fn draft(files: &[(&str, &str)]) -> SaveMockup {
+    SaveMockup {
+        screen: core_threads::DesignScreenRef {
+            id: "E1".into(),
+            revision: 1,
+        },
+        expected_revision: 0,
+        files: files
+            .iter()
+            .map(|&(path, content)| MockupFileInput {
+                path: path.into(),
+                encoding: "utf8".into(),
+                content: content.into(),
+            })
+            .collect(),
+        regions: vec![],
+    }
+}
+
+#[test]
+fn forms_vectors_and_local_scripts_survive_preview_with_source_files() {
+    let page = r##"<form action="/submit" onsubmit="return false"><input>
+        <button formaction="/other" onclick="toggle()">راوتر</button></form>
+        <svg viewBox="0 0 40 40"><defs><path id="port" d="M1 2h8"/></defs>
+        <use href="#port" style="fill:url(#ink)"/></svg>
+        <img src="router.svg"><script>let count=0</script><script defer src="js/app.js"></script>"##;
+    let preview = draft(&[
+        ("index.html", page),
+        ("add-error.html", page),
+        (
+            "router.svg",
+            r#"<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>"#,
+        ),
+        ("js/app.js", "function toggle(){count++}"),
+        ("src/Screen.dart", "class Screen {}"),
+        ("src/Router.tsx", "export default () => <div />"),
+    ])
+    .preview_for_test()
+    .unwrap();
+    for expected in [
+        "<form",
+        "راوتر",
+        "onclick=",
+        "href=\"#port\"",
+        "url(#ink)",
+        "data:image/svg+xml;base64,",
+        "let count=0",
+        "data:text/javascript;base64,",
+    ] {
+        assert!(preview.contains(expected), "{expected}: {preview}");
+    }
+    assert!(!preview.contains("action="));
+    assert!(!preview.contains("class Screen"));
+}
+
+#[test]
+fn external_content_and_uncompiled_script_sources_are_refused_with_context() {
+    for (page, reason) in [
+        (
+            r#"<script src="https://example.invalid/app.js"></script>"#,
+            "app.js",
+        ),
+        (r#"<script src="app.tsx"></script>"#, "app.tsx"),
+        (r#"<script src="../app.js"></script>"#, "inside"),
+        (r#"<iframe></iframe>"#, "iframe"),
+        (r#"<object></object>"#, "object"),
+        (r#"<meta http-equiv="refresh" content="1">"#, "metadata"),
+    ] {
+        let err = draft(&[
+            ("index.html", "<main/>"),
+            ("add-error.html", page),
+            ("app.tsx", "source"),
+        ])
+        .preview_for_test()
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err.contains("add-error.html") && err.contains(reason),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn a_vector_export_can_accompany_any_language_without_handwritten_html() {
+    let preview = draft(&[
+        ("chart.py", "print('source only')"),
+        (
+            "chart.svg",
+            r#"<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="5"/></svg>"#,
+        ),
+    ])
+    .preview_for_test()
+    .unwrap();
+    assert!(preview.contains("data:image/svg+xml;base64,"));
+    assert!(!preview.contains("print("));
+}
+
+#[test]
+fn reject_broken_exports_and_source_only_bundles() {
+    for body in [
+        "",
+        "<html/>",
+        "<svg><path></svg>",
+        "<svg/>",
+        r#"<svg xmlns="http://www.w3.org/2000/svg">"#,
+    ] {
+        let err = draft(&[("router.svg", body)])
+            .preview_for_test()
+            .unwrap_err();
+        assert!(err.to_string().contains("router.svg"), "{err}");
+    }
+    assert!(
+        draft(&[("screen.dart", "class Demo {}")])
+            .preview_for_test()
+            .unwrap_err()
+            .to_string()
+            .contains("index.html")
+    );
 }

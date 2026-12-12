@@ -1,4 +1,4 @@
-//! Validation and storage of static mockup files.
+//! Validation and storage of portable mockup files.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -67,7 +67,10 @@ impl Bundle {
             }
             let media = Self::media(&file.path)?;
             let bytes = match (media, file.encoding.as_str()) {
-                ("text/html" | "text/css", "utf8") => file.content.as_bytes().to_vec(),
+                (
+                    "text/html" | "text/css" | "text/javascript" | "text/plain" | "image/svg+xml",
+                    "utf8",
+                ) => file.content.as_bytes().to_vec(),
                 ("image/png" | "image/jpeg" | "image/webp", "base64") => {
                     STANDARD.decode(&file.content).map_err(|_| {
                         DesignError::InvalidCommand(format!("invalid base64 for {}", file.path))
@@ -87,7 +90,28 @@ impl Bundle {
             files.insert(file.path.clone(), bytes);
         }
         if !files.contains_key("index.html") {
-            return Err(DesignError::InvalidCommand("index.html is required".into()));
+            // An exported visual can stand alone alongside the original source.
+            let visuals: Vec<_> = files
+                .keys()
+                .filter(|p| Self::media(p).is_ok_and(|media| media.starts_with("image/")))
+                .collect();
+            let [image] = visuals.as_slice() else {
+                return Err(DesignError::InvalidCommand(
+                    "include index.html with browser-ready content or a single SVG, PNG, JPEG or WebP export alongside the source".into()
+                ));
+            };
+            let page = format!(
+                r#"<style>body{{margin:0}}img{{display:block;max-width:100%;margin:auto}}</style><img src="{image}" alt="Design">"#
+            );
+            if files.len() == 16
+                || total + page.len() > MAX_BYTES
+                || !names.insert("index.html".into())
+            {
+                return Err(DesignError::InvalidCommand(
+                    "leave room for the generated index.html within 16 files and 512 KiB".into(),
+                ));
+            }
+            files.insert("index.html".into(), page.into_bytes());
         }
         let bundle = Self { files };
         let mut regions = BTreeSet::new();
@@ -115,6 +139,10 @@ impl Bundle {
     ) -> Result<(), DesignError> {
         for (path, bytes) in &self.files {
             let format = match Self::media(path)? {
+                "image/svg+xml" => {
+                    validate_svg(path, bytes)?;
+                    continue;
+                }
                 "image/png" => image::ImageFormat::Png,
                 "image/jpeg" => image::ImageFormat::Jpeg,
                 "image/webp" => image::ImageFormat::WebP,
@@ -144,12 +172,13 @@ impl Bundle {
         match path.rsplit_once('.').map(|(_, extension)| extension) {
             Some("html") => Ok("text/html"),
             Some("css") => Ok("text/css"),
+            Some("js" | "mjs") => Ok("text/javascript"),
+            Some("svg") => Ok("image/svg+xml"),
             Some("png") => Ok("image/png"),
             Some("jpg" | "jpeg") => Ok("image/jpeg"),
             Some("webp") => Ok("image/webp"),
-            _ => Err(DesignError::InvalidCommand(format!(
-                "unsupported mockup file {path}"
-            ))),
+            // Source attachments are opaque text, never executable entry points.
+            _ => Ok("text/plain"),
         }
     }
 
@@ -216,6 +245,57 @@ impl Bundle {
             );
         }
         Ok(Self { files })
+    }
+}
+
+// Standalone SVG is decoded as an image by the browser, so it must be XML
+// with one SVG root. Inline SVG instead follows the HTML parser's rules.
+fn validate_svg(path: &str, bytes: &[u8]) -> Result<(), DesignError> {
+    use quick_xml::{
+        NsReader,
+        events::Event,
+        name::{Namespace, ResolveResult},
+    };
+
+    let invalid = || {
+        DesignError::InvalidCommand(format!(
+            "{path}: expected a complete SVG document with xmlns=\"http://www.w3.org/2000/svg\""
+        ))
+    };
+    let mut reader = NsReader::from_reader(bytes);
+    let mut depth = 0usize;
+    let mut seen = false;
+    loop {
+        let (ns, event) = reader.read_resolved_event().map_err(|_| invalid())?;
+        match &event {
+            Event::Start(node) | Event::Empty(node) => {
+                if depth == 0 {
+                    if seen
+                        || node.local_name().as_ref() != b"svg"
+                        || ns != ResolveResult::Bound(Namespace(b"http://www.w3.org/2000/svg"))
+                    {
+                        return Err(invalid());
+                    }
+                    seen = true;
+                }
+                if node.attributes().any(|attr| attr.is_err()) {
+                    return Err(invalid());
+                }
+                if matches!(event, Event::Start(_)) {
+                    depth += 1;
+                }
+            }
+            Event::End(_) => depth = depth.checked_sub(1).ok_or_else(invalid)?,
+            Event::DocType(_) => return Err(invalid()),
+            Event::Text(text)
+                if depth == 0 && !text.as_ref().iter().all(u8::is_ascii_whitespace) =>
+            {
+                return Err(invalid());
+            }
+            Event::Eof if seen && depth == 0 => return Ok(()),
+            Event::Eof => return Err(invalid()),
+            _ => {}
+        }
     }
 }
 

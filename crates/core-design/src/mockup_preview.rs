@@ -1,4 +1,4 @@
-//! Render a static preview from verified, manifest-listed files.
+//! Prepare a self-contained preview from verified, manifest-listed files.
 
 use std::{
     cell::{Cell, RefCell},
@@ -24,70 +24,110 @@ impl Bundle {
         let mut found = BTreeSet::new();
         let inlined = Cell::new(0);
         let style = RefCell::new(String::new());
-        let output = rewrite_str(html, RewriteStrSettings {
-            element_content_handlers: vec![
-                element!("script,iframe,frame,frameset,object,embed,base,form,svg,math,video,audio,source,template,noscript", |_| {
-                    Err(reject("unsupported active element").into())
-                }),
-                element!("meta[http-equiv]", |_| Err(reject("HTTP metadata is unsupported").into())),
-                text!("style", |chunk| {
-                    let mut style = style.borrow_mut();
-                    style.push_str(chunk.as_str());
-                    if chunk.last_in_text_node() {
-                        let css = self.preview_css(page, &style, &inlined)?;
-                        chunk.replace(&css, ContentType::Html);
-                        style.clear();
-                    } else {
-                        chunk.remove();
-                    }
-                    Ok(())
-                }),
-                element!("*", |el| {
-                    for attr in el.attributes() {
-                        let key = attr.name();
-                        if key.starts_with("on")
-                            || matches!(key.as_str(), "srcdoc" | "srcset" | "ping" | "formaction" | "action")
+        let output = rewrite_str(
+            html,
+            RewriteStrSettings {
+                element_content_handlers: vec![
+                    element!(
+                        "iframe,frame,frameset,object,embed,base,video,audio,source,noscript",
+                        |el| {
+                            Err(reject(format!("unsupported element <{}>", el.tag_name())).into())
+                        }
+                    ),
+                    element!("meta[http-equiv]", |_| Err(reject(
+                        "HTTP metadata is unsupported"
+                    )
+                    .into())),
+                    text!("style", |chunk| {
+                        let mut style = style.borrow_mut();
+                        style.push_str(chunk.as_str());
+                        if chunk.last_in_text_node() {
+                            let css = self.preview_css(page, &style, &inlined)?;
+                            chunk.replace(&css, ContentType::Html);
+                            style.clear();
+                        } else {
+                            chunk.remove();
+                        }
+                        Ok(())
+                    }),
+                    element!("*", |el| {
+                        for attr in [
+                            "action",
+                            "formaction",
+                            "target",
+                            "formtarget",
+                            "ping",
+                            "srcdoc",
+                            "srcset",
+                        ] {
+                            el.remove_attribute(attr);
+                        }
+                        if let Some(id) = el.get_attribute("data-mockup-region")
+                            && !found.insert(id)
                         {
-                            return Err(reject("unsupported active attribute").into());
+                            return Err(reject("duplicate region marker").into());
                         }
-                    }
-                    if let Some(id) = el.get_attribute("data-mockup-region") && !found.insert(id) {
-                        return Err(reject("duplicate region marker").into());
-                    }
-                    let tag = el.tag_name();
-                    if let Some(css) = el.get_attribute("style") {
-                        el.set_attribute("style", &self.preview_css(page, &css, &inlined)?)?;
-                    }
-                    if tag == "link" {
-                        if el.get_attribute("rel").as_deref() != Some("stylesheet") {
-                            return Err(reject("only local stylesheet links are supported").into());
+                        let tag = el.tag_name();
+                        if let Some(css) = el.get_attribute("style") {
+                            el.set_attribute("style", &self.preview_css(page, &css, &inlined)?)?;
                         }
-                        let relative = el.get_attribute("href").ok_or_else(|| reject("missing stylesheet href"))?;
-                        let key = asset_path(page, &relative)?;
-                        if Self::media(&key)? != "text/css" {
-                            return Err(reject("stylesheet must name CSS").into());
-                        }
-                        let css = self.text(&key)?;
-                        add_inline_bytes(&inlined, css.len(), page)?;
-                        let css = self.preview_css(&key, css, &inlined)?;
-                        if css.contains('<') {
-                            return Err(reject("invalid CSS markup").into());
-                        }
-                        el.replace(&format!("<style>{css}</style>"), ContentType::Html);
-                    } else {
-                        el.remove_attribute("href");
-                        if let Some(relative) = el.get_attribute("src") {
-                            if tag != "img" {
-                                return Err(reject("only local raster images may have a source").into());
+                        if tag == "link" {
+                            if el.get_attribute("rel").as_deref() != Some("stylesheet") {
+                                return Err(
+                                    reject("only local stylesheet links are supported").into()
+                                );
                             }
-                            el.set_attribute("src", &self.preview_image(page, &relative, &inlined)?)?;
+                            let relative = el
+                                .get_attribute("href")
+                                .ok_or_else(|| reject("missing stylesheet href"))?;
+                            let key = asset_path(page, &relative)?;
+                            if Self::media(&key)? != "text/css" {
+                                return Err(reject("stylesheet must name CSS").into());
+                            }
+                            let css = self.text(&key)?;
+                            add_inline_bytes(&inlined, css.len(), page)?;
+                            let css = self.preview_css(&key, css, &inlined)?;
+                            if css.contains('<') {
+                                return Err(reject("invalid CSS markup").into());
+                            }
+                            el.replace(&format!("<style>{css}</style>"), ContentType::Html);
+                        } else {
+                            for attr in ["href", "xlink:href"] {
+                                if let Some(value) = el.get_attribute(attr) {
+                                    if tag == "image" && !value.starts_with('#') {
+                                        el.set_attribute(
+                                            attr,
+                                            &self.preview_asset(page, &value, false, &inlined)?,
+                                        )?;
+                                    } else if !value.starts_with('#') {
+                                        el.remove_attribute(attr);
+                                    }
+                                }
+                            }
+                            if let Some(relative) = el.get_attribute("src") {
+                                if !matches!(tag.as_str(), "img" | "script") {
+                                    return Err(
+                                        reject(format!("unsupported src on <{tag}>")).into()
+                                    );
+                                }
+                                el.set_attribute(
+                                    "src",
+                                    &self.preview_asset(
+                                        page,
+                                        &relative,
+                                        tag == "script",
+                                        &inlined,
+                                    )?,
+                                )?;
+                            }
                         }
-                    }
-                    Ok(())
-                }),
-            ],
-            ..RewriteStrSettings::default()
-        }).map_err(|error| invalid(page, &error.to_string()))?;
+                        Ok(())
+                    }),
+                ],
+                ..RewriteStrSettings::default()
+            },
+        )
+        .map_err(|error| invalid(page, &error.to_string()))?;
         if expected_regions.is_some_and(|expected| expected != &found) {
             return Err(invalid(
                 page,
@@ -105,21 +145,25 @@ impl Bundle {
         std::str::from_utf8(bytes).map_err(|_| invalid(path, "invalid UTF-8"))
     }
 
-    fn preview_image(
+    fn preview_asset(
         &self,
         source: &str,
         relative: &str,
+        script: bool,
         inlined: &Cell<usize>,
     ) -> Result<String, DesignError> {
         let key = asset_path(source, relative)?;
         let media = Self::media(&key)?;
-        if !media.starts_with("image/") {
-            return Err(invalid(&key, "image source must name a local raster asset"));
+        if script && media != "text/javascript" {
+            return Err(invalid(&key, "supply a browser-ready .js or .mjs bundle"));
+        }
+        if !script && !media.starts_with("image/") {
+            return Err(invalid(&key, "expected a local image"));
         }
         let bytes = self
             .files
             .get(&key)
-            .ok_or_else(|| invalid(&key, "image is absent from the mockup"))?;
+            .ok_or_else(|| invalid(&key, "file is absent from the mockup"))?;
         add_inline_bytes(inlined, bytes.len().div_ceil(3) * 4, source)?;
         Ok(format!("data:{media};base64,{}", STANDARD.encode(bytes)))
     }
@@ -134,7 +178,11 @@ impl Bundle {
         let mut output = String::with_capacity(css.len());
         let mut cursor = 0;
         let mut image = |range: std::ops::Range<usize>, url: &str| {
-            let data = self.preview_image(source, url, inlined)?;
+            // Fragment references name paints, masks and filters in the same SVG.
+            if url.starts_with('#') {
+                return Ok(());
+            }
+            let data = self.preview_asset(source, url, false, inlined)?;
             output.push_str(&css[cursor..range.start]);
             output.push_str(&format!("url({data})"));
             cursor = range.end;
@@ -175,7 +223,7 @@ fn css_urls<'i>(
                     .iter()
                     .any(|unsupported| name.eq_ignore_ascii_case(unsupported)) =>
             {
-                return Err(parser.new_custom_error(invalid("CSS", "use url() for raster assets")));
+                return Err(parser.new_custom_error(invalid("CSS", "use url() for image assets")));
             }
             Token::Function(_)
             | Token::ParenthesisBlock
@@ -194,6 +242,12 @@ fn css_urls<'i>(
 }
 
 fn asset_path(source: &str, relative: &str) -> Result<String, DesignError> {
+    if relative.contains(':') || relative.starts_with('/') || relative.contains('\\') {
+        return Err(invalid(
+            source,
+            &format!("expected a relative bundle path, got {relative}"),
+        ));
+    }
     let mut parts = source.split('/').collect::<Vec<_>>();
     parts.pop();
     for part in relative.split('/') {
@@ -216,8 +270,8 @@ fn add_inline_bytes(inlined: &Cell<usize>, bytes: usize, page: &str) -> Result<(
     Ok(())
 }
 
-fn reject(message: &'static str) -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::InvalidInput, message)
+fn reject(message: impl Into<String>) -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::InvalidInput, message.into())
 }
 
 fn invalid(page: &str, reason: &str) -> DesignError {

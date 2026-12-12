@@ -46,7 +46,7 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
       )}
       {selection && exact.isPending && <SkeletonContent label="Loading mockup revision…" />}
       {exact.isError && <ErrorLine error={exact.error} />}
-      {revision && <RevisionPreview key={`${revision.mockup_id}:${revision.revision}`} projectId={projectId}
+      {revision && <RevisionPreview key={`${projectId}:${revision.mockup_id}:${revision.revision}`} projectId={projectId}
         revision={revision} parentId={parentId} />}
     </section>
   )
@@ -57,6 +57,8 @@ function RevisionPreview({ projectId, revision, parentId }: {
 }) {
   const client = useQueryClient()
   const [file, setFile] = useState(revision.entry_file)
+  const [interactive, setInteractive] = useState(false)
+  const [reload, setReload] = useState(0)
   const preview = useQuery(mockupPreviewQuery(projectId, revision, file))
   const attempt = useRef<Attempt | null>(null)
   const approve = useMutation({
@@ -104,22 +106,47 @@ function RevisionPreview({ projectId, revision, parentId }: {
           )}
         </p>
       )}
-      <div className="flex items-center justify-between gap-2">
-        <select aria-label="Mockup page" value={file} onChange={event => setFile(event.target.value)}
+      <div className="flex flex-wrap items-center gap-2">
+        <select aria-label="Mockup page" value={file} onChange={event => {
+          setInteractive(false)
+          setFile(event.target.value)
+        }}
           className="max-w-full rounded-md border border-input bg-card p-1.5 text-sm">
           {pages.map(page => <option key={page.path} value={page.path}>{page.path}</option>)}
         </select>
-        <Button size="sm" variant="ghost" disabled={preview.isFetching} onClick={() => void preview.refetch()}>
+        <Button size="sm" variant="outline" disabled={!preview.isSuccess}
+          onClick={() => setInteractive(active => !active)}>
+          {interactive ? 'Stop JavaScript' : 'Run JavaScript'}
+        </Button>
+        <Button size="sm" variant="ghost" disabled={preview.isFetching} onClick={() => {
+          setInteractive(false)
+          setReload(value => value + 1)
+          void preview.refetch()
+        }}>
           Reload preview
         </Button>
       </div>
+      {interactive && <p className="text-xs text-muted-foreground" role="status">
+        Interactive preview. Use sample data only. Stopping resets the page.
+      </p>}
       {preview.isPending && <SkeletonContent label="Loading preview…" />}
       {preview.isError && <ErrorLine error={preview.error} />}
       {preview.isSuccess && (
-        <iframe title={`Mockup ${revision.screen_id} revision ${revision.revision}`}
-          sandbox="" referrerPolicy="no-referrer" srcDoc={preview.data}
+        <iframe key={`${file}:${interactive}:${reload}`} title={`Mockup ${revision.screen_id} revision ${revision.revision}`}
+          sandbox={interactive ? 'allow-scripts' : ''} referrerPolicy="no-referrer"
+          srcDoc={interactive ? interactiveDocument(preview.data) : preview.data}
           className="min-h-[28rem] w-full rounded-lg border border-border bg-white" />
       )}
     </div>
   )
+}
+
+// Keep navigation restrictions in a separate document the design cannot modify.
+// The inner document also has Core's CSP. Neither frame shares the app's origin.
+function interactiveDocument(html: string) {
+  const content = html.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
+  return `<!doctype html><meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src about:; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'">
+    <style>html,body,iframe{width:100%;height:100%;margin:0;border:0;display:block}</style>
+    <iframe title="Interactive design" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${content}"></iframe>`
 }

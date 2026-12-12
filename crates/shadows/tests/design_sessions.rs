@@ -129,7 +129,12 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     let mut input = json!({
         "command_id":"save-login", "screen":{"id":screen["id"],"revision":screen["revision"]},
         "expected_revision":0,
-        "files":[{"path":"index.html","encoding":"utf8","content":"<main><h1>Login</h1></main>"}],
+        "files":[
+            {"path":"index.html","encoding":"utf8","content":"<main><h1>Login</h1></main>"},
+            {"path":"add-error.html","encoding":"utf8","content":"<form><svg><path d='M1 2h8'/></svg><button>Try</button></form><script src='app.js'></script>"},
+            {"path":"app.js","encoding":"utf8","content":"document.querySelector('button').onclick = () => false"},
+            {"path":"Login.dart","encoding":"utf8","content":"class Login {}"}
+        ],
     });
     let first = listening::ok(&child_mcp, "mockup_save", input.clone()).await;
     let updated = listening::ok(&child_mcp, "mockup_targets", json!({})).await;
@@ -213,6 +218,11 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         .await
         .unwrap();
     assert_eq!(preview.status(), StatusCode::OK);
+    let policy = preview.headers()[header::CONTENT_SECURITY_POLICY]
+        .to_str()
+        .unwrap();
+    assert!(policy.starts_with("sandbox;"));
+    assert!(policy.contains("script-src 'none'"));
     assert_eq!(
         preview.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
         origin
@@ -220,6 +230,9 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     let bytes = to_bytes(preview.into_body(), 4096).await.unwrap();
     let document = std::str::from_utf8(&bytes).unwrap();
     assert!(document.contains("http-equiv=\"Content-Security-Policy\""));
+    assert!(document.contains("script-src 'unsafe-inline' data:"));
+    assert!(document.contains("form-action 'none'"));
+    assert!(document.contains("connect-src 'none'"));
     assert!(document.contains("<h1>Login</h1>"));
     verify_task_mockup(&server, id, &screen).await;
     assert!(
@@ -406,6 +419,16 @@ async fn verify_task_mockup(
     )
     .await;
     assert_eq!(file["content"], "<main><h1>Login</h1></main>");
+    let source = listening::ok(
+        &executor,
+        "task_mockup_file",
+        json!({
+            "mockup_id":mockup,"revision":1,"path":"Login.dart"
+        }),
+    )
+    .await;
+    assert_eq!(source["content"], "class Login {}");
+    assert_eq!(source["encoding"], "utf8");
     for (revision, path) in [(2, "index.html"), (1, "../index.html")] {
         assert!(
             listening::call(

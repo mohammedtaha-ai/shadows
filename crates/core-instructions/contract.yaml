@@ -61,8 +61,9 @@ functions:
       # (no such project); CommandConflict.
     designer_instructions:
       signature: "(&self, project: &ProjectId) -> Result<DesignerInstructions, InstructionsError>"
-      # Compiled role prompt and starter skill versions plus the latest project
-      # additions. An unknown or removed project is refused.
+      # Compiled role prompt including optional browser interactions and source
+      # attachments, starter skill versions and project additions. An unknown
+      # or removed project is refused.
     save_designer_instructions:
       signature: "(&self, command_id: String, project: &ProjectId, body: &str) -> Result<InstructionsVersion, InstructionsError>"
       # CodexDesignerInstructionsSave records a version independently of the
