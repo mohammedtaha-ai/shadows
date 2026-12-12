@@ -32,3 +32,9 @@ export async function refreshDesignScope(cache: QueryClient, project: string, th
   ]
   await Promise.all(keys.map(queryKey => cache.invalidateQueries({ queryKey })))
 }
+
+export function dismissSuggestion(threadId: string, entryId: string, commandId: string) {
+  return unwrap(client.POST('/api/threads/{id}/design-target-suggestions/{entry_id}/dismiss', {
+    params: { path: { id: threadId, entry_id: entryId } }, body: { command_id: commandId },
+  }))
+}

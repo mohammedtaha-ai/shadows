@@ -1,3 +1,4 @@
+import { DesignerRunning } from './design-scope'
 import { DesignTargets } from './design-targets'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: the open conversation's pane — header, messages, composer, and
@@ -316,6 +317,7 @@ function Conversation({
             onOpenSubagent={openAgent}
           />
         ) : (
+          <DesignerRunning.Provider value={!c.known || c.running !== null}>
           <Messages
             entries={c.entries.data}
             loading={!c.stream.caughtUp}
@@ -336,6 +338,7 @@ function Conversation({
             onOpenContext={openContext}
             onOpenMockup={openMockup}
           />
+          </DesignerRunning.Provider>
         )}
         <WaitingMessages threadId={threadId} running={c.running !== null} />
         <Composer

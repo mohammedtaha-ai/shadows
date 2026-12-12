@@ -1,3 +1,4 @@
+import { DesignTargetSuggestion } from './design-target-suggestion'
 // One job: how one durable thread entry reads in the conversation — a
 // message, a subagent's card, a plan card, or a system line. Tool calls are
 // drawn as groups by `ToolGroup`.
@@ -99,6 +100,9 @@ export function Entry({
     return readOnly ? <p>{entry.body}</p> : <DesignSessionCard projectId={projectId} entry={entry} />
   }
   if (entry.kind === 'DesignSessionMessage') return <DesignSessionMessage projectId={projectId} entry={entry} />
+  if (entry.kind === 'DesignTargetSuggestion') {
+    return readOnly ? <p dir="auto">{entry.body}</p> : <DesignTargetSuggestion entry={entry} projectId={projectId} />
+  }
   if (entry.kind === 'MockupSaved') {
     const { mockup_id, revision, screen_id } = entry.card ?? {}
     if (typeof mockup_id !== 'string' || typeof revision !== 'number') return <p>{entry.body}</p>

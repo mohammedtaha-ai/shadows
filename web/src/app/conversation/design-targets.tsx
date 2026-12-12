@@ -1,13 +1,12 @@
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useRef, useState } from 'react'
-import { attemptFor, type Attempt } from '@/api/command-id'
-import { designTargetsQuery, refreshDesignScope, setDesignTargets, type ScreenScope, type Target, type TargetFilter } from '@/api/design-targets'
-import { queuedQuery, type PlanningThread } from '@/api/threads'
+import { useState } from 'react'
+import { useScopeBusy, useScopeWrite } from './design-scope'
+import { designTargetsQuery, type ScreenScope, type Target, type TargetFilter } from '@/api/design-targets'
+import { type PlanningThread } from '@/api/threads'
 import { elementsQuery } from '@/api/project-state'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
-import { anchorWriteKey } from './carried-send'
 
 export function ScopeList({ targets, remove }: { targets: ScreenScope[]; remove?: (id: string) => void }) {
   return <div className="flex flex-wrap items-center gap-1.5">
@@ -18,25 +17,6 @@ export function ScopeList({ targets, remove }: { targets: ScreenScope[]; remove?
       {remove && <button type="button" className="px-1 text-base" aria-label={'Remove ' + screen.id} onClick={() => remove(screen.id)}>×</button>}
     </span>)}
   </div>
-}
-
-export function useScopeBusy(threadId: string | undefined, running: boolean) {
-  const sending = useIsMutating({ mutationKey: anchorWriteKey(threadId ?? null), exact: true })
-  const queue = useQuery({ ...queuedQuery(threadId ?? ''), enabled: !!threadId })
-  return running || sending > 0 || (!!threadId && queue.data?.length !== 0)
-}
-
-export function useScopeWrite(projectId: string, threadId?: string) {
-  const cache = useQueryClient()
-  const attempt = useRef<Attempt | null>(null)
-  return useMutation({
-    mutationFn: ({ revision, targets, suggestion }: { revision: number; targets: ScreenScope[]; suggestion?: string }) => {
-      if (!threadId) throw new Error('Missing designer conversation')
-      attempt.current = attemptFor(attempt.current, { threadId, revision, targets, suggestion })
-      return setDesignTargets(threadId, attempt.current.commandId, revision, targets, suggestion)
-    },
-    onSettled: () => refreshDesignScope(cache, projectId, threadId),
-  })
 }
 
 function Evidence({ target }: { target: Target }) {
