@@ -1,3 +1,4 @@
+# Screen links retain the viewed revision for standalone design.
 # Owns the screens that show a project's state, its tables and screens, and where a topic
 # is in the code, read only, over Core's answers. Nothing here writes.
 #

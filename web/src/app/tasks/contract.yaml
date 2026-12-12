@@ -1,3 +1,4 @@
+# Task details and saved briefs link to designer drafts by original workflow, version and task.
 name: web-tasks
 mockup_references: Both task details and attempt briefs link the exact mockup revision and show the pinned regions.
 version: 1

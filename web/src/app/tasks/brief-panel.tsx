@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: an attempt's saved context drawn as Core recorded it, from the plan version the attempt began on.
 
@@ -114,6 +115,8 @@ function Brief({ brief }: { brief: AttemptBrief }) {
         <span className="font-semibold">Original plan</span>{' '}
         <span dir="auto">{context.plan.title}</span>, version {context.plan.version}; saved {brief.captured_at}
       </p>
+      <Link to="/projects/$projectId/new" params={{ projectId: attempt.project_id }} className="text-primary underline"
+        search={{ role: 'ui_ux', workflow_id: attempt.workflow_id, version: attempt.version, task: attempt.task }}>Design screens</Link>
       <p dir="auto" className="whitespace-pre-wrap break-words">{context.task.goal}</p>
       <p className="text-muted-foreground">
         base {attempt.model} · map revision {context.map_revision} · standards {context.standards.base}

@@ -1,5 +1,5 @@
 import { DesignTargets } from './design-targets'
-import type { ScreenScope } from '@/api/design-targets'
+import { designTargetsQuery, type ScreenScope } from '@/api/design-targets'
 import { RolePicker } from './role-picker'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { RoleIcon } from '../role-icon'
@@ -30,10 +30,11 @@ const route = getRouteApi('/projects/$projectId/new')
 /** Keyed by project, so a draft never carries its text to another project. */
 export function DraftRoute() {
   const { projectId } = route.useParams()
-  const { plan, anchor } = route.useSearch()
+  const { plan, anchor, role, screen_id, screen_revision, workflow_id, version, task, invalidDesign } = route.useSearch()
+  const design = role ? { screen_id, screen_revision, workflow_id, version, task, invalidDesign } : undefined
   const selection: ThreadPlanningAnchor | undefined = anchor === undefined ? undefined
     : anchor.startsWith('part:') ? { kind: 'part', id: anchor.slice(5) } : { kind: 'outcome', id: anchor.slice(8) }
-  return <Draft key={projectId} projectId={projectId} planId={plan} anchor={selection} />
+  return <Draft key={projectId + JSON.stringify(design)} initialDesign={design} projectId={projectId} planId={plan} anchor={selection} />
 }
 
 export function AgentDraftRoute() {
@@ -50,9 +51,10 @@ export function AgentDraftRoute() {
     provider={provider} defaultModel={agent.default_model} agentName={agent.name} />
 }
 
-function Draft({ projectId, planId, profile, provider, defaultModel, agentName, anchor }: {
+function Draft({ initialDesign, projectId, planId, profile, provider, defaultModel, agentName, anchor }: {
   projectId: string; planId?: string; profile?: string; provider?: Provider; defaultModel?: string; agentName?: string
   anchor?: ThreadPlanningAnchor
+  initialDesign?: { screen_id?: string; screen_revision?: number; workflow_id?: string; version?: number; task?: number; invalidDesign?: boolean }
 }) {
   const navigate = useNavigate()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
@@ -75,13 +77,32 @@ function Draft({ projectId, planId, profile, provider, defaultModel, agentName, 
       ? { state: 'failed', error: harnesses.error, retry: () => void harnesses.refetch() }
       : ready
   const projectDraft = harness !== AYLUL_HARNESS
-  const [pickedRole, setRole] = useState('planner')
+  const [pickedRole, setRole] = useState(initialDesign ? 'ui_ux' : 'planner')
   const role = projectDraft ? pickedRole : 'planner'
   const roles = useQuery({ ...conversationRolesQuery(projectId), enabled: projectDraft && project !== undefined })
   const meta = roles.data?.roles.find(r => r.id === role)
   const availability = meta?.harnesses.find(h => h.kind === harness && h.entry_mode === 'standalone')
   const selectedAnchor = projectDraft && role === 'planner' ? anchor : undefined
-  const [targets, setTargets] = useState<ScreenScope[]>([])
+  const [selection, setTargets] = useState<ScreenScope[]>()
+  const { screen_id, screen_revision, workflow_id, version, task } = initialDesign ?? {}
+  const binding = workflow_id && version && task ? { workflow_id, version, task } : undefined
+  const filters = { screen_id, ...binding }
+  const scoped = role === 'ui_ux' && !!(binding || screen_id)
+  const source = useQuery({ ...designTargetsQuery(projectId, filters), enabled: scoped })
+  const matches = source.data?.items ?? []
+  const exact = matches.length === 1 && source.data?.next == null ? matches[0] : undefined
+  const changed = !!screen_id && !!exact && exact.screen.revision !== screen_revision
+  const initial = exact?.eligible && !changed ? [{ screen: exact.screen, task: binding }] : []
+  const targets = selection ?? initial
+  const problem = role !== 'ui_ux' ? undefined : initialDesign?.invalidDesign ? 'Incomplete design link.'
+    : !scoped ? undefined
+    : source.isPending ? 'Checking the original screen and task…'
+    : source.error ? 'Could not verify the design link.'
+    : changed ? 'Screen revision changed. Open the current screen to review it.'
+    : !matches.length ? 'No matching screen was found for this revision or task.'
+    : exact && !exact.eligible ? exact.reason ?? 'Ask the Planner for a matching task.'
+    : !targets.length ? 'Choose screens for this task before sending.'
+    : undefined
   const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role, targets)
   function chooseRole(next: string) {
     if (role === next) return
@@ -135,7 +156,14 @@ function Draft({ projectId, planId, profile, provider, defaultModel, agentName, 
           {projectDraft && <RolePicker projectId={projectId} role={role} roles={roles.data?.roles ?? []} harness={harness} onPick={chooseRole} />}
         </div>
       </header>
-      {projectDraft && role === 'ui_ux' && <DesignTargets projectId={projectId} selected={targets} onChange={setTargets} />}
+      {projectDraft && role === 'ui_ux' && <>
+        <DesignTargets projectId={projectId} selected={targets} onChange={setTargets} filters={filters} />
+        {problem && <div role="status" className="px-4 py-2 text-xs">{problem}{' '}
+          {exact?.built_revision != null && <span>Current r{exact.screen.revision} · Implemented r{exact.built_revision} {exact.behind && '· Needs update'} </span>}
+          {source.error && <button className="underline" onClick={() => void source.refetch()}>Retry</button>}
+          <button className="text-primary underline" onClick={() => chooseRole('planner')}>Switch to Planner</button>
+        </div>}
+      </>}
       {projectDraft && !availability?.available && !roles.isPending && (
         <div role="status" className="flex flex-wrap items-center gap-2 px-5 py-2 text-xs">
           {availability?.reason ?? 'Role unavailable. Refresh to check this CLI.'}
@@ -196,7 +224,7 @@ function Draft({ projectId, planId, profile, provider, defaultModel, agentName, 
         session={session}
         running={null}
         directory={project?.directory}
-        known={!projectDraft || availability?.available === true}
+        known={!projectDraft || (availability?.available === true && !problem)}
         onStarted={() => {}}
         pointed={null}
         onPointed={() => {}}

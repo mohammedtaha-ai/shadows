@@ -88,3 +88,14 @@ it('opens the Screen revision linked from a saved mockup', async () => {
   })
   await until(() => a.container.querySelector('aside details[open]')?.textContent?.includes('/old-login') === true)
 })
+
+it('opens design at the exact built screen revision', async () => {
+  const routers = screen('E15', 'Routers', 'built')
+  const a = app = await route('/projects/p1/state?view=screens&element=E15', [routers], {
+    'GET /api/projects/p1/elements/E15/revisions': [routers.element],
+  })
+  await until(() => a.container.querySelector('aside[aria-label="Element E15"]') !== null)
+  const href = a.container.querySelector('aside a[href*="role=ui_ux"]')?.getAttribute('href')
+  expect(href).toContain('screen_id=E15')
+  expect(href).toContain('screen_revision=1')
+})

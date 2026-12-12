@@ -53,13 +53,36 @@ const projectRoute = createRoute({
   },
 })
 
+type DraftSearch = {
+  plan?: string; anchor?: string; role?: 'ui_ux'
+  screen_id?: string; screen_revision?: number
+  workflow_id?: string; version?: number; task?: number
+  invalidDesign?: boolean
+}
+
+function draftSearch(s: Record<string, unknown>): DraftSearch {
+  const design = ['role','screen_id','screen_revision','workflow_id','version','task'].some(k => s[k] != null)
+  if (!design) return {
+    plan: typeof s.plan === 'string' ? s.plan : undefined,
+    anchor: typeof s.anchor === 'string' && /^(part|outcome):[^:\s]+$/u.test(s.anchor) ? s.anchor : undefined,
+  }
+  const positive = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
+  const screen = s.screen_id != null || s.screen_revision != null
+  const task = s.workflow_id != null || s.version != null || s.task != null
+  const valid = s.role === 'ui_ux' && s.plan == null && s.anchor == null &&
+    (!screen || (typeof s.screen_id === 'string' && !!s.screen_id.trim() && positive(s.screen_revision))) &&
+    (!task || (typeof s.workflow_id === 'string' && !!s.workflow_id.trim() && positive(s.version) && positive(s.task)))
+  if (!valid) return { role: 'ui_ux', invalidDesign: true }
+  return { role: 'ui_ux',
+    ...(screen ? { screen_id: String(s.screen_id), screen_revision: Number(s.screen_revision) } : {}),
+    ...(task ? { workflow_id: String(s.workflow_id), version: Number(s.version), task: Number(s.task) } : {}),
+  }
+}
+
 const draftRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/new',
-  validateSearch: (search: Record<string, unknown>): { plan?: string; anchor?: string } => ({
-    plan: typeof search.plan === 'string' ? search.plan : undefined,
-    anchor: typeof search.anchor === 'string' && /^(part|outcome):[^:\s]+$/u.test(search.anchor) ? search.anchor : undefined,
-  }),
+  validateSearch: draftSearch,
   component: DraftRoute,
 })
 

@@ -50,6 +50,9 @@ export function ElementPanel({ projectId, view, revision, names, onClose }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 dir="auto" className="text-sm font-semibold">{element.id} · {element.content.kind} · {element.content.name}</h2>
           <StateBadge state={state.state} />
+          {element.content.kind === 'screen' && !element.deleted && <Link className={link}
+            to="/projects/$projectId/new" params={{ projectId }}
+            search={{ role: 'ui_ux', screen_id: element.id, screen_revision: revision ?? element.revision }}>Design</Link>}
           <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
         </div>
         {state.why != null && <p dir="auto" className="text-muted-foreground">{state.why}</p>}

@@ -13,7 +13,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 - [x] F2: Pick CLI and role before sending
 - [x] F3: Select and revise standalone targets in the same session
 - [x] F3a: Review suggestions from the designer
-- [ ] F4: Start design from a Screen or an existing task
+- [x] F4: Start design from a Screen or an existing task
 - [ ] F5: Choose reference-only or ask the Planner
 
 

@@ -53,7 +53,12 @@ export function DesignTargets({ projectId, thread, selected, onChange, running =
   const stale = !!edit && edit.revision !== revision
   const remove = (id: string) => pending.filter(t => t.screen.id !== id)
   const update = (next: ScreenScope[]) => setEdit({ revision: edit?.revision ?? revision, pending: next })
-  const choose = (scope: ScreenScope) => update([...remove(scope.screen.id), scope])
+  const choose = (scope: ScreenScope) => {
+    const task = filters?.workflow_id && filters.version && filters.task
+      ? { workflow_id: filters.workflow_id, version: filters.version, task: filters.task }
+      : scope.task
+    update([...remove(scope.screen.id), { ...scope, task }])
+  }
   const close = () => { setEdit(undefined); setAfter(undefined); setOnlySelected(false); save.reset() }
   const confirm = () => {
     if (!edit || stale || busy || save.isPending) return

@@ -535,3 +535,37 @@ it('keeps designer intent through CLI changes and retries the same creation', as
   expect(created[0]).toMatchObject({ agent_role: 'ui_ux', targets: [], harness: 'claude-code' })
   expect(created[1]).toEqual(created[0])
 })
+
+it.each([1,2])('only preselects the requested current screen revision %i', async requested => {
+  const table = answers()
+  table['GET /api/projects/p1/design-targets'] = { items: [
+    { name: 'Routers', screen: { id: 'E15', revision: 2 }, behind: true, built_revision: 1, eligible: true, tasks: [], implemented_files: [] },
+  ] }
+  const a = open = await startApp('/projects/p1/new?role=ui_ux&screen_id=E15&screen_revision=' + requested, table)
+  await until(() => a.container.querySelector('textarea')?.placeholder === 'Ask the Designer…')
+  typeInto(a.container.querySelector('textarea')!, 'Review routers')
+  if (requested === 1) {
+    await until(() => a.text().includes('Screen revision changed'))
+    expect(a.button('Send')?.disabled).toBe(true)
+  } else {
+    await until(() => a.button('Send')?.disabled === false)
+    expect(a.text()).toContain('E15 · r2')
+  }
+})
+
+it('requires a selection for a task that names two screens', async () => {
+  const table = answers()
+  table['GET /api/projects/p1/design-targets'] = { items: ['E14', 'E15'].map(id => ({
+    name: id, screen: { id, revision: 2 }, eligible: true, tasks: [], implemented_files: [],
+  })) }
+  const a = open = await startApp('/projects/p1/new?role=ui_ux&workflow_id=w1&version=1&task=2', table)
+  await until(() => a.text().includes('Choose screens for this task'))
+  typeInto(a.container.querySelector('textarea')!, 'Review')
+  expect(a.button('Send')?.disabled).toBe(true)
+  await act(async () => a.button('Browse Screens')!.click())
+  await until(() => !!a.button('Add E15'))
+  await act(async () => a.button('Add E15')!.click())
+  await act(async () => a.button('Confirm selection')!.click())
+  await until(() => a.button('Send')?.disabled === false)
+  expect(a.text()).toContain('v1 T2')
+})

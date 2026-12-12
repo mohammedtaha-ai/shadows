@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router'
+import { getRouteApi, Link } from '@tanstack/react-router'
 import type { PlanDelivery, PlanTask } from '@/api/workflows'
 import type { ReactNode } from 'react'
 import { MockupReferences } from './mockup-references'
@@ -46,11 +46,14 @@ export function DetailsTab({ task, executor, delivery, projectId }: {
   delivery?: PlanDelivery | null
   projectId: string
 }) {
+  const { workflowId, version } = getRouteApi('/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task').useParams()
   const owned = delivery?.tasks.find((t) => t.number === task.number)?.ownership
   const titles = new Map([...(delivery?.parts ?? []), ...(delivery?.task_parts ?? [])].map((p) => [p.part_id, p.title]))
   return (
     <div className="max-w-2xl px-6 py-4 text-sm">
       <section className="mb-4">
+        <Link to="/projects/$projectId/new" params={{ projectId }} className="mb-3 inline-block text-primary underline"
+          search={{ role: 'ui_ux', workflow_id: workflowId, version: Number(version), task: task.number }}>Design screens</Link>
         <Heading name="Goal" />
         <p dir="auto" className="text-muted-foreground">{task.goal}</p>
       </section>
