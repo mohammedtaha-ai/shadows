@@ -67,6 +67,9 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     .await;
     assert_eq!(status, 200, "{child}");
     assert_eq!(child["design_parent_thread_id"], parent.as_str());
+    assert_eq!(child["agent_role"], "ui_ux");
+    assert_eq!(child["design_origin"], "linked");
+    assert_eq!(child["targets"][0]["screen"]["id"], screen["id"]);
     assert_eq!(child["harness"], "claude-code");
     assert_ne!(child["id"], parent.as_str());
     let entries = format!("/api/threads/{}/entries", child["id"].as_str().unwrap());
@@ -96,6 +99,20 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
             .any(|tool| tool.name == "design_session_report")
     );
     assert!(inventory.iter().all(|tool| tool.name != "plan_edit"));
+    let mut listed: Vec<_> = inventory.iter().map(|x| x.name.as_ref()).collect();
+    let mut expected =
+        shadows_core::Grants::designer_tools(shadows_core::DesignOrigin::Linked).to_vec();
+    listed.sort_unstable();
+    expected.sort_unstable();
+    assert_eq!(listed, expected);
+    assert!(
+        child_mcp
+            .call_tool(rmcp::model::CallToolRequestParams::new("plan_edit"))
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("tool not found")
+    );
 
     let follow_up = json!({
         "command_id": "clarify-copy", "child_thread_id": child_id, "message": "Use the short label."

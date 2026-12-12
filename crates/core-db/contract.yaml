@@ -1,3 +1,4 @@
+# 0094 introduces project conversation roles and versioned design selections. The migration fixture covers all embedded migrations.
 # Shared database foundation. No service or shadows-core dependency is permitted.
 # Storage owns WAL connections, SQLx BEGIN IMMEDIATE serialization, abandoned
 # transaction rollback, migrations and publication of committed journal sequences.

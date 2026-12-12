@@ -101,7 +101,7 @@ impl Turns {
                     runtime: self.runtime.instance_id(),
                     prompt,
                     attachments,
-                    role: if context.design_offer_id.is_some() {
+                    role: if context.design_origin.is_some() {
                         "Designer"
                     } else {
                         "Planner"

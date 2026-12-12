@@ -128,6 +128,18 @@ const EXECUTOR_TOOLS: [&str; 6] = [
 ];
 
 impl Grants {
+    pub fn designer_tools(origin: core_threads::DesignOrigin) -> &'static [&'static str] {
+        match origin {
+            core_threads::DesignOrigin::Standalone => &[
+                "mockup_targets",
+                "mockup_save",
+                "mockup_list",
+                "mockup_file",
+            ],
+            core_threads::DesignOrigin::Linked => Self::tools_for(GrantKind::Designer),
+        }
+    }
+
     pub fn tools_for(kind: GrantKind) -> &'static [&'static str] {
         match kind {
             GrantKind::Thread => THREAD_TOOLS,

@@ -102,15 +102,24 @@ impl Threads {
         ThreadsStore::into_entry(row)
     }
 
+    pub async fn design_targets_in(
+        conn: &mut Tx,
+        thread: &ThreadId,
+    ) -> Result<Vec<crate::ScreenScope>, StorageError> {
+        let row = Self::get_in(conn, thread).await?;
+        if row.design_origin.is_none() || row.removed_at.is_some() {
+            return Err(StorageError::NotFound("designer"));
+        }
+        Ok(row.targets)
+    }
+
     pub async fn is_designer_in(conn: &mut Tx, thread: &ThreadId) -> Result<bool, StorageError> {
         Ok(
-            sqlx::query_scalar(
-                "SELECT design_offer_id IS NOT NULL FROM planning_thread WHERE id=?",
-            )
-            .bind(thread.as_str())
-            .fetch_optional(conn)
-            .await?
-            .unwrap_or(false),
+            sqlx::query_scalar("SELECT agent_role = 'ui_ux' FROM planning_thread WHERE id=?")
+                .bind(thread.as_str())
+                .fetch_optional(conn)
+                .await?
+                .unwrap_or(false),
         )
     }
 
@@ -188,7 +197,7 @@ impl Threads {
         )
         .await?;
         sqlx::query(
-            "UPDATE planning_thread SET design_offer_id=?,design_parent_thread_id=? WHERE id=?",
+            "UPDATE planning_thread SET agent_role='ui_ux',scope_revision=1,design_offer_id=?,design_parent_thread_id=? WHERE id=?",
         )
         .bind(offer.offer_id.as_str())
         .bind(offer.parent_thread_id.as_str())

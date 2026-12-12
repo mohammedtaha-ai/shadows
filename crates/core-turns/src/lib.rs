@@ -361,7 +361,7 @@ impl Turns {
                 .await;
             return Err(TurnsError::ThreadBusy);
         }
-        let planning = if context.design_offer_id.is_some() {
+        let planning = if context.design_origin.is_some() {
             self.designer_context(&thread_id)
                 .await
                 .map_err(|error| error.to_string())

@@ -56,7 +56,7 @@ impl crate::Threads {
         if original.removed_at.is_some() {
             return Err(StorageError::NotFound("planning_thread").into());
         }
-        if original.design_parent_thread_id.is_some() {
+        if original.design_origin.is_some() {
             return Err(crate::ThreadsError::ForkPointNotSupported);
         }
         let (upto, session) = fork_point(conn, source, at, completed).await?;

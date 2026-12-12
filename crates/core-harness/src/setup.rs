@@ -18,7 +18,7 @@ use core_grants::GrantId;
 use core_instructions::{Instructions, InstructionsVersion};
 use core_projects::{AgentSetupStatus, ProjectId, Projects};
 use core_standards::{EffectiveStandards, Standards};
-use core_threads::{DesignOfferId, ThreadId, ThreadKind};
+use core_threads::{DesignOrigin, ThreadId, ThreadKind};
 use shadows_agent::connection::{McpServerSpec, SessionSetup};
 use shadows_agent::policy;
 
@@ -155,7 +155,7 @@ impl Setups {
         thread: &ThreadId,
         project: &ProjectId,
         kind: ThreadKind,
-        design_offer: Option<&DesignOfferId>,
+        design_offer: Option<&DesignOrigin>,
         harness: &str,
         cwd: &Path,
     ) -> Result<SessionSetup, String> {
@@ -287,7 +287,7 @@ impl Setups {
         thread: &ThreadId,
         project: &ProjectId,
         harness: &str,
-        offer: &DesignOfferId,
+        offer: &DesignOrigin,
     ) -> Result<SessionSetup, String> {
         let mut snapshot = self
             .storage
@@ -295,18 +295,23 @@ impl Setups {
             .begin()
             .await
             .map_err(|e| e.to_string())?;
-        let scope = core_threads::Threads::design_offer_in(&mut snapshot, offer)
+        let scope = core_threads::Threads::design_targets_in(&mut snapshot, thread)
             .await
             .map_err(|e| e.to_string())?;
         snapshot.commit().await.map_err(|e| e.to_string())?;
         let mut append = format!(
             concat!(
-                "You are the UI/UX designer in a linked Shadows conversation. ",
+                "You are the UI/UX designer in a Shadows conversation. ",
                 "Selected Screen revisions: {}. Read them using mockup_targets. ",
                 "Save mockup drafts with mockup_save. Keep product sources untouched. ",
-                "Use design_session_transcript for follow-ups and design_session_report to reply."
+                "{}"
             ),
-            serde_json::to_string(&scope.screens).map_err(|e| e.to_string())?,
+            serde_json::to_string(&scope).map_err(|e| e.to_string())?,
+            if *offer == DesignOrigin::Linked {
+                "Use design_session_transcript for follow-ups and design_session_report to reply."
+            } else {
+                "Discuss design directly with the person."
+            },
         );
         let mut extra_mcp = Vec::new();
         let mut setup = SessionSetup {
@@ -519,7 +524,7 @@ impl Setups {
         // nothing changes for it between turns.
         if context.harness == policy::AYLUL
             || context.kind == ThreadKind::Executor
-            || context.design_offer_id.is_some()
+            || context.design_origin.is_some()
         {
             return Ok(None);
         }

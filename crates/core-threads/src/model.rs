@@ -51,7 +51,30 @@ impl DesignOfferId {
     }
 }
 
-#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize, utoipa::ToSchema)]
+pub struct DesignTaskRef {
+    pub workflow_id: String,
+    pub version: i64,
+    pub task: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize, utoipa::ToSchema)]
+pub struct ScreenScope {
+    pub screen: DesignScreenRef,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<DesignTaskRef>,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum DesignOrigin {
+    Standalone,
+    Linked,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize, utoipa::ToSchema)]
 pub struct DesignScreenRef {
     pub id: String,
     pub revision: i64,
@@ -84,6 +107,10 @@ impl ThreadKind {
 
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct PlanningThread {
+    pub agent_role: Option<String>,
+    pub design_origin: Option<DesignOrigin>,
+    pub targets: Vec<ScreenScope>,
+    pub scope_revision: Option<i64>,
     /// Not on the wire: a client lists planning threads only.
     #[serde(skip)]
     #[schema(ignore)]
@@ -115,6 +142,7 @@ pub struct PlanningThread {
 /// client that could name a turn's directory could run it anywhere.
 #[derive(Debug, Clone)]
 pub struct TurnContext {
+    pub design_origin: Option<DesignOrigin>,
     pub profile: Option<String>,
     /// The owning project's directory; `None` when no directory is recorded.
     pub project_directory: Option<PathBuf>,

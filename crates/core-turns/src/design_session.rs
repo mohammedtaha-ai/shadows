@@ -342,7 +342,7 @@ async fn check_design_parent(
     let thread = Threads::get_in(conn, parent).await?;
     if &thread.project_id != project
         || thread.kind != ThreadKind::Planning
-        || thread.design_parent_thread_id.is_some()
+        || thread.agent_role.as_deref() != Some("planner")
         || !matches!(thread.harness.as_str(), policy::CLAUDE_CODE | policy::CODEX)
     {
         return Err(StorageError::NotFound("Planner conversation").into());

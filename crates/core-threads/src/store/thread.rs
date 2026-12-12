@@ -132,7 +132,7 @@ impl super::ThreadsStore {
         let rows: Vec<ThreadRow> = sqlx::query_as(
             "SELECT t.id, t.project_id, t.title, t.status, t.created_at, t.harness_kind,
                     t.forked_from_thread, t.removed_at, t.profile, t.kind,
-                    t.design_parent_thread_id, t.design_offer_id
+                    t.design_parent_thread_id, t.design_offer_id,t.agent_role,t.scope_revision, COALESCE((SELECT screens_json FROM design_session_offer WHERE id=t.design_offer_id),t.design_targets) AS targets
                FROM planning_thread t
                LEFT JOIN durable_event e
                  ON e.thread_id = t.id AND e.kind = 'PlanningThreadCreated'
@@ -147,7 +147,7 @@ impl super::ThreadsStore {
         .bind(project_id.as_str())
         .fetch_all(self.storage.reader())
         .await?;
-        Ok(rows.into_iter().map(Self::into_thread).collect())
+        rows.into_iter().map(Self::into_thread).collect()
     }
 }
 
@@ -195,37 +195,59 @@ impl super::ThreadsStore {
     }
 }
 
-pub(super) type ThreadRow = (
-    String,
-    String,
-    String,
-    String,
-    String,
-    String,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    String,
-    Option<String>,
-    Option<String>,
-);
+#[derive(sqlx::FromRow)]
+pub(super) struct ThreadRow {
+    id: String,
+    project_id: String,
+    title: String,
+    status: String,
+    created_at: String,
+    harness_kind: String,
+    forked_from_thread: Option<String>,
+    removed_at: Option<String>,
+    profile: Option<String>,
+    kind: String,
+    design_parent_thread_id: Option<String>,
+    design_offer_id: Option<String>,
+    agent_role: Option<String>,
+    scope_revision: Option<i64>,
+    targets: String,
+}
 
 impl super::ThreadsStore {
-    pub(super) fn into_thread(r: ThreadRow) -> PlanningThread {
-        PlanningThread {
-            id: ThreadId::from_stored(r.0),
-            project_id: ProjectId::from_recorded(r.1),
-            title: r.2,
-            status: r.3,
-            created_at: r.4,
-            harness: r.5,
-            forked_from_thread: r.6.map(ThreadId::from_stored),
-            removed_at: r.7,
-            profile: r.8,
-            kind: ThreadKind::from_stored(&r.9),
-            design_parent_thread_id: r.10.map(ThreadId::from_stored),
-            design_offer_id: r.11.map(crate::DesignOfferId::from_stored),
-        }
+    pub(super) fn into_thread(r: ThreadRow) -> Result<PlanningThread, StorageError> {
+        let design_origin = match r.agent_role.as_deref() {
+            Some("ui_ux") if r.design_offer_id.is_some() => Some(crate::DesignOrigin::Linked),
+            Some("ui_ux") => Some(crate::DesignOrigin::Standalone),
+            Some("planner") | None => None,
+            _ => return Err(StorageError::Constraint("unknown project role".into())),
+        };
+        let targets = if r.design_offer_id.is_some() {
+            serde_json::from_str::<Vec<crate::DesignScreenRef>>(&r.targets)?
+                .into_iter()
+                .map(|screen| crate::ScreenScope { screen, task: None })
+                .collect()
+        } else {
+            serde_json::from_str(&r.targets)?
+        };
+        Ok(PlanningThread {
+            id: ThreadId::from_stored(r.id),
+            project_id: ProjectId::from_recorded(r.project_id),
+            title: r.title,
+            status: r.status,
+            created_at: r.created_at,
+            harness: r.harness_kind,
+            forked_from_thread: r.forked_from_thread.map(ThreadId::from_stored),
+            removed_at: r.removed_at,
+            profile: r.profile,
+            kind: ThreadKind::from_stored(&r.kind),
+            design_parent_thread_id: r.design_parent_thread_id.map(ThreadId::from_stored),
+            design_offer_id: r.design_offer_id.map(crate::DesignOfferId::from_stored),
+            agent_role: r.agent_role,
+            scope_revision: r.scope_revision,
+            design_origin,
+            targets,
+        })
     }
 }
 
@@ -236,14 +258,14 @@ impl super::ThreadsStore {
     ) -> Result<PlanningThread, StorageError> {
         let row: ThreadRow = sqlx::query_as(
             "SELECT id, project_id, title, status, created_at, harness_kind, \
-         forked_from_thread, removed_at, profile, kind, design_parent_thread_id, design_offer_id
+         forked_from_thread, removed_at, profile, kind, design_parent_thread_id, design_offer_id,agent_role,scope_revision, COALESCE((SELECT screens_json FROM design_session_offer WHERE id=planning_thread.design_offer_id),design_targets) AS targets
            FROM planning_thread WHERE id = ?",
         )
         .bind(id.as_str())
         .fetch_optional(&mut *conn)
         .await?
         .ok_or(StorageError::NotFound("planning_thread"))?;
-        Ok(Self::into_thread(row))
+        Self::into_thread(row)
     }
 }
 

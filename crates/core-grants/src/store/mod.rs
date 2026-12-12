@@ -142,6 +142,26 @@ impl GrantsStore {
             })
             .await
     }
+    pub(super) async fn design_origin(
+        &self,
+        grant: &Grant,
+    ) -> Result<core_threads::DesignOrigin, crate::GrantsError> {
+        let thread = grant
+            .thread_id
+            .as_ref()
+            .ok_or(crate::GrantsError::GrantScope)?;
+        let mut tx = self
+            .storage
+            .reader()
+            .begin()
+            .await
+            .map_err(StorageError::from)?;
+        crate::Grants::check_designer_in(&mut tx, grant, thread).await?;
+        core_threads::Threads::get_in(&mut tx, thread)
+            .await?
+            .design_origin
+            .ok_or(crate::GrantsError::GrantScope)
+    }
     pub(super) async fn revoke_all_thread_grants(&self) -> Result<u64, StorageError> {
         let ts = Storage::now();
         self.storage

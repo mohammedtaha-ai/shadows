@@ -1,3 +1,4 @@
+# Designer tool profiles use the live thread origin at authentication. Only linked designers receive parent dialogue.
 # Thread identities and transaction methods are imported from core-threads.
 # Project identities and registration methods are imported from core-projects.
 # Durable journal publication converts owned ids directly to core-db JournalEntry.
@@ -95,7 +96,7 @@ shapes:
     Thread: unit
     Project: unit
     Executor: unit
-    Designer: "Internal thread grant derived from the stored design link; covers linked communication and Screen-scoped mockup tools."
+    Designer: "Internal thread grant derived from the stored role with origin-specific communication and Screen-scoped mockup tools."
     executor_mockup_read: task_mockup_file reads files by the saved attempt's own approved pins.
   Token:
     # `shd_` and two simple v4 UUIDs: 68 characters, 244 random bits.

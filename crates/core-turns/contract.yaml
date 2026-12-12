@@ -1,3 +1,4 @@
+# Only a project Planner may offer a child. Both designer origins take the designer prompt and record Designer invocations.
 # Turns records permission lifecycle entries; a Planner refusal keeps its null card.
 # Each held-permission entry and its PermissionsChanged journal event share one write;
 # Threads supplies the project's identity inside that transaction.

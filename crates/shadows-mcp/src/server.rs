@@ -51,6 +51,7 @@ struct Routers {
     external: ToolRouter<Shadows>,
     executor: ToolRouter<Shadows>,
     designer: ToolRouter<Shadows>,
+    standalone: ToolRouter<Shadows>,
 }
 
 impl Tools {
@@ -83,7 +84,12 @@ impl Tools {
             only(shadows_core::Grants::tools_for(GrantKind::Executor)),
         );
         let external = project.clone() + Shadows::external_tool_router();
-        let designer = only(shadows_core::Grants::tools_for(GrantKind::Designer));
+        let designer = only(shadows_core::Grants::designer_tools(
+            shadows_core::DesignOrigin::Linked,
+        ));
+        let standalone = only(shadows_core::Grants::designer_tools(
+            shadows_core::DesignOrigin::Standalone,
+        ));
         Self(Arc::new(Routers {
             every,
             thread,
@@ -91,14 +97,22 @@ impl Tools {
             external,
             executor,
             designer,
+            standalone,
         }))
     }
 
-    fn of(&self, kind: GrantKind) -> &ToolRouter<Shadows> {
+    fn of(
+        &self,
+        kind: GrantKind,
+        origin: Option<shadows_core::DesignOrigin>,
+    ) -> &ToolRouter<Shadows> {
         match kind {
             GrantKind::Thread => &self.0.thread,
             GrantKind::Project => &self.0.project,
             GrantKind::Executor => &self.0.executor,
+            GrantKind::Designer if origin == Some(shadows_core::DesignOrigin::Standalone) => {
+                &self.0.standalone
+            }
             GrantKind::Designer => &self.0.designer,
         }
     }
@@ -149,7 +163,7 @@ impl ServerHandler for Shadows {
         let info = self.negotiate_initialize(&request)?;
         Ok(match grant {
             Credential::External(_) => info.with_instructions(EXTERNAL_INSTRUCTIONS),
-            Credential::Scoped(_) => info,
+            Credential::Scoped(..) => info,
         })
     }
 
@@ -166,7 +180,7 @@ impl ServerHandler for Shadows {
         Ok(ListToolsResult {
             result_type: Some(ResultType::COMPLETE),
             tools: match grant {
-                Credential::Scoped(grant) => self.tools.of(grant.kind).list_all(),
+                Credential::Scoped(grant, origin) => self.tools.of(grant.kind, origin).list_all(),
                 Credential::External(_) => self
                     .tools
                     .0
@@ -190,10 +204,10 @@ impl ServerHandler for Shadows {
     ) -> Result<CallToolResponse, ErrorData> {
         let grant = grant_of(&context)?;
         let router = match grant {
-            Credential::Scoped(grant) => {
+            Credential::Scoped(grant, origin) => {
                 let kind = grant.kind;
                 context.extensions.insert(grant);
-                self.tools.of(kind)
+                self.tools.of(kind, origin)
             }
             Credential::External(connection) => {
                 let router = &self.tools.0.external;

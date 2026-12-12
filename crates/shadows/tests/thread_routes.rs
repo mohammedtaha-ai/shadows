@@ -134,6 +134,18 @@ async fn a_deleted_conversation_is_gone_but_readable() {
 }
 
 #[tokio::test]
+async fn old_create_replays_without_a_role() {
+    let app = test_app().await;
+    let uri = format!("/api/projects/{}/threads", app.project);
+    let body = json!({"command_id":"legacy-planner","title":"Legacy"});
+    let (status, first) = post(&app, &uri, body.clone()).await;
+    assert_eq!(status, 200);
+    assert_eq!(first["agent_role"], "planner");
+    assert_eq!(first, post(&app, &uri, body).await.1);
+    shut_down_app(app).await;
+}
+
+#[tokio::test]
 async fn a_thread_can_be_created_on_a_harness_and_changed_until_its_first_turn() {
     let app = test_app().await;
     let t = create_thread(

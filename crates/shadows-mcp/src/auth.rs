@@ -17,7 +17,7 @@ use shadows_core::{AppCore, ExternalConnection, Grant, Grants};
 
 #[derive(Clone)]
 pub(super) enum Credential {
-    Scoped(Grant),
+    Scoped(Grant, Option<shadows_core::DesignOrigin>),
     External(ExternalConnection),
 }
 
@@ -39,10 +39,14 @@ pub(super) async fn require_grant(
         if let Some(connection) = grants.authorize_external(token).await? {
             return Ok(Some(Credential::External(connection)));
         }
-        grants
-            .authorize(token)
-            .await
-            .map(|grant| grant.map(Credential::Scoped))
+        let grant = grants.authorize(token).await?;
+        match grant {
+            Some(g) => {
+                let origin = grants.design_origin(&g).await?;
+                Ok::<_, shadows_core::GrantsError>(Some(Credential::Scoped(g, origin)))
+            }
+            None => Ok(None),
+        }
     }
     .await;
     match checked {
