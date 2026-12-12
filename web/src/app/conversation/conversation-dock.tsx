@@ -24,9 +24,10 @@ function openDockTab(state: ConversationDockState, tab: ConversationDockTab): Co
 }
 
 export function ConversationDock({
-  state, onStateChange, children, containerWidth, narrow, suspended, onClose,
+  state, onStateChange, children, containerWidth, narrow, suspended, onClose, mockupsOnly,
 }: {
   state: ConversationDockState
+  mockupsOnly?: boolean
   onStateChange: (next: ConversationDockState) => void
   children: (layout: { narrow: boolean }) => ReactNode
   containerWidth: number | null
@@ -54,7 +55,7 @@ export function ConversationDock({
     const remaining = tabs.filter(candidate => candidate !== tab)
     onStateChange({ ...state, tabs: remaining, active: active === tab ? remaining[0] ?? null : active })
   }
-  const toolButtons = () => TOOL_TABS.map(tab => {
+  const toolButtons = () => TOOL_TABS.filter(tab => !mockupsOnly || tab === 'mockups').map(tab => {
     const { label, icon: Icon } = TOOLS[tab]
     return (
       <button key={tab} type="button" onClick={() => open(tab)}

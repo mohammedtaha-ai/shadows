@@ -1,8 +1,11 @@
+import { RolePicker } from './role-picker'
+import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
+import { RoleIcon } from '../role-icon'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // Defer thread creation until Send so an abandoned draft leaves nothing on the daemon.
 
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
 import { Code2, MessageSquarePlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { harnessCatalogQuery, harnessesQuery, policyOf } from '@/api/harnesses'
@@ -69,8 +72,22 @@ function Draft({ projectId, planId, profile, provider, defaultModel, agentName, 
     harnesses.data === undefined && harnesses.isError && !harnesses.isFetching
       ? { state: 'failed', error: harnesses.error, retry: () => void harnesses.refetch() }
       : ready
-  const selectedAnchor = harness === AYLUL_HARNESS ? undefined : anchor
-  const draft = useFirstSend(projectId, harness, planId, profile, selectedAnchor)
+  const projectDraft = harness !== AYLUL_HARNESS
+  const [pickedRole, setRole] = useState('planner')
+  const role = projectDraft ? pickedRole : 'planner'
+  const roles = useQuery({ ...conversationRolesQuery(projectId), enabled: projectDraft && project !== undefined })
+  const meta = roles.data?.roles.find(r => r.id === role)
+  const availability = meta?.harnesses.find(h => h.kind === harness && h.entry_mode === 'standalone')
+  const selectedAnchor = projectDraft && role === 'planner' ? anchor : undefined
+  const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role)
+  function chooseRole(next: string) {
+    if (role === next) return
+    if (next !== 'planner' && (planId || anchor)) {
+      if (!window.confirm('Leave the Planner selection? Your message will stay in this draft.')) return
+      void navigate({ to: '/projects/$projectId/new', params: { projectId }, search: {}, replace: true })
+    }
+    setRole(next)
+  }
   const part = useQuery({ ...partQuery(projectId, selectedAnchor?.id ?? ''), enabled: selectedAnchor?.kind === 'part' })
   const outcome = useQuery({ ...outcomeQuery(projectId, selectedAnchor?.id ?? ''), enabled: selectedAnchor?.kind === 'outcome' })
   const anchorName = selectedAnchor?.kind === 'part' ? part.data?.part.content.title : outcome.data?.outcome.content.title
@@ -96,28 +113,35 @@ function Draft({ projectId, planId, profile, provider, defaultModel, agentName, 
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
-      <header className="flex items-center justify-between gap-4 border-b border-border/70 bg-background/85 px-6 py-3 backdrop-blur-xl">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/85 px-6 py-3 backdrop-blur-xl">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-accent-line/35 bg-accent/15">
-            <Code2 aria-hidden className="size-4 text-accent-line" />
+            {projectDraft ? <RoleIcon {...roleAppearance(roles.data, role)} size={20} /> : <Code2 aria-hidden className="size-4 text-accent-line" />}
           </div>
           <div className="min-w-0">
             <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">New conversation</h1>
             {harness !== AYLUL_HARNESS && <StageChip projectId={projectId} />}
             <p className="truncate text-xs text-faint-foreground">
               <bdi>{agentName ?? project?.name ?? '…'}</bdi>
-              {project?.assistant === true ? null : ' · Planner'}
+              {projectDraft ? ' · ' + (meta?.label ?? role) : null}
             </p>
           </div>
         </div>
-        <CliMenu
-          harness={harness}
-          label={label}
-          onPick={setHarness}
-          assistant={project?.assistant === true}
-        />
+        <div className="flex flex-wrap items-center gap-1">
+          <CliMenu harness={harness} label={label} onPick={setHarness} assistant={project?.assistant === true} />
+          {projectDraft && <RolePicker projectId={projectId} role={role} roles={roles.data?.roles ?? []} harness={harness} onPick={chooseRole} />}
+        </div>
       </header>
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+      {projectDraft && !availability?.available && !roles.isPending && (
+        <div role="status" className="flex flex-wrap items-center gap-2 px-5 py-2 text-xs">
+          {availability?.reason ?? 'Role unavailable. Refresh to check this CLI.'}
+          {availability?.recovery === 'settings' && <Link to="/projects/$projectId/settings" params={{ projectId }}
+            search={{ setup: 'ui-ux' }} target="_blank" rel="noopener" className="text-primary underline">Set up Claude designer in a new tab</Link>}
+          {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>Switch to Planner</button>}
+          <button className="text-primary underline" onClick={() => void roles.refetch()}>Refresh roles</button>
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-auto p-4 text-center">
         <div className="surface-panel flex max-w-md flex-col items-center gap-4 rounded-2xl px-8 py-10">
           <div className="relative flex items-center justify-center">
             <div className="absolute size-16 rounded-full bg-accent-line/15 blur-xl" aria-hidden />
@@ -126,7 +150,7 @@ function Draft({ projectId, planId, profile, provider, defaultModel, agentName, 
             </div>
           </div>
           <p className="text-sm text-muted-foreground">
-            The conversation starts with your first message.
+            {role === 'ui_ux' ? 'Discuss a screen or select design targets before your first message.' : 'The conversation starts with your first message.'}
           </p>
         </div>
       </div>
@@ -161,13 +185,14 @@ function Draft({ projectId, planId, profile, provider, defaultModel, agentName, 
         </p>
       )}
       <Composer
-        to={{ draft, planId, selectableModels: profile !== undefined || (models?.length ?? 0) > 0, draftModels: models }}
+        agentRole={role}
+        to={{ draft, planId: role === 'planner' ? planId : undefined, selectableModels: profile !== undefined || (models?.length ?? 0) > 0, draftModels: models }}
         harness={harness}
         harnessLabel={label}
         session={session}
         running={null}
         directory={project?.directory}
-        known
+        known={!projectDraft || availability?.available === true}
         onStarted={() => {}}
         pointed={null}
         onPointed={() => {}}

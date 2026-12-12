@@ -53,7 +53,9 @@ export function Composer({
   onPointed,
   agentProfile,
   inputRef,
+  agentRole,
 }: {
+  agentRole?: string
   to: SendTo
   /** A draft's first message whose turn failed once its thread existed: its
    * text, command and error, shown here as the draft showed them. */
@@ -288,7 +290,7 @@ export function Composer({
                   submit()
                 }
               },
-              placeholder: harness === AYLUL_HARNESS ? 'Ask AYLUL…' : 'Ask the Planner…',
+              placeholder: harness === AYLUL_HARNESS ? 'Ask AYLUL…' : agentRole === 'ui_ux' ? 'Ask the Designer…' : 'Ask the Planner…',
               'aria-label': 'Message',
             }}
           overlay={<>

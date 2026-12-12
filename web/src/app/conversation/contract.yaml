@@ -1,3 +1,4 @@
+# Role and provider are independent before first Send. Only Planner carries focus, plan or anchor. Linked offers query their own availability. Setup opens separately to preserve the draft.
 # Owns the open conversation's pane and the Planner's writing surface: the thread's
 # stream folded into screen state (`useConversation`), the turn and reply state
 # machines that decide what runs and what the reply text is, the composer's send,

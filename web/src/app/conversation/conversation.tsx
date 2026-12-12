@@ -274,7 +274,7 @@ function Conversation({
               label={label}
               assistant={project?.assistant === true}
               // A fork keeps its source's harness because another harness cannot continue that session.
-              locked={c.latest !== null || thread?.forked_from_thread != null}
+              locked={thread?.agent_role === 'ui_ux' || c.latest !== null || thread?.forked_from_thread != null}
             />
             <UseWithCompanion
               threadId={threadId}
@@ -323,7 +323,7 @@ function Conversation({
             operations={c.operations}
             models={session.state === 'ready' ? session.choices.models : []}
             harness={harness}
-            forkFrom={c.known && c.running === null ? { projectId, threadId } : null}
+            forkFrom={(roleId === 'planner' || !projectWorkspace) && c.known && c.running === null ? { projectId, threadId } : null}
             projectId={projectId}
             onPointAt={onPointAt}
             subagents={live}
@@ -339,6 +339,7 @@ function Conversation({
           // A late anchor handoff replaces the composer that was locked during that write.
           key={carried?.anchor === undefined ? undefined : carried.attempt.commandId}
           to={{ threadId }}
+          agentRole={thread?.agent_role ?? undefined}
           carried={carried}
           harness={harness}
           harnessLabel={label}
@@ -350,7 +351,7 @@ function Conversation({
           agentProfile={configuredAgents.data?.agents.find(a => a.slug === thread?.profile && !a.deleted)?.slug}
           ring={<ContextRing usage={c.context} limits={limits} />}
           onStarted={c.started}
-          pointed={pointed}
+          pointed={roleId === 'planner' ? pointed : null}
           inputRef={messageBox}
           // A task clicked while a different chip is being dismissed stays selected.
           onPointed={(done) => setPointed((now) => (now === done ? null : now))}
@@ -364,7 +365,7 @@ function Conversation({
         <ContextRecordPanel operationId={side.operationId} state={contextState} onClose={() => setSide(null)} />
       )}
       {projectWorkspace && (
-        <ConversationDock state={dock} onStateChange={next => {
+        <ConversationDock mockupsOnly={roleId != null && roleId !== 'planner'} state={dock} onStateChange={next => {
           if (!next.tabs.includes('plans')) {
             setShownPlan(null)
             planViewport.current = null
@@ -379,7 +380,7 @@ function Conversation({
               return <DockExecutors projectId={projectId} selected={selectedExecution} onSelectAttempt={setSelectedExecution} />
             }
             if (dock.active === 'mockups') {
-              return <MockupBrowser projectId={projectId} designThreadId={parentId ? threadId : undefined}
+              return <MockupBrowser projectId={projectId} designThreadId={thread?.agent_role === 'ui_ux' ? threadId : undefined}
                 selection={selectedMockup} onSelect={setSelectedMockup} parentId={parent?.id} />
             }
             if (shownPlan === null) return <DockPlans projectId={projectId} onOpenPlan={openPlan} />

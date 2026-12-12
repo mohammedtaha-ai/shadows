@@ -507,3 +507,31 @@ describe('a draft on Codex', () => {
     expect(app.bodies.filter((b) => (b as { harness?: string }).harness === 'claude-code')).toEqual([])
   })
 })
+
+it('keeps designer intent through CLI changes and retries the same creation', async () => {
+  const table = answers({ harnesses: [claudeHarness, codexConfigured] })
+  const created: Record<string, unknown>[] = []
+  table['POST /api/projects/p1/threads'] = async (req: Request) => {
+    created.push(await req.json())
+    if (created.length === 1) throw new TypeError('Lost response')
+    return Response.json({ ...threadFixture, agent_role: 'ui_ux', design_origin: 'standalone', scope_revision: 1 })
+  }
+  const app = open = await startApp('/projects/p1/new', table)
+  await until(() => app.button('Planner')?.disabled === false)
+  await choose(app,'Planner','UI/UX Designer')
+  const message = () => app.container.querySelector('textarea')
+  await until(() => message()?.placeholder === 'Ask the Designer…')
+  typeInto(message()!, 'راجع الشاشة')
+  await choose(app,claudeHarness.label,codexConfigured.label)
+  await until(() => !!app.button(codexConfigured.label))
+  expect(message()?.placeholder).toBe('Ask the Designer…')
+  await choose(app,codexConfigured.label,claudeHarness.label)
+  await until(() => !!app.button(claudeHarness.label))
+  await pressSend(app)
+  await until(() => created.length === 1)
+  expect(message()?.value).toBe('راجع الشاشة')
+  await pressSend(app)
+  await until(() => created.length === 2)
+  expect(created[0]).toMatchObject({ agent_role: 'ui_ux', targets: [], harness: 'claude-code' })
+  expect(created[1]).toEqual(created[0])
+})

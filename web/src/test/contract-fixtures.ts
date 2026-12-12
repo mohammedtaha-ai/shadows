@@ -156,8 +156,13 @@ export const threadFixture: PlanningThread = {
 export const conversationRolesFixture: RoleCatalog = {
   default_role: 'planner',
   roles: [
-    { id: 'planner', label: 'Planner', icon_key: 'layers', tone: 'violet', entry_modes: ['standalone'], harnesses: [] },
-    { id: 'ui_ux', label: 'UI/UX Designer', icon_key: 'petals', tone: 'rose', entry_modes: ['standalone', 'linked'], harnesses: [] },
+    { id: 'planner', label: 'Planner', icon_key: 'layers', tone: 'violet', entry_modes: ['standalone'],
+      harnesses: ['claude-code', 'codex'].map(kind => ({ kind, entry_mode: 'standalone', available: true })) },
+    { id: 'ui_ux', label: 'UI/UX Designer', icon_key: 'petals', tone: 'rose', entry_modes: ['standalone', 'linked'],
+      harnesses: ['claude-code', 'codex'].flatMap(kind => [
+        { kind, entry_mode: 'standalone' as const, available: true },
+        { kind, entry_mode: 'linked' as const, available: kind === 'codex' },
+      ]) },
   ],
 }
 

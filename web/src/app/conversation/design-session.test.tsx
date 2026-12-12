@@ -4,7 +4,7 @@ import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import type { ThreadEntry } from '@/api/threads'
 import { answers, codexConfigured } from '@/test/fake-daemon'
-import { agentEntry, claudeHarness, threadFixture } from '@/test/contract-fixtures'
+import { agentEntry, claudeHarness, threadFixture, conversationRolesFixture } from '@/test/contract-fixtures'
 import { startApp, until, type TestApp } from '@/test/test-app'
 
 let app: TestApp | null = null
@@ -21,6 +21,12 @@ it('opens a Codex designer under its Claude Planner', async () => {
     card: { offer_id: 'offer', parent_thread_id: 't1', screens: [{ id: 'E1', revision: 2 }] },
   }
   const table = answers({ harnesses: [claudeHarness, codexConfigured] })
+  table['GET /api/projects/p1/conversation-roles'] = (req: Request) => {
+    const linked = new URL(req.url).searchParams.get('offer_id') === 'offer'
+    return Response.json({ ...conversationRolesFixture, roles: conversationRolesFixture.roles.map(role => ({
+      ...role, harnesses: linked ? role.harnesses : [],
+    })) })
+  }
   table['GET /api/threads/t1/entries'] = [entry]
   table['GET /api/projects/p1/agent-setup'] = { status: 'skipped', path: '.claude/agents/ui-ux.md' }
   table['GET /api/threads/d1'] = child

@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { harnessesQuery } from '@/api/harnesses'
-import { agentSetupQuery } from '@/api/projects'
+
 import { startDesignSession, threadsQuery, type ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
@@ -28,16 +28,15 @@ function Offer({ projectId, parent, offerId, screens }: {
   const attempt = useRef<Attempt | null>(null)
   const [selected, setSelected] = useState('')
   const harnesses = useQuery(harnessesQuery)
-  const setup = useQuery(agentSetupQuery(projectId))
   const listing = useQuery(threadsQuery(projectId))
   const { data: catalog } = useQuery(conversationRolesQuery(projectId))
   const role = roleAppearance(catalog, 'ui_ux', 'UI/UX design session')
   const child = listing.data?.find(thread => thread.design_offer_id === offerId)
   const choices = (harnesses.data ?? []).filter(harness =>
     harness.kind === 'codex' || harness.kind === 'claude-code')
-  const offered = (kind: string) =>
-    choices.some(harness => harness.kind === kind && harness.available) &&
-    (kind !== 'claude-code' || setup.data?.status === 'installed')
+  const roles = useQuery({ ...conversationRolesQuery(projectId, offerId), enabled: !child })
+  const linked = roles.data?.roles.find(r => r.id === 'ui_ux')?.harnesses.filter(h => h.entry_mode === 'linked')
+  const offered = (kind: string) => linked?.some(h => h.kind === kind && h.available) === true
   const harness = selected || choices.find(choice => offered(choice.kind))?.kind || ''
   const start = useMutation({
     mutationFn: (choice: string) => {
@@ -61,7 +60,11 @@ function Offer({ projectId, parent, offerId, screens }: {
         {screens.map(value => {
           if (typeof value !== 'object' || value === null || !('id' in value) || !('revision' in value)) return null
           if (typeof value.id !== 'string' || typeof value.revision !== 'number') return null
-          return <li key={value.id}>{value.id} · v{value.revision}</li>
+          const task = 'task' in value ? value.task : null
+          return <li key={value.id}>{value.id} · r{value.revision}
+            {task && typeof task === 'object' && 'task' in task && typeof task.task === 'number'
+              ? ' · T' + task.task + ('workflow_revision' in value && value.workflow_revision != null ? ' · Draft' : ' · Frozen') : null}
+          </li>
         })}
       </ul>
       {child ? (
@@ -86,7 +89,10 @@ function Offer({ projectId, parent, offerId, screens }: {
           </Button>
         </div>
       )}
-      {setup.data && setup.data.status !== 'installed' && (!child || child.harness === 'claude-code') && (
+      {!child && linked?.filter(h => !h.available).map(h =>
+        <p key={h.kind} className="text-xs text-muted-foreground">{h.kind} · {h.reason}</p>)}
+      {!child && roles.error && <ErrorLine error={roles.error} />}
+      {!child && linked?.some(h => h.recovery === 'settings') && (
         <Link className="block text-xs text-primary underline" to="/projects/$projectId/settings"
           params={{ projectId }} search={{ setup: 'ui-ux' }}>
           Set up Claude designer
