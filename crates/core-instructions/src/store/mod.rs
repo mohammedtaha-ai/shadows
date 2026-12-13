@@ -60,7 +60,8 @@ impl InstructionsStore {
                              WHERE project_id = ?",
                         ),
                         InstructionRole::Designer => sqlx::query_scalar(
-                            "SELECT COALESCE(MAX(number), 0) FROM codex_designer_instructions_version
+                            "SELECT COALESCE(MAX(number), 0)
+                              FROM codex_designer_instructions_version
                              WHERE project_id = ?",
                         ),
                     }

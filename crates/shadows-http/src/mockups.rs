@@ -56,7 +56,8 @@ pub(super) struct ApproveMockup {
     operation_id="approve_mockup_revision",
     params(("id"=ProjectId, Path),("mockup_id"=String,Path),("revision"=i64,Path)),
     request_body=ApproveMockup,
-    responses((status=200,body=MockupRevision),(status=404,body=ErrorBody),(status=409,body=ErrorBody))
+    responses((status=200,body=MockupRevision),(status=404,body=ErrorBody),
+              (status=409,body=ErrorBody))
 )]
 pub(super) async fn approve(
     State(s): State<AppState>,
@@ -121,7 +122,8 @@ pub(super) async fn preview(
     // Direct navigation stays inert. The client must explicitly enable scripts in its sandbox.
     let document = format!(
         "<!doctype html><meta charset=utf-8>\
-         <meta http-equiv=\"Content-Security-Policy\" content=\"{PREVIEW_POLICY}; script-src 'unsafe-inline' data:\">{body}"
+         <meta http-equiv=\"Content-Security-Policy\" content=\"{PREVIEW_POLICY}; script-src \
+         'unsafe-inline' data:\">{body}"
     );
     let policy = format!("sandbox; script-src 'none'; {PREVIEW_POLICY}");
     (
@@ -137,10 +139,13 @@ pub(super) async fn preview(
         .into_response()
 }
 
-#[utoipa::path(post,path="/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/handoff",tag="design",
+#[utoipa::path(post,
+    path="/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/handoff",tag="design",
     params(("id"=ProjectId,Path),("mockup_id"=String,Path),("revision"=i64,Path)),
     request_body=shadows_core::DesignHandoff,
-    responses((status=200,body=shadows_core::HandoffResult),(status=404,body=ErrorBody),(status=409,body=ErrorBody),(status=422,body=ErrorBody)))]
+    responses((status=200,body=shadows_core::HandoffResult),
+              (status=404,body=ErrorBody),
+              (status=409,body=ErrorBody),(status=422,body=ErrorBody)))]
 pub(super) async fn handoff(
     State(s): State<AppState>,
     Path((p, id, revision)): Path<(ProjectId, String, i64)>,

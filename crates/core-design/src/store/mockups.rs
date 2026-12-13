@@ -49,8 +49,13 @@ impl Design {
         screen: &str,
     ) -> Result<i64, DesignError> {
         Ok(sqlx::query_scalar(
-            "SELECT COALESCE(MAX(revision), 0) FROM mockup_revision WHERE project_id=? AND mockup_id=?",
-        ).bind(project.as_str()).bind(mockup_identity(project, screen)).fetch_one(conn).await?)
+            "SELECT COALESCE(MAX(revision), 0) FROM mockup_revision
+              WHERE project_id=? AND mockup_id=?",
+        )
+        .bind(project.as_str())
+        .bind(mockup_identity(project, screen))
+        .fetch_one(conn)
+        .await?)
     }
 
     pub async fn mockup_revision_in(
@@ -278,14 +283,25 @@ impl Design {
         metadata.created_at = Storage::now();
         staged.publish()?;
         sqlx::query(
-                "INSERT INTO mockup_revision
-                 (project_id,mockup_id,revision,screen_id,screen_revision,design_thread_id,created_at,manifest,task_evidence)
+            "INSERT INTO mockup_revision
+                 (project_id,mockup_id,revision,screen_id,screen_revision,
+                  design_thread_id,created_at,manifest,task_evidence)
                  VALUES (?,?,?,?,?,?,?,?,?)",
-            ).bind(project.as_str()).bind(&metadata.mockup_id).bind(metadata.revision)
-                .bind(&metadata.screen_id).bind(metadata.screen_revision)
-                .bind(metadata.design_thread_id.as_str()).bind(&metadata.created_at)
-                .bind(serde_json::to_string(&(&metadata.files, &metadata.regions))?).bind(evidence.to_string())
-                .execute(&mut *conn).await?;
+        )
+        .bind(project.as_str())
+        .bind(&metadata.mockup_id)
+        .bind(metadata.revision)
+        .bind(&metadata.screen_id)
+        .bind(metadata.screen_revision)
+        .bind(metadata.design_thread_id.as_str())
+        .bind(&metadata.created_at)
+        .bind(serde_json::to_string(&(
+            &metadata.files,
+            &metadata.regions,
+        ))?)
+        .bind(evidence.to_string())
+        .execute(&mut *conn)
+        .await?;
         let actor = Actor {
             kind: "Thread".into(),
             id: metadata.design_thread_id.to_string(),
@@ -325,7 +341,15 @@ impl Design {
         id: &str,
         revision: i64,
     ) -> Result<Option<String>, StorageError> {
-        Ok(sqlx::query_scalar("SELECT task_evidence FROM mockup_revision WHERE project_id=? AND mockup_id=? AND revision=?").bind(project.as_str()).bind(id).bind(revision).fetch_one(conn).await?)
+        Ok(sqlx::query_scalar(
+            "SELECT task_evidence FROM mockup_revision
+             WHERE project_id=? AND mockup_id=? AND revision=?",
+        )
+        .bind(project.as_str())
+        .bind(id)
+        .bind(revision)
+        .fetch_one(conn)
+        .await?)
     }
 }
 impl super::DesignStore {
@@ -394,9 +418,15 @@ impl Design {
         let now = Storage::now();
         if found.approved_at.is_none() {
             sqlx::query(
-                    "UPDATE mockup_revision SET approved_at=? WHERE project_id=? AND mockup_id=? AND revision=?",
-                ).bind(&now).bind(project.as_str()).bind(&id).bind(revision)
-                    .execute(&mut *conn).await?;
+                "UPDATE mockup_revision SET approved_at=?
+                      WHERE project_id=? AND mockup_id=? AND revision=?",
+            )
+            .bind(&now)
+            .bind(project.as_str())
+            .bind(&id)
+            .bind(revision)
+            .execute(&mut *conn)
+            .await?;
             found.approved_at = Some(now.clone());
             record(
                 conn,

@@ -42,7 +42,11 @@ async fn project_executions_lists_only_running_and_the_newest_twenty_starts() {
             Box::pin(async move {
                 for number in 1..=24 {
                     let id = format!("attempt-{number:02}");
-                    let owner = if number == 24 { other.as_str() } else { &project };
+                    let owner = if number == 24 {
+                        other.as_str()
+                    } else {
+                        &project
+                    };
                     let starts = match number {
                         18 => "2026-12-10T00:00:19.100000001Z".into(),
                         19 => "2026-12-10T00:00:19.1Z".into(),
@@ -50,19 +54,33 @@ async fn project_executions_lists_only_running_and_the_newest_twenty_starts() {
                         _ => format!("2026-12-10T00:00:{number:02}Z"),
                     };
                     let ended = (number <= 21).then_some({
-                        if number == 1 { "2026-12-11T00:00:00Z" } else { "2026-12-10T01:00:00Z" }
+                        if number == 1 {
+                            "2026-12-11T00:00:00Z"
+                        } else {
+                            "2026-12-10T01:00:00Z"
+                        }
                     });
                     sqlx::query(
                         "INSERT INTO run_attempts
                          (id, project_id, workflow_id, version, task, number, thread_id,
-                          model, state, writes_json, started_at, ended_at, command_id, fingerprint, report)
-                         VALUES (?, ?, ?, 1, 1, ?, ?, 'fixture', ?, '[]', ?, ?, ?, 'fixture', 'internal report')",
+                          model, state, writes_json, started_at, ended_at,
+                          command_id, fingerprint, report)
+                         VALUES (?, ?, ?, 1, 1, ?, ?, 'fixture', ?, '[]', ?, ?, ?, 'fixture',
+                                 'internal report')",
                     )
                     .bind(&id)
                     .bind(owner)
-                    .bind(if number == 22 { "unavailable-workflow" } else { &workflow })
+                    .bind(if number == 22 {
+                        "unavailable-workflow"
+                    } else {
+                        &workflow
+                    })
                     .bind(number)
-                    .bind(if number == 22 { "old-executor-thread" } else { &thread })
+                    .bind(if number == 22 {
+                        "old-executor-thread"
+                    } else {
+                        &thread
+                    })
                     .bind(if ended.is_some() { "failed" } else { "running" })
                     .bind(starts)
                     .bind(ended)

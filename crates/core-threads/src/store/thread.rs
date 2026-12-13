@@ -132,7 +132,9 @@ impl super::ThreadsStore {
         let rows: Vec<ThreadRow> = sqlx::query_as(
             "SELECT t.id, t.project_id, t.title, t.status, t.created_at, t.harness_kind,
                     t.forked_from_thread, t.removed_at, t.profile, t.kind,
-                    t.design_parent_thread_id, t.design_offer_id,t.agent_role,t.scope_revision, COALESCE((SELECT screens_json FROM design_session_offer WHERE id=t.design_offer_id),t.design_targets) AS targets
+                    t.design_parent_thread_id, t.design_offer_id,t.agent_role,t.scope_revision,
+                    COALESCE((SELECT screens_json FROM design_session_offer
+                              WHERE id=t.design_offer_id),t.design_targets) AS targets
                FROM planning_thread t
                LEFT JOIN durable_event e
                  ON e.thread_id = t.id AND e.kind = 'PlanningThreadCreated'
@@ -258,7 +260,10 @@ impl super::ThreadsStore {
     ) -> Result<PlanningThread, StorageError> {
         let row: ThreadRow = sqlx::query_as(
             "SELECT id, project_id, title, status, created_at, harness_kind, \
-         forked_from_thread, removed_at, profile, kind, design_parent_thread_id, design_offer_id,agent_role,scope_revision, COALESCE((SELECT screens_json FROM design_session_offer WHERE id=planning_thread.design_offer_id),design_targets) AS targets
+         forked_from_thread, removed_at, profile, kind, design_parent_thread_id,
+         design_offer_id,agent_role,scope_revision,
+         COALESCE((SELECT screens_json FROM design_session_offer
+                   WHERE id=planning_thread.design_offer_id),design_targets) AS targets
            FROM planning_thread WHERE id = ?",
         )
         .bind(id.as_str())

@@ -84,7 +84,8 @@ impl Turns {
             command_id,
             "mockup.handoff",
             json!({
-                "project":p,"id":id,"revision":revision,"destination":destination,"note":note,"action":action,"question":question
+                "project":p,"id":id,"revision":revision,"destination":destination,
+                "note":note,"action":action,"question":question
             }),
         );
         // A cold protocol check or an in-progress catalog probe may await a
@@ -124,161 +125,171 @@ impl Turns {
         };
         let sessions = self.sessions.clone();
         let projects = self.projects.clone();
-        self.storage.write_txn_as(move |tx| {
-            Box::pin(async move {
-                Projects::require_live_in(tx, &p).await?;
-                if let Some(out) = CommandContext::classify(tx, &ctx, "Project", p.as_str()).await? {
-                    return Ok(serde_json::from_str(&out)?);
-                }
-                if (action == HandoffAction::Ask) != question.is_some()
-                    || note.as_ref().is_some_and(|n| n.len() > 4000)
-                {
-                    return Err(TurnsError::InvalidCommand(
-                        "Review the action, note and question.".into(),
-                    ));
-                }
-                let saved = Design::mockup_revision_in(tx, &p, &id, revision).await?;
-                if saved.approved_at.is_none() {
-                    return Err(TurnsError::InvalidCommand(
-                        "Approve this revision first.".into(),
-                    ));
-                }
-                let current = Design::element_in(tx, &p, &saved.screen_id, None)
-                    .await?
-                    .filter(|e| !e.deleted)
-                    .ok_or(StorageError::NotFound("Screen"))?;
-                if current.revision != saved.screen_revision {
-                    return Err(StorageError::RevisionConflict {
-                        current: current.revision,
-                        summary: "The Screen has changed.".into(),
+        self.storage
+            .write_txn_as(move |tx| {
+                Box::pin(async move {
+                    Projects::require_live_in(tx, &p).await?;
+                    if let Some(out) =
+                        CommandContext::classify(tx, &ctx, "Project", p.as_str()).await?
+                    {
+                        return Ok(serde_json::from_str(&out)?);
                     }
-                    .into());
-                }
-                let ts = Storage::now();
-                let thread_id = match destination {
-                    PlannerDestination::Existing { thread_id } => {
-                        Self::check_design_parent(tx, &p, &thread_id).await?;
-                        thread_id
+                    if (action == HandoffAction::Ask) != question.is_some()
+                        || note.as_ref().is_some_and(|n| n.len() > 4000)
+                    {
+                        return Err(TurnsError::InvalidCommand(
+                            "Review the action, note and question.".into(),
+                        ));
                     }
-                    PlannerDestination::New { harness } => {
-                        if !available
-                        {
+                    let saved = Design::mockup_revision_in(tx, &p, &id, revision).await?;
+                    if saved.approved_at.is_none() {
+                        return Err(TurnsError::InvalidCommand(
+                            "Approve this revision first.".into(),
+                        ));
+                    }
+                    let current = Design::element_in(tx, &p, &saved.screen_id, None)
+                        .await?
+                        .filter(|e| !e.deleted)
+                        .ok_or(StorageError::NotFound("Screen"))?;
+                    if current.revision != saved.screen_revision {
+                        return Err(StorageError::RevisionConflict {
+                            current: current.revision,
+                            summary: "The Screen has changed.".into(),
+                        }
+                        .into());
+                    }
+                    let ts = Storage::now();
+                    let thread_id = match destination {
+                        PlannerDestination::Existing { thread_id } => {
+                            Self::check_design_parent(tx, &p, &thread_id).await?;
+                            thread_id
+                        }
+                        PlannerDestination::New { harness } => {
+                            if !available {
+                                return Err(TurnsError::InvalidCommand(
+                                    "Choose an available Planner CLI.".into(),
+                                ));
+                            }
+                            Threads::handoff_planner_in(tx, &p, &harness, &ts).await?
+                        }
+                    };
+                    let tasks = Self::saved_tasks(tx, &saved).await?;
+                    let mut card = json!({"thread_id":thread_id,"mockup_id":id,"revision":revision,
+                                "screen":{"id":saved.screen_id,"revision":saved.screen_revision},
+                                "regions":saved.regions,
+                                "source_thread_id":saved.design_thread_id,
+                                "tasks":tasks,"note":note,"action":action});
+                    let ask = if let Some(q) = question {
+                        let harness = Threads::get_in(tx, &thread_id).await?.harness;
+                        if harness != selected_harness {
                             return Err(TurnsError::InvalidCommand(
-                                "Choose an available Planner CLI.".into(),
+                                "The Planner CLI changed. Review the settings again.".into(),
                             ));
                         }
-                        Threads::handoff_planner_in(tx, &p, &harness, &ts).await?
-                    }
-                };
-                let tasks = Self::saved_tasks(tx, &saved).await?;
-                let mut card = json!({"thread_id":thread_id,"mockup_id":id,"revision":revision,
-                                "screen":{"id":saved.screen_id,"revision":saved.screen_revision},
-                                "regions":saved.regions,"source_thread_id":saved.design_thread_id,"tasks":tasks,"note":note,"action":action});
-                let ask = if let Some(q) = question {
-                    let harness = Threads::get_in(tx, &thread_id).await?.harness;
-                    if harness != selected_harness {
-                        return Err(TurnsError::InvalidCommand("The Planner CLI changed. Review the settings again.".into()));
-                    }
-                    if q.text.is_empty()
-                        || q.text.starts_with('/')
-                        || q.text.len() > 8000
-                        || q.model.trim().is_empty()
-                        || q.mode.trim().is_empty()
-                    {
-                        return Err(TurnsError::InvalidCommand(
-                            "Provide an ordinary Planner question and explicit settings.".into(),
-                        ));
-                    }
-                    let settings = TurnSettings {
-                        model: q.model,
-                        mode: q.mode,
-                        effort: q.effort,
-                    };
-                    if !projects
-                        .allowed_modes(&p, &harness)
-                        .await?
-                        .contains(&settings.mode)
-                    {
-                        return Err(TurnsError::ModeNotAllowed(settings.mode));
-                    }
-                    let supported = if let Some(offer) = sessions
-                        .offered(&thread_id)
-                        .await
-                        .filter(|o| o.current.model == settings.model)
-                    {
-                        offer.refusal(&harness, &settings).is_none()
-                    } else {
-                        cached.is_some_and(|c| {
-                            c.models.iter().any(|m| {
-                                m.id == settings.model
-                                    && settings
-                                        .effort
-                                        .as_ref()
-                                        .map_or(m.efforts.is_empty(), |effort| {
-                                            m.efforts.iter().any(|e| e.enabled && e.id == *effort)
-                                        })
+                        if q.text.is_empty()
+                            || q.text.starts_with('/')
+                            || q.text.len() > 8000
+                            || q.model.trim().is_empty()
+                            || q.mode.trim().is_empty()
+                        {
+                            return Err(TurnsError::InvalidCommand(
+                                "Provide an ordinary Planner question and explicit settings."
+                                    .into(),
+                            ));
+                        }
+                        let settings = TurnSettings {
+                            model: q.model,
+                            mode: q.mode,
+                            effort: q.effort,
+                        };
+                        if !projects
+                            .allowed_modes(&p, &harness)
+                            .await?
+                            .contains(&settings.mode)
+                        {
+                            return Err(TurnsError::ModeNotAllowed(settings.mode));
+                        }
+                        let supported = if let Some(offer) = sessions
+                            .offered(&thread_id)
+                            .await
+                            .filter(|o| o.current.model == settings.model)
+                        {
+                            offer.refusal(&harness, &settings).is_none()
+                        } else {
+                            cached.is_some_and(|c| {
+                                c.models.iter().any(|m| {
+                                    m.id == settings.model
+                                        && settings.effort.as_ref().map_or(
+                                            m.efforts.is_empty(),
+                                            |effort| {
+                                                m.efforts
+                                                    .iter()
+                                                    .any(|e| e.enabled && e.id == *effort)
+                                            },
+                                        )
+                                })
                             })
-                        })
+                        };
+                        if !supported {
+                            return Err(TurnsError::InvalidCommand(
+                                "Refresh Planner choices and review the model and effort.".into(),
+                            ));
+                        }
+                        let ask = HandoffAsk {
+                            command_id: format!("handoff:{}", uuid::Uuid::new_v4()),
+                            prompt: format!(
+                                "{}\n\n[Shadows] Approved design reference: {}",
+                                q.text, card
+                            ),
+                            model: settings.model,
+                            mode: settings.mode,
+                            effort: settings.effort,
+                        };
+                        card["ask"] = json!(ask);
+                        Some(ask)
+                    } else {
+                        None
                     };
-                    if !supported {
-                        return Err(TurnsError::InvalidCommand(
-                            "Refresh Planner choices and review the model and effort.".into(),
-                        ));
-                    }
-                    let ask = HandoffAsk {
-                        command_id: format!("handoff:{}", uuid::Uuid::new_v4()),
-                        prompt: format!(
-                            "{}\n\n[Shadows] Approved design reference: {}",
-                            q.text, card
-                        ),
-                        model: settings.model,
-                        mode: settings.mode,
-                        effort: settings.effort,
+                    let body = format!(
+                        "Approved design for {} r{} · v{}",
+                        saved.screen_id, saved.screen_revision, revision
+                    );
+                    let entry = Threads::append_entry_in(
+                        tx,
+                        &thread_id,
+                        NewThreadEntry {
+                            kind: ThreadEntryKind::DesignHandoff,
+                            author: Actor::user("local"),
+                            body: &body,
+                            refs: &[],
+                            card: Some(&card),
+                            operation_id: None,
+                        },
+                        &ts,
+                    )
+                    .await?;
+                    let result = HandoffResult {
+                        thread_id,
+                        entry_id: entry.id.to_string(),
+                        mockup_id: id,
+                        revision,
+                        action,
+                        ask,
                     };
-                    card["ask"] = json!(ask);
-                    Some(ask)
-                } else {
-                    None
-                };
-                let body = format!(
-                    "Approved design for {} r{} · v{}",
-                    saved.screen_id, saved.screen_revision, revision
-                );
-                let entry = Threads::append_entry_in(
-                    tx,
-                    &thread_id,
-                    NewThreadEntry {
-                        kind: ThreadEntryKind::DesignHandoff,
-                        author: Actor::user("local"),
-                        body: &body,
-                        refs: &[],
-                        card: Some(&card),
-                        operation_id: None,
-                    },
-                    &ts,
-                )
-                .await?;
-                let result = HandoffResult {
-                    thread_id,
-                    entry_id: entry.id.to_string(),
-                    mockup_id: id,
-                    revision,
-                    action,
-                    ask,
-                };
-                CommandContext::record_command(
-                    tx,
-                    &ctx,
-                    "Project",
-                    p.as_str(),
-                    "DesignHandoff",
-                    &serde_json::to_string(&result)?,
-                    &ts,
-                )
-                .await?;
-                Ok(result)
+                    CommandContext::record_command(
+                        tx,
+                        &ctx,
+                        "Project",
+                        p.as_str(),
+                        "DesignHandoff",
+                        &serde_json::to_string(&result)?,
+                        &ts,
+                    )
+                    .await?;
+                    Ok(result)
+                })
             })
-        }).await
+            .await
     }
 
     pub(crate) async fn planner_delivery_context(
@@ -321,7 +332,8 @@ impl Turns {
         }
         if !pending.is_empty() {
             let text = format!(
-                "\n[Shadows] Approved design references for consideration. No automatic plan changes or execution. {}",
+                "\n[Shadows] Approved design references for consideration. No automatic plan \
+                 changes or execution. {}",
                 json!(pending)
             );
             c.detail_tokens += text.len().div_ceil(4) as i64;

@@ -65,7 +65,16 @@ impl Turns {
                     .filter(|s| &s.screen == expected)
                     .ok_or(StorageError::NotFound("selected Screen revision"))?;
                 let facts = ev.require(&mut tx, p, binding, linked).await?;
-                let requirements:Vec<_>=ev.tasks.iter().filter(|t|facts.iter().any(|f|f.binding==t.id)).map(|t|json!({"ref":t.id,"goal":t.content.goal,"acceptance":t.content.acceptance})).collect();
+                let requirements: Vec<_> = ev
+                    .tasks
+                    .iter()
+                    .filter(|t| facts.iter().any(|f| f.binding == t.id))
+                    .map(|t| {
+                        json!({
+                            "ref": t.id, "goal": t.content.goal, "acceptance": t.content.acceptance
+                        })
+                    })
+                    .collect();
                 item["requirements"] = json!(requirements);
                 tx.commit().await?;
                 let files: std::collections::BTreeSet<_> = target

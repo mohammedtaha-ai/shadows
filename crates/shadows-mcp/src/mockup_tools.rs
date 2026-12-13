@@ -54,7 +54,8 @@ struct ContextArgs {
 #[tool_router(router = mockup_tool_router, vis = "pub(super)")]
 impl Shadows {
     #[tool(
-        description = "Browse project Screens, navigation and implementation evidence. The selected flag marks this session's design targets."
+        description = "Browse project Screens, navigation and implementation evidence. The \
+                       selected flag marks this session's design targets."
     )]
     async fn design_screens(
         &self,
@@ -78,7 +79,8 @@ impl Shadows {
         )
     }
     #[tool(
-        description = "Read the selected Screen's matched requirements and current availability of recorded source files."
+        description = "Read the selected Screen's matched requirements and current availability \
+                       of recorded source files."
     )]
     async fn design_screen_context(
         &self,
@@ -98,7 +100,8 @@ impl Shadows {
         )
     }
     #[tool(
-        description = "Read one source file from the exact approved mockup pinned in your saved task_brief. Use the manifest paths from the brief."
+        description = "Read one source file from the exact approved mockup pinned in your saved \
+                       task_brief. Use the manifest paths from the brief."
     )]
     async fn task_mockup_file(
         &self,
@@ -114,7 +117,8 @@ impl Shadows {
         )
     }
     #[tool(
-        description = "Read the offered Screens and each Screen's expected_revision for mockup_save. Refresh after a draft conflict."
+        description = "Read the offered Screens and each Screen's expected_revision for \
+                       mockup_save. Refresh after a draft conflict."
     )]
     async fn mockup_targets(&self, Extension(grant): Extension<Grant>) -> CallToolResult {
         answer(
@@ -127,7 +131,15 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Save a Screen draft using expected_revision from mockup_targets and passing workflow_revision as expected_workflow_revision if present. Supply index.html with local CSS, inline SVG, forms and optional inline or bundled .js/.mjs scripts. JavaScript runs on demand with sample data only. No remote dependencies, form submissions or nested frames. Or supply one SVG/PNG/JPEG/WebP export and leave room for generated index.html. Attach source in any language as UTF-8 text. Use encoding utf8 for text and SVG, base64 for raster images. Max 16 files and 512 KiB decoded including index.html. Optional named regions must match data-mockup-region markers."
+        description = "Save a Screen draft using expected_revision from mockup_targets and \
+                       passing workflow_revision as expected_workflow_revision if present. Supply \
+                       index.html with local CSS, inline SVG, forms and optional inline or \
+                       bundled .js/.mjs scripts. JavaScript runs on demand with sample data only. \
+                       No remote dependencies, form submissions or nested frames. Or supply one \
+                       SVG/PNG/JPEG/WebP export and leave room for generated index.html. Attach \
+                       source in any language as UTF-8 text. Use encoding utf8 for text and SVG, \
+                       base64 for raster images. Max 16 files and 512 KiB decoded including \
+                       index.html. Optional named regions must match data-mockup-region markers."
     )]
     async fn mockup_save(
         &self,
@@ -158,7 +170,8 @@ impl Shadows {
     }
 
     #[tool(
-        description = "List saved mockup metadata for your project or offered Screens without loading file contents."
+        description = "List saved mockup metadata for your project or offered Screens without \
+                       loading file contents."
     )]
     async fn mockup_list(
         &self,

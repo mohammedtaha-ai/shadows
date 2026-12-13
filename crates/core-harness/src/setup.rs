@@ -364,7 +364,8 @@ impl Setups {
                 .map_err(|error| error.to_string())?;
             if agent.status != AgentSetupStatus::Installed {
                 return Err(
-                    "Install the Claude designer agent in Project settings before opening this session."
+                    "Install the Claude designer agent in Project settings before opening this \
+                     session."
                         .into(),
                 );
             }

@@ -196,7 +196,17 @@ pub(super) async fn answer_question(
     Ok((StatusCode::ACCEPTED, Json(answer)))
 }
 
-#[utoipa::path(put,path="/api/threads/{id}/design-targets",tag="threads",params(("id"=ThreadId,Path)),request_body=shadows_core::SetDesignTargets,responses((status=200,body=PlanningThread),(status=409,body=ErrorBody),(status=422,body=ErrorBody)))]
+#[utoipa::path(put,
+    path="/api/threads/{id}/design-targets",
+    tag="threads",
+    params(("id"=ThreadId,Path)),
+    request_body=shadows_core::SetDesignTargets,
+    responses(
+        (status=200,body=PlanningThread),
+        (status=409,body=ErrorBody),
+        (status=422,body=ErrorBody)
+    )
+)]
 pub(super) async fn set_design_targets(
     State(s): State<AppState>,
     Path(id): Path<ThreadId>,
@@ -208,7 +218,16 @@ pub(super) async fn set_design_targets(
 pub(super) struct DismissSuggestion {
     command_id: String,
 }
-#[utoipa::path(post,path="/api/threads/{id}/design-target-suggestions/{entry_id}/dismiss",tag="threads",params(("id"=ThreadId,Path),("entry_id"=String,Path)),request_body=DismissSuggestion,responses((status=200,body=serde_json::Value),(status=404,body=ErrorBody)))]
+#[utoipa::path(post,
+    path="/api/threads/{id}/design-target-suggestions/{entry_id}/dismiss",
+    tag="threads",
+    params(("id"=ThreadId,Path),("entry_id"=String,Path)),
+    request_body=DismissSuggestion,
+    responses(
+        (status=200,body=serde_json::Value),
+        (status=404,body=ErrorBody)
+    )
+)]
 pub(super) async fn dismiss_suggestion(
     State(s): State<AppState>,
     Path((id, entry)): Path<(ThreadId, String)>,

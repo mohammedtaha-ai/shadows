@@ -26,7 +26,8 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         .await
         .unwrap();
     let item = |id: &str| json!([{"id":id,"text":"Login","revision":1,"approved_from":null}]);
-    let vision = json!({"purpose":item("p"),"users":item("u"),"goals":item("g"),"boundaries":item("b"),"technical_direction":item("t")});
+    let vision = json!({"purpose":item("p"),"users":item("u"),"goals":item("g"),
+        "boundaries":item("b"),"technical_direction":item("t")});
     sqlx::query("UPDATE design_workspace SET vision_content=? WHERE project_id=?")
         .bind(vision.to_string())
         .bind(project.as_str())
@@ -53,7 +54,8 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         task.writes = vec!["web/Login.tsx".into()];
         task.contract=Some(serde_json::from_value(json!({
         "files":[{"path":"web/Login.tsx","action":"create","purpose":"Render the login form"}],
-        "elements":[{"id":s["id"],"revision":s["revision"],"action":"create","file":"web/Login.tsx"}],
+        "elements":[{"id":s["id"],"revision":s["revision"],
+                    "action":"create","file":"web/Login.tsx"}],
         "steps":["Render the login form."]
       })).unwrap());
         task
@@ -81,7 +83,8 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(page["items"][0]["eligible"], false, "{page}");
     for screens in [
         json!([{"id":screen["id"],"revision":screen["revision"]}]),
-        json!([{"id":screen["id"],"revision":screen["revision"],"task":{"workflow_id":"wrong","version":1,"task":1}}]),
+        json!([{"id":screen["id"],"revision":screen["revision"],
+                "task":{"workflow_id":"wrong","version":1,"task":1}}]),
         json!([screen, screen]),
     ] {
         assert!(
@@ -158,9 +161,12 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(status, 200);
     assert_eq!(history, json!([]));
     let (status, again) = app::post(
-        &server.app, &uri,
-        json!({"command_id":"reopen","offer_id":offer["offer_id"],"designer_harness":"claude-code"}),
-    ).await;
+        &server.app,
+        &uri,
+        json!({"command_id":"reopen","offer_id":offer["offer_id"],
+                "designer_harness":"claude-code"}),
+    )
+    .await;
     assert_eq!(status, 200, "{again}");
     assert_eq!(again["id"], child["id"]);
     let (_, threads) = app::call(
@@ -264,8 +270,13 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         "expected_revision":0,"expected_workflow_revision":1,
         "files":[
             {"path":"index.html","encoding":"utf8","content":"<main><h1>Login</h1></main>"},
-            {"path":"add-error.html","encoding":"utf8","content":"<form><svg><path d='M1 2h8'/></svg><button>Try</button></form><script src='app.js'></script>"},
-            {"path":"app.js","encoding":"utf8","content":"document.querySelector('button').onclick = () => false"},
+            {"path":"add-error.html","encoding":"utf8",
+                "content":concat!(
+                    "<form><svg><path d='M1 2h8'/></svg><button>Try</button></form>",
+                    "<script src='app.js'></script>"
+                )},
+            {"path":"app.js","encoding":"utf8",
+                "content":"document.querySelector('button').onclick = () => false"},
             {"path":"Login.dart","encoding":"utf8","content":"class Login {}"}
         ],
     });
@@ -313,7 +324,11 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     );
 
     let handoff = format!("{list}/{id}/revisions/1/handoff");
-    let reference = json!({"command_id":"deliver","destination":{"kind":"new","harness":"claude-code"},"note":"Match login"});
+    let reference = json!({
+        "command_id":"deliver",
+        "destination":{"kind":"new","harness":"claude-code"},
+        "note":"Match login"
+    });
     let (status, delivered) = app::post(&server.app, &handoff, reference.clone()).await;
     assert_eq!(status, 200, "{delivered}");
     assert_eq!(
@@ -333,7 +348,11 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(entries[0]["kind"], "DesignHandoff");
     assert_eq!(entries[0]["card"]["revision"], 1);
     assert_eq!(entries[0]["card"]["source_thread_id"], child["id"]);
-    let another = json!({"command_id":"more","destination":{"kind":"existing","thread_id":new_id},"note":"Also review links"});
+    let another = json!({
+        "command_id":"more",
+        "destination":{"kind":"existing","thread_id":new_id},
+        "note":"Also review links"
+    });
     assert_eq!(app::post(&server.app, &handoff, another).await.0, 200);
     for (text, expected) in [("/help", 0), ("review cards", 2), ("review again", 0)] {
         let op = app::start_on(&server.app, new_id, text, app::default_settings()).await;
@@ -350,7 +369,11 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     }
     let mut q = app::default_settings();
     q["text"] = "Review the approved login".into();
-    let ask = json!({"command_id":"ask","destination":{"kind":"existing","thread_id":parent},"action":"ask","question":q});
+    let ask = json!({
+        "command_id":"ask",
+        "destination":{"kind":"existing","thread_id":parent},
+        "action":"ask","question":q
+    });
     let (status, requested) = app::post(&server.app, &handoff, ask.clone()).await;
     assert_eq!(status, 200, "{requested}");
     assert_eq!(
@@ -479,9 +502,15 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         .iter()
         .find(|entry| entry["body"] == "Change the login heading")
         .expect("direct designer message is readable");
-    let direct_report = listening::ok(&child_mcp, "design_session_report", json!({
-        "command_id":"report-direct", "source_ordinal":source["ordinal"], "message":"Changed the heading."
-    })).await;
+    let direct_report = listening::ok(
+        &child_mcp,
+        "design_session_report",
+        json!({
+            "command_id":"report-direct", "source_ordinal":source["ordinal"],
+            "message":"Changed the heading."
+        }),
+    )
+    .await;
     assert_eq!(direct_report["card"]["source_entry_id"], source["id"]);
 
     let (_, approved_targets) = app::call(&server.app, "GET", &targets_url, None).await;
@@ -490,7 +519,11 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         "{approved_targets}"
     );
     let create_url = format!("/api/projects/{project}/threads");
-    let direct_body = json!({"command_id":"direct","title":"Independent","harness":"claude-code","agent_role":"ui_ux","targets":[{"screen":{"id":screen["id"],"revision":screen["revision"]}}]});
+    let direct_body = json!({
+        "command_id":"direct","title":"Independent","harness":"claude-code",
+        "agent_role":"ui_ux",
+        "targets":[{"screen":{"id":screen["id"],"revision":screen["revision"]}}]
+    });
     let (status, direct) = app::post(&server.app, &create_url, direct_body.clone()).await;
     assert_eq!(status, 200, "{direct}");
     assert_eq!(direct["design_origin"], "standalone");
@@ -529,7 +562,10 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         listening::ok(&independent, "mockup_targets", json!({})).await,
         json!([])
     );
-    let suggest = json!({"command_id":"suggest-login","candidates":direct_body["targets"],"reason":"Match the sign-in flow"});
+    let suggest = json!({
+        "command_id":"suggest-login","candidates":direct_body["targets"],
+        "reason":"Match the sign-in flow"
+    });
     let proposal = listening::ok(&independent, "design_target_suggest", suggest.clone()).await;
     assert_eq!(
         proposal,
@@ -557,7 +593,10 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
             .0,
         404
     );
-    let mut choose = json!({"command_id":"choose","expected_scope_revision":2,"targets":direct_body["targets"],"suggestion_entry_id":proposal["entry_id"]});
+    let mut choose = json!({
+        "command_id":"choose","expected_scope_revision":2,
+        "targets":direct_body["targets"],"suggestion_entry_id":proposal["entry_id"]
+    });
     let (status, chosen) = app::call(&server.app, "PUT", &set_url, Some(choose.clone())).await;
     assert_eq!(status, 200, "{chosen}");
     assert_eq!(chosen["scope_revision"], 3);
@@ -623,9 +662,15 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         }),
     )
     .await;
-    let (status, next) = app::post(&server.app, &uri, json!({
-        "command_id":"start-revised-login","offer_id":next_offer["offer_id"],"designer_harness":"claude-code"
-    })).await;
+    let (status, next) = app::post(
+        &server.app,
+        &uri,
+        json!({
+            "command_id":"start-revised-login","offer_id":next_offer["offer_id"],
+            "designer_harness":"claude-code"
+        }),
+    )
+    .await;
     assert_eq!(status, 200, "{next}");
     let next_id = shadows_core::ThreadId::from_recorded(next["id"].as_str().unwrap().into());
     let designer = listening::thread_client(&server, &next_id).await;
@@ -640,7 +685,8 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         "mockup_save",
         json!({
             "command_id":"save-revised-login", "screen":target,
-            "expected_revision":targets[0]["expected_revision"],"expected_workflow_revision":targets[0]["workflow_revision"],
+            "expected_revision":targets[0]["expected_revision"],
+            "expected_workflow_revision":targets[0]["workflow_revision"],
             "files":[{"path":"index.html","encoding":"utf8","content":"<main>Email login</main>"}]
         }),
     )
@@ -688,10 +734,12 @@ async fn verify_task_mockup(
     let contract = |revision| {
         serde_json::from_value(json!({
         "files":[{"path":"web/Login.tsx","action":"create","purpose":"Render the login form"}],
-        "elements":[{"id":screen["id"],"revision":screen["revision"],"action":"create","file":"web/Login.tsx"}],
+        "elements":[{"id":screen["id"],"revision":screen["revision"],
+                    "action":"create","file":"web/Login.tsx"}],
         "mockups":[{"mockup_id":mockup,"revision":revision,
             "screen_id":screen["id"],"screen_revision":screen["revision"]}],
-        "steps":["Use the shared form fields; keep the heading and spacing from the approved design."],
+        "steps":
+            ["Use the shared form fields; keep the heading and spacing from the approved design."],
     })).unwrap()
     };
     task.contract = Some(contract(2));
@@ -730,26 +778,50 @@ async fn verify_task_mockup(
         .await
         .unwrap();
     let project = app.project.clone();
-    let (token, context) = app.storage.write_txn_as::<_, _, shadows_core::PlansError>(move |tx| {
-        Box::pin(async move {
-            use shadows_core::{Grants, Plans, Threads, testing::TaskScope};
-            let context = Plans::task_context_in(tx, &project, &workflow, 1, None).await?;
-            let executor = Threads::create_executor_in(tx, &project, "Test task".into(), "claude-code").await?;
-            sqlx::query(
-                "INSERT INTO run_attempts
-                 (id,project_id,workflow_id,version,task,number,thread_id,model,state,writes_json,started_at,command_id,fingerprint)
-                 VALUES ('mockup-attempt',?,?,1,1,1,?,'fake-large','running','[]','2026-12-11T00:00:00Z','start-mockup','fixture')",
-            ).bind(project.as_str()).bind(workflow.as_str()).bind(executor.as_str()).execute(&mut *tx).await?;
-            sqlx::query(
-                "INSERT INTO run_attempt_context(attempt_id,context_json,captured_at)
+    let (token, context) = app
+        .storage
+        .write_txn_as::<_, _, shadows_core::PlansError>(move |tx| {
+            Box::pin(async move {
+                use shadows_core::{Grants, Plans, Threads, testing::TaskScope};
+                let context = Plans::task_context_in(tx, &project, &workflow, 1, None).await?;
+                let executor =
+                    Threads::create_executor_in(tx, &project, "Test task".into(), "claude-code")
+                        .await?;
+                sqlx::query(
+                    "INSERT INTO run_attempts
+                 (id,project_id,workflow_id,version,task,number,thread_id,
+                  model,state,writes_json,started_at,command_id,fingerprint)
+                 VALUES ('mockup-attempt',?,?,1,1,1,?,'fake-large','running','[]',
+                         '2026-12-11T00:00:00Z','start-mockup','fixture')",
+                )
+                .bind(project.as_str())
+                .bind(workflow.as_str())
+                .bind(executor.as_str())
+                .execute(&mut *tx)
+                .await?;
+                sqlx::query(
+                    "INSERT INTO run_attempt_context(attempt_id,context_json,captured_at)
                  VALUES ('mockup-attempt',?,'2026-12-11T00:00:00Z')",
-            ).bind(serde_json::to_string(&context).unwrap()).execute(&mut *tx).await?;
-            let (_, token) = Grants::issue_executor_grant_in(tx, &project, &executor, TaskScope {
-                workflow: workflow.to_string(), version: 1, task: 1,
-            }).await?;
-            Ok((token, context))
+                )
+                .bind(serde_json::to_string(&context).unwrap())
+                .execute(&mut *tx)
+                .await?;
+                let (_, token) = Grants::issue_executor_grant_in(
+                    tx,
+                    &project,
+                    &executor,
+                    TaskScope {
+                        workflow: workflow.to_string(),
+                        version: 1,
+                        task: 1,
+                    },
+                )
+                .await?;
+                Ok((token, context))
+            })
         })
-    }).await.unwrap();
+        .await
+        .unwrap();
     assert_eq!(context.mockup_revisions[0].revision, 1);
     let executor = listening::mcp_client(&server.base, token.as_str()).await;
     let file = listening::ok(

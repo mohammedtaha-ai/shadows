@@ -53,7 +53,8 @@ impl Turns {
             {
                 return Err(core_db::StorageError::CommandConflict.into());
             }
-            let ask = serde_json::json!({"command_id":turn.command_id,"prompt":turn.prompt,"model":turn.model,"mode":turn.mode,"effort":turn.effort});
+            let ask = serde_json::json!({"command_id":turn.command_id,"prompt":turn.prompt,
+                "model":turn.model,"mode":turn.mode,"effort":turn.effort});
             let mut tx = self.storage.reader().begin().await?;
             core_threads::Threads::check_handoff_question_in(&mut tx, &thread, &ask).await?;
         }

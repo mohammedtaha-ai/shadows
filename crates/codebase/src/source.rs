@@ -25,24 +25,42 @@ impl Codebase {
         let dir = self.folder(project).await.ok_or_else(invalid)?;
         let file = Self::inside(file)?;
         let path = Self::checked_path(&dir, &file, false).await?;
-        tokio::task::spawn_blocking(move ||{
-            if Self::listed_now(&dir,std::slice::from_ref(&file)).is_empty(){return Err(invalid())}
-            let mut bytes=Vec::new();
-            std::fs::File::open(path).and_then(|f|f.take(MAX_FILE+1).read_to_end(&mut bytes)).map_err(|_|invalid())?;
-            if bytes.len() as u64>MAX_FILE || bytes.contains(&0){return Err(invalid())}
-            let source=String::from_utf8(bytes).map_err(|_|invalid())?;
-            let digest=core_db::CommandContext::fingerprint("source",&Value::String(source.clone()));
-            let mut lines=source.split_inclusive('\n').skip(start_line-1).peekable();
-            let mut text=String::new();
-            let mut end_line=start_line-1;
-            let mut partial=false;
-            for line in lines.by_ref().take(line_count){
-                let room=MAX_PAGE-text.len();
-                let boundary=line.floor_char_boundary(room.min(line.len()));
-                if boundary>0 {text.push_str(&line[..boundary]); end_line+=1;}
-                if boundary<line.len(){partial=true;break}
+        tokio::task::spawn_blocking(move || {
+            if Self::listed_now(&dir, std::slice::from_ref(&file)).is_empty() {
+                return Err(invalid());
             }
-            Ok(json!({"file":file,"start_line":start_line,"end_line":end_line,"text":text,"truncated":partial||lines.peek().is_some(),"digest":digest}))
-        }).await.map_err(|_|invalid())?
+            let mut bytes = Vec::new();
+            std::fs::File::open(path)
+                .and_then(|f| f.take(MAX_FILE + 1).read_to_end(&mut bytes))
+                .map_err(|_| invalid())?;
+            if bytes.len() as u64 > MAX_FILE || bytes.contains(&0) {
+                return Err(invalid());
+            }
+            let source = String::from_utf8(bytes).map_err(|_| invalid())?;
+            let digest =
+                core_db::CommandContext::fingerprint("source", &Value::String(source.clone()));
+            let mut lines = source.split_inclusive('\n').skip(start_line - 1).peekable();
+            let mut text = String::new();
+            let mut end_line = start_line - 1;
+            let mut partial = false;
+            for line in lines.by_ref().take(line_count) {
+                let room = MAX_PAGE - text.len();
+                let boundary = line.floor_char_boundary(room.min(line.len()));
+                if boundary > 0 {
+                    text.push_str(&line[..boundary]);
+                    end_line += 1;
+                }
+                if boundary < line.len() {
+                    partial = true;
+                    break;
+                }
+            }
+            Ok(json!({
+                "file": file, "start_line": start_line, "end_line": end_line,
+                "text": text, "truncated": partial || lines.peek().is_some(), "digest": digest
+            }))
+        })
+        .await
+        .map_err(|_| invalid())?
     }
 }

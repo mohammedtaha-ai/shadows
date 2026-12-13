@@ -316,7 +316,15 @@ pub(super) struct RoleFilter {
     offer_id: Option<String>,
 }
 
-#[utoipa::path(get,path="/api/projects/{id}/conversation-roles", tag="threads", params(("id"=ProjectId,Path),RoleFilter), responses((status=200,body=shadows_core::RoleCatalog),(status=404,body=ErrorBody)))]
+#[utoipa::path(get,
+    path="/api/projects/{id}/conversation-roles",
+    tag="threads",
+    params(("id"=ProjectId,Path),RoleFilter),
+    responses(
+        (status=200,body=shadows_core::RoleCatalog),
+        (status=404,body=ErrorBody)
+    )
+)]
 pub(super) async fn conversation_roles(
     State(s): State<AppState>,
     Path(p): Path<ProjectId>,
@@ -329,7 +337,15 @@ pub(super) async fn conversation_roles(
             .await?,
     ))
 }
-#[utoipa::path(get,path="/api/projects/{id}/design-targets", tag="design",params(("id"=ProjectId,Path),shadows_core::TargetFilter),responses((status=200,body=shadows_core::DesignPage),(status=422,body=ErrorBody)))]
+#[utoipa::path(get,
+    path="/api/projects/{id}/design-targets",
+    tag="design",
+    params(("id"=ProjectId,Path),shadows_core::TargetFilter),
+    responses(
+        (status=200,body=shadows_core::DesignPage),
+        (status=422,body=ErrorBody)
+    )
+)]
 pub(super) async fn design_targets(
     State(s): State<AppState>,
     Path(p): Path<ProjectId>,

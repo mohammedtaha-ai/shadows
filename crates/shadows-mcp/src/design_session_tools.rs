@@ -70,7 +70,8 @@ struct Candidate {
 #[tool_router(router = design_session_tool_router, vis = "pub(super)")]
 impl Shadows {
     #[tool(
-        description = "Suggest eligible additional Screens. This creates a review card. Wait for the person to confirm before saving."
+        description = "Suggest eligible additional Screens. This creates a review card. Wait for \
+                       the person to confirm before saving."
     )]
     async fn design_target_suggest(
         &self,
@@ -101,7 +102,9 @@ impl Shadows {
         )
     }
     #[tool(
-        description = "Read your linked design conversation after an ordinal, including direct messages, designer responses and Planner follow-ups. From the designer, only the current child is readable."
+        description = "Read your linked design conversation after an ordinal, including direct \
+                       messages, designer responses and Planner follow-ups. From the designer, \
+                       only the current child is readable."
     )]
     async fn design_session_transcript(
         &self,
@@ -119,7 +122,8 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Send a follow-up to your linked UI/UX conversation. The designer can read it on their next turn."
+        description = "Send a follow-up to your linked UI/UX conversation. The designer can read \
+                       it on their next turn."
     )]
     async fn design_session_follow_up(
         &self,
@@ -137,7 +141,9 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Post a report in your parent Planner conversation. Link it to a visible entry in this design conversation by ordinal. A report does not start an automatic turn."
+        description = "Post a report in your parent Planner conversation. Link it to a visible \
+                       entry in this design conversation by ordinal. A report does not start an \
+                       automatic turn."
     )]
     async fn design_session_report(
         &self,
@@ -160,7 +166,9 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Offer a fresh linked UI/UX design conversation for the chosen Screen revisions. For a Draft include task: {workflow_id, version, task} on each matching Screen. The person starts it from a card."
+        description = "Offer a fresh linked UI/UX design conversation for the chosen Screen \
+                       revisions. For a Draft include task: {workflow_id, version, task} on each \
+                       matching Screen. The person starts it from a card."
     )]
     async fn design_session_offer(
         &self,

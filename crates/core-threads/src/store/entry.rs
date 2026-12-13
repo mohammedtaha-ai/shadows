@@ -180,8 +180,10 @@ impl super::ThreadsStore {
         let rows: Vec<EntryRow> = sqlx::query_as(
             "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
                     created_at, operation_id,
-                  CASE WHEN r.status IS NOT NULL THEN json_set(card_json,'$.status',r.status) ELSE card_json END, attachments_json
-               FROM thread_entry LEFT JOIN design_target_resolution r ON r.entry_id=thread_entry.id WHERE thread_id = ? ORDER BY ordinal",
+                  CASE WHEN r.status IS NOT NULL THEN json_set(card_json,'$.status',r.status)
+                      ELSE card_json END, attachments_json
+               FROM thread_entry LEFT JOIN design_target_resolution r ON r.entry_id=thread_entry.id
+                 WHERE thread_id = ? ORDER BY ordinal",
         )
         .bind(thread_id.as_str())
         .fetch_all(self.storage.reader())

@@ -415,7 +415,8 @@ async fn pins(
                 })
             {
                 problems.push(crate::Problem::new(format!(
-                    "T{number} must pin an approved mockup with matching Screen revision and existing regions"
+                    "T{number} must pin an approved mockup with matching Screen revision and \
+                     existing regions"
                 )));
             }
         }

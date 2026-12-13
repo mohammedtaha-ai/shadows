@@ -67,13 +67,21 @@ fn css_backgrounds_resolve_against_their_source_file() {
 #[test]
 fn portable_preview_inlines_styles_and_keeps_external_effects_out() {
     let input = SaveMockup {
-        screen: core_threads::DesignScreenRef { id: "E1".into(), revision: 1 },
+        screen: core_threads::DesignScreenRef {
+            id: "E1".into(),
+            revision: 1,
+        },
         expected_revision: 0,
         files: vec![
             MockupFileInput {
                 path: "index.html".into(),
                 encoding: "utf8".into(),
-                content: r#"<link rel="stylesheet" href="main.css"><main data-mockup-region="login"><h1>Login</h1><iframe src="https://example.invalid"></iframe></main>"#.into(),
+                content: concat!(
+                    r#"<link rel="stylesheet" href="main.css">"#,
+                    r#"<main data-mockup-region="login"><h1>Login</h1>"#,
+                    r#"<iframe src="https://example.invalid"></iframe></main>"#,
+                )
+                .into(),
             },
             MockupFileInput {
                 path: "main.css".into(),
@@ -82,12 +90,18 @@ fn portable_preview_inlines_styles_and_keeps_external_effects_out() {
             },
         ],
         regions: vec![MockupRegion {
-            id: "login".into(), label: "Login".into(), page: "index.html".into(),
+            id: "login".into(),
+            label: "Login".into(),
+            page: "index.html".into(),
         }],
     };
     assert!(input.preview_for_test().is_err());
     let mut valid = input;
-    valid.files[0].content = r#"<link rel="stylesheet" href="main.css"><main data-mockup-region="login"><h1>Login</h1></main>"#.into();
+    valid.files[0].content = concat!(
+        r#"<link rel="stylesheet" href="main.css">"#,
+        r#"<main data-mockup-region="login"><h1>Login</h1></main>"#,
+    )
+    .into();
     let preview = valid.preview_for_test().unwrap();
     assert!(preview.contains("h1 { color: #145c9e }"));
     assert!(preview.contains("<h1>Login</h1>"));
@@ -121,7 +135,8 @@ fn forms_vectors_and_local_scripts_survive_preview_with_source_files() {
         <button formaction="/other" onclick="toggle()">راوتر</button></form>
         <svg viewBox="0 0 40 40"><defs><path id="port" d="M1 2h8"/></defs>
         <use href="#port" style="fill:url(#ink)"/></svg>
-        <img src="router.svg"><script>let count=0</script><script defer src="js/app.js"></script>"##;
+        <img src="router.svg"><script>let count=0</script>
+        <script defer src="js/app.js"></script>"##;
     let preview = draft(&[
         ("index.html", page),
         ("add-error.html", page),

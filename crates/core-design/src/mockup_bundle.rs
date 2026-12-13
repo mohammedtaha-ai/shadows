@@ -97,11 +97,14 @@ impl Bundle {
                 .collect();
             let [image] = visuals.as_slice() else {
                 return Err(DesignError::InvalidCommand(
-                    "include index.html with browser-ready content or a single SVG, PNG, JPEG or WebP export alongside the source".into()
+                    "include index.html with browser-ready content or a single SVG, PNG, JPEG or \
+                     WebP export alongside the source"
+                        .into(),
                 ));
             };
             let page = format!(
-                r#"<style>body{{margin:0}}img{{display:block;max-width:100%;margin:auto}}</style><img src="{image}" alt="Design">"#
+                "<style>body{{margin:0}}img{{display:block;max-width:100%;margin:auto}}\
+                 </style><img src=\"{image}\" alt=\"Design\">"
             );
             if files.len() == 16
                 || total + page.len() > MAX_BYTES

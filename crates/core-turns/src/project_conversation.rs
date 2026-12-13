@@ -81,7 +81,8 @@ impl Turns {
         let ctx = CommandContext::user(
             input.command_id,
             "thread.create",
-            serde_json::json!({"project":p,"title":input.title,"harness":harness,"agent_role":"ui_ux","targets":input.targets}),
+            serde_json::json!({"project":p,"title":input.title,"harness":harness,
+                "agent_role":"ui_ux","targets":input.targets}),
         );
         let mut read = self.storage.reader().begin().await?;
         if let Some(id) = CommandContext::classify(&mut read, &ctx, "Project", p.as_str()).await? {

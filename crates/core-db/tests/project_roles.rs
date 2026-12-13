@@ -5,8 +5,19 @@ async fn legacy_designers_keep_role_after_parent_removal() {
     let mut db = sqlx::SqliteConnection::connect("sqlite::memory:")
         .await
         .unwrap();
-    sqlx::raw_sql("CREATE TABLE planning_thread(id TEXT PRIMARY KEY, kind TEXT, profile TEXT, harness_kind TEXT, design_offer_id TEXT, design_parent_thread_id TEXT, removed_at TEXT);
-    INSERT INTO planning_thread VALUES ('parent','planning',NULL,'codex',NULL,NULL,'removed'),('child','planning',NULL,'claude-code','offer','parent',NULL),('exec','executor',NULL,'codex',NULL,NULL,NULL),('agent','planning','profile','aylul',NULL,NULL,NULL);").execute(&mut db).await.unwrap();
+    sqlx::raw_sql(
+        "CREATE TABLE planning_thread(id TEXT PRIMARY KEY,
+        kind TEXT, profile TEXT, harness_kind TEXT,
+        design_offer_id TEXT, design_parent_thread_id TEXT, removed_at TEXT);
+    INSERT INTO planning_thread VALUES
+        ('parent','planning',NULL,'codex',NULL,NULL,'removed'),
+        ('child','planning',NULL,'claude-code','offer','parent',NULL),
+        ('exec','executor',NULL,'codex',NULL,NULL,NULL),
+        ('agent','planning','profile','aylul',NULL,NULL,NULL);",
+    )
+    .execute(&mut db)
+    .await
+    .unwrap();
     for migration in sqlx::migrate!("./migrations")
         .iter()
         .filter(|m| m.version == 94)
