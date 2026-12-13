@@ -8,6 +8,23 @@ pub(super) fn respond() {
     let args: Vec<_> = std::env::args().skip(2).collect();
     let dir = std::path::PathBuf::from(std::env::var_os("CLAUDE_CONFIG_DIR").unwrap());
     let mode = std::fs::read_to_string(dir.join("scenario")).unwrap();
+    if mode == "inventory" {
+        let installed: Vec<_> = ["kit@a", "kit@b", "missing@a"]
+            .into_iter()
+            .map(|id| {
+                let (name, market) = id.split_once('@').unwrap();
+                let path = dir.join("plugins/cache").join(market).join(name).join("1");
+                json!({"id":id,"version":"1","scope":"user","installPath":path,
+                "icon":"https://CANARY","description":"<b>CANARY</b>"})
+            })
+            .collect();
+        if args == ["list", "--json"] {
+            println!("{}", json!(installed))
+        } else {
+            println!("{}", json!({"installed":installed,"available":[]}))
+        }
+        return;
+    }
     match mode.as_str() {
         "timeout" => std::thread::sleep(std::time::Duration::from_secs(30)),
         "utf8" => return std::io::stdout().write_all(&[255]).unwrap(),

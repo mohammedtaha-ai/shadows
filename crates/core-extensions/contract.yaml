@@ -11,6 +11,8 @@ status: current
 source: crates/core-extensions/src
 
 modules:
+  native_detail.rs: Inspect supported components under provider cache roots without loading them.
+  native_policy.rs: Classify provider-controlled or unverified access by project role.
   codex_catalog.rs: Codex profile-scoped plugin JSON projection.
   native_catalog.rs: Bounded native marketplace snapshots, search and pagination.
   native_cli.rs: Configured CLI profiles and bounded child lifetimes.
@@ -72,6 +74,7 @@ shapes:
     note: Agent library and resolved MCP servers with a private guard held through home projection.
 
 functions:
+  native_detail: Resolve an item in its exact profile and return safe component metadata only.
   with_native: Construct the shared service with configured native profiles.
   native_page: Read a scoped CLI catalog without changing the library or SQLite.
   designer_snapshot: "Resolves the enabled Codex designer MCP servers and skills under the extension library guard."

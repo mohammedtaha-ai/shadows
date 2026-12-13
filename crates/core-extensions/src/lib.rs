@@ -4,11 +4,17 @@ mod claude_catalog;
 mod codex_catalog;
 mod native_catalog;
 mod native_cli;
+mod native_detail;
+mod native_policy;
 pub use native_catalog::{
     NativeAvailability, NativeCli, NativeFilter, NativeItem, NativeKind, NativePage, NativeScope,
     NativeStatus, NativeTab,
 };
 pub use native_cli::NativeProfiles;
+pub use native_detail::{Inventory, NativeDetail};
+pub use native_policy::{
+    NativeAccessScope, NativeAction, NativeEffect, NativeRole, NativeRule, NativeTiming,
+};
 mod error;
 mod files;
 mod mcp;

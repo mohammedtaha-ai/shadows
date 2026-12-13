@@ -35,7 +35,7 @@ impl NativeProfiles {
         self
     }
 
-    fn resolve(&self, cli: NativeCli) -> Option<(&PathBuf, &PathBuf)> {
+    pub(super) fn resolve(&self, cli: NativeCli) -> Option<(&PathBuf, &PathBuf)> {
         match cli {
             NativeCli::ClaudeCode => self.claude.as_ref().zip(self.claude_home.as_ref()),
             NativeCli::Codex => self.codex.as_ref().map(|(p, h)| (p, h)),

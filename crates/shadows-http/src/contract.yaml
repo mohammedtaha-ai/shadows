@@ -24,7 +24,7 @@ version: 1
 status: current
 source: crates/shadows-http/src
 modules:
-  native_extensions.rs: Guarded person-facing native extension catalog translation.
+  native_extensions.rs: Guarded person-facing native catalog and item detail translation.
   grants.rs: External connection HTTP translation for issue, list, project edits and revoke
   external_wait.rs: An external connection hook waiting for its reports with the connection bearer
   planning_context.rs: Planning context HTTP translation

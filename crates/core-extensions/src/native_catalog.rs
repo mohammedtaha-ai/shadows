@@ -20,6 +20,16 @@ pub enum NativeCli {
     Codex,
 }
 
+impl NativeCli {
+    pub(super) fn label(self) -> String {
+        match self {
+            Self::ClaudeCode => "Claude Code · User",
+            Self::Codex => "Codex · Shadows profile",
+        }
+        .into()
+    }
+}
+
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
 )]
@@ -89,6 +99,10 @@ pub struct NativeFilter {
 
 #[derive(Clone, Serialize, utoipa::ToSchema)]
 pub struct NativeItem {
+    #[serde(skip)]
+    pub(super) inventory: super::Inventory,
+    #[serde(skip)]
+    pub(super) location: Option<std::path::PathBuf>,
     pub key: String,
     pub name: String,
     pub description: String,
@@ -125,9 +139,9 @@ pub struct NativePage {
 
 use super::hash;
 
-struct Snapshot {
+pub(super) struct Snapshot {
     id: String,
-    items: Vec<NativeItem>,
+    pub(super) items: Vec<NativeItem>,
 }
 
 #[derive(Default)]
@@ -149,7 +163,7 @@ impl Catalog {
         }
     }
 
-    async fn read(
+    pub(super) async fn read(
         &self,
         cli: NativeCli,
         request: NativeRequest,
@@ -179,6 +193,21 @@ impl Catalog {
                 });
             let status = match answer {
                 Ok(mut items) => {
+                    let scanned = tokio::task::spawn_blocking(move || {
+                        if let Some((_, home)) = profiles.resolve(cli) {
+                            let mut children = Vec::new();
+                            for item in &mut items {
+                                children.extend(item.inspect(home, cli));
+                                item.location = None;
+                            }
+                            items.extend(children);
+                        }
+                        items
+                    })
+                    .await;
+                    let Ok(mut items) = scanned else {
+                        return (None, NativeStatus::Unavailable);
+                    };
                     items.sort_by_cached_key(|i| (i.name.to_lowercase(), i.key.clone()));
                     let id = uuid::Uuid::new_v4().simple().to_string();
                     slot.snapshot = Some(Arc::new(Snapshot { id, items }));
@@ -208,19 +237,16 @@ impl Extensions {
             ));
         }
         let q = q.to_lowercase();
-        let (data, status) = match filter.tab {
-            NativeTab::Marketplace | NativeTab::Installed => {
-                let request = if filter.tab == NativeTab::Marketplace {
-                    NativeRequest::Marketplace
-                } else {
-                    NativeRequest::Installed
-                };
-                self.native
-                    .read(cli, request, filter.refresh.unwrap_or(false))
-                    .await
-            }
-            _ => (None, NativeStatus::Unsupported),
+        let (request, kind) = match filter.tab {
+            NativeTab::Marketplace => (NativeRequest::Marketplace, NativeKind::Plugin),
+            NativeTab::Installed => (NativeRequest::Installed, NativeKind::Plugin),
+            NativeTab::Skills => (NativeRequest::Installed, NativeKind::Skill),
+            NativeTab::Mcp => (NativeRequest::Installed, NativeKind::Mcp),
         };
+        let (data, status) = self
+            .native
+            .read(cli, request, filter.refresh.unwrap_or(false))
+            .await;
         let profile_id = self.native.profiles.id(cli);
         let snapshot = data.as_ref().map(|d| d.id.clone()).unwrap_or_default();
         let token = |n: usize| {
@@ -241,6 +267,7 @@ impl Extensions {
         let mut items: Vec<_> = data
             .iter()
             .flat_map(|s| s.items.iter())
+            .filter(|i| i.kind == kind)
             .filter(|i| {
                 q.is_empty()
                     || i.name.to_lowercase().contains(&q)
@@ -252,11 +279,7 @@ impl Extensions {
             .collect();
         let next = (items.len() > limit).then(|| token(offset + limit));
         items.truncate(limit);
-        let profile_label = match cli {
-            NativeCli::ClaudeCode => "Claude Code · User",
-            NativeCli::Codex => "Codex · Shadows profile",
-        }
-        .into();
+        let profile_label = cli.label();
         let reason = match status {
             NativeStatus::Ready => None,
             NativeStatus::Timeout => Some("The CLI timed out. Refresh to retry."),

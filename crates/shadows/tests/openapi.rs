@@ -202,6 +202,7 @@ fn the_document_names_every_route() {
             "GET /api/aylul/providers",
             "GET /api/aylul/usage",
             "GET /api/extensions/native/{cli}",
+            "GET /api/extensions/native/{cli}/items/{item}",
             "GET /api/external-connections",
             "GET /api/fs/dirs",
             "GET /api/groups",

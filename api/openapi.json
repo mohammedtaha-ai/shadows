@@ -4726,6 +4726,13 @@
         ],
         "type": "object"
       },
+      "Inventory": {
+        "enum": [
+          "complete",
+          "unknown"
+        ],
+        "type": "string"
+      },
       "InventoryEntry": {
         "description": "One path of a project's folder.",
         "properties": {
@@ -6188,6 +6195,13 @@
         ],
         "type": "object"
       },
+      "NativeAction": {
+        "enum": [
+          "install",
+          "remove"
+        ],
+        "type": "string"
+      },
       "NativeAvailability": {
         "enum": [
           "ready",
@@ -6202,6 +6216,53 @@
           "codex"
         ],
         "type": "string"
+      },
+      "NativeDetail": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/NativeAction"
+            },
+            "type": "array"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/NativeItem"
+            },
+            "type": "array"
+          },
+          "impact": {
+            "type": "string"
+          },
+          "inventory": {
+            "$ref": "#/components/schemas/Inventory"
+          },
+          "item": {
+            "$ref": "#/components/schemas/NativeItem"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "profile_label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "item",
+          "profile_id",
+          "profile_label",
+          "components",
+          "inventory",
+          "actions",
+          "impact"
+        ],
+        "type": "object"
       },
       "NativeItem": {
         "properties": {
@@ -15545,6 +15606,64 @@
             "description": ""
           },
           "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
+    "/api/extensions/native/{cli}/items/{item}": {
+      "get": {
+        "operationId": "native_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
             "content": {
               "application/json": {
                 "schema": {

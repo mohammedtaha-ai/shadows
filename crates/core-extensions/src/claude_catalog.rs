@@ -92,6 +92,10 @@ fn plugin(
         installed.map(|v| (&v["installedAt"], &v["lastUpdated"])),
     ));
     Ok(NativeItem {
+        inventory: super::Inventory::Unknown,
+        location: installed
+            .and_then(|v| v["installPath"].as_str())
+            .map(Into::into),
         key,
         revision,
         scope,

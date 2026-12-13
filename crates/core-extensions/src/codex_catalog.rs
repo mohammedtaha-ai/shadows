@@ -60,6 +60,8 @@ impl CodexCatalog {
                     &v["authPolicy"],
                 ));
                 rows.entry(key.clone()).or_insert_with(|| NativeItem {
+                    inventory: super::Inventory::Unknown,
+                    location: v["source"]["path"].as_str().map(Into::into),
                     key,
                     revision,
                     version,

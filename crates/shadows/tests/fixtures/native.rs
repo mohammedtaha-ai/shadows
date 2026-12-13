@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use super::app;
 use shadows_core::{NativeProfiles, testing::fake_acp_path};
 
