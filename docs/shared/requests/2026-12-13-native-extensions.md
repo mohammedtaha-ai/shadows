@@ -46,8 +46,9 @@ NativeReceipt = {command_id:string, cli, action:install|remove, item_key:string,
 NativeRule = {item:NativeItem, role:planner|ui_ux, scope:agent|provider|built_in|blocked,
               enabled:boolean, effective:included|excluded|unknown, reason?:string,
               applies:next_open|new_session|provider}
+SavedGrant = {item_key:string, item_revision:string, role:planner|ui_ux}
 NativeAccess = {project_id:string, cli, profile_id:string, revision:integer,
-                rules:[NativeRule], complete:boolean, reason?:string}
+                rules:[NativeRule], saved:[SavedGrant], complete:boolean, reason?:string}
 AccessSaved = {project_id:string, cli, profile_id:string, revision:integer}
 AccessEdit = {command_id:string, expected_profile:string, expected_revision:integer,
               changes:[{item_key:string, item_revision:string, role:planner|ui_ux,
@@ -55,6 +56,8 @@ AccessEdit = {command_id:string, expected_profile:string, expected_revision:inte
 ```
 
 - The provider identity is opaque and stable across daemon restart for the same configured profile. Listing is global. The access read uses installed items and current saved decisions for this project, including unavailable previously selected items. Preserve unknown status even when the last snapshot is empty. A partial read disables new grants and carries a reason. Explicit revocation of a known assignment remains possible.
+- `saved` is the complete set of enabled decisions in the same project/CLI/profile snapshot as `revision`. Return it even when `complete=false` or `rules=[]`. Each reference retains the approved revision. Never substitute a revision from a later listing or invent a NativeItem for an absent package. An unresolved profile cannot be replaced by a different profile.
+- A revoke-only PUT uses `expected_profile` and `expected_revision` from NativeAccess. Copy the exact SavedGrant and add `enabled:false`. After replay classification validate live project, CLI, profile, access revision, key, role and saved item revision in the writer. No online lookup or installer. Changed or missing decisions return 409 for a fresh command. Same-ID replay returns its original acknowledgement. Any enable in the batch requires full grant verification or the entire batch fails.
 - Catalog search is case-insensitive over display name and description, trimmed and limited to 160 characters. Order by normalized name then key. The cursor binds the provider, profile, snapshot, tab, search and offset. On expiry restart at page one. A fresh read bypasses only the in-memory cache. Installed counts must be authoritative or omitted. Feature only a row explicitly marked by the provider.
 - The UI sends a nonempty delta of at most 100 unique item/role pairs. One command can change both roles for the same CLI, with one optimistic revision per project/CLI/profile. Sort by item and role before fingerprinting. All changes commit together. Keep submitted state distinct from observed session state. The last response of another tab may invalidate a draft but cannot overwrite it.
 - The existing Claude Planner and Codex designer local skills/MCP stay on their own query and command paths. Project modes stay project-wide. Planner instructions have one project version across CLIs. Keep Claude designer setup distinct from editable Codex designer additions. A new native installation does not grant either role automatic access in Shadows.
@@ -65,7 +68,8 @@ AccessEdit = {command_id:string, expected_profile:string, expected_revision:inte
 |---|---|---|
 | Missing provider, unsupported flag, sign-in, timeout or undecodable catalog | 200 with typed page status, no invented inventory | Explain the affected CLI. Offer explicit refresh and provider switch. |
 | Invalid key format, invalid filter, duplicated delta, missing confirmation fields or prohibited scope | 422 via existing invalid-command mapping | Keep inputs and show the Core reason. |
-| Unknown item, removed project or absent receipt | 404 | Return to selection. A missing receipt after a lost send is not proof that the action failed. |
+| Missing or unavailable item detail | 404 or provider failure | Keep the selected key and project. Offer revoke-only for an exact saved match. Otherwise offer Retry or Back. |
+| Removed project or missing receipt | 404 | Clear project actions without selecting another project. A missing receipt after a lost send is not proof that the action failed. |
 | Stale review, profile, cursor or access revision | 409 revision conflict | Refresh, preserve the draft and require review of the new facts. |
 | Same command ID, different normalized payload | 409 command conflict | Never retry it with changed data. |
 | Provider accepted an operation but outcome is uncertain | 200 receipt with `running` or `unknown` | Show Check status. Reconcile explicitly without re-running the installer. |

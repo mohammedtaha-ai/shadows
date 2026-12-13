@@ -23,7 +23,7 @@
 
 1. Switching project or CLI with an edited instruction must keep the correct draft and never display another project's text. F1 and F6.
 2. A late Codex result must not replace Claude search results or append the wrong cursor. F2.
-3. A package may be installed yet unassignable. Never imply an unverified skill is available or a global hook can be disabled per role. F3 and F5.
+3. A package may be installed yet unassignable, or absent while a saved grant survives. Keep exact revocation reachable without enabling new access. F3 and F5.
 4. Interrupted installation, double-clicks and a reload during removal must preserve the operation identity. F4.
 5. The original project can be removed while the marketplace is open. Never assign to the next project or drop a draft on return. F6 and F7.
 
@@ -122,9 +122,17 @@ expect(app.text()).not.toContain("0 skills")
 expect(restoredSearch.value).toBe("superpowers")
 ```
 
+- [ ] **1a. Write `missing_detail_keeps_the_selected_key`.** Return 404 for a selected item, then simulate a timeout. Verify the route keeps the original key, Back and Retry, with no automatic navigation or package actions.
+
+```ts
+expect(app.text()).toContain("Extension unavailable")
+expect(new URLSearchParams(window.location.search).get("item")).toBe("k1")
+expect(app.button("Install in Codex")).toBeUndefined()
+```
+
 - [ ] **2. Prove red.** Run `npx vitest run src/app/extensions src/api/native-extensions.test.ts`. Expect missing detail view or unresolved components.
 - [ ] **3.** Render Skills and MCP servers from their own tab responses. Navigate by opaque item key. Render CLI, source market, version when provided, scope, status, parent, included components and impact. A missing or unavailable component stays visible with the server reason. No install button for standalone entries lacking an action.
-- [ ] **4.** Preserve provider, source tab, prior item, search, pagination and scroll position on Back, including a direct-link fallback. Reset a detail on provider change. Restore focus to the invoking row. Test identical names, partially loaded pages and error states. Route details back to the library when a provider-owned item disappears.
+- [ ] **4.** Preserve provider, source tab, prior item, search, pagination and scroll position on Back, including a direct-link fallback. Reset a detail on provider change. Restore focus to the invoking row. Test identical names, partially loaded pages and error states. When detail disappears or becomes unavailable, keep the route, opaque key and selected project. Show **Extension unavailable** with Retry and Back. Suppress stale package actions even if a cached detail was previously successful. F5 adds revoke-only controls within this same detail.
 - [ ] **5. Verify.** Rerun `npx vitest run src/app/extensions src/api/native-extensions.test.ts`. Expect no enabled controls on unknown inventory, stable parent identity and list restoration. Apply the plan's verification protocol.
 - [ ] **6. Commit.** `git commit -m "feat(web): inspect native extension components and availability"`
 
@@ -167,8 +175,9 @@ expect(accessWrites).toHaveLength(0)
 - Test: `app/extensions/native-access-editor.test.tsx` (new), `app/project-settings/agent-settings.test.tsx`, `app/extensions/extension-detail.test.tsx`
 
 **Interfaces:**
-- Consumes: B6 project native-access GET and PUT, generated `NativeAccess`, `NativeRule`, `AccessEdit` and `AccessSaved`. Existing separate local library endpoints.
+- Consumes: B6 project native-access GET and PUT, generated `NativeAccess`, `NativeRule`, `SavedGrant`, `AccessEdit` and `AccessSaved`. Existing separate local library endpoints.
 - Produces: `nativeAccessQuery(projectId: string, cli: NativeCli)` returns query options for `NativeAccess`. `saveNativeAccess(projectId: string, cli: NativeCli, edit: AccessEdit): Promise<AccessSaved>`. `NativeAccessEditor({projectId,cli,item}: NativeAccessProps): JSX.Element` lives only in the item detail. `AgentExtensions({projectId,cli,role}: AgentExtensionsProps): JSX.Element` lists the selected role’s effective assignments.
+- `NativeAccessProps = {projectId: string, cli: NativeCli, item: string, profileId: string, role?: ProjectRole}`. The item is the opaque key. Validate the access context on direct links. When no role was selected, show a separate labeled revoke action for each saved match, never a blanket revoke.
 
 - [ ] **1. Write `cannot_grant_provider_or_stale_access`** in the named test target. Show two roles for one item in p1. Only designer is assignable. Edit that row and receive a concurrent 409. Try the provider-only detail, stale access and an explicit revoke.
 
@@ -179,10 +188,26 @@ expect(app.text()).toContain("Review changes")
 expect(uninstallCalls).toHaveLength(0)
 ```
 
-- [ ] **2. Prove red.** Run `npx vitest run src/app/extensions/native-access-editor.test.tsx src/app/project-settings src/app/extensions`. Expect missing access editor or an unscoped checkbox.
+- [ ] **1a. Write `missing_package_can_be_revoked_from_agent_access`** in `app/extensions/extension-detail.test.tsx`. Navigate from p1 → UI/UX Designer → Codex → Agent access with `rules=[]`, `complete=false` and a saved k1/r2 decision for that role. Return detail 404, then repeat with a timeout, an identically named replacement and a newer revision. Confirm the exact saved revoke and refetch access. Repeat with Cancel, a removed project and a competing edit.
+
+```ts
+expect(app.button("Revoke access")).toBeDefined()
+expect(app.button("Install in Codex")).toBeUndefined()
+expect(accessWrites).toEqual([expect.objectContaining({
+  expected_profile: "profile-a", expected_revision: 7,
+  changes: [{ item_key: "k1", item_revision: "r2", role: "ui_ux", enabled: false }]
+})])
+expect(app.calls.filter(c => c.startsWith("POST ") && c.includes("/changes"))).toEqual([])
+expect(otherRoleOrProjectWrites).toHaveLength(0)
+```
+
+- [ ] **2. Prove red.** Run `npx vitest run src/app/extensions/native-access-editor.test.tsx src/app/project-settings src/app/extensions`. Expect missing access editor or a lost saved row after detail failure.
 - [ ] **3.** Register the editor inside Market. Accept project and CLI explicitly. Agent access on the marketplace takes the person to the same project view after choosing a project. The project view lists items for one role as status rows. Each row opens the existing marketplace detail for its opaque key. Only that detail renders the role switches for one item in one project. Avoid importing private pages into each other. Keep the applicable native profile label visible.
 - [ ] **4.** Start unchecked for new grants. Render writable controls only for exact agent rows. Render Managed by …, built-in, blocked reason, unavailable, changed package and explicit stale-revoke states. Present what the provider actually includes separately from the saved preference. Preserve supported local skill and MCP switches under a distinct Local library group.
-- [ ] **5.** Stage a sorted delta in memory and submit one revision-checked PUT. Cancel restores latest verified data. Disable Save for unchanged, incomplete new grants or over 100 changes. Use `attemptFor` on the immutable sorted body. Preserve edits on a 409 or a lost response. Retry identical saves explicitly with the original ID. Refetch after acknowledgement without replaying an old edit over a newer revision. Never clear a newly edited value on late success. Show next-open or new-session timing.
+- [ ] **4a.** In `agent-extensions.tsx` merge the selected role's `saved` references with live rules by exact scoped item key. Keep unmatched or replaced approvals as unavailable rows using their saved key and revision. Render a short identifier for missing metadata, with the full key accessible. A stale row opens the same detail with explicit project, CLI, profile, role and item key. Never match by name or rely on a cached package.
+- [ ] **4b.** Fetch NativeAccess independently of detail success. In `extension-detail.tsx` keep `NativeAccessEditor` mounted by opaque item key even on 404 or provider failure. For an unavailable or replaced item with a verified live project and exact saved tuple render only **Revoke access** and **Cancel** as change actions. Show the original CLI, role, project, saved revision and timing. Never preselect another role. If access itself is unavailable or the profile changed, offer Retry or Back without writing.
+- [ ] **4c.** Send the exact saved reference with `enabled:false`, the current access revision and profile, even when `complete=false`. Do not call the package change endpoint. On 409 refetch and require review without retargeting. On successful acknowledgment refresh the original project's access list and return focus to the next available row or list heading. Verify the revoked reference is absent and other saved assignments remain.
+- [ ] **5.** Stage a sorted delta in memory and submit one revision-checked PUT. Cancel restores latest verified data. Disable Save for unchanged, incomplete new grants or over 100 changes. Use `attemptFor` on the immutable sorted body. Preserve edits on a 409 or a lost response. Retry identical saves explicitly with the original ID. Refetch after acknowledgement without replaying an old edit over a newer revision. Never clear a newly edited value on late success. Show next-open or new-session timing. Explain that a fresh conversation may be needed after revocation and that the existing history remains available.
 - [ ] **6. Verify.** Rerun `npx vitest run src/app/extensions/native-access-editor.test.tsx src/app/project-settings src/app/extensions`. Expect no speculative rights, independent provider roles and explicit conflict review. Apply the plan's verification protocol.
 - [ ] **7. Commit.** `git commit -m "feat(web): edit verified agent access by project and CLI"`
 

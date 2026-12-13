@@ -24,7 +24,7 @@
 1. A Claude listing succeeds while Codex stalls. Installed items and unrelated writes stay usable. B2.
 2. Same display name in two markets, or profile changes after review. Never act on a replacement. B3 and B5.
 3. Death after spawn or lost response. Exactly one launch and a visible uncertain outcome. B4 and B5.
-4. Stale access edits, package replacement and parent hooks must never enable unselected siblings. B6–B8.
+4. Keep exact revocation available offline. After revoking the last assignment, neither a restart nor a fork may restore the former capabilities. B6–B8.
 5. A resumed linked designer and an independent designer share preferences but keep different grants, even with a Planner using the other CLI. B9.
 
 ---
@@ -37,8 +37,8 @@ All paths in task packets start at `crates/` unless prefixed by `docs/` or `api/
 |---|---|
 | HTTP | `shadows-http/src/{native_extensions,lib,openapi,routes/core,routes/mod,failure/other}.rs`, `shadows-core/src/{lib,error}.rs`, `shadows/tests/{openapi,openapi/read_only}.rs`, `api/openapi.json`. Register one native route group, reuse existing guard, public re-exports, rejection and error mappings. |
 | Native | `core-extensions/src/{lib,model,error}.rs` exposes the service and public types. Each dedicated job below owns its private implementation. `core-extensions/src/store/mod.rs` declares private stores only. |
-| DB | `core-db/contract.yaml`, `core-db/tests/{migration_checksums.rs,fixtures/base_migrations.sha384,storage_contract/schema.rs}`, `shadows/tests/architecture/table-owners.txt`. Use next available migration numbers, LF SHA-384 of new SQL only, exact table inventory and owner `extensions`. Baseline 95 entries through 0096. |
-| Runtime | `core-harness/src/{setup,sessions,fork}.rs`, `shadows-agent/src/connection.rs`, `core-extensions/src/native_policy.rs`, `docs/core/specs/2026-09-24-harness-controls-design.md`. Limit amendments to the proven provider/role combinations. |
+| DB | `core-db/contract.yaml`, `core-db/tests/{migration_checksums.rs,fixtures/base_migrations.sha384,storage_contract/schema.rs}`, `shadows/tests/architecture/table-owners.txt`. Use next available migration numbers, LF SHA-384 of new SQL only, exact table inventory and owner `extensions` for B4/B6 or `harness` for B7. Baseline 95 entries through 0096. |
+| Runtime | `core-harness/src/{live,setup,sessions,fork}.rs`, `shadows-agent/src/connection.rs`, `core-extensions/src/native_policy.rs`, `docs/core/specs/2026-09-24-harness-controls-design.md`. Limit amendments to the proven provider/role combinations. |
 
 Test snippets are assertions inside named tests. Helpers introduced by B1 live in `shadows/tests/fixtures/native.rs` and expose real AppCore methods, typed HTTP requests and an argv-recording fixture. Use a new `test_app_with_native` fixture over the current AppCore test assembly, exposing the same production service with a configured fake binary. Modify `shadows/tests/fixtures/app.rs` and `shadows-core/src/testing/mod.rs` in B1 for this constructor if required. No product bypass. In B1 model `NativeProfiles` as the configured Claude executable plus optional Codex executable/home pair. Use `NativeCli::{ClaudeCode,Codex}`, `NativeRole::{Planner,UiUx}`, `NativeStatus` for page status, `Inventory` for detail completeness and `ChangeState` for receipt state. Test shorthand `cli` is `NativeCli`, `ext` is `&Extensions`, `p` is `ProjectId`. Public async operations below return `Result<T, ExtensionsError>` unless another error is named. DTOs have exactly the fields in the shared request. Keep a small enum for roles in Extensions, mapping from persisted thread origin in Harness. Do not introduce an Extensions → Harness dependency.
 
@@ -221,11 +221,25 @@ assert_eq!(replay.revision, first.revision);
 assert_eq!(fixture.assignments(), vec![("p1", "codex", "ui_ux", "layout")]);
 ```
 
+- [ ] **1a. Write `offline_revoke_uses_saved_revision`.** Grant layout r2, remove it outside Shadows, restart with no cached catalog and fail discovery. Fetch access, then measure CLI calls only across the revoke and its replay. Also try a wrong role, new r3 installation, replaced profile, concurrent regrant and a mixed enable/revoke while offline.
+
+```rust
+assert!(!access.complete && access.rules.is_empty());
+assert_eq!(access.saved[0].item_key, "layout");
+assert_eq!(access.saved[0].item_revision, "r2");
+assert_eq!((revoked.revision, replay.revision), (2, 2));
+assert_eq!(fixture.cli_calls(), calls_before_revoke);
+assert_eq!(stale_regrant_status, 409);
+assert!(mixed_failed && original_survived_mixed_edit);
+```
+
 - [ ] **2. Prove red.** Run `cargo test -p shadows --test native_access`. Expect missing project access operation.
 - [ ] **3.** Add `native_access_revision` keyed by project, CLI and profile plus `native_extension_access` keyed additionally by item and role. Store approved item revision and installation generation. Only enabled rows exist. Resolve project IDs through Projects. Maintain local tables and defaults untouched. Update DB pins to 97 entries at this baseline.
 - [ ] **4.** Add `native_package_generation` keyed by CLI/profile/package in the same migration. Store a per-package generation for observed removal, reinstall and verified content changes. B4/B5 finalization invalidates affected access in the same write. Reads join no foreign tables. On externally changed or missing inventory, show stale rows as blocked and permit clearing an exact existing stale grant even if new grants are disabled. A same-version reinstall lacking trustworthy installation identity remains blocked. A read only compares observed identity. Persist a new generation on the next explicit change, never on GET.
 - [ ] **5.** Classify under `Project/<id>` with `extension.native_access` and normalized CLI/profile/revision/sorted delta. Record a serialized AccessSaved value with project, CLI, profile and committed revision as the command outcome. Replay returns that acknowledgement before discovery. Fresh eligibility comes from a separate GET. Reject duplicate pairs, removed project, wrong role, forged profile, unverified children and conflicting parent grants. Recheck DB generation and optimistic revision in one serialized write. Never hold it over a CLI call.
-- [ ] **6.** Prove independent CLI/role/project rows, one revision increment per effective batch, idempotent no-op, stale deletion, command conflicts, read-only GETs, simultaneous tabs and rejection of a project plugin through the old AYLUL switch endpoint.
+- [ ] **5a.** In `store/native_access.rs` read `NativeAccess.saved: Vec<SavedGrant>` and the access revision together, ordered by item key and role. Project from enabled rows only, keeping the original approved revision even when the live rule is absent or different. Display stale decisions independently of live rules. No synthetic installation or persisted package contents.
+- [ ] **5b.** In `native_access.rs` route all-false deltas through the same replay and optimistic write path without discovery. Match the stored project, CLI, profile, item, role and approved revision on each deletion. Refuse any missing or changed row with 409 for a new command. Apply a successful batch once. Replays precede existence checks. Never resolve a replacement by name. In mixed batches fully verify every enable before any deletion.
+- [ ] **6.** Prove independent CLI/role/project rows, one revision increment per effective batch, idempotent replay, stale deletion, command conflicts, read-only GETs, simultaneous tabs and rejection of a project plugin through the old AYLUL switch endpoint.
 - [ ] **7. Verify.** Rerun `cargo test -p shadows --test native_access`. Expect atomic decision results, exact replay identity and no cross-role bleed. Apply the plan's verification protocol.
 - [ ] **8. Commit.** `git commit -m "feat(extensions): persist revisioned project agent access"`
 
@@ -234,13 +248,15 @@ assert_eq!(fixture.assignments(), vec![("p1", "codex", "ui_ux", "layout")]);
 **Needs:** B6 and approval of the Claude runtime amendment
 
 **Files:**
-- Create: `core-extensions/src/native_opening.rs`, `shadows-core/tests/native_claude.rs`
-- Modify: Runtime, `core-extensions/src/{lib,native_access,model}.rs`, `shadows-core/src/lib.rs`, `shadows-agent/src/{claude,acp/session,acp_tests}.rs`, `shadows/tests/{planner_switches,design_sessions}.rs`
-- Test: `shadows-core/tests/native_claude.rs` (new), `shadows/tests/planner_switches.rs`, `shadows-agent/src/acp_tests.rs`
+- Create: `core-extensions/src/native_opening.rs`, `core-db/migrations/0099_native_session_access.sql`, `core-harness/src/store/native_session_access.rs`, `shadows-core/tests/{native_claude,native_session_access}.rs`
+- Modify: Runtime + DB, `core-harness/src/store/mod.rs`, `core-extensions/src/{lib,native_access,model}.rs`, `shadows-core/src/lib.rs`, `shadows-agent/src/{claude,acp/session,acp_tests}.rs`, `shadows/tests/{planner_switches,design_sessions}.rs`
+- Test: `shadows-core/tests/{native_claude,native_session_access}.rs` (new), `shadows/tests/planner_switches.rs`, `shadows-agent/src/acp_tests.rs`, DB tests
 
 **Interfaces:**
 - Consumes: B6 pinned decisions, `Setups::for_opening`, `Setups::for_designer`, `SessionSetup`, existing managed agent installation check and Grants.
 - Produces: `async Extensions::native_opening(&self, project: &ProjectId, cli: NativeCli, role: NativeRole) -> Result<NativeOpening, ExtensionsError>`. `NativeOpening` contains verified provider references, skill selectors, MCP specs and a revision digest. Keep operational fields out of serialization and Debug.
+- Harness owns `NativeSessionKey { thread: ThreadId, session_id: String, project: ProjectId, cli: NativeCli, profile_id: String }`. Private async `HarnessStore::opening_digest(&self, key: &NativeSessionKey) -> Result<Option<String>, StorageError>` reads the prior record. Private async `HarnessStore::record_opening_in(tx: &mut Tx, key: &NativeSessionKey, digest: &str) -> Result<(), StorageError>` writes it. Use the same comparison in B8.
+- `Extensions::check_opening_in(tx: &mut Tx, opening: &NativeOpening) -> Result<(), ExtensionsError>` is async. Check the same project's role-specific selection and package generations against the opening snapshot using the Extensions store. Include `core-extensions/src/store/native_access.rs` in B7. No CLI calls inside this method.
 
 - [ ] **1. Write `claude_preload_does_not_authorize_siblings`** in the named test target. Use a synthetic package with two skills, a server and a marker hook. Select only one skill, then inspect the actual setup and spawned invocation.
 
@@ -251,11 +267,26 @@ assert_eq!(fixture.hook_starts(), 0);
 assert!(!fixture.project_agent_changed());
 ```
 
-- [ ] **2. Prove red.** Run `cargo test -p shadows-core --test native_claude --test planner_isolation`. Expect the native selection is absent or inherited access is unbounded.
-- [ ] **3.** Resolve live selections for the stored role before issuing a grant. Skip native probes when no selection exists. Revalidate installation identity, dependency closure and content before every open, resume and fork. Build an immutable provider reference from safe verified paths only. Fail closed if a mutable reference could be swapped before use.
+- [ ] **1a. Write `last_revoke_survives_restart_and_first_fork_open`** in native_session_access.rs. Approve a Planner skill, complete a native turn and create an unopened eligible fork. Revoke the only assignment, close and reconstruct Core over the same database. With a fixture that retains old authority, attempt both resume and first fork opening. Separately cover an unchanged empty selection offline, missing legacy baseline, bad digest version, failed persistence, source removal, and a successful fork followed by its own resume.
+
+```rust
+assert!(resume_requires_new_session && fork_requires_new_session);
+assert_eq!(adapter.old_session_starts(), 0);
+assert_eq!(history_after, history_before);
+assert_eq!(grants_after_failed_open, 0);
+assert!(unchanged_empty_resumed_offline);
+assert_ne!(child_session_id, source_session_id);
+```
+
+- [ ] **2. Prove red.** Run `cargo test -p shadows-core --test native_session_access --test native_claude --test planner_isolation`. Expect the missing durable comparison to allow a stale resume or fork.
+- [ ] **3.** Resolve live selections for the stored role before issuing a grant. Skip marketplace discovery for an empty selection, never the prior-session comparison. Revalidate installation identity, dependency closure and content before every open, resume and fork. Build an immutable provider reference from safe verified paths only. Fail closed if a mutable reference could be swapped before use.
+- [ ] **3a.** Add Harness-owned `native_session_access` in migration 0099. Key by the exact NativeSessionKey, with digest schema version and digest. Update DB pins to 98 entries at this baseline. Never backfill approvals from current assignments. Store a fingerprint of verified components sorted by key, installation generations, approved revisions, role, design origin and relevant policy version. Hash the empty set too. Exclude expiring grant credentials, thread-specific secrets, timestamps and unrelated access revisions. No data from the invocation text digest.
+- [ ] **3b.** In `Sessions::open_selected` resolve the check immediately after `SessionStart` selection, before spawning the fresh adapter or issuing a grant. For Resume use the exact thread and recorded native ID. For the first Planner Fork use `Threads::get_in` on the child for `forked_from_thread` and the pinned `TurnContext.fork_session_id`. Never look up the parent's latest ID. Once the child owns a session, compare its own pair. Preserve the designer fork refusal. Limit the guard to ordinary project Planner and designer sessions.
+- [ ] **3c.** Missing, unreadable, unsupported or mismatched prior evidence prevents reuse. Return an actionable `OpenError::Start` requesting a new conversation without touching history, unless isolated adapter tests prove prior authority is cleared before execution. Never silently retry as New. Unchanged verified empty sessions can resume without network. Unrelated access edits and normal grant rotation leave the digest unchanged.
 - [ ] **4.** Merge explicitly verified Claude plugin references, qualified skills and MCP names into session setup alongside existing local switches. Deny collisions with `shadows` or duplicate provider/local tool names. Check the pinned ACP options and effective settings sources for both paths. Do not rewrite the user agent markdown, pass through all user plugins, or use a prompt as enforcement. Preserve Planner CLAUDE.md semantics and Claude designer setup recovery.
 - [ ] **5.** Exercise ambient plugin hooks, unselected sibling invocation and disabled skills on an isolated real adapter as well as fake ACP. If no isolated route exists, implement and test the blocked or provider-wide branch for that row. Record why in native_policy and the owner spec. Distinguish a verified individual reference from a package-wide switch. No unverified row is grantable.
-- [ ] **6.** Compare digests on native reopen. If the adapter retains earlier authority, require a fresh session and preserve history. Revoke newly issued grants on failed setup. Also run `cargo test -p shadows --test planner_switches --test design_sessions` and `cargo test -p shadows-agent --lib`.
+- [ ] **6.** After successful setup and before publishing `Live`, use one short write for `Extensions::check_opening_in` and `HarnessStore::record_opening_in` on the returned session ID. Reject changed selections and mismatched resume IDs. Identical records are idempotent. Never overwrite conflicting records or replace the source record on fork. On persistence or verification failure use the existing forget, revoke and stop path. Preserve Threads' first-session-ID write in Turns. Retain prior evidence across close, restart and last revocation. Do not hold a writer during adapter work. Test a revocation committed while setup was paused and assert no usable session escapes.
+- [ ] **6a.** Run `cargo test -p shadows-core --test native_session_access` and the DB checks. Verify the pre-0099 database upgrades without inventing a digest and no stale native ID is reused. Also run `cargo test -p shadows --test planner_switches --test design_sessions` and `cargo test -p shadows-agent --lib`.
 - [ ] **7. Verify.** Rerun `cargo test -p shadows-core --test native_claude --test planner_isolation`. Expect selected-only visibility on verified paths and explicit refusal on every unsupported path. Apply the plan's verification protocol.
 - [ ] **8. Commit.** `git commit -m "feat(harness): resolve scoped Claude extension inputs before launch"`
 
@@ -266,7 +297,7 @@ assert!(!fixture.project_agent_changed());
 **Files:**
 - Create: `shadows-core/tests/native_codex.rs`
 - Modify: Runtime, `core-extensions/src/{native_opening,codex_catalog}.rs`, `shadows-agent/src/{codex,codex/session,codex/connection}.rs`, `shadows-agent/tests/codex.rs`
-- Test: `shadows-core/tests/native_codex.rs` (new), `shadows-core/tests/codex_session.rs`, `shadows-agent/tests/codex.rs`
+- Test: `shadows-core/tests/native_codex.rs` (new), `shadows-core/tests/{codex_session,native_session_access}.rs`, `shadows-agent/tests/codex.rs`
 
 **Interfaces:**
 - Consumes: B7 `native_opening`, `CodexProgram::process_spec`, `CodexProgram::catalog_spec` and the Codex server inventory checks.
@@ -281,11 +312,12 @@ assert!(replaced.is_err());
 assert_eq!(fixture.grants_left_after_failure(), 0);
 ```
 
-- [ ] **2. Prove red.** Run `cargo test -p shadows-core --test native_codex --test codex_session`. Expect missing profile-specific effective inputs or unhandled changed approval.
+- [ ] **1a.** Run the B7 restart matrix for Codex with a reused native ID in a different profile. Assert `assert_eq!(other_profile_resume_calls, 0)` and verify unchanged scope still permits normal token rotation.
+- [ ] **2. Prove red.** Run `cargo test -p shadows-core --test native_codex --test codex_session --test native_session_access`. Expect missing profile-specific effective inputs or unhandled changed approval.
 - [ ] **3.** Keep grantless catalog launch isolated. Apply only verified session-local inputs to the authenticated process before it starts. Preserve the dedicated home, exact Shadows server, approval controls, shell exclusions, disabled hooks, sandbox and untrusted project. Existing explicit designer MCP and built-ins must still work. No broad `features.plugins=true` fallback.
 - [ ] **4.** Test provider native skill, plugin and MCP separately for Planner and designer. Reject any path requiring blanket enablement, a copied package, stale sibling approval or extra provider startup effects. In those cases return a precise blocked reason and no writable switch. Verify advertised and callable tools after startup, closing on mismatch. No opening should require marketplace network access.
 - [ ] **5.** Probe a changed version, registry removal, resume, fork, different home and absent CLI. Record positive/negative adapter evidence per supported row or keep it unavailable. Run `cargo test -p shadows-agent --test codex` plus `cargo test -p shadows --test designer_code --test independent_design`.
-- [ ] **6. Verify.** Rerun `cargo test -p shadows-core --test native_codex --test codex_session`. Expect pre-launch isolation, unchanged default launches and no authority on a replaced installation. Apply the plan's verification protocol.
+- [ ] **6. Verify.** Rerun `cargo test -p shadows-core --test native_codex --test codex_session --test native_session_access`. Expect pre-launch isolation, unchanged default launches and no authority on a replaced installation. Apply the plan's verification protocol.
 - [ ] **7. Commit.** `git commit -m "feat(harness): enforce native Codex access per managed session"`
 
 ### Task B9: Exercise the full project and provider matrix
