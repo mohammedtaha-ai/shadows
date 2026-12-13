@@ -1,6 +1,7 @@
 use super::{
     Extensions, ExtensionsError,
     claude_catalog::ClaudeCatalog,
+    codex_catalog::CodexCatalog,
     native_cli::{NativeProfiles, NativeRequest},
 };
 use serde::Serialize;
@@ -125,20 +126,25 @@ pub struct NativePage {
 use super::hash;
 
 struct Snapshot {
-    at: Instant,
     id: String,
     items: Vec<NativeItem>,
 }
 
+#[derive(Default)]
+struct Slot {
+    snapshot: Option<Arc<Snapshot>>,
+    last: Option<(Instant, NativeStatus)>,
+}
+
 pub(super) struct Catalog {
-    pub(super) profiles: NativeProfiles,
-    slots: [Mutex<Option<Arc<Snapshot>>>; 4],
+    pub(super) profiles: Arc<NativeProfiles>,
+    slots: [Arc<Mutex<Slot>>; 4],
 }
 
 impl Catalog {
     pub(super) fn new(profiles: NativeProfiles) -> Self {
         Self {
-            profiles,
+            profiles: Arc::new(profiles),
             slots: Default::default(),
         }
     }
@@ -149,37 +155,42 @@ impl Catalog {
         request: NativeRequest,
         refresh: bool,
     ) -> (Option<Arc<Snapshot>>, NativeStatus) {
-        if cli == NativeCli::Codex {
-            return (None, NativeStatus::Unsupported);
-        }
         let i = cli as usize * 2 + request as usize;
-        let mut slot = self.slots[i].lock().await;
-        if !refresh
-            && slot
-                .as_ref()
-                .is_some_and(|s| s.at.elapsed() < Duration::from_secs(60))
+        let requested = Instant::now();
+        let mut slot = self.slots[i].clone().lock_owned().await;
+        if let Some((at, status)) = slot.last
+            && (at >= requested
+                || (!refresh
+                    && status == NativeStatus::Ready
+                    && at.elapsed() < Duration::from_secs(60)))
         {
-            return (slot.clone(), NativeStatus::Ready);
+            return (slot.snapshot.clone(), status);
         }
-        let profile = self.profiles.id(cli);
-        let answer = self
-            .profiles
-            .run(cli, request)
-            .await
-            .and_then(|bytes| ClaudeCatalog::decode(&bytes, &profile, request));
-        match answer {
-            Ok(mut items) => {
-                items.sort_by_cached_key(|i| (i.name.to_lowercase(), i.key.clone()));
-                let id = uuid::Uuid::new_v4().simple().to_string();
-                *slot = Some(Arc::new(Snapshot {
-                    at: Instant::now(),
-                    id,
-                    items,
-                }));
-                (slot.clone(), NativeStatus::Ready)
-            }
-            Err(status) => (slot.clone(), status),
-        }
+        let profiles = self.profiles.clone();
+        // A dropped HTTP waiter must not cancel pipe draining or tree reaping.
+        tokio::spawn(async move {
+            let profile = profiles.id(cli);
+            let answer = profiles
+                .run(cli, request)
+                .await
+                .and_then(|bytes| match cli {
+                    NativeCli::ClaudeCode => ClaudeCatalog::decode(&bytes, &profile, request),
+                    NativeCli::Codex => CodexCatalog::decode(&bytes, &profile, request),
+                });
+            let status = match answer {
+                Ok(mut items) => {
+                    items.sort_by_cached_key(|i| (i.name.to_lowercase(), i.key.clone()));
+                    let id = uuid::Uuid::new_v4().simple().to_string();
+                    slot.snapshot = Some(Arc::new(Snapshot { id, items }));
+                    NativeStatus::Ready
+                }
+                Err(status) => status,
+            };
+            slot.last = Some((Instant::now(), status));
+            (slot.snapshot.clone(), status)
+        })
+        .await
+        .unwrap_or((None, NativeStatus::Unavailable))
     }
 }
 

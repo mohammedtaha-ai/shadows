@@ -2,6 +2,9 @@ use serde_json::json;
 use std::io::Write;
 
 pub(super) fn respond() {
+    if let Some(home) = std::env::var_os("CODEX_HOME") {
+        return codex(std::path::PathBuf::from(home));
+    }
     let args: Vec<_> = std::env::args().skip(2).collect();
     let dir = std::path::PathBuf::from(std::env::var_os("CLAUDE_CONFIG_DIR").unwrap());
     let mode = std::fs::read_to_string(dir.join("scenario")).unwrap();
@@ -28,4 +31,38 @@ pub(super) fn respond() {
         })
         .collect();
     println!("{}", json!({"installed":installed,"available":available}));
+}
+
+fn codex(home: std::path::PathBuf) {
+    let args: Vec<_> = std::env::args().skip(2).collect();
+    let mode = std::fs::read_to_string(home.join("scenario")).unwrap();
+    let item = json!({"pluginId":"layout@personal","name":"layout",
+        "marketplaceName":"personal","version":null,"installed":true,"enabled":true,
+        "source":{"source":"local","path":"CANARY"},"installPolicy":"AVAILABLE",
+        "authPolicy":"ON_INSTALL"});
+    if args == ["list", "--json"] {
+        let mut log = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(home.join("installed"))
+            .unwrap();
+        log.write_all(b"1").unwrap();
+        println!("{}", json!({"installed":[item],"available":[]}));
+        return;
+    }
+    assert_eq!(args, ["list", "--available", "--json"]);
+    match mode.as_str() {
+        "stall" => {
+            std::thread::sleep(std::time::Duration::from_secs(25));
+            std::fs::write(home.join("finished"), "1").unwrap();
+        }
+        "logout" => {
+            eprintln!("login required");
+            std::process::exit(1)
+        }
+        "unknown" => return println!("[]"),
+        "invalid" => return println!("invalid"),
+        _ => {}
+    }
+    println!("{}", json!({"installed":[item],"available":[]}));
 }

@@ -11,6 +11,7 @@ status: current
 source: crates/core-extensions/src
 
 modules:
+  codex_catalog.rs: Codex profile-scoped plugin JSON projection.
   native_catalog.rs: Bounded native marketplace snapshots, search and pagination.
   native_cli.rs: Configured CLI profiles and bounded child lifetimes.
   claude_catalog.rs: Claude list JSON projection without install paths.

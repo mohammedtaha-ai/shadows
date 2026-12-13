@@ -1,6 +1,7 @@
 //! The shared extension library, and each agent's and each project's switches over it.
 mod bundled;
 mod claude_catalog;
+mod codex_catalog;
 mod native_catalog;
 mod native_cli;
 pub use native_catalog::{

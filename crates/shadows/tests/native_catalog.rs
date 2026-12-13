@@ -5,6 +5,76 @@ mod app;
 mod native;
 
 #[tokio::test]
+async fn stalled_codex_does_not_hide_installed_or_claude() {
+    let tmp = tempfile::tempdir().unwrap();
+    let dir = tmp.path();
+    let app = native::both(dir, "stall").await;
+    let market = "/api/extensions/native/codex?tab=marketplace";
+    let fast = async {
+        let installed = "/api/extensions/native/codex?tab=installed";
+        let (one, two) = tokio::join!(
+            app::call(&app, "GET", installed, None),
+            app::call(&app, "GET", installed, None)
+        );
+        assert_eq!(one, two);
+        assert_eq!(one.1["items"].as_array().unwrap().len(), 1);
+        assert!(one.1["items"][0]["version"].is_null());
+        let claude = "/api/extensions/native/claude-code?tab=marketplace";
+        assert_eq!(
+            app::call(&app, "GET", claude, None).await.1["status"],
+            "ready"
+        );
+        let url = format!("/api/projects/{}/planner-instructions", app.project);
+        let body = serde_json::json!({"body":"test","command_id":"save"});
+        assert_eq!(app::call(&app, "PUT", &url, Some(body)).await.0, 200);
+    };
+    let (result, fast) = tokio::join!(
+        app::call(&app, "GET", market, None),
+        tokio::time::timeout(std::time::Duration::from_secs(10), fast)
+    );
+    fast.unwrap();
+    assert_eq!(result.1["status"], "timeout");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("codex/installed")).unwrap(),
+        "1"
+    );
+    assert!(!dir.join("codex/finished").exists());
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn failed_refresh_keeps_snapshot_visibly_stale() {
+    let tmp = tempfile::tempdir().unwrap();
+    let app = native::both(tmp.path(), "regular").await;
+    let url = "/api/extensions/native/codex?tab=marketplace";
+    let first = app::call(&app, "GET", url, None).await.1;
+    assert_eq!(first["status"], "ready");
+    assert_eq!(first["items"][0]["name"], "layout");
+    let mode = tmp.path().join("codex/scenario");
+    for (input, status) in [
+        ("unknown", "unsupported"),
+        ("invalid", "invalid_output"),
+        ("logout", "setup_required"),
+    ] {
+        std::fs::write(&mode, input).unwrap();
+        let page = app::call(&app, "GET", &format!("{url}&refresh=true"), None)
+            .await
+            .1;
+        assert_eq!(page["status"], status);
+        assert_eq!(page["items"], first["items"]);
+        assert_eq!(page["stale"], true);
+        assert_eq!(app::call(&app, "GET", url, None).await.1["stale"], true);
+    }
+    app::shut_down_app(app).await;
+    let app = native::fixture("regular").await;
+    assert_eq!(
+        app::call(&app, "GET", url, None).await.1["status"],
+        "unavailable"
+    );
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
 async fn invalid_or_stalled_children_never_return_an_inventory() {
     let mut checks = tokio::task::JoinSet::new();
     for mode in ["utf8", "overflow", "flood", "timeout"] {
