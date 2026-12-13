@@ -83,15 +83,13 @@ impl NativePolicy {
         &self,
         item: &NativeItem,
         role: NativeRole,
-        cli: NativeCli,
+        _cli: NativeCli,
         profiles: &NativeProfiles,
     ) -> NativeRule {
-        // The fixture's Claude Planner skill takes the same copy-only route as
-        // its UI/UX row.
+        // The fixture's Planner skill takes the same copy-only route as its
+        // UI/UX row, for either CLI.
         let fixture = profiles.synthetic(item, role)
-            || (cli == NativeCli::ClaudeCode
-                && role == NativeRole::Planner
-                && profiles.synthetic(item, NativeRole::UiUx));
+            || (role == NativeRole::Planner && profiles.synthetic(item, NativeRole::UiUx));
         let (scope, applies, reason) =
             if matches!(item.scope, NativeScope::Project | NativeScope::Local) {
                 (

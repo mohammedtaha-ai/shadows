@@ -17,7 +17,7 @@ modules:
   store/native_changes.rs: Record claims, recovery and reconciliation observations.
   native_detail.rs: Inspect supported components under provider cache roots without loading them.
   native_policy.rs: Classify provider-controlled or unverified access by project role.
-  native_opening.rs: Resolve one opening's verified native skill copies for a role.
+  native_opening.rs: Resolve one opening's verified native skill copies for a role and CLI.
   codex_catalog.rs: Codex profile-scoped plugin JSON projection and command-result identity checks.
   native_catalog.rs: Bounded native marketplace snapshots, search and pagination.
   native_cli.rs: Configured CLI profiles and bounded child lifetimes.
@@ -78,7 +78,7 @@ shapes:
   AgentExtensionSnapshot:
     note: Agent library and resolved MCP servers with a private guard held through home projection.
   NativeOpening:
-    note: Plugin folder paths, qualified skill names and left-out items with reasons; never serialized, and Debug names only the skills.
+    note: Plugin folder paths (Claude), skill texts (Codex), qualified skill names and left-out items with reasons; never serialized, and Debug names only the skills.
   LeftOut:
     note: A saved item key an opening did not deliver and its reason.
 
@@ -90,7 +90,7 @@ functions:
   native_access: Read a project's saved decisions and current verified rules for one CLI profile.
   set_native_access: Commit one revision-checked batch of role decisions; a replay answers before discovery.
   native_detail: Resolve an item in its exact profile and return safe component metadata only.
-  native_opening: "Resolve a role's saved selection for one open, resume or fork. An empty selection reads no provider. Otherwise a fresh installed read, the saved revision and package generation, the role rule, a complete parent inventory and the installed SKILL.md whose hash gives the approved revision must all hold; the bytes read are copied with a generated manifest into <home_root>/native-inputs/<content hash>/, which holds nothing else and is rewritten when it differs. Only skills are delivered; a package named shadows or shadows-skills, two packages with one name, Codex, no home_root or no inventory leave the item out with a reason. Nothing fails the opening for an access change."
+  native_opening: "Resolve a role's saved selection for one open, resume or fork. An empty selection reads no provider. Otherwise a fresh installed read, the saved revision and package generation, the role rule, a complete parent inventory and the installed SKILL.md whose hash gives the approved revision must all hold; for Claude the bytes read are copied with a generated manifest into <home_root>/native-inputs/<content hash>/, which holds nothing else and is rewritten when it differs; for Codex they are returned as skill_texts and no folder is written. Only skills are delivered; a package named shadows or shadows-skills, two packages with one name, no Claude home_root, no configured profile or no inventory leave the item out with a reason. Nothing fails the opening for an access change."
   with_native: Construct the shared service with configured native profiles.
   native_page: Read a scoped CLI catalog without changing the library or SQLite.
   designer_snapshot: "Resolves the enabled Codex designer MCP servers and skills under the extension library guard."

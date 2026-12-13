@@ -1,5 +1,7 @@
 //! What one native opening receives from the project's saved access: verified
 //! copies of the selected skills, resolved again at every open, resume and fork.
+//! Claude receives them as a plugin folder per package; Codex keeps plugins,
+//! apps and hooks disabled and receives each verified `SKILL.md` as text.
 use super::{
     Extensions, ExtensionsError, Inventory, NativeAccessScope, NativeCli, NativeItem, NativeKind,
     NativeRole, NativeStatus, hash, native_cli::NativeRequest, native_policy::NativePolicy,
@@ -19,6 +21,7 @@ const RESERVED: [&str; 2] = ["shadows", "shadows-skills"];
 pub struct NativeOpening {
     plugins: Vec<String>,
     skills: Vec<String>,
+    texts: Vec<(String, String)>,
     left_out: Vec<LeftOut>,
 }
 
@@ -46,6 +49,12 @@ impl NativeOpening {
     /// The selected skills by their plugin-qualified names.
     pub fn skills(&self) -> &[String] {
         &self.skills
+    }
+
+    /// Each selected skill's verified `SKILL.md` by its qualified name, for a
+    /// Codex opening; empty for Claude.
+    pub fn skill_texts(&self) -> &[(String, String)] {
+        &self.texts
     }
 
     pub fn left_out(&self) -> &[LeftOut] {
@@ -91,9 +100,9 @@ impl Extensions {
         }
         let ready = match (cli, &self.home_root, self.native.profiles.resolve(cli)) {
             (NativeCli::ClaudeCode, Some(root), Some((_, home))) => {
-                Ok((root.clone(), home.clone()))
+                Ok((Some(root.clone()), home.clone()))
             }
-            (NativeCli::Codex, ..) => Err("Codex openings do not receive native items yet."),
+            (NativeCli::Codex, _, Some((_, home))) => Ok((None, home.clone())),
             _ => Err("Shadows has no verified folder for native inputs."),
         };
         let (root, home) = match ready {
@@ -132,7 +141,7 @@ impl Extensions {
                         return Err("Isolated access for this role has not been verified.");
                     }
                     if item.kind != NativeKind::Skill {
-                        return Err("Only individual skills reach a Claude opening.");
+                        return Err("Only individual skills reach an opening.");
                     }
                     let parent = snapshot
                         .items
@@ -164,14 +173,24 @@ impl Extensions {
             let folder = if names.contains(&bundle.name.to_lowercase()) {
                 Err("Two packages with one name cannot share an opening.")
             } else {
-                Self::materialize(&root, &bundle).ok_or("The verified copy could not be written.")
+                match &root {
+                    Some(root) => Self::materialize(root, &bundle)
+                        .map(Some)
+                        .ok_or("The verified copy could not be written."),
+                    None => Ok(None),
+                }
             };
             match folder {
                 Ok(folder) => {
                     names.push(bundle.name.to_lowercase());
-                    opening.plugins.push(folder);
-                    for (skill, _) in &bundle.skills {
-                        opening.skills.push(format!("{}:{skill}", bundle.name));
+                    opening.plugins.extend(folder);
+                    for (skill, body) in &bundle.skills {
+                        let name = format!("{}:{skill}", bundle.name);
+                        if root.is_none() {
+                            let text = String::from_utf8_lossy(body).into_owned();
+                            opening.texts.push((name.clone(), text));
+                        }
+                        opening.skills.push(name);
                     }
                 }
                 Err(reason) => {

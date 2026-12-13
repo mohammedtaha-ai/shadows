@@ -24,6 +24,8 @@ struct Peer {
     approval: Value,
     pending_steer: bool,
     mcp: Option<String>,
+    /// The instructions the thread opened with, as a test reads them back.
+    instructions: String,
     pending_tool: Option<tokio::task::JoinHandle<()>>,
     runtime: tokio::runtime::Runtime,
 }
@@ -157,6 +159,11 @@ impl Peer {
                 self.chunk(&words)?;
                 self.complete("completed")?;
             }
+            "instructions" => {
+                let words = self.instructions.clone();
+                self.chunk(&words)?;
+                self.complete("completed")?;
+            }
             "usage" => {
                 self.notify(
                     "thread/tokenUsage/updated",
@@ -271,6 +278,10 @@ impl Peer {
     }
 
     fn open(&mut self, id: &Value, method: &str, params: &Value) -> io::Result<()> {
+        self.instructions = params["developerInstructions"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
         let config = &params["config"]["mcp_servers.shadows"];
         self.mcp = config["url"]
             .as_str()
@@ -515,6 +526,7 @@ fn main() -> io::Result<()> {
         approval: Value::Null,
         pending_steer: false,
         mcp: None,
+        instructions: String::new(),
         pending_tool: None,
         runtime: tokio::runtime::Builder::new_multi_thread()
             .worker_threads(1)

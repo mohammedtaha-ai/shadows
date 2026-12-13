@@ -5,7 +5,7 @@ source: crates/fake-codex/src
 purpose: Supply a deterministic Codex app-server peer for transport tests.
 
 modules:
-  main.rs: Respond to test requests over stdio JSONL using the tested protocol snapshot and its version by default.
+  main.rs: Respond to test requests over stdio JSONL using the tested protocol snapshot and its version by default; the prompt `instructions` echoes the opening's developer instructions.
 
 boundaries:
   - The executable builds only with test-support.

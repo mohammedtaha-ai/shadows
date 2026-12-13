@@ -212,9 +212,16 @@ impl Setups {
             ),
             _ => None,
         };
-        let native = match claude {
-            true => Some(self.native_inputs(project, NativeRole::Planner).await),
-            false => None,
+        let native = match harness {
+            policy::CLAUDE_CODE => Some(
+                self.native_inputs(project, NativeCli::ClaudeCode, NativeRole::Planner)
+                    .await,
+            ),
+            policy::CODEX => Some(
+                self.native_inputs(project, NativeCli::Codex, NativeRole::Planner)
+                    .await,
+            ),
+            _ => None,
         };
         let (grant, mut mcp) = match &self.mcp_url {
             Some(url) => {
@@ -255,7 +262,11 @@ impl Setups {
                 skills = Some(switched.skills);
             }
         }
-        if let Some(native) = native.filter(|n| n.native_items() > 0) {
+        let codex_texts = native
+            .as_ref()
+            .map(|n| n.skill_texts().to_vec())
+            .unwrap_or_default();
+        if let Some(native) = native.filter(|n| claude && n.native_items() > 0) {
             plugins.extend(native.plugins().iter().cloned());
             if !tools.iter().any(|t| t == "Skill") {
                 tools.push("Skill".to_string());
@@ -282,6 +293,7 @@ impl Setups {
         if reads_claude_md && let Some(text) = Self::claude_md(project, cwd) {
             append.push_str(&format!("\n\n## The project's CLAUDE.md\n\n{text}"));
         }
+        Self::append_skills(&mut append, &codex_texts);
         Ok(SessionSetup {
             mcp,
             append: Some(append),
@@ -364,6 +376,10 @@ impl Setups {
                     .map_err(|e| format!("cannot load enabled skill {}: {e}", skill.item.name))?;
                 append.push_str(&format!("\n\n## {}\n{}", skill.item.name, body));
             }
+            let native = self
+                .native_inputs(project, NativeCli::Codex, NativeRole::UiUx)
+                .await;
+            Self::append_skills(&mut append, native.skill_texts());
             extra_mcp.extend(
                 library
                     .mcp
@@ -392,7 +408,9 @@ impl Setups {
             );
             // The designer keeps every skill its settings give it, so no skill
             // list is sent; the copied folders hold only the selected skills.
-            let native = self.native_inputs(project, NativeRole::UiUx).await;
+            let native = self
+                .native_inputs(project, NativeCli::ClaudeCode, NativeRole::UiUx)
+                .await;
             setup.plugins.extend(native.plugins().iter().cloned());
         }
         if let Some(url) = &self.mcp_url {
@@ -696,12 +714,13 @@ impl Setups {
     /// The project's native selection for `role`, resolved for this opening.
     /// A failure to read it opens without native items: an access change
     /// never refuses an open, a resume or a fork.
-    async fn native_inputs(&self, project: &ProjectId, role: NativeRole) -> NativeOpening {
-        match self
-            .extensions
-            .native_opening(project, NativeCli::ClaudeCode, role)
-            .await
-        {
+    async fn native_inputs(
+        &self,
+        project: &ProjectId,
+        cli: NativeCli,
+        role: NativeRole,
+    ) -> NativeOpening {
+        match self.extensions.native_opening(project, cli, role).await {
             Ok(opening) => {
                 for left in opening.left_out() {
                     tracing::info!(project_id = %project, item_key = %left.item_key,
@@ -713,6 +732,14 @@ impl Setups {
                 tracing::warn!(project_id = %project, %error, "harness.native_inputs_unread");
                 NativeOpening::default()
             }
+        }
+    }
+
+    /// Codex keeps plugins disabled, so a selected skill reaches it as its
+    /// verified `SKILL.md` under its qualified name, never as a package.
+    fn append_skills(append: &mut String, texts: &[(String, String)]) {
+        for (name, body) in texts {
+            append.push_str(&format!("\n\n## Skill {name}\n{body}"));
         }
     }
 

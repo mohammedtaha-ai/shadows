@@ -59,6 +59,23 @@ fn codex(home: std::path::PathBuf) {
     if mode.starts_with("change-") {
         return change(home, mode, args, true);
     }
+    // Installed packages under the profile's cache, so their components are read.
+    if mode == "inventory" && args == ["list", "--json"] {
+        let installed: Vec<_> = ["kit", "ambient"]
+            .into_iter()
+            .map(|name| {
+                let path = home.join("plugins/cache/personal").join(name).join("1");
+                json!({"pluginId":format!("{name}@personal"),"name":name,
+                "marketplaceName":"personal","version":"1","installed":true,"enabled":true,
+                "source":{"source":"local","path":path},"installPolicy":"AVAILABLE",
+                "authPolicy":"ON_INSTALL"})
+            })
+            .collect();
+        return println!("{}", json!({"installed":installed,"available":[]}));
+    }
+    if mode == "timeout" {
+        return std::thread::sleep(std::time::Duration::from_secs(30));
+    }
     let item = json!({"pluginId":"layout@personal","name":"layout",
         "marketplaceName":"personal","version":null,"installed":true,"enabled":true,
         "source":{"source":"local","path":"CANARY"},"installPolicy":"AVAILABLE",

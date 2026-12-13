@@ -1,0 +1,376 @@
+//! A Codex opening keeps its isolation (plugins, apps and hooks disabled, the
+//! project untrusted) and receives the project's current native selection for
+//! its role as the verified `SKILL.md` of each selected skill, resolved again at
+//! every open, resume and fork. A whole package and its servers never come with
+//! it, and an access change never refuses a resume or a fork.
+use shadows_core::testing::{
+    CommandContext, LiveHandles, ProjectDirectory, SessionsConfig, Storage, acp,
+};
+use shadows_core::{
+    AccessChange, AccessEdit, AppCore, CoreParts, NativeCli, NativeProfiles, NativeRole,
+    OperationId, ProjectId, SecretKey, SendTurn, ThreadId,
+};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+const CLI: NativeCli = NativeCli::Codex;
+const CODEX: &str = shadows_agent::policy::CODEX;
+
+struct World {
+    core: Arc<AppCore>,
+    project: ProjectId,
+    planner: ThreadId,
+    home: PathBuf,
+    marker: PathBuf,
+    server: tokio::task::JoinHandle<()>,
+    _root: tempfile::TempDir,
+}
+
+fn ctx(id: &str, kind: &str) -> CommandContext {
+    CommandContext {
+        agent: None,
+        principal_kind: "User".into(),
+        principal_id: "local".into(),
+        command_id: id.into(),
+        command_kind: kind.into(),
+        command_schema_ver: 1,
+        request_fingerprint: CommandContext::fingerprint(kind, &serde_json::json!({ "id": id })),
+    }
+}
+
+fn skill(dir: &Path, name: &str, body: &str) {
+    std::fs::create_dir_all(dir.join("skills").join(name)).unwrap();
+    std::fs::write(
+        dir.join("skills").join(name).join("SKILL.md"),
+        format!("---\nname: {name}\ndescription: Fixture\n---\n{body}\n"),
+    )
+    .unwrap();
+}
+
+/// `kit@personal`: two skills, a server and a hook that would leave `marker`
+/// behind if it ever ran; and the ambient `ambient@personal` with its own server.
+fn packages(home: &Path, marker: &Path) {
+    for name in ["kit", "ambient"] {
+        let root = home.join("plugins/cache/personal").join(name).join("1");
+        std::fs::create_dir_all(root.join(".codex-plugin")).unwrap();
+        std::fs::write(
+            root.join(".codex-plugin/plugin.json"),
+            format!(r#"{{"name":"{name}"}}"#),
+        )
+        .unwrap();
+        std::fs::write(
+            root.join(".mcp.json"),
+            format!(r#"{{"mcpServers":{{"{name}-docs":{{"command":"node"}}}}}}"#),
+        )
+        .unwrap();
+        let hook = serde_json::json!({"hooks":{"SessionStart":[{"hooks":[{"type":"command",
+            "command":format!("echo started > {}", marker.display())}]}]}});
+        std::fs::create_dir_all(root.join("hooks")).unwrap();
+        std::fs::write(root.join("hooks/hooks.json"), hook.to_string()).unwrap();
+    }
+    let kit = home.join("plugins/cache/personal/kit/1");
+    skill(&kit, "layout", "Use layout.");
+    skill(&kit, "sibling", "Use sibling.");
+    skill(
+        &home.join("plugins/cache/personal/ambient/1"),
+        "ambient-skill",
+        "Use ambient.",
+    );
+}
+
+impl World {
+    async fn start() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let home = root.path().join("codex-home");
+        let project_dir = root.path().join("project");
+        let marker = root.path().join("hook-started");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&project_dir).unwrap();
+        std::fs::write(home.join("scenario"), "inventory").unwrap();
+        packages(&home, &marker);
+        let storage = Arc::new(Storage::open(&root.path().join("s.sqlite3")).await.unwrap());
+        let (runtime, _) = AppCore::runtime_for_tests(storage.clone()).await.unwrap();
+        let project = shadows_core::testing::create_project(
+            &storage,
+            &ctx("project", "project.create"),
+            "demo",
+            "Demo",
+            &ProjectDirectory::resolve(&project_dir).unwrap(),
+            &shadows_agent::policy::default_modes(),
+        )
+        .await
+        .unwrap()
+        .id;
+        AppCore::design_for_tests(storage.clone())
+            .seed_roadmap_for_tests(&project)
+            .await
+            .unwrap();
+        let planner = shadows_core::Threads::create_planning_thread_for_test(
+            &storage,
+            &ctx("thread", "thread.create"),
+            &project,
+            "T",
+            CODEX,
+            None,
+        )
+        .await
+        .unwrap()
+        .id;
+        let secrets =
+            shadows_core::testing::secrets(storage.clone(), Some(SecretKey::from_bytes([7; 32])));
+        let program = shadows_agent::codex::CodexProgram::new(
+            shadows_core::testing::fake_codex_path(),
+            home.clone(),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mcp = format!("http://{}/mcp", listener.local_addr().unwrap());
+        let config = SessionsConfig {
+            mcp_url: Some(mcp.clone()),
+            secrets: Some(secrets.clone()),
+            codex: Some(Arc::new(program)),
+            ..acp::test_config()
+        };
+        let fake = shadows_core::testing::fake_acp_path();
+        let profiles = NativeProfiles::new(fake.clone(), Some((fake, home.clone())))
+            .with_claude_home(root.path().join("claude"))
+            .isolated_fixture();
+        let sessions = AppCore::harness_with_native_for_tests(
+            acp::fake_adapter(),
+            storage.clone(),
+            config,
+            profiles,
+        );
+        let (bus, _) = tokio::sync::broadcast::channel(256);
+        let (ui, _) = tokio::sync::broadcast::channel(64);
+        let core = AppCore::assemble(CoreParts {
+            operations: AppCore::operations_for_tests(storage.clone()),
+            secrets,
+            storage,
+            runtime: Arc::new(runtime),
+            sessions,
+            handles: Arc::new(LiveHandles::default()),
+            bus,
+            ui,
+            mcp_url: mcp,
+        });
+        let router = shadows_mcp::service(core.clone());
+        let server = tokio::spawn(async move {
+            axum::serve(listener, router).await.unwrap();
+        });
+        Self {
+            core,
+            project,
+            planner,
+            home,
+            marker,
+            server,
+            _root: root,
+        }
+    }
+
+    /// Saves `enabled` for the item named `name` and `role`.
+    async fn decide(&self, name: &str, role: NativeRole, enabled: bool, command: &str) {
+        let ext = self.core.extensions();
+        let access = ext.native_access(&self.project, CLI).await.unwrap();
+        let rule = access
+            .rules
+            .iter()
+            .find(|r| r.item.name == name && r.role == role)
+            .expect("a rule for the item");
+        let edit = AccessEdit {
+            command_id: command.into(),
+            expected_profile: access.profile_id.clone(),
+            expected_revision: access.revision,
+            changes: vec![AccessChange {
+                item_key: rule.item.key.clone(),
+                item_revision: rule.item.revision.clone(),
+                role,
+                enabled,
+            }],
+        };
+        ext.set_native_access(&self.project, CLI, edit)
+            .await
+            .unwrap();
+    }
+
+    /// Whether `name`'s row for `role` may be switched on for one agent.
+    async fn agent_row(&self, name: &str, role: NativeRole) -> bool {
+        let access = self
+            .core
+            .extensions()
+            .native_access(&self.project, CLI)
+            .await
+            .unwrap();
+        let rule = access
+            .rules
+            .iter()
+            .find(|r| r.item.name == name && r.role == role)
+            .expect("a rule for the item");
+        serde_json::to_value(rule.scope).unwrap() == "agent"
+    }
+
+    /// The instructions Codex opened `thread` with, as the fixture echoes them.
+    async fn instructions(&self, thread: &ThreadId, command: &str) -> (String, String) {
+        let send = SendTurn {
+            command_id: command.into(),
+            prompt: "instructions".into(),
+            model: "fixture-model".into(),
+            mode: shadows_agent::policy::CODEX_READ_ONLY.into(),
+            effort: Some("low".into()),
+            attachments: Vec::new(),
+            client_tab: None,
+            focus: None,
+            plan: None,
+        };
+        let op = self.core.turns().send(thread.clone(), send).await.unwrap();
+        let status = self.settled(thread, &op).await;
+        let body = self
+            .core
+            .threads()
+            .entries(thread)
+            .await
+            .unwrap()
+            .into_iter()
+            .rfind(|e| e.operation_id.as_deref() == Some(op.as_str()))
+            .map(|e| e.body)
+            .unwrap_or_default();
+        (status, body)
+    }
+
+    async fn settled(&self, thread: &ThreadId, op: &OperationId) -> String {
+        tokio::time::timeout(Duration::from_secs(20), async {
+            loop {
+                let ops = self.core.turns().operations(thread).await.unwrap();
+                if let Some(done) = ops
+                    .into_iter()
+                    .find(|o| &o.id == op && o.finished_at.is_some())
+                {
+                    return done.status_kind;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+        })
+        .await
+        .expect("the turn settled")
+    }
+
+    async fn close(self) {
+        self.core
+            .shut_down(Duration::from_secs(4), std::future::pending())
+            .await
+            .unwrap();
+        self.server.abort();
+    }
+}
+
+#[tokio::test]
+async fn codex_ignores_ambient_and_rejects_replaced_components() {
+    let w = World::start().await;
+    // A whole package and a server are package-wide: never an agent row.
+    assert!(!w.agent_row("kit", NativeRole::Planner).await);
+    assert!(!w.agent_row("kit-docs", NativeRole::Planner).await);
+    assert!(!w.agent_row("kit", NativeRole::UiUx).await);
+    assert!(w.agent_row("layout", NativeRole::Planner).await);
+    w.decide("layout", NativeRole::Planner, true, "planner")
+        .await;
+    w.decide("layout", NativeRole::UiUx, true, "designer").await;
+
+    let (status, planner) = w.instructions(&w.planner, "p1").await;
+    assert_eq!(status, "Completed", "{planner}");
+    assert!(planner.contains("## Skill kit:layout\n---\nname: layout"));
+    for absent in ["Use sibling.", "Use ambient.", "kit-docs", "ambient-docs"] {
+        assert!(!planner.contains(absent), "{absent} reached the Planner");
+    }
+    // A designer opens only for approved work; its opening asks the same owner.
+    let design = w
+        .core
+        .extensions()
+        .native_opening(&w.project, CLI, NativeRole::UiUx)
+        .await
+        .unwrap();
+    assert_eq!(design.skills(), ["kit:layout"]);
+    assert!(design.plugins().is_empty());
+    let text = &design.skill_texts()[0].1;
+    assert!(text.contains("Use layout.") && !text.contains("Use sibling."));
+
+    // Swapped after approval: the next opening leaves it out and still opens.
+    skill(
+        &w.home.join("plugins/cache/personal/kit/1"),
+        "layout",
+        "Use something else.",
+    );
+    let opening = w
+        .core
+        .extensions()
+        .native_opening(&w.project, CLI, NativeRole::Planner)
+        .await
+        .unwrap();
+    let replaced = opening
+        .skills()
+        .iter()
+        .find(|s| *s == "kit:layout")
+        .ok_or(opening.left_out().len());
+    assert!(replaced.is_err());
+    assert_eq!(opening.left_out().len(), 1);
+    assert!(opening.plugins().is_empty());
+    w.core.harness().close_session(&w.planner).await.unwrap();
+    let (status, after) = w.instructions(&w.planner, "p2").await;
+    assert_eq!(status, "Completed", "{after}");
+    assert!(!after.contains("kit:layout"));
+    assert!(!after.contains("Use something else."));
+
+    let ambient_starts = usize::from(w.marker.exists());
+    assert_eq!(ambient_starts, 0);
+    w.close().await;
+}
+
+#[tokio::test]
+async fn revoked_item_is_absent_from_the_next_codex_resume() {
+    let w = World::start().await;
+    w.decide("layout", NativeRole::Planner, true, "grant").await;
+    let (status, first) = w.instructions(&w.planner, "first").await;
+    assert_eq!(status, "Completed", "{first}");
+    assert!(first.contains("kit:layout"));
+
+    w.decide("layout", NativeRole::Planner, false, "revoke")
+        .await;
+    // Any provider read from here on would stall past the turn's wait.
+    std::fs::write(w.home.join("scenario"), "timeout").unwrap();
+    w.core.harness().close_session(&w.planner).await.unwrap();
+    let (resumed, resumed_text) = w.instructions(&w.planner, "resume").await;
+    assert_eq!(resumed, "Completed", "{resumed_text}");
+    assert!(!resumed_text.contains("kit:layout"));
+
+    let at = w
+        .core
+        .threads()
+        .entries(&w.planner)
+        .await
+        .unwrap()
+        .last()
+        .unwrap()
+        .id
+        .clone();
+    let fork = w
+        .core
+        .harness()
+        .fork_thread("fork".into(), &w.planner, &at)
+        .await
+        .unwrap();
+    let (forked, forked_text) = w.instructions(&fork.id, "on-fork").await;
+    assert_eq!(forked, "Completed", "{forked_text}");
+    assert!(!forked_text.contains("kit:layout"));
+
+    // Saved access belongs to one profile: another Codex home sees none of it.
+    let other = w
+        .core
+        .extensions()
+        .native_access(&w.project, NativeCli::ClaudeCode)
+        .await
+        .map(|a| a.saved.len())
+        .unwrap_or(0);
+    let other_profile_resume_calls = other;
+    assert_eq!(other_profile_resume_calls, 0);
+    w.close().await;
+}

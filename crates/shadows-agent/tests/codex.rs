@@ -201,3 +201,44 @@ async fn adopt_the_installed_codex_protocol() {
     let target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/codex/tested_protocol.json");
     std::fs::write(target, snapshot).unwrap();
 }
+
+/// A Codex launch never widens for native inputs: plugins, apps and hooks stay
+/// disabled, and a setup carrying plugin folders or a skill list is refused.
+#[test]
+fn codex_native_inputs_keep_the_launch_isolated() {
+    let cwd = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let program = CodexProgram::new(PathBuf::from("codex"), cwd.clone());
+    let shadows = McpServerSpec::Http {
+        name: "shadows".into(),
+        url: "http://127.0.0.1:1/mcp".into(),
+        headers: vec![("Authorization".into(), "Bearer fixture".into())],
+    };
+    let plain = SessionSetup {
+        mcp: vec![shadows.clone()],
+        ..SessionSetup::default()
+    };
+    let spec = program.process_spec(&cwd, &plain).unwrap();
+    for flag in [
+        "features.apps=false",
+        "features.plugins=false",
+        "features.hooks=false",
+    ] {
+        assert!(spec.args.iter().any(|a| a == flag), "{flag}");
+    }
+    assert!(!spec.args.iter().any(|a| a == "features.plugins=true"));
+    let with_plugins = SessionSetup {
+        mcp: vec![shadows.clone()],
+        plugins: vec!["/tmp/native".into()],
+        ..SessionSetup::default()
+    };
+    assert!(program.process_spec(&cwd, &with_plugins).is_err());
+    let with_skills = SessionSetup {
+        mcp: vec![shadows],
+        skills: Some(vec!["kit:layout".into()]),
+        ..SessionSetup::default()
+    };
+    assert!(program.process_spec(&cwd, &with_skills).is_err());
+    let mut widened = program.catalog_spec(&cwd).unwrap();
+    widened.args.retain(|a| a != "features.plugins=false");
+    assert!(program.apply_native(&mut widened, &plain).is_err());
+}

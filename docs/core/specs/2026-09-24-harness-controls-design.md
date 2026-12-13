@@ -392,6 +392,18 @@ yet proved hooks, siblings and disabled skills absent for a role, so outside the
 isolated test fixture every native row stays blocked
 ([native extensions](../../backend/specs/2026-12-13-native-extensions.md#access-changes-and-existing-conversations)).
 
+**Codex native inputs (approved by Mohammed, 2026-12-14).** Every open, resume and
+fork of a Codex Planner or designer resolves the role's current native selection,
+as for Claude. Codex keeps plugins, apps and hooks disabled and the project
+untrusted. A selected native skill arrives only as a verified copy of its
+`SKILL.md`, in the session's instructions; a selected plugin may be enabled only by
+its exact name through a per-session override, never a broad
+`features.plugins=true`; a selected MCP server may be added only as an explicit
+per-session entry next to the exact Shadows server. A row the real Codex CLI is
+not shown to honour this narrowly stays blocked with its reason: today that is
+every plugin and server row, and every row outside the isolated test fixture. A
+failed verification never broadens access, and resume or fork is never refused.
+
 Threads keeps the session origin even when the parent disappears. Grants uses
 one common tool set for a role plus the capabilities specific to its origin.
 The picker cannot grant permissions. See [designer eligibility and scope](2026-10-03-project-planning-workspace-design.md#designer-eligibility-and-scope)

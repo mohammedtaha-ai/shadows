@@ -52,7 +52,37 @@ impl CodexProgram {
         let (_, token) = planner_server(setup)?;
         let mut spec = self.catalog_spec(cwd)?;
         spec.env.push((GRANT_ENV.into(), token.into()));
+        self.apply_native(&mut spec, setup)?;
         Ok(spec)
+    }
+
+    /// Applies a session's native inputs to its process before it starts. Codex
+    /// receives a selected skill only as its verified text in the instructions, so
+    /// nothing here widens the launch: a setup that carries plugin folders or a
+    /// skill list is refused, and plugins, apps and hooks stay disabled.
+    pub fn apply_native(
+        &self,
+        spec: &mut ProcessSpec,
+        setup: &SessionSetup,
+    ) -> Result<(), ConnectionError> {
+        if !setup.plugins.is_empty() || setup.skills.is_some() {
+            return Err(ConnectionError::Protocol(
+                "Codex receives no plugin folders or skill lists",
+            ));
+        }
+        let isolated = [
+            "features.apps=false",
+            "features.plugins=false",
+            "features.hooks=false",
+        ]
+        .iter()
+        .all(|flag| spec.args.iter().any(|arg| arg == flag));
+        if !isolated {
+            return Err(ConnectionError::Protocol(
+                "the Codex launch lost its plugin, app or hook isolation",
+            ));
+        }
+        Ok(())
     }
 
     /// Launches the app-server without the credentials of a thread grant.

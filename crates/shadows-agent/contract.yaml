@@ -71,6 +71,11 @@ functions:
     write, `.git/hooks` and `.git/config` read, `.git/config.lock` deny; the
     project path with forward slashes) and (Windows) the MXC sandbox. The environment carries
     CODEX_HOME and the thread grant; arguments never carry the grant.
+  CodexProgram::apply_native: >
+    Applies a session's native inputs to its launch before it starts, called by
+    process_spec. A selected skill reaches Codex only as its verified SKILL.md in
+    the instructions, so nothing widens: a setup with plugin folders or a skill
+    list is refused, and so is a launch missing apps, plugins or hooks off.
   CodexProgram::catalog_spec: >
     The same app-server launch as process_spec without a thread grant in its
     environment, used only to read the model catalog.

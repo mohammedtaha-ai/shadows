@@ -54,6 +54,17 @@ fn rule_for<'a>(access: &'a Value, item: &Value, role: &str) -> &'a Value {
         .expect("a rule for the item and role")
 }
 
+/// The installed skill's package: a whole package is never one agent's row.
+fn package_of(access: &Value, item: &Value) -> Value {
+    access["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["item"]["key"] == item["parent_key"])
+        .expect("a rule for the package")["item"]
+        .clone()
+}
+
 async fn change(app: &app::App, action: &str, id: &str) {
     let reviewed = native::review(app, MARKET, action, id).await;
     let (status, receipt) =
@@ -70,7 +81,11 @@ async fn access_is_atomic_and_replay_precedes_inventory() {
     let item = installed(&app).await;
     let (other_project, _) = app::other_project(&app).await;
     let allow = decision(&item, "ui_ux", true);
-    let blocked = decision(&item, "planner", true);
+    let blocked = decision(
+        &package_of(&read(&app, &path).await, &item),
+        "planner",
+        true,
+    );
     let request = edit("first", &initial, vec![allow.clone()]);
     let first = app::call(&app, "PUT", &path, Some(request.clone())).await;
     assert_eq!(first.0, 200, "{}", first.1);
@@ -311,8 +326,10 @@ async fn a_malformed_delta_is_refused_and_the_plugin_switch_stays_closed() {
     let item = installed(&app).await;
     let initial = read(&app, &path).await;
     let allow = decision(&item, "ui_ux", true);
-    let mut duplicate = vec![allow.clone(), allow.clone()];
-    duplicate[1]["role"] = json!("planner");
+    let duplicate = vec![
+        allow.clone(),
+        decision(&package_of(&initial, &item), "ui_ux", true),
+    ];
     let many: Vec<_> = (0..101)
         .map(|i| {
             json!({"item_key":format!("{i:064x}"),"item_revision":item["revision"],
