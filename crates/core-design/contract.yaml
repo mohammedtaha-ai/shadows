@@ -1,3 +1,4 @@
+# Preparation carries replay metadata by Box to keep the generic result compact. Its API response remains the saved revision.
 # Prepare immutable bundles outside the writer. Turns revalidates evidence before transactional publication or approval. Reject designer planning anchors.
 # screens_in returns live Screens at their current revision in the caller transaction.
 # Harness invocation and session APIs are imported from core-harness.

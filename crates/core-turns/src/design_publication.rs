@@ -53,7 +53,7 @@ impl Turns {
             .prepare_mockup_for(grant, id, input, workflow_revision)
             .await?
         {
-            Preparation::Replay(saved) => return Ok(saved),
+            Preparation::Replay(saved) => return Ok(*saved),
             Preparation::Ready(x) => x,
         };
         let thread = grant
@@ -109,7 +109,7 @@ impl Turns {
             .prepare_approval(p, id, revision, expected, command_id)
             .await?
         {
-            Preparation::Replay(saved) => return Ok(saved),
+            Preparation::Replay(saved) => return Ok(*saved),
             Preparation::Ready(x) => x,
         };
         self.storage

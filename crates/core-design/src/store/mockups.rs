@@ -124,7 +124,7 @@ pub struct PreparedApproval {
     expected: i64,
 }
 pub enum Preparation<T> {
-    Replay(MockupRevision),
+    Replay(Box<MockupRevision>),
     Ready(T),
 }
 
@@ -209,7 +209,7 @@ impl super::DesignStore {
         )
         .await?
         {
-            return Ok(Preparation::Replay(saved));
+            return Ok(Preparation::Replay(Box::new(saved)));
         }
         let scope_revision = Threads::get_in(&mut reader, &thread).await?.scope_revision;
         reader.commit().await?;

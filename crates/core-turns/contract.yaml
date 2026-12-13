@@ -1,3 +1,4 @@
+# Planner handoff checks replay before CLI discovery outside the writer, then revalidates the chosen destination, harness and approved revision in the publication transaction.
 # handoff_design stores approved revision evidence and optional question settings without starting a turn. Queue verifies the handoff ID and payload. planner_delivery_context includes unacknowledged references on ordinary person turns.
 # design_screens projects selected targets and navigation. design_screen_context binds requirements and file availability to a selected revision. Carry reading guidance on every ordinary designer turn.
 # set_design_targets requires idle standalone scope and current evidence. suggest_design_targets proposes only. dismiss_suggestion consumes a pending suggestion.

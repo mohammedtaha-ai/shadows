@@ -87,6 +87,41 @@ impl Turns {
                 "project":p,"id":id,"revision":revision,"destination":destination,"note":note,"action":action,"question":question
             }),
         );
+        // A cold protocol check or an in-progress catalog probe may await a
+        // subprocess. Release the reader before either and reserve the writer
+        // only for the final identity checks and the atomic card publication.
+        let mut read = self.storage.reader().begin().await?;
+        Projects::require_live_in(&mut read, &p).await?;
+        if let Some(out) = CommandContext::classify(&mut read, &ctx, "Project", p.as_str()).await? {
+            return Ok(serde_json::from_str(&out)?);
+        }
+        let saved = Design::mockup_revision_in(&mut read, &p, &id, revision).await?;
+        if saved.approved_at.is_none() {
+            return Err(TurnsError::InvalidCommand(
+                "Approve this revision first.".into(),
+            ));
+        }
+        let selected_harness = match &destination {
+            PlannerDestination::Existing { thread_id } => {
+                Self::check_design_parent(&mut read, &p, thread_id).await?;
+                Threads::get_in(&mut read, thread_id).await?.harness
+            }
+            PlannerDestination::New { harness } => harness.clone(),
+        };
+        read.commit().await?;
+        let available = if matches!(destination, PlannerDestination::New { .. }) {
+            matches!(
+                selected_harness.as_str(),
+                policy::CLAUDE_CODE | policy::CODEX
+            ) && self.sessions.harness_available(&selected_harness).await?
+        } else {
+            true
+        };
+        let cached = if question.is_some() && available {
+            self.sessions.cached_catalog(&selected_harness).await
+        } else {
+            None
+        };
         let sessions = self.sessions.clone();
         let projects = self.projects.clone();
         self.storage.write_txn_as(move |tx| {
@@ -126,8 +161,7 @@ impl Turns {
                         thread_id
                     }
                     PlannerDestination::New { harness } => {
-                        if !matches!(harness.as_str(), policy::CLAUDE_CODE | policy::CODEX)
-                            || !sessions.harness_available(&harness).await?
+                        if !available
                         {
                             return Err(TurnsError::InvalidCommand(
                                 "Choose an available Planner CLI.".into(),
@@ -142,6 +176,9 @@ impl Turns {
                                 "regions":saved.regions,"source_thread_id":saved.design_thread_id,"tasks":tasks,"note":note,"action":action});
                 let ask = if let Some(q) = question {
                     let harness = Threads::get_in(tx, &thread_id).await?.harness;
+                    if harness != selected_harness {
+                        return Err(TurnsError::InvalidCommand("The Planner CLI changed. Review the settings again.".into()));
+                    }
                     if q.text.is_empty()
                         || q.text.starts_with('/')
                         || q.text.len() > 8000
@@ -171,7 +208,7 @@ impl Turns {
                     {
                         offer.refusal(&harness, &settings).is_none()
                     } else {
-                        sessions.cached_catalog(&harness).await.is_some_and(|c| {
+                        cached.is_some_and(|c| {
                             c.models.iter().any(|m| {
                                 m.id == settings.model
                                     && settings

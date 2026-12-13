@@ -49,7 +49,7 @@ async fn project_executions_lists_only_running_and_the_newest_twenty_starts() {
                         22 | 23 => "2026-12-10T00:00:22Z".into(),
                         _ => format!("2026-12-10T00:00:{number:02}Z"),
                     };
-                    let ended = (number <= 21).then(|| {
+                    let ended = (number <= 21).then_some({
                         if number == 1 { "2026-12-11T00:00:00Z" } else { "2026-12-10T01:00:00Z" }
                     });
                     sqlx::query(
