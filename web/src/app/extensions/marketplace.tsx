@@ -16,7 +16,7 @@ const STATUS_LINE: Record<Exclude<NativePage['status'], 'ready'>, (cli: string) 
   invalid_output: cli => `${cli} gave a list Shadows could not read.`,
 }
 
-export function Marketplace({ cli, name, tab, q, onClear }: { cli: NativeCli; name: string; tab: NativeTab; q: string; onClear: () => void }) {
+export function Marketplace({ cli, name, tab, q, onClear, onOpen }: { cli: NativeCli; name: string; tab: NativeTab; q: string; onClear: () => void; onOpen: (key: string) => void }) {
   const queryClient = useQueryClient()
   const pages = useInfiniteQuery(nativePages(cli, tab, q))
   const [refreshing, setRefreshing] = useState(false)
@@ -87,13 +87,13 @@ export function Marketplace({ cli, name, tab, q, onClear }: { cli: NativeCli; na
       {refreshError !== null && <ErrorLine error={refreshError} />}
       {featured !== undefined && (
         <section aria-label="Featured" className="surface-panel rounded-lg p-4">
-          <ItemRow item={featured} />
+          <ItemRow item={featured} onOpen={onOpen} />
         </section>
       )}
       {items.length === 0 ? (
         <div role="status" className="space-y-2 text-sm">
           {q.trim() === ''
-            ? <p>{tab === 'installed' ? `Nothing is installed in ${name} yet.` : `${name} lists no extensions.`}</p>
+            ? <p>{tab === 'installed' ? `Nothing is installed in ${name} yet.` : `${name} lists no ${tab === 'skills' ? 'skills' : tab === 'mcp' ? 'MCP servers' : 'extensions'}.`}</p>
             : <>
               <p>No extensions match <span dir="auto" className="font-medium">{q.trim()}</span>.</p>
               <Button type="button" variant="outline" size="sm" onClick={onClear}>Clear search</Button>
@@ -102,8 +102,8 @@ export function Marketplace({ cli, name, tab, q, onClear }: { cli: NativeCli; na
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {items.map(item => (
-            <li key={item.key} className="surface-panel min-w-0 rounded-lg p-3">
-              <ItemRow item={item} />
+            <li key={item.key} className="surface-panel min-w-0 rounded-lg">
+              <ItemRow item={item} onOpen={onOpen} />
             </li>
           ))}
         </ul>
@@ -118,15 +118,20 @@ export function Marketplace({ cli, name, tab, q, onClear }: { cli: NativeCli; na
   )
 }
 
-/** Provider copy is text only: no markup, no remote image. The icon is a local letter. */
-function ItemRow({ item }: { item: NativeItem }) {
+/** Provider copy is text only: no markup, no remote image. The icon is a local letter. The whole row opens the extension. */
+export function ItemRow({ item, onOpen }: { item: NativeItem; onOpen: (key: string) => void }) {
   return (
-    <div className="flex min-w-0 gap-3">
+    <button
+      type="button"
+      data-row-key={item.key}
+      onClick={() => onOpen(item.key)}
+      className="flex w-full min-w-0 gap-3 rounded-lg p-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
       <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-medium text-muted-foreground">
         {[...item.name.trim()][0]?.toUpperCase() ?? '?'}
       </span>
-      <div className="min-w-0 space-y-1">
-        <p className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+      <span className="block min-w-0 space-y-1">
+        <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
           <span dir="auto" className="break-words">{item.name}</span>
           {item.installed && (
             <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
@@ -134,13 +139,13 @@ function ItemRow({ item }: { item: NativeItem }) {
               Installed
             </span>
           )}
-        </p>
-        <p dir="auto" className="line-clamp-2 text-xs text-muted-foreground">{item.description}</p>
-        <p className="text-xs text-faint-foreground">
+        </span>
+        <span dir="auto" className="block line-clamp-2 text-xs text-muted-foreground">{item.description}</span>
+        <span className="block text-xs text-faint-foreground">
           <span dir="auto">{item.marketplace}</span>
           {item.version != null && <> · v{item.version}</>}
-        </p>
-      </div>
-    </div>
+        </span>
+      </span>
+    </button>
   )
 }

@@ -14,15 +14,22 @@ shapes: {}
 
 external:
   NativePage: "web/src/api/native-extensions; cli, profile_id, profile_label, snapshot, items, next, featured_key, stale, status, reason"
-  NativeItem: "web/src/api/native-extensions; key, name, description, kind, marketplace, version, installed"
+  NativeItem: "web/src/api/native-extensions; key, name, description, kind, marketplace, version, installed, parent_key, scope, availability, reason"
+  NativeDetail: "web/src/api/native-extensions; item, components, inventory, impact, actions, profile_label, reason"
 
 components:
   ExtensionsPage:
     signature: "() => JSX.Element"
-    # Route body for /extensions. Search keys cli, tab and q live in the URL; Marketplace and Installed are the tabs.
+    # Route body for /extensions. Search keys cli, tab, q and item live in the URL; Marketplace, Installed, Skills and MCP servers are the tabs. The list stays mounted but hidden under a detail, so Back finds its pages, search, scroll and focused row. A provider change closes the detail.
   Marketplace:
-    signature: "({ cli, tab, q, onClear }) => JSX.Element"
-    # One provider's pages: skeleton, typed status lines with Retry or Refresh, stale notice, empty search with Clear, two-column rows and Load more. No install or remove action yet.
+    signature: "({ cli, name, tab, q, onClear, onOpen }) => JSX.Element"
+    # One provider's pages: skeleton, typed status lines with Retry or Refresh, stale notice, empty search with Clear, two-column rows and Load more. Every row opens its extension. No install or remove action yet.
+  ExtensionDetail:
+    signature: "({ cli, item, backLabel, onBack, onOpen }) => JSX.Element"
+    # One extension by its opaque key: provider, source, version, scope, status, parent, impact and included components. A failed read shows Extension unavailable with Retry and Back, hides any earlier answer and keeps the key in the URL. Offers no change.
+  ComponentList:
+    signature: "({ title, items, onOpen }) => JSX.Element"
+    # A package skills or MCP servers; one that is not ready stays listed with Core reason.
   CatalogSearch:
     signature: "({ value, label, onChange }) => JSX.Element"
     # Reports the text after a short pause, at most 160 characters; Clear empties it at once.
@@ -41,8 +48,20 @@ obligations:
   - rule: An empty search offers Clear; an empty catalog says so.
     tested_by:
       - "an empty search offers Clear and an empty catalog says so"
+  - rule: >
+      A package whose inventory Core could not verify shows Inventory unavailable and no component
+      count, access control or save action.
+    tested_by:
+      - "incomplete_inventory_never_promises_role_access"
+  - rule: A detail that cannot be read keeps its key, Back and Retry, with no package action.
+    tested_by:
+      - "missing_detail_keeps_the_selected_key"
 
 tests:
+  - name: "incomplete_inventory_never_promises_role_access"
+    checks: "Unknown inventory says so; a complete package lists its skills, a child opens and Back restores the package, the list, the search and the focused row."
+  - name: "missing_detail_keeps_the_selected_key"
+    checks: "A 404 then an error keeps item in the URL and shows Extension unavailable with Retry and Back."
   - name: "late_codex_page_cannot_replace_claude"
     checks: "Extensions sits above Settings in the sidebar, Claude's search result stays, the late Codex row never shows, no POST is sent."
   - name: "a timed out provider explains itself and leaves the other usable"

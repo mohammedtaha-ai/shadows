@@ -130,10 +130,11 @@ const settingsRoute = createRoute({
 const extensionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/extensions',
-  validateSearch: (search: Record<string, unknown>): { cli?: 'claude-code' | 'codex'; tab?: 'marketplace' | 'installed' | 'skills' | 'mcp'; q?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { cli?: 'claude-code' | 'codex'; tab?: 'marketplace' | 'installed' | 'skills' | 'mcp'; q?: string; item?: string } => ({
     cli: search.cli === 'codex' || search.cli === 'claude-code' ? search.cli : undefined,
     tab: search.tab === 'installed' || search.tab === 'skills' || search.tab === 'mcp' || search.tab === 'marketplace' ? search.tab : undefined,
     q: typeof search.q === 'string' && search.q.trim() !== '' ? search.q.slice(0, 160) : undefined,
+    item: typeof search.item === 'string' && search.item !== '' && search.item.length <= 1024 ? search.item : undefined,
   }),
   component: ExtensionsPage,
 })

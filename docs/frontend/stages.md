@@ -11,7 +11,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 - [x] F1: Reorganize project settings by agent and preserve the current features · Visual approval and accepted packet. Uses current APIs independently of B1.
 - [x] F2: Open Extensions above Settings and browse both markets · B1 and B2 schemas. F1 can ship separately.
-- [ ] F3: Inspect components and show who manages each extension · F2 and B3
+- [x] F3: Inspect components and show who manages each extension · F2 and B3
 - [ ] F4: Confirm native changes and recover a lost result · F3, B4 and B5 routes
 - [ ] F5: Assign capabilities from an item or a role without changing installation · F1, F3, F4, B6. B7/B8 determine which rows can be enabled.
 - [ ] F6: Make Browse marketplace a round trip from the selected agent · F1–F5

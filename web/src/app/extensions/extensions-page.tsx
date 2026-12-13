@@ -1,30 +1,69 @@
-import { getRouteApi, useNavigate } from '@tanstack/react-router'
+import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { useCallback } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { NativeCli, NativeTab } from '@/api/native-extensions'
 import { CatalogSearch } from './catalog-search'
+import { ExtensionDetail } from './extension-detail'
 import { Marketplace } from './marketplace'
 
 const route = getRouteApi('/extensions')
 
 const CLI_NAMES: Record<NativeCli, string> = { 'claude-code': 'Claude Code', codex: 'Codex' }
 const CLIS: NativeCli[] = ['claude-code', 'codex']
-const TABS: { id: Extract<NativeTab, 'marketplace' | 'installed'>; label: string }[] = [
+const TABS: { id: NativeTab; label: string }[] = [
   { id: 'marketplace', label: 'Marketplace' },
   { id: 'installed', label: 'Installed' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'mcp', label: 'MCP servers' },
 ]
 
 export function ExtensionsPage() {
-  const { cli = 'claude-code', tab, q = '' } = route.useSearch()
+  const { cli = 'claude-code', tab, q = '', item } = route.useSearch()
   const navigate = useNavigate({ from: '/extensions' })
-  const shownTab = tab === 'installed' ? 'installed' : 'marketplace'
+  const router = useRouter()
+  const shownTab: NativeTab = tab ?? 'marketplace'
+  const tabLabel = TABS.find(entry => entry.id === shownTab)!.label
+  // What Back returns to, one entry per extension opened from another page of this screen.
+  const [trail, setTrail] = useState<string[]>([])
+  const scroller = useRef<HTMLDivElement>(null)
+  const listScroll = useRef(0)
+  const returnTo = useRef<string | null>(null)
+
   const change = useCallback((next: { cli?: NativeCli; tab?: NativeTab; q?: string }) => {
-    void navigate({ search: previous => ({ ...previous, ...next }), replace: true })
+    void navigate({ search: previous => ({ ...previous, ...next, item: undefined }), replace: true })
+    setTrail([])
   }, [navigate])
   const setQuery = useCallback((value: string) => change({ q: value.trim() === '' ? undefined : value }), [change])
+  const open = useCallback((key: string) => {
+    if (item === undefined) listScroll.current = scroller.current?.scrollTop ?? 0
+    setTrail(previous => item === undefined ? [tabLabel] : [...previous, 'Previous extension'])
+    void navigate({ search: previous => ({ ...previous, item: key }) })
+  }, [item, navigate, tabLabel])
+  const back = useCallback(() => {
+    returnTo.current = item ?? null
+    if (trail.length > 0) {
+      setTrail(previous => previous.slice(0, -1))
+      router.history.back()
+    } else {
+      void navigate({ search: previous => ({ ...previous, item: undefined }), replace: true })
+    }
+  }, [item, navigate, router, trail.length])
+
+  // The list stays mounted under a detail, so Back finds its pages, search and scroll where they were left.
+  useLayoutEffect(() => {
+    if (scroller.current === null) return
+    scroller.current.scrollTop = item === undefined ? listScroll.current : 0
+  }, [item])
+  useEffect(() => {
+    if (returnTo.current === null) return
+    const key = returnTo.current
+    const row = [...document.querySelectorAll<HTMLElement>('[data-row-key]')].find(candidate => candidate.dataset.rowKey === key && candidate.closest('[hidden]') === null)
+    row?.focus()
+    returnTo.current = null
+  }, [item])
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div ref={scroller} className="h-full overflow-y-auto">
       <div className="mx-auto max-w-4xl space-y-5 px-6 py-8">
         <header className="space-y-1">
           <h1 className="text-base font-medium">Extensions</h1>
@@ -46,6 +85,7 @@ export function ExtensionsPage() {
             </button>
           ))}
         </div>
+        <div hidden={item !== undefined} className="space-y-5">
         <div role="tablist" aria-label="Catalog" className="flex gap-1 border-b border-border">
           {TABS.map(({ id, label }, index) => (
             <button
@@ -76,8 +116,10 @@ export function ExtensionsPage() {
         <div role="tabpanel" id="extensions-panel" aria-labelledby={`extensions-tab-${shownTab}`} className="space-y-4">
           <CatalogSearch value={q} label={`Search ${CLI_NAMES[cli]} extensions`} onChange={setQuery} />
           {/* A provider or search change is a new query key, so another provider's late answer lands in its own cache. */}
-          <Marketplace key={`${cli}:${shownTab}`} cli={cli} name={CLI_NAMES[cli]} tab={shownTab} q={q} onClear={() => setQuery('')} />
+          <Marketplace key={`${cli}:${shownTab}`} cli={cli} name={CLI_NAMES[cli]} tab={shownTab} q={q} onClear={() => setQuery('')} onOpen={open} />
         </div>
+        </div>
+        {item !== undefined && <ExtensionDetail key={`${cli}:${item}`} cli={cli} item={item} backLabel={trail.at(-1) ?? tabLabel} onBack={back} onOpen={open} />}
       </div>
     </div>
   )

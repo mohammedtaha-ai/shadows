@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
-import { type NativePage, nativePages, refreshNativePages } from './native-extensions'
+import { type NativePage, nativeDetailQuery, nativePages, refreshNativePages } from './native-extensions'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -44,4 +44,15 @@ it('refresh reads past the cache and replaces every loaded page', async () => {
   await refreshNativePages(queryClient, 'codex', 'marketplace', '')
   expect(seen.at(-1)!.query.get('refresh')).toBe('true')
   expect(queryClient.getQueryData(options.queryKey)).toMatchObject({ pages: [{ snapshot: 'fresh' }], pageParams: [undefined] })
+})
+
+it('reads one extension by its opaque key, encoded as one path segment', async () => {
+  const seen: string[] = []
+  vi.stubGlobal('fetch', async (request: Request) => {
+    seen.push(new URL(request.url).pathname)
+    return Response.json({ actions: [], components: [], impact: 'Applies to the profile.', inventory: 'unknown', item: { key: 'a/b' }, profile_id: 'p', profile_label: 'Default' })
+  })
+  const detail = await new QueryClient().fetchQuery(nativeDetailQuery('claude-code', 'a/b'))
+  expect(seen).toEqual(['/api/extensions/native/claude-code/items/a%2Fb'])
+  expect(detail.inventory).toBe('unknown')
 })

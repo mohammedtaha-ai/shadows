@@ -877,7 +877,8 @@ native_extensions:
   owner: native-extensions.ts
   pages: "nativePages(cli, tab, q); GET /api/extensions/native/{cli}; ['native-extensions', daemon, cli, tab, trimmed q]; infinite query of NativePage with a 40-row limit, search cut at 160 characters, a page from another snapshot or profile refused"
   refresh: "refreshNativePages(queryClient, cli, tab, q) reads the first page with refresh=true and replaces every loaded page"
-  types: "NativeCli, NativeTab, NativePage and NativeItem alias the generated schemas"
+  detail: "nativeDetailQuery(cli, item); GET /api/extensions/native/{cli}/items/{item}; ['native-extensions', daemon, cli, 'detail', item]; the opaque key is one encoded path segment; only a lost call retries"
+  types: "NativeCli, NativeTab, NativePage, NativeItem and NativeDetail alias the generated schemas"
   tested_by: web/src/api/native-extensions.test.ts
 
 extensions_transport:

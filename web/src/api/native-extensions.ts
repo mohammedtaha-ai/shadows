@@ -1,4 +1,4 @@
-import { infiniteQueryOptions, type QueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query'
 import { retryLost } from './error'
 import type { components } from './schema'
 import { client, DAEMON_URL, unwrap } from './transport'
@@ -7,6 +7,7 @@ export type NativeCli = components['schemas']['NativeCli']
 export type NativeTab = components['schemas']['NativeTab']
 export type NativePage = components['schemas']['NativePage']
 export type NativeItem = components['schemas']['NativeItem']
+export type NativeDetail = components['schemas']['NativeDetail']
 
 /** Core's limits on a catalog read: a search of at most 160 characters, 40 rows a page. */
 const SEARCH_LIMIT = 160
@@ -18,6 +19,7 @@ type Continuation = { cursor: string; snapshot: string; profile: string }
 export const nativeKeys = {
   all: ['native-extensions'] as const,
   pages: (cli: NativeCli, tab: NativeTab, q: string) => ['native-extensions', DAEMON_URL, cli, tab, q.trim().slice(0, SEARCH_LIMIT)] as const,
+  detail: (cli: NativeCli, item: string) => ['native-extensions', DAEMON_URL, cli, 'detail', item] as const,
 }
 
 function readPage(cli: NativeCli, tab: NativeTab, q: string, signal: AbortSignal | undefined, cursor?: string, refresh?: boolean) {
@@ -60,4 +62,15 @@ export function nativePages(cli: NativeCli, tab: NativeTab, q: string) {
 export async function refreshNativePages(queryClient: QueryClient, cli: NativeCli, tab: NativeTab, q: string): Promise<void> {
   const page = await readPage(cli, tab, q, undefined, undefined, true)
   queryClient.setQueryData(nativeKeys.pages(cli, tab, q), { pages: [page], pageParams: [undefined] })
+}
+
+/** One extension by its opaque key: its components, who manages it and what a change would touch. Core's 404 and timeouts are final, never retried into a stale answer. */
+export function nativeDetailQuery(cli: NativeCli, item: string) {
+  return queryOptions({
+    queryKey: nativeKeys.detail(cli, item),
+    queryFn: ({ signal }): Promise<NativeDetail> =>
+      unwrap(client.GET('/api/extensions/native/{cli}/items/{item}', { params: { path: { cli, item } }, signal })),
+    retry: retryLost,
+    staleTime: 30_000,
+  })
 }
