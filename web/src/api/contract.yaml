@@ -1,3 +1,4 @@
+# The handoff form keeps the destination stable across thread list refreshes and requires a new choice after removal.
 # handoffDesign preserves the exact revision. Only the expressly confirmed Ask action queues the returned request.
 # dismissSuggestion sends a person decision using its stable command ID.
 # designTargetsQuery scopes target pages by filters. setDesignTargets guards replacement by scope revision. Refresh authoritative data after replies.

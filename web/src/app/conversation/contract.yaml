@@ -1,3 +1,4 @@
+# Draft Send waits for the person to confirm or cancel the open target editor.
 # Handoff cards link to immutable approved revisions. Only the original destination can retry the saved question.
 # Design deep links resolve against server evidence. Partial references and changed revisions block first Send. Multi-screen tasks require selection.
 # Suggestions remain inert until confirmed or dismissed by the person on the original standalone conversation.

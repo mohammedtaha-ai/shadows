@@ -83,6 +83,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
   const meta = roles.data?.roles.find(r => r.id === role)
   const availability = meta?.harnesses.find(h => h.kind === harness && h.entry_mode === 'standalone')
   const selectedAnchor = projectDraft && role === 'planner' ? anchor : undefined
+  const [editing, setEditing] = useState(false)
   const [selection, setTargets] = useState<ScreenScope[]>()
   const { screen_id, screen_revision, workflow_id, version, task } = initialDesign ?? {}
   const binding = workflow_id && version && task ? { workflow_id, version, task } : undefined
@@ -110,6 +111,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       if (!window.confirm('Leave the Planner selection? Your message will stay in this draft.')) return
       void navigate({ to: '/projects/$projectId/new', params: { projectId }, search: {}, replace: true })
     }
+    setEditing(false)
     setRole(next)
   }
   const part = useQuery({ ...partQuery(projectId, selectedAnchor?.id ?? ''), enabled: selectedAnchor?.kind === 'part' })
@@ -157,7 +159,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
         </div>
       </header>
       {projectDraft && role === 'ui_ux' && <>
-        <DesignTargets projectId={projectId} selected={targets} onChange={setTargets} filters={filters} />
+        <DesignTargets projectId={projectId} selected={targets} onChange={setTargets} onEditing={setEditing} filters={filters} />
         {problem && <div role="status" className="px-4 py-2 text-xs">{problem}{' '}
           {exact?.built_revision != null && <span>Current r{exact.screen.revision} · Implemented r{exact.built_revision} {exact.behind && '· Needs update'} </span>}
           {source.error && <button className="underline" onClick={() => void source.refetch()}>Retry</button>}
@@ -224,7 +226,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
         session={session}
         running={null}
         directory={project?.directory}
-        known={!projectDraft || (availability?.available === true && !problem)}
+        known={!projectDraft || (availability?.available === true && !problem && !editing)}
         onStarted={() => {}}
         pointed={null}
         onPointed={() => {}}

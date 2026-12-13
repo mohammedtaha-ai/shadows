@@ -36,8 +36,9 @@ function Evidence({ target }: { target: Target }) {
 }
 
 type Edit = { revision: number; pending: ScreenScope[] }
-export function DesignTargets({ projectId, thread, selected, onChange, running = false, filters }: {
+export function DesignTargets({ projectId, thread, selected, onChange, onEditing, running = false, filters }: {
   projectId: string; thread?: PlanningThread; selected: ScreenScope[]; onChange?: (selection: ScreenScope[]) => void
+  onEditing?: (editing: boolean) => void
   running?: boolean; filters?: TargetFilter
 }) {
   const [edit, setEdit] = useState<Edit>()
@@ -59,7 +60,7 @@ export function DesignTargets({ projectId, thread, selected, onChange, running =
       : scope.task
     update([...remove(scope.screen.id), { ...scope, task }])
   }
-  const close = () => { setEdit(undefined); setAfter(undefined); setOnlySelected(false); save.reset() }
+  const close = () => { onEditing?.(false); setEdit(undefined); setAfter(undefined); setOnlySelected(false); save.reset() }
   const confirm = () => {
     if (!edit || stale || busy || save.isPending) return
     if (onChange) { onChange(pending); close(); return }
@@ -70,7 +71,7 @@ export function DesignTargets({ projectId, thread, selected, onChange, running =
       <strong>Design targets</strong>
       <ScopeList targets={selected} />
       {linked ? <span>Fixed by Planner</span> : !edit && <Button size="sm" variant="outline"
-        disabled={busy} onClick={() => update(selected)}>{thread ? 'Edit targets' : 'Browse Screens'}</Button>}
+        disabled={busy} onClick={() => { onEditing?.(true); update(selected) }}>{thread ? 'Edit targets' : 'Browse Screens'}</Button>}
     </div>
     {edit && <>
       <p className="text-muted-foreground">Only selected screens can be saved. The designer can read other project screens for styles and navigation.</p>

@@ -569,3 +569,16 @@ it('requires a selection for a task that names two screens', async () => {
   await until(() => a.button('Send')?.disabled === false)
   expect(a.text()).toContain('v1 T2')
 })
+
+it('never sends a draft against the previous selection during target review', async () => {
+  const a = open = await startApp('/projects/p1/new?role=ui_ux', {
+    ...answers(), 'GET /api/projects/p1/design-targets': { items: [] },
+  })
+  await until(() => !!a.button('Browse Screens'))
+  typeInto(a.container.querySelector('textarea')!, 'Review my selected screens')
+  await until(() => a.button('Send')?.disabled === false)
+  await act(async () => a.button('Browse Screens')!.click())
+  expect(a.button('Send')?.disabled).toBe(true)
+  await act(async () => a.button('Confirm selection')!.click())
+  await until(() => a.button('Send')?.disabled === false)
+})

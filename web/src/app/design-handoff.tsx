@@ -74,7 +74,9 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
   const planners = listing.data?.filter(t => t.agent_role === 'planner' && t.project_id === projectId &&
     !t.removed_at && supportsHandoff(t.harness)) ?? []
   const clis = harnesses.data?.filter(h => h.available && supportsHandoff(h.kind)) ?? []
-  const selected = pick ?? planners[0]?.id ?? ''
+  // The list reorders as replies arrive. Pin the first visible destination once.
+  if (pick === undefined && listing.isSuccess) choose(planners[0]?.id ?? '')
+  const selected = pick ?? ''
   const planner = planners.find(t => t.id === selected)
   const cli = clis.find(h => planner ? h.kind === planner.harness : 'new:' + h.kind === selected)
   const session = useQuery({ ...sessionQuery(planner?.id ?? ''), enabled: ask && !!planner && !!cli })
@@ -135,7 +137,7 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
         className="text-primary underline">Open Planner</Link>
     </> : <fieldset disabled={delivery.isPending} onChange={() => setReviewed(undefined)} className="flex flex-col gap-2">
       <label>Destination
-        <select className={field + ' block w-full'} value={selected} onChange={e => {
+        <select className={field + ' block w-full'} value={destination ? selected : ''} onChange={e => {
           choose(e.target.value); setModel(''); setMode(''); setEffort('')
         }}>
           <option value="" disabled>Choose a Planner</option>

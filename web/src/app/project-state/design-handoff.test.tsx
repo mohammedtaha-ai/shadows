@@ -2,7 +2,8 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { answers } from '@/test/fake-daemon'
-import { agentEntry } from '@/test/contract-fixtures'
+import { threadKeys } from '@/api/threads'
+import { agentEntry, threadFixture } from '@/test/contract-fixtures'
 import { startApp, until, type Answer, type TestApp, typeInto } from '@/test/test-app'
 
 let app: TestApp | undefined
@@ -106,4 +107,22 @@ it('reload_never_autosends and copied cards cannot retry', async () => {
   await until(() => !!a.button('Retry message'))
   expect(a.buttons('Retry message')).toHaveLength(1)
   expect(a.calls).not.toContain('POST /api/threads/t1/queue')
+})
+
+it('pins the visible recipient through list reordering and never substitutes a removed Planner', async () => {
+  const another = { ...threadFixture, id: 't2', title: 'Another Planner' }
+  let threads = [threadFixture]
+  const a = await open({ 'GET /api/projects/p1/threads': () => Response.json(threads) })
+  const refresh = () => act(async () => { await a.queryClient.invalidateQueries({ queryKey: threadKeys.list('p1') }) })
+  const recipient = () => a.container.querySelector<HTMLSelectElement>('section[aria-label="Planner handoff"] select')!
+  expect(recipient().value).toBe('t1')
+  typeInto(a.container.querySelector<HTMLTextAreaElement>('[aria-label="Note"]')!, 'For the original Planner')
+  threads = [another, threadFixture]
+  await refresh()
+  await until(() => Array.from(recipient().options).some(o => o.value === 't2'))
+  expect(recipient().value).toBe('t1')
+  threads = [another]
+  await refresh()
+  await until(() => a.button('Send reference')?.disabled === true)
+  expect(a.calls).not.toContain('POST ' + path + '/handoff')
 })
