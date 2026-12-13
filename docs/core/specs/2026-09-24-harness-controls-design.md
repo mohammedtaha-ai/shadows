@@ -394,15 +394,19 @@ isolated test fixture every native row stays blocked
 
 **Codex native inputs (approved by Mohammed, 2026-12-14).** Every open, resume and
 fork of a Codex Planner or designer resolves the role's current native selection,
-as for Claude. Codex keeps plugins, apps and hooks disabled and the project
-untrusted. A selected native skill arrives only as a verified copy of its
-`SKILL.md`, in the session's instructions; a selected plugin may be enabled only by
-its exact name through a per-session override, never a broad
-`features.plugins=true`; a selected MCP server may be added only as an explicit
-per-session entry next to the exact Shadows server. A row the real Codex CLI is
-not shown to honour this narrowly stays blocked with its reason: today that is
-every plugin and server row, and every row outside the isolated test fixture. A
-failed verification never broadens access, and resume or fork is never refused.
+as for Claude. Apps and hooks stay off and the project untrusted. A selected skill
+loads from the profile's own installation: the session turns `features.plugins`
+on and passes one `-c plugins={...}` inline table naming every installed plugin
+of the profile, the selected skill's package `enabled=true` with
+`mcp_servers={<server>={enabled=false}}` for each of its servers, every other
+plugin `enabled=false`, and `-c skills.config=[{name="<plugin>:<skill>",enabled=false}]`
+for each unselected skill of an enabled package. `plugins._default` and dotted
+quoted `-c plugins."x".enabled` keys are never used: neither closes an installed
+plugin ([probe](../../evidence/2026-12-14-codex-native-plugin-probe.md)). An empty
+selection, or an installed inventory that cannot be read completely, keeps
+`features.plugins=false` with no native item. Plugin and server rows stay
+blocked, as does every row outside the isolated test fixture. A failed
+verification never broadens access, and resume or fork is never refused.
 
 Threads keeps the session origin even when the parent disappears. Grants uses
 one common tool set for a role plus the capabilities specific to its origin.

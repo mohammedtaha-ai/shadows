@@ -20,7 +20,7 @@ use core_instructions::{Instructions, InstructionsVersion};
 use core_projects::{AgentSetupStatus, ProjectId, Projects};
 use core_standards::{EffectiveStandards, Standards};
 use core_threads::{DesignOrigin, ThreadId, ThreadKind};
-use shadows_agent::connection::{McpServerSpec, SessionSetup};
+use shadows_agent::connection::{CodexPlugin, McpServerSpec, SessionSetup};
 use shadows_agent::policy;
 
 /// Shadows' instructions to the Planner, compiled in.
@@ -262,10 +262,10 @@ impl Setups {
                 skills = Some(switched.skills);
             }
         }
-        let codex_texts = native
-            .as_ref()
-            .map(|n| n.skill_texts().to_vec())
-            .unwrap_or_default();
+        let (codex_plugins, codex_disabled_skills) = match &native {
+            Some(native) if !claude => Self::codex_native(native),
+            _ => (vec![], vec![]),
+        };
         if let Some(native) = native.filter(|n| claude && n.native_items() > 0) {
             plugins.extend(native.plugins().iter().cloned());
             if !tools.iter().any(|t| t == "Skill") {
@@ -293,7 +293,6 @@ impl Setups {
         if reads_claude_md && let Some(text) = Self::claude_md(project, cwd) {
             append.push_str(&format!("\n\n## The project's CLAUDE.md\n\n{text}"));
         }
-        Self::append_skills(&mut append, &codex_texts);
         Ok(SessionSetup {
             mcp,
             append: Some(append),
@@ -305,6 +304,8 @@ impl Setups {
             skills,
             claude_agent: None,
             codex_designer: false,
+            codex_plugins,
+            codex_disabled_skills,
         })
     }
 
@@ -379,7 +380,7 @@ impl Setups {
             let native = self
                 .native_inputs(project, NativeCli::Codex, NativeRole::UiUx)
                 .await;
-            Self::append_skills(&mut append, native.skill_texts());
+            (setup.codex_plugins, setup.codex_disabled_skills) = Self::codex_native(&native);
             extra_mcp.extend(
                 library
                     .mcp
@@ -503,6 +504,8 @@ impl Setups {
             skills: None,
             claude_agent: None,
             codex_designer: false,
+            codex_plugins: vec![],
+            codex_disabled_skills: vec![],
         })
     }
 
@@ -735,12 +738,19 @@ impl Setups {
         }
     }
 
-    /// Codex keeps plugins disabled, so a selected skill reaches it as its
-    /// verified `SKILL.md` under its qualified name, never as a package.
-    fn append_skills(append: &mut String, texts: &[(String, String)]) {
-        for (name, body) in texts {
-            append.push_str(&format!("\n\n## Skill {name}\n{body}"));
-        }
+    /// The opening's Codex plugin switches in the launch's terms. Nothing
+    /// delivered gives none, which keeps plugins off.
+    fn codex_native(native: &NativeOpening) -> (Vec<CodexPlugin>, Vec<String>) {
+        let plugins = native
+            .codex_plugins()
+            .iter()
+            .map(|p| CodexPlugin {
+                id: p.id.clone(),
+                enabled: p.enabled,
+                disabled_servers: p.disabled_servers.clone(),
+            })
+            .collect();
+        (plugins, native.codex_disabled_skills().to_vec())
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<ThreadId, Held>> {

@@ -73,9 +73,13 @@ functions:
     CODEX_HOME and the thread grant; arguments never carry the grant.
   CodexProgram::apply_native: >
     Applies a session's native inputs to its launch before it starts, called by
-    process_spec. A selected skill reaches Codex only as its verified SKILL.md in
-    the instructions, so nothing widens: a setup with plugin folders or a skill
-    list is refused, and so is a launch missing apps, plugins or hooks off.
+    process_spec. With an enabled entry in SessionSetup.codex_plugins it turns
+    features.plugins on and adds one -c plugins={...} table naming every
+    installed plugin (enabled flag; mcp_servers={<name>={enabled=false}} inside
+    an enabled one) and -c skills.config=[{name,enabled=false}] for each
+    disabled skill; never plugins._default or a dotted quoted key. Otherwise the
+    launch is unchanged. Refuses Claude plugin folders, a skill list, and a launch
+    missing apps, plugins or hooks off.
   CodexProgram::catalog_spec: >
     The same app-server launch as process_spec without a thread grant in its
     environment, used only to read the model catalog.

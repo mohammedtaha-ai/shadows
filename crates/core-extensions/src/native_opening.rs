@@ -1,7 +1,9 @@
 //! What one native opening receives from the project's saved access: verified
 //! copies of the selected skills, resolved again at every open, resume and fork.
-//! Claude receives them as a plugin folder per package; Codex keeps plugins,
-//! apps and hooks disabled and receives each verified `SKILL.md` as text.
+//! Claude receives them as a plugin folder per package. Codex loads them from
+//! its own installation: the opening names every installed plugin of the
+//! profile, enables only the selected skills' packages, and switches off each of
+//! their servers and unselected skills.
 use super::{
     Extensions, ExtensionsError, Inventory, NativeAccessScope, NativeCli, NativeItem, NativeKind,
     NativeRole, NativeStatus, hash, native_cli::NativeRequest, native_policy::NativePolicy,
@@ -21,8 +23,18 @@ const RESERVED: [&str; 2] = ["shadows", "shadows-skills"];
 pub struct NativeOpening {
     plugins: Vec<String>,
     skills: Vec<String>,
-    texts: Vec<(String, String)>,
+    codex_plugins: Vec<CodexPluginSwitch>,
+    codex_disabled_skills: Vec<String>,
     left_out: Vec<LeftOut>,
+}
+
+/// One installed Codex plugin as a session names it: `<name>@<marketplace>`,
+/// whether it loads, and the servers it carries that stay off.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodexPluginSwitch {
+    pub id: String,
+    pub enabled: bool,
+    pub disabled_servers: Vec<String>,
 }
 
 /// A saved decision this opening did not deliver, and why.
@@ -51,10 +63,15 @@ impl NativeOpening {
         &self.skills
     }
 
-    /// Each selected skill's verified `SKILL.md` by its qualified name, for a
-    /// Codex opening; empty for Claude.
-    pub fn skill_texts(&self) -> &[(String, String)] {
-        &self.texts
+    /// Every installed plugin of the Codex profile, only the selected skills'
+    /// packages enabled. Empty for Claude and when nothing is delivered.
+    pub fn codex_plugins(&self) -> &[CodexPluginSwitch] {
+        &self.codex_plugins
+    }
+
+    /// The enabled Codex packages' skills that were not selected, qualified.
+    pub fn codex_disabled_skills(&self) -> &[String] {
+        &self.codex_disabled_skills
     }
 
     pub fn left_out(&self) -> &[LeftOut] {
@@ -168,6 +185,7 @@ impl Extensions {
             }
         }
         let mut names = Vec::new();
+        let mut delivered = Vec::new();
         for (key, mut bundle) in bundles {
             bundle.skills.sort_by(|a, b| a.0.cmp(&b.0));
             let folder = if names.contains(&bundle.name.to_lowercase()) {
@@ -184,14 +202,10 @@ impl Extensions {
                 Ok(folder) => {
                     names.push(bundle.name.to_lowercase());
                     opening.plugins.extend(folder);
-                    for (skill, body) in &bundle.skills {
-                        let name = format!("{}:{skill}", bundle.name);
-                        if root.is_none() {
-                            let text = String::from_utf8_lossy(body).into_owned();
-                            opening.texts.push((name.clone(), text));
-                        }
-                        opening.skills.push(name);
+                    for (skill, _) in &bundle.skills {
+                        opening.skills.push(format!("{}:{skill}", bundle.name));
                     }
+                    delivered.push(key.clone());
                 }
                 Err(reason) => {
                     for grant in grants.iter().filter(|g| g.package_key == key) {
@@ -200,7 +214,43 @@ impl Extensions {
                 }
             }
         }
+        if root.is_none() && !delivered.is_empty() {
+            Self::codex_switches(&mut opening, &snapshot.items, &delivered);
+        }
         Ok(opening)
+    }
+
+    /// Names every installed plugin: an explicit entry in the profile overrides
+    /// any default, so a plugin left unnamed would load. Inside each delivered
+    /// package every server and every unselected skill is switched off.
+    fn codex_switches(opening: &mut NativeOpening, items: &[NativeItem], delivered: &[String]) {
+        for plugin in items
+            .iter()
+            .filter(|i| i.kind == NativeKind::Plugin && i.installed && i.parent_key.is_none())
+        {
+            let enabled = delivered.contains(&plugin.key);
+            let children = items
+                .iter()
+                .filter(|c| c.parent_key.as_ref() == Some(&plugin.key));
+            let mut disabled_servers = Vec::new();
+            if enabled {
+                for child in children {
+                    let qualified = format!("{}:{}", plugin.name, child.name);
+                    match child.kind {
+                        NativeKind::Mcp => disabled_servers.push(child.name.clone()),
+                        NativeKind::Skill if !opening.skills.contains(&qualified) => {
+                            opening.codex_disabled_skills.push(qualified)
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            opening.codex_plugins.push(CodexPluginSwitch {
+                id: format!("{}@{}", plugin.name, plugin.marketplace),
+                enabled,
+                disabled_servers,
+            });
+        }
     }
 
     /// The skill's `SKILL.md` from the installed package whose content gives the

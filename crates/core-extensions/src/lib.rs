@@ -17,7 +17,7 @@ pub use native_catalog::{
 };
 pub use native_cli::NativeProfiles;
 pub use native_detail::{Inventory, NativeDetail};
-pub use native_opening::{LeftOut, NativeOpening};
+pub use native_opening::{CodexPluginSwitch, LeftOut, NativeOpening};
 pub use native_policy::{
     NativeAccessScope, NativeAction, NativeEffect, NativeRole, NativeRule, NativeTiming,
 };

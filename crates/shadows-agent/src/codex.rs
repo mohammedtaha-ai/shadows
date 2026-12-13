@@ -56,10 +56,13 @@ impl CodexProgram {
         Ok(spec)
     }
 
-    /// Applies a session's native inputs to its process before it starts. Codex
-    /// receives a selected skill only as its verified text in the instructions, so
-    /// nothing here widens the launch: a setup that carries plugin folders or a
-    /// skill list is refused, and plugins, apps and hooks stay disabled.
+    /// Applies a session's native inputs to its launch before it starts. A
+    /// selected skill loads from the profile's own installation: plugins are
+    /// switched on only with one inline table naming every installed plugin
+    /// (an explicit entry overrides any default, and a dotted quoted key is
+    /// ignored), the selected packages enabled with their servers off, and each
+    /// unselected skill of them off. Apps and hooks stay off. A setup with
+    /// Claude plugin folders or a skill list is refused.
     pub fn apply_native(
         &self,
         spec: &mut ProcessSpec,
@@ -81,6 +84,41 @@ impl CodexProgram {
             return Err(ConnectionError::Protocol(
                 "the Codex launch lost its plugin, app or hook isolation",
             ));
+        }
+        if !setup.codex_plugins.iter().any(|p| p.enabled) {
+            return Ok(());
+        }
+        let entries: Vec<String> = setup
+            .codex_plugins
+            .iter()
+            .map(|p| {
+                let mut entry = format!("enabled={}", p.enabled);
+                if p.enabled && !p.disabled_servers.is_empty() {
+                    let servers: Vec<_> = p
+                        .disabled_servers
+                        .iter()
+                        .map(|name| format!("{}={{enabled=false}}", json!(name)))
+                        .collect();
+                    entry.push_str(&format!(",mcp_servers={{{}}}", servers.join(",")));
+                }
+                format!("{}={{{entry}}}", json!(p.id))
+            })
+            .collect();
+        for arg in spec.args.iter_mut() {
+            if arg == "features.plugins=false" {
+                *arg = "features.plugins=true".into();
+            }
+        }
+        spec.args
+            .extend(["-c".into(), format!("plugins={{{}}}", entries.join(","))]);
+        if !setup.codex_disabled_skills.is_empty() {
+            let skills: Vec<_> = setup
+                .codex_disabled_skills
+                .iter()
+                .map(|name| format!("{{name={},enabled=false}}", json!(name)))
+                .collect();
+            spec.args
+                .extend(["-c".into(), format!("skills.config=[{}]", skills.join(","))]);
         }
         Ok(())
     }

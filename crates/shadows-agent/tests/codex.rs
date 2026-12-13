@@ -1,6 +1,6 @@
 use shadows_agent::acp::{McpServerSpec, PromptBlock, SessionSetup, SessionStart, TurnEnd};
 use shadows_agent::codex::{CodexProgram, Connection};
-use shadows_agent::connection::ConnectionError;
+use shadows_agent::connection::{CodexPlugin, ConnectionError};
 use shadows_agent::events::HarnessEvent;
 use shadows_process::ProcessHandle;
 use std::{path::PathBuf, sync::OnceLock, time::Duration};
@@ -202,8 +202,8 @@ async fn adopt_the_installed_codex_protocol() {
     std::fs::write(target, snapshot).unwrap();
 }
 
-/// A Codex launch never widens for native inputs: plugins, apps and hooks stay
-/// disabled, and a setup carrying plugin folders or a skill list is refused.
+/// A Codex launch keeps apps and hooks off; plugins go on only through one table
+/// naming every installed plugin, and a Claude plugin folder or skill list is refused.
 #[test]
 fn codex_native_inputs_keep_the_launch_isolated() {
     let cwd = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -238,6 +238,32 @@ fn codex_native_inputs_keep_the_launch_isolated() {
         ..SessionSetup::default()
     };
     assert!(program.process_spec(&cwd, &with_skills).is_err());
+    let selected = SessionSetup {
+        mcp: plain.mcp.clone(),
+        codex_plugins: vec![
+            CodexPlugin {
+                id: "kit@m".into(),
+                enabled: true,
+                disabled_servers: vec!["docs".into()],
+            },
+            CodexPlugin {
+                id: "other@m".into(),
+                enabled: false,
+                disabled_servers: vec![],
+            },
+        ],
+        codex_disabled_skills: vec!["kit:color".into()],
+        ..SessionSetup::default()
+    };
+    let args = program.process_spec(&cwd, &selected).unwrap().args;
+    assert!(args.iter().any(|a| a == "features.plugins=true"));
+    assert!(!args.iter().any(|a| a == "features.plugins=false"));
+    assert!(args.iter().any(|a| a == "features.hooks=false"));
+    assert!(args.contains(
+        &r#"plugins={"kit@m"={enabled=true,mcp_servers={"docs"={enabled=false}}},"other@m"={enabled=false}}"#
+            .to_string()
+    ));
+    assert!(args.contains(&r#"skills.config=[{name="kit:color",enabled=false}]"#.to_string()));
     let mut widened = program.catalog_spec(&cwd).unwrap();
     widened.args.retain(|a| a != "features.plugins=false");
     assert!(program.apply_native(&mut widened, &plain).is_err());

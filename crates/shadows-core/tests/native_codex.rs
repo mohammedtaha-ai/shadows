@@ -1,8 +1,8 @@
-//! A Codex opening keeps its isolation (plugins, apps and hooks disabled, the
-//! project untrusted) and receives the project's current native selection for
-//! its role as the verified `SKILL.md` of each selected skill, resolved again at
-//! every open, resume and fork. A whole package and its servers never come with
-//! it, and an access change never refuses a resume or a fork.
+//! A Codex opening keeps apps and hooks off and the project untrusted. With a
+//! selected skill it switches plugins on with one table naming every installed
+//! plugin, only the skill's package enabled, its servers and unselected skills
+//! off; with none it keeps plugins off. The selection is resolved again at every
+//! open, resume and fork, and an access change never refuses either.
 use shadows_core::testing::{
     CommandContext, LiveHandles, ProjectDirectory, SessionsConfig, Storage, acp,
 };
@@ -210,11 +210,11 @@ impl World {
         serde_json::to_value(rule.scope).unwrap() == "agent"
     }
 
-    /// The instructions Codex opened `thread` with, as the fixture echoes them.
-    async fn instructions(&self, thread: &ThreadId, command: &str) -> (String, String) {
+    /// The arguments Codex was launched with for `thread`, as the fixture echoes them.
+    async fn launch(&self, thread: &ThreadId, command: &str) -> (String, String) {
         let send = SendTurn {
             command_id: command.into(),
-            prompt: "instructions".into(),
+            prompt: "launch".into(),
             model: "fixture-model".into(),
             mode: shadows_agent::policy::CODEX_READ_ONLY.into(),
             effort: Some("low".into()),
@@ -276,12 +276,27 @@ async fn codex_ignores_ambient_and_rejects_replaced_components() {
         .await;
     w.decide("layout", NativeRole::UiUx, true, "designer").await;
 
-    let (status, planner) = w.instructions(&w.planner, "p1").await;
+    let (status, planner) = w.launch(&w.planner, "p1").await;
     assert_eq!(status, "Completed", "{planner}");
-    assert!(planner.contains("## Skill kit:layout\n---\nname: layout"));
-    for absent in ["Use sibling.", "Use ambient.", "kit-docs", "ambient-docs"] {
-        assert!(!planner.contains(absent), "{absent} reached the Planner");
+    let args: Vec<String> = serde_json::from_str(&planner).unwrap();
+    assert!(args.iter().any(|a| a == "features.plugins=true"));
+    for off in ["features.apps=false", "features.hooks=false"] {
+        assert!(args.iter().any(|a| a == off), "{off}");
     }
+    assert!(!args.iter().any(|a| a.contains("_default")));
+    let table = args
+        .iter()
+        .find(|a| a.starts_with("plugins={"))
+        .expect("one plugins table");
+    assert!(
+        table.contains(r#""ambient@personal"={enabled=false}"#),
+        "{table}"
+    );
+    assert!(
+        table.contains(r#""kit@personal"={enabled=true,mcp_servers={"kit-docs"={enabled=false}}}"#),
+        "{table}"
+    );
+    assert!(args.contains(&r#"skills.config=[{name="kit:sibling",enabled=false}]"#.to_string()));
     // A designer opens only for approved work; its opening asks the same owner.
     let design = w
         .core
@@ -291,8 +306,11 @@ async fn codex_ignores_ambient_and_rejects_replaced_components() {
         .unwrap();
     assert_eq!(design.skills(), ["kit:layout"]);
     assert!(design.plugins().is_empty());
-    let text = &design.skill_texts()[0].1;
-    assert!(text.contains("Use layout.") && !text.contains("Use sibling."));
+    assert_eq!(design.codex_disabled_skills(), ["kit:sibling"]);
+    assert_eq!(
+        design.codex_plugins().iter().filter(|p| p.enabled).count(),
+        1
+    );
 
     // Swapped after approval: the next opening leaves it out and still opens.
     skill(
@@ -315,10 +333,10 @@ async fn codex_ignores_ambient_and_rejects_replaced_components() {
     assert_eq!(opening.left_out().len(), 1);
     assert!(opening.plugins().is_empty());
     w.core.harness().close_session(&w.planner).await.unwrap();
-    let (status, after) = w.instructions(&w.planner, "p2").await;
+    let (status, after) = w.launch(&w.planner, "p2").await;
     assert_eq!(status, "Completed", "{after}");
-    assert!(!after.contains("kit:layout"));
-    assert!(!after.contains("Use something else."));
+    assert!(after.contains("features.plugins=false"));
+    assert!(!after.contains("plugins={"));
 
     let ambient_starts = usize::from(w.marker.exists());
     assert_eq!(ambient_starts, 0);
@@ -329,18 +347,19 @@ async fn codex_ignores_ambient_and_rejects_replaced_components() {
 async fn revoked_item_is_absent_from_the_next_codex_resume() {
     let w = World::start().await;
     w.decide("layout", NativeRole::Planner, true, "grant").await;
-    let (status, first) = w.instructions(&w.planner, "first").await;
+    let (status, first) = w.launch(&w.planner, "first").await;
     assert_eq!(status, "Completed", "{first}");
-    assert!(first.contains("kit:layout"));
+    assert!(first.contains("features.plugins=true"));
 
     w.decide("layout", NativeRole::Planner, false, "revoke")
         .await;
     // Any provider read from here on would stall past the turn's wait.
     std::fs::write(w.home.join("scenario"), "timeout").unwrap();
     w.core.harness().close_session(&w.planner).await.unwrap();
-    let (resumed, resumed_text) = w.instructions(&w.planner, "resume").await;
+    let (resumed, resumed_text) = w.launch(&w.planner, "resume").await;
     assert_eq!(resumed, "Completed", "{resumed_text}");
-    assert!(!resumed_text.contains("kit:layout"));
+    assert!(resumed_text.contains("features.plugins=false"));
+    assert!(!resumed_text.contains("plugins={"));
 
     let at = w
         .core
@@ -358,9 +377,9 @@ async fn revoked_item_is_absent_from_the_next_codex_resume() {
         .fork_thread("fork".into(), &w.planner, &at)
         .await
         .unwrap();
-    let (forked, forked_text) = w.instructions(&fork.id, "on-fork").await;
+    let (forked, forked_text) = w.launch(&fork.id, "on-fork").await;
     assert_eq!(forked, "Completed", "{forked_text}");
-    assert!(!forked_text.contains("kit:layout"));
+    assert!(forked_text.contains("features.plugins=false"));
 
     // Saved access belongs to one profile: another Codex home sees none of it.
     let other = w
