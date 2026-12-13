@@ -1,0 +1,80 @@
+# Native Extensions and project agent settings
+
+- Requested by Mohammed on 2026-12-13. **Visual direction approved. Proposed API and task breakdown awaiting review.**
+- [Approved Extensions mockup and visual rules](../../frontend/specs/2026-12-13-native-extensions/README.md) · [Core policy](../../backend/specs/2026-12-13-native-extensions.md)
+- [Backend plan](../../backend/plans/2026-12-13-native-extensions.md) · [Frontend plan](../../frontend/plans/2026-12-13-native-extensions.md)
+
+## Need
+
+Browse the actual catalog supplied by the selected CLI inside Shadows. Native installation, maintenance and updates belong to that CLI. Use the one Agent access detail from either entry point. Select a project and grant a capability to Planner or UI/UX Designer where enforceable. Open the same market from the agent and return to that exact project, role and CLI. Retain managed local items on their current paths. An unavailable CLI leaves the other CLI usable.
+
+## Proposed wire agreement
+
+All paths below use `/api`. Use the existing OpenAPI transport, error envelope, ProjectId and string command IDs. JSON names are snake_case. No CLI commands, access tokens, secret inputs, arbitrary URLs or filesystem locations in these requests. The following model names are proposed additions.
+
+| Operation | Input | Result |
+|---|---|---|
+| GET `/extensions/native/{cli}` | `NativeFilter` query | `NativePage` |
+| GET `/extensions/native/{cli}/items/{item}` | Opaque key in path | `NativeDetail` |
+| POST `/extensions/native/{cli}/changes` | `NativeChange` | `NativeReceipt` |
+| GET `/extensions/native/{cli}/changes/{command_id}` | Existing command identity | `NativeReceipt` without provider mutation |
+| POST `/extensions/native/{cli}/changes/{command_id}/reconcile` | `{command_id: string}` for this distinct reconciliation | `NativeReceipt` for original change |
+| GET `/projects/{id}/native-access/{cli}` | Explicit live project and CLI | `NativeAccess` |
+| PUT `/projects/{id}/native-access/{cli}` | `AccessEdit` | `AccessSaved`, then refresh the GET |
+
+`cli` is `codex` or `claude-code`. Use these proposed value shapes when registering Rust schemas and generating web types. A field marked `?` may be omitted. Square brackets denote lists.
+
+```text
+NativeFilter = {tab: marketplace|installed|skills|mcp, q?:string, cursor?:string,
+                limit?:integer, refresh?:boolean}
+NativeItem = {key:string, name:string, description:string, kind:plugin|skill|mcp,
+              marketplace:string, parent_key?:string, version?:string, revision:string,
+              installed:boolean, scope:user|project|local|profile|unknown,
+              availability:ready|setup_required|unknown, reason?:string}
+NativePage = {cli, profile_label:string, profile_id:string, snapshot:string,
+              items:[NativeItem], next?:string, featured_key?:string, stale:boolean,
+              status:ready|unavailable|timeout|unsupported|setup_required|invalid_output,
+              reason?:string}
+NativeDetail = {item:NativeItem, profile_id:string, profile_label:string,
+                components:[NativeItem], inventory:complete|unknown,
+                actions:[install|remove], impact:string, reason?:string}
+NativeChange = {command_id:string, action:install|remove, item_key:string,
+                expected_profile:string, expected_revision:string}
+NativeReceipt = {command_id:string, cli, action:install|remove, item_key:string,
+                 state:running|succeeded|failed|unknown|observed_present|observed_absent,
+                 reason?:string}
+NativeRule = {item:NativeItem, role:planner|ui_ux, scope:agent|provider|built_in|blocked,
+              enabled:boolean, effective:included|excluded|unknown, reason?:string,
+              applies:next_open|new_session|provider}
+NativeAccess = {project_id:string, cli, profile_id:string, revision:integer,
+                rules:[NativeRule], complete:boolean, reason?:string}
+AccessSaved = {project_id:string, cli, profile_id:string, revision:integer}
+AccessEdit = {command_id:string, expected_profile:string, expected_revision:integer,
+              changes:[{item_key:string, item_revision:string, role:planner|ui_ux,
+                        enabled:boolean}]}
+```
+
+- The provider identity is opaque and stable across daemon restart for the same configured profile. Listing is global. The access read uses installed items and current saved decisions for this project, including unavailable previously selected items. Preserve unknown status even when the last snapshot is empty. A partial read disables new grants and carries a reason. Explicit revocation of a known assignment remains possible.
+- Catalog search is case-insensitive over display name and description, trimmed and limited to 160 characters. Order by normalized name then key. The cursor binds the provider, profile, snapshot, tab, search and offset. On expiry restart at page one. A fresh read bypasses only the in-memory cache. Installed counts must be authoritative or omitted. Feature only a row explicitly marked by the provider.
+- The UI sends a nonempty delta of at most 100 unique item/role pairs. One command can change both roles for the same CLI, with one optimistic revision per project/CLI/profile. Sort by item and role before fingerprinting. All changes commit together. Keep submitted state distinct from observed session state. The last response of another tab may invalidate a draft but cannot overwrite it.
+- The existing Claude Planner and Codex designer local skills/MCP stay on their own query and command paths. Project modes stay project-wide. Planner instructions have one project version across CLIs. Keep Claude designer setup distinct from editable Codex designer additions. A new native installation does not grant either role automatic access in Shadows.
+
+## Errors and recovery
+
+| Condition | HTTP or result | Screen |
+|---|---|---|
+| Missing provider, unsupported flag, sign-in, timeout or undecodable catalog | 200 with typed page status, no invented inventory | Explain the affected CLI. Offer explicit refresh and provider switch. |
+| Invalid key format, invalid filter, duplicated delta, missing confirmation fields or prohibited scope | 422 via existing invalid-command mapping | Keep inputs and show the Core reason. |
+| Unknown item, removed project or absent receipt | 404 | Return to selection. A missing receipt after a lost send is not proof that the action failed. |
+| Stale review, profile, cursor or access revision | 409 revision conflict | Refresh, preserve the draft and require review of the new facts. |
+| Same command ID, different normalized payload | 409 command conflict | Never retry it with changed data. |
+| Provider accepted an operation but outcome is uncertain | 200 receipt with `running` or `unknown` | Show Check status. Reconcile explicitly without re-running the installer. |
+| Native process cannot complete or content is blocked | Sanitized reason in receipt or rule | Keep currently installed or selected state visible. No silent success. |
+
+## Work order and review
+
+1. B1 → B2 → B3 establish bounded native discovery and detail. F1 can proceed independently, then F2 → F3 against published routes.
+2. B4 → B5 and F4 deliver reviewed native operations. B6 defines project access. B7 and B8 prove provider-specific delivery. F5 uses the verified access contract.
+3. F6 joins the routes and preserves return context. B9 and F7 exercise the integrated path with disposable evidence. Complete B9 before the final browser run.
+
+Each plan defines its own tests and commit scope. On approval transfer the tasks with dependencies to the corresponding stages files. Keep the single Extensions mockup and product specs after cleanup. No change to the running project is requested at this review checkpoint.
