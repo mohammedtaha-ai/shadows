@@ -10,6 +10,9 @@ pub(super) fn native(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
     table
         .routes(routes!(crate::native_extensions::catalog))
         .routes(routes!(crate::native_extensions::detail))
+        .routes(routes!(crate::native_extensions::change))
+        .routes(routes!(crate::native_extensions::receipt))
+        .routes(routes!(crate::native_extensions::reconcile))
 }
 
 #[inline(never)]

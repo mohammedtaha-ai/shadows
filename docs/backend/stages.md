@@ -12,7 +12,7 @@ This file tracks the existing Shadows Core backend only. See
 - [x] B1: Browse the Claude marketplace from a regular project installation · Accepted shared request. No AYLUL prerequisite.
 - [x] B2: Discover the configured Codex market without blocking Claude · B1
 - [x] B3: Inspect native packages, skills and MCP without loading them · B1–B2
-- [ ] B4: Record native changes and deliver reviewed Claude install and removal · B3
+- [x] B4: Record native changes and deliver reviewed Claude install and removal · B3
 - [ ] B5: Manage Codex installations through the dedicated profile · B4
 - [ ] B6: Save project access using explicit role and provider identity · B3–B5
 - [ ] B7: Apply verified Claude inputs before a Planner or designer starts · B6 and approval of the Claude runtime amendment

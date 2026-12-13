@@ -1763,6 +1763,17 @@
         ],
         "type": "object"
       },
+      "ChangeState": {
+        "enum": [
+          "running",
+          "succeeded",
+          "failed",
+          "unknown",
+          "observed_present",
+          "observed_absent"
+        ],
+        "type": "string"
+      },
       "CheckOutcome": {
         "enum": [
           "passed",
@@ -6210,6 +6221,34 @@
         ],
         "type": "string"
       },
+      "NativeChange": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/NativeAction"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "expected_profile": {
+            "type": "string"
+          },
+          "expected_revision": {
+            "type": "string"
+          },
+          "item_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "action",
+          "item_key",
+          "expected_profile",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
       "NativeCli": {
         "enum": [
           "claude-code",
@@ -6386,6 +6425,39 @@
           "items",
           "stale",
           "status"
+        ],
+        "type": "object"
+      },
+      "NativeReceipt": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/NativeAction"
+          },
+          "cli": {
+            "$ref": "#/components/schemas/NativeCli"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "item_key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChangeState"
+          }
+        },
+        "required": [
+          "command_id",
+          "cli",
+          "action",
+          "item_key",
+          "state"
         ],
         "type": "object"
       },
@@ -9575,6 +9647,18 @@
           "finished_at",
           "output",
           "truncated"
+        ],
+        "type": "object"
+      },
+      "ReconcileNative": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id"
         ],
         "type": "object"
       },
@@ -15616,6 +15700,232 @@
             "description": ""
           },
           "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
+    "/api/extensions/native/{cli}/changes": {
+      "post": {
+        "operationId": "change_native",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeReceipt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
+    "/api/extensions/native/{cli}/changes/{command_id}": {
+      "get": {
+        "operationId": "native_receipt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeReceipt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
+    "/api/extensions/native/{cli}/changes/{command_id}/reconcile": {
+      "post": {
+        "operationId": "reconcile_native",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileNative"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeReceipt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
             "content": {
               "application/json": {
                 "schema": {

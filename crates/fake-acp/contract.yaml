@@ -5,6 +5,7 @@ source: crates/fake-acp/src
 purpose: Supply a deterministic ACP v1 peer for Shadows integration tests.
 
 modules:
+  # The native fixture also simulates delayed changes and a lost installer response.
   native_plugins.rs: Synthetic Claude and dedicated Codex inventory with scoped plugin components.
   main.rs: Registers protocol handlers on the test-only stdio connection.
   handlers/session.rs: Fake session creation, resume, fork and configuration.

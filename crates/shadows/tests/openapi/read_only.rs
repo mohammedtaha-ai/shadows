@@ -248,6 +248,7 @@ async fn no_get_route_changes_state() {
                 "workflow" => workflow.to_string(),
                 "kind" if template.starts_with("/api/harnesses/") => "claude-code".into(),
                 "cli" => "claude-code".into(),
+                "command_id" => "unknown".into(),
                 "item" => "0".repeat(64),
                 "version" | "task" => "1".into(),
                 "slug" if template.starts_with("/api/aylul/agents/") => "aylul".into(),
@@ -316,6 +317,7 @@ async fn no_get_route_changes_state() {
         // not found. The project has had no recheck, so its batch is not found.
         let not_found = (template == "/api/attempts/{id}/files" && status == 404)
             || (template.ends_with("/items/{item}") && status == 404)
+            || (template.ends_with("/changes/{command_id}") && status == 404)
             || (template == "/api/attempts/{id}/brief" && status == 409)
             || (template.ends_with("/elements/{element}/revisions") && status == 404)
             || (template.starts_with("/api/rechecks/") && status == 404)

@@ -8,6 +8,8 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 
 #[derive(Default)]
 pub struct NativeProfiles {
+    #[cfg(feature = "test-support")]
+    isolated: bool,
     claude: Option<PathBuf>,
     claude_home: Option<PathBuf>,
     codex: Option<(PathBuf, PathBuf)>,
@@ -22,6 +24,8 @@ pub(super) enum NativeRequest {
 impl NativeProfiles {
     pub fn new(claude: PathBuf, codex: Option<(PathBuf, PathBuf)>) -> Self {
         Self {
+            #[cfg(feature = "test-support")]
+            isolated: false,
             claude: Some(claude),
             claude_home: std::env::var_os("CLAUDE_CONFIG_DIR")
                 .map(PathBuf::from)
@@ -30,6 +34,21 @@ impl NativeProfiles {
         }
     }
 
+    #[cfg(feature = "test-support")]
+    pub fn isolated_fixture(mut self) -> Self {
+        self.isolated = true;
+        self
+    }
+    pub(super) fn isolated(&self) -> bool {
+        #[cfg(feature = "test-support")]
+        {
+            self.isolated
+        }
+        #[cfg(not(feature = "test-support"))]
+        {
+            false
+        }
+    }
     pub fn with_claude_home(mut self, home: PathBuf) -> Self {
         self.claude_home = Some(home);
         self
@@ -51,6 +70,44 @@ impl NativeProfiles {
         &self,
         cli: NativeCli,
         request: NativeRequest,
+    ) -> Result<Vec<u8>, NativeStatus> {
+        let args = match request {
+            NativeRequest::Marketplace => vec!["plugin", "list", "--available", "--json"],
+            NativeRequest::Installed => vec!["plugin", "list", "--json"],
+        };
+        self.invoke(cli, args, 15).await
+    }
+
+    pub(super) async fn change(
+        &self,
+        cli: NativeCli,
+        action: super::NativeAction,
+        selector: &str,
+    ) -> Result<Vec<u8>, NativeStatus> {
+        use super::NativeAction::{Install, Remove};
+        let args = match (cli, action) {
+            (NativeCli::ClaudeCode, Install) => {
+                vec!["plugin", "install", selector, "--scope", "user", "--json"]
+            }
+            (NativeCli::ClaudeCode, Remove) => vec![
+                "plugin",
+                "uninstall",
+                selector,
+                "--scope",
+                "user",
+                "--keep-data",
+                "--json",
+            ],
+            _ => return Err(NativeStatus::Unsupported),
+        };
+        self.invoke(cli, args, 90).await
+    }
+
+    async fn invoke(
+        &self,
+        cli: NativeCli,
+        args: Vec<&str>,
+        seconds: u64,
     ) -> Result<Vec<u8>, NativeStatus> {
         use NativeStatus::{SetupRequired, Timeout, Unavailable, Unsupported};
         let (exe, home) = self.resolve(cli).ok_or(Unavailable)?;
@@ -83,10 +140,6 @@ impl NativeProfiles {
             NativeCli::Codex => "CODEX_HOME",
         };
         env.push((key.into(), home.to_string_lossy().into_owned()));
-        let args = match request {
-            NativeRequest::Marketplace => vec!["plugin", "list", "--available", "--json"],
-            NativeRequest::Installed => vec!["plugin", "list", "--json"],
-        };
         let mut child = spawn(ProcessSpec {
             executable: exe.clone(),
             args: args.into_iter().map(str::to_owned).collect(),
@@ -98,7 +151,7 @@ impl NativeProfiles {
         .map_err(|_| Unavailable)?;
         let (input, out, err) = child.take_stdio().ok_or(Unavailable)?;
         drop(input);
-        let result = tokio::time::timeout(Duration::from_secs(15), async {
+        let result = tokio::time::timeout(Duration::from_secs(seconds), async {
             let (bytes, errors, status) = tokio::try_join!(
                 bounded(out, 16 * 1024 * 1024),
                 bounded(err, 64 * 1024),

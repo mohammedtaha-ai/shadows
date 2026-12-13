@@ -151,6 +151,7 @@ struct Slot {
 }
 
 pub(super) struct Catalog {
+    pub(super) writes: [Mutex<()>; 2],
     pub(super) profiles: Arc<NativeProfiles>,
     slots: [Arc<Mutex<Slot>>; 4],
 }
@@ -159,7 +160,14 @@ impl Catalog {
     pub(super) fn new(profiles: NativeProfiles) -> Self {
         Self {
             profiles: Arc::new(profiles),
+            writes: Default::default(),
             slots: Default::default(),
+        }
+    }
+
+    pub(super) async fn invalidate(&self, cli: NativeCli) {
+        for request in [NativeRequest::Installed, NativeRequest::Marketplace] {
+            *self.slots[cli as usize * 2 + request as usize].lock().await = Slot::default();
         }
     }
 

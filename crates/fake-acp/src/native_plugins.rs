@@ -8,6 +8,9 @@ pub(super) fn respond() {
     let args: Vec<_> = std::env::args().skip(2).collect();
     let dir = std::path::PathBuf::from(std::env::var_os("CLAUDE_CONFIG_DIR").unwrap());
     let mode = std::fs::read_to_string(dir.join("scenario")).unwrap();
+    if mode.starts_with("change-") {
+        return change(dir, mode, args, false);
+    }
     if mode == "inventory" {
         let installed: Vec<_> = ["kit@a", "kit@b", "missing@a"]
             .into_iter()
@@ -53,6 +56,9 @@ pub(super) fn respond() {
 fn codex(home: std::path::PathBuf) {
     let args: Vec<_> = std::env::args().skip(2).collect();
     let mode = std::fs::read_to_string(home.join("scenario")).unwrap();
+    if mode.starts_with("change-") {
+        return change(home, mode, args, true);
+    }
     let item = json!({"pluginId":"layout@personal","name":"layout",
         "marketplaceName":"personal","version":null,"installed":true,"enabled":true,
         "source":{"source":"local","path":"CANARY"},"installPolicy":"AVAILABLE",
@@ -82,4 +88,66 @@ fn codex(home: std::path::PathBuf) {
         _ => {}
     }
     println!("{}", json!({"installed":[item],"available":[]}));
+}
+
+fn change(dir: std::path::PathBuf, mode: String, args: Vec<String>, codex: bool) {
+    let present = dir.join("present");
+    let selector = "layout@personal";
+    let installed = present.exists();
+    let item = json!({"pluginId":selector,"name":"layout","marketplaceName":"personal",
+        "source":{"source":"local","path":"kit"},"version":"1","installed":installed,
+        "enabled":installed,"installPolicy":"AVAILABLE","authPolicy":"ON_INSTALL"});
+    let mut rows = vec![];
+    if installed {
+        rows.push(if codex {
+            item.clone()
+        } else {
+            json!({"id":selector,"version":"1","scope":"user"})
+        });
+    }
+    if args[0] == "list" {
+        if !codex && args == ["list", "--json"] {
+            println!("{}", json!(rows));
+        } else {
+            let available = if installed || args == ["list", "--json"] {
+                vec![]
+            } else {
+                vec![item]
+            };
+            println!("{}", json!({"installed":rows,"available":available}));
+        }
+        return;
+    }
+    let install = !installed;
+    let expected = match (codex, install) {
+        (true, true) => vec!["add", selector, "--json"],
+        (true, false) => vec!["remove", selector, "--json"],
+        (false, true) => vec!["install", selector, "--scope", "user", "--json"],
+        (false, false) => vec![
+            "uninstall",
+            selector,
+            "--scope",
+            "user",
+            "--keep-data",
+            "--json",
+        ],
+    };
+    assert_eq!(args, expected);
+    let mut log = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("writes"))
+        .unwrap();
+    log.write_all(if install { b"I" } else { b"R" }).unwrap();
+    if mode == "change-delay" {
+        std::thread::sleep(std::time::Duration::from_secs(2))
+    }
+    if install {
+        std::fs::write(present, "1").unwrap()
+    } else {
+        std::fs::remove_file(present).unwrap()
+    }
+    if mode != "change-lost" {
+        println!("{}", json!({"success":true}))
+    }
 }

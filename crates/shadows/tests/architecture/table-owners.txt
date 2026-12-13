@@ -133,3 +133,4 @@ run_recheck_results :: runs
 run_executor_saves :: runs
 run_task_executors :: runs
 run_author_report :: runs
+native_extension_change :: extensions

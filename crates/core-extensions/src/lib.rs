@@ -3,7 +3,9 @@ mod bundled;
 mod claude_catalog;
 mod codex_catalog;
 mod native_catalog;
+mod native_changes;
 mod native_cli;
+pub use native_changes::{ChangeState, NativeChange, NativeReceipt};
 mod native_detail;
 mod native_policy;
 pub use native_catalog::{

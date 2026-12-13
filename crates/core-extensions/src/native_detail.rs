@@ -59,7 +59,7 @@ impl Extensions {
                     components,
                     profile_id: self.native.profiles.id(cli),
                     profile_label: cli.label(),
-                    actions: vec![],
+                    actions: self.actions(cli, item, &data.items),
                     reason: item.reason.clone().or(policy.reason),
                     impact: "Native changes affect the provider profile outside Shadows.".into(),
                 });

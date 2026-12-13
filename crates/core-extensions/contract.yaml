@@ -11,6 +11,8 @@ status: current
 source: crates/core-extensions/src
 
 modules:
+  native_changes.rs: Supervise explicit provider changes with durable command identity.
+  store/native_changes.rs: Record claims, recovery and reconciliation observations.
   native_detail.rs: Inspect supported components under provider cache roots without loading them.
   native_policy.rs: Classify provider-controlled or unverified access by project role.
   codex_catalog.rs: Codex profile-scoped plugin JSON projection.
@@ -74,6 +76,10 @@ shapes:
     note: Agent library and resolved MCP servers with a private guard held through home projection.
 
 functions:
+  recover_native: Mark interrupted changes unknown before serving requests.
+  change_native: Recheck the reviewed identity and claim a single native operation before launch.
+  native_receipt: Read the current provider-specific status by command id.
+  reconcile_native: Observe installation state for an uncertain change without a second launch.
   native_detail: Resolve an item in its exact profile and return safe component metadata only.
   with_native: Construct the shared service with configured native profiles.
   native_page: Read a scoped CLI catalog without changing the library or SQLite.
@@ -110,6 +116,11 @@ called_by_other_services:
   remove_agent_in: Harness::delete_agent, in the same write as Agents::delete_in.
 
 shared_in_transaction:
+  claim_native: Check identity and reserve the package in one write.
+  finish_native: Record the provider outcome or a separately identified observation.
+  native_replay: Classify the person command before any provider call.
+  receipt: Return the scoped status without discovery.
+  recover_native: Mark unfinalized operations unknown at startup.
   remove_agent_in: Agent enablements removed in the caller write.
 
 obligations:
