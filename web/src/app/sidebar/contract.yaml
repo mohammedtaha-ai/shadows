@@ -14,6 +14,8 @@
 # them here; the archived fold is a local toggle, not a second request.
 
 name: web-sidebar
+extensions_link: >
+  One Extensions link sits directly above the footer row that holds Settings; in the narrow drawer it closes the drawer.
 linked_design_threads: >
   Design conversations are nested beneath a live parent and appear at the
   project root when that parent is removed. Selecting a child opens its branch.

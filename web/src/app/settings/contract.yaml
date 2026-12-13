@@ -12,6 +12,9 @@ loading: Initial content reads use labelled SkeletonContent regions; placeholder
 
 # ── shapes ───────────────────────────────────────────────────────────────────────
 
+native_browse_link: >
+  Plugins & Skills keeps the local library and links to /extensions for the Claude Code and Codex marketplaces.
+
 shapes: {}
 
 

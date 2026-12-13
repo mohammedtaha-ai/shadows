@@ -1,0 +1,51 @@
+# Owns the Extensions page: the catalog of one command line's marketplace and installed
+# extensions, as Core lists them. It shows Core's answer and never runs a command line.
+#
+# Trap: the provider, tab and trimmed search are the query key. A late answer from
+# another provider lands in that provider's own cache and never in the visible list.
+
+name: web-extensions
+version: 1
+status: current
+source: web/src/app/extensions
+loading: Initial reads use a labelled SkeletonContent region; cached pages stay visible during a refresh.
+
+shapes: {}
+
+external:
+  NativePage: "web/src/api/native-extensions; cli, profile_id, profile_label, snapshot, items, next, featured_key, stale, status, reason"
+  NativeItem: "web/src/api/native-extensions; key, name, description, kind, marketplace, version, installed"
+
+components:
+  ExtensionsPage:
+    signature: "() => JSX.Element"
+    # Route body for /extensions. Search keys cli, tab and q live in the URL; Marketplace and Installed are the tabs.
+  Marketplace:
+    signature: "({ cli, tab, q, onClear }) => JSX.Element"
+    # One provider's pages: skeleton, typed status lines with Retry or Refresh, stale notice, empty search with Clear, two-column rows and Load more. No install or remove action yet.
+  CatalogSearch:
+    signature: "({ value, label, onChange }) => JSX.Element"
+    # Reports the text after a short pause, at most 160 characters; Clear empties it at once.
+
+obligations:
+  - rule: >
+      A page that arrives late for another provider or search never replaces or extends the
+      visible list, and browsing sends no write.
+    tested_by:
+      - "late_codex_page_cannot_replace_claude"
+  - rule: >
+      A provider whose page status is not ready says what happened in its own words, offers
+      Retry or Refresh and leaves the other provider usable.
+    tested_by:
+      - "a timed out provider explains itself and leaves the other usable"
+  - rule: An empty search offers Clear; an empty catalog says so.
+    tested_by:
+      - "an empty search offers Clear and an empty catalog says so"
+
+tests:
+  - name: "late_codex_page_cannot_replace_claude"
+    checks: "Extensions sits above Settings in the sidebar, Claude's search result stays, the late Codex row never shows, no POST is sent."
+  - name: "a timed out provider explains itself and leaves the other usable"
+    checks: "A Codex timeout shows Core's reason and Retry, and Claude Code still lists its rows."
+  - name: "an empty search offers Clear and an empty catalog says so"
+    checks: "A search with no match offers Clear search, and clearing shows the empty-catalog line."

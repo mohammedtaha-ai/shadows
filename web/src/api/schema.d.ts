@@ -528,6 +528,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/extensions/native/{cli}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/native/{cli}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["change_native"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/native/{cli}/changes/{command_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_receipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/native/{cli}/changes/{command_id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reconcile_native"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/native/{cli}/items/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/external-connections": {
         parameters: {
             query?: never;
@@ -1490,6 +1570,22 @@ export interface paths {
         };
         get: operations["preview_mockup_revision"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/native-access/{cli}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["project_native_access"];
+        put: operations["set_project_native_access"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2527,6 +2623,26 @@ export interface components {
             number: number;
             text: string;
         };
+        AccessChange: {
+            enabled: boolean;
+            item_key: string;
+            item_revision: string;
+            role: components["schemas"]["NativeRole"];
+        };
+        AccessEdit: {
+            changes: components["schemas"]["AccessChange"][];
+            command_id: string;
+            expected_profile: string;
+            /** Format: int64 */
+            expected_revision: number;
+        };
+        AccessSaved: {
+            cli: components["schemas"]["NativeCli"];
+            profile_id: string;
+            project_id: components["schemas"]["ProjectId"];
+            /** Format: int64 */
+            revision: number;
+        };
         /**
          * @description The account's limits as last reported by the harness. A
          *     window the harness did not report is `None`, never estimated.
@@ -3003,6 +3119,8 @@ export interface components {
             /** @description One of the session's `models`. */
             model: string;
         };
+        /** @enum {string} */
+        ChangeState: "running" | "succeeded" | "failed" | "unknown" | "observed_present" | "observed_absent";
         /** @enum {string} */
         CheckOutcome: "passed" | "failed" | "timed_out" | "inconclusive" | "not_run";
         /** @description What the executor reported alongside what Shadows independently observed. */
@@ -3807,6 +3925,8 @@ export interface components {
              */
             number: number;
         };
+        /** @enum {string} */
+        Inventory: "complete" | "unknown";
         /** @description One path of a project's folder. */
         InventoryEntry: {
             /** @description `dependencies`, `ignored`, `secret` or `link`; null unless `kind` is `excluded`. */
@@ -4167,6 +4287,99 @@ export interface components {
             /** Format: int64 */
             tokens_out: number;
         };
+        NativeAccess: {
+            cli: components["schemas"]["NativeCli"];
+            complete: boolean;
+            profile_id: string;
+            project_id: components["schemas"]["ProjectId"];
+            reason?: string | null;
+            /** Format: int64 */
+            revision: number;
+            rules: components["schemas"]["NativeRule"][];
+            saved: components["schemas"]["SavedGrant"][];
+        };
+        /** @enum {string} */
+        NativeAccessScope: "agent" | "provider" | "built_in" | "blocked";
+        /** @enum {string} */
+        NativeAction: "install" | "remove";
+        /** @enum {string} */
+        NativeAvailability: "ready" | "setup_required" | "unknown";
+        NativeChange: {
+            action: components["schemas"]["NativeAction"];
+            command_id: string;
+            expected_profile: string;
+            expected_revision: string;
+            item_key: string;
+        };
+        /** @enum {string} */
+        NativeCli: "claude-code" | "codex";
+        NativeDetail: {
+            actions: components["schemas"]["NativeAction"][];
+            components: components["schemas"]["NativeItem"][];
+            impact: string;
+            inventory: components["schemas"]["Inventory"];
+            item: components["schemas"]["NativeItem"];
+            profile_id: string;
+            profile_label: string;
+            reason?: string | null;
+        };
+        /** @enum {string} */
+        NativeEffect: "included" | "excluded" | "unknown";
+        NativeItem: {
+            availability: components["schemas"]["NativeAvailability"];
+            description: string;
+            installed: boolean;
+            key: string;
+            kind: components["schemas"]["NativeKind"];
+            marketplace: string;
+            name: string;
+            parent_key?: string | null;
+            reason?: string | null;
+            revision: string;
+            scope: components["schemas"]["NativeScope"];
+            version?: string | null;
+        };
+        /** @enum {string} */
+        NativeKind: "plugin" | "skill" | "mcp";
+        NativePage: {
+            cli: components["schemas"]["NativeCli"];
+            featured_key?: string | null;
+            items: components["schemas"]["NativeItem"][];
+            next?: string | null;
+            profile_id: string;
+            profile_label: string;
+            reason?: string | null;
+            snapshot: string;
+            stale: boolean;
+            status: components["schemas"]["NativeStatus"];
+        };
+        NativeReceipt: {
+            action: components["schemas"]["NativeAction"];
+            cli: components["schemas"]["NativeCli"];
+            command_id: string;
+            item_key: string;
+            reason?: string | null;
+            state: components["schemas"]["ChangeState"];
+        };
+        /** @enum {string} */
+        NativeRole: "planner" | "ui_ux";
+        NativeRule: {
+            applies: components["schemas"]["NativeTiming"];
+            effective: components["schemas"]["NativeEffect"];
+            enabled: boolean;
+            item: components["schemas"]["NativeItem"];
+            reason?: string | null;
+            role: components["schemas"]["NativeRole"];
+            scope: components["schemas"]["NativeAccessScope"];
+        };
+        /** @enum {string} */
+        NativeScope: "user" | "project" | "local" | "profile" | "unknown";
+        /** @enum {string} */
+        NativeStatus: "ready" | "unavailable" | "timeout" | "unsupported" | "setup_required" | "invalid_output";
+        /** @enum {string} */
+        NativeTab: "marketplace" | "installed" | "skills" | "mcp";
+        /** @enum {string} */
+        NativeTiming: "next_open" | "new_session" | "provider";
         /**
          * @description A task this one waits on through a `needs` link: a task of the same
          *     version, or of another plan's latest version.
@@ -5005,6 +5218,9 @@ export interface components {
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
         };
+        ReconcileNative: {
+            command_id: string;
+        };
         /** @description The model and effort last chosen for this harness. */
         RememberedSettings: {
             effort: string | null;
@@ -5081,6 +5297,11 @@ export interface components {
             body: string;
             /** @description The idempotency key, scoped to the project. */
             command_id: string;
+        };
+        SavedGrant: {
+            item_key: string;
+            item_revision: string;
+            role: components["schemas"]["NativeRole"];
         };
         SavedProviderTest: {
             api_key?: string | null;
@@ -7703,6 +7924,240 @@ export interface operations {
             };
             /** @description STORAGE_UNAVAILABLE */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    native_catalog: {
+        parameters: {
+            query: {
+                tab: components["schemas"]["NativeTab"];
+                q?: string;
+                cursor?: string;
+                limit?: number;
+                refresh?: boolean;
+            };
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativePage"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    change_native: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeReceipt"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    native_receipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+                command_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeReceipt"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reconcile_native: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+                command_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconcileNative"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeReceipt"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    native_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10852,6 +11307,102 @@ export interface operations {
                 };
                 content: {
                     "text/html": string;
+                };
+            };
+        };
+    };
+    project_native_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                cli: components["schemas"]["NativeCli"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeAccess"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_project_native_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                cli: components["schemas"]["NativeCli"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessEdit"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSaved"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

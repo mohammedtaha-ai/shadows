@@ -24,6 +24,7 @@ const ConversationRoute = lazyRouteComponent(() => import('./app/conversation/co
 const DraftRoute = lazyRouteComponent(() => import('./app/conversation/draft'), 'DraftRoute')
 const WorkspacePage = lazyRouteComponent(() => import('./app/design/workspace-page'), 'WorkspacePage')
 const WaitingPage = lazyRouteComponent(() => import('./app/design/waiting-page'), 'WaitingPage')
+const ExtensionsPage = lazyRouteComponent(() => import('./app/extensions/extensions-page'), 'ExtensionsPage')
 const ProjectSettings = lazyRouteComponent(() => import('./app/project-settings/project-settings'), 'ProjectSettings')
 const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), 'PlanPage')
 const PlanMapPage = lazyRouteComponent(() => import('./app/workflows/plan-map'), 'PlanMapPage')
@@ -126,6 +127,17 @@ const settingsRoute = createRoute({
   component: ProjectSettings,
 })
 
+const extensionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/extensions',
+  validateSearch: (search: Record<string, unknown>): { cli?: 'claude-code' | 'codex'; tab?: 'marketplace' | 'installed' | 'skills' | 'mcp'; q?: string } => ({
+    cli: search.cli === 'codex' || search.cli === 'claude-code' ? search.cli : undefined,
+    tab: search.tab === 'installed' || search.tab === 'skills' || search.tab === 'mcp' || search.tab === 'marketplace' ? search.tab : undefined,
+    q: typeof search.q === 'string' && search.q.trim() !== '' ? search.q.slice(0, 160) : undefined,
+  }),
+  component: ExtensionsPage,
+})
+
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/workspace',
@@ -199,6 +211,7 @@ export const router = createRouter({
     taskRoute,
     planMapRoute,
     settingsRoute,
+    extensionsRoute,
     workspaceRoute,
     waitingRoute,
     agreementsRoute,
