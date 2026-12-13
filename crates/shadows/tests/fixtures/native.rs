@@ -8,7 +8,12 @@ pub async fn changes(dir: &std::path::Path, mode: &str) -> app::App {
     for folder in [dir, home.as_path()] {
         std::fs::write(folder.join("scenario"), format!("change-{mode}")).unwrap();
     }
-    let profiles = NativeProfiles::new(fake_acp_path(), Some((fake_acp_path(), home)))
+    // An offline profile keeps its home, so its identity holds, and has no CLI to read.
+    let codex = match mode {
+        "offline" => dir.join("absent-codex"),
+        _ => fake_acp_path(),
+    };
+    let profiles = NativeProfiles::new(fake_acp_path(), Some((codex, home)))
         .with_claude_home(dir.to_owned())
         .isolated_fixture();
     let app = app::test_app_with_native(dir, profiles).await;

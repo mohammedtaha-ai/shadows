@@ -1,4 +1,4 @@
-use super::{NativeItem, NativeScope};
+use super::{NativeItem, NativeScope, native_cli::NativeProfiles};
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
 )]
@@ -6,6 +6,15 @@ use super::{NativeItem, NativeScope};
 pub enum NativeRole {
     Planner,
     UiUx,
+}
+
+impl NativeRole {
+    pub(super) fn tag(self) -> &'static str {
+        match self {
+            Self::Planner => "planner",
+            Self::UiUx => "ui_ux",
+        }
+    }
 }
 
 #[derive(
@@ -62,27 +71,36 @@ pub struct NativeRule {
 pub(super) struct NativePolicy;
 
 impl NativePolicy {
-    pub(super) fn classify(&self, item: &NativeItem, role: NativeRole) -> NativeRule {
-        let inherited = matches!(item.scope, NativeScope::Project | NativeScope::Local);
-        let (scope, reason) = if inherited {
-            (
-                NativeAccessScope::Provider,
-                "Managed by the project's Claude Code settings.",
-            )
-        } else {
-            (
-                NativeAccessScope::Blocked,
-                "Isolated access for this role has not been verified.",
-            )
-        };
+    pub(super) fn classify(
+        &self,
+        item: &NativeItem,
+        role: NativeRole,
+        profiles: &NativeProfiles,
+    ) -> NativeRule {
+        let (scope, applies, reason) =
+            if matches!(item.scope, NativeScope::Project | NativeScope::Local) {
+                (
+                    NativeAccessScope::Provider,
+                    NativeTiming::Provider,
+                    Some("Managed by the project's Claude Code settings."),
+                )
+            } else if profiles.synthetic(item, role) {
+                (NativeAccessScope::Agent, NativeTiming::NextOpen, None)
+            } else {
+                (
+                    NativeAccessScope::Blocked,
+                    NativeTiming::Provider,
+                    Some("Isolated access for this role has not been verified."),
+                )
+            };
         NativeRule {
             item: item.clone(),
             role,
             scope,
             enabled: false,
             effective: NativeEffect::Unknown,
-            applies: NativeTiming::Provider,
-            reason: Some(reason.into()),
+            applies,
+            reason: reason.map(str::to_owned),
         }
     }
 }

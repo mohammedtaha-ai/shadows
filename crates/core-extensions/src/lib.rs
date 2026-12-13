@@ -2,8 +2,10 @@
 mod bundled;
 mod claude_catalog;
 mod codex_catalog;
+mod native_access;
 mod native_catalog;
 mod native_changes;
+pub use native_access::{AccessChange, AccessEdit, AccessSaved, NativeAccess, SavedGrant};
 mod native_cli;
 pub use native_changes::{ChangeState, NativeChange, NativeReceipt};
 mod native_detail;

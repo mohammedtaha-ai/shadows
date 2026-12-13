@@ -149,6 +149,33 @@ impl ExtensionsStore {
                     if affected.rows_affected() != 1 {
                         return Err(ExtensionsError::NativeConflict);
                     }
+                    // The installed identity of the package may have changed: a later
+                    // grant must be approved against what the provider shows now.
+                    if matches!(
+                        state,
+                        ChangeState::Succeeded
+                            | ChangeState::ObservedPresent
+                            | ChangeState::ObservedAbsent
+                    ) {
+                        let (cli, profile, package): (String, String, String) = sqlx::query_as(
+                            "SELECT cli,profile_id,item_key FROM native_extension_change
+                             WHERE command_id=?",
+                        )
+                        .bind(&id)
+                        .fetch_one(&mut *tx)
+                        .await?;
+                        sqlx::query(
+                            "INSERT INTO native_package_generation
+                             (cli,profile_id,package_key,generation) VALUES(?,?,?,1)
+                             ON CONFLICT(cli,profile_id,package_key)
+                             DO UPDATE SET generation=generation+1",
+                        )
+                        .bind(cli)
+                        .bind(profile)
+                        .bind(package)
+                        .execute(&mut *tx)
+                        .await?;
+                    }
                     if let Some(ctx) = observation {
                         Self::record_native(tx, &ctx, &id).await?
                     }

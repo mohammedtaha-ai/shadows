@@ -14,7 +14,7 @@ This file tracks the existing Shadows Core backend only. See
 - [x] B3: Inspect native packages, skills and MCP without loading them · B1–B2
 - [x] B4: Record native changes and deliver reviewed Claude install and removal · B3
 - [x] B5: Manage Codex installations through the dedicated profile · B4. Managed session acceptance is tracked in B8–B9.
-- [ ] B6: Save project access using explicit role and provider identity · B3–B5
+- [x] B6: Save project access using explicit role and provider identity · B3–B5
 - [ ] B7: Apply verified Claude inputs before a Planner or designer starts · B6 and approval of the Claude runtime amendment
 - [ ] B8: Verify Codex role isolation in the managed home · B7 shared opening interface and approval of any Codex policy amendment
 - [ ] B9: Exercise the full project and provider matrix · B7–B8. Pair with F7 for the final human run.

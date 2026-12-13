@@ -1,0 +1,356 @@
+use serde_json::{Value, json};
+use shadows_core::testing::acp;
+
+#[path = "fixtures/app.rs"]
+mod app;
+#[path = "fixtures/native.rs"]
+mod native;
+
+const MARKET: &str = "/api/extensions/native/codex";
+
+fn access_path(project: &shadows_core::ProjectId) -> String {
+    format!("/api/projects/{project}/native-access/codex")
+}
+
+fn edit(id: &str, access: &Value, changes: Vec<Value>) -> Value {
+    json!({
+        "command_id": id,
+        "expected_revision": access["revision"],
+        "expected_profile": access["profile_id"],
+        "changes": changes,
+    })
+}
+
+fn decision(item: &Value, role: &str, enabled: bool) -> Value {
+    json!({
+        "item_key": item["key"],
+        "item_revision": item["revision"],
+        "role": role,
+        "enabled": enabled,
+    })
+}
+
+async fn installed(app: &app::App) -> Value {
+    let reviewed = native::review(app, MARKET, "install", "prepare-install").await;
+    let (status, receipt) =
+        app::call(app, "POST", &format!("{MARKET}/changes"), Some(reviewed)).await;
+    assert_eq!((status, &receipt["state"]), (200, &json!("succeeded")));
+    let (_, page) = app::call(app, "GET", &format!("{MARKET}?tab=skills"), None).await;
+    page["items"][0].clone()
+}
+
+async fn read(app: &app::App, path: &str) -> Value {
+    let (status, response) = app::call(app, "GET", path, None).await;
+    assert_eq!(status, 200, "{response}");
+    response
+}
+
+fn rule_for<'a>(access: &'a Value, item: &Value, role: &str) -> &'a Value {
+    access["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["item"]["key"] == item["key"] && r["role"] == role)
+        .expect("a rule for the item and role")
+}
+
+async fn change(app: &app::App, action: &str, id: &str) {
+    let reviewed = native::review(app, MARKET, action, id).await;
+    let (status, receipt) =
+        app::call(app, "POST", &format!("{MARKET}/changes"), Some(reviewed)).await;
+    assert_eq!((status, &receipt["state"]), (200, &json!("succeeded")));
+}
+
+#[tokio::test]
+async fn access_is_atomic_and_replay_precedes_inventory() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = native::changes(dir.path(), "normal").await;
+    let path = access_path(&app.project);
+    let initial = read(&app, &path).await;
+    let item = installed(&app).await;
+    let (other_project, _) = app::other_project(&app).await;
+    let allow = decision(&item, "ui_ux", true);
+    let blocked = decision(&item, "planner", true);
+    let request = edit("first", &initial, vec![allow.clone()]);
+    let first = app::call(&app, "PUT", &path, Some(request.clone())).await;
+    assert_eq!(first.0, 200, "{}", first.1);
+    assert_eq!(first.1["revision"], 1);
+    let stale = edit("stale", &initial, vec![allow.clone()]);
+    assert_eq!(app::call(&app, "PUT", &path, Some(stale)).await.0, 409);
+    let active = read(&app, &path).await;
+    assert_eq!(active["saved"].as_array().unwrap().len(), 1);
+    let other_path = access_path(&other_project);
+    let independent = read(&app, &other_path).await;
+    let mixed = edit("mixed", &independent, vec![allow, blocked]);
+    assert_eq!(
+        app::call(&app, "PUT", &other_path, Some(mixed)).await.0,
+        422
+    );
+    assert_eq!(read(&app, &other_path).await["saved"], json!([]));
+    std::fs::remove_file(dir.path().join("codex/scenario")).unwrap();
+    assert_eq!(app::call(&app, "PUT", &path, Some(request)).await, first);
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn offline_revoke_uses_saved_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = native::changes(dir.path(), "normal").await;
+    let path = access_path(&app.project);
+    let item = installed(&app).await;
+    let access = read(&app, &path).await;
+    let grant = edit("grant", &access, vec![decision(&item, "ui_ux", true)]);
+    assert_eq!(app::call(&app, "PUT", &path, Some(grant)).await.0, 200);
+    app::shut_down_app(app).await;
+
+    let app = native::changes(dir.path(), "offline").await;
+    let path = access_path(&app.project);
+    let offline = read(&app, &path).await;
+    assert_eq!(offline["complete"], false);
+    assert_eq!(offline["rules"], json!([]));
+    assert_eq!(
+        offline["saved"],
+        json!([{
+            "item_key":item["key"], "item_revision":item["revision"], "role":"ui_ux",
+        }]),
+    );
+    let writes_before = std::fs::read(dir.path().join("codex/writes")).unwrap();
+    let wrong_role = edit(
+        "wrong-role",
+        &offline,
+        vec![decision(&item, "planner", false)],
+    );
+    assert_eq!(app::call(&app, "PUT", &path, Some(wrong_role)).await.0, 409);
+    let revoke = edit("revoke", &offline, vec![decision(&item, "ui_ux", false)]);
+    let first = app::call(&app, "PUT", &path, Some(revoke.clone())).await;
+    assert_eq!(first.0, 200, "{}", first.1);
+    assert_eq!(first.1["revision"], 2);
+    assert_eq!(app::call(&app, "PUT", &path, Some(revoke)).await, first);
+    assert_eq!(read(&app, &path).await["saved"], json!([]));
+    assert_eq!(
+        std::fs::read(dir.path().join("codex/writes")).unwrap(),
+        writes_before
+    );
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn a_reinstalled_package_keeps_a_saved_grant_blocked() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = native::changes(dir.path(), "normal").await;
+    let path = access_path(&app.project);
+    let item = installed(&app).await;
+    let initial = read(&app, &path).await;
+    let grant = edit("grant", &initial, vec![decision(&item, "ui_ux", true)]);
+    assert_eq!(app::call(&app, "PUT", &path, Some(grant)).await.0, 200);
+    let active = read(&app, &path).await;
+    let rule = rule_for(&active, &item, "ui_ux");
+    assert_eq!(
+        (rule["scope"].as_str(), rule["enabled"].as_bool()),
+        (Some("agent"), Some(true))
+    );
+    change(&app, "remove", "remove-1").await;
+    change(&app, "install", "install-2").await;
+    let (_, page) = app::call(&app, "GET", &format!("{MARKET}?tab=skills"), None).await;
+    let reinstalled = page["items"][0].clone();
+    assert_eq!(reinstalled["key"], item["key"]);
+    assert_eq!(reinstalled["revision"], item["revision"]);
+
+    let mut observer = shadows_core::testing::DatabaseWrites::observe(&app.storage)
+        .await
+        .unwrap();
+    let before = observer.version().await.unwrap();
+    let stale = read(&app, &path).await;
+    assert_eq!(observer.version().await.unwrap(), before);
+    drop(observer);
+    assert_eq!(stale["revision"], 1);
+    assert_eq!(
+        stale["saved"],
+        json!([{"item_key":item["key"],"item_revision":item["revision"],"role":"ui_ux"}])
+    );
+    let rule = rule_for(&stale, &item, "ui_ux");
+    assert_eq!(
+        (rule["scope"].as_str(), rule["enabled"].as_bool()),
+        (Some("blocked"), Some(false))
+    );
+    assert!(
+        stale["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| !r["enabled"].as_bool().unwrap())
+    );
+
+    let regrant = edit(
+        "regrant",
+        &stale,
+        vec![decision(&reinstalled, "ui_ux", true)],
+    );
+    assert_eq!(app::call(&app, "PUT", &path, Some(regrant)).await.0, 409);
+    let revoke = edit("revoke", &stale, vec![decision(&item, "ui_ux", false)]);
+    assert_eq!(app::call(&app, "PUT", &path, Some(revoke)).await.0, 200);
+    let cleared = read(&app, &path).await;
+    assert_eq!(
+        (cleared["revision"].as_i64(), &cleared["saved"]),
+        (Some(2), &json!([]))
+    );
+    let fresh = edit(
+        "fresh",
+        &cleared,
+        vec![decision(&reinstalled, "ui_ux", true)],
+    );
+    assert_eq!(app::call(&app, "PUT", &path, Some(fresh)).await.0, 200);
+    assert!(
+        rule_for(&read(&app, &path).await, &item, "ui_ux")["enabled"]
+            .as_bool()
+            .unwrap()
+    );
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn one_revision_takes_one_batch_and_one_id_takes_one_payload() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = native::changes(dir.path(), "normal").await;
+    let path = access_path(&app.project);
+    let item = installed(&app).await;
+    let initial = read(&app, &path).await;
+    let allow = decision(&item, "ui_ux", true);
+
+    let (other, _) = app::other_project(&app).await;
+    let other_path = access_path(&other);
+    let other_initial = read(&app, &other_path).await;
+    let request = edit("same", &other_initial, vec![allow.clone()]);
+    assert_eq!(
+        app::call(&app, "PUT", &other_path, Some(request.clone()))
+            .await
+            .0,
+        200
+    );
+    let mut changed = request;
+    changed["changes"][0]["enabled"] = json!(false);
+    assert_eq!(
+        app::call(&app, "PUT", &other_path, Some(changed)).await.0,
+        409
+    );
+    assert_eq!(read(&app, &other_path).await["revision"], 1);
+
+    let (left, right) = tokio::join!(
+        app::call(
+            &app,
+            "PUT",
+            &path,
+            Some(edit("tab-a", &initial, vec![allow.clone()]))
+        ),
+        app::call(
+            &app,
+            "PUT",
+            &path,
+            Some(edit("tab-b", &initial, vec![allow]))
+        ),
+    );
+    let mut statuses = [left.0, right.0];
+    statuses.sort();
+    assert_eq!(statuses, [200, 409]);
+    let current = read(&app, &path).await;
+    assert_eq!(current["revision"], 1);
+    let same_id = edit("same", &current, vec![decision(&item, "ui_ux", false)]);
+    assert_eq!(app::call(&app, "PUT", &path, Some(same_id)).await.0, 200);
+    assert_eq!(read(&app, &path).await["revision"], 2);
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn a_replay_answers_after_the_project_is_removed() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = native::changes(dir.path(), "normal").await;
+    let item = installed(&app).await;
+    let project = shadows_core::testing::create_project(
+        &app.storage,
+        &app::ctx("third-project", "project.create"),
+        "third",
+        "Third",
+        &shadows_core::testing::ProjectDirectory::resolve(dir.path()).unwrap(),
+        &shadows_agent::policy::default_modes(),
+    )
+    .await
+    .unwrap()
+    .id;
+    let path = access_path(&project);
+    let initial = read(&app, &path).await;
+    let request = edit("kept", &initial, vec![decision(&item, "ui_ux", true)]);
+    let first = app::call(&app, "PUT", &path, Some(request.clone())).await;
+    assert_eq!(first.0, 200, "{}", first.1);
+    let removed = app::call(
+        &app,
+        "DELETE",
+        &format!("/api/projects/{project}?command_id=remove-third"),
+        None,
+    )
+    .await;
+    assert_eq!(removed.0, 200, "{}", removed.1);
+    assert_eq!(app::call(&app, "PUT", &path, Some(request)).await, first);
+    let new_command = edit(
+        "after-removal",
+        &initial,
+        vec![decision(&item, "ui_ux", true)],
+    );
+    assert_eq!(
+        app::call(&app, "PUT", &path, Some(new_command)).await.0,
+        404
+    );
+    assert_eq!(app::call(&app, "GET", &path, None).await.0, 404);
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn a_malformed_delta_is_refused_and_the_plugin_switch_stays_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = native::changes(dir.path(), "normal").await;
+    let path = access_path(&app.project);
+    let item = installed(&app).await;
+    let initial = read(&app, &path).await;
+    let allow = decision(&item, "ui_ux", true);
+    let mut duplicate = vec![allow.clone(), allow.clone()];
+    duplicate[1]["role"] = json!("planner");
+    let many: Vec<_> = (0..101)
+        .map(|i| {
+            json!({"item_key":format!("{i:064x}"),"item_revision":item["revision"],
+                "role":if i % 2 == 0 {"planner"} else {"ui_ux"},"enabled":true})
+        })
+        .collect();
+    let mut forged = allow.clone();
+    forged["item_revision"] = json!("../etc");
+    for (id, changes) in [
+        ("empty", vec![]),
+        ("duplicate", vec![allow.clone(), allow.clone()]),
+        ("same-pair", duplicate),
+        ("many", many),
+        ("forged", vec![forged]),
+    ] {
+        let refused = app::call(&app, "PUT", &path, Some(edit(id, &initial, changes))).await;
+        assert_eq!(refused.0, 422, "{id}: {}", refused.1);
+    }
+    assert_eq!(read(&app, &path).await["revision"], 0);
+
+    let switch = format!(
+        "/api/projects/{}/planner-extensions/plugin/{}",
+        app.project,
+        item["key"].as_str().unwrap()
+    );
+    let refused = app::call(
+        &app,
+        "PUT",
+        &switch,
+        Some(json!({"command_id":"switch","enabled":true})),
+    )
+    .await;
+    assert_eq!(refused.0, 400, "{}", refused.1);
+    let library = read(
+        &app,
+        &format!("/api/projects/{}/planner-extensions", app.project),
+    )
+    .await;
+    assert_eq!(library["plugins"], json!([]));
+    app::shut_down_app(app).await;
+}

@@ -6,7 +6,7 @@ use axum::{
     extract::{Path, Query, State, rejection::QueryRejection},
 };
 use shadows_core::NativeDetail;
-use shadows_core::{NativeChange, NativeReceipt};
+use shadows_core::{AccessEdit, AccessSaved, NativeAccess, NativeChange, NativeReceipt, ProjectId};
 
 fn invalid(_: JsonRejection) -> Failure {
     CoreError::Refused {
@@ -69,6 +69,39 @@ pub(super) async fn reconcile(
     .await
 }
 use shadows_core::{CoreError, ErrorCode, NativeCli, NativeFilter, NativePage};
+
+#[utoipa::path(get,path="/api/projects/{id}/native-access/{cli}",tag="extensions",
+    operation_id="project_native_access",params(("id"=ProjectId,Path),("cli"=NativeCli,Path)),
+    responses((status=200,body=NativeAccess),(status=404,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
+pub(super) async fn access(
+    State(s): State<AppState>,
+    Path((id, cli)): Path<(ProjectId, NativeCli)>,
+) -> Result<Json<NativeAccess>, Failure> {
+    Ok(Json(s.core.extensions().native_access(&id, cli).await?))
+}
+
+#[utoipa::path(put,path="/api/projects/{id}/native-access/{cli}",tag="extensions",
+    operation_id="set_project_native_access",params(("id"=ProjectId,Path),("cli"=NativeCli,Path)),
+    request_body=AccessEdit,
+    responses((status=200,body=AccessSaved),(status=404,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=422,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn set_access(
+    State(s): State<AppState>,
+    Path((id, cli)): Path<(ProjectId, NativeCli)>,
+    body: Result<Json<AccessEdit>, JsonRejection>,
+) -> Result<Json<AccessSaved>, Failure> {
+    let Json(edit) = body.map_err(invalid)?;
+    Transport::detached(async move {
+        Ok(Json(
+            s.core
+                .extensions()
+                .set_native_access(&id, cli, edit)
+                .await?,
+        ))
+    })
+    .await
+}
 
 #[utoipa::path(get,path="/api/extensions/native/{cli}/items/{item}",tag="extensions",
     operation_id="native_detail",params(("cli"=NativeCli,Path),("item"=String,Path)),

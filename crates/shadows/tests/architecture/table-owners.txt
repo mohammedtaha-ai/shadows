@@ -134,3 +134,6 @@ run_executor_saves :: runs
 run_task_executors :: runs
 run_author_report :: runs
 native_extension_change :: extensions
+native_access_revision :: extensions
+native_extension_access :: extensions
+native_package_generation :: extensions

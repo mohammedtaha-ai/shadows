@@ -67,6 +67,11 @@ elements: >
   INVALID_ELEMENT is 422. Tested by design_routes::element_routes_list_states_and_revisions,
   project_state_routes::the_state_route_answers_the_method and
   project_state_routes::an_unknown_part_is_422.
+native_access: >
+  GET /api/projects/{id}/native-access/{cli} calls Extensions::native_access and answers
+  NativeAccess. PUT on that path with AccessEdit calls Extensions::set_native_access and answers
+  AccessSaved. A removed project is 404, a stale profile, access revision or saved reference is
+  409, a malformed or blocked delta is 422.
 planner_switches: >
   GET /api/projects/{id}/planner-extensions calls Extensions::project_extensions and answers
   AgentExtensions (plugins always empty). PUT /api/projects/{id}/planner-extensions/{kind}/{item}

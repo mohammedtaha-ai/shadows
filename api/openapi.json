@@ -19,6 +19,82 @@
         ],
         "type": "object"
       },
+      "AccessChange": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "item_key": {
+            "type": "string"
+          },
+          "item_revision": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/NativeRole"
+          }
+        },
+        "required": [
+          "item_key",
+          "item_revision",
+          "role",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "AccessEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/AccessChange"
+            },
+            "type": "array"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "expected_profile": {
+            "type": "string"
+          },
+          "expected_revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_profile",
+          "expected_revision",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "AccessSaved": {
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/NativeCli"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "cli",
+          "profile_id",
+          "revision"
+        ],
+        "type": "object"
+      },
       "AccountLimits": {
         "description": "The account's limits as last reported by the harness. A\nwindow the harness did not report is `None`, never estimated.",
         "properties": {
@@ -6206,6 +6282,63 @@
         ],
         "type": "object"
       },
+      "NativeAccess": {
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/NativeCli"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/NativeRule"
+            },
+            "type": "array"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/SavedGrant"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "cli",
+          "profile_id",
+          "revision",
+          "rules",
+          "saved",
+          "complete"
+        ],
+        "type": "object"
+      },
+      "NativeAccessScope": {
+        "enum": [
+          "agent",
+          "provider",
+          "built_in",
+          "blocked"
+        ],
+        "type": "string"
+      },
       "NativeAction": {
         "enum": [
           "install",
@@ -6302,6 +6435,14 @@
           "impact"
         ],
         "type": "object"
+      },
+      "NativeEffect": {
+        "enum": [
+          "included",
+          "excluded",
+          "unknown"
+        ],
+        "type": "string"
       },
       "NativeItem": {
         "properties": {
@@ -6461,6 +6602,50 @@
         ],
         "type": "object"
       },
+      "NativeRole": {
+        "enum": [
+          "planner",
+          "ui_ux"
+        ],
+        "type": "string"
+      },
+      "NativeRule": {
+        "properties": {
+          "applies": {
+            "$ref": "#/components/schemas/NativeTiming"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/NativeEffect"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "item": {
+            "$ref": "#/components/schemas/NativeItem"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/NativeRole"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/NativeAccessScope"
+          }
+        },
+        "required": [
+          "item",
+          "role",
+          "scope",
+          "enabled",
+          "effective",
+          "applies"
+        ],
+        "type": "object"
+      },
       "NativeScope": {
         "enum": [
           "user",
@@ -6488,6 +6673,14 @@
           "installed",
           "skills",
           "mcp"
+        ],
+        "type": "string"
+      },
+      "NativeTiming": {
+        "enum": [
+          "next_open",
+          "new_session",
+          "provider"
         ],
         "type": "string"
       },
@@ -9972,6 +10165,25 @@
         "required": [
           "command_id",
           "body"
+        ],
+        "type": "object"
+      },
+      "SavedGrant": {
+        "properties": {
+          "item_key": {
+            "type": "string"
+          },
+          "item_revision": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/NativeRole"
+          }
+        },
+        "required": [
+          "item_key",
+          "item_revision",
+          "role"
         ],
         "type": "object"
       },
@@ -20485,6 +20697,150 @@
         },
         "tags": [
           "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/native-access/{cli}": {
+      "get": {
+        "operationId": "project_native_access",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeAccess"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      },
+      "put": {
+        "operationId": "set_project_native_access",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessSaved"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
         ]
       }
     },
