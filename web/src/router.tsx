@@ -15,6 +15,7 @@ import { Home } from './app/home'
 import { storedWorkspace } from '@/app/sidebar'
 import { PagePending } from './app/page-pending'
 import { Shell } from './app/shell'
+import { parseProjectSettingsSearch } from '@/app/navigation'
 import { readSettingsSearch } from '@/app/settings'
 
 // Each page loads when it is first opened, so the first load carries only the
@@ -121,9 +122,7 @@ const planMapRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/settings',
-  validateSearch: (search: Record<string, unknown>): { setup?: 'ui-ux' } => ({
-    setup: search.setup === 'ui-ux' ? 'ui-ux' : undefined,
-  }),
+  validateSearch: parseProjectSettingsSearch,
   component: ProjectSettings,
 })
 

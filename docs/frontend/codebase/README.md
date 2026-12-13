@@ -376,6 +376,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/new-project/slug.ts` | Derives a project's slug from its name | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/new-project/index.ts` | Expose app/new-project public capabilities | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/page-pending.tsx` | Pane shown while a lazy page loads | `web/src/app/home.tsx` |
+| `web/src/app/project-settings/agent-settings.tsx` | Settings of the agent picked in the page | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/settings-drafts.tsx` | Unsaved instruction drafts, kept for the open page | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/settings-nav.tsx` | Section buttons of project settings | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/code-index.tsx` | The projects this one reads code from | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/instructions-editor.tsx` | Editor for role-specific project instructions | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/agent-setup.tsx` | Claude designer agent consent | `web/src/app/project-settings/contract.yaml` |

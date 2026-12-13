@@ -9,7 +9,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 [Approved plan](plans/2026-12-13-native-extensions.md) · follow each packet's files and tests.
 
-- [ ] F1: Reorganize project settings by agent and preserve the current features · Visual approval and accepted packet. Uses current APIs independently of B1.
+- [x] F1: Reorganize project settings by agent and preserve the current features · Visual approval and accepted packet. Uses current APIs independently of B1.
 - [ ] F2: Open Extensions above Settings and browse both markets · B1 and B2 schemas. F1 can ship separately.
 - [ ] F3: Inspect components and show who manages each extension · F2 and B3
 - [ ] F4: Confirm native changes and recover a lost result · F3, B4 and B5 routes

@@ -10,9 +10,13 @@ import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { SavingSwitch } from '../saving-switch'
-import { InstructionFields } from './instructions-editor'
+import { InstructionFields, InstructionsPanel } from './instructions-editor'
 
-export function DesignerSettings({ projectId }: { projectId: string }) {
+export function DesignerSettings({ projectId, instructionsOpen, onInstructions }: {
+  projectId: string
+  instructionsOpen: boolean
+  onInstructions: (open: boolean) => void
+}) {
   const client = useQueryClient()
   const open = useOpenSettings()
   const instructions = useQuery(designerInstructionsQuery(projectId))
@@ -31,7 +35,7 @@ export function DesignerSettings({ projectId }: { projectId: string }) {
       {(instructions.isPending || extensions.isPending) && <SkeletonContent label="Loading designer settings…" />}
       {instructions.error && <ErrorLine error={instructions.error} />}
       {instructions.data && (
-        <>
+        <InstructionsPanel open={instructionsOpen} onOpen={onInstructions}>
           <details className="surface-panel space-y-2 rounded-lg p-3 text-sm">
             <summary className="cursor-pointer">Built-in design prompt</summary>
             <p className="whitespace-pre-wrap text-xs text-muted-foreground">{instructions.data.base_prompt}</p>
@@ -43,7 +47,7 @@ export function DesignerSettings({ projectId }: { projectId: string }) {
             </details>
           ))}
           <InstructionFields projectId={projectId} saved={instructions.data.project ?? null} designer />
-        </>
+        </InstructionsPanel>
       )}
       {extensions.error && <ErrorLine error={extensions.error} />}
       {lists.filter(list => list.items.length > 0).map(({ kind, label, items }) => (

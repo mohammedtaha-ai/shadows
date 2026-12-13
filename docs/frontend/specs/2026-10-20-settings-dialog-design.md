@@ -271,3 +271,11 @@ of today's `connection-settings.tsx` move under a closed **Advanced** part, sinc
 
 Closed: the preset list and its URLs are owned by the settings backend spec §1.1 (the request's
 answer, 2026-10-21).
+
+## Project settings (the page, not this dialog)
+
+The project's own page at `/projects/$projectId/settings` is organized by agent, as in the approved Extensions
+reference's Agent access view. A section bar offers Agents, General, Allowed modes and Code access. Agents holds a
+Planner / UI/UX Designer chooser and a CLI choice (Claude Code, Codex), then that agent's Instructions (folded) and
+its access list. The URL keeps `section`, `agent_role`, `cli` and `panel`; `setup=ui-ux` still opens the Claude designer
+consent. Library imports and MCP secrets stay in this dialog.

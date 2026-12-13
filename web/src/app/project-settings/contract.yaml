@@ -1,5 +1,6 @@
-# Owns the project settings page: Planner instructions, allowed modes,
-# the Planner's switches (CLAUDE.md, library skills and MCP servers), code links, and project removal. Each mounted section is keyed by project.
+# Owns the project settings page, organized in four sections: Agents (a Planner / UI/UX Designer
+# chooser with a CLI choice, each role's instructions and access), General (project removal), allowed modes and code links.
+# Each mounted section is keyed by project. Search keys: section, agent_role, cli, panel, setup (see navigation).
 
 name: web-project-settings
 version: 1
@@ -36,15 +37,26 @@ components:
     signature: "() => JSX.Element"
     # Route body for /projects/$projectId/settings. Sections that need the project
     # render only once the project list has answered.
+  SettingsNav:
+    signature: "({ section: SettingsSection }) => JSX.Element"
+    # The four section buttons; the open one carries aria-current.
+  AgentSettings:
+    signature: "({ projectId, role?, cli?, panel?, focusSetup? }: AgentSettingsProps) => JSX.Element"
+    # Defaults to the Planner on its supported CLI (Claude Code; the designer falls back to Codex). A CLI the
+    # catalog does not list for the role falls back to one it lists. A role absent from the catalog shows
+    # a notice and no controls. The Planner on Codex has no switches; the Claude designer shows the managed setup.
+  DraftsContext:
+    signature: "React context carrying a Map of drafts"
+    # The page provides one store; it holds each instruction owner's unsaved text and last save attempt, per project, while the page is open.
   InstructionsEditor:
-    signature: "({ projectId: string }) => JSX.Element"
+    signature: "({ projectId: string, open: boolean, onOpen: (open: boolean) => void }) => JSX.Element"
     # Renders its Editor only once the saved version has loaded.
   AgentSetup:
     signature: "({ projectId: string, focused: boolean }) => JSX.Element"
     # Offers install or skip with a replayable command. A focused onboarding
     # visit continues to the new conversation after either successful action.
   DesignerSettings:
-    signature: "({ projectId: string }) => JSX.Element"
+    signature: "({ projectId: string, instructionsOpen: boolean, onInstructions: (open: boolean) => void }) => JSX.Element"
     # Shows the compiled role and skill defaults with isolated project
     # additions, library switches and Core's reasons for unsupported items.
   ProjectModes:
@@ -199,6 +211,13 @@ obligations:
   - rule: A saved setting updates only its own field in the project cache.
     tested_by:
       - "a late allowed-modes answer preserves a separately saved CLAUDE.md switch"
+
+  - rule: >
+      Each instruction owner (Planner text shared by every CLI, Codex designer text) keeps its
+      unsaved draft and last save attempt per project across role, CLI, section and project
+      changes; Discard returns to the latest saved version.
+    tested_by:
+      - "keeps_each_instruction_draft_in_its_scope"
 
 # ── agreements ───────────────────────────────────────────────────────────────────
 

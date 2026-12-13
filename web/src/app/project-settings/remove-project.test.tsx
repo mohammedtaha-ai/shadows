@@ -7,7 +7,7 @@ import { projectFixture, threadFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
-const PAGE = '/projects/p1/settings'
+const PAGE = '/projects/p1/settings?section=general'
 
 let open: TestApp | null = null
 afterEach(() => {
@@ -101,7 +101,7 @@ describe('remove project', () => {
     act(() => app.button('Remove project')?.click())
     await until(() => app.text().includes('PROJECT_HAS_THREADS'))
     expect(app.text()).toContain('the project has conversations')
-    expect(app.path()).toBe(PAGE)
+    expect(app.path()).toBe('/projects/p1/settings')
     await until(() => app.text().includes('This project has 1 conversation.'))
     expect(app.button('Remove')?.disabled).toBe(true)
   })

@@ -6,6 +6,10 @@ responsibility: Navigate application destinations over the current route.
 public_api:
   useOpenSettings: "() => (section: SectionId, agent?: string) => void. Open a settings section; retain the agent only for Agents."
   useCloseSettings: "() => () => void. Clear settings and agent search keys over the current route."
+  parseProjectSettingsSearch: "(search: Record<string, unknown>) => ProjectSettingsSearch. Keep only known section, agent_role, cli, panel and setup values."
+  useChangeProjectSettings: "() => (change: Partial<ProjectSettingsSearch>) => void. Change project-settings choices over the current route."
 obligations:
   - rule: Settings actions preserve unrelated URL search values and use the current route.
+    tested_by: web/src/app/navigation/index.test.ts
+  - rule: Project settings choices accept only known values and keep unrelated search values.
     tested_by: web/src/app/navigation/index.test.ts

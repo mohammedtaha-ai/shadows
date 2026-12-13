@@ -108,9 +108,12 @@ describe('the Planner switches', () => {
       'PATCH /api/projects/p1': () => new Promise<Response>(resolve => { finishModes = resolve }),
       [CLAUDE_PUT]: () => Response.json({ ...project, planner_reads_claude_md: true }),
     })
+    act(() => a.button('Allowed modes')!.click())
     await until(() => a.checkbox('Auto') !== undefined)
     act(() => a.checkbox('Auto')!.click())
     await until(() => finishModes !== undefined)
+    act(() => a.button('Agents')!.click())
+    await until(() => a.queryClient.isMutating() === 1 && switchOf(CLAUDE) !== null)
     act(() => switchOf(CLAUDE).click())
     await until(() => switchOf(CLAUDE).checked && !switchOf(CLAUDE).disabled)
     await act(async () => finishModes(Response.json({ ...project, allowed_modes: { 'claude-code': ['acceptEdits'] } })))

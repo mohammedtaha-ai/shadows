@@ -21,3 +21,11 @@ it('closing settings clears only settings search keys', () => {
   expect(options.to).toBe('.')
   expect(options.search({ settings: 'agents', agent: 'aylul', plan: 'plan-1' })).toEqual({ settings: undefined, agent: undefined, plan: 'plan-1' })
 })
+
+it('project settings choices drop unknown values and keep unrelated search', async () => {
+  const { parseProjectSettingsSearch, useChangeProjectSettings } = await import('./index')
+  expect(parseProjectSettingsSearch({ section: 'nope', agent_role: 'ui_ux', cli: 'codex', panel: 'access', setup: 'x' }))
+    .toEqual({ setup: undefined, section: undefined, agent_role: 'ui_ux', cli: 'codex', panel: 'access' })
+  useChangeProjectSettings()({ agent_role: 'planner' })
+  expect(navigate.mock.calls[0]![0].search({ cli: 'codex', plan: 'plan-1' })).toEqual({ cli: 'codex', plan: 'plan-1', agent_role: 'planner' })
+})
