@@ -1,0 +1,108 @@
+use super::hash;
+use super::native_catalog::{
+    NativeAvailability, NativeCli, NativeItem, NativeKind, NativeScope, NativeStatus,
+};
+use super::native_cli::NativeRequest;
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+pub(super) struct ClaudeCatalog;
+const BAD: NativeStatus = NativeStatus::InvalidOutput;
+
+impl ClaudeCatalog {
+    pub(super) fn decode(
+        bytes: &[u8],
+        profile: &str,
+        request: NativeRequest,
+    ) -> Result<Vec<NativeItem>, NativeStatus> {
+        let doc: Value = serde_json::from_slice(bytes).map_err(|_| BAD)?;
+        let (installed, available) = match request {
+            NativeRequest::Marketplace => (
+                doc["installed"].as_array().ok_or(BAD)?,
+                Some(doc["available"].as_array().ok_or(BAD)?),
+            ),
+            NativeRequest::Installed => (doc.as_array().ok_or(BAD)?, None),
+        };
+        let mut rows = BTreeMap::new();
+        for v in installed {
+            let id = v["id"].as_str().ok_or(BAD)?;
+            let scope = match v["scope"].as_str() {
+                Some("user") => NativeScope::User,
+                Some("local") => NativeScope::Local,
+                Some("project") => NativeScope::Project,
+                _ => NativeScope::Unknown,
+            };
+            let item = plugin(profile, id, scope, Some(v))?;
+            if rows.insert((id, scope as usize), item).is_some() {
+                return Err(BAD);
+            }
+        }
+        for v in available.into_iter().flatten() {
+            let id = v["pluginId"].as_str().ok_or(BAD)?;
+            let scope = NativeScope::User;
+            let mut item = plugin(profile, id, scope, None)?;
+            if v["name"] != item.name || v["marketplaceName"] != item.marketplace {
+                return Err(BAD);
+            }
+            item.description = v["description"]
+                .as_str()
+                .unwrap_or_default()
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(1024)
+                .collect();
+            let row = rows.entry((id, scope as usize)).or_insert(item.clone());
+            row.description = item.description;
+            row.revision = hash(&(&row.revision, &v["source"], &v["version"]));
+        }
+        Ok(rows.into_values().collect())
+    }
+}
+
+fn plugin(
+    profile: &str,
+    id: &str,
+    scope: NativeScope,
+    installed: Option<&Value>,
+) -> Result<NativeItem, NativeStatus> {
+    let (name, market) = id.rsplit_once('@').ok_or(BAD)?;
+    if id.len() > 512
+        || name.is_empty()
+        || market.is_empty()
+        || id.contains(['/', '\\'])
+        || id.chars().any(char::is_control)
+    {
+        return Err(BAD);
+    }
+    let key = hash(&(
+        NativeCli::ClaudeCode,
+        profile,
+        market,
+        name,
+        scope,
+        NativeKind::Plugin,
+    ));
+    let version = installed
+        .and_then(|v| v["version"].as_str())
+        .filter(|v| !v.is_empty() && v.len() <= 128)
+        .map(str::to_owned);
+    let revision = hash(&(
+        &key,
+        &version,
+        installed.map(|v| (&v["installedAt"], &v["lastUpdated"])),
+    ));
+    Ok(NativeItem {
+        key,
+        revision,
+        scope,
+        version,
+        name: name.into(),
+        description: String::new(),
+        marketplace: market.into(),
+        kind: NativeKind::Plugin,
+        parent_key: None,
+        installed: installed.is_some(),
+        availability: NativeAvailability::Ready,
+        reason: None,
+    })
+}

@@ -247,6 +247,7 @@ async fn no_get_route_changes_state() {
                 "id" if template.starts_with("/api/attempts/") => "read-attempt".into(),
                 "workflow" => workflow.to_string(),
                 "kind" if template.starts_with("/api/harnesses/") => "claude-code".into(),
+                "cli" => "claude-code".into(),
                 "version" | "task" => "1".into(),
                 "slug" if template.starts_with("/api/aylul/agents/") => "aylul".into(),
                 "agreement" => agreement["agreement_id"].as_str().unwrap().to_string(),
@@ -261,7 +262,9 @@ async fn no_get_route_changes_state() {
             };
             path = path.replace(&format!("{{{name}}}"), &value);
         }
-        if template == "/api/aylul/usage" {
+        if template == "/api/extensions/native/{cli}" {
+            path.push_str("?tab=marketplace");
+        } else if template == "/api/aylul/usage" {
             path.push_str("?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z");
         } else if template.ends_with("/code-where") {
             path.push_str("?topic=users");

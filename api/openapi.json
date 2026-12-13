@@ -6188,6 +6188,176 @@
         ],
         "type": "object"
       },
+      "NativeAvailability": {
+        "enum": [
+          "ready",
+          "setup_required",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "NativeCli": {
+        "enum": [
+          "claude-code",
+          "codex"
+        ],
+        "type": "string"
+      },
+      "NativeItem": {
+        "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/NativeAvailability"
+          },
+          "description": {
+            "type": "string"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NativeKind"
+          },
+          "marketplace": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/NativeScope"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "kind",
+          "marketplace",
+          "revision",
+          "installed",
+          "scope",
+          "availability"
+        ],
+        "type": "object"
+      },
+      "NativeKind": {
+        "enum": [
+          "plugin",
+          "skill",
+          "mcp"
+        ],
+        "type": "string"
+      },
+      "NativePage": {
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/NativeCli"
+          },
+          "featured_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NativeItem"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "profile_label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snapshot": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NativeStatus"
+          }
+        },
+        "required": [
+          "cli",
+          "profile_id",
+          "profile_label",
+          "snapshot",
+          "items",
+          "stale",
+          "status"
+        ],
+        "type": "object"
+      },
+      "NativeScope": {
+        "enum": [
+          "user",
+          "project",
+          "local",
+          "profile",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "NativeStatus": {
+        "enum": [
+          "ready",
+          "unavailable",
+          "timeout",
+          "unsupported",
+          "setup_required",
+          "invalid_output"
+        ],
+        "type": "string"
+      },
+      "NativeTab": {
+        "enum": [
+          "marketplace",
+          "installed",
+          "skills",
+          "mcp"
+        ],
+        "type": "string"
+      },
       "Need": {
         "description": "A task this one waits on through a `needs` link: a task of the same\nversion, or of another plan's latest version.",
         "properties": {
@@ -15309,6 +15479,97 @@
         ]
       }
     },
+    "/api/extensions/native/{cli}": {
+      "get": {
+        "operationId": "native_catalog",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tab",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeTab"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativePage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
     "/api/external-connections": {
       "get": {
         "operationId": "list_grants",
@@ -24081,6 +24342,10 @@
     }
   },
   "tags": [
+    {
+      "description": "Native CLI marketplaces",
+      "name": "extensions"
+    },
     {
       "description": "AYLUL agents, providers and write-only credentials",
       "name": "aylul"

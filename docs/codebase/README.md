@@ -98,6 +98,9 @@ pattern to follow, not merely an example.
 | `crates/core-agents/src/store/` | agent identity SQL | `crates/core-agents/contract.yaml` |
 | `crates/core-extensions/src/` | the shared extension library | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/model.rs` | public extension metadata | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_catalog.rs` | native catalog pages | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_cli.rs` | bounded provider invocation | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/claude_catalog.rs` | Claude catalog projection | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/files.rs` | bounded library file copies | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/mcp.rs` | MCP configuration commands | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/bundled.rs` | embedded library import | `crates/core-extensions/contract.yaml` |
@@ -114,6 +117,7 @@ pattern to follow, not merely an example.
 | `crates/core-person/src/store/` | person record SQL | `crates/core-person/contract.yaml` |
 | `crates/core-harness/src/extension_home.rs` | per-agent extension projection | `crates/core-harness/contract.yaml` |
 | `crates/shadows-http/src/aylul_extensions.rs` | extension HTTP translation | `crates/core-extensions/contract.yaml` |
+| `crates/shadows-http/src/native_extensions.rs` | native extension HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_extensions_tests.rs` | extension route acceptance | `crates/shadows-http/src/aylul_extensions.rs` |
 | `crates/shadows-http/src/planner_switches.rs` | Planner switch HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/core-turns/src/store/usage.rs` | atomic turn usage insertion | `crates/core-turns/contract.yaml` |
@@ -444,6 +448,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-lsp/src/lib.rs` | one language server, spoken to over stdio | `crates/shadows-lsp/src/lib.rs` |
 | `crates/shadows-lsp/src/client.rs` | the JSON-RPC client loop over a server's stdio | `crates/shadows-lsp/src/lib.rs` |
 | `crates/fake-acp/src/main.rs` | test apparatus that no product code links | `crates/fake-acp/contract.yaml` |
+| `crates/fake-acp/src/native_plugins.rs` | synthetic CLI marketplace | `crates/fake-acp/contract.yaml` |
 | `crates/fake-acp/src/handlers.rs` | fake protocol handler registration | `crates/fake-acp/src/main.rs` |
 | `crates/fake-acp/src/handlers/` | fake protocol request handling | `crates/fake-acp/src/main.rs` |
 | `crates/fake-acp/src/handlers/session.rs` | fake session lifecycle requests | `crates/fake-acp/src/session.rs` |

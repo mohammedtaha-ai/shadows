@@ -21,6 +21,7 @@ use crate::AppState;
 pub(super) fn build() -> OpenApiRouter<AppState> {
     let table = core::attachments(OpenApiRouter::with_openapi(crate::openapi::base()));
     let table = aylul::configuration(table);
+    let table = core::native(table);
     let table = aylul::agents(table);
     let table = core::design(table);
     let table = core::workspace(table);

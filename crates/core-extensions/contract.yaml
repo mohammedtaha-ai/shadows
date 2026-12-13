@@ -11,6 +11,9 @@ status: current
 source: crates/core-extensions/src
 
 modules:
+  native_catalog.rs: Bounded native marketplace snapshots, search and pagination.
+  native_cli.rs: Configured CLI profiles and bounded child lifetimes.
+  claude_catalog.rs: Claude list JSON projection without install paths.
   lib.rs: library commands and the projection guard
   model.rs: public extension metadata
   files.rs: bounded library file copies
@@ -68,6 +71,8 @@ shapes:
     note: Agent library and resolved MCP servers with a private guard held through home projection.
 
 functions:
+  with_native: Construct the shared service with configured native profiles.
+  native_page: Read a scoped CLI catalog without changing the library or SQLite.
   designer_snapshot: "Resolves the enabled Codex designer MCP servers and skills under the extension library guard."
   designer_extensions: "Lists project-specific Codex designer skill and MCP switches, plus unsupported plugins with a reason."
   set_designer_extension: "Sets a Codex designer skill or MCP switch by an idempotent person command without changing any Planner switch."

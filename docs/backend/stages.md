@@ -5,6 +5,20 @@ This file tracks the existing Shadows Core backend only. See
 
 ## Now
 
+### Native extensions
+
+[Approved plan](plans/2026-12-13-native-extensions.md) · follow each packet's files and tests.
+
+- [x] B1: Browse the Claude marketplace from a regular project installation · Accepted shared request. No AYLUL prerequisite.
+- [ ] B2: Discover the configured Codex market without blocking Claude · B1
+- [ ] B3: Inspect native packages, skills and MCP without loading them · B1–B2
+- [ ] B4: Record native changes and deliver reviewed Claude install and removal · B3
+- [ ] B5: Manage Codex installations through the dedicated profile · B4
+- [ ] B6: Save project access using explicit role and provider identity · B3–B5
+- [ ] B7: Apply verified Claude inputs before a Planner or designer starts · B6 and approval of the Claude runtime amendment
+- [ ] B8: Verify Codex role isolation in the managed home · B7 shared opening interface and approval of any Codex policy amendment
+- [ ] B9: Exercise the full project and provider matrix · B7–B8. Pair with F7 for the final human run.
+
 ### Project roles and independent design
 
 [Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.

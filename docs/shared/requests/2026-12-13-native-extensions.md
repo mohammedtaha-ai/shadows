@@ -1,6 +1,6 @@
 # Native Extensions and project agent settings
 
-- Requested by Mohammed on 2026-12-13. **Visual direction approved. Proposed API and task breakdown awaiting review.**
+- **Accepted by Mohammed on 2026-12-13.** Native controls require the runtime evidence below.
 - [Approved Extensions mockup and visual rules](../../frontend/specs/2026-12-13-native-extensions/README.md) · [Core policy](../../backend/specs/2026-12-13-native-extensions.md)
 - [Backend plan](../../backend/plans/2026-12-13-native-extensions.md) · [Frontend plan](../../frontend/plans/2026-12-13-native-extensions.md)
 
@@ -8,7 +8,7 @@
 
 Browse the actual catalog supplied by the selected CLI inside Shadows. Native installation, maintenance and updates belong to that CLI. Use the one Agent access detail from either entry point. Select a project and grant a capability to Planner or UI/UX Designer where enforceable. Open the same market from the agent and return to that exact project, role and CLI. Retain managed local items on their current paths. An unavailable CLI leaves the other CLI usable.
 
-## Proposed wire agreement
+## Wire agreement
 
 All paths below use `/api`. Use the existing OpenAPI transport, error envelope, ProjectId and string command IDs. JSON names are snake_case. No CLI commands, access tokens, secret inputs, arbitrary URLs or filesystem locations in these requests. The following model names are proposed additions.
 
@@ -81,4 +81,4 @@ AccessEdit = {command_id:string, expected_profile:string, expected_revision:inte
 2. B4 → B5 and F4 deliver reviewed native operations. B6 defines project access. B7 and B8 prove provider-specific delivery. F5 uses the verified access contract.
 3. F6 joins the routes and preserves return context. B9 and F7 exercise the integrated path with disposable evidence. Complete B9 before the final browser run.
 
-Each plan defines its own tests and commit scope. On approval transfer the tasks with dependencies to the corresponding stages files. Keep the single Extensions mockup and product specs after cleanup. No change to the running project is requested at this review checkpoint.
+Each plan defines its own tests and commit scope. Keep the single Extensions mockup and product specs after cleanup.

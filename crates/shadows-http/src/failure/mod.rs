@@ -176,6 +176,7 @@ impl Failure {
                 | ErrorCode::DecisionStale
                 | ErrorCode::ElementStale
                 | ErrorCode::InventoryStale
+                | ErrorCode::RevisionConflict
                 | ErrorCode::WorkflowFrozenImmutable => StatusCode::CONFLICT,
                 _ => StatusCode::UNPROCESSABLE_ENTITY,
             },

@@ -1,4 +1,7 @@
 mod app;
+pub use core_extensions::{
+    NativeCli, NativeFilter, NativeItem, NativePage, NativeProfiles, NativeStatus, NativeTab,
+};
 pub use core_runs::PlanUsage;
 pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};
 pub use core_runs::{Chooser, ExecutorChoice, ExecutorInput};

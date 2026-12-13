@@ -1,5 +1,13 @@
 //! The shared extension library, and each agent's and each project's switches over it.
 mod bundled;
+mod claude_catalog;
+mod native_catalog;
+mod native_cli;
+pub use native_catalog::{
+    NativeAvailability, NativeCli, NativeFilter, NativeItem, NativeKind, NativePage, NativeScope,
+    NativeStatus, NativeTab,
+};
+pub use native_cli::NativeProfiles;
 mod error;
 mod files;
 mod mcp;
@@ -25,7 +33,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use store::ExtensionsStore;
 
+fn hash(value: &impl serde::Serialize) -> String {
+    CommandContext::fingerprint(
+        "extension.native.v1",
+        &serde_json::to_value(value).expect("serializable native identity"),
+    )
+}
+
 pub struct Extensions {
+    native: native_catalog::Catalog,
     store: ExtensionsStore,
     secrets: Arc<core_secrets::Secrets>,
     /// Serializes library mutations against the harness's snapshot projection.
@@ -49,7 +65,24 @@ impl Extensions {
         agents: Arc<core_agents::Agents>,
         home_root: Option<PathBuf>,
     ) -> Arc<Self> {
+        Self::with_native(
+            storage,
+            secrets,
+            agents,
+            home_root,
+            NativeProfiles::default(),
+        )
+    }
+
+    pub fn with_native(
+        storage: Arc<Storage>,
+        secrets: Arc<core_secrets::Secrets>,
+        agents: Arc<core_agents::Agents>,
+        home_root: Option<PathBuf>,
+        profiles: NativeProfiles,
+    ) -> Arc<Self> {
         Arc::new(Self {
+            native: native_catalog::Catalog::new(profiles),
             store: ExtensionsStore::new(storage),
             secrets,
             lock: Arc::default(),

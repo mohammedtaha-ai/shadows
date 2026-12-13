@@ -6,6 +6,11 @@ use utoipa_axum::routes;
 use crate::AppState;
 
 #[inline(never)]
+pub(super) fn native(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table.routes(routes!(crate::native_extensions::catalog))
+}
+
+#[inline(never)]
 pub(super) fn attachments(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::attachments::upload))

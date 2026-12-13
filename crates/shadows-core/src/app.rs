@@ -21,7 +21,7 @@ use core_agents::Agents;
 use core_db::Storage;
 use core_design::Design;
 use core_events::Events;
-use core_extensions::Extensions;
+use core_extensions::{Extensions, NativeProfiles};
 use core_grants::Grants;
 use core_harness::{AylulOwners, Harness, SessionsConfig};
 use core_instructions::Instructions;
@@ -217,6 +217,7 @@ impl AppCore {
         secrets: Arc<Secrets>,
         home_root: Option<PathBuf>,
         projects: Projects,
+        profiles: NativeProfiles,
     ) -> AylulOwners {
         let providers = Providers::new(storage.clone(), secrets.clone());
         let agents = Agents::new(
@@ -228,7 +229,13 @@ impl AppCore {
         );
         AylulOwners {
             providers,
-            extensions: Extensions::new(storage.clone(), secrets, agents.clone(), home_root),
+            extensions: Extensions::with_native(
+                storage.clone(),
+                secrets,
+                agents.clone(),
+                home_root,
+                profiles,
+            ),
             agents,
             person: PersonSettings::new(storage),
         }
@@ -261,6 +268,16 @@ impl AppCore {
         storage: Arc<Storage>,
         config: SessionsConfig,
     ) -> Arc<Harness> {
+        Self::harness_with_native_for_tests(adapter, storage, config, NativeProfiles::default())
+    }
+
+    #[cfg(feature = "test-support")]
+    pub fn harness_with_native_for_tests(
+        adapter: Arc<ClaudeAdapter>,
+        storage: Arc<Storage>,
+        config: SessionsConfig,
+        profiles: NativeProfiles,
+    ) -> Arc<Harness> {
         let secrets = config
             .secrets
             .clone()
@@ -270,6 +287,7 @@ impl AppCore {
             secrets,
             config.aylul.as_ref().map(|c| c.home_root.clone()),
             crate::testing::projects(storage.clone()),
+            profiles,
         );
         let instructions = core_instructions::Instructions::new(storage.clone());
         let grants = crate::app::AppCore::grants_for_tests(
@@ -347,6 +365,10 @@ impl AppCore {
             secrets.clone(),
             config.aylul.as_ref().map(|c| c.home_root.clone()),
             projects.clone(),
+            NativeProfiles::new(
+                config.harness_path.clone(),
+                config.codex_path.clone().zip(config.codex_home.clone()),
+            ),
         );
         for slug in owners.agents.import_home_instructions().await? {
             tracing::warn!(slug, "agent.instructions_import_skipped");
