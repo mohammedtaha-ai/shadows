@@ -378,6 +378,20 @@ and permissions so each can evolve independently.
 | Compatibility | Supported CLIs, setup requirements and a reason when unavailable. A new provider cannot expand the role's authority. |
 | Session types | Standalone, linked or both. Define who can start each type, its prerequisites, allowed parent relationships and what happens if a parent disappears. |
 
+**Native extension inputs (approved by Mohammed, 2026-12-14).** Every open, resume
+and fork of a Claude Planner or Claude designer resolves the project's current
+native selection for the thread's role and passes it as that session's inputs. An
+access change never refuses a resume or a fork, and no record of earlier inputs is
+kept or compared. A selected skill arrives as a verified copy of its `SKILL.md`
+alone, in a plugin folder of the provider's package name; its siblings, hooks and
+servers never come with it. An item that fails verification is left out with its
+reason. The Planner keeps reading no user settings, so ambient plugins stay absent;
+the Claude designer reads the user, project and local settings, so plugins the
+person enabled in Claude Code stay provider-wide there. No real-adapter launch has
+yet proved hooks, siblings and disabled skills absent for a role, so outside the
+isolated test fixture every native row stays blocked
+([native extensions](../../backend/specs/2026-12-13-native-extensions.md#access-changes-and-existing-conversations)).
+
 Threads keeps the session origin even when the parent disappears. Grants uses
 one common tool set for a role plus the capabilities specific to its origin.
 The picker cannot grant permissions. See [designer eligibility and scope](2026-10-03-project-planning-workspace-design.md#designer-eligibility-and-scope)

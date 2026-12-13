@@ -1,6 +1,7 @@
 mod app;
 pub use core_extensions::{AccessChange, AccessEdit, AccessSaved, NativeAccess, SavedGrant};
 pub use core_extensions::{ChangeState, NativeChange, NativeReceipt};
+pub use core_extensions::{LeftOut, NativeOpening};
 pub use core_extensions::{NativeAction, NativeDetail, NativeRole};
 pub use core_extensions::{
     NativeCli, NativeFilter, NativeItem, NativePage, NativeProfiles, NativeStatus, NativeTab,

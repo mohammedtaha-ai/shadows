@@ -52,7 +52,7 @@ impl Extensions {
                     .cloned()
                     .collect();
                 let policy =
-                    NativePolicy.classify(item, NativeRole::Planner, &self.native.profiles);
+                    NativePolicy.classify(item, NativeRole::Planner, cli, &self.native.profiles);
                 let inventory = item.inventory;
                 return Ok(NativeDetail {
                     item: item.clone(),
@@ -99,6 +99,16 @@ impl NativeItem {
                 }
             })
             .collect()
+    }
+
+    /// A path's metadata when it is neither a link nor a reparse point.
+    pub(super) fn unlinked(path: &Path) -> Option<std::fs::Metadata> {
+        checked(path)
+    }
+
+    /// A regular file of at most 64 KiB under the same link refusal.
+    pub(super) fn bounded_file(path: &Path) -> Option<Vec<u8>> {
+        read(path)
     }
 }
 

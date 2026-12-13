@@ -91,7 +91,7 @@ impl Extensions {
             let generations = self.store.generations(cli, &profile, &packages).await?;
             for item in snapshot.items.iter().filter(|i| i.installed) {
                 for role in [NativeRole::Planner, NativeRole::UiUx] {
-                    let mut rule = NativePolicy.classify(item, role, &self.native.profiles);
+                    let mut rule = NativePolicy.classify(item, role, cli, &self.native.profiles);
                     if let Some(grant) = stored
                         .iter()
                         .find(|g| g.item_key == item.key && g.role == role)
@@ -269,7 +269,7 @@ impl Extensions {
                     parent.clone()
                 }
             };
-            let rule = NativePolicy.classify(item, change.role, &self.native.profiles);
+            let rule = NativePolicy.classify(item, change.role, cli, &self.native.profiles);
             if rule.scope != NativeAccessScope::Agent {
                 return Err(ExtensionsError::InvalidNative(rule.reason.unwrap_or_else(
                     || "This item cannot be granted to this role.".into(),

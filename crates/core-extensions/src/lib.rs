@@ -9,6 +9,7 @@ pub use native_access::{AccessChange, AccessEdit, AccessSaved, NativeAccess, Sav
 mod native_cli;
 pub use native_changes::{ChangeState, NativeChange, NativeReceipt};
 mod native_detail;
+mod native_opening;
 mod native_policy;
 pub use native_catalog::{
     NativeAvailability, NativeCli, NativeFilter, NativeItem, NativeKind, NativePage, NativeScope,
@@ -16,6 +17,7 @@ pub use native_catalog::{
 };
 pub use native_cli::NativeProfiles;
 pub use native_detail::{Inventory, NativeDetail};
+pub use native_opening::{LeftOut, NativeOpening};
 pub use native_policy::{
     NativeAccessScope, NativeAction, NativeEffect, NativeRole, NativeRule, NativeTiming,
 };

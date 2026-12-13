@@ -201,6 +201,38 @@ fn plugins_and_skills_reach_the_options() {
     );
 }
 
+/// Native folders ride with each path's own settings sources: the Planner
+/// reads none of the user's settings, the Claude designer keeps its three.
+#[test]
+fn native_folders_keep_each_paths_settings_sources() {
+    let planner = SessionSetup {
+        tools: Some(vec!["Skill".into()]),
+        plugins: vec!["/tmp/native".into()],
+        skills: Some(vec!["kit:layout".into()]),
+        ..Default::default()
+    };
+    let designer = SessionSetup {
+        tools: Some(vec!["Skill".into()]),
+        setting_sources: Some(vec!["user".into(), "project".into(), "local".into()]),
+        plugins: vec!["/tmp/native".into()],
+        claude_agent: Some("ui-ux"),
+        ..Default::default()
+    };
+    let options = |setup: &SessionSetup| {
+        serde_json::to_value(setup.meta().unwrap()).unwrap()["claudeCode"]["options"].clone()
+    };
+    let (planner, designer) = (options(&planner), options(&designer));
+    assert_eq!(planner["settingSources"], serde_json::json!([]));
+    assert_eq!(planner["strictMcpConfig"], true);
+    assert_eq!(planner["skills"], serde_json::json!(["kit:layout"]));
+    assert_eq!(
+        designer["settingSources"],
+        serde_json::json!(["user", "project", "local"])
+    );
+    assert!(designer.get("skills").is_none());
+    assert_eq!(designer["plugins"][0]["path"], "/tmp/native");
+}
+
 #[test]
 fn no_plugins_or_skills_sends_neither() {
     let setup = SessionSetup {

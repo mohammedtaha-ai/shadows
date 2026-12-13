@@ -14,6 +14,7 @@ use super::Harness;
 use crate::error::HarnessError;
 use crate::executor::ExecutorSession;
 use core_db::{Storage, StorageError};
+use core_extensions::{NativeCli, NativeOpening, NativeRole};
 use core_grants::GrantId;
 use core_instructions::{Instructions, InstructionsVersion};
 use core_projects::{AgentSetupStatus, ProjectId, Projects};
@@ -211,6 +212,10 @@ impl Setups {
             ),
             _ => None,
         };
+        let native = match claude {
+            true => Some(self.native_inputs(project, NativeRole::Planner).await),
+            false => None,
+        };
         let (grant, mut mcp) = match &self.mcp_url {
             Some(url) => {
                 let thread = thread.clone();
@@ -249,6 +254,15 @@ impl Setups {
                 tools.push("Skill".to_string());
                 skills = Some(switched.skills);
             }
+        }
+        if let Some(native) = native.filter(|n| n.native_items() > 0) {
+            plugins.extend(native.plugins().iter().cloned());
+            if !tools.iter().any(|t| t == "Skill") {
+                tools.push("Skill".to_string());
+            }
+            skills
+                .get_or_insert_with(Vec::new)
+                .extend(native.skills().iter().cloned());
         }
         let instructions = current.as_ref().map(|v| v.id.clone());
         self.lock().insert(
@@ -376,6 +390,10 @@ impl Setups {
                     .map(str::to_owned)
                     .to_vec(),
             );
+            // The designer keeps every skill its settings give it, so no skill
+            // list is sent; the copied folders hold only the selected skills.
+            let native = self.native_inputs(project, NativeRole::UiUx).await;
+            setup.plugins.extend(native.plugins().iter().cloned());
         }
         if let Some(url) = &self.mcp_url {
             let (thread_id, project) = (thread.clone(), project.clone());
@@ -671,6 +689,29 @@ impl Setups {
             Err(reason) => {
                 tracing::info!(project_id = %project, reason, "planner.claude_md_skipped");
                 None
+            }
+        }
+    }
+
+    /// The project's native selection for `role`, resolved for this opening.
+    /// A failure to read it opens without native items: an access change
+    /// never refuses an open, a resume or a fork.
+    async fn native_inputs(&self, project: &ProjectId, role: NativeRole) -> NativeOpening {
+        match self
+            .extensions
+            .native_opening(project, NativeCli::ClaudeCode, role)
+            .await
+        {
+            Ok(opening) => {
+                for left in opening.left_out() {
+                    tracing::info!(project_id = %project, item_key = %left.item_key,
+                        reason = %left.reason, "harness.native_item_left_out");
+                }
+                opening
+            }
+            Err(error) => {
+                tracing::warn!(project_id = %project, %error, "harness.native_inputs_unread");
+                NativeOpening::default()
             }
         }
     }
