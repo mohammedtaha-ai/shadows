@@ -278,6 +278,8 @@ enums:
 
 
 shared_in_transaction:
+  agent_setup: Reads the project's recorded designer setup decision.
+  set_agent_setup: Persists the setup decision with command replay in the Projects write.
   harness_fits_in: Threads checks project harness policy inside a hidden-thread write.
   retained_in: ProjectLifecycle reads retained metadata for removal replay.
   mark_removed_in: ProjectLifecycle soft-removes the project in its transaction.

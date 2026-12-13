@@ -129,6 +129,7 @@ dependencies:
   threads: crates/core-threads/contract.yaml
 
 functions:
+  design_origin: Resolves linked or standalone origin from a verified designer thread. Other grants return None.
   new: "(storage, mcp_url) -> Grants; AppCore constructs the service"
   from_recorded: Retained GrantId reconstruction for cross-owner database references.
   principal_resolution:
@@ -248,6 +249,7 @@ enums:
 
 
 shared_in_transaction:
+  check_designer_in: Verifies the designer grant against the project, thread and stored role.
   authorise_in: Approval authorization in the caller write.
   read_in: Approval provenance in the caller snapshot.
   issue_thread_grant_in: Harness issues the live session grant in its write.

@@ -729,6 +729,7 @@ enums:
 
 
 shared_in_transaction:
+  design_task_evidence_in: Reads project task contracts and workflow state including Draft versions for Screen eligibility.
   task_lineage_in: Returns the task id followed by its recorded copy ancestors, newest first.
   version_ids_in: 'Runs snapshots the version identities for a done-mark recheck in its mark write; all workflow SQL remains owned by Plans'
   task_context: Reads approved task context in one owner snapshot after live grant checks.

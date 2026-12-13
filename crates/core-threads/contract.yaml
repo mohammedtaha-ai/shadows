@@ -337,6 +337,24 @@ enums:
 
 
 shared_in_transaction:
+  check_handoff_question_in: Checks the exact stored question payload and command ID for the destination thread.
+  create_design_child_in: Creates a linked designer with its parent and offer in the same write.
+  create_designer_in: Creates a standalone designer with the initial selection at revision one.
+  design_child_in: Finds the child thread for a recorded offer.
+  design_delivery_in: Reads a delivered design message by destination thread and entry ID for replay.
+  design_offer_in: Reads the immutable parent and offered Screens by offer ID.
+  design_references_in: Reads reference cards for their original destination in ordinal order with an optional time cutoff.
+  design_targets_in: Returns the effective targets for a live designer.
+  designer_entries_in: Pages visible user, agent and design messages after an ordinal.
+  designer_offer_in: Resolves a live linked designer's offer.
+  designer_report_source_in: Resolves a visible message at the given thread ordinal for a report.
+  handoff_planner_in: Creates the Planner destination in the handoff write.
+  is_designer_in: Checks the stored UI/UX role independently of the parent link.
+  recent_designer_messages_in: Reads up to four latest design messages in ascending ordinal order.
+  record_design_offer_in: Records the parent thread and offered Screen pins under a new offer ID.
+  resolve_suggestion_in: Records one pending suggestion's resolution and journals the decision.
+  set_design_targets_in: Replaces a live standalone designer's selection and increments its scope revision.
+  suggestion_in: Reads a pending suggestion card belonging to the specified thread.
   has_live_project_threads_in: ProjectLifecycle checks live children before removal.
   attachment_in: Turns reads a thread-owned image in its prompt snapshot.
   attachment_refs_in: Turns validates ordered ids in turn, queue and steering transactions.

@@ -705,6 +705,7 @@ called_by_other_services:
 
 
 shared_in_transaction:
+  heard_design_references_in: Collects design handoff IDs from acknowledged context records for the thread.
   mark_context_heard_in: Harness acknowledges context with the successful turn completion transaction.
   permission_replay: Private store read; Harness classifies a permission answer's command before acting.
   record_permission_answer: Private store write of a classified permission answer and its command record.
