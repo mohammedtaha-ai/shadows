@@ -1,6 +1,6 @@
 # Native extensions for project agents
 
-**Proposed for engineering review, 2026-12-13.** The [approved experience](../../frontend/specs/2026-12-13-native-extensions/README.md) establishes where the person works. This document proposes the Core rules. Current [harness controls](../../core/specs/2026-09-24-harness-controls-design.md) and [local library](2026-10-21-settings-dialog-backend-design.md) remain authoritative until the corresponding amendments are approved.
+**Proposed for engineering review, 2026-12-13. The Claude runtime amendment (B7) approved by Mohammed on 2026-12-14, without per-session records: see [Access changes and existing conversations](#access-changes-and-existing-conversations).** The [approved experience](../../frontend/specs/2026-12-13-native-extensions/README.md) establishes where the person works. This document proposes the Core rules. Current [harness controls](../../core/specs/2026-09-24-harness-controls-design.md) and [local library](2026-10-21-settings-dialog-backend-design.md) remain authoritative until the corresponding amendments are approved.
 
 ## Native ownership
 
@@ -10,7 +10,7 @@ The person can browse each CLI's marketplace inside Shadows, inspect installed p
 |---|---|
 | AppCore | Supply the configured executables and home identities once to the existing Extensions service, also used by Harness. |
 | Extensions | Native discovery, evidence of support, mutation receipts, current access choices and effective session input. Keep the local AYLUL library separate. |
-| Harness | Resolve the real project, role, CLI and opening type. Persist the verified native session digest and check it before reuse. |
+| Harness | Resolve the real project, role, CLI and opening type, and pass the current verified selection to every opening. |
 | shadows-agent / shadows-process | Translate the effective setup to ACP or app-server, enforce pre-start controls and own subprocess lifetime respectively. |
 | Grants | Existing role and origin checks for Shadows tools, unchanged by a package. |
 | Instructions / Projects | Existing versioned instructions, project modes, links and Claude designer setup. |
@@ -48,18 +48,12 @@ Support is a property of the entire launch, including plugin hooks, commands, ag
 
 Resolve a fresh effective selection at open, resume, reconnect and fork. Use explicit inputs before any plugin may run. Retain the current Codex isolation (including disabled plugins, apps, hooks and untrusted root) unless a reviewed amendment and a real provider test establish narrower explicit exposure. A safe independent skill may be delivered through a verified provider-owned reference. Do not emulate a plugin by pasting instructions. Keep the exact Shadows server, restricted tools and grant lifecycle. If ambient configuration cannot be controlled, report the real scope or block the opening. A failed verification never broadens access. Reject stale selected entries with an actionable reason. When no new assignments exist, a marketplace outage alone cannot block a normal session.
 
-### Durable native session authority
+### Access changes and existing conversations
 
-Access changes affect the next native opening. A live session or stored transcript can retain previous context. Do not promise immediate withdrawal from a running process. A provider update that changes execution contents requires fresh approval before any affected managed launch.
-
-Harness records a versioned fingerprint of the actual verified native extension inputs for each managed project session, including an explicitly empty selection. Keep it independent of today's assignments and of the context-text digest. Bind the record to the thread, provider session ID, project, CLI and profile. Include role, origin, relevant policy version and canonical effective component identities, generations and approved revisions in the fingerprint. Exclude rotating grants, credentials, unrelated project edits and display text.
-
-On restart, reconnect, resume and the first native opening of an eligible Planner fork, compare the exact prior session record with the current verified inputs before using the old native ID. The fork reads its pinned source thread and session pair. Its own successful opening gets a separate record. Revoking the final assignment changes the effective set to empty and must still trigger comparison. Never infer prior authority from current grants, a missing row or an empty catalog.
-
-Unknown, corrupt, incompatible or mismatched records require a fresh conversation unless the adapter proves that all prior extension authority is discarded before any plugin can run. Keep history and source IDs intact. Explain the required action and do not open a replacement silently. A genuine new session with no selections can still start offline. Store successful evidence before exposing the session. Failed verification or persistence closes the attempted opening and revokes its grant.
+Access changes affect the next native opening. Every open, resume and fork resolves the current selection and passes it as the session's inputs. A conversation is never refused, and no new conversation is required, because its extensions changed: resume and fork keep working after a grant, a revocation or a provider update (Mohammed, 2026-12-14). What an earlier session already used may remain in its transcript and context; that is accepted. Shadows keeps no per-session record of past extension inputs and compares none. A live session is not changed while it runs. A provider update that changes execution contents still requires fresh approval before the changed item is delivered to any opening.
 
 ### Revocation independent of discovery
 
-Extensions returns saved references for the selected project, CLI and profile even when discovery is incomplete, the package disappeared or a new version has replaced it. An explicit revoke removes only the exact stored decision. It uses the saved revision, requires no provider call and never uninstalls anything. All new grants still require current verified inventory. No partial commits of mixed edits. Keep the opening fingerprints after revocation so a stale native session cannot inherit its former permissions.
+Extensions returns saved references for the selected project, CLI and profile even when discovery is incomplete, the package disappeared or a new version has replaced it. An explicit revoke removes only the exact stored decision. It uses the saved revision, requires no provider call and never uninstalls anything. All new grants still require current verified inventory. No partial commits of mixed edits.
 
 **OPEN — native capability matrix.** Close one row per provider, version, role and item kind with a controlled positive and negative launch trace, including an unselected sibling and an updated version. Until then the row stays blocked. Preserve browsing, existing managed switches and independent delivery of supported rows. Decisions that change existing harness policy belong in the harness controls spec before corresponding activation ships.
