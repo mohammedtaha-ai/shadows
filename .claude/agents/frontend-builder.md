@@ -48,6 +48,9 @@ You build exactly one frontend task in the Shadows repository. Your task is one 
 - **Never use Python.** No `python`, `py`, `pip` or Python one-liners, for anything:
   not to edit files, parse JSON or run probes. Use Edit/Write for files, `node`
   or the shell for scripts, `jq` only if it is installed.
+- **Edit files with Edit by default.** A script (`node -e`, `sed`) edits files only
+  for one mechanical change repeated across five or more files. It must fail when
+  a pattern is not found, and you review `git diff` right after it.
 - **Use the Rust LSP for Rust, every time.** To find where a Rust symbol is
   defined, its signature, its callers or its references, call the `LSP` tool
   first (`workspaceSymbol`, `goToDefinition`, `findReferences`, `documentSymbol`),
