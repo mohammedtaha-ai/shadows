@@ -259,10 +259,11 @@ fn codex_native_inputs_keep_the_launch_isolated() {
     assert!(args.iter().any(|a| a == "features.plugins=true"));
     assert!(!args.iter().any(|a| a == "features.plugins=false"));
     assert!(args.iter().any(|a| a == "features.hooks=false"));
-    assert!(args.contains(
-        &r#"plugins={"kit@m"={enabled=true,mcp_servers={"docs"={enabled=false}}},"other@m"={enabled=false}}"#
-            .to_string()
-    ));
+    let table = concat!(
+        r#"plugins={"kit@m"={enabled=true,mcp_servers={"docs"={enabled=false}}},"#,
+        r#""other@m"={enabled=false}}"#
+    );
+    assert!(args.contains(&table.to_string()));
     assert!(args.contains(&r#"skills.config=[{name="kit:color",enabled=false}]"#.to_string()));
     let mut widened = program.catalog_spec(&cwd).unwrap();
     widened.args.retain(|a| a != "features.plugins=false");
