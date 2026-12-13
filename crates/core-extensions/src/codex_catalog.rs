@@ -42,12 +42,21 @@ impl CodexCatalog {
                     .as_str()
                     .filter(|v| !v.is_empty() && v.len() <= 128)
                     .map(str::to_owned);
-                let scope = NativeScope::Profile;
+                let source_known = v["source"]["source"] == "local"
+                    && v["source"]["path"]
+                        .as_str()
+                        .is_some_and(|path| !path.is_empty());
+                let scope = if source_known {
+                    NativeScope::Profile
+                } else {
+                    NativeScope::Unknown
+                };
                 let key = hash(&(
                     NativeCli::Codex,
                     profile,
                     market,
                     &v["source"],
+                    &v["marketplaceSource"],
                     name,
                     scope,
                     NativeKind::Plugin,
@@ -78,5 +87,15 @@ impl CodexCatalog {
             }
         }
         Ok(rows.into_values().collect())
+    }
+
+    pub(super) fn confirms_change(bytes: &[u8], item: &NativeItem, install: bool) -> bool {
+        let Ok(doc) = serde_json::from_slice::<Value>(bytes) else {
+            return false;
+        };
+        doc["pluginId"] == format!("{}@{}", item.name, item.marketplace)
+            && doc["name"] == item.name
+            && doc["marketplaceName"] == item.marketplace
+            && (!install || doc["version"].as_str() == item.version.as_deref())
     }
 }

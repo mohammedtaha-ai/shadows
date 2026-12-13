@@ -15,7 +15,7 @@ modules:
   store/native_changes.rs: Record claims, recovery and reconciliation observations.
   native_detail.rs: Inspect supported components under provider cache roots without loading them.
   native_policy.rs: Classify provider-controlled or unverified access by project role.
-  codex_catalog.rs: Codex profile-scoped plugin JSON projection.
+  codex_catalog.rs: Codex profile-scoped plugin JSON projection and command-result identity checks.
   native_catalog.rs: Bounded native marketplace snapshots, search and pagination.
   native_cli.rs: Configured CLI profiles and bounded child lifetimes.
   claude_catalog.rs: Claude list JSON projection without install paths.
@@ -124,6 +124,8 @@ shared_in_transaction:
   remove_agent_in: Agent enablements removed in the caller write.
 
 obligations:
+  - rule: Codex changes require the configured profile, an unambiguous reviewed package and version, and a matching installed-state observation to confirm success.
+    tested_by: [switched_profile_rejects_reviewed_install, mismatched_codex_success_is_not_a_confirmed_install, missing_codex_success_is_not_a_confirmed_install]
   - rule: An import copies without holding the database writer, and a start removes a copy a crash left unfinished.
     tested_by: [an_import_copies_without_holding_the_writer, a_start_removes_an_unfinished_import]
   - rule: Tool names accept MCP's ASCII letters, digits, underscore, hyphen and dot up to 128 characters.

@@ -66,6 +66,28 @@ impl NativeProfiles {
         hash(&(cli, self.resolve(cli).map(|(_, h)| h)))
     }
 
+    pub(super) fn codex_change_allowed(&self) -> bool {
+        self.resolve(NativeCli::Codex).is_some()
+    }
+
+    pub(super) async fn verify_codex_change(
+        &self,
+        action: super::NativeAction,
+    ) -> Result<(), NativeStatus> {
+        let bytes = self
+            .invoke(
+                NativeCli::Codex,
+                vec!["plugin", codex_verb(action), "--help"],
+                15,
+            )
+            .await?;
+        let help = std::str::from_utf8(&bytes).map_err(|_| NativeStatus::InvalidOutput)?;
+        if !help.contains("PLUGIN[@MARKETPLACE]") || !help.contains("--json") {
+            return Err(NativeStatus::Unsupported);
+        }
+        Ok(())
+    }
+
     pub(super) async fn run(
         &self,
         cli: NativeCli,
@@ -98,7 +120,7 @@ impl NativeProfiles {
                 "--keep-data",
                 "--json",
             ],
-            _ => return Err(NativeStatus::Unsupported),
+            (NativeCli::Codex, action) => vec!["plugin", codex_verb(action), selector, "--json"],
         };
         self.invoke(cli, args, 90).await
     }
@@ -181,6 +203,13 @@ impl NativeProfiles {
             let _ = tokio::time::timeout(Duration::from_secs(2), child.wait()).await;
         }
         result
+    }
+}
+
+fn codex_verb(action: super::NativeAction) -> &'static str {
+    match action {
+        super::NativeAction::Install => "add",
+        super::NativeAction::Remove => "remove",
     }
 }
 

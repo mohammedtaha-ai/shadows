@@ -91,11 +91,19 @@ fn codex(home: std::path::PathBuf) {
 }
 
 fn change(dir: std::path::PathBuf, mode: String, args: Vec<String>, codex: bool) {
+    if codex && args.len() == 2 && args[1] == "--help" {
+        println!(
+            "Usage: codex plugin {} <PLUGIN[@MARKETPLACE]> --json",
+            args[0]
+        );
+        return;
+    }
     let present = dir.join("present");
+    let path = dir.join("plugins/cache/personal/layout/1");
     let selector = "layout@personal";
     let installed = present.exists();
     let item = json!({"pluginId":selector,"name":"layout","marketplaceName":"personal",
-        "source":{"source":"local","path":"kit"},"version":"1","installed":installed,
+        "source":{"source":"local","path":path},"version":"1","installed":installed,
         "enabled":installed,"installPolicy":"AVAILABLE","authPolicy":"ON_INSTALL"});
     let mut rows = vec![];
     if installed {
@@ -143,11 +151,34 @@ fn change(dir: std::path::PathBuf, mode: String, args: Vec<String>, codex: bool)
         std::thread::sleep(std::time::Duration::from_secs(2))
     }
     if install {
-        std::fs::write(present, "1").unwrap()
+        std::fs::write(present, "1").unwrap();
+        if codex {
+            std::fs::create_dir_all(path.join(".codex-plugin")).unwrap();
+            std::fs::write(
+                path.join(".codex-plugin/plugin.json"),
+                r#"{"name":"layout"}"#,
+            )
+            .unwrap();
+            std::fs::create_dir_all(path.join("skills/layout")).unwrap();
+            std::fs::write(
+                path.join("skills/layout/SKILL.md"),
+                "---\nname: layout\n---\nFixture skill",
+            )
+            .unwrap();
+        }
     } else {
         std::fs::remove_file(present).unwrap()
     }
-    if mode != "change-lost" {
+    if codex && mode == "change-malformed" {
+        println!("{}", json!({"pluginId":"different@personal"}));
+    } else if codex && mode != "change-lost" {
+        println!(
+            "{}",
+            json!({
+                "pluginId":selector,"name":"layout","marketplaceName":"personal","version":"1"
+            }),
+        );
+    } else if mode != "change-lost" {
         println!("{}", json!({"success":true}))
     }
 }
