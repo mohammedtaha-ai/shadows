@@ -16,7 +16,7 @@ This file tracks the existing Shadows Core backend only. See
 - [x] B5: Manage Codex installations through the dedicated profile · B4. Managed session acceptance is tracked in B8–B9.
 - [x] B6: Save project access using explicit role and provider identity · B3–B5
 - [x] B7: Apply verified Claude inputs before a Planner or designer starts · B6. Amendment approved 2026-12-14: no per-session records; resume and fork are never refused for an access change
-- [ ] B8: Verify Codex role isolation in the managed home · B7 shared opening interface and approval of any Codex policy amendment. **Blocked 2026-12-14:** step 3 needs the Codex launch (`features.plugins/apps/hooks=false`, untrusted root) to accept session-local native skill, plugin and MCP inputs; that is a Codex isolation amendment awaiting approval
+- [ ] B8: Verify Codex role isolation in the managed home · B7. Codex amendment approved 2026-12-14: exact-name skill, plugin and MCP inputs per session; apps and hooks stay disabled, root untrusted
 - [ ] B9: Exercise the full project and provider matrix · B7–B8. Pair with F7 for the final human run.
 
 ### Project roles and independent design
