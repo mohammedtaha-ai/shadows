@@ -62,6 +62,9 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "code_record_verdict",
             "code_server_added",
             "code_server_off",
+            "codex_designer_extension",
+            "codex_designer_instructions_version",
+            "codex_designer_mcp",
             "command_record",
             "context_forget",
             "design_command_result",
@@ -76,6 +79,8 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "design_part_plan",
             "design_part_waiver",
             "design_roadmap_proposal",
+            "design_session_offer",
+            "design_target_resolution",
             "design_thread_anchor",
             "design_vision_proposal",
             "design_vision_version",
@@ -94,12 +99,14 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "message_delivery",
             "message_group",
             "message_group_member",
+            "mockup_revision",
             "operation",
             "person_question",
             "plan",
             "planner_instructions_version",
             "planning_thread",
             "project",
+            "project_agent_setup",
             "project_extension",
             "project_link",
             "project_mcp",
@@ -146,7 +153,9 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0073 the task's executor choice and its saves, \
          0074 the external connections and their project scopes, \
          0075 the code record's verdicts, 0076 the code record, \
-         0080 the project's Planner switches)"
+         0080 the project's Planner switches, 0090 project agent setup, \
+         0091 Codex designer settings, 0092 design session offers, \
+         0093 mockup revisions, 0096 design target suggestion resolutions)"
     );
 
     storage.close().await.unwrap();
