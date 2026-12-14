@@ -15,7 +15,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 - [x] F4: Confirm native changes and recover a lost result · F3, B4 and B5 routes
 - [x] F5: Assign capabilities from an item or a role without changing installation · F1, F3, F4, B6. B7/B8 determine which rows can be enabled.
 - [x] F6: Make Browse marketplace a round trip from the selected agent · F1–F5
-- [ ] F7: Validate the approved layout and release paths · F6, B9. Live CLI evidence is separate from browser fixture acceptance.
+- [x] F7: Validate the approved layout and release paths · F6, B9. Fixture and layout evidence in `docs/evidence/2026-12-14-extensions-web.md`; live CLI acceptance pending Mohammed.
 
 ### Project roles and independent design
 
