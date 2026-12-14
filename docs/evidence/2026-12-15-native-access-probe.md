@@ -1,0 +1,107 @@
+# Native access probe: what each real agent sees with a granted plugin
+
+**Date:** 2026-12-15. **Base commit:** `a2a7d6f3`. **Task:** B11 of
+[the native extensions plan](../backend/plans/2026-12-13-native-extensions.md#task-b11-probe-what-each-real-agent-sees-with-a-granted-plugin).
+**CLIs:** Claude Code 2.1.347 through `@anthropic-ai/claude-agent-sdk` 0.3.318
+(the SDK the pinned ACP adapter uses), model `sonnet`; Codex CLI 0.177.3
+(`codex-win32-x64`), `codex app-server`. Both signed in on the subscription.
+
+## Setup
+
+- A scratch marketplace `probe-market` with two plugins, deleted after the run:
+  - `probe`: skills `probe-a` (code word `ALPHA-7731`) and `probe-b`
+    (`BRAVO-4419`), an MCP server `probedocs` and a `SessionStart` /
+    `UserPromptSubmit` hook. The server and the hook each append to a marker file.
+  - `other`: skill `probe-other` (`OTHER-9902`).
+- Installed with the CLIs into the Claude user profile
+  (`claude plugin marketplace add`, `claude plugin install`) and into the
+  dedicated Shadows Codex home `%LOCALAPPDATA%\shadows\codex-home`
+  (`codex plugin marketplace add`, `codex plugin add`), and removed the same way
+  at the end. `~/.claude/settings.json` and the Codex `config.toml` were
+  byte-equal to their backups afterwards.
+- A scratch git project as `cwd`. No Shadows daemon and no `shadows` MCP server
+  were involved: the probe measures what the CLI loads from the launch options.
+
+## Launch options
+
+**Claude Planner** (as `Setups::for_opening` and `SessionSetup::meta` build it):
+`tools: [Read, Grep, Glob, WebSearch, WebFetch, ToolSearch, Agent, TodoWrite, Bash, Skill]`,
+`settingSources: []`, `strictMcpConfig: true`, `allowedTools: [mcp__shadows__*]`,
+`plugins: [{type: local, path: <copied folder>}]`, where the folder is a plugin
+`shadows-skills` holding copies of `probe-a` and `probe-b`, and
+`skills: [shadows-skills:probe-a, shadows-skills:probe-b]`. Every tool call allowed.
+
+**Claude designer:** a copy of the managed `crates/core-projects/assets/ui-ux.md`
+at `.claude/agents/ui-ux.md` with `skills: [probe:probe-a, probe:probe-b]` added
+to its front matter; `agent: ui-ux`, `settingSources: [user, project, local]`,
+`strictMcpConfig: true`, `tools: [Read, Grep, Glob]` (no `Skill`). Confirmed once
+more with `claude -p --agent ui-ux --setting-sources user,project,local --strict-mcp-config --tools Read`.
+
+**Codex Planner and designer:** `codex app-server --listen stdio://` with
+`CODEX_HOME` the dedicated home and `-c` `features.apps=false`,
+`features.plugins=true`, `features.hooks=false`, `features.multi_agent=false`,
+`web_search="disabled"`, the project untrusted, and
+`plugins={"probe@probe-market"={enabled=true,mcp_servers={"probedocs"={enabled=false}}},"other@probe-market"={enabled=false}}`.
+The two roles differ only in their developer instructions; the launch is the
+same. Not reproduced: Shadows' `ask` permission profile and `windows.sandbox`;
+the probe used `approvalPolicy: never`, `sandbox: read-only`.
+
+## Results
+
+| Run | Skills the agent was given | Called or used | Absent | Hook ran | `probedocs` started |
+|---|---|---|---|---|---|
+| Claude Planner | `shadows-skills:probe-a`, `shadows-skills:probe-b` | both launched through `Skill` | `probe-other`, `other:probe-other`, `probe:probe-a`: "Unknown skill" | no | no |
+| Claude Planner, `probe-b` left out | `shadows-skills:probe-a` | `probe-a` launched, answered `ALPHA-7731` | `shadows-skills:probe-b` "Unknown skill"; `simplify` (a builtin skill): "not in this session's skills allowlist" | no | no |
+| Claude designer | none preloaded (no code word in context) | none | n/a | **yes**, both events | no |
+| Codex Planner | `probe:probe-a`, `probe:probe-b` in `skills/list` and named by the model | listed; reading `SKILL.md` was blocked by the probe's sandbox, so no code word | `other:probe-other` | no | no |
+| Codex designer | same as the Planner | same | `other:probe-other` | no | no |
+| Codex Planner, `skills.config=[{name="probe:probe-b",enabled=false}]` | `probe:probe-a` | listed | `probe:probe-b` (listed as disabled, model reports it unavailable), `other:probe-other` | no | no |
+
+## Findings
+
+1. **Claude Planner: isolated.** Its init lists Claude Code's builtin skills
+   (`design`, `simplify`, `plugin-authoring`, …) and the five `@builtin`
+   plugins, but the session `skills` list is an allowlist: the model saw only
+   the listed skills and a builtin skill call was refused. No user plugin, its
+   hook or its server loaded (`settingSources: []`). Leaving a skill out of the
+   copied folder and the list removes it.
+2. **Claude designer: the agent file's `skills:` is not preloaded when the agent
+   runs as the main thread.** With `agent: ui-ux` the model had no probe skill
+   text in its context, by the SDK and by `claude -p --agent`. Per the plan this
+   stops step 2: **B12's designer route (write `skills:` into `ui-ux.md`) needs
+   another design.** The `probe-b`-left-out variant was not run on this route.
+3. **Claude designer: user plugins leak.** With user settings read, every enabled
+   user plugin loads: its init listed 69 skills, among them `probe:probe-a`,
+   `probe:probe-b`, `other:probe-other` and the person's `superpowers:*`,
+   `codex:*`, `frontend-design:*`. The `probe` hook ran on `SessionStart` and
+   `UserPromptSubmit`, and the person's own `superpowers` and `i-have-adhd`
+   hooks injected text. Without the `Skill` tool the model could not invoke a
+   skill, but hook-injected text reached it. `strictMcpConfig` held: no user
+   plugin MCP server started and no `mcp__` tool was present.
+4. **Codex Planner and designer: isolated, apart from `HOME`.** The inline
+   `plugins` table exposes exactly the enabled plugin's two skills; the other
+   installed plugin is absent; the plugin's server stays off with
+   `mcp_servers.<name>.enabled=false`; hooks stay off. `skills.config` with
+   `enabled=false` hides a single skill from the model (`skills/list` still
+   reports it, marked disabled). The 38 further skills come from the person's
+   own `HOME` folders, recorded and not counted (Mohammed's ruling,
+   [future.md](../core/future.md) "Codex sessions see the person's own skills").
+   The `openai-curated-remote` plugins in the cache were not loaded.
+
+## Verdicts
+
+| Row | Verdict |
+|---|---|
+| Claude Planner | isolated |
+| Claude designer | leaks: every enabled user plugin's skills are loaded and its hooks run; the `skills:` preload does not apply to the main-thread agent |
+| Codex Planner | isolated (the person's `HOME` skills recorded, not counted) |
+| Codex designer | isolated (the person's `HOME` skills recorded, not counted) |
+
+## Not shown
+
+- A Codex model turn reading a probe `SKILL.md`: the probe's read-only sandbox
+  refused the read outside the workspace. Visibility is shown by `skills/list`
+  and by the model's own list, not by a code word.
+- Whether a listed-but-disabled Codex skill can be invoked by reading its file
+  by path.
+- The Claude designer run as a subagent, where `skills:` preload is documented.
