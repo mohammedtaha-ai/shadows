@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Check, LockKeyhole, Package } from 'lucide-react'
+import { ArrowLeft, CircleCheck, LockKeyhole, Package } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { type NativeCli, type NativeItem, nativeDetailQuery } from '@/api/native-extensions'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { ComponentList } from './component-list'
+import { ItemPicture } from './marketplace'
 import { ChangeReview } from './change-review'
 import { NativeAccessEditor } from './native-access-editor'
 import type { NativeRole } from '@/api/native-access'
@@ -19,6 +21,8 @@ export type DetailProps = {
   backLabel: string
   onBack: () => void
   onOpen: (key: string) => void
+  /** The project chooser for agent access, shown under the extension's name. */
+  chooser?: ReactNode
 }
 
 const KIND: Record<NativeItem['kind'], string> = { plugin: 'Plugin', skill: 'Skill', mcp: 'MCP server' }
@@ -27,7 +31,7 @@ const STATUS: Record<NativeItem['availability'], string> = { ready: 'Ready', set
 
 function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
   return (
-    <Button type="button" variant="ghost" size="sm" aria-label={`Back to ${label}`} onClick={onBack} className="-ml-2">
+    <Button type="button" variant="ghost" size="sm" aria-label={`Back to ${label}`} onClick={onBack} className="mt-5 mb-3.5 -ml-2 text-xs text-muted-foreground">
       <ArrowLeft aria-hidden className="size-3.5" />
       {label}
     </Button>
@@ -35,7 +39,7 @@ function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
 }
 
 /** The provider owns installation. The person reviews each change here. */
-export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, returnToAgent }: DetailProps) {
+export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, returnToAgent, chooser }: DetailProps) {
   const detail = useQuery(nativeDetailQuery(cli, item))
   const verified = !detail.isError && detail.data?.item.key === item ? detail.data : undefined
   const profileId = target?.profile ?? verified?.profile_id
@@ -47,6 +51,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
     return (
       <div className="space-y-4">
         <BackButton label={backLabel} onBack={onBack} />
+        {chooser}
         {editor}
         <section role="alert" aria-label="Extension unavailable" className="space-y-3">
           <h2 className="text-sm font-medium">Extension unavailable</h2>
@@ -87,31 +92,26 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
   ]
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-[14px]">
       <BackButton label={backLabel} onBack={onBack} />
-      <header className="flex flex-wrap items-center gap-3 border-b border-border pb-5">
-        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-muted text-lg font-medium text-muted-foreground">
-          {[...shown.name.trim()][0]?.toUpperCase() ?? '?'}
-        </span>
-        <div className="min-w-0 flex-1 basis-40">
-          <h2 dir="auto" className="break-words text-lg font-medium">{shown.name}</h2>
-          <p dir="auto" className="text-xs text-muted-foreground">{shown.description}</p>
+      <header className="!mt-0 flex flex-wrap items-center gap-[14px] border-b border-border pt-[3px] pb-[21px]">
+        <ItemPicture kind={shown.kind} size="lg" />
+        <div className="min-w-0 flex-1 basis-[150px]">
+          <h2 dir="auto" className="break-words text-[19px] font-semibold">{shown.name}</h2>
+          <p dir="auto" className="mt-1 text-xs text-muted-foreground">{shown.description}</p>
         </div>
         {shown.installed && (
-          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <Check aria-hidden className="size-3.5" />
+          <span className="inline-flex items-center gap-[5px] text-xs text-success">
+            <CircleCheck aria-hidden className="size-4" />
             Installed
           </span>
         )}
       </header>
 
-      {editor}
-      {!target?.role && verified && (!target?.profile || target.profile === verified.profile_id) &&
-        <ChangeReview key={detail.data.profile_id} cli={cli} item={item} detail={detail.data} />}
-      <section className="surface-panel flex gap-3 rounded-lg p-4">
-        <Package aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <section className="flex gap-3 rounded-xl border border-border bg-card px-4 py-[15px]">
+        <Package aria-hidden className="mt-[3px] size-4 shrink-0 text-accent-line" />
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-medium">{provider} · {KIND[shown.kind]}</p>
+          <p className="text-[13px] font-semibold">{provider} · {KIND[shown.kind]}</p>
           <p className="text-xs text-muted-foreground">
             {shown.parent_key != null ? 'Included with a package. Updates follow it.' : `Installation and updates stay in ${provider}.`}
           </p>
@@ -123,10 +123,15 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
         </div>
       </section>
 
-      <section className="surface-panel flex gap-3 rounded-lg p-4">
-        <LockKeyhole aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      {chooser}
+      {editor}
+      {!target?.role && verified && (!target?.profile || target.profile === verified.profile_id) &&
+        <ChangeReview key={detail.data.profile_id} cli={cli} item={item} detail={detail.data} />}
+
+      <section className="flex gap-3 rounded-xl border border-border bg-card px-4 py-[15px]">
+        <LockKeyhole aria-hidden className="mt-[3px] size-4 shrink-0 text-accent-line" />
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-medium">Managed by {provider}</p>
+          <p className="text-[13px] font-semibold">Managed by {provider}</p>
           <p dir="auto" className="text-xs text-muted-foreground">{impact}</p>
         </div>
       </section>

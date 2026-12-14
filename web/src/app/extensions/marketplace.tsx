@@ -1,6 +1,8 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Plus } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, CircleCheck, Package, Plus, Server, Sparkles, Zap } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { useState } from 'react'
+import { cn } from 'cn'
 import { ApiError } from '@/api/error'
 import { type NativeCli, type NativeItem, type NativePage, type NativeTab, nativePages, refreshNativePages } from '@/api/native-extensions'
 import { Button } from '@/components/ui/button'
@@ -16,7 +18,38 @@ const STATUS_LINE: Record<Exclude<NativePage['status'], 'ready'>, (cli: string) 
   invalid_output: cli => `${cli} gave a list Shadows could not read.`,
 }
 
-export function Marketplace({ cli, name, tab, q, onClear, onOpen }: { cli: NativeCli; name: string; tab: NativeTab; q: string; onClear: () => void; onOpen: (key: string) => void }) {
+const HEADING: Record<NativeTab, string> = { marketplace: 'Popular', installed: 'Installed plugins', skills: 'Skills', mcp: 'MCP servers' }
+
+/** A local pictogram per kind, tinted from the theme. Provider copy never supplies an image. */
+const PICTURE: Record<NativeItem['kind'], { Icon: typeof Package; tone: string }> = {
+  plugin: { Icon: Package, tone: 'var(--accent-line)' },
+  skill: { Icon: Zap, tone: 'var(--warning)' },
+  mcp: { Icon: Server, tone: 'var(--success)' },
+}
+
+export function ItemPicture({ kind, size = 'md' }: { kind: NativeItem['kind']; size?: 'sm' | 'md' | 'lg' }) {
+  const { Icon, tone } = PICTURE[kind]
+  return (
+    <span
+      aria-hidden
+      style={{ '--tone': tone } as CSSProperties}
+      className={cn(
+        'flex shrink-0 items-center justify-center bg-[color-mix(in_srgb,var(--tone)_12%,var(--card))] text-(--tone) shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--tone)_21%,transparent)]',
+        size === 'sm' && 'size-[34px] rounded-xl [&_svg]:size-[18px]',
+        size === 'md' && 'size-[39px] rounded-xl [&_svg]:size-[21px]',
+        size === 'lg' && 'size-11 rounded-2xl sm:size-[55px] [&_svg]:size-7',
+      )}
+    >
+      <Icon strokeWidth={1.85} />
+    </span>
+  )
+}
+
+export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess }: {
+  cli: NativeCli; name: string; tab: NativeTab; q: string; onClear: () => void; onOpen: (key: string) => void
+  /** Where Agent access leads, when a live project is known; the link is hidden otherwise. */
+  onAgentAccess?: () => void
+}) {
   const queryClient = useQueryClient()
   const pages = useInfiniteQuery(nativePages(cli, tab, q))
   const [refreshing, setRefreshing] = useState(false)
@@ -53,6 +86,7 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen }: { cli: Nativ
   if (first === undefined) return null
   const items = loaded.flatMap(page => page.items)
   const featured = first.featured_key == null ? undefined : items.find(item => item.key === first.featured_key)
+  const listed = featured === undefined ? items : items.filter(item => item.key !== featured.key)
 
   if (first.status !== 'ready') {
     return (
@@ -69,40 +103,45 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen }: { cli: Nativ
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>
-          <span dir="auto">{first.profile_label}</span> · {items.length} {items.length === 1 ? 'extension' : 'extensions'} loaded
-          {pages.hasNextPage ? ', more available' : ''}
-        </span>
-        <Button type="button" variant="ghost" size="sm" disabled={refreshing || pages.isFetching} onClick={() => { void refresh() }}>
-          Refresh list
-        </Button>
-      </div>
+    <div className="@container">
+      {featured !== undefined && <Featured item={featured} onOpen={onOpen} />}
       {first.stale && (
-        <p role="status" className="rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
+        <p role="status" className="mb-3 rounded-lg border border-border px-3 py-2 text-xs text-muted-foreground">
           This is the last list Shadows saved. Refresh to read {name} again.
         </p>
       )}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="text-base font-semibold tracking-[-0.15px]">{q.trim() === '' ? HEADING[tab] : 'Search results'}</h2>
+        <div className="flex items-center gap-1">
+          <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" disabled={refreshing || pages.isFetching} onClick={() => { void refresh() }}>
+            Refresh list
+          </Button>
+          {onAgentAccess !== undefined && (
+            <Button type="button" variant="ghost" size="sm" className="text-accent-line" onClick={onAgentAccess}>
+              Agent access
+              <ArrowRight aria-hidden />
+            </Button>
+          )}
+        </div>
+      </div>
       {refreshError !== null && <ErrorLine error={refreshError} />}
-      {featured !== undefined && (
-        <section aria-label="Featured" className="surface-panel rounded-lg p-4">
-          <ItemRow item={featured} onOpen={onOpen} />
-        </section>
-      )}
-      {items.length === 0 ? (
-        <div role="status" className="space-y-2 text-sm">
+      {listed.length === 0 ? (
+        <div role="status" className="space-y-2 py-9 text-center">
           {q.trim() === ''
-            ? <p>{tab === 'installed' ? `Nothing is installed in ${name} yet.` : `${name} lists no ${tab === 'skills' ? 'skills' : tab === 'mcp' ? 'MCP servers' : 'extensions'}.`}</p>
+            ? <>
+              <h3 className="text-base font-semibold">{tab === 'installed' ? 'No plugins installed' : 'Nothing listed'}</h3>
+              <p className="text-xs text-muted-foreground">{tab === 'installed' ? `Nothing is installed in ${name} yet.` : `${name} lists no ${tab === 'skills' ? 'skills' : tab === 'mcp' ? 'MCP servers' : 'extensions'}.`}</p>
+            </>
             : <>
-              <p>No extensions match <span dir="auto" className="font-medium">{q.trim()}</span>.</p>
-              <Button type="button" variant="outline" size="sm" onClick={onClear}>Clear search</Button>
+              <h3 className="text-base font-semibold">No matching extensions</h3>
+              <p className="text-xs text-muted-foreground">No extensions match <span dir="auto" className="font-medium">{q.trim()}</span>.</p>
+              <Button type="button" variant="outline" size="sm" className="mt-2" onClick={onClear}>Clear search</Button>
             </>}
         </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {items.map(item => (
-            <li key={item.key} className="surface-panel min-w-0 rounded-lg">
+        <ul className="mt-1 grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
+          {listed.map(item => (
+            <li key={item.key} className="flex min-w-0 items-center gap-1.5 border-b border-border py-2 @xl:py-[11px]">
               <ItemRow item={item} onOpen={onOpen} />
             </li>
           ))}
@@ -110,7 +149,7 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen }: { cli: Nativ
       )}
       {pages.error !== null && <ErrorLine error={pages.error} />}
       {pages.hasNextPage && (
-        <Button type="button" variant="outline" size="sm" disabled={pages.isFetchingNextPage} onClick={() => { void pages.fetchNextPage() }}>
+        <Button type="button" variant="outline" size="sm" className="mt-4" disabled={pages.isFetchingNextPage} onClick={() => { void pages.fetchNextPage() }}>
           {pages.error !== null ? 'Retry loading more' : 'Load more'}
         </Button>
       )}
@@ -118,35 +157,79 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen }: { cli: Nativ
   )
 }
 
-/** Provider copy is text only: no markup, no remote image. The icon is a local letter. The whole row opens the extension. */
-export function ItemRow({ item, onOpen }: { item: NativeItem; onOpen: (key: string) => void }) {
+/** The one item Core names as featured. Shown only when Core names one that is in the list. */
+function Featured({ item, onOpen }: { item: NativeItem; onOpen: (key: string) => void }) {
   return (
-    <button
-      type="button"
-      data-row-key={item.key}
-      onClick={() => onOpen(item.key)}
-      className="flex w-full min-w-0 gap-3 rounded-lg p-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+    <section
+      aria-label="Featured"
+      className="relative isolate mb-5 overflow-hidden rounded-2xl px-4 py-4 text-white shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--palette-accent-line)_30%,transparent)] @md:px-[22px] @md:py-5 bg-[radial-gradient(ellipse_at_82%_109%,color-mix(in_srgb,var(--palette-accent-line)_55%,transparent)_0,transparent_56%),linear-gradient(110deg,color-mix(in_srgb,var(--palette-accent)_22%,#0d0820)_5%,color-mix(in_srgb,var(--palette-accent)_45%,#0d0820)_65%,color-mix(in_srgb,var(--palette-accent)_55%,#0d0820))]"
     >
-      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-sm font-medium text-muted-foreground">
-        {[...item.name.trim()][0]?.toUpperCase() ?? '?'}
-      </span>
-      <span className="block min-w-0 space-y-1">
-        <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
-          <span dir="auto" className="break-words">{item.name}</span>
-          {item.installed && (
-            <span className="inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
-              <Check aria-hidden className="size-3" />
-              Installed
-            </span>
+      <div aria-hidden className="absolute inset-0 -z-20 bg-[radial-gradient(color-mix(in_srgb,var(--palette-accent-line)_35%,transparent)_0.9px,transparent_1px)] bg-size-[15px_15px] mask-[linear-gradient(90deg,transparent_24%,black_95%)]" />
+      <div aria-hidden className="absolute top-[45%] right-[14%] -z-10 scale-[.6] @md:right-[17%] @md:scale-100">
+        {[34, 10, -14].map((lift, index) => (
+          <span
+            key={lift}
+            style={{ transform: `translateY(${lift}px) scaleY(.68) rotate(45deg)` }}
+            className={cn(
+              'absolute -inset-[47px] grid size-[94px] place-items-center rounded-[22px] border border-[color-mix(in_srgb,var(--palette-accent-line)_45%,white)]',
+              index < 2
+                ? 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--palette-accent-line)_55%,transparent),color-mix(in_srgb,var(--palette-accent)_60%,transparent))]'
+                : 'bg-[linear-gradient(140deg,color-mix(in_srgb,var(--palette-accent-line)_35%,white),var(--palette-accent-line)_52%,var(--palette-accent))] shadow-[5px_6px_0_var(--palette-accent),0_0_36px_color-mix(in_srgb,var(--palette-accent-line)_55%,transparent)]',
+            )}
+          >
+            {index === 2 && <Zap className="size-[45px] -rotate-45 scale-y-125 fill-white text-white" strokeWidth={1.3} />}
+          </span>
+        ))}
+      </div>
+      <p className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-[1.5px] text-white/75 uppercase">
+        <Sparkles aria-hidden className="size-3.5" />
+        Featured {item.kind === 'mcp' ? 'MCP server' : item.kind}
+      </p>
+      <h2 dir="auto" className="mt-1 mb-0.5 text-xl font-semibold tracking-[-0.5px] break-words @md:text-[23px]">{item.name}</h2>
+      <p dir="auto" className="max-w-[72%] text-xs text-white/85 @md:max-w-[64%] @md:text-[13px]">{item.description}</p>
+      <button
+        type="button"
+        data-row-key={item.key}
+        onClick={() => onOpen(item.key)}
+        className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#f4efff] px-3 py-[7px] text-xs font-semibold text-[#2b154f] outline-none hover:bg-[#ded0ff] focus-visible:ring-3 focus-visible:ring-white/60"
+      >
+        {item.installed ? 'Manage' : 'View'} {item.kind === 'mcp' ? 'MCP server' : item.kind}
+        <ArrowUpRight aria-hidden className="size-4" />
+      </button>
+    </section>
+  )
+}
+
+/** Provider copy is text only: no markup, no remote image. The name opens the extension; the side action opens the same review. */
+export function ItemRow({ item, onOpen }: { item: NativeItem; onOpen: (key: string) => void }) {
+  const action = item.installed ? `Manage ${item.name}` : item.kind === 'plugin' ? `Review installation of ${item.name}` : undefined
+  return (
+    <>
+      <button
+        type="button"
+        data-row-key={item.key}
+        onClick={() => onOpen(item.key)}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-[3px] py-[5px] text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 @3xl:gap-[11px]"
+      >
+        <ItemPicture kind={item.kind} />
+        <span className="flex min-w-0 flex-col gap-0.5 break-words">
+          <span dir="auto" className="text-[13px] font-semibold">{item.name}</span>
+          <span dir="auto" className="line-clamp-2 text-xs text-muted-foreground">{item.description}</span>
+        </span>
+      </button>
+      {action !== undefined && (
+        <button
+          type="button"
+          aria-label={action}
+          onClick={() => onOpen(item.key)}
+          className={cn(
+            'flex size-[31px] shrink-0 items-center justify-center rounded-lg border outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:size-11',
+            item.installed ? 'border-transparent text-success hover:bg-muted/40' : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
           )}
-        </span>
-        <span dir="auto" className="block line-clamp-2 text-xs text-muted-foreground">{item.description}</span>
-        <span className="block text-xs text-faint-foreground">
-          <span dir="auto">{item.marketplace}</span>
-          {item.version != null && <> · v{item.version}</>}
-        </span>
-      </span>
-      {!item.installed && item.kind === 'plugin' && <Plus aria-hidden className="ml-auto size-4 shrink-0 self-center text-muted-foreground" />}
-    </button>
+        >
+          {item.installed ? <CircleCheck aria-hidden className="size-4" /> : <Plus aria-hidden className="size-4" />}
+        </button>
+      )}
+    </>
   )
 }

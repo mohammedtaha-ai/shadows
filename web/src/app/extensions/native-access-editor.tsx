@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { Flower, Layers } from 'lucide-react'
+import { type CSSProperties, useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { nativeAccessQuery, saveNativeAccess, type AccessEdit, type NativeRole } from '@/api/native-access'
 import type { NativeCli, NativeDetail } from '@/api/native-extensions'
@@ -19,6 +20,15 @@ type Props = {
   onSaved?: () => void
 }
 const labels = { planner: 'Planner', ui_ux: 'UI/UX Designer' }
+/** The roles' own marks: Planner layers in violet, designer petals in rose. */
+const marks = { planner: { Icon: Layers, tone: 'var(--accent-line)' }, ui_ux: { Icon: Flower, tone: 'var(--destructive-foreground)' } }
+function RoleMark({ role }: { role: NativeRole }) {
+  const { Icon, tone } = marks[role]
+  return <span aria-hidden style={{ '--tone': tone } as CSSProperties}
+    className="flex size-[34px] shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--tone)_12%,var(--card))] text-(--tone) shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--tone)_21%,transparent)]">
+    <Icon className="size-[18px]" strokeWidth={1.85} />
+  </span>
+}
 type Change = AccessEdit['changes'][number]
 
 export function NativeAccessEditor({ projectId, projectName, cli, item, profileId, role, detail, cancel, onSaved }: Props) {
@@ -88,12 +98,16 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
       }
     } finally { lock.current = false; setBusy(false) }
   }
-  return <section aria-label="Agent access" className="surface-panel space-y-3 rounded-xl p-4 text-sm">
-    <h3 className="font-medium">Agent access · <bdi>{projectName}</bdi> · {provider}</h3>
-    <p className="text-xs text-muted-foreground">Changes apply at the next opening. Running sessions and earlier messages stay unchanged.</p>
+  return <section aria-label="Agent access" className="space-y-2 pt-2 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h3 className="text-base font-semibold tracking-[-0.15px]">Agent access</h3>
+      <span className="rounded-[7px] border border-border bg-card px-2 py-[3px] text-[11px] text-muted-foreground"><bdi>{projectName}</bdi> · {provider}</span>
+    </div>
+    <p className="text-xs text-muted-foreground">Changes apply at the next {provider} session. Running sessions and earlier messages stay unchanged.</p>
     {data.reason && <p className="text-xs">{data.reason}</p>}
-    {stale.map(s => <div key={s.role} className="space-y-2 break-all">
-      <p>{labels[s.role]} · Saved revision {s.item_revision}</p>
+    {stale.map(s => <div key={s.role} className="flex flex-wrap items-center gap-3 border-b border-border py-3.5 break-all">
+      <RoleMark role={s.role} />
+      <p className="min-w-0 flex-1 text-[13px] font-semibold">{labels[s.role]} · Saved revision {s.item_revision}</p>
       <Button size="sm" variant="outline" disabled={busy || changed || !!retry} onClick={() => void submit([{...s, enabled:false}])}>
         {role ? 'Revoke access' : 'Revoke access for ' + labels[s.role]}
       </Button>
@@ -102,28 +116,33 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
       const original = saved.some(s => s.role === r.role)
       const checked = edits.find(e => e.role === r.role)?.enabled ?? original
       const writable = current && data.complete && r.scope === 'agent' && r.item.revision === detail?.item.revision
-      return <div key={r.role} className="space-y-1">
-        {writable ? <label className="flex items-center gap-2">
-          <input type="checkbox" className="accent-primary" checked={checked} disabled={busy || changed || !!retry}
+      return <div key={r.role} className="flex items-center gap-3 border-b border-border py-3.5">
+        <RoleMark role={r.role} />
+        <div className="min-w-0 flex-1 space-y-0.5">
+        {writable ? <label className="flex min-h-8 cursor-pointer items-center justify-between gap-3 text-[13px] font-semibold">
+          <span>{labels[r.role]}</span>
+          <input type="checkbox" role="switch" checked={checked} disabled={busy || changed || !!retry}
+            className="relative h-[21px] w-[35px] shrink-0 cursor-pointer appearance-none rounded-full bg-faint-foreground/45 outline-none transition-colors before:absolute before:top-[3px] before:left-[3px] before:size-[15px] before:rounded-full before:bg-white before:transition-[left] checked:bg-primary checked:before:left-[17px] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50 motion-reduce:transition-none motion-reduce:before:transition-none"
             onChange={() => {
               const next = edits.filter(e => e.role !== r.role)
               if (!checked !== original) next.push({role:r.role, item_key:item, item_revision:r.item.revision, enabled:!checked})
               setBase(next.length ? data.revision : undefined)
               setEdits(next)
               setMessage('')
-            }} />{labels[r.role]}
-        </label> : <p>{labels[r.role]} · {r.scope === 'provider' ? 'Managed by ' + provider : r.scope === 'built_in' ? 'Built-in' : 'Unavailable'}</p>}
+            }} />
+        </label> : <p className="text-[13px] font-semibold">{labels[r.role]} · {r.scope === 'provider' ? 'Managed by ' + provider : r.scope === 'built_in' ? 'Built-in' : 'Unavailable'}</p>}
         <p className="text-xs text-muted-foreground">{r.reason} Effective access · {r.effective} · {r.applies.replaceAll('_',' ')}</p>
+        </div>
       </div>
     })}
     {!rules.length && !saved.length && <p>No access available for this item.</p>}
     {message && <p role="status">{message}</p>}
     {changed && <Button size="sm" variant="outline" disabled={busy} onClick={reset}>Review changes</Button>}
-    <div className="flex flex-wrap gap-2">
-      {retry ? <Button size="sm" disabled={busy || changed} onClick={() => void submit(retry.changes)}>Retry save</Button>
+    <div className="flex flex-wrap justify-end gap-2 pt-2">
+      <Button variant="outline" disabled={busy} onClick={() => { reset(); cancel() }}>Cancel</Button>
+      {retry ? <Button className="font-semibold" disabled={busy || changed} onClick={() => void submit(retry.changes)}>Retry save</Button>
         : !stale.length && current && rules.some(r=>r.scope === 'agent') &&
-          <Button size="sm" disabled={busy || changed || !data.complete || !edits.length || edits.length > 100} onClick={() => void submit(edits)}>Save access</Button>}
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => { reset(); cancel() }}>Cancel</Button>
+          <Button className="font-semibold" disabled={busy || changed || !data.complete || !edits.length || edits.length > 100} onClick={() => void submit(edits)}>Save access</Button>}
     </div>
   </section>
 }

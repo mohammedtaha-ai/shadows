@@ -4,6 +4,7 @@ import { attemptFor } from '@/api/command-id'
 import { ApiError } from '@/api/error'
 import { changeNative, nativeReceipt, providerKey, reconcileNative, type NativeChange } from '@/api/native-changes'
 import type { NativeCli, NativeDetail } from '@/api/native-extensions'
+import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { previousChange, remember } from './change-attempt'
 
@@ -77,7 +78,7 @@ export function ChangeReview({ cli, item, detail }: Props) {
     } finally { lock.current = false; setBusy(false) }
   }
   if (!pending && !message && !canReview && !review) return null
-  return <section aria-label="Package change" className="surface-panel space-y-3 rounded-xl p-4 text-sm">
+  return <section aria-label="Package change" className="space-y-3 text-sm">
     {message && <p role="status">{message}</p>}
     {temporary && pending && <p role="alert">Recovery is limited to this page. Keep it open.</p>}
     {pending ? <div className="flex flex-wrap items-center gap-2">
@@ -87,21 +88,22 @@ export function ChangeReview({ cli, item, detail }: Props) {
       {retry && detail?.profile_id === pending.expected_profile &&
         <Button size="sm" disabled={busy} onClick={() => void send('submit')}>Retry same request</Button>}
     </div> : review ? <div className="space-y-3" onKeyDown={e => { if (e.key === 'Escape') setReview(undefined) }}>
-      <h3 className="font-medium break-words">{review.item.name} · {provider} / {review.profile_label}</h3>
-      <p className="text-xs break-words">{review.item.marketplace} · {review.item.scope} · {review.item.version ?? 'Version unknown'}</p>
-      <p className="text-xs">{review.inventory === 'unknown' ? 'Component inventory unavailable.' :
+      <h3 className="text-base font-semibold break-words">{review.item.name} · {provider} / {review.profile_label}</h3>
+      <p className="text-xs text-muted-foreground break-words">{review.item.marketplace} · {review.item.scope} · {review.item.version ?? 'Version unknown'}</p>
+      <p className="text-xs text-muted-foreground">{review.inventory === 'unknown' ? 'Component inventory unavailable.' :
         'Includes ' + (review.components.map(c => c.name).join(', ') || 'no listed components')}</p>
-      <p className="text-xs">{review.impact} {review.item.installed
+      <p className="text-xs text-muted-foreground">{review.impact} {review.item.installed
         ? 'Removal can affect every project using this profile.'
         : 'The provider may enable this package by default. This does not grant agent access.'}</p>
       {!current && <p role="alert">Details changed. Cancel and review again.</p>}
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" autoFocus disabled={!current || busy} onClick={() => void send('submit')}>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={() => setReview(undefined)}>Cancel</Button>
+        <Button autoFocus variant={review.item.installed ? 'destructive' : 'default'} className="font-semibold" disabled={!current || busy} onClick={() => void send('submit')}>
+          {!review.item.installed && <Download aria-hidden />}
           {review.item.installed ? 'Remove from ' : 'Install in '}{provider}
         </Button>
-        <Button variant="outline" size="sm" onClick={() => setReview(undefined)}>Cancel</Button>
       </div>
-    </div> : canReview && <Button size="sm" onClick={() => { setMessage(''); setReview(detail) }}>
+    </div> : canReview && <Button variant={action === 'install' ? 'default' : 'outline'} onClick={() => { setMessage(''); setReview(detail) }}>
       {action === 'install' ? 'Review installation' : 'Review removal'}
     </Button>}
   </section>

@@ -1,5 +1,6 @@
 import { CircleAlert } from 'lucide-react'
 import type { NativeItem } from '@/api/native-extensions'
+import { ItemPicture } from './marketplace'
 
 const AVAILABILITY: Record<NativeItem['availability'], string | null> = {
   ready: null,
@@ -12,7 +13,7 @@ export function ComponentList({ title, items, onOpen }: { title: string; items: 
   if (items.length === 0) return null
   return (
     <section aria-label={title} className="space-y-1">
-      <h2 className="text-sm font-medium">{title}</h2>
+      <h2 className="text-base font-semibold tracking-[-0.15px]">{title}</h2>
       <ul>
         {items.map(item => {
           const problem = AVAILABILITY[item.availability]
@@ -24,11 +25,9 @@ export function ComponentList({ title, items, onOpen }: { title: string; items: 
                 onClick={() => onOpen(item.key)}
                 className="flex w-full min-w-0 items-start gap-3 rounded-lg px-1 py-3 text-left outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
               >
-                <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-medium text-muted-foreground">
-                  {[...item.name.trim()][0]?.toUpperCase() ?? '?'}
-                </span>
+                <ItemPicture kind={item.kind} size="sm" />
                 <span className="block min-w-0 flex-1 space-y-0.5">
-                  <span dir="auto" className="block break-words text-sm font-medium">{item.name}</span>
+                  <span dir="auto" className="block break-words text-[13px] font-semibold">{item.name}</span>
                   <span dir="auto" className="block line-clamp-2 text-xs text-muted-foreground">{item.description}</span>
                   {problem !== null && (
                     <span className="flex items-start gap-1.5 text-xs text-muted-foreground">

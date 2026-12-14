@@ -9,6 +9,10 @@ version: 1
 status: current
 source: web/src/app/extensions
 loading: Initial reads use a labelled SkeletonContent region; cached pages stay visible during a refresh.
+# Look: docs/frontend/specs/2026-12-13-native-extensions/shadows-extensions.html, matched by
+# Mohammed's ruling of 2026-12-14. Pictograms are local Lucide icons chosen by kind, never
+# provider artwork. The Installed count shows only when Core returned the whole installed list
+# on one page; a partial count is never shown.
 
 shapes: {}
 
@@ -27,18 +31,18 @@ components:
     # Confirm the exact review and persist only command identity and scope for explicit recovery.
   ExtensionsPage:
     signature: "() => JSX.Element"
-    # Route body for /extensions. Search keys cli, tab, q and item live in the URL; Marketplace, Installed, Skills and MCP servers are the tabs. The list stays mounted but hidden under a detail, so Back finds its pages, search, scroll and focused row. A provider change closes the detail.
+    # Route body for /extensions. Search keys cli, tab, q and item live in the URL; Marketplace, Installed, Skills and MCP servers are the tabs. The list stays mounted but hidden under a detail, so Back finds its pages, search, scroll and focused row. A provider change closes the detail. Agent access leads to the origin or chosen live project only; with neither it is hidden.
   Marketplace:
-    signature: "({ cli, name, tab, q, onClear, onOpen }) => JSX.Element"
-    # A row opens the extension for review. The catalog itself never sends a change.
+    signature: "({ cli, name, tab, q, onClear, onOpen, onAgentAccess? }) => JSX.Element"
+    # A row and its side action open the extension for review. The catalog itself never sends a change. The featured banner shows only the item Core names in featured_key, and that item leaves the grid.
   ExtensionDetail:
-    signature: "({ cli, item, backLabel, onBack, onOpen }) => JSX.Element"
+    signature: "({ cli, item, backLabel, onBack, onOpen, target?, returnToAgent?, chooser? }) => JSX.Element"
     # A failed read hides earlier actions but permits checking an unresolved change.
   ComponentList:
     signature: "({ title, items, onOpen }) => JSX.Element"
     # A package skills or MCP servers; one that is not ready stays listed with Core reason.
   CatalogSearch:
-    signature: "({ value, label, onChange }) => JSX.Element"
+    signature: "({ value, label, placeholder, onChange }) => JSX.Element"
     # Reports the text after a short pause, at most 160 characters; Clear empties it at once.
 
 obligations:
