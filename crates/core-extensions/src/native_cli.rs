@@ -10,6 +10,8 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 pub struct NativeProfiles {
     #[cfg(feature = "test-support")]
     isolated: bool,
+    #[cfg(feature = "test-support")]
+    codex_read_seconds: Option<u64>,
     claude: Option<PathBuf>,
     claude_home: Option<PathBuf>,
     codex: Option<(PathBuf, PathBuf)>,
@@ -26,6 +28,8 @@ impl NativeProfiles {
         Self {
             #[cfg(feature = "test-support")]
             isolated: false,
+            #[cfg(feature = "test-support")]
+            codex_read_seconds: None,
             claude: Some(claude),
             claude_home: std::env::var_os("CLAUDE_CONFIG_DIR")
                 .map(PathBuf::from)
@@ -38,6 +42,25 @@ impl NativeProfiles {
     pub fn isolated_fixture(mut self) -> Self {
         self.isolated = true;
         self
+    }
+    /// A shorter Codex read bound, so a test proves a stalled read times out
+    /// without waiting the production two minutes.
+    #[cfg(feature = "test-support")]
+    pub fn with_codex_read_seconds(mut self, seconds: u64) -> Self {
+        self.codex_read_seconds = Some(seconds);
+        self
+    }
+    fn codex_read_seconds(&self) -> u64 {
+        // Codex pages OpenAI's remote catalog before it answers a list.
+        const CODEX_READ_SECONDS: u64 = 120;
+        #[cfg(feature = "test-support")]
+        {
+            self.codex_read_seconds.unwrap_or(CODEX_READ_SECONDS)
+        }
+        #[cfg(not(feature = "test-support"))]
+        {
+            CODEX_READ_SECONDS
+        }
     }
     pub(super) fn isolated(&self) -> bool {
         #[cfg(feature = "test-support")]
@@ -113,10 +136,9 @@ impl NativeProfiles {
             NativeRequest::Marketplace => vec!["plugin", "list", "--available", "--json"],
             NativeRequest::Installed => vec!["plugin", "list", "--json"],
         };
-        // Codex pages OpenAI's remote catalog before it answers a list.
         let seconds = match cli {
             NativeCli::ClaudeCode => 15,
-            NativeCli::Codex => 120,
+            NativeCli::Codex => self.codex_read_seconds(),
         };
         self.invoke(cli, args, seconds).await
     }

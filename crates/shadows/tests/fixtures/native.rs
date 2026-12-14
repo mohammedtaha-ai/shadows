@@ -37,8 +37,11 @@ pub async fn both(dir: &std::path::Path, mode: &str) -> app::App {
     std::fs::create_dir_all(&home).unwrap();
     std::fs::write(home.join("scenario"), mode).unwrap();
     std::fs::write(dir.join("scenario"), "regular").unwrap();
+    // The fixture's stall outlasts 15 seconds, so a stalled Codex read times out
+    // without the test waiting the production bound.
     let profiles = NativeProfiles::new(fake_acp_path(), Some((fake_acp_path(), home)))
-        .with_claude_home(dir.to_owned());
+        .with_claude_home(dir.to_owned())
+        .with_codex_read_seconds(15);
     app::test_app_with_native(dir, profiles).await
 }
 
