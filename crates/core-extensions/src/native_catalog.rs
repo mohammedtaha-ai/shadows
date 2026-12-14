@@ -376,27 +376,34 @@ impl Extensions {
             row.installed += usize::from(item.installed);
         }
         marketplaces.sort_by(|a, b| (a.source, &a.name).cmp(&(b.source, &b.name)));
+        // A search's relevance: exact name, name prefix, name contains, description only.
+        let relevance = |i: &NativeItem| {
+            let name = i.name.to_lowercase();
+            if q.is_empty() || name == q {
+                Some(0)
+            } else if name.starts_with(&q) {
+                Some(1)
+            } else if name.contains(&q) {
+                Some(2)
+            } else {
+                i.description.to_lowercase().contains(&q).then_some(3)
+            }
+        };
         let mut matched: Vec<_> = data
             .iter()
             .flat_map(|s| s.items.iter())
             .filter(|i| i.kind == kind)
             .filter(|i| market.as_ref().is_none_or(|m| *m == i.marketplace))
-            .filter(|i| {
-                q.is_empty()
-                    || i.name.to_lowercase().contains(&q)
-                    || i.description.to_lowercase().contains(&q)
-            })
+            .filter_map(|i| relevance(i).map(|rank| (rank, i)))
             .collect();
         if order == NativeOrder::Installs {
             // Stable: equal counts keep the snapshot's name order.
-            matched.sort_by_key(|i| std::cmp::Reverse(i.install_count));
+            matched.sort_by_key(|(_, i)| std::cmp::Reverse(i.install_count));
         }
-        let mut items: Vec<_> = matched
-            .into_iter()
-            .skip(offset)
-            .take(limit + 1)
-            .cloned()
-            .collect();
+        // Stable: each relevance group keeps the chosen order.
+        matched.sort_by_key(|(rank, _)| *rank);
+        let matched = matched.into_iter().map(|(_, i)| i);
+        let mut items: Vec<_> = matched.skip(offset).take(limit + 1).cloned().collect();
         let next = (items.len() > limit).then(|| token(offset + limit));
         items.truncate(limit);
         let profile_label = cli.label();

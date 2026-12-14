@@ -175,3 +175,33 @@ async fn catalog_groups_by_publisher_and_orders_by_installs() {
     assert_eq!(page["items"][1]["publisher"], "asia-dev-team");
     app::shut_down_app(app).await;
 }
+
+#[tokio::test]
+async fn search_orders_by_relevance_then_the_chosen_order() {
+    let app = native::fixture("search").await;
+    let url = "/api/extensions/native/claude-code?tab=marketplace";
+    let names = async |suffix: &str| -> Vec<String> {
+        let (status, page) = app::call(&app, "GET", &format!("{url}{suffix}"), None).await;
+        assert_eq!(status, 200, "{page}");
+        let items = page["items"].as_array().unwrap();
+        items
+            .iter()
+            .map(|i| i["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let relevant = ["github", "github-tools", "agent-github", "aardvark"];
+    assert_eq!(names("&q=GitHub").await, relevant);
+    assert_eq!(names("&q=github&order=installs").await, relevant);
+    assert_eq!(names("&q=github&limit=2").await, relevant[..2]);
+    assert_eq!(
+        names("").await,
+        [
+            "aardvark",
+            "agent-github",
+            "github",
+            "github-tools",
+            "unrelated"
+        ]
+    );
+    app::shut_down_app(app).await;
+}

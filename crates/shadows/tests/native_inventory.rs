@@ -21,9 +21,10 @@ async fn component_identity_and_unknown_inventory() {
         .unwrap();
         let plugin = package.join(".claude-plugin");
         std::fs::create_dir_all(&plugin).unwrap();
+        // The installed row's own description comes from its manifest.
         std::fs::write(
             plugin.join("plugin.json"),
-            r#"{"name":"kit","version":"1"}"#,
+            r#"{"name":"kit","version":"1","description":"Kit tools"}"#,
         )
         .unwrap();
         let mcp =
@@ -41,6 +42,7 @@ async fn component_identity_and_unknown_inventory() {
     let (code, detail) = get(&format!("/items/{parent}")).await;
     assert_eq!(code, 200);
     assert_eq!(detail["item"]["key"], parent);
+    assert_eq!(detail["item"]["description"], "Kit tools");
     assert_eq!(detail["components"].as_array().unwrap().len(), 2);
     assert!(!detail.to_string().contains("CANARY"));
     assert_eq!(
@@ -48,6 +50,9 @@ async fn component_identity_and_unknown_inventory() {
         2
     );
     let (_, installed) = get("?tab=installed").await;
+    let rows = installed["items"].as_array().unwrap();
+    let kit = rows.iter().find(|i| i["name"] == "kit").unwrap();
+    assert_eq!(kit["description"], "Kit tools");
     let missing = installed["items"]
         .as_array()
         .unwrap()

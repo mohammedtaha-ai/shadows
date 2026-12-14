@@ -113,7 +113,7 @@ impl NativeItem {
 }
 
 fn components(
-    item: &NativeItem,
+    item: &mut NativeItem,
     home: &Path,
     cli: NativeCli,
 ) -> Option<Vec<(NativeKind, String, String)>> {
@@ -161,6 +161,17 @@ fn components(
             && !matches!(manifest["skills"].as_str(), Some("./skills" | "./skills/")))
     {
         return None;
+    }
+    // The CLI's available list leaves installed plugins out, so an installed
+    // plugin's only description is the one its own manifest carries.
+    if item.description.is_empty() {
+        item.description = manifest["description"]
+            .as_str()
+            .unwrap_or_default()
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(1024)
+            .collect();
     }
     let mut entries = Vec::new();
     let skills = root.join("skills");

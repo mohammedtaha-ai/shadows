@@ -31,6 +31,9 @@ pub(super) fn respond() {
     if mode == "sections" {
         return sections(args);
     }
+    if mode == "search" {
+        return search(args);
+    }
     match mode.as_str() {
         "timeout" => std::thread::sleep(std::time::Duration::from_secs(30)),
         "utf8" => return std::io::stdout().write_all(&[255]).unwrap(),
@@ -90,6 +93,30 @@ fn sections(args: Vec<String>) {
         "marketplaceName":market,"description":"Directory",
         "source":{"source":"url","url":"https://example.com/loose.git"}}));
     println!("{}", json!({"installed":installed,"available":available}));
+}
+
+/// Names that match a search exactly, by prefix, inside the name and only in the
+/// description, listed so name order differs from relevance.
+fn search(args: Vec<String>) {
+    if args == ["list", "--json"] {
+        return println!("[]");
+    }
+    let rows = [
+        ("aardvark", "Works with GitHub issues", 10),
+        ("agent-github", "Agents", 20),
+        ("github", "Official GitHub server", 5),
+        ("github-tools", "Tools", 1),
+        ("unrelated", "Nothing", 99),
+    ];
+    let available: Vec<_> = rows
+        .into_iter()
+        .map(|(name, description, count)| {
+            json!({"name":name,"pluginId":format!("{name}@claude-plugins-official"),
+                "marketplaceName":"claude-plugins-official","description":description,
+                "source":"./plugins","installCount":count})
+        })
+        .collect();
+    println!("{}", json!({"installed":[],"available":available}));
 }
 
 fn codex(home: std::path::PathBuf) {
