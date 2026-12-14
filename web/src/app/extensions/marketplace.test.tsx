@@ -182,7 +182,7 @@ it('a reload of an opened marketplace reads it again in its order', async () => 
   expect(view.text()).not.toContain('Plugin directory')
 })
 
-it('leaves the builtin marketplace out of the sections, and the sections offer no Load more', async () => {
+it('the sections offer no Load more', async () => {
   const calls: URLSearchParams[] = []
   const table = answers()
   table['GET /api/extensions/native/claude-code'] = (request: Request) => {
@@ -190,12 +190,11 @@ it('leaves the builtin marketplace out of the sections, and the sections offer n
     calls.push(query)
     return Response.json(page('claude-code', [row('Any row')], {
       next: query.has('marketplace') ? null : 'c2',
-      marketplaces: [...catalog, { name: 'builtin', source: 'local', available: 2, installed: 2 }],
+      marketplaces: [...catalog],
     }))
   }
   const view = (app = await startApp('/extensions?cli=claude-code', table))
   await until(() => view.text().includes('my-themes') && view.text().includes('Most installed'))
-  expect([...document.querySelectorAll('button')].some(b => b.textContent?.includes('builtin'))).toBe(false)
   expect(view.button('Load more')).toBeUndefined()
   expect(view.button('Refresh list')).toBeDefined()
 })

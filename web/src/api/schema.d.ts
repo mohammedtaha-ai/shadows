@@ -4395,7 +4395,7 @@ export interface components {
          * @description Who publishes a marketplace, in the order the catalog shows them.
          * @enum {string}
          */
-        NativeSource: "official" | "directory" | "local";
+        NativeSource: "official" | "directory" | "local" | "builtin";
         /** @enum {string} */
         NativeStatus: "ready" | "unavailable" | "timeout" | "unsupported" | "setup_required" | "invalid_output";
         /** @enum {string} */

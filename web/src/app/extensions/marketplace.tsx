@@ -104,8 +104,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
   const spinning = refreshing || pages.isRefetching
   const featured = first.featured_key == null ? undefined : items.find(item => item.key === first.featured_key)
   const listed = featured === undefined ? items : items.filter(item => item.key !== featured.key)
-  const shownMarkets = first.marketplaces.filter(market => market.name !== BUILTIN)
-  const sectioned = tab === 'marketplace' && !searching && scope === undefined && shownMarkets.length > 0
+  const sectioned = tab === 'marketplace' && !searching && scope === undefined && first.marketplaces.length > 0
   const maker = cli === 'codex' ? 'OpenAI' : 'Anthropic'
   // An opened marketplace keeps the title and owner line its section showed.
   const openedMarket = scope === undefined ? undefined : first.marketplaces.find(market => market.name === scope.marketplace)
@@ -178,7 +177,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
       )}
       {refreshError !== null && <ErrorLine error={refreshError} />}
       {sectioned ? (
-        <Sections cli={cli} name={name} maker={maker} marketplaces={shownMarkets} tools={tools} onOpen={onOpen} onShowAll={onOpenMarketplace} />
+        <Sections cli={cli} name={name} maker={maker} marketplaces={first.marketplaces} tools={tools} onOpen={onOpen} onShowAll={onOpenMarketplace} />
       ) : (
         <>
           {scope !== undefined && (
@@ -230,9 +229,6 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
   )
 }
 
-/** Claude Code's own plugins: they stay in Installed and are no marketplace the person added. */
-const BUILTIN = 'builtin'
-
 const SCOPE: Record<NativeItem['scope'], string> = { user: 'User', project: 'Project', local: 'Local', profile: 'Profile', unknown: 'Unknown' }
 
 /** A row's marketplace as its tag: the source Core gives it, or a local (or unlisted) marketplace's own name. */
@@ -244,6 +240,7 @@ const OWNER: Record<NativeMarketplace['source'], { Icon: typeof Package; line: (
   official: { Icon: ShieldCheck, line: maker => `From ${maker}` },
   directory: { Icon: Globe, line: maker => `Listed by ${maker} · built by others` },
   local: { Icon: Laptop, line: maker => `Not from ${maker}` },
+  builtin: { Icon: Package, line: maker => `Built in by ${maker}` },
 }
 
 /** Who stands behind a marketplace, with its pictogram: the maker's own, listed by the maker, or added on this computer. */
@@ -275,7 +272,7 @@ function Sections({ cli, name, maker, marketplaces, tools, onOpen, onShowAll }: 
   cli: NativeCli; name: string; maker: string; marketplaces: NativeMarketplace[]; tools: ReactNode
   onOpen: (key: string) => void; onShowAll: (listing: NativeListing) => void
 }) {
-  const ranked = marketplaces.filter(market => market.source !== 'local')
+  const ranked = marketplaces.filter(market => market.source === 'official' || market.source === 'directory')
   const local = marketplaces.filter(market => market.source === 'local')
   return (
     <>
