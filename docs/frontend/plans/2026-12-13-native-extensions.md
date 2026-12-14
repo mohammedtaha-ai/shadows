@@ -280,3 +280,15 @@ expect(app.text()).toContain("Project unavailable")
 - [ ] **2.** A search keeps today's single result list. Installed, Skills and MCP tabs are unchanged.
 - [ ] **3.** Test: sections drawn from the fixture page; Show all sends the marketplace filter and order; no section without its marketplace; counts read from Core, never counted by the page. Visual check against the mockup at 945 and 390 px.
 - [ ] **4. Commit.** `git commit -m "feat(web): show the native catalog in publisher sections"`
+
+### Task F9: Agent access lists plugins
+
+**Needs:** B12. Mohammed, 2026-12-15: access is given per plugin, and its skills come with it.
+
+**Files:**
+- Modify: API (regenerated types), `app/project-settings/{agent-extensions,agent-settings}.tsx`, their tests and `contract.yaml`, `docs/frontend/codebase/README.md`
+
+- [ ] **1.** Agent access shows one row per installed plugin: its name, marketplace and skill count ("superpowers · claude-plugins-official · 14 skills"), one switch, and the state Core gives (agent, provider, blocked with its reason). Opening a row lists its skill names, read-only. No per-skill switch. A blocked reason several rows share stays shown once (d7813e27). A saved skill-level decision that Core still returns shows as a row with only "Remove".
+- [ ] **2.** On the Claude designer, a granted plugin says its skills are written into the project's `ui-ux.md` and apply from the next design session. A grant Core refuses over the 32-skill limit shows Core's reason.
+- [ ] **3.** Test: plugin rows from the fixture, the switch sends the plugin's key, the skill list is read-only, the shared reason once, the legacy row offers only Remove. Visual check at 945 and 390 px.
+- [ ] **4. Commit.** `git commit -m "feat(web): grant agent access per plugin"`

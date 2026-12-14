@@ -357,3 +357,50 @@ assert!(!planner.can_call("mockup_save"));
 - [ ] **1.** Write `catalog_groups_by_publisher_and_orders_by_installs` in `native_catalog.rs`: the three-marketplace fixture yields the three sources with whole-snapshot counts; `marketplace=claude-plugins-official&order=installs` pages by installs; a directory row carries its `publisher`; a cursor reused with another `order` or `marketplace` is refused as today's cursor rules require.
 - [ ] **2.** Implement, regenerate `api/openapi.json` with the HTTP protocol, update the shared request and the owner spec's Profiles and operations, and the contracts.
 - [ ] **3. Commit.** `git commit -m "feat(extensions): group the native catalog by publisher and order by installs"`
+
+### Task B11: Probe what each real agent sees with a granted plugin
+
+**Needs:** B7–B9. Mohammed, 2026-12-15: in the real app every access row is blocked, so no grant can be tried. Rows open only where a live run shows the agent sees what it was given and nothing else. Evidence only: no product code in this task.
+
+Today on testing11 (2026-12-15): the Claude Planner listed no skills; the Codex Planner listed the person's 38 own skills from `HOME` (kept as is, [future.md](../../core/future.md) "Codex sessions see the person's own skills"); the Claude designer reads user, project and local settings and holds the `Skill` tool with no list, so it sees every enabled user plugin. A direct `claude -p --setting-sources ""` run still loads Claude Code's own `builtin` plugins (their skill `plugin-authoring` was listed); they are part of the program and outside access.
+
+**Files:**
+- Create: `docs/evidence/2026-12-15-native-access-probe.md` (use the actual run date)
+- Scratch only, deleted after: a throwaway plugin in a marketplace of its own with two skills (`probe-a`, `probe-b`), one MCP server and one marker hook; a second plugin with one skill (`probe-other`)
+
+- [ ] **1. Claude Planner.** Open a real Claude Planner the way `Setups::for_opening` does (settingSources `[]`, strict MCP, the Planner tools, the copied skill folder, the session `skills` list) with both skills of the probe plugin delivered. Ask it for its skill list and to call each probe skill and `probe-other`. Record what it sees and can call, whether the hook ran and whether the server started.
+- [ ] **2. Claude designer through its agent file.** Write `skills: [probe:probe-a, probe:probe-b]` into a disposable copy of the managed `ui-ux.md`, open it the way the designer opens (`agent: ui-ux`, user/project/local sources) with the session `tools` **without** `Skill`. Record: are both skills preloaded when the agent runs as the main thread (not a subagent); can it reach `probe-other` or any other user plugin skill; which MCP tools and hooks from user plugins are present. If the main-thread agent does not preload `skills`, stop here and report: B12's designer route then needs another design.
+- [ ] **3. Codex Planner and designer.** With the probe plugin installed in the dedicated home, open both roles with the B8 inline `plugins` table enabling the probe plugin and **no** `skills.config` entries. Record both skills visible, `probe-other` absent, the server disabled.
+- [ ] **4.** Write the evidence: CLI versions, exact launch options, what each role saw and could call, and for each of the four rows (Claude/Codex × Planner/designer) one verdict: isolated, or what leaked. The person's own `HOME` skills on Codex are recorded, not counted as a failure (Mohammed's ruling above). Remove the probe plugins with the CLIs.
+- [ ] **5. Commit.** `git commit -m "docs(evidence): what each native agent sees with a granted plugin"`
+
+### Task B12: Grant a whole plugin, delivered per role and CLI
+
+**Needs:** B11 evidence. Mohammed, 2026-12-15: access is granted per plugin, and a granted plugin gives the agent all its skills. The Planner keeps its route (a session skill list). A Claude agent with an agent file gets its skills written into that file's `skills:` field, the way `.claude/agents/frontend-builder.md` gets `frontend-design:frontend-design`. This replaces the spec's earlier "never edit the installed UI/UX agent".
+
+**Files:**
+- Modify: Native, `core-extensions/src/{native_access,native_opening,native_policy,model}.rs`, `core-extensions/contract.yaml`; Projects, `core-projects/src/agent_setup.rs`, `core-projects/contract.yaml`; Harness, `core-harness/src/setup.rs`, `core-harness/contract.yaml`; `docs/backend/specs/2026-12-13-native-extensions.md`, `docs/shared/requests/2026-12-13-native-extensions.md`, `api/openapi.json`
+- Test: `shadows-core/tests/{native_claude,native_codex}.rs`, `shadows/tests/{native_access,project_agent_setup,design_sessions,planner_switches}.rs`
+
+**Interfaces:**
+- The access list's rows are installed plugins (`NativeKind::Plugin`, not builtin). Each row carries its skills' names, read-only. A decision is saved per plugin; a skill is no longer granted alone. A saved skill-level decision stays revocable (spec, "Revocation independent of discovery") and reaches no opening.
+- `NativeOpening` names granted plugins and, per plugin, every skill it holds at the verified revision. A plugin update that changes its skills needs fresh approval as today.
+- Projects gains one method that writes the `skills:` list of the managed `ui-ux.md` and nothing else in it, and the setup status treats that field as Shadows' own: a file that differs from the asset only in `skills:` is still installed.
+
+- [ ] **1. Write the tests first.** `plugin_grant_delivers_every_skill_and_nothing_else` (both Claude routes and Codex, on the fixture: granted plugin's two skills present, sibling plugin absent, its server off); `designer_file_keeps_the_persons_edits` (Shadows changes `skills:` only, the rest of the file byte-equal, status stays installed); `skill_level_decision_stays_revocable`. Prove red.
+- [ ] **2. Core.** In Extensions, grant and deliver per plugin. Claude Planner: copy every verified `SKILL.md` of the granted plugin into the content-addressed folder and list each in the session `skills`. Codex (both roles): enable the granted plugin in the inline `plugins` table with no `skills.config` entries; its servers stay disabled. Claude designer: Harness asks Projects to write the granted `plugin:skill` names into `ui-ux.md` before the opening, and sends the designer's tools without `Skill`; no copied folders for it. Above 32 skills for the designer (Claude Code's preload limit) the grant is refused with that reason.
+- [ ] **3. Spec.** Amend "Baseline and proof" (the agent file now carries Shadows' `skills:` list; a preload is an allowlist only together with tools without `Skill`) and "Effective access" (whole-plugin grants: a plugin's skills are delivered; its servers and hooks follow B11's verdict per row). Update the shared request and contracts; regenerate `api/openapi.json`.
+- [ ] **4. Commit.** `git commit -m "feat(extensions): grant whole plugins, written into the Claude agent file"`
+
+### Task B13: Open the rows the probe proved
+
+**Needs:** B11, B12.
+
+**Files:**
+- Modify: `core-extensions/src/native_policy.rs`, `core-extensions/contract.yaml`, `docs/backend/specs/2026-12-13-native-extensions.md` (close the matching rows of the OPEN native capability matrix)
+- Test: `shadows/tests/native_access.rs`
+
+- [ ] **1.** Write `only_proved_rows_are_grantable`: each row B11 judged isolated is `agent` scope outside the fixture; every other row stays blocked with B11's reason instead of "has not been verified".
+- [ ] **2.** Change `NativePolicy` to read the proved rows (role × CLI) from one table beside it, each row naming its evidence file. Project and local installs stay provider-managed as today.
+- [ ] **3. Commit.** `git commit -m "feat(extensions): allow agent access where isolation was proved"`
+- [ ] **4. Live check with Mohammed.** On testing11: grant a plugin to the Claude Planner, open a new conversation and see its skills; revoke, resume the same conversation and see them gone from the next opening.
