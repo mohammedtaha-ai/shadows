@@ -1,6 +1,7 @@
 use super::{
-    Extensions, ExtensionsError, Inventory, NativeAccessScope, NativeCli, NativeEffect, NativeRole,
-    NativeStatus, NativeTiming, native_cli::NativeRequest, native_policy::NativePolicy,
+    Extensions, ExtensionsError, Inventory, NativeAccessScope, NativeCli, NativeEffect, NativeItem,
+    NativeRole, NativeSource, NativeStatus, NativeTiming, native_cli::NativeRequest,
+    native_policy::NativePolicy,
 };
 use core_db::CommandContext;
 use core_projects::ProjectId;
@@ -74,6 +75,12 @@ fn identity(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// An installed item a role can be granted. Claude Code's builtin plugins are
+/// part of the CLI itself, so no project decides them per role.
+fn grantable(cli: NativeCli, item: &NativeItem) -> bool {
+    item.installed && NativeSource::of(cli, &item.marketplace) != NativeSource::Builtin
+}
+
 impl Extensions {
     pub async fn native_access(
         &self,
@@ -89,7 +96,7 @@ impl Extensions {
         if let Some(snapshot) = data.filter(|_| complete) {
             let packages: Vec<_> = stored.iter().map(|g| g.package_key.clone()).collect();
             let generations = self.store.generations(cli, &profile, &packages).await?;
-            for item in snapshot.items.iter().filter(|i| i.installed) {
+            for item in snapshot.items.iter().filter(|i| grantable(cli, i)) {
                 for role in [NativeRole::Planner, NativeRole::UiUx] {
                     let mut rule = NativePolicy.classify(item, role, cli, &self.native.profiles);
                     if let Some(grant) = stored
@@ -240,7 +247,7 @@ impl Extensions {
             let item = snapshot
                 .items
                 .iter()
-                .find(|i| i.key == change.item_key && i.installed)
+                .find(|i| i.key == change.item_key && grantable(cli, i))
                 .ok_or(ExtensionsError::NativeConflict)?;
             if item.revision != change.item_revision {
                 return Err(ExtensionsError::NativeConflict);

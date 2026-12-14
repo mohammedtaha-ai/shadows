@@ -178,6 +178,13 @@ async fn catalog_groups_by_publisher_and_orders_by_installs() {
     let (_, page) = app::call(&app, "GET", installed, None).await;
     assert!(names(&page).contains(&"cc-plugin-review".to_owned()));
     assert!(!page["marketplaces"].to_string().contains("builtin"));
+    // ...and no project grants them per role: the access list leaves them out.
+    let access = format!("/api/projects/{}/native-access/claude-code", app.project);
+    let (status, access) = app::call(&app, "GET", &access, None).await;
+    assert_eq!(status, 200, "{access}");
+    let rules = access["rules"].as_array().unwrap();
+    assert!(!rules.is_empty(), "{access}");
+    assert!(rules.iter().all(|r| r["item"]["marketplace"] != "builtin"));
     app::shut_down_app(app).await;
 }
 
