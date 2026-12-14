@@ -88,12 +88,35 @@ the probe used `approvalPolicy: never`, `sandbox: read-only`.
    [future.md](../core/future.md) "Codex sessions see the person's own skills").
    The `openai-curated-remote` plugins in the cache were not loaded.
 
+5. **Claude designer on the Planner route: isolated, with its agent file in
+   effect.** A follow-up run on the same date, approved by Mohammed:
+   `agent: ui-ux`, `settingSources: ["project"]`, `strictMcpConfig: true`,
+   `tools: [Read, Grep, Glob, Skill]`, the copied `shadows-skills` folder holding
+   `probe-a` and `probe-b`, and `skills: [shadows-skills:probe-a]`. The project
+   `.claude/agents/ui-ux.md` was the unmodified managed asset.
+   - The agent loaded (`ui-ux` among the init agents); the model quoted the
+     asset's first sentence, "You are this project's UI/UX designer."
+   - Only `shadows-skills:probe-a` was listed to the model; it launched and the
+     model answered `ALPHA-7731`. `shadows-skills:probe-b` (copied into the folder
+     but not listed) and the builtin `simplify` were refused as "not in this
+     session's skills allowlist"; `probe-other`, `other:probe-other` and the
+     person's `superpowers:brainstorming` were "Unknown skill".
+   - No user plugin loaded: the init's plugins were `shadows-skills@inline` and
+     the five `@builtin` ones only. No hook text reached the model (the person's
+     `superpowers` and `i-have-adhd` hooks, which fired under user sources, did
+     not). No MCP server and no `mcp__` tool.
+   - Caveat: the probe plugins had already been removed from the user profile
+     before this run, so the absence of user plugins is shown by the person's
+     own installed plugins (`superpowers`, `codex`, `frontend-design`,
+     `i-have-adhd`, …), not by `probe`/`other`.
+
 ## Verdicts
 
 | Row | Verdict |
 |---|---|
 | Claude Planner | isolated |
-| Claude designer | leaks: every enabled user plugin's skills are loaded and its hooks run; the `skills:` preload does not apply to the main-thread agent |
+| Claude designer, as launched today (user, project, local sources) | leaks: every enabled user plugin's skills are loaded and its hooks run; the `skills:` preload does not apply to the main-thread agent |
+| Claude designer on the Planner route (finding 5) | isolated |
 | Codex Planner | isolated (the person's `HOME` skills recorded, not counted) |
 | Codex designer | isolated (the person's `HOME` skills recorded, not counted) |
 
