@@ -1,12 +1,13 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, ArrowUpRight, CircleCheck, Package, Plus, Server, Sparkles, Zap } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, CircleCheck, Package, Plus, RefreshCw, Server, Sparkles, Zap } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { useState } from 'react'
 import { cn } from 'cn'
 import { ApiError } from '@/api/error'
 import { type NativeCli, type NativeItem, type NativePage, type NativeTab, nativePages, refreshNativePages } from '@/api/native-extensions'
 import { Button } from '@/components/ui/button'
-import { SkeletonContent } from '@/components/ui/skeleton'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ErrorLine } from '../error-line'
 
 /** What each non-ready page status means for the person, in the order Core defines them. */
@@ -52,24 +53,30 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess 
 }) {
   const queryClient = useQueryClient()
   const pages = useInfiniteQuery(nativePages(cli, tab, q))
-  const [refreshing, setRefreshing] = useState(false)
+  // A read can take Core up to two minutes; the flag names the list it reads, so a provider or
+  // search change while it runs does not show the new list as refreshing.
+  const listKey = JSON.stringify([cli, tab, q])
+  const [refreshingKey, setRefreshingKey] = useState<string | null>(null)
+  const refreshing = refreshingKey === listKey
   const [refreshError, setRefreshError] = useState<Error | null>(null)
 
   const refresh = async () => {
-    setRefreshing(true)
+    setRefreshingKey(listKey)
     setRefreshError(null)
     try {
       await refreshNativePages(queryClient, cli, tab, q)
     } catch (error) {
       setRefreshError(error instanceof Error ? error : new Error('Refresh failed.'))
     } finally {
-      setRefreshing(false)
+      setRefreshingKey(current => current === listKey ? null : current)
     }
   }
 
-  if (pages.isPending) return <SkeletonContent label={`Loading ${name} extensions…`} layout="cards" />
+  const loading = <CatalogSkeleton label={`Loading ${name} extensions…`} />
+  if (pages.isPending) return loading
 
   if (pages.error !== null && pages.data === undefined) {
+    if (pages.isFetching || refreshing) return loading
     const expired = pages.error instanceof ApiError && pages.error.problem.kind === 'daemon' && pages.error.problem.code === 'INVALID_CURSOR'
     return (
       <div className="space-y-3">
@@ -85,10 +92,13 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess 
   const first = loaded[0]
   if (first === undefined) return null
   const items = loaded.flatMap(page => page.items)
+  // A background reread of the shown list spins the same icon; loading more pages does not.
+  const spinning = refreshing || pages.isRefetching
   const featured = first.featured_key == null ? undefined : items.find(item => item.key === first.featured_key)
   const listed = featured === undefined ? items : items.filter(item => item.key !== featured.key)
 
   if (first.status !== 'ready') {
+    if (refreshing) return loading
     return (
       <div className="space-y-3" role="status">
         <p className="text-sm">{STATUS_LINE[first.status](name)}</p>
@@ -113,9 +123,24 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className="text-base font-semibold tracking-[-0.15px]">{q.trim() === '' ? HEADING[tab] : 'Search results'}</h2>
         <div className="flex items-center gap-1">
-          <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" disabled={refreshing || pages.isFetching} onClick={() => { void refresh() }}>
-            Refresh list
-          </Button>
+          <Tooltip>
+            <TooltipTrigger render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Refresh list"
+                aria-busy={spinning}
+                className="text-muted-foreground data-disabled:opacity-60 pointer-coarse:size-11"
+                disabled={spinning || pages.isFetching}
+                focusableWhenDisabled
+                onClick={() => { void refresh() }}
+              >
+                <RefreshCw aria-hidden className={cn(spinning && 'motion-safe:animate-spin')} />
+              </Button>
+            } />
+            <TooltipContent side="bottom">Refresh list</TooltipContent>
+          </Tooltip>
           {onAgentAccess !== undefined && (
             <Button type="button" variant="ghost" size="sm" className="text-accent-line" onClick={onAgentAccess}>
               Agent access
@@ -153,6 +178,32 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess 
           {pages.error !== null ? 'Retry loading more' : 'Load more'}
         </Button>
       )}
+    </div>
+  )
+}
+
+/** The catalog's own shape while Core reads it: the heading row, then divider rows of pictogram and two lines. */
+function CatalogSkeleton({ label }: { label: string }) {
+  return (
+    <div role="status" aria-label={label} aria-busy="true" className="@container w-full min-w-0">
+      <span className="sr-only">{label}</span>
+      <div aria-hidden="true">
+        <div className="flex h-7 items-center justify-between">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="size-7 rounded-lg" />
+        </div>
+        <div className="mt-1 grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
+          {['w-2/5', 'w-1/2', 'w-1/3', 'w-2/5', 'w-1/2', 'w-1/3', 'w-2/5', 'w-1/2'].map((width, index) => (
+            <div key={index} className="flex min-w-0 items-center gap-2 border-b border-border px-[3px] py-[13px] @xl:py-[16px] @3xl:gap-[11px]">
+              <Skeleton className="size-[39px] shrink-0 rounded-xl" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className={cn('h-3', width)} />
+                <Skeleton className="h-2.5 w-4/5" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }

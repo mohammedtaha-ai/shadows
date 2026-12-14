@@ -66,6 +66,38 @@ it('a timed out provider explains itself and leaves the other usable', async () 
   await until(() => view.text().includes('Works'))
 })
 
+it('a retry or a refresh in flight shows that Core is reading', async () => {
+  let release!: (response: Response) => void
+  const table = answers()
+  table['GET /api/extensions/native/codex'] = (request: Request) => {
+    if (new URL(request.url).searchParams.get('refresh') === null) {
+      return Response.json(page('codex', [], { status: 'timeout', reason: 'No answer in 120 seconds.' }))
+    }
+    return new Promise<Response>(resolve => { release = resolve })
+  }
+  const view = (app = await startApp('/extensions?cli=codex', table))
+  await until(() => view.text().includes('Codex did not answer in time.'))
+
+  act(() => view.button('Retry')!.click())
+  await until(() => document.querySelector('[role="status"][aria-label="Loading Codex extensions…"]') !== null)
+  expect(view.text()).not.toContain('Codex did not answer in time.')
+  await until(() => release !== undefined)
+  await act(async () => release(Response.json(page('codex', [row('Codex row')]))))
+  await until(() => view.text().includes('Codex row'))
+
+  const refresh = view.button('Refresh list')!
+  expect(refresh.textContent?.trim()).toBe('')
+  const first = release
+  act(() => refresh.click())
+  await until(() => release !== first)
+  await until(() => refresh.getAttribute('aria-busy') === 'true')
+  expect(refresh.querySelector('svg')?.getAttribute('class')).toContain('animate-spin')
+  expect(view.text()).toContain('Codex row')
+  await act(async () => release(Response.json(page('codex', [row('Fresh row')]))))
+  await until(() => view.text().includes('Fresh row'))
+  expect(refresh.getAttribute('aria-busy')).not.toBe('true')
+})
+
 it('an empty search offers Clear and an empty catalog says so', async () => {
   const table = answers()
   table['GET /api/extensions/native/claude-code'] = page('claude-code', [])

@@ -8,7 +8,10 @@ name: web-extensions
 version: 1
 status: current
 source: web/src/app/extensions
-loading: Initial reads use a labelled SkeletonContent region; cached pages stay visible during a refresh.
+loading: >
+  A first read, a Retry or a Start over shows the catalog's own labelled skeleton (heading row,
+  divider rows); it holds for as long as Core reads, up to two minutes for Codex. Shown pages stay
+  visible during a refresh, and the Refresh list icon spins.
 # Look: docs/frontend/specs/2026-12-13-native-extensions/shadows-extensions.html, matched by
 # Mohammed's ruling of 2026-12-14. Pictograms are local Lucide icons chosen by kind, never
 # provider artwork. The Installed count shows only when Core returned the whole installed list
@@ -56,6 +59,11 @@ obligations:
       Retry or Refresh and leaves the other provider usable.
     tested_by:
       - "a timed out provider explains itself and leaves the other usable"
+  - rule: >
+      A retry in flight replaces the provider's status with the loading skeleton; a refresh of a
+      shown list keeps its rows and spins the Refresh list icon button.
+    tested_by:
+      - "a retry or a refresh in flight shows that Core is reading"
   - rule: An empty search offers Clear; an empty catalog says so.
     tested_by:
       - "an empty search offers Clear and an empty catalog says so"
@@ -77,5 +85,7 @@ tests:
     checks: "Extensions sits above Settings in the sidebar, Claude's search result stays, the late Codex row never shows, no POST is sent."
   - name: "a timed out provider explains itself and leaves the other usable"
     checks: "A Codex timeout shows Core's reason and Retry, and Claude Code still lists its rows."
+  - name: "a retry or a refresh in flight shows that Core is reading"
+    checks: "Retry after a Codex timeout shows the labelled skeleton until Core answers; Refresh list is an icon button that is busy and spinning while the shown rows stay."
   - name: "an empty search offers Clear and an empty catalog says so"
     checks: "A search with no match offers Clear search, and clearing shows the empty-catalog line."
