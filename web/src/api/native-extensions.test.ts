@@ -1,11 +1,11 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
-import { type NativePage, nativeDetailQuery, nativePages, refreshNativePages } from './native-extensions'
+import { type NativePage, nativeDetailQuery, nativePages, nativeSectionQuery, refreshNativePages } from './native-extensions'
 
 afterEach(() => vi.unstubAllGlobals())
 
 const page = (over: Partial<NativePage> = {}): NativePage => ({
-  cli: 'codex', profile_id: 'profile-a', profile_label: 'Default', snapshot: 's1', items: [], stale: false, status: 'ready', ...over,
+  cli: 'codex', profile_id: 'profile-a', profile_label: 'Default', snapshot: 's1', items: [], marketplaces: [], stale: false, status: 'ready', ...over,
 })
 
 function serve(answer: (query: URLSearchParams) => NativePage) {
@@ -55,4 +55,17 @@ it('reads one extension by its opaque key, encoded as one path segment', async (
   const detail = await new QueryClient().fetchQuery(nativeDetailQuery('claude-code', 'a/b'))
   expect(seen).toEqual(['/api/extensions/native/claude-code/items/a%2Fb'])
   expect(detail.inventory).toBe('unknown')
+})
+
+it('reads one marketplace by name and order, and a section reads only its first rows', async () => {
+  const queryClient = new QueryClient()
+  const seen = serve(() => page())
+  await queryClient.fetchInfiniteQuery(nativePages('claude-code', 'marketplace', '', { marketplace: 'official', order: 'installs' }))
+  await queryClient.fetchQuery(nativeSectionQuery('claude-code', { marketplace: 'directory' }))
+  expect(seen[0]!.query.get('marketplace')).toBe('official')
+  expect(seen[0]!.query.get('order')).toBe('installs')
+  expect(seen[0]!.query.get('limit')).toBe('40')
+  expect(seen[1]!.query.get('marketplace')).toBe('directory')
+  expect(seen[1]!.query.has('order')).toBe(false)
+  expect(seen[1]!.query.get('limit')).toBe('6')
 })

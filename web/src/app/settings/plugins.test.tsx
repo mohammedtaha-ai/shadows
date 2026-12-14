@@ -130,7 +130,7 @@ it('library load failure is not empty', async () => {
 })
 
 it('the library links to the native marketplaces', async () => {
-  const a = await open({ 'GET /api/extensions/native/claude-code': { cli: 'claude-code', profile_id: 'p', profile_label: 'p', snapshot: 's', items: [], stale: false, status: 'ready' } })
+  const a = await open({ 'GET /api/extensions/native/claude-code': { cli: 'claude-code', profile_id: 'p', profile_label: 'p', snapshot: 's', items: [], marketplaces: [], stale: false, status: 'ready' } })
   const link = [...document.querySelectorAll<HTMLAnchorElement>('a')].find(el => el.textContent?.includes('Browse Claude Code and Codex marketplaces'))
   expect(link?.getAttribute('href')).toBe('/extensions')
   expect(a.text()).toContain('Plugins')

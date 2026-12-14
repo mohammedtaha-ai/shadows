@@ -4328,12 +4328,19 @@ export interface components {
         NativeItem: {
             availability: components["schemas"]["NativeAvailability"];
             description: string;
+            /**
+             * Format: int64
+             * @description The CLI's own install count, never computed here.
+             */
+            install_count?: number | null;
             installed: boolean;
             key: string;
             kind: components["schemas"]["NativeKind"];
             marketplace: string;
             name: string;
             parent_key?: string | null;
+            /** @description The GitHub owner named by the item's source; none for other sources. */
+            publisher?: string | null;
             reason?: string | null;
             revision: string;
             scope: components["schemas"]["NativeScope"];
@@ -4341,10 +4348,20 @@ export interface components {
         };
         /** @enum {string} */
         NativeKind: "plugin" | "skill" | "mcp";
+        NativeMarketplace: {
+            /** @description Plugins the marketplace lists in the snapshot, installed ones included. */
+            available: number;
+            installed: number;
+            name: string;
+            source: components["schemas"]["NativeSource"];
+        };
+        /** @enum {string} */
+        NativeOrder: "name" | "installs";
         NativePage: {
             cli: components["schemas"]["NativeCli"];
             featured_key?: string | null;
             items: components["schemas"]["NativeItem"][];
+            marketplaces: components["schemas"]["NativeMarketplace"][];
             next?: string | null;
             profile_id: string;
             profile_label: string;
@@ -4374,6 +4391,11 @@ export interface components {
         };
         /** @enum {string} */
         NativeScope: "user" | "project" | "local" | "profile" | "unknown";
+        /**
+         * @description Who publishes a marketplace, in the order the catalog shows them.
+         * @enum {string}
+         */
+        NativeSource: "official" | "directory" | "local";
         /** @enum {string} */
         NativeStatus: "ready" | "unavailable" | "timeout" | "unsupported" | "setup_required" | "invalid_output";
         /** @enum {string} */
@@ -7941,6 +7963,9 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 refresh?: boolean;
+                /** @description One marketplace by its exact name. */
+                marketplace?: string;
+                order?: components["schemas"]["NativeOrder"];
             };
             header?: never;
             path: {

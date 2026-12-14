@@ -17,7 +17,7 @@ const row = (name: string, over: Partial<NativeItem> = {}): NativeItem => ({
   revision: 'r1', installed: true, scope: 'user', availability: 'ready', ...over,
 })
 const listing = (items: NativeItem[]): NativePage => ({
-  cli: 'claude-code', profile_id: 'p', profile_label: 'Default', snapshot: 's1', items, stale: false, status: 'ready',
+  cli: 'claude-code', profile_id: 'p', profile_label: 'Default', snapshot: 's1', items, marketplaces: [], stale: false, status: 'ready',
 })
 const detail = (item: NativeItem, over: Partial<NativeDetail> = {}): NativeDetail => ({
   actions: [], components: [], impact: 'Applies to the whole profile.', inventory: 'complete', item, profile_id: 'p', profile_label: 'Default', ...over,

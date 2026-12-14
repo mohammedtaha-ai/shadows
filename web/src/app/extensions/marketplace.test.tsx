@@ -17,7 +17,7 @@ const row = (name: string, over: Partial<NativeItem> = {}): NativeItem => ({
   revision: 'r1', installed: false, scope: 'user', availability: 'ready', ...over,
 })
 const page = (cli: 'codex' | 'claude-code', items: NativeItem[], over: Partial<NativePage> = {}): NativePage => ({
-  cli, profile_id: `${cli}-profile`, profile_label: `${cli} profile`, snapshot: 's1', items, stale: false, status: 'ready', ...over,
+  cli, profile_id: `${cli}-profile`, profile_label: `${cli} profile`, snapshot: 's1', items, marketplaces: [], stale: false, status: 'ready', ...over,
 })
 const labels = () => [...document.querySelectorAll('#app-sidebar a, #app-sidebar button')]
   .map(el => el.textContent?.trim() ?? '').filter(text => text !== '')
@@ -105,4 +105,86 @@ it('an empty search offers Clear and an empty catalog says so', async () => {
   await until(() => view.text().includes('No extensions match'))
   act(() => view.button('Clear search')!.click())
   await until(() => view.text().includes('Claude Code lists no extensions.'))
+})
+
+const catalog = [
+  { name: 'claude-plugins-official', source: 'official', available: 311, installed: 2 },
+  { name: 'anthropic-plugin-directory', source: 'directory', available: 4965, installed: 0 },
+  { name: 'my-themes', source: 'local', available: 3, installed: 1 },
+] as const
+
+/** A fixture Core: each marketplace answers with its own rows, and every request is recorded. */
+function sectioned(calls: URLSearchParams[]) {
+  const table = answers()
+  table['GET /api/extensions/native/claude-code'] = (request: Request) => {
+    const query = new URL(request.url).searchParams
+    calls.push(query)
+    const own = query.get('marketplace')
+    const items = own === 'claude-plugins-official'
+      ? [row('Ranked plugin', { install_count: 483_000 })]
+      : own === 'anthropic-plugin-directory'
+        ? [row('Listed plugin', { publisher: 'acme' })]
+        : own === 'my-themes' ? [row('Theme plugin')] : [row('Whole catalog row')]
+    return Response.json(page('claude-code', items, { marketplaces: [...catalog] }))
+  }
+  return table
+}
+
+it('draws a section per marketplace from the page and reads each one by name', async () => {
+  const calls: URLSearchParams[] = []
+  const view = (app = await startApp('/extensions?cli=claude-code', sectioned(calls)))
+  await until(() => view.text().includes('Ranked plugin') && view.text().includes('Listed plugin'))
+  expect(view.text()).toContain('From Anthropic')
+  expect(view.text()).toContain('Most installed')
+  expect(view.text()).toContain('483K installs')
+  expect(view.text()).toContain('Listed by Anthropic · built by others')
+  expect(view.text()).toContain('github · acme')
+  expect(view.text()).toContain('Show all 311')
+  expect(view.text()).toContain('Show all 4,965')
+  expect(view.text()).toContain('On this computer')
+  expect(view.text()).toContain('1 installed')
+  expect(view.text()).not.toContain('Popular')
+  const official = calls.find(query => query.get('marketplace') === 'claude-plugins-official')!
+  expect(official.get('order')).toBe('installs')
+  expect(official.get('limit')).toBe('6')
+  expect(calls.find(query => query.get('marketplace') === 'anthropic-plugin-directory')!.has('order')).toBe(false)
+})
+
+it('Show all opens that marketplace with its order, and a way back returns to the sections', async () => {
+  const calls: URLSearchParams[] = []
+  const view = (app = await startApp('/extensions?cli=claude-code', sectioned(calls)))
+  await until(() => view.text().includes('Ranked plugin'))
+  act(() => view.button('Show all 311')!.click())
+  await until(() => calls.some(query => query.get('marketplace') === 'claude-plugins-official' && query.get('limit') === '40'))
+  const full = calls.find(query => query.get('limit') === '40' && query.get('marketplace') === 'claude-plugins-official')!
+  expect(full.get('order')).toBe('installs')
+  await until(() => view.button('All marketplaces') !== undefined)
+  expect(view.text()).not.toContain('Most installed')
+  act(() => view.button('All marketplaces')!.click())
+  await until(() => view.text().includes('Most installed'))
+})
+
+it('a local card opens its marketplace in name order', async () => {
+  const calls: URLSearchParams[] = []
+  const view = (app = await startApp('/extensions?cli=claude-code', sectioned(calls)))
+  await until(() => view.text().includes('my-themes'))
+  act(() => [...document.querySelectorAll('button')].find(b => b.textContent?.includes('my-themes'))!.click())
+  await until(() => calls.some(query => query.get('marketplace') === 'my-themes' && query.get('limit') === '40'))
+  expect(calls.find(query => query.get('marketplace') === 'my-themes' && query.get('limit') === '40')!.has('order')).toBe(false)
+})
+
+it('draws no section for a marketplace Core does not list, and a search keeps one list', async () => {
+  const calls: URLSearchParams[] = []
+  const table = sectioned(calls)
+  table['GET /api/extensions/native/codex'] = page('codex', [row('Codex row')], { marketplaces: [catalog[1]] })
+  const view = (app = await startApp('/extensions?cli=codex', table))
+  await until(() => view.text().includes('Plugin directory'))
+  expect(view.text()).not.toContain('Most installed')
+  expect(view.text()).not.toContain('On this computer')
+  act(() => view.button('Claude Code')!.click())
+  await until(() => view.text().includes('Most installed'))
+  typeInto(document.querySelector<HTMLInputElement>('input[type="search"][aria-label^="Search Claude"]')!, 'theme')
+  await until(() => view.text().includes('Search results'))
+  expect(view.text()).not.toContain('Most installed')
+  expect(calls.at(-1)!.has('marketplace')).toBe(false)
 })

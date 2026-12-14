@@ -877,10 +877,11 @@ person_transport:
 
 native_extensions:
   owner: native-extensions.ts
-  pages: "nativePages(cli, tab, q); GET /api/extensions/native/{cli}; ['native-extensions', daemon, cli, tab, trimmed q]; infinite query of NativePage with a 40-row limit, search cut at 160 characters, a page from another snapshot or profile refused"
-  refresh: "refreshNativePages(queryClient, cli, tab, q) reads the first page with refresh=true and replaces every loaded page"
+  pages: "nativePages(cli, tab, q, listing?); GET /api/extensions/native/{cli}; ['native-extensions', daemon, cli, tab, trimmed q, marketplace, order]; infinite query of NativePage with a 40-row limit, search cut at 160 characters, a page from another snapshot or profile refused"
+  refresh: "refreshNativePages(queryClient, cli, tab, q, listing?) reads the first page with refresh=true, replaces every loaded page and invalidates the sections"
+  section: "nativeSectionQuery(cli, listing); the first 6 rows of one marketplace (marketplace and order query keys), for a publisher section; listing is { marketplace, order? } and none means the whole catalog"
   detail: "nativeDetailQuery(cli, item); GET /api/extensions/native/{cli}/items/{item}; ['native-extensions', daemon, cli, 'detail', item]; the opaque key is one encoded path segment; only a lost call retries"
-  types: "NativeCli, NativeTab, NativePage, NativeItem and NativeDetail alias the generated schemas"
+  types: "NativeCli, NativeTab, NativePage, NativeItem, NativeMarketplace, NativeOrder and NativeDetail alias the generated schemas"
   tested_by: web/src/api/native-extensions.test.ts
 
 extensions_transport:

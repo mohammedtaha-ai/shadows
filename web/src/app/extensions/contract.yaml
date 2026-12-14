@@ -20,8 +20,9 @@ loading: >
 shapes: {}
 
 external:
-  NativePage: "web/src/api/native-extensions; cli, profile_id, profile_label, snapshot, items, next, featured_key, stale, status, reason"
-  NativeItem: "web/src/api/native-extensions; key, name, description, kind, marketplace, version, installed, parent_key, scope, availability, reason"
+  NativePage: "web/src/api/native-extensions; cli, profile_id, profile_label, snapshot, items, marketplaces, next, featured_key, stale, status, reason"
+  NativeItem: "web/src/api/native-extensions; key, name, description, kind, marketplace, version, installed, parent_key, scope, availability, install_count, publisher, reason"
+  NativeMarketplace: "web/src/api/native-extensions; name, source (official, directory, local), available, installed; every total is Core's, never counted by the page"
   NativeDetail: "web/src/api/native-extensions; item, components, inventory, impact, actions, profile_label, reason"
 
 components:
@@ -37,7 +38,7 @@ components:
     # Route body for /extensions. Search keys cli, tab, q and item live in the URL; Marketplace, Installed, Skills and MCP servers are the tabs. The list stays mounted but hidden under a detail, so Back finds its pages, search, scroll and focused row. A provider change closes the detail. Agent access leads to the origin or chosen live project only; with neither it is hidden.
   Marketplace:
     signature: "({ cli, name, tab, q, onClear, onOpen, onAgentAccess? }) => JSX.Element"
-    # A row and its side action open the extension for review. The catalog itself never sends a change. The featured banner shows only the item Core names in featured_key, and that item leaves the grid.
+    # A row and its side action open the extension for review. The catalog itself never sends a change. The featured banner shows only the item Core names in featured_key, and that item leaves the grid. With no search, the Marketplace tab draws one section per official or directory marketplace in NativePage.marketplaces (first six rows read by marketplace name; official ranked by installs, each row with its install count; directory A-Z, each row with github and its publisher) and one card per local marketplace. Show all (and a local card) opens that marketplace as a full list with Load more and a way back. A search, and the other tabs, keep one list. A page with no marketplaces keeps one list.
   ExtensionDetail:
     signature: "({ cli, item, backLabel, onBack, onOpen, target?, returnToAgent?, chooser? }) => JSX.Element"
     # A failed read hides earlier actions but permits checking an unresolved change.
@@ -72,6 +73,14 @@ obligations:
       count, access control or save action.
     tested_by:
       - "incomplete_inventory_never_promises_role_access"
+  - rule: >
+      The Marketplace tab with no search draws a section per marketplace Core lists, each read by its
+      name and order; Show all sends the same filter and order; no section for an absent marketplace;
+      every total is Core's.
+    tested_by:
+      - "draws a section per marketplace from the page and reads each one by name"
+      - "Show all opens that marketplace with its order, and a way back returns to the sections"
+      - "draws no section for a marketplace Core does not list, and a search keeps one list"
   - rule: A detail that cannot be read keeps its key, Back and Retry, with no package action.
     tested_by:
       - "missing_detail_keeps_the_selected_key"
@@ -89,3 +98,11 @@ tests:
     checks: "Retry after a Codex timeout shows the labelled skeleton until Core answers; Refresh list is an icon button that is busy and spinning while the shown rows stay."
   - name: "an empty search offers Clear and an empty catalog says so"
     checks: "A search with no match offers Clear search, and clearing shows the empty-catalog line."
+  - name: "draws a section per marketplace from the page and reads each one by name"
+    checks: "Official and directory sections show their rows with install count and github publisher, totals from Core, a local card; official is read with order=installs and 6 rows."
+  - name: "Show all opens that marketplace with its order, and a way back returns to the sections"
+    checks: "Show all 311 reads the official marketplace with order=installs and 40 rows; All marketplaces returns to the sections."
+  - name: "a local card opens its marketplace in name order"
+    checks: "A local card reads its marketplace with no order."
+  - name: "draws no section for a marketplace Core does not list, and a search keeps one list"
+    checks: "Codex lists only its directory section; a search shows one Search results list with no marketplace filter."

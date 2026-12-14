@@ -14,7 +14,7 @@ const open = async (action = 'install', availability = 'ready') => {
   const item = { key: 'k1', name: 'Kit', scope: 'profile', installed: action === 'remove', availability,
     revision: 'r1', marketplace: 'verified', kind: 'plugin', description: 'Kit description' }
   const profile = { profile_id: 'p', profile_label: 'Dedicated' }
-  table['GET ' + root] = { ...profile, cli: 'codex', items: [item], snapshot: 's', status: 'ready', stale: false }
+  table['GET ' + root] = { ...profile, cli: 'codex', items: [item], marketplaces: [], snapshot: 's', status: 'ready', stale: false }
   table['GET ' + root + '/items/k1'] = { ...profile, item, inventory: 'complete', components: [], impact: 'Profile only', actions: [action] }
   app = await startApp(url, table)
   await until(() => app.text().includes('Profile only'))

@@ -16,7 +16,7 @@ const row = (name: string, over: Partial<NativeItem> = {}): NativeItem => ({
   revision: 'r1', installed: false, scope: 'profile', availability: 'ready', ...over,
 })
 const page = (cli: NativeCli, items: NativeItem[], over: Partial<NativePage> = {}): NativePage => ({
-  cli, profile_id: 'profile-a', profile_label: 'Dedicated', snapshot: 's1', items, stale: false, status: 'ready', ...over,
+  cli, profile_id: 'profile-a', profile_label: 'Dedicated', snapshot: 's1', items, marketplaces: [], stale: false, status: 'ready', ...over,
 })
 const detail = (item: NativeItem, over: Partial<NativeDetail> = {}): NativeDetail => ({
   item, profile_id: 'profile-a', profile_label: 'Dedicated', inventory: 'complete', components: [],
