@@ -19,6 +19,9 @@ This file tracks the existing Shadows Core backend only. See
 - [x] B8: Verify Codex role isolation in the managed home · B7. Codex amendment approved 2026-12-14: exact-name skill, plugin and MCP inputs per session; apps and hooks stay disabled, root untrusted
 - [x] B9: Exercise the full project and provider matrix · B7–B8. Four pairings pass on the fixture; no real provider row ran (signed-in disposable profiles needed), so the capability matrix stays OPEN for the F7 human run. Widened: `crates/shadows/tests/fixtures/app.rs` (`assemble_profiles` made `pub(super)`), `crates/fake-acp/contract.yaml`
 - [x] B10: Group the Claude catalog by who publishes it · B1. Approved 2026-12-14 with the catalog-sections mockup. Widened: `shadows-http/src/openapi.rs`, `shadows-core/src/lib.rs` (register `NativeOrder`, HTTP bundle)
+- [ ] B11: Probe what each real agent sees with a granted plugin · B7–B9. Evidence only. Approved 2026-12-15
+- [ ] B12: Grant a whole plugin, delivered per role and CLI · B11. Plugin on = all its skills, each can be turned off; Claude designer skills written into `ui-ux.md`. Approved 2026-12-15
+- [ ] B13: Open the rows the probe proved · B11, B12. Approved 2026-12-15
 
 ### Project roles and independent design
 

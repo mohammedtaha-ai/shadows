@@ -17,6 +17,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 - [x] F6: Make Browse marketplace a round trip from the selected agent · F1–F5
 - [x] F7: Validate the approved layout and release paths · F6, B9. Fixture and layout evidence in `docs/evidence/2026-12-14-extensions-web.md`; live CLI acceptance pending Mohammed.
 - [x] F8: Show the Claude catalog in publisher sections · B10. Approved 2026-12-14 with the catalog-sections mockup
+- [ ] F9: Agent access lists plugins · B12. Plugins first, then plugin-less skills; a plugin page with a switch per skill. Approved 2026-12-15
 
 ### Project roles and independent design
 
