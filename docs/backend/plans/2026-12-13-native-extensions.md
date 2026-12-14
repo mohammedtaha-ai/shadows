@@ -379,7 +379,8 @@ Today on testing11 (2026-12-15): the Claude Planner listed no skills; the Codex 
 **Needs:** B11 evidence. Mohammed, 2026-12-15: access is granted per plugin, and a granted plugin gives the agent all its skills. The Planner keeps its route (a session skill list). B11 showed an agent file's `skills:` is not preloaded for a main-thread agent, and that the Claude designer reading user settings loads every user plugin and runs its hooks; on the Planner route with `settingSources: ["project"]` it is isolated and its `ui-ux.md` still loads (evidence finding 5). So the Claude designer takes the Planner route; `ui-ux.md` is not edited.
 
 **Files:**
-- Modify: Native, `core-extensions/src/{native_access,native_opening,native_policy,model}.rs`, `core-extensions/contract.yaml`; Projects, `core-projects/src/agent_setup.rs`, `core-projects/contract.yaml`; Harness, `core-harness/src/setup.rs`, `core-harness/contract.yaml`; `docs/backend/specs/2026-12-13-native-extensions.md`, `docs/shared/requests/2026-12-13-native-extensions.md`, `api/openapi.json`
+- Create: `core-db/migrations/0099_native_access_skills_off.sql` (the skills turned off inside a granted plugin, owner `extensions`)
+- Modify: Native + HTTP + DB, `core-extensions/src/{native_access,native_opening,native_policy,model}.rs`, `core-extensions/src/store/native_access.rs`, `core-extensions/contract.yaml`; Harness, `core-harness/src/setup.rs`, `core-harness/contract.yaml`; `docs/backend/specs/2026-12-13-native-extensions.md`, `docs/shared/requests/2026-12-13-native-extensions.md`, `api/openapi.json`
 - Test: `shadows-core/tests/{native_claude,native_codex}.rs`, `shadows/tests/{native_access,project_agent_setup,design_sessions,planner_switches}.rs`
 
 **Interfaces:**
