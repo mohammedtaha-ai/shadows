@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shadows · Extensions catalog sections</title>
+<style>
+html{color-scheme:dark light;background:light-dark(#f5f4fa,#080710)}
+body{margin:24px auto;max-width:1100px;padding:0 12px}
+#m{
+ --bg:light-dark(#fefeff,#090813);--side:light-dark(#f6f5fc,#100d1e);--surface:light-dark(#faf9ff,#141124);
+ --ink:light-dark(#201a32,#f5f2ff);--sub:light-dark(#66607b,#b1a9c8);--quiet:light-dark(#726888,#978eb1);
+ --line:light-dark(#e5e0f1,#2c2541);--active:light-dark(#6f35cb,#bc90ff);--tint:light-dark(#ede6ff,#291c47);
+ --ok:light-dark(#097453,#68dbb2);--amber:light-dark(#9a5b00,#ffc46b);--green:light-dark(#0b7a55,#6fe0b6);
+ background:var(--bg);color:var(--ink);font:14px/1.45 "Plus Jakarta Sans","Segoe UI",sans-serif;
+ border:1px solid var(--line);border-radius:15px;overflow:hidden;display:grid;grid-template-columns:196px minmax(0,1fr)
+}
+main{container-type:inline-size}
+#m *{box-sizing:border-box}
+#m :is(h1,h2,h3,p){margin:0}
+#m svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+aside{background:var(--side);border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:6px;min-height:100%}
+.brand{font-weight:600;font-size:16px;padding:0 8px 18px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.nav{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--sub);font-size:13px}
+.nav.here{background:var(--tint);color:var(--ink);margin-top:auto}
+main{padding:26px;min-width:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:23px;letter-spacing:-.6px;font-weight:600}
+h2{font-size:16px;font-weight:600}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg span{padding:6px 12px;border-radius:9px;font-size:13px;color:var(--sub);display:flex;gap:7px;align-items:center}
+.seg .on{background:var(--tint);color:var(--ink);font-weight:600}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin:18px 0 16px;font-size:13px}
+.tabs span{padding:8px 0;color:var(--sub);display:flex;gap:7px;align-items:center}
+.tabs .on{color:var(--active);box-shadow:inset 0 -2px var(--active);font-weight:600}
+.badge{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:0 6px;color:var(--sub)}
+.search{display:flex;gap:10px;align-items:center;border:1px solid var(--line);background:var(--surface);border-radius:11px;padding:10px 14px;color:var(--quiet);font-size:13px}
+section{margin-top:30px}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.sec-head p{color:var(--sub);font-size:12px;margin-top:3px}
+.owner{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--active);margin-bottom:6px}
+.owner.other{color:var(--quiet)}
+.link{color:var(--active);font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+.item{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.ico{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:var(--tint);color:var(--active)}
+.ico.mcp{background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+.ico.skill{background:color-mix(in srgb,var(--amber) 14%,transparent);color:var(--amber)}
+.name{font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center}
+.desc{color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{color:var(--quiet);font-size:11.5px;margin-top:2px;display:flex;gap:8px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.add{width:32px;height:32px;border:1px solid var(--line);border-radius:9px;display:grid;place-items:center;color:var(--sub)}
+.done{width:32px;height:32px;display:grid;place-items:center;color:var(--ok)}
+.verified{color:var(--active);width:14px;height:14px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.card{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px}
+.card .ico{background:transparent;border:1px solid var(--line);color:var(--sub)}
+.card b{font-weight:600;font-size:14px;flex:1}
+.card span{color:var(--quiet);font-size:12px}
+.note{margin-top:34px;border:1px dashed var(--line);border-radius:12px;padding:12px 14px;color:var(--sub);font-size:12px}
+@container (max-width:700px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr}}
+</style></head><body>
+<svg style="display:none">
+ <symbol id="pkg" viewBox="0 0 24 24"><path d="M11 21.7a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7z"/><path d="M3.3 7 12 12l8.7-5M12 22V12"/></symbol>
+ <symbol id="srv" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+ <symbol id="zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.8-1.6l9.9-10.2a.5.5 0 0 1 .9.5l-1.9 6A1 1 0 0 0 13 10h7a1 1 0 0 1 .8 1.6l-9.9 10.2a.5.5 0 0 1-.9-.5l1.9-6A1 1 0 0 0 11 14z"/></symbol>
+ <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+ <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+ <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+ <symbol id="laptop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></symbol>
+ <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.7 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+ <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+ <symbol id="ext" viewBox="0 0 24 24"><path d="M15.4 2.4a2 2 0 0 1 2.8 0l3.4 3.4a2 2 0 0 1 0 2.8L19 11.3a1 1 0 0 1-1.4 0l-1-1a2 2 0 1 0-2.8 2.8l1 1a1 1 0 0 1 0 1.4l-2.4 2.4a2 2 0 0 1-2.8 0l-1-1a2 2 0 1 0-2.8 2.8l1 1a1 1 0 0 1 0 1.4"/></symbol>
+</svg>
+
+<div id="m">
+ <aside>
+  <div class="brand">Shadows</div>
+  <div class="nav">rasid</div>
+  <div class="nav here"><svg><use href="#ext"/></svg>Extensions</div>
+  <div class="nav">Settings</div>
+ </aside>
+ <main>
+  <div class="row">
+   <h1>Extensions</h1>
+   <div class="seg"><span>Codex</span><span class="on">Claude Code</span></div>
+  </div>
+  <div class="tabs"><span class="on">Marketplace</span><span>Installed <span class="badge">10</span></span><span>Skills</span><span>MCP servers</span></div>
+  <div class="search"><svg><use href="#search"/></svg>Search Claude Code marketplace</div>
+
+  <!-- 1. Anthropic official, ranked by the CLI's own install count -->
+  <section>
+   <div class="sec-head">
+    <div>
+     <div class="owner"><svg><use href="#shield"/></svg>From Anthropic</div>
+     <h2>Most installed</h2>
+     <p>claude-plugins-official · 311 plugins · ordered by installs Claude Code reports</p>
+    </div>
+    <span class="link">Show all 311 <svg><use href="#arrow"/></svg></span>
+   </div>
+   <div class="grid">
+    <div class="item"><span class="ico"><svg><use href="#pkg"/></svg></span><div style="min-width:0"><div class="name">code-review</div><div class="desc">Automated code review for pull requests using multiple specialized agents</div><div class="meta">483K installs</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+    <div class="item"><span class="ico mcp"><svg><use href="#srv"/></svg></span><div style="min-width:0"><div class="name">context7</div><div class="desc">Upstash Context7 MCP server for up-to-date documentation lookup</div><div class="meta">445K installs</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+    <div class="item"><span class="ico skill"><svg><use href="#zap"/></svg></span><div style="min-width:0"><div class="name">skill-creator</div><div class="desc">Create new skills, improve existing skills, and measure skill performance</div><div class="meta">433K installs</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+    <div class="item"><span class="ico"><svg><use href="#pkg"/></svg></span><div style="min-width:0"><div class="name">code-simplifier</div><div class="desc">Simplifies and refines code for clarity, consistency and maintainability</div><div class="meta">374K installs</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+    <div class="item"><span class="ico mcp"><svg><use href="#srv"/></svg></span><div style="min-width:0"><div class="name">playwright</div><div class="desc">Browser automation and end-to-end testing MCP server by Microsoft</div><div class="meta">368K installs</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+    <div class="item"><span class="ico mcp"><svg><use href="#srv"/></svg></span><div style="min-width:0"><div class="name">github</div><div class="desc">Official GitHub MCP server for repository management</div><div class="meta">347K installs</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+   </div>
+  </section>
+
+  <!-- 2. Anthropic's directory: hosted by Anthropic, built by others; no ranking exists -->
+  <section>
+   <div class="sec-head">
+    <div>
+     <div class="owner other"><svg><use href="#globe"/></svg>Listed by Anthropic · built by others</div>
+     <h2>Plugin directory</h2>
+     <p>anthropic-plugin-directory · 4,965 plugins · A–Z, Claude Code reports no ranking here</p>
+    </div>
+    <span class="link">Show all 4,965 <svg><use href="#arrow"/></svg></span>
+   </div>
+   <div class="grid">
+    <div class="item"><span class="ico skill"><svg><use href="#zap"/></svg></span><div style="min-width:0"><div class="name">a-dictionary-of-color-combinations</div><div class="desc">348 palettes of 2–4 colors for picking colors for any design or brand</div><div class="meta">github · asia-dev-team</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+    <div class="item"><span class="ico mcp"><svg><use href="#srv"/></svg></span><div style="min-width:0"><div class="name">a1-gallery</div><div class="desc">Search 1,100+ live sites by style, font, colour and section</div><div class="meta">github · bryntay</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+    <div class="item"><span class="ico"><svg><use href="#pkg"/></svg></span><div style="min-width:0"><div class="name">a1-lane</div><div class="desc">Draft, schedule and publish social posts and videos</div><div class="meta">github · a1lane</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+    <div class="item"><span class="ico skill"><svg><use href="#zap"/></svg></span><div style="min-width:0"><div class="name">a11y-and-i18n-release-readiness-pack</div><div class="desc">i18n audit, WCAG 2.2 conformance, then a performance budget</div><div class="meta">github · trysac</div></div><span class="add"><svg><use href="#plus"/></svg></span></div>
+   </div>
+  </section>
+
+  <!-- 3. Marketplaces the person added in Claude Code -->
+  <section>
+   <div class="sec-head">
+    <div>
+     <div class="owner other"><svg><use href="#laptop"/></svg>Not from Anthropic</div>
+     <h2>On this computer</h2>
+     <p>Marketplaces you added with Claude Code</p>
+    </div>
+    <span class="link">Show all <svg><use href="#arrow"/></svg></span>
+   </div>
+   <div class="cards">
+    <div class="card"><span class="ico"><svg><use href="#laptop"/></svg></span><b>openai-codex</b><span>1 installed</span></div>
+    <div class="card"><span class="ico"><svg><use href="#laptop"/></svg></span><b>i-have-adhd</b><span>1 installed</span></div>
+    <div class="card"><span class="ico"><svg><use href="#laptop"/></svg></span><b>my-themes</b><span>1 installed</span></div>
+   </div>
+  </section>
+
+  <div class="note">Approved by Mohammed, 2026-12-14. Real Claude Code 2.1 data from this computer. Not available from the CLI, so left out: Trending, New, categories and per-plugin logos.</div>
+ </main>
+</div>
+</body></html>

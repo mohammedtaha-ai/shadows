@@ -268,3 +268,15 @@ expect(app.text()).toContain("Project unavailable")
 - [ ] **5.** Record fixture results and a separate real CLI/browser log review with versions and sanitized evidence. Use disposable approved profiles for any actual installation. No live account changes merely to fill the report. Mark unavailable combinations explicitly and keep them gated. Cross-link the backend evidence by actual filename.
 - [ ] **6. Verify.** Rerun `npx vitest run src/app/extensions/extension-flow.test.tsx`. Expect complete foreground journeys and dated distinctions between automated, screen and provider verification. Apply the plan's verification protocol.
 - [ ] **7. Commit.** `git commit -m "test(web): cover native extension journeys and responsive settings"`
+
+### Task F8: Show the Claude catalog in publisher sections
+
+**Needs:** B10. Approved by Mohammed on 2026-12-14: build the Marketplace tab as [`catalog-sections.html`](../specs/2026-12-13-native-extensions/catalog-sections.html).
+
+**Files:**
+- Modify: API, Market (`app/extensions/{marketplace,extensions-page}.tsx`, their tests and `contract.yaml`), `docs/frontend/codebase/README.md`
+
+- [ ] **1.** With no search, the Marketplace tab shows, from `NativePage.marketplaces`: an `official` section ("From Anthropic" for Claude Code, "From OpenAI" for Codex), heading "Most installed", its six first items read with `marketplace=<name>&order=installs`, each row showing its install count ("483K installs"); a `directory` section ("Listed by Anthropic · built by others"), heading "Plugin directory", six first items A–Z, each row showing `github · <publisher>`; and "On this computer" ("Not from Anthropic"), one card per `local` marketplace with its installed count. Each section header names the marketplace, its total, and has "Show all <n>", which opens that marketplace's full list (with Load more) and a way back. A local card opens its marketplace the same way. A section whose marketplace is absent is not drawn. The "Popular" heading is removed. The featured banner keeps its current rule.
+- [ ] **2.** A search keeps today's single result list. Installed, Skills and MCP tabs are unchanged.
+- [ ] **3.** Test: sections drawn from the fixture page; Show all sends the marketplace filter and order; no section without its marketplace; counts read from Core, never counted by the page. Visual check against the mockup at 945 and 390 px.
+- [ ] **4. Commit.** `git commit -m "feat(web): show the native catalog in publisher sections"`

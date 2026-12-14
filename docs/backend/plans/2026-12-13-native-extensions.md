@@ -339,3 +339,21 @@ assert!(!planner.can_call("mockup_save"));
 - [ ] **4.** For each available approved provider profile, capture version, profile class, actual discovery result, installation, role/CLI/entry path, attempted action, observed tool set and opt-out after a fresh opening. Use disposable trusted fixtures and redact output. Record unsupported or unrun cases explicitly. Never promote an untested row or claim provider acceptance on the strength of the fixture.
 - [ ] **5. Verify.** Rerun `cargo test -p shadows --test native_extension_flow`. Expect four pairings verified by automation, missing live evidence stated separately. Apply the plan's verification protocol.
 - [ ] **6. Commit.** `git commit -m "test(extensions): prove project access across independent and linked sessions"`
+
+### Task B10: Group the Claude catalog by who publishes it
+
+**Needs:** B1. Approved by Mohammed on 2026-12-14 with the mockup [`catalog-sections.html`](../../frontend/specs/2026-12-13-native-extensions/catalog-sections.html). Real data on 2026-12-14: Claude Code lists 311 items in `claude-plugins-official` (306 carry `installCount`) and 4,965 in `anthropic-plugin-directory` (no `installCount`; each `source.url` names its GitHub repository). Other marketplaces appear only through installed items.
+
+**Files:**
+- Modify: Native + HTTP, `core-extensions/src/{native_catalog,claude_catalog,codex_catalog}.rs`, `docs/shared/requests/2026-12-13-native-extensions.md`, `docs/backend/specs/2026-12-13-native-extensions.md`
+- Test: `shadows/tests/native_catalog.rs`, `fake-acp/src/native_plugins.rs` (fixture rows with and without `installCount`, three marketplaces)
+
+**Interfaces:**
+- `NativeItem` gains `install_count: Option<u64>` (the CLI's `installCount`, never computed) and `publisher: Option<String>` (the GitHub owner parsed from `source.url` or `source.repo`, plain text; none when the source is not GitHub).
+- New `NativeSource = official | directory | local`, decided in one Extensions method from the marketplace name: Claude `claude-plugins-official` is `official`, `anthropic-plugin-directory` is `directory`, every other marketplace is `local`. Codex: `openai-curated-remote` is `official`, every other is `local`.
+- `NativePage` gains `marketplaces: Vec<NativeMarketplace { name, source: NativeSource, available: usize, installed: usize }>`, counted over the whole snapshot (not the page), including marketplaces known only from installed items. Sorted official, directory, local, then by name.
+- `NativeFilter` gains `marketplace: Option<String>` (exact name) and `order: Option<NativeOrder>` with `name` (default, today's order) and `installs` (by `install_count` descending, items without a count after, then by name). The cursor binds both.
+
+- [ ] **1.** Write `catalog_groups_by_publisher_and_orders_by_installs` in `native_catalog.rs`: the three-marketplace fixture yields the three sources with whole-snapshot counts; `marketplace=claude-plugins-official&order=installs` pages by installs; a directory row carries its `publisher`; a cursor reused with another `order` or `marketplace` is refused as today's cursor rules require.
+- [ ] **2.** Implement, regenerate `api/openapi.json` with the HTTP protocol, update the shared request and the owner spec's Profiles and operations, and the contracts.
+- [ ] **3. Commit.** `git commit -m "feat(extensions): group the native catalog by publisher and order by installs"`

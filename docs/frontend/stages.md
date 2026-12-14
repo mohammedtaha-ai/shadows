@@ -16,6 +16,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 - [x] F5: Assign capabilities from an item or a role without changing installation · F1, F3, F4, B6. B7/B8 determine which rows can be enabled.
 - [x] F6: Make Browse marketplace a round trip from the selected agent · F1–F5
 - [x] F7: Validate the approved layout and release paths · F6, B9. Fixture and layout evidence in `docs/evidence/2026-12-14-extensions-web.md`; live CLI acceptance pending Mohammed.
+- [ ] F8: Show the Claude catalog in publisher sections · B10. Approved 2026-12-14 with the catalog-sections mockup
 
 ### Project roles and independent design
 
