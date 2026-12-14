@@ -401,18 +401,17 @@ impl Setups {
                 );
             }
             setup.claude_agent = Some("ui-ux");
-            setup.setting_sources = Some(vec!["user".into(), "project".into(), "local".into()]);
+            setup.setting_sources = Some(vec!["project".into()]);
             setup.tools = Some(
                 ["Read", "Grep", "Glob", "Skill"]
                     .map(str::to_owned)
                     .to_vec(),
             );
-            // The designer keeps every skill its settings give it, so no skill
-            // list is sent; the copied folders hold only the selected skills.
             let native = self
                 .native_inputs(project, NativeCli::ClaudeCode, NativeRole::UiUx)
                 .await;
             setup.plugins.extend(native.plugins().iter().cloned());
+            setup.skills = Some(native.skills().to_vec());
         }
         if let Some(url) = &self.mcp_url {
             let (thread_id, project) = (thread.clone(), project.clone());

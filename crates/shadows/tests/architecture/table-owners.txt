@@ -137,3 +137,4 @@ native_extension_change :: extensions
 native_access_revision :: extensions
 native_extension_access :: extensions
 native_package_generation :: extensions
+native_access_skill_off :: extensions

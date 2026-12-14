@@ -247,3 +247,31 @@ async fn run_pair(planner: NativeCli, designer: NativeCli) -> PairEvidence {
     app::shut_down_app(server.app).await;
     result
 }
+
+#[tokio::test]
+async fn claude_designer_reads_no_user_settings() {
+    let tmp = tempfile::tempdir().unwrap();
+    let a = server(tmp.path()).await.app;
+    let url = format!("/api/projects/{}/agent-setup", a.project);
+    let (status, result) = app::call(
+        &a,
+        "PUT",
+        &url,
+        Some(json!({"command_id":"setup","action":"install"})),
+    )
+    .await;
+    assert_eq!(status, 200, "{result}");
+    let file = tmp.path().join("project/.claude/agents/ui-ux.md");
+    let before = std::fs::read(&file).unwrap();
+    let (_, _, thread) = roles(&a, NativeCli::ClaudeCode, NativeCli::ClaudeCode).await;
+    let done =
+        app::start_and_finish_on(&a, thread.as_str(), "report", app::default_settings()).await;
+    assert_eq!(done.status_kind, "Completed", "{done:?}");
+    let report: Value =
+        serde_json::from_str(&app::last_agent_entry_on(&a, thread.as_str()).await.body).unwrap();
+    assert_eq!(report["options"]["settingSources"], json!(["project"]));
+    assert_eq!(report["options"]["skills"], json!([]));
+    assert_eq!(report["options"]["strictMcpConfig"], true);
+    assert_eq!(std::fs::read(file).unwrap(), before);
+    app::shut_down_app(a).await;
+}

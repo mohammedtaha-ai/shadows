@@ -10244,12 +10244,20 @@
           },
           "role": {
             "$ref": "#/components/schemas/NativeRole"
+          },
+          "skills_off": {
+            "description": "For a plugin, the keys of its skills the person turned off; empty otherwise.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "item_key",
           "item_revision",
-          "role"
+          "role",
+          "skills_off"
         ],
         "type": "object"
       },

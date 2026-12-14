@@ -71,14 +71,6 @@ pub struct NativeRule {
 pub(super) struct NativePolicy;
 
 impl NativePolicy {
-    /// Only an individual skill is ever an agent row: an opening receives a copy
-    /// of its verified `SKILL.md` alone (`native_opening`), so no sibling, hook
-    /// or server of its package comes with it. A whole package and a server are
-    /// package-wide switches and stay blocked. No real-adapter launch has yet
-    /// proved ambient plugin hooks, unselected siblings and disabled skills
-    /// absent for a role, so outside the isolated fixture every row is blocked.
-    /// The Claude designer loads the user's own settings, so ambient user
-    /// plugins remain provider-wide there whatever this row says.
     pub(super) fn classify(
         &self,
         item: &NativeItem,
@@ -97,7 +89,11 @@ impl NativePolicy {
                     NativeTiming::Provider,
                     Some("Managed by the project's Claude Code settings."),
                 )
-            } else if fixture {
+            } else if fixture
+                || (profiles.isolated()
+                    && item.kind == super::NativeKind::Plugin
+                    && item.inventory == super::Inventory::Complete)
+            {
                 (NativeAccessScope::Agent, NativeTiming::NextOpen, None)
             } else {
                 (

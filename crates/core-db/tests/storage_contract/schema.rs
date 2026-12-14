@@ -101,6 +101,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "message_group_member",
             "mockup_revision",
             "native_access_revision",
+            "native_access_skill_off",
             "native_extension_access",
             "native_extension_change",
             "native_package_generation",

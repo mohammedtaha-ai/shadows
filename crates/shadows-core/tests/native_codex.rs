@@ -267,10 +267,9 @@ impl World {
 #[tokio::test]
 async fn codex_ignores_ambient_and_rejects_replaced_components() {
     let w = World::start().await;
-    // A whole package and a server are package-wide: never an agent row.
-    assert!(!w.agent_row("kit", NativeRole::Planner).await);
+    assert!(w.agent_row("kit", NativeRole::Planner).await);
     assert!(!w.agent_row("kit-docs", NativeRole::Planner).await);
-    assert!(!w.agent_row("kit", NativeRole::UiUx).await);
+    assert!(w.agent_row("kit", NativeRole::UiUx).await);
     assert!(w.agent_row("layout", NativeRole::Planner).await);
     w.decide("layout", NativeRole::Planner, true, "planner")
         .await;
@@ -391,5 +390,29 @@ async fn revoked_item_is_absent_from_the_next_codex_resume() {
         .unwrap_or(0);
     let other_profile_resume_calls = other;
     assert_eq!(other_profile_resume_calls, 0);
+    w.close().await;
+}
+
+#[tokio::test]
+async fn plugin_grant_delivers_every_skill_and_nothing_else() {
+    let w = World::start().await;
+    for role in [NativeRole::Planner, NativeRole::UiUx] {
+        let open = || w.core.extensions().native_opening(&w.project, CLI, role);
+        w.decide("kit", role, true, &format!("grant-{role:?}"))
+            .await;
+        let all = open().await.unwrap();
+        assert_eq!(all.skills(), ["kit:layout", "kit:sibling"]);
+        let active: Vec<_> = all.codex_plugins().iter().filter(|p| p.enabled).collect();
+        assert_eq!(active.len(), 1);
+        assert_eq!(active[0].disabled_servers, ["kit-docs"]);
+        w.decide("sibling", role, false, &format!("off-{role:?}"))
+            .await;
+        let one = open().await.unwrap();
+        assert_eq!(one.skills(), ["kit:layout"]);
+        assert_eq!(one.codex_disabled_skills(), ["kit:sibling"]);
+        w.decide("sibling", role, true, &format!("on-{role:?}"))
+            .await;
+        assert_eq!(open().await.unwrap().skills(), all.skills());
+    }
     w.close().await;
 }

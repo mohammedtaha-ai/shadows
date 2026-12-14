@@ -102,9 +102,9 @@ pattern to follow, not merely an example.
 | `crates/core-extensions/src/native_cli.rs` | bounded provider invocation | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/native_changes.rs` | reviewed provider changes | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/store/native_changes.rs` | native change receipts | `crates/core-extensions/contract.yaml` |
-| `crates/core-extensions/src/native_access.rs` | revisioned project native access | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_access.rs` | revisioned plugin grants with skill exclusions | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/store/native_access.rs` | project native access SQL | `crates/core-extensions/contract.yaml` |
-| `crates/core-extensions/src/native_detail.rs` | bounded native component inspection | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_detail.rs` | bounded native component metadata | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/native_policy.rs` | native role eligibility | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/native_opening.rs` | verified native inputs for one opening | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/claude_catalog.rs` | Claude catalog projection | `crates/core-extensions/contract.yaml` |

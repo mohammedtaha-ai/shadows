@@ -75,7 +75,8 @@ impl NativeItem {
         if !self.installed {
             return vec![];
         }
-        let Some(entries) = components(self, home, cli) else {
+        let mut descriptions = std::collections::BTreeMap::new();
+        let Some(entries) = components(self, home, cli, &mut descriptions) else {
             self.availability = NativeAvailability::Unknown;
             self.reason = Some("Component inventory could not be verified.".into());
             return vec![];
@@ -88,12 +89,12 @@ impl NativeItem {
                 let key = hash(&(&self.key, kind, &name));
                 let revision = hash(&(&self.revision, &key, digest));
                 Self {
+                    description: descriptions.remove(&key).unwrap_or_default(),
                     key,
                     kind,
                     name,
                     revision,
                     parent_key: Some(self.key.clone()),
-                    description: String::new(),
                     location: None,
                     ..self.clone()
                 }
@@ -116,6 +117,7 @@ fn components(
     item: &mut NativeItem,
     home: &Path,
     cli: NativeCli,
+    descriptions: &mut std::collections::BTreeMap<String, String>,
 ) -> Option<Vec<(NativeKind, String, String)>> {
     let path = item.location.as_ref()?;
     let cache = home.join("plugins").join("cache");
@@ -191,6 +193,15 @@ fn components(
             let docs = yaml_rust2::YamlLoader::load_from_str(front).ok()?;
             if docs.first()?["name"].as_str() != Some(name) {
                 return None;
+            }
+            if let Some(text) = docs.first()?["description"].as_str() {
+                descriptions.insert(
+                    hash(&(&item.key, NativeKind::Skill, name)),
+                    text.chars()
+                        .filter(|c| !c.is_control())
+                        .take(1024)
+                        .collect(),
+                );
             }
             entries.push((NativeKind::Skill, name.to_owned(), hash(&body)));
         }

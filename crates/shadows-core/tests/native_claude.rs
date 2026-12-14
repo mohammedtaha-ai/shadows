@@ -152,7 +152,7 @@ impl World {
         let rule = access
             .rules
             .iter()
-            .find(|r| r.item.name == name && r.role == role)
+            .find(|r| r.item.name == name && r.role == role && r.item.marketplace == "a")
             .expect("a rule for the skill");
         let edit = AccessEdit {
             command_id: command.into(),
@@ -358,5 +358,39 @@ async fn revoked_item_is_absent_from_the_next_resume() {
         history_before[..],
         "the resume keeps the conversation"
     );
+    w.close().await;
+}
+
+#[tokio::test]
+async fn plugin_grant_delivers_every_skill_and_nothing_else() {
+    let w = World::start().await;
+    for role in [NativeRole::Planner, NativeRole::UiUx] {
+        let open = || w.core.extensions().native_opening(&w.project, CLI, role);
+        w.decide("kit", role, true, &format!("grant-{role:?}"))
+            .await;
+        let all = open().await.unwrap();
+        assert_eq!(all.skills(), ["kit:layout", "kit:sibling"]);
+        assert_eq!(all.plugins().len(), 1);
+        let access = w
+            .core
+            .extensions()
+            .native_access(&w.project, CLI)
+            .await
+            .unwrap();
+        assert!(
+            access
+                .rules
+                .iter()
+                .any(|r| r.item.name == "layout" && r.item.description == "Fixture")
+        );
+        w.decide("sibling", role, false, &format!("off-{role:?}"))
+            .await;
+        let one = open().await.unwrap();
+        assert_eq!(one.skills(), ["kit:layout"]);
+
+        w.decide("sibling", role, true, &format!("on-{role:?}"))
+            .await;
+        assert_eq!(open().await.unwrap().skills(), all.skills());
+    }
     w.close().await;
 }

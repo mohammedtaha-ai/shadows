@@ -1,5 +1,5 @@
 use super::ExtensionsStore;
-use crate::native_access::{AccessChange, AccessSaved, StoredGrant, VerifiedGrant};
+use crate::native_access::{AccessBatch, AccessSaved, StoredGrant, StoredOff};
 use crate::{ExtensionsError, NativeCli};
 use core_db::{CommandContext, Storage, StorageError};
 use core_projects::{ProjectId, Projects};
@@ -25,13 +25,15 @@ impl ExtensionsStore {
         }
     }
 
-    /// The committed revision and every enabled decision, in one snapshot.
+    /// The committed revision, every enabled decision and every skill turned off
+    /// inside a granted plugin, in one snapshot.
     pub(crate) async fn access(
         &self,
         project: &ProjectId,
         cli: NativeCli,
         profile: &str,
-    ) -> Result<(i64, Vec<StoredGrant>), ExtensionsError> {
+    ) -> Result<(i64, Vec<StoredGrant>, Vec<StoredOff>), ExtensionsError> {
+        let mut snapshot = self.storage.reader().begin().await?;
         let revision: Option<i64> = sqlx::query_scalar(
             "SELECT revision FROM native_access_revision
              WHERE project_id=? AND cli=? AND profile_id=?",
@@ -39,7 +41,7 @@ impl ExtensionsStore {
         .bind(project.as_str())
         .bind(cli.tag())
         .bind(profile)
-        .fetch_optional(self.storage.reader())
+        .fetch_optional(&mut *snapshot)
         .await?;
         let rows = sqlx::query(
             "SELECT item_key,role,item_revision,package_key,generation
@@ -49,8 +51,28 @@ impl ExtensionsStore {
         .bind(project.as_str())
         .bind(cli.tag())
         .bind(profile)
-        .fetch_all(self.storage.reader())
+        .fetch_all(&mut *snapshot)
         .await?;
+        let off_rows = sqlx::query(
+            "SELECT skill_key,role,skill_revision,plugin_key
+             FROM native_access_skill_off
+             WHERE project_id=? AND cli=? AND profile_id=? ORDER BY plugin_key,skill_key,role",
+        )
+        .bind(project.as_str())
+        .bind(cli.tag())
+        .bind(profile)
+        .fetch_all(&mut *snapshot)
+        .await?;
+        snapshot.commit().await?;
+        let mut off = Vec::with_capacity(off_rows.len());
+        for row in off_rows {
+            off.push(StoredOff {
+                skill_key: row.get("skill_key"),
+                skill_revision: row.get("skill_revision"),
+                role: serde_json::from_value(serde_json::Value::String(row.get("role")))?,
+                plugin_key: row.get("plugin_key"),
+            });
+        }
         let mut saved = Vec::with_capacity(rows.len());
         for row in rows {
             saved.push(StoredGrant {
@@ -61,7 +83,7 @@ impl ExtensionsStore {
                 generation: row.get("generation"),
             });
         }
-        Ok((revision.unwrap_or(0), saved))
+        Ok((revision.unwrap_or(0), saved, off))
     }
 
     /// The generation each package reached through a recorded provider change; a
@@ -101,8 +123,8 @@ impl ExtensionsStore {
     }
 
     /// Commits one batch: the optimistic revision, every deletion and every
-    /// enable's package generation are rechecked in this single write.
-    #[allow(clippy::too_many_arguments)]
+    /// enable's package generation are rechecked in this single write. Revoking
+    /// a plugin clears the skills turned off inside it for that role.
     pub(crate) async fn save_access(
         &self,
         ctx: CommandContext,
@@ -110,9 +132,14 @@ impl ExtensionsStore {
         cli: NativeCli,
         profile: String,
         expected_revision: i64,
-        enables: Vec<VerifiedGrant>,
-        disables: Vec<AccessChange>,
+        batch: AccessBatch,
     ) -> Result<AccessSaved, ExtensionsError> {
+        let AccessBatch {
+            enables,
+            disables,
+            turn_off,
+            turn_on,
+        } = batch;
         self.storage
             .write_txn_as(move |tx| {
                 Box::pin(async move {
@@ -162,6 +189,69 @@ impl ExtensionsStore {
                         .execute(&mut *tx)
                         .await?;
                         if removed.rows_affected() != 1 {
+                            return Err(ExtensionsError::NativeConflict);
+                        }
+                        sqlx::query(
+                            "DELETE FROM native_access_skill_off WHERE project_id=? AND cli=?
+                             AND profile_id=? AND plugin_key=? AND role=?",
+                        )
+                        .bind(project.as_str())
+                        .bind(cli.tag())
+                        .bind(&profile)
+                        .bind(&change.item_key)
+                        .bind(change.role.tag())
+                        .execute(&mut *tx)
+                        .await?;
+                    }
+                    for change in &turn_on {
+                        let removed = sqlx::query(
+                            "DELETE FROM native_access_skill_off WHERE project_id=? AND cli=?
+                             AND profile_id=? AND skill_key=? AND role=? AND skill_revision=?",
+                        )
+                        .bind(project.as_str())
+                        .bind(cli.tag())
+                        .bind(&profile)
+                        .bind(&change.item_key)
+                        .bind(change.role.tag())
+                        .bind(&change.item_revision)
+                        .execute(&mut *tx)
+                        .await?;
+                        if removed.rows_affected() != 1 {
+                            return Err(ExtensionsError::NativeConflict);
+                        }
+                    }
+                    for off in &turn_off {
+                        // The plugin grant the skill is turned off inside must
+                        // still be the one the batch was verified against.
+                        let granted: Option<String> = sqlx::query_scalar(
+                            "SELECT item_revision FROM native_extension_access WHERE project_id=?
+                             AND cli=? AND profile_id=? AND item_key=? AND role=?",
+                        )
+                        .bind(project.as_str())
+                        .bind(cli.tag())
+                        .bind(&profile)
+                        .bind(&off.plugin_key)
+                        .bind(off.role.tag())
+                        .fetch_optional(&mut *tx)
+                        .await?;
+                        if granted.is_none() {
+                            return Err(ExtensionsError::NativeConflict);
+                        }
+                        let added = sqlx::query(
+                            "INSERT INTO native_access_skill_off
+                             (project_id,cli,profile_id,skill_key,role,skill_revision,plugin_key)
+                             VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                        )
+                        .bind(project.as_str())
+                        .bind(cli.tag())
+                        .bind(&profile)
+                        .bind(&off.skill_key)
+                        .bind(off.role.tag())
+                        .bind(&off.skill_revision)
+                        .bind(&off.plugin_key)
+                        .execute(&mut *tx)
+                        .await?;
+                        if added.rows_affected() != 1 {
                             return Err(ExtensionsError::NativeConflict);
                         }
                     }

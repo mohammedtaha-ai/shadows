@@ -110,7 +110,7 @@ impl Extensions {
     ) -> Result<NativeOpening, ExtensionsError> {
         let mut opening = NativeOpening::default();
         let profile = self.native.profiles.id(cli);
-        let (_, stored) = self.store.access(project, cli, &profile).await?;
+        let (_, stored, off) = self.store.access(project, cli, &profile).await?;
         let grants: Vec<_> = stored.into_iter().filter(|g| g.role == role).collect();
         if grants.is_empty() {
             return Ok(opening);
@@ -157,29 +157,48 @@ impl Extensions {
                     if rule.scope != NativeAccessScope::Agent {
                         return Err("Isolated access for this role has not been verified.");
                     }
-                    if item.kind != NativeKind::Skill {
-                        return Err("Only individual skills reach an opening.");
+                    let parent = match item.kind {
+                        NativeKind::Plugin => item,
+                        NativeKind::Skill => snapshot
+                            .items
+                            .iter()
+                            .find(|p| Some(&p.key) == item.parent_key.as_ref() && p.installed)
+                            .ok_or("The package of this skill is not verified.")?,
+                        _ => return Err("Only skills reach an opening."),
+                    };
+                    if parent.inventory != Inventory::Complete || parent.key != grant.package_key {
+                        return Err("The package inventory is incomplete.");
                     }
-                    let parent = snapshot
-                        .items
-                        .iter()
-                        .find(|p| Some(&p.key) == item.parent_key.as_ref() && p.installed)
-                        .filter(|p| p.inventory == Inventory::Complete)
-                        .ok_or("The package of this skill is not verified.")?;
                     if RESERVED.contains(&parent.name.to_lowercase().as_str()) {
                         return Err("The package name collides with Shadows' own inputs.");
                     }
-                    let body = Self::verified_skill(&home, parent, item)
-                        .ok_or("The skill's files no longer match its approval.")?;
-                    Ok((parent, item, body))
+                    let mut skills = Vec::new();
+                    for skill in snapshot.items.iter().filter(|s| {
+                        s.kind == NativeKind::Skill
+                            && s.parent_key.as_ref() == Some(&parent.key)
+                            && (item.kind == NativeKind::Plugin || s.key == item.key)
+                            && !off.iter().any(|o| {
+                                o.role == role && o.plugin_key == parent.key && o.skill_key == s.key
+                            })
+                    }) {
+                        let body = Self::verified_skill(&home, parent, skill)
+                            .ok_or("The skill's files no longer match its approval.")?;
+                        skills.push((skill.name.clone(), body));
+                    }
+                    Ok((parent, skills))
                 });
             match verified {
-                Ok((parent, item, body)) => {
-                    let bundle = bundles.entry(parent.key.clone()).or_insert(Bundle {
-                        name: parent.name.clone(),
-                        skills: Vec::new(),
-                    });
-                    bundle.skills.push((item.name.clone(), body));
+                Ok((parent, skills)) => {
+                    if !skills.is_empty() {
+                        bundles
+                            .entry(parent.key.clone())
+                            .or_insert_with(|| Bundle {
+                                name: parent.name.clone(),
+                                skills: Vec::new(),
+                            })
+                            .skills
+                            .extend(skills);
+                    }
                 }
                 Err(reason) => opening.leave(&grant.item_key, reason),
             }

@@ -54,7 +54,7 @@ fn rule_for<'a>(access: &'a Value, item: &Value, role: &str) -> &'a Value {
         .expect("a rule for the item and role")
 }
 
-/// The installed skill's package: a whole package is never one agent's row.
+/// The installed skill's package.
 fn package_of(access: &Value, item: &Value) -> Value {
     access["rules"]
         .as_array()
@@ -81,11 +81,7 @@ async fn access_is_atomic_and_replay_precedes_inventory() {
     let item = installed(&app).await;
     let (other_project, _) = app::other_project(&app).await;
     let allow = decision(&item, "ui_ux", true);
-    let blocked = decision(
-        &package_of(&read(&app, &path).await, &item),
-        "planner",
-        true,
-    );
+    let blocked = decision(&package_of(&read(&app, &path).await, &item), "ui_ux", true);
     let request = edit("first", &initial, vec![allow.clone()]);
     let first = app::call(&app, "PUT", &path, Some(request.clone())).await;
     assert_eq!(first.0, 200, "{}", first.1);
@@ -108,7 +104,7 @@ async fn access_is_atomic_and_replay_precedes_inventory() {
 }
 
 #[tokio::test]
-async fn offline_revoke_uses_saved_revision() {
+async fn skill_level_decision_stays_revocable_offline() {
     let dir = tempfile::tempdir().unwrap();
     let app = native::changes(dir.path(), "normal").await;
     let path = access_path(&app.project);
@@ -127,6 +123,7 @@ async fn offline_revoke_uses_saved_revision() {
         offline["saved"],
         json!([{
             "item_key":item["key"], "item_revision":item["revision"], "role":"ui_ux",
+            "skills_off":[],
         }]),
     );
     let writes_before = std::fs::read(dir.path().join("codex/writes")).unwrap();
@@ -181,7 +178,8 @@ async fn a_reinstalled_package_keeps_a_saved_grant_blocked() {
     assert_eq!(stale["revision"], 1);
     assert_eq!(
         stale["saved"],
-        json!([{"item_key":item["key"],"item_revision":item["revision"],"role":"ui_ux"}])
+        json!([{"item_key":item["key"],"item_revision":item["revision"],"role":"ui_ux",
+            "skills_off":[]}])
     );
     let rule = rule_for(&stale, &item, "ui_ux");
     assert_eq!(
