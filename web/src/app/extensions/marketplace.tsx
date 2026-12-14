@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
-import { Check } from 'lucide-react'
+import { Check, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { ApiError } from '@/api/error'
 import { type NativeCli, type NativeItem, type NativePage, type NativeTab, nativePages, refreshNativePages } from '@/api/native-extensions'
@@ -146,6 +146,7 @@ export function ItemRow({ item, onOpen }: { item: NativeItem; onOpen: (key: stri
           {item.version != null && <> · v{item.version}</>}
         </span>
       </span>
+      {!item.installed && item.kind === 'plugin' && <Plus aria-hidden className="ml-auto size-4 shrink-0 self-center text-muted-foreground" />}
     </button>
   )
 }

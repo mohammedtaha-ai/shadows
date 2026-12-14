@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { ComponentList } from './component-list'
+import { ChangeReview } from './change-review'
 
 export type DetailProps = {
   cli: NativeCli
@@ -29,7 +30,7 @@ function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
   )
 }
 
-/** One extension: who manages it, what it holds and what a change would touch. It shows what Core says and offers no change yet. */
+/** The provider owns installation. The person reviews each change here. */
 export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen }: DetailProps) {
   const detail = useQuery(nativeDetailQuery(cli, item))
 
@@ -44,6 +45,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen }: Detail
             Core could not read this extension. Back keeps your place in the list; Retry reads it again.
           </p>
           <ErrorLine error={detail.error} />
+          <ChangeReview cli={cli} item={item} />
           <Button type="button" variant="outline" size="sm" disabled={detail.isFetching} onClick={() => { void detail.refetch() }}>
             Retry
           </Button>
@@ -94,6 +96,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen }: Detail
         )}
       </header>
 
+      <ChangeReview key={detail.data.profile_id} cli={cli} item={item} detail={detail.data} />
       <section className="surface-panel flex gap-3 rounded-lg p-4">
         <Package aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 space-y-1">

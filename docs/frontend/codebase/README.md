@@ -180,6 +180,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/directories.ts` | Filesystem directory server state | `web/src/api/contract.yaml` |
 | `web/src/api/harnesses.ts` | Harness capabilities server state | `web/src/api/contract.yaml` |
 | `web/src/api/native-extensions.ts` | Native marketplace catalog queries | `web/src/api/contract.yaml` |
+| `web/src/api/native-changes.ts` | Provider change requests | `web/src/api/contract.yaml` |
 | `web/src/api/native-activity.ts` | Native activity query identity | `web/src/api/contract.yaml` |
 | `web/src/api/projects.ts` | Project server state | `web/src/api/contract.yaml` |
 | `web/src/api/mockups.ts` | Mockup revision server state | `web/src/api/contract.yaml` |
@@ -416,6 +417,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/extensions/catalog-search.tsx` | Search box for a catalog | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/component-list.tsx` | The components a package ships | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/extension-detail.tsx` | Detail of one extension | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/change-review.tsx` | Package change confirmation | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/change-attempt.ts` | Pending command recovery | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/change-review.test.tsx` | Lost response checks | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/extensions-page.tsx` | The Extensions route page | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/marketplace.tsx` | One provider's catalog pages | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/settings/sections/plugins.tsx` | Extension library navigation | `web/src/app/settings/contract.yaml` |

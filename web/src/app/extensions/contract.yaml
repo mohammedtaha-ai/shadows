@@ -18,15 +18,18 @@ external:
   NativeDetail: "web/src/api/native-extensions; item, components, inventory, impact, actions, profile_label, reason"
 
 components:
+  ChangeReview:
+    signature: "({ cli, item, detail }) => JSX.Element | null"
+    # Confirm the exact review and persist only command identity and scope for explicit recovery.
   ExtensionsPage:
     signature: "() => JSX.Element"
     # Route body for /extensions. Search keys cli, tab, q and item live in the URL; Marketplace, Installed, Skills and MCP servers are the tabs. The list stays mounted but hidden under a detail, so Back finds its pages, search, scroll and focused row. A provider change closes the detail.
   Marketplace:
     signature: "({ cli, name, tab, q, onClear, onOpen }) => JSX.Element"
-    # One provider's pages: skeleton, typed status lines with Retry or Refresh, stale notice, empty search with Clear, two-column rows and Load more. Every row opens its extension. No install or remove action yet.
+    # A row opens the extension for review. The catalog itself never sends a change.
   ExtensionDetail:
     signature: "({ cli, item, backLabel, onBack, onOpen }) => JSX.Element"
-    # One extension by its opaque key: provider, source, version, scope, status, parent, impact and included components. A failed read shows Extension unavailable with Retry and Back, hides any earlier answer and keeps the key in the URL. Offers no change.
+    # A failed read hides earlier actions but permits checking an unresolved change.
   ComponentList:
     signature: "({ title, items, onOpen }) => JSX.Element"
     # A package skills or MCP servers; one that is not ready stays listed with Core reason.
