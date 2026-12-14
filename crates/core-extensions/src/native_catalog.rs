@@ -139,6 +139,8 @@ pub enum NativeSource {
     Official,
     Directory,
     Local,
+    /// Plugins the CLI ships itself; never a marketplace the person added.
+    Builtin,
 }
 
 impl NativeSource {
@@ -147,6 +149,7 @@ impl NativeSource {
         match (cli, marketplace) {
             (NativeCli::ClaudeCode, "claude-plugins-official") => Self::Official,
             (NativeCli::ClaudeCode, "anthropic-plugin-directory") => Self::Directory,
+            (NativeCli::ClaudeCode, "builtin") => Self::Builtin,
             (NativeCli::Codex, "openai-curated-remote") => Self::Official,
             _ => Self::Local,
         }
@@ -357,7 +360,8 @@ impl Extensions {
         };
         let mut marketplaces: Vec<NativeMarketplace> = Vec::new();
         for item in data.iter().flat_map(|s| s.items.iter()) {
-            if item.kind != NativeKind::Plugin {
+            let source = NativeSource::of(cli, &item.marketplace);
+            if item.kind != NativeKind::Plugin || source == NativeSource::Builtin {
                 continue;
             }
             let row = match marketplaces.iter().position(|m| m.name == item.marketplace) {
@@ -365,7 +369,7 @@ impl Extensions {
                 None => {
                     marketplaces.push(NativeMarketplace {
                         name: item.marketplace.clone(),
-                        source: NativeSource::of(cli, &item.marketplace),
+                        source,
                         available: 0,
                         installed: 0,
                     });
@@ -400,8 +404,9 @@ impl Extensions {
             // Stable: equal counts keep the snapshot's name order.
             matched.sort_by_key(|(_, i)| std::cmp::Reverse(i.install_count));
         }
-        // Stable: each relevance group keeps the chosen order.
-        matched.sort_by_key(|(rank, _)| *rank);
+        // Stable: within a relevance rank the publisher section leads, then the
+        // chosen order, so an exact name from the official marketplace comes first.
+        matched.sort_by_key(|(rank, i)| (*rank, NativeSource::of(cli, &i.marketplace)));
         let matched = matched.into_iter().map(|(_, i)| i);
         let mut items: Vec<_> = matched.skip(offset).take(limit + 1).cloned().collect();
         let next = (items.len() > limit).then(|| token(offset + limit));

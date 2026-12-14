@@ -173,6 +173,11 @@ async fn catalog_groups_by_publisher_and_orders_by_installs() {
     assert_eq!(names(&page), ["loose", "palette"]);
     assert!(page["items"][0]["publisher"].is_null());
     assert_eq!(page["items"][1]["publisher"], "asia-dev-team");
+    // Claude Code's own plugins stay installed items, never a marketplace.
+    let installed = "/api/extensions/native/claude-code?tab=installed";
+    let (_, page) = app::call(&app, "GET", installed, None).await;
+    assert!(names(&page).contains(&"cc-plugin-review".to_owned()));
+    assert!(!page["marketplaces"].to_string().contains("builtin"));
     app::shut_down_app(app).await;
 }
 
@@ -186,22 +191,33 @@ async fn search_orders_by_relevance_then_the_chosen_order() {
         let items = page["items"].as_array().unwrap();
         items
             .iter()
-            .map(|i| i["name"].as_str().unwrap().to_owned())
+            .map(|i| format!("{}@{}", i["name"].as_str().unwrap(), i["marketplace"]))
             .collect()
     };
-    let relevant = ["github", "github-tools", "agent-github", "aardvark"];
+    let (official, directory) = (
+        "\"claude-plugins-official\"",
+        "\"anthropic-plugin-directory\"",
+    );
+    let relevant = [
+        format!("github@{official}"),
+        format!("github@{directory}"),
+        format!("github-tools@{official}"),
+        format!("agent-github@{official}"),
+        format!("aardvark@{official}"),
+    ];
     assert_eq!(names("&q=GitHub").await, relevant);
     assert_eq!(names("&q=github&order=installs").await, relevant);
     assert_eq!(names("&q=github&limit=2").await, relevant[..2]);
-    assert_eq!(
-        names("").await,
-        [
-            "aardvark",
-            "agent-github",
-            "github",
-            "github-tools",
-            "unrelated"
-        ]
-    );
+    let mut whole: Vec<_> = [
+        "aardvark",
+        "agent-github",
+        "github",
+        "github-tools",
+        "unrelated",
+    ]
+    .map(|name| format!("{name}@{official}"))
+    .to_vec();
+    whole.push(format!("github@{directory}"));
+    assert_eq!(names("").await, whole);
     app::shut_down_app(app).await;
 }

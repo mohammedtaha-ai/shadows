@@ -61,10 +61,12 @@ pub(super) fn respond() {
 
 /// Three marketplaces shaped like Claude Code's: official rows with and without
 /// `installCount`, directory rows naming their GitHub repository, and a local
-/// marketplace known only from an installed item.
+/// marketplace known only from an installed item, and one of Claude Code's own
+/// `builtin` plugins.
 fn sections(args: Vec<String>) {
     let installed = json!([
         {"id":"mine@my-themes","version":"1","scope":"user"},
+        {"id":"cc-plugin-review@builtin","version":"1","scope":"user"},
         {"id":"beta@claude-plugins-official","version":"1","scope":"user"}
     ]);
     if args == ["list", "--json"] {
@@ -96,23 +98,31 @@ fn sections(args: Vec<String>) {
 }
 
 /// Names that match a search exactly, by prefix, inside the name and only in the
-/// description, listed so name order differs from relevance.
+/// description, listed so name order differs from relevance, and a directory
+/// `github` with more installs than the official one.
 fn search(args: Vec<String>) {
     if args == ["list", "--json"] {
         return println!("[]");
     }
+    let official = "claude-plugins-official";
     let rows = [
-        ("aardvark", "Works with GitHub issues", 10),
-        ("agent-github", "Agents", 20),
-        ("github", "Official GitHub server", 5),
-        ("github-tools", "Tools", 1),
-        ("unrelated", "Nothing", 99),
+        ("aardvark", "Works with GitHub issues", 10, official),
+        ("agent-github", "Agents", 20, official),
+        (
+            "github",
+            "Directory GitHub server",
+            50,
+            "anthropic-plugin-directory",
+        ),
+        ("github", "Official GitHub server", 5, official),
+        ("github-tools", "Tools", 1, official),
+        ("unrelated", "Nothing", 99, official),
     ];
     let available: Vec<_> = rows
         .into_iter()
-        .map(|(name, description, count)| {
-            json!({"name":name,"pluginId":format!("{name}@claude-plugins-official"),
-                "marketplaceName":"claude-plugins-official","description":description,
+        .map(|(name, description, count, market)| {
+            json!({"name":name,"pluginId":format!("{name}@{market}"),
+                "marketplaceName":market,"description":description,
                 "source":"./plugins","installCount":count})
         })
         .collect();
