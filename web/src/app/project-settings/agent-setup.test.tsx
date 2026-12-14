@@ -47,6 +47,8 @@ it('declining setup keeps the project open and allows later install', async () =
   await act(async () => view.button('Install agent')!.click())
   await until(() => view.calls.filter(call => call === `PUT ${api}`).length === 2)
   await until(() => view.text().includes('Claude designer agent installed'))
+  expect(view.text()).not.toContain('Install the project agent')
+  expect(view.text()).toContain('Claude designs with this project')
   expect(view.bodies.at(-1)).toMatchObject({ action: 'install', command_id: expect.any(String) })
 })
 

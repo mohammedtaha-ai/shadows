@@ -37,9 +37,16 @@ export function AgentSetup({ projectId, focused }: { projectId: string; focused:
   return (
     <section ref={panel} tabIndex={-1} aria-labelledby="claude-designer-setup" className="surface-panel space-y-3 rounded-lg p-4">
       <h2 id="claude-designer-setup" className="text-sm font-medium">Claude UI/UX designer</h2>
-      <p className="text-xs text-muted-foreground">
-        Install the project agent to design with Claude. You can set it up later. Codex is available independently.
-      </p>
+      {status === 'installed' && (
+        <p className="text-xs text-muted-foreground">
+          Claude designs with this project&apos;s agent. Codex is available independently.
+        </p>
+      )}
+      {status !== undefined && status !== 'installed' && (
+        <p className="text-xs text-muted-foreground">
+          Install the project agent to design with Claude. You can set it up later. Codex is available independently.
+        </p>
+      )}
       {setup.isPending && <SkeletonContent label="Checking the Claude project agent…" />}
       {setup.error && <ErrorLine error={setup.error} />}
       {status === 'conflict' && (
