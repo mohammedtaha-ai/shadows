@@ -5,6 +5,15 @@ const navigate = vi.hoisted(() => vi.fn())
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))
 beforeEach(() => navigate.mockClear())
 
+it('rejects partial agent destinations and arbitrary redirect URLs', async () => {
+  const { readExtensionReturn } = await import('./index')
+  const source = {projectId:'p1',role:'planner',cli:'claude-code',panel:'access'}
+  expect(readExtensionReturn(source)).toEqual(source)
+  for (const bad of [{cli:'other'}, {projectId:'https://example.test'}, {panel:null}, {role:'missing'}]) {
+    expect(readExtensionReturn({...source,...bad})).toBeUndefined()
+  }
+})
+
 it('opens settings over the current route while preserving unrelated search', () => {
   useOpenSettings()('agents', 'aylul')
   const options = navigate.mock.calls[0]![0]

@@ -8,6 +8,7 @@ import { NewProjectProvider } from '@/app/new-project'
 import { Sidebar, SidebarToggle, useSidebarState } from '@/app/sidebar'
 import { SettingsDialog } from '@/app/settings'
 import { PersonTheme } from '@/app/settings'
+import { SettingsDraftProvider } from '@/app/project-settings'
 
 export function Shell() {
   const { projectId } = useParams({ strict: false })
@@ -28,7 +29,7 @@ export function Shell() {
           <AnimatePresence initial={false}>{sidebar.shown && <Sidebar key="sidebar" narrow={sidebar.narrow} onToggle={sidebar.toggle} onHide={sidebar.hide} />}</AnimatePresence>
           <main className={`relative flex min-w-0 flex-1 flex-col ${!sidebar.shown ? '[&>div>div>header]:pl-16 [&_[data-conversation-header]]:pl-16' : ''}`}>
             {!sidebar.shown && <SidebarToggle shown={false} onToggle={sidebar.toggle} className="absolute top-2.5 left-2.5 z-20" />}
-            <Outlet />
+            <SettingsDraftProvider><Outlet /></SettingsDraftProvider>
           </main>
         </div>
         <SettingsDialog />

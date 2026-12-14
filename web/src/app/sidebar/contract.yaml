@@ -1,3 +1,4 @@
+# Extensions may prefill the current project for a visible choice without selecting a role.
 # Owns the left pane (spec §13.11): the workspace menu in its title, the project tree
 # (Shadows) or the agent tree (AYLUL, brain spec §11), the conversations and plans
 # shown under each, the Settings button, and deleting a conversation from its row. The one piece of state it keeps is which projects are

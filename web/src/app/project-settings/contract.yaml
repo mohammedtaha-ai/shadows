@@ -33,6 +33,9 @@ external:
 # ── functions ────────────────────────────────────────────────────────────────────
 
 components:
+  SettingsDraftProvider:
+    signature: "({ children }) => JSX.Element"
+    # Keeps drafts per daemon, project and owner above route changes. Discards removed projects.
   AgentExtensions:
     signature: "({ projectId, cli, role }) => JSX.Element"
     # Merge saved and available entries by key. Only the single Extensions detail can write.
@@ -344,4 +347,4 @@ extension_cache_owner: "api/extensions.ts owns the project view's key and saved-
 
 code_cache_owner: "api/code.ts owns saved code-link cache updates"
 
-route_entries: "project-settings.tsx remain separate public lazy route modules declared by index.ts."
+route_entries: "index.ts exposes the shell draft provider. project-settings.tsx stays a separate lazy route."

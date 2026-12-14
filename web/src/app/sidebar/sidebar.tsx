@@ -138,6 +138,7 @@ export function Sidebar({ narrow, onToggle, onHide }: { narrow: boolean; onToggl
       <div className="border-t border-sidebar-border/50 px-3 py-2">
         <Link
           to="/extensions"
+          search={prev => ({ settings:prev.settings, agent:prev.agent, project:projectId })}
           aria-current={onExtensions ? 'page' : undefined}
           onClick={() => { if (narrow) onHide() }}
           className={cn(

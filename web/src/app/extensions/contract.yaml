@@ -18,6 +18,7 @@ external:
   NativeDetail: "web/src/api/native-extensions; item, components, inventory, impact, actions, profile_label, reason"
 
 components:
+  # A typed origin survives CLI changes. Only a live matching agent accepts a return.
   NativeAccessEditor:
     signature: "({ projectId, cli, item, profileId, role?, detail?, cancel, onSaved? }) => JSX.Element"
     # Only verified agent rules accept new grants. Unavailable saved references retain exact revocation.

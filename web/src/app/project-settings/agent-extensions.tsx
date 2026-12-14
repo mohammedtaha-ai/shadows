@@ -10,6 +10,7 @@ type Props = { projectId: string; cli: NativeCli; role: NativeRole }
 
 export function AgentExtensions({ projectId, cli, role }: Props) {
   const navigate = useNavigate()
+  const origin = {projectId, role, cli, panel:'access' as const}
   const access = useQuery(nativeAccessQuery(projectId, cli))
   const data = access.isError ? undefined : access.data
   const rules = data?.rules.filter(r => r.role === role) ?? []
@@ -20,6 +21,10 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
       <h2 tabIndex={-1} id="agent-access" className="flex items-center gap-2 text-sm font-medium">
         <KeyRound aria-hidden className="size-4 text-primary" />Agent access
       </h2>
+      <Button size="sm" variant="outline" onClick={() => void navigate({
+        to:'/extensions', search: prev => ({settings:prev.settings,agent:prev.agent,
+          origin,cli,tab:'marketplace',project:projectId,agent_role:role}),
+      })}>Browse marketplace</Button>
     </div>
     {access.isPending && <p role="status" className="text-xs">Loading access…</p>}
     {access.error && <><ErrorLine error={access.error} /><Button size="sm" variant="outline" onClick={() => void access.refetch()}>Retry access</Button></>}
@@ -36,7 +41,8 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
             <button type="button" aria-label={name} title={key}
               className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => void navigate({ to: '/extensions', search: previous => ({
-                ...previous, cli, item: key, project: projectId, profile: data.profile_id, agent_role: role,
+                settings:previous.settings,agent:previous.agent,origin,cli,item:key,
+                project:projectId,profile:data.profile_id,agent_role:role,
               }) })}>
               <span className="min-w-0 flex-1 text-sm break-words"><bdi>{name}</bdi>
                 <span className="block text-xs text-muted-foreground">{stale ? 'Saved revision ' + approval?.item_revision : rule.reason ?? rule.item.marketplace}</span>

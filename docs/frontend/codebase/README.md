@@ -383,7 +383,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/page-pending.tsx` | Pane shown while a lazy page loads | `web/src/app/home.tsx` |
 | `web/src/app/project-settings/agent-settings.tsx` | Settings of the agent picked in the page | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/agent-extensions.tsx` | Saved extension choices for one role | `web/src/app/project-settings/contract.yaml` |
-| `web/src/app/project-settings/settings-drafts.tsx` | Unsaved instruction drafts, kept for the open page | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/settings-drafts.tsx` | Unsaved instructions by project role | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/draft-provider.tsx` | Shell lifetime for instruction drafts | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/extensions/marketplace-return.test.tsx` | Agent destination checks | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/project-settings/settings-nav.tsx` | Section buttons of project settings | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/code-index.tsx` | The projects this one reads code from | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/instructions-editor.tsx` | Editor for role-specific project instructions | `web/src/app/project-settings/contract.yaml` |

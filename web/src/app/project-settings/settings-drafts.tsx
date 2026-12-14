@@ -1,5 +1,5 @@
 // Unsaved instruction text and the last save attempt live for as long as the
-// settings page is open, per project and instruction owner, so switching the
+// shell is open, per project and instruction owner, so switching the
 // role, the CLI or the project never loses or mixes them.
 
 import { createContext, useContext, useState } from 'react'
@@ -10,7 +10,7 @@ export type InstructionOwner = 'planner' | 'designer-codex'
 type Entry = { draft?: string; attempt: Attempt | null }
 export type Drafts = Map<string, Entry>
 
-/** The page provides one store; a form outside the page keeps its own. */
+/** The shell provides one store. A standalone form keeps its own. */
 export const DraftsContext = createContext<Drafts | null>(null)
 
 export type InstructionDraft = {

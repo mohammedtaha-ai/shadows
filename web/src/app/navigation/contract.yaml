@@ -4,6 +4,7 @@ status: current
 source: web/src/app/navigation
 responsibility: Navigate application destinations over the current route.
 public_api:
+  readExtensionReturn: "Validate project, role, CLI and access panel as one destination without interpreting redirect URLs."
   useOpenSettings: "() => (section: SectionId, agent?: string) => void. Open a settings section; retain the agent only for Agents."
   useCloseSettings: "() => () => void. Clear settings and agent search keys over the current route."
   parseProjectSettingsSearch: "(search: Record<string, unknown>) => ProjectSettingsSearch. Keep only known section, agent_role, cli, panel and setup values."

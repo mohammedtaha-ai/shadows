@@ -10,6 +10,7 @@ import { NativeAccessEditor } from './native-access-editor'
 import type { NativeRole } from '@/api/native-access'
 
 export type DetailProps = {
+  returnToAgent?: () => void
   target?: { projectId: string; projectName: string; profile?: string; role?: NativeRole }
   cli: NativeCli
   /** The opaque key Core gave the row. */
@@ -34,12 +35,12 @@ function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
 }
 
 /** The provider owns installation. The person reviews each change here. */
-export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target }: DetailProps) {
+export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, returnToAgent }: DetailProps) {
   const detail = useQuery(nativeDetailQuery(cli, item))
   const verified = !detail.isError && detail.data?.item.key === item ? detail.data : undefined
   const profileId = target?.profile ?? verified?.profile_id
   const editor = target && profileId && <NativeAccessEditor {...target} cli={cli} item={item}
-    profileId={profileId} detail={verified} cancel={onBack} onSaved={target.role ? onBack : undefined} />
+    profileId={profileId} detail={verified} cancel={returnToAgent ?? onBack} onSaved={returnToAgent} />
 
   if (detail.isError) {
     // A failed read hides any earlier answer: its actions may no longer be true.

@@ -6,6 +6,8 @@ import { CatalogSearch } from './catalog-search'
 import { ExtensionDetail } from './extension-detail'
 import { Marketplace } from './marketplace'
 import { projectsQuery } from '@/api/projects'
+import { conversationRolesQuery } from '@/api/conversation-roles'
+import { Button } from '@/components/ui/button'
 import { useQuery } from '@tanstack/react-query'
 
 const route = getRouteApi('/extensions')
@@ -20,10 +22,21 @@ const TABS: { id: NativeTab; label: string }[] = [
 ]
 
 export function ExtensionsPage() {
-  const { cli = 'claude-code', tab, q = '', item, project, profile, agent_role } = route.useSearch()
+  const { cli = 'claude-code', tab, q = '', item, project, profile, agent_role, origin } = route.useSearch()
   const projects = useQuery(projectsQuery)
   const live = !projects.isError && projects.data?.find(p => p.id === project && !p.assistant)
   const navigate = useNavigate({ from: '/extensions' })
+  const source = origin && !projects.isError && projects.data?.find(p => p.id === origin.projectId && !p.assistant)
+  const roles = useQuery({ ...conversationRolesQuery(origin?.projectId ?? ''), enabled: !!source })
+  const available = origin && source && !roles.isError && roles.data?.roles.some(r => r.id === origin.role &&
+    r.harnesses.some(h => h.kind === origin.cli && h.available))
+  const returnToAgent = origin && available ? () => {
+    void navigate({to:'/projects/$projectId/settings', params:{projectId:origin.projectId},
+      search:prev => ({settings:prev.settings,agent:prev.agent,section:'agents',agent_role:origin.role,
+        cli:origin.cli,panel:origin.panel}),replace:true}).then(() => {
+          document.getElementById('agent-access')?.focus()
+        })
+  } : undefined
   const router = useRouter()
   const shownTab: NativeTab = tab ?? 'marketplace'
   const tabLabel = TABS.find(entry => entry.id === shownTab)!.label
@@ -35,9 +48,12 @@ export function ExtensionsPage() {
 
   const change = useCallback((next: { cli?: NativeCli; tab?: NativeTab; q?: string }) => {
     void navigate({ search: previous => ({ ...previous, ...next, item: undefined,
-      ...(next.cli ? {project:undefined,profile:undefined,agent_role:undefined} : {}) }), replace: true })
+      ...(next.cli && next.cli !== previous.cli ? {
+        project:next.cli === origin?.cli ? origin?.projectId : undefined, profile:undefined,
+        agent_role:next.cli === origin?.cli ? origin?.role : undefined,
+      } : {}) }), replace: true })
     setTrail([])
-  }, [navigate])
+  }, [navigate, origin])
   const setQuery = useCallback((value: string) => change({ q: value.trim() === '' ? undefined : value }), [change])
   const open = useCallback((key: string) => {
     if (item === undefined) listScroll.current = scroller.current?.scrollTop ?? 0
@@ -74,6 +90,11 @@ export function ExtensionsPage() {
           <h1 className="text-base font-medium">Extensions</h1>
           <p className="text-xs text-faint-foreground">Plugins, skills and MCP servers as {CLI_NAMES[cli]} lists them.</p>
         </header>
+        {origin && !projects.isPending && (!source ? <p role="alert">Project unavailable. You can still browse extensions.</p>
+          : returnToAgent ? <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span>{source.name} · {origin.role === 'planner' ? 'Planner' : 'UI/UX Designer'} · {CLI_NAMES[origin.cli]}</span>
+            <Button size="sm" variant="outline" onClick={returnToAgent}>Back to agent</Button>
+          </div> : !roles.isPending && <p role="alert">Agent unavailable. Choose a new destination.</p>)}
         <div role="group" aria-label="Command line" className="flex flex-wrap gap-2">
           {CLIS.map(id => (
             <button
@@ -138,7 +159,9 @@ export function ExtensionsPage() {
           </label>
           {project && !live && !projects.isPending && <p role="alert">Project unavailable. Choose a project to manage access.</p>}
           <ExtensionDetail key={`${cli}:${item}:${project}:${profile}:${agent_role}`} cli={cli} item={item}
-            target={live ? { projectId: live.id, projectName: live.name, profile, role:agent_role } : undefined}
+            target={live && (!agent_role || !origin || (available && origin.cli === cli && origin.role === agent_role && origin.projectId === live.id))
+              ? { projectId: live.id, projectName: live.name, profile, role:agent_role } : undefined}
+            returnToAgent={agent_role && origin?.cli === cli ? returnToAgent : undefined}
             backLabel={trail.at(-1) ?? tabLabel} onBack={back} onOpen={open} />
         </>}
       </div>

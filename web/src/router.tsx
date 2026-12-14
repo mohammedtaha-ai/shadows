@@ -15,7 +15,7 @@ import { Home } from './app/home'
 import { storedWorkspace } from '@/app/sidebar'
 import { PagePending } from './app/page-pending'
 import { Shell } from './app/shell'
-import { parseProjectSettingsSearch } from '@/app/navigation'
+import { parseProjectSettingsSearch, readExtensionReturn, type ExtensionReturn } from '@/app/navigation'
 import { readSettingsSearch } from '@/app/settings'
 
 // Each page loads when it is first opened, so the first load carries only the
@@ -133,7 +133,10 @@ const extensionsRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): {
     cli?: 'claude-code' | 'codex'; tab?: 'marketplace' | 'installed' | 'skills' | 'mcp'; q?: string; item?: string
     project?: string; profile?: string; agent_role?: 'planner' | 'ui_ux'
+    origin?: ExtensionReturn
   } => ({
+    origin: typeof search.origin === 'object' && search.origin !== null
+      ? readExtensionReturn(search.origin as Record<string, unknown>) : undefined,
     project: typeof search.project === 'string' && search.project ? search.project : undefined,
     profile: typeof search.profile === 'string' && search.profile ? search.profile : undefined,
     agent_role: search.agent_role === 'planner' || search.agent_role === 'ui_ux' ? search.agent_role : undefined,

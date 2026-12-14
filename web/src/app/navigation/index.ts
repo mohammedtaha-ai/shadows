@@ -1,6 +1,21 @@
 import { useNavigate, type RegisteredRouter, type InferFullSearchSchema } from '@tanstack/react-router'
 type SectionId = NonNullable<InferFullSearchSchema<RegisteredRouter['routeTree']>['settings']>
 
+export type ExtensionReturn = {
+  projectId: string
+  role: 'planner' | 'ui_ux'
+  cli: 'codex' | 'claude-code'
+  panel: 'access'
+}
+
+export function readExtensionReturn(input: Record<string, unknown>): ExtensionReturn | undefined {
+  const { projectId, role, cli, panel } = input
+  if (typeof projectId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(projectId) ||
+      (role !== 'planner' && role !== 'ui_ux') || (cli !== 'codex' && cli !== 'claude-code') ||
+      panel !== 'access') return undefined
+  return { projectId, role, cli, panel }
+}
+
 export function useOpenSettings(): (section: SectionId, agent?: string) => void {
   const navigate = useNavigate()
   return (section, agent) => {
