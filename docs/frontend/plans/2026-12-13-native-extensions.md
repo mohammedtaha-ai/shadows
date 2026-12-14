@@ -290,6 +290,6 @@ expect(app.text()).toContain("Project unavailable")
 
 - [ ] **1.** Agent access lists plugins first, one row each: name, marketplace, skills on of total ("superpowers · claude-plugins-official · 14 of 14 skills"), the plugin's switch and the state Core gives (agent, provider, blocked with its reason). Then a "Skills" group for skills that belong to no plugin, one switch each. A blocked reason several rows share stays shown once (d7813e27). A saved decision Core can no longer place shows with only "Remove".
 - [ ] **1a.** Opening a plugin row goes to its page, as in Claude Desktop's plugin settings: name, description, then "Skills", one row per skill with its description and its own switch. Turning the plugin on turns every skill on; any one can then be turned off. A way back to the list.
-- [ ] **2.** On the Claude designer, a granted plugin says its skills are written into the project's `ui-ux.md` and apply from the next design session. A grant Core refuses over the 32-skill limit shows Core's reason.
+- [ ] **2.** A change says it applies from the next session the role opens.
 - [ ] **3.** Test: plugins before plugin-less skills, the plugin switch sends the plugin's key, a skill switch on its page sends that skill turned off, the count follows, the shared reason once, the legacy row offers only Remove. Visual check at 945 and 390 px.
 - [ ] **4. Commit.** `git commit -m "feat(web): grant agent access per plugin"`
