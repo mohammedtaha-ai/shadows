@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
-import { projectsQuery } from '@/api/projects'
+import { agentSetupQuery, projectsQuery } from '@/api/projects'
 import { type ProjectSettingsSearch, useChangeProjectSettings } from '@/app/navigation'
 import { RoleIcon } from '../role-icon'
 import { AgentSetup } from './agent-setup'
@@ -38,11 +38,19 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
   const project = useQuery(projectsQuery).data?.find(p => p.id === projectId)
   const change = useChangeProjectSettings()
   const listed = catalog?.roles.find(entry => entry.id === role)
-  const supported = (id: Cli) => catalog === undefined || (listed?.harnesses.some(h => h.kind === id && h.available) ?? false)
+  const entries = (id: Cli) => listed?.harnesses.filter(h => h.kind === id) ?? []
+  // Settings are where a role is set up, so a CLI the role lists stays choosable
+  // while Core says it cannot start there yet; the default prefers one it can.
+  const supported = (id: Cli) => catalog === undefined || entries(id).length > 0
+  const startable = (id: Cli) => catalog === undefined || entries(id).some(h => h.available)
+  const order = [FALLBACK_CLI[role], ...CLIS.map(c => c.id)]
   const chosen: Cli | undefined = cli !== undefined && supported(cli)
     ? cli
-    : [FALLBACK_CLI[role], ...CLIS.map(c => c.id)].find(supported)
+    : order.find(startable) ?? order.find(supported)
   const unknownRole = catalog !== undefined && listed === undefined
+  const setup = useQuery({ ...agentSetupQuery(projectId), enabled: role === 'ui_ux' && !unknownRole })
+  const showSetup = !unknownRole && role === 'ui_ux'
+    && (chosen === 'claude-code' || (setup.data !== undefined && setup.data.status !== 'installed'))
   const instructionsOpen = panel === 'instructions'
   const onInstructions = (open: boolean) => change({ panel: open ? 'instructions' : 'access' })
 
@@ -75,6 +83,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
             type="button"
             aria-pressed={chosen === id}
             disabled={!supported(id)}
+            title={startable(id) ? undefined : entries(id).find(h => h.reason)?.reason ?? undefined}
             onClick={() => change({ cli: id })}
             className={cn(
               'rounded-md border px-3 py-1 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
@@ -90,6 +99,10 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
           Core does not list this agent for the project, so nothing can be changed here.
         </p>
       )}
+      {/* Setup comes first: until the Claude agent is installed it is the next thing to do. */}
+      {showSetup && (
+        <AgentSetup key={projectId} projectId={projectId} focused={focusSetup} />
+      )}
       {!unknownRole && project && chosen && <AgentExtensions key={`${projectId}:${chosen}:${role}`}
         projectId={projectId} cli={chosen} role={role} />}
       {!unknownRole && role === 'planner' && (
@@ -103,9 +116,6 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
       )}
       {!unknownRole && role === 'ui_ux' && chosen === 'codex' && (
         <DesignerSettings key={`designer-${projectId}`} projectId={projectId} instructionsOpen={instructionsOpen} onInstructions={onInstructions} />
-      )}
-      {!unknownRole && role === 'ui_ux' && chosen === 'claude-code' && (
-        <AgentSetup key={projectId} projectId={projectId} focused={focusSetup} />
       )}
     </div>
   )

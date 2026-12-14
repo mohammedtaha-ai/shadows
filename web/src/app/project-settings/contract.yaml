@@ -39,6 +39,7 @@ components:
   AgentExtensions:
     signature: "({ projectId, cli, role }) => JSX.Element"
     # Merge saved and available entries by key. Only the single Extensions detail can write.
+    # A reason Core gives two or more rows is said once above them; a row's own reason stays on its row.
   ProjectSettings:
     signature: "() => JSX.Element"
     # Route body for /projects/$projectId/settings. Sections that need the project
@@ -49,8 +50,11 @@ components:
   AgentSettings:
     signature: "({ projectId, role?, cli?, panel?, focusSetup? }: AgentSettingsProps) => JSX.Element"
     # Defaults to the Planner on its supported CLI (Claude Code; the designer falls back to Codex). A CLI the
-    # catalog does not list for the role falls back to one it lists. A role absent from the catalog shows
-    # a notice and no controls. Native access is separate from local switches and Claude designer setup.
+    # catalog does not list for the role falls back to one it lists. A listed CLI Core marks unavailable
+    # stays choosable (its reason is the button's title); the default prefers an available one. A role
+    # absent from the catalog shows a notice and no controls. The Claude designer setup shows on the
+    # designer's Claude tab, and on any of its tabs while Core's setup status is not `installed`.
+    # Native access is separate from local switches and Claude designer setup.
   DraftsContext:
     signature: "React context carrying a Map of drafts"
     # The page provides one store; it holds each instruction owner's unsaved text and last save attempt, per project, while the page is open.
@@ -225,6 +229,18 @@ obligations:
     tested_by:
       - "keeps_each_instruction_draft_in_its_scope"
 
+  - rule: >
+      The designer's CLI buttons stay usable while Core says the designer cannot start, and the
+      Claude designer setup (Install agent) shows until Core reports it installed.
+    tested_by:
+      - "keeps the CLIs choosable and offers the Claude setup while the designer cannot start"
+
+  - rule: >
+      Agent access says a reason shared by several rows once, above those rows, and keeps a
+      reason only one row has on that row.
+    tested_by:
+      - "says a reason several access rows share once, and keeps a different one on its row"
+
 # ── agreements ───────────────────────────────────────────────────────────────────
 
 agreements:
@@ -340,6 +356,13 @@ tests:
     checks: "See planner-switches.test.tsx."
   - name: "a late answer stays with its project"
     checks: "See planner-switches.test.tsx."
+  - name: "keeps the CLIs choosable and offers the Claude setup while the designer cannot start"
+    checks: >
+      With every designer harness unavailable and setup pending, the designer opens on Codex with
+      Install agent shown, Claude Code is enabled with Core's reason as its title, and Install agent
+      stays after choosing Claude Code.
+  - name: "says a reason several access rows share once, and keeps a different one on its row"
+    checks: "Two rows sharing a reason show it once; the third row shows its own reason."
 
 project_cache_owner: "api/projects.ts owns saved modes, the CLAUDE.md answer, removed projects, instruction cache updates; forms preserve their existing requests and lifecycles"
 

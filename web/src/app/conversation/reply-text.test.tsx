@@ -54,3 +54,38 @@ it('gives every block its own direction, and code left to right', async () => {
   act(() => root.unmount())
   container.remove()
 })
+
+it('keeps a single newline as a line break, outside code, lists and tables', async () => {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  const text = [
+    'imagegen',
+    'openai-docs',
+    'skill-creator',
+    '',
+    '- one',
+    '- two',
+    '',
+    '| a | b |',
+    '|---|---|',
+    '| x | y |',
+    '',
+    '```',
+    'first',
+    'second',
+    '```',
+  ].join('\n')
+  await act(async () => root.render(<ReplyText text={text} />))
+
+  const first = container.querySelector('p')!
+  expect(first.querySelectorAll('br')).toHaveLength(2)
+  expect(first.textContent).toBe('imagegen\nopenai-docs\nskill-creator')
+  expect(container.querySelectorAll('li')).toHaveLength(2)
+  expect(container.querySelectorAll('li br, td br, th br, pre br')).toHaveLength(0)
+  // The code plugin draws each line of the block itself.
+  expect(container.querySelector('pre')?.textContent).toMatch(/first\n?second/)
+
+  act(() => root.unmount())
+  container.remove()
+})

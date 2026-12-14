@@ -595,6 +595,10 @@ pure:
   rehypeDirAuto:
     signature: "() => (tree: HastNode) => void"
     # Runs after Streamdown's plugins. Gives each block its own direction.
+  remarkSoftBreaks:
+    signature: "() => (tree: MdastNode) => void"
+    # Runs after Streamdown's remark plugins. A newline inside a prose text node becomes a
+    # line break; code, inline code, HTML, list and table structure keep markdown's reading.
 
 draft_owners:
   draft.tsx: "Render draft conversation routes; DraftRoute, AgentDraftRoute, Draft read API-owned query state (the harness list too: while it fails, the composer shows its error and offers no mode); first-send.ts owns mutations"
@@ -1394,6 +1398,9 @@ tests:
   - name: "gives every block its own direction, and code left to right"
     checks: "p, li, h2, td, th carry dir=auto; ul and blockquote get rtl; inline code ltr; pre
       none."
+  - name: "keeps a single newline as a line break, outside code, lists and tables"
+    checks: "Three lines of one paragraph give two br; list items, table cells and the code
+      block get none."
 
   # slash-menu.test.tsx
   - name: "opens on / and filters as the person types"

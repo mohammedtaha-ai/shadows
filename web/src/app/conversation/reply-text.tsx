@@ -2,10 +2,13 @@
 // settled.
 
 import { code } from '@streamdown/code'
-import { Streamdown, defaultRehypePlugins } from 'streamdown'
+import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown'
 import { rehypeDirAuto } from './bidi'
+import { remarkSoftBreaks } from './soft-breaks'
 
 const plugins = { code }
+// Streamdown's markdown (GFM, code meta), then a single newline kept as a break.
+const remarkPlugins = [...Object.values(defaultRemarkPlugins), remarkSoftBreaks]
 // Streamdown's own plugins first (raw HTML, sanitising, hardening), then each
 // block's direction on what they leave.
 const rehypePlugins = [...Object.values(defaultRehypePlugins), rehypeDirAuto]
@@ -16,6 +19,7 @@ export function ReplyText({ text, live = false, compact = false }: { text: strin
   return (
     <Streamdown
       plugins={plugins}
+      remarkPlugins={remarkPlugins}
       rehypePlugins={rehypePlugins}
       isAnimating={live}
       caret={live ? 'block' : undefined}
