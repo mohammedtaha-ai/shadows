@@ -33,6 +33,9 @@ external:
 # ── functions ────────────────────────────────────────────────────────────────────
 
 components:
+  AgentExtensions:
+    signature: "({ projectId, cli, role }) => JSX.Element"
+    # Merge saved and available entries by key. Only the single Extensions detail can write.
   ProjectSettings:
     signature: "() => JSX.Element"
     # Route body for /projects/$projectId/settings. Sections that need the project
@@ -44,7 +47,7 @@ components:
     signature: "({ projectId, role?, cli?, panel?, focusSetup? }: AgentSettingsProps) => JSX.Element"
     # Defaults to the Planner on its supported CLI (Claude Code; the designer falls back to Codex). A CLI the
     # catalog does not list for the role falls back to one it lists. A role absent from the catalog shows
-    # a notice and no controls. The Planner on Codex has no switches; the Claude designer shows the managed setup.
+    # a notice and no controls. Native access is separate from local switches and Claude designer setup.
   DraftsContext:
     signature: "React context carrying a Map of drafts"
     # The page provides one store; it holds each instruction owner's unsaved text and last save attempt, per project, while the page is open.

@@ -181,6 +181,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/harnesses.ts` | Harness capabilities server state | `web/src/api/contract.yaml` |
 | `web/src/api/native-extensions.ts` | Native marketplace catalog queries | `web/src/api/contract.yaml` |
 | `web/src/api/native-changes.ts` | Provider change requests | `web/src/api/contract.yaml` |
+| `web/src/api/native-access.ts` | Project native access requests | `web/src/api/contract.yaml` |
 | `web/src/api/native-activity.ts` | Native activity query identity | `web/src/api/contract.yaml` |
 | `web/src/api/projects.ts` | Project server state | `web/src/api/contract.yaml` |
 | `web/src/api/mockups.ts` | Mockup revision server state | `web/src/api/contract.yaml` |
@@ -381,6 +382,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/new-project/index.ts` | Expose app/new-project public capabilities | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/page-pending.tsx` | Pane shown while a lazy page loads | `web/src/app/home.tsx` |
 | `web/src/app/project-settings/agent-settings.tsx` | Settings of the agent picked in the page | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/agent-extensions.tsx` | Saved extension choices for one role | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/settings-drafts.tsx` | Unsaved instruction drafts, kept for the open page | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/settings-nav.tsx` | Section buttons of project settings | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/code-index.tsx` | The projects this one reads code from | `web/src/app/project-settings/contract.yaml` |
@@ -421,6 +423,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/extensions/change-attempt.ts` | Pending command recovery | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/change-review.test.tsx` | Lost response checks | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/extensions-page.tsx` | The Extensions route page | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/native-access-editor.tsx` | Item access decisions | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/native-access-editor.test.tsx` | Access conflict tests | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/marketplace.tsx` | One provider's catalog pages | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/settings/sections/plugins.tsx` | Extension library navigation | `web/src/app/settings/contract.yaml` |
 | `web/src/app/settings/sections/code.tsx` | Language servers panel | `web/src/app/settings/contract.yaml` |

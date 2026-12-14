@@ -50,6 +50,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
         </InstructionsPanel>
       )}
       {extensions.error && <ErrorLine error={extensions.error} />}
+      <h3 className="text-sm font-medium">Local library</h3>
       {lists.filter(list => list.items.length > 0).map(({ kind, label, items }) => (
         <div key={kind} className="space-y-2">
           <h3 className="text-sm text-muted-foreground">{label}</h3>

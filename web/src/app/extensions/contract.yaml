@@ -18,6 +18,9 @@ external:
   NativeDetail: "web/src/api/native-extensions; item, components, inventory, impact, actions, profile_label, reason"
 
 components:
+  NativeAccessEditor:
+    signature: "({ projectId, cli, item, profileId, role?, detail?, cancel, onSaved? }) => JSX.Element"
+    # Only verified agent rules accept new grants. Unavailable saved references retain exact revocation.
   ChangeReview:
     signature: "({ cli, item, detail }) => JSX.Element | null"
     # Confirm the exact review and persist only command identity and scope for explicit recovery.

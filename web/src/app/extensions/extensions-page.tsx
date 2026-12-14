@@ -5,6 +5,8 @@ import type { NativeCli, NativeTab } from '@/api/native-extensions'
 import { CatalogSearch } from './catalog-search'
 import { ExtensionDetail } from './extension-detail'
 import { Marketplace } from './marketplace'
+import { projectsQuery } from '@/api/projects'
+import { useQuery } from '@tanstack/react-query'
 
 const route = getRouteApi('/extensions')
 
@@ -18,7 +20,9 @@ const TABS: { id: NativeTab; label: string }[] = [
 ]
 
 export function ExtensionsPage() {
-  const { cli = 'claude-code', tab, q = '', item } = route.useSearch()
+  const { cli = 'claude-code', tab, q = '', item, project, profile, agent_role } = route.useSearch()
+  const projects = useQuery(projectsQuery)
+  const live = !projects.isError && projects.data?.find(p => p.id === project && !p.assistant)
   const navigate = useNavigate({ from: '/extensions' })
   const router = useRouter()
   const shownTab: NativeTab = tab ?? 'marketplace'
@@ -30,7 +34,8 @@ export function ExtensionsPage() {
   const returnTo = useRef<string | null>(null)
 
   const change = useCallback((next: { cli?: NativeCli; tab?: NativeTab; q?: string }) => {
-    void navigate({ search: previous => ({ ...previous, ...next, item: undefined }), replace: true })
+    void navigate({ search: previous => ({ ...previous, ...next, item: undefined,
+      ...(next.cli ? {project:undefined,profile:undefined,agent_role:undefined} : {}) }), replace: true })
     setTrail([])
   }, [navigate])
   const setQuery = useCallback((value: string) => change({ q: value.trim() === '' ? undefined : value }), [change])
@@ -119,7 +124,23 @@ export function ExtensionsPage() {
           <Marketplace key={`${cli}:${shownTab}`} cli={cli} name={CLI_NAMES[cli]} tab={shownTab} q={q} onClear={() => setQuery('')} onOpen={open} />
         </div>
         </div>
-        {item !== undefined && <ExtensionDetail key={`${cli}:${item}`} cli={cli} item={item} backLabel={trail.at(-1) ?? tabLabel} onBack={back} onOpen={open} />}
+        {item !== undefined && <>
+          <label className="flex flex-wrap items-center gap-3 text-xs">Agent access
+            <select aria-label="Project for agent access" value={live ? live.id : ''}
+              className="min-w-0 max-w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              onChange={event => {
+                const id = event.target.value
+                void navigate({ search: prev => ({ ...prev, project:id || undefined, agent_role:undefined, profile:undefined }), replace:true })
+              }}>
+              <option value="">Choose project</option>
+              {projects.data?.filter(p => !p.assistant).map(p => <option value={p.id} key={p.id}>{p.name} · {p.id.slice(0,8)}</option>)}
+            </select>
+          </label>
+          {project && !live && !projects.isPending && <p role="alert">Project unavailable. Choose a project to manage access.</p>}
+          <ExtensionDetail key={`${cli}:${item}:${project}:${profile}:${agent_role}`} cli={cli} item={item}
+            target={live ? { projectId: live.id, projectName: live.name, profile, role:agent_role } : undefined}
+            backLabel={trail.at(-1) ?? tabLabel} onBack={back} onOpen={open} />
+        </>}
       </div>
     </div>
   )

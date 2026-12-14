@@ -8,6 +8,7 @@ import { AgentSetup } from './agent-setup'
 import { DesignerSettings } from './designer-settings'
 import { InstructionsEditor } from './instructions-editor'
 import { PlannerSwitches } from './planner-switches'
+import { AgentExtensions } from './agent-extensions'
 
 type Role = NonNullable<ProjectSettingsSearch['agent_role']>
 type Cli = NonNullable<ProjectSettingsSearch['cli']>
@@ -89,15 +90,15 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
           Core does not list this agent for the project, so nothing can be changed here.
         </p>
       )}
+      {!unknownRole && project && chosen && <AgentExtensions key={`${projectId}:${chosen}:${role}`}
+        projectId={projectId} cli={chosen} role={role} />}
       {!unknownRole && role === 'planner' && (
         <>
           <InstructionsEditor key={`instructions-${projectId}`} projectId={projectId} open={instructionsOpen} onOpen={onInstructions} />
-          {chosen === 'claude-code' && project !== undefined && <PlannerSwitches key={`planner-${projectId}`} project={project} />}
-          {chosen !== 'claude-code' && (
-            <p className="text-xs text-muted-foreground">
-              The Planner has no project switches for this command line yet.
-            </p>
-          )}
+          {chosen === 'claude-code' && project !== undefined && <>
+            <h2 className="text-sm font-medium">Local library</h2>
+            <PlannerSwitches key={`planner-${projectId}`} project={project} />
+          </>}
         </>
       )}
       {!unknownRole && role === 'ui_ux' && chosen === 'codex' && (

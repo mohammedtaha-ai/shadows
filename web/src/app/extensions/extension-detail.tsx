@@ -6,8 +6,11 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { ComponentList } from './component-list'
 import { ChangeReview } from './change-review'
+import { NativeAccessEditor } from './native-access-editor'
+import type { NativeRole } from '@/api/native-access'
 
 export type DetailProps = {
+  target?: { projectId: string; projectName: string; profile?: string; role?: NativeRole }
   cli: NativeCli
   /** The opaque key Core gave the row. */
   item: string
@@ -31,14 +34,19 @@ function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
 }
 
 /** The provider owns installation. The person reviews each change here. */
-export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen }: DetailProps) {
+export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target }: DetailProps) {
   const detail = useQuery(nativeDetailQuery(cli, item))
+  const verified = !detail.isError && detail.data?.item.key === item ? detail.data : undefined
+  const profileId = target?.profile ?? verified?.profile_id
+  const editor = target && profileId && <NativeAccessEditor {...target} cli={cli} item={item}
+    profileId={profileId} detail={verified} cancel={onBack} onSaved={target.role ? onBack : undefined} />
 
   if (detail.isError) {
     // A failed read hides any earlier answer: its actions may no longer be true.
     return (
       <div className="space-y-4">
         <BackButton label={backLabel} onBack={onBack} />
+        {editor}
         <section role="alert" aria-label="Extension unavailable" className="space-y-3">
           <h2 className="text-sm font-medium">Extension unavailable</h2>
           <p className="text-xs text-muted-foreground">
@@ -96,7 +104,9 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen }: Detail
         )}
       </header>
 
-      <ChangeReview key={detail.data.profile_id} cli={cli} item={item} detail={detail.data} />
+      {editor}
+      {!target?.role && verified && (!target?.profile || target.profile === verified.profile_id) &&
+        <ChangeReview key={detail.data.profile_id} cli={cli} item={item} detail={detail.data} />}
       <section className="surface-panel flex gap-3 rounded-lg p-4">
         <Package aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 space-y-1">

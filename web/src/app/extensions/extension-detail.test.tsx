@@ -24,6 +24,34 @@ const detail = (item: NativeItem, over: Partial<NativeDetail> = {}): NativeDetai
 })
 const search = () => new URLSearchParams(window.location.search)
 
+it.each(['missing', 'timeout', 'replacement', 'updated'])('missing_package_can_be_revoked_from_agent_access %s', async mode => {
+  const table = answers()
+  const path = '/api/projects/p1/native-access/codex'
+  const saved = { item_key: 'k1', item_revision: 'r2', role: 'ui_ux' }
+  const other = { ...saved, role: 'planner' }
+  const access = { project_id:'p1', cli:'codex', profile_id:'profile-a', revision:7,
+    saved:[saved,other], rules:[], complete:false }
+  table['GET ' + path] = access
+  table['GET /api/extensions/native/codex/items/k1'] = mode === 'missing' || mode === 'timeout'
+    ? () => Response.json({code:'NOT_FOUND',message:'Gone'}, {status:mode === 'missing' ? 404 : 504})
+    : detail(row('Same', {key:mode === 'replacement' ? 'k2' : 'k1',revision:'r3'}),
+        {profile_id:'profile-a',actions:['remove']})
+  table['PUT ' + path] = () => {
+    table['GET ' + path] = { ...access, revision:8, saved:[other] }
+    return Response.json({ ...access, revision:8 })
+  }
+  const view = (app = await startApp('/projects/p1/settings?agent_role=ui_ux&cli=codex&panel=access', table))
+  await until(() => !!view.button('Unavailable · k1'))
+  act(() => view.button('Unavailable · k1')!.click())
+  await until(() => !!view.button('Revoke access'))
+  expect(view.button('Review removal')).toBeUndefined()
+  act(() => view.button('Revoke access')!.click())
+  await until(() => view.calls.filter(c=>c === 'GET ' + path).length >= 3)
+  expect(view.bodies).toEqual([expect.objectContaining({ expected_profile:'profile-a', expected_revision:7,
+    changes:[{...saved,enabled:false}] })])
+  expect(view.calls.some(c=>c.startsWith('POST'))).toBe(false)
+})
+
 it('incomplete_inventory_never_promises_role_access', async () => {
   const unknown = row('Opaque')
   const parent = row('superpowers', { version: '5.0.0' })
