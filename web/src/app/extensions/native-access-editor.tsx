@@ -78,9 +78,11 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
       const result = await query.refetch()
       const fresh = result.data
       reset()
+      const effective = (c: Change) => fresh?.saved.some(s =>
+        s.role === c.role && s.item_key === item && (!c.enabled || c.item_revision === s.item_revision)
+      ) || fresh?.rules.some(r => r.role === c.role && r.item.key === item && r.enabled)
       if (result.isError || !fresh || fresh.profile_id !== profileId || fresh.revision < ack.revision ||
-          body.changes.some(c => fresh.saved.some(s => s.role === c.role && s.item_key === item &&
-            (!c.enabled || c.item_revision === s.item_revision)) !== c.enabled)) {
+          body.changes.some(c => effective(c) !== c.enabled)) {
         setMessage('Access changed. Check the latest settings.')
         return
       }
@@ -108,12 +110,12 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
     {stale.map(s => <div key={s.role} className="flex flex-wrap items-center gap-3 border-b border-border py-3.5 break-all">
       <RoleMark role={s.role} />
       <p className="min-w-0 flex-1 text-[13px] font-semibold">{labels[s.role]} · Saved revision {s.item_revision}</p>
-      <Button size="sm" variant="outline" disabled={busy || changed || !!retry} onClick={() => void submit([{...s, enabled:false}])}>
+      <Button size="sm" variant="outline" disabled={busy || changed || !!retry} onClick={() => void submit([{item_key:s.item_key,item_revision:s.item_revision,role:s.role, enabled:false}])}>
         {role ? 'Revoke access' : 'Revoke access for ' + labels[s.role]}
       </Button>
     </div>)}
     {!stale.length && rules.map(r => {
-      const original = saved.some(s => s.role === r.role)
+      const original = r.enabled || saved.some(s => s.role === r.role)
       const checked = edits.find(e => e.role === r.role)?.enabled ?? original
       const writable = current && data.complete && r.scope === 'agent' && r.item.revision === detail?.item.revision
       return <div key={r.role} className="flex items-center gap-3 border-b border-border py-3.5">

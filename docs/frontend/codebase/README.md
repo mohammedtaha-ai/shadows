@@ -383,7 +383,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/new-project/index.ts` | Expose app/new-project public capabilities | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/page-pending.tsx` | Pane shown while a lazy page loads | `web/src/app/home.tsx` |
 | `web/src/app/project-settings/agent-settings.tsx` | Settings of the agent picked in the page | `web/src/app/project-settings/contract.yaml` |
-| `web/src/app/project-settings/agent-extensions.tsx` | Saved extension choices for one role | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/agent-extensions.tsx` | Plugin grants with per-skill switches for one role | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/settings-drafts.tsx` | Unsaved instructions by project role | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/draft-provider.tsx` | Shell lifetime for instruction drafts | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/extensions/marketplace-return.test.tsx` | Agent destination checks | `web/src/app/extensions/contract.yaml` |

@@ -126,3 +126,42 @@ it('moves between agents and sections with the keyboard-reachable buttons', asyn
   await until(() => view.button('Allowed modes')!.getAttribute('aria-current') === 'page')
   await until(() => view.text().includes('Claude Code'))
 })
+
+it('grants the plugin, toggles a child and removes a missing grant by saved identity', async () => {
+  const table = answers()
+  const path = '/api/projects/p1/native-access/claude-code'
+  const rule = (key: string, enabled: boolean, parent_key?: string) => ({
+    role: 'planner', scope: 'agent', enabled, applies: 'next_open',
+    item: { key, kind: key === 'Kit' ? 'plugin' : 'skill', name: key, parent_key, description: key + ' instructions',
+      marketplace: 'Source', revision: 'r1', installed: true },
+  })
+  const access = (revision: number) => ({
+    project_id: 'p1', profile_id: 'profile-a', cli: 'claude-code', revision, complete: true,
+    rules: [rule('Other', false), rule('Kit', revision > 0), rule('Layout', revision === 1, 'Kit')],
+    saved: [{item_key:'lost',item_revision:'old',role:'planner',skills_off:[]},
+      ...(revision ? [{item_key:'Kit',item_revision:'r1',role:'planner',skills_off:revision === 2 ? ['Layout'] : []}] : [])],
+  })
+  let revision = 0
+  table['GET ' + path] = access(0)
+  table['PUT ' + path] = () => {
+    table['GET ' + path] = access(++revision)
+    return Response.json({project_id:'p1',profile_id:'profile-a',cli:'claude-code',revision})
+  }
+  const view = (app = await startApp(page, table))
+  await until(() => !!view.button('Kit'))
+  expect(view.text().indexOf('Kit')).toBeLessThan(view.text().indexOf('Other instructions'))
+  const toggle = (name:string) => document.querySelector<HTMLInputElement>(`input[role="switch"][aria-label="${name}"]`)
+  act(() => toggle('Kit')!.click())
+  await until(() => view.text().includes('1 of 1 skills'))
+  expect(view.bodies[0]).toMatchObject({changes:[{item_key:'Kit',enabled:true}]})
+  choose(view,'Kit')
+  await until(() => !!toggle('Layout') && !toggle('Layout')!.disabled)
+  act(() => toggle('Layout')!.click())
+  await until(() => view.text().includes('0 of 1 skills'))
+  expect(view.bodies[1]).toMatchObject({changes:[{item_key:'Layout',enabled:false}]})
+  choose(view,'Back to access')
+  await until(() => !!view.button('Remove') && !view.button('Remove')!.disabled)
+  choose(view,'Remove')
+  await until(() => view.bodies.length === 3)
+  expect(view.bodies[2]).toMatchObject({changes:[{item_key:'lost',item_revision:'old',enabled:false}]})
+})

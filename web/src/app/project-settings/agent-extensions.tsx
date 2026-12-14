@@ -1,60 +1,110 @@
 import { useQuery } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { ChevronRight, KeyRound } from 'lucide-react'
-import { nativeAccessQuery, type NativeAccess, type NativeRole } from '@/api/native-access'
+import { ArrowLeft, ChevronRight, KeyRound } from 'lucide-react'
+import { nativeAccessQuery, saveNativeAccess, type AccessEdit, type NativeAccess, type NativeRole } from '@/api/native-access'
+import { ApiError } from '@/api/error'
 import type { NativeCli } from '@/api/native-extensions'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 
 type Props = { projectId: string; cli: NativeCli; role: NativeRole }
 type Rule = NativeAccess['rules'][number]
-type Grant = NativeAccess['saved'][number]
-type Row = { key: string; rule?: Rule; approval?: Grant; stale: boolean }
+type Change = AccessEdit['changes'][number]
 
 export function AgentExtensions({ projectId, cli, role }: Props) {
   const navigate = useNavigate()
   const origin = {projectId, role, cli, panel:'access' as const}
   const access = useQuery(nativeAccessQuery(projectId, cli))
+  const [detail, setDetail] = useState<string>()
+  const [retry, setRetry] = useState<AccessEdit>()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const lock = useRef(false)
   const data = access.isError ? undefined : access.data
   const rules = data?.rules.filter(r => r.role === role) ?? []
   const saved = data?.saved.filter(s => s.role === role) ?? []
-  const keys = new Set([...saved.map(s => s.item_key), ...rules.map(r => r.item.key)])
-  const rows: Row[] = [...keys].map(key => {
-    const rule = rules.find(r => r.item.key === key)
-    const approval = saved.find(s => s.item_key === key)
-    return { key, rule, approval, stale: !rule || (approval !== undefined && approval.item_revision !== rule.item.revision) }
-  })
-  // A reason Core gives several rows is said once above them; a row's own reason stays on its row.
-  const reasonOf = (row: Row) => row.stale ? undefined : row.rule?.reason ?? undefined
-  const counts = new Map<string, number>()
-  for (const row of rows) {
-    const reason = reasonOf(row)
-    if (reason) counts.set(reason, (counts.get(reason) ?? 0) + 1)
-  }
-  const shared = [...counts].filter(([, n]) => n > 1).map(([reason]) => reason)
-  const own = rows.filter(row => !shared.includes(reasonOf(row) ?? ''))
+  const plugins = rules.filter(r => r.item.kind === 'plugin')
+  const skills = rules.filter(r => r.item.kind === 'skill')
+  const standalone = skills.filter(r => !r.item.parent_key)
+  const plugin = plugins.find(r => r.item.key === detail)
+  const children = (key: string) => skills.filter(r => r.item.parent_key === key)
+  const legacy = saved.filter(s => ![...plugins, ...standalone].some(r =>
+    r.item.key === s.item_key && r.item.revision === s.item_revision && r.enabled && r.scope === 'agent'))
+  const visible = plugin ? [plugin, ...children(plugin.item.key)] : [...plugins, ...standalone]
+  const reasons = new Map<string, number>()
+  for (const r of visible) if (r.reason) reasons.set(r.reason, (reasons.get(r.reason) ?? 0) + 1)
+  const shared = [...reasons].filter(([, n]) => n > 1)
+  const pending = retry?.expected_profile === data?.profile_id ? retry : undefined
+  const disabled = busy || !!pending || access.isFetching
 
-  const item = (row: Row, showReason: boolean) => {
-    const { key, rule, approval, stale } = row
-    const name = stale || !rule ? 'Unavailable · ' + key.slice(0, 12) : rule.item.name
-    const detail = stale || !rule ? 'Saved revision ' + approval?.item_revision
-      : (showReason ? rule.reason : undefined) ?? rule.item.marketplace
-    return <li key={key}>
-      <button type="button" aria-label={name} title={key}
-        className="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => void navigate({ to: '/extensions', search: previous => ({
-          settings:previous.settings,agent:previous.agent,origin,cli,item:key,
-          project:projectId,profile:data?.profile_id,agent_role:role,
-        }) })}>
-        <span className="min-w-0 flex-1 text-sm break-words"><bdi>{name}</bdi>
-          <span className="block text-xs text-muted-foreground">{detail}</span>
-        </span>
-        <span className="text-xs text-muted-foreground">{approval ? 'Saved' : rule?.scope === 'agent' ? 'Off' : rule?.scope}</span>
+  async function save(body: AccessEdit) {
+    if (lock.current) return
+    lock.current = true
+    setBusy(true)
+    setMessage('')
+    try {
+      const ack = await saveNativeAccess(projectId, cli, body)
+      setRetry(undefined)
+      const fresh = await access.refetch()
+      if (fresh.isError || ack.project_id !== projectId || ack.cli !== cli ||
+          ack.profile_id !== body.expected_profile || fresh.data?.profile_id !== ack.profile_id ||
+          fresh.data.revision !== ack.revision) setMessage('Access changed. Review the latest settings.')
+      else setMessage('Access saved.')
+    } catch (error) {
+      if (error instanceof ApiError && error.problem.kind !== 'unreachable' && error.problem.status < 500) {
+        setRetry(undefined)
+        setMessage(error.message)
+        await access.refetch()
+      } else {
+        setRetry(body)
+        setMessage('Save not confirmed. Retry the same request.')
+      }
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+
+  function change(delta: Change) {
+    if (!data || disabled) return
+    void save({command_id: crypto.randomUUID(), expected_profile: data.profile_id,
+      expected_revision: data.revision, changes: [delta]})
+  }
+
+  function row(r: Rule) {
+    const {item, enabled, scope, reason} = r
+    const group = item.kind === 'plugin'
+    const list = group ? children(item.key) : []
+    const blocked = legacy.some(s => s.item_key === item.key || s.item_key === item.parent_key ||
+      list.some(c => c.item.key === s.item_key))
+    const label = <>
+      <span className="block font-medium"><bdi>{item.name}</bdi></span>
+      <span className="block text-xs text-muted-foreground">
+        {group ? <>{item.marketplace} · {list.filter(c => c.enabled).length} of {list.length} skills</> : item.description || item.marketplace}
+      </span>
+      {group && plugin && <span className="block text-xs text-muted-foreground">{item.description}</span>}
+      {reason && reasons.get(reason) === 1 && <span className="block text-xs text-muted-foreground">{reason}</span>}
+      {blocked && <span className="block text-xs text-muted-foreground">Remove the earlier grant first.</span>}
+    </>
+    return <li key={item.key} className="flex items-center gap-3 py-3 text-sm">
+      {group && !plugin ? <button type="button" aria-label={item.name} title={item.key}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => setDetail(item.key)}>
+        <span className="min-w-0 flex-1 break-words">{label}</span>
         <ChevronRight className="size-4 shrink-0" aria-hidden />
-      </button>
+      </button> : <div className="min-w-0 flex-1 break-words px-2">{label}</div>}
+      <span className="text-xs text-muted-foreground">{scope === 'agent' ? 'Agent' : scope === 'provider' ? 'Provider' : 'Blocked'}</span>
+      {scope === 'agent' && !blocked && <input type="checkbox" role="switch" aria-label={item.name}
+        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/50 before:absolute before:left-0.5 before:top-0.5 before:size-4 before:rounded-full before:bg-white checked:bg-primary checked:before:left-[18px] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+        disabled={disabled || !data?.complete || (!!item.parent_key && !plugin?.enabled)}
+        checked={enabled} onChange={() => change({role,item_key:item.key,item_revision:item.revision,enabled:!enabled})} />}
     </li>
   }
 
+  const section = (name:string, entries:Rule[]) => entries.length > 0 &&
+    <div><h3 className="text-xs font-semibold text-muted-foreground">{name}</h3>
+      <ul className="divide-y divide-border">{entries.map(row)}</ul></div>
   return <section aria-label="Agent access" className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 tabIndex={-1} id="agent-access" className="flex items-center gap-2 text-sm font-medium">
@@ -69,18 +119,29 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
     {access.error && <><ErrorLine error={access.error} /><Button size="sm" variant="outline" onClick={() => void access.refetch()}>Retry access</Button></>}
     {data && <>
       {data.reason && <p role="status" className="text-xs text-muted-foreground">{data.reason}</p>}
-      {!keys.size && <p className="text-xs text-muted-foreground">No extensions listed for this agent.</p>}
-      {own.length > 0 && <ul className="divide-y divide-border">{own.map(row => item(row, true))}</ul>}
-      {shared.map((reason, i) => {
-        const group = rows.filter(row => reasonOf(row) === reason)
-        const id = `agent-access-reason-${i}`
-        return <div key={reason} className="space-y-1">
-          <p id={id} className="border-s-2 border-border ps-3 text-xs text-muted-foreground">
-            {reason} <span className="text-faint-foreground">({group.length} items)</span>
-          </p>
-          <ul aria-describedby={id} className="divide-y divide-border">{group.map(row => item(row, false))}</ul>
-        </div>
-      })}
+      {message && <p role="status" className="text-xs">{message}</p>}
+      {pending && <Button size="sm" disabled={busy}
+        onClick={() => void save(pending)}>Retry save</Button>}
+      {!visible.length && !legacy.length && <p className="text-xs text-muted-foreground">No extensions listed for this agent.</p>}
+      {plugin && <Button variant="outline" size="sm" onClick={() => setDetail(undefined)}>
+        <ArrowLeft aria-hidden />Back to access</Button>}
+      {shared.map(([reason,n]) => <p key={reason} className="border-s-2 border-border ps-3 text-xs text-muted-foreground">
+        {reason} <span>({n} items)</span>
+      </p>)}
+      {section('Plugins', plugin ? [plugin] : plugins)}
+      {section('Skills', plugin ? children(plugin.item.key) : standalone)}
+      {!plugin && legacy.map(s => <div key={s.item_key} className="flex items-center gap-3 text-xs">
+        {rules.some(r => r.item.key === s.item_key)
+          ? <span className="min-w-0 flex-1 break-all">Earlier grant · {rules.find(r => r.item.key === s.item_key)?.item.name} · {s.item_revision.slice(0,12)}</span>
+          : <button type="button" className="min-w-0 flex-1 break-all text-left hover:underline" title={s.item_key}
+              onClick={() => void navigate({to:'/extensions',search:previous => ({
+                settings:previous.settings,agent:previous.agent,origin,cli,item:s.item_key,
+                project:projectId,profile:data.profile_id,agent_role:role,
+              })})}>Unavailable · {s.item_key.slice(0,12)}</button>}
+        <Button size="sm" variant="outline" disabled={disabled}
+          onClick={() => change({role,item_key:s.item_key,item_revision:s.item_revision,enabled:false})}>Remove</Button>
+      </div>)}
+      <p className="text-xs text-muted-foreground">Changes apply when this agent next opens a session.</p>
     </>}
   </section>
 }

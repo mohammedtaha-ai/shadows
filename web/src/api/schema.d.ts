@@ -5324,6 +5324,8 @@ export interface components {
             item_key: string;
             item_revision: string;
             role: components["schemas"]["NativeRole"];
+            /** @description For a plugin, the keys of its skills the person turned off; empty otherwise. */
+            skills_off: string[];
         };
         SavedProviderTest: {
             api_key?: string | null;

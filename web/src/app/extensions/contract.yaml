@@ -28,6 +28,7 @@ external:
 components:
   # A typed origin survives CLI changes. Only a live matching agent accepts a return.
   NativeAccessEditor:
+    # Send only the grant identity on revoke and display inherited plugin skill access.
     signature: "({ projectId, cli, item, profileId, role?, detail?, cancel, onSaved? }) => JSX.Element"
     # Only verified agent rules accept new grants. Unavailable saved references retain exact revocation.
   ChangeReview:

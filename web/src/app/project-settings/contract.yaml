@@ -38,7 +38,7 @@ components:
     # Keeps drafts per daemon, project and owner above route changes. Discards removed projects.
   AgentExtensions:
     signature: "({ projectId, cli, role }) => JSX.Element"
-    # Merge saved and available entries by key. Only the single Extensions detail can write.
+    # Merge saved and available entries by key. A plugin switch grants its skills. Child switches edit exclusions and stale grants offer Remove.
     # A reason Core gives two or more rows is said once above them; a row's own reason stays on its row.
   ProjectSettings:
     signature: "() => JSX.Element"

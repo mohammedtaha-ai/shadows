@@ -54,3 +54,20 @@ it('retries a lost save with the same command identity', async () => {
   expect(app.bodies).toHaveLength(2)
   expect(app.bodies[0]).toEqual(app.bodies[1])
 })
+
+it('revokes an unavailable plugin without sending its exclusion list in the command', async () => {
+  const table = data()
+  table['GET ' + path] = {...access,complete:false,rules:[],saved:[
+    {item_key:'k1',item_revision:'r1',role:'ui_ux',skills_off:['child']},
+  ]}
+  table['PUT ' + path] = () => {
+    table['GET ' + path] = {...access, revision:8}
+    return Response.json({project_id:'p1',cli:'codex',profile_id:'profile-a',revision:8})
+  }
+  app = await startApp(url, table)
+  await until(() => !!app.button('Revoke access for UI/UX Designer'))
+  act(() => app.button('Revoke access for UI/UX Designer')!.click())
+  await until(() => app.bodies.length > 0)
+  expect(app.bodies[0]).toMatchObject({changes:[{item_key:'k1',item_revision:'r1',role:'ui_ux',enabled:false}]})
+  expect(JSON.stringify(app.bodies[0])).not.toContain('skills_off')
+})
