@@ -143,6 +143,9 @@ shared_in_transaction:
 obligations:
   - rule: Codex changes require the configured profile, an unambiguous reviewed package and version, and a matching installed-state observation to confirm success.
     tested_by: [switched_profile_rejects_reviewed_install, mismatched_codex_success_is_not_a_confirmed_install, missing_codex_success_is_not_a_confirmed_install]
+  - rule: A catalog read times out at 15 seconds for Claude and 120 seconds for Codex (Codex pages OpenAI's remote catalog first), a change at 90 seconds, and a timed-out child is terminated and reaped. Each CLI and request holds its own slot, so a stalled Codex read blocks neither Claude, conversations nor the database writer.
+    tested_by: none
+    note: A test would need a provider that stalls past the bound; none exists.
   - rule: An import copies without holding the database writer, and a start removes a copy a crash left unfinished.
     tested_by: [an_import_copies_without_holding_the_writer, a_start_removes_an_unfinished_import]
   - rule: Tool names accept MCP's ASCII letters, digits, underscore, hyphen and dot up to 128 characters.

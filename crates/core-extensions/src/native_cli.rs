@@ -113,7 +113,12 @@ impl NativeProfiles {
             NativeRequest::Marketplace => vec!["plugin", "list", "--available", "--json"],
             NativeRequest::Installed => vec!["plugin", "list", "--json"],
         };
-        self.invoke(cli, args, 15).await
+        // Codex pages OpenAI's remote catalog before it answers a list.
+        let seconds = match cli {
+            NativeCli::ClaudeCode => 15,
+            NativeCli::Codex => 120,
+        };
+        self.invoke(cli, args, seconds).await
     }
 
     pub(super) async fn change(
