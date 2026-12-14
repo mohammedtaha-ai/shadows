@@ -28,6 +28,9 @@ pub(super) fn respond() {
         }
         return;
     }
+    if mode == "sections" {
+        return sections(args);
+    }
     match mode.as_str() {
         "timeout" => std::thread::sleep(std::time::Duration::from_secs(30)),
         "utf8" => return std::io::stdout().write_all(&[255]).unwrap(),
@@ -50,6 +53,42 @@ pub(super) fn respond() {
         "description":"Example","source":"CANARY"})
         })
         .collect();
+    println!("{}", json!({"installed":installed,"available":available}));
+}
+
+/// Three marketplaces shaped like Claude Code's: official rows with and without
+/// `installCount`, directory rows naming their GitHub repository, and a local
+/// marketplace known only from an installed item.
+fn sections(args: Vec<String>) {
+    let installed = json!([
+        {"id":"mine@my-themes","version":"1","scope":"user"},
+        {"id":"beta@claude-plugins-official","version":"1","scope":"user"}
+    ]);
+    if args == ["list", "--json"] {
+        return println!("{installed}");
+    }
+    let official = [("alpha", Some(5)), ("beta", Some(900)), ("gamma", None)];
+    let mut available: Vec<_> = official
+        .into_iter()
+        .map(|(name, count)| {
+            let mut row = json!({"name":name,"pluginId":format!("{name}@claude-plugins-official"),
+                "marketplaceName":"claude-plugins-official","description":"Official",
+                "source":"./plugins"});
+            if let Some(count) = count {
+                row["installCount"] = json!(count);
+            }
+            row
+        })
+        .collect();
+    let market = "anthropic-plugin-directory";
+    available.push(
+        json!({"name":"palette","pluginId":format!("palette@{market}"),
+        "marketplaceName":market,"description":"Directory",
+        "source":{"source":"url","url":"https://github.com/asia-dev-team/palette.git"}}),
+    );
+    available.push(json!({"name":"loose","pluginId":format!("loose@{market}"),
+        "marketplaceName":market,"description":"Directory",
+        "source":{"source":"url","url":"https://example.com/loose.git"}}));
     println!("{}", json!({"installed":installed,"available":available}));
 }
 

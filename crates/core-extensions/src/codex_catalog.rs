@@ -83,6 +83,8 @@ impl CodexCatalog {
                     parent_key: None,
                     availability: NativeAvailability::Ready,
                     reason: None,
+                    install_count: None,
+                    publisher: None,
                 });
             }
         }

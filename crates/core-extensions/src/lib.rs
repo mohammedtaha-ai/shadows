@@ -12,8 +12,8 @@ mod native_detail;
 mod native_opening;
 mod native_policy;
 pub use native_catalog::{
-    NativeAvailability, NativeCli, NativeFilter, NativeItem, NativeKind, NativePage, NativeScope,
-    NativeStatus, NativeTab,
+    NativeAvailability, NativeCli, NativeFilter, NativeItem, NativeKind, NativeMarketplace,
+    NativeOrder, NativePage, NativeScope, NativeSource, NativeStatus, NativeTab,
 };
 pub use native_cli::NativeProfiles;
 pub use native_detail::{Inventory, NativeDetail};

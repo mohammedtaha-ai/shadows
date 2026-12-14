@@ -4,7 +4,8 @@ pub use core_extensions::{ChangeState, NativeChange, NativeReceipt};
 pub use core_extensions::{CodexPluginSwitch, LeftOut, NativeOpening};
 pub use core_extensions::{NativeAction, NativeDetail, NativeRole};
 pub use core_extensions::{
-    NativeCli, NativeFilter, NativeItem, NativePage, NativeProfiles, NativeStatus, NativeTab,
+    NativeCli, NativeFilter, NativeItem, NativeOrder, NativePage, NativeProfiles, NativeStatus,
+    NativeTab,
 };
 pub use core_runs::PlanUsage;
 pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};

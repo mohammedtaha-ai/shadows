@@ -6452,6 +6452,15 @@
           "description": {
             "type": "string"
           },
+          "install_count": {
+            "description": "The CLI's own install count, never computed here.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "installed": {
             "type": "boolean"
           },
@@ -6468,6 +6477,13 @@
             "type": "string"
           },
           "parent_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publisher": {
+            "description": "The GitHub owner named by the item's source; none for other sources.",
             "type": [
               "string",
               "null"
@@ -6513,6 +6529,39 @@
         ],
         "type": "string"
       },
+      "NativeMarketplace": {
+        "properties": {
+          "available": {
+            "description": "Plugins the marketplace lists in the snapshot, installed ones included.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "installed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/NativeSource"
+          }
+        },
+        "required": [
+          "name",
+          "source",
+          "available",
+          "installed"
+        ],
+        "type": "object"
+      },
+      "NativeOrder": {
+        "enum": [
+          "name",
+          "installs"
+        ],
+        "type": "string"
+      },
       "NativePage": {
         "properties": {
           "cli": {
@@ -6527,6 +6576,12 @@
           "items": {
             "items": {
               "$ref": "#/components/schemas/NativeItem"
+            },
+            "type": "array"
+          },
+          "marketplaces": {
+            "items": {
+              "$ref": "#/components/schemas/NativeMarketplace"
             },
             "type": "array"
           },
@@ -6564,6 +6619,7 @@
           "profile_label",
           "snapshot",
           "items",
+          "marketplaces",
           "stale",
           "status"
         ],
@@ -6653,6 +6709,15 @@
           "local",
           "profile",
           "unknown"
+        ],
+        "type": "string"
+      },
+      "NativeSource": {
+        "description": "Who publishes a marketplace, in the order the catalog shows them.",
+        "enum": [
+          "official",
+          "directory",
+          "local"
         ],
         "type": "string"
       },
@@ -15887,6 +15952,23 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "description": "One marketplace by its exact name.",
+            "in": "query",
+            "name": "marketplace",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/NativeOrder"
             }
           }
         ],

@@ -53,10 +53,26 @@ impl ClaudeCatalog {
                 .collect();
             let row = rows.entry((id, scope as usize)).or_insert(item.clone());
             row.description = item.description;
+            row.install_count = v["installCount"].as_u64();
+            row.publisher = publisher(&v["source"]);
             row.revision = hash(&(&row.revision, &v["source"], &v["version"]));
         }
         Ok(rows.into_values().collect())
     }
+}
+
+/// The GitHub owner from `source.repo` (`owner/name`) or a github.com `source.url`.
+fn publisher(source: &Value) -> Option<String> {
+    let owner = match source["repo"].as_str() {
+        Some(repo) => repo.split('/').next(),
+        None => source["url"]
+            .as_str()?
+            .strip_prefix("https://github.com/")
+            .and_then(|rest| rest.split('/').next()),
+    }?;
+    let valid = (1..=39).contains(&owner.len())
+        && owner.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+    valid.then(|| owner.to_owned())
 }
 
 fn plugin(
@@ -108,5 +124,7 @@ fn plugin(
         installed: installed.is_some(),
         availability: NativeAvailability::Ready,
         reason: None,
+        install_count: None,
+        publisher: None,
     })
 }

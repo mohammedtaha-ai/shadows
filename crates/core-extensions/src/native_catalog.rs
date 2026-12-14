@@ -95,6 +95,71 @@ pub struct NativeFilter {
     pub cursor: Option<String>,
     pub limit: Option<usize>,
     pub refresh: Option<bool>,
+    /// One marketplace by its exact name.
+    pub marketplace: Option<String>,
+    pub order: Option<NativeOrder>,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum NativeOrder {
+    #[default]
+    Name,
+    /// By the CLI's reported installs, descending; rows without a count follow.
+    Installs,
+}
+
+/// Who publishes a marketplace, in the order the catalog shows them.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum NativeSource {
+    Official,
+    Directory,
+    Local,
+}
+
+impl NativeSource {
+    /// The one place a marketplace name decides its publisher section.
+    pub(super) fn of(cli: NativeCli, marketplace: &str) -> Self {
+        match (cli, marketplace) {
+            (NativeCli::ClaudeCode, "claude-plugins-official") => Self::Official,
+            (NativeCli::ClaudeCode, "anthropic-plugin-directory") => Self::Directory,
+            (NativeCli::Codex, "openai-curated-remote") => Self::Official,
+            _ => Self::Local,
+        }
+    }
+}
+
+#[derive(Serialize, utoipa::ToSchema)]
+pub struct NativeMarketplace {
+    pub name: String,
+    pub source: NativeSource,
+    /// Plugins the marketplace lists in the snapshot, installed ones included.
+    pub available: usize,
+    pub installed: usize,
 }
 
 #[derive(Clone, Serialize, utoipa::ToSchema)]
@@ -118,6 +183,12 @@ pub struct NativeItem {
     pub availability: NativeAvailability,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// The CLI's own install count, never computed here.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub install_count: Option<u64>,
+    /// The GitHub owner named by the item's source; none for other sources.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub publisher: Option<String>,
 }
 
 #[derive(Serialize, utoipa::ToSchema)]
@@ -127,6 +198,7 @@ pub struct NativePage {
     pub profile_label: String,
     pub snapshot: String,
     pub items: Vec<NativeItem>,
+    pub marketplaces: Vec<NativeMarketplace>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub next: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -245,6 +317,8 @@ impl Extensions {
             ));
         }
         let q = q.to_lowercase();
+        let market = filter.marketplace;
+        let order = filter.order.unwrap_or_default();
         let (request, kind) = match filter.tab {
             NativeTab::Marketplace => (NativeRequest::Marketplace, NativeKind::Plugin),
             NativeTab::Installed => (NativeRequest::Installed, NativeKind::Plugin),
@@ -261,7 +335,16 @@ impl Extensions {
             format!(
                 "{}-{}",
                 n,
-                hash(&(cli, &profile_id, &snapshot, filter.tab, &q, n))
+                hash(&(
+                    cli,
+                    &profile_id,
+                    &snapshot,
+                    filter.tab,
+                    &q,
+                    &market,
+                    order,
+                    n
+                ))
             )
         };
         let offset = match filter.cursor {
@@ -272,15 +355,44 @@ impl Extensions {
                 .filter(|n| *n > 0 && token(*n) == cursor)
                 .ok_or(ExtensionsError::NativeConflict)?,
         };
-        let mut items: Vec<_> = data
+        let mut marketplaces: Vec<NativeMarketplace> = Vec::new();
+        for item in data.iter().flat_map(|s| s.items.iter()) {
+            if item.kind != NativeKind::Plugin {
+                continue;
+            }
+            let row = match marketplaces.iter().position(|m| m.name == item.marketplace) {
+                Some(at) => &mut marketplaces[at],
+                None => {
+                    marketplaces.push(NativeMarketplace {
+                        name: item.marketplace.clone(),
+                        source: NativeSource::of(cli, &item.marketplace),
+                        available: 0,
+                        installed: 0,
+                    });
+                    marketplaces.last_mut().expect("just pushed")
+                }
+            };
+            row.available += 1;
+            row.installed += usize::from(item.installed);
+        }
+        marketplaces.sort_by(|a, b| (a.source, &a.name).cmp(&(b.source, &b.name)));
+        let mut matched: Vec<_> = data
             .iter()
             .flat_map(|s| s.items.iter())
             .filter(|i| i.kind == kind)
+            .filter(|i| market.as_ref().is_none_or(|m| *m == i.marketplace))
             .filter(|i| {
                 q.is_empty()
                     || i.name.to_lowercase().contains(&q)
                     || i.description.to_lowercase().contains(&q)
             })
+            .collect();
+        if order == NativeOrder::Installs {
+            // Stable: equal counts keep the snapshot's name order.
+            matched.sort_by_key(|i| std::cmp::Reverse(i.install_count));
+        }
+        let mut items: Vec<_> = matched
+            .into_iter()
             .skip(offset)
             .take(limit + 1)
             .cloned()
@@ -307,6 +419,7 @@ impl Extensions {
             profile_label,
             snapshot,
             items,
+            marketplaces,
             next,
             featured_key: None,
             stale: data.is_some() && status != NativeStatus::Ready,

@@ -133,3 +133,45 @@ async fn claude_catalog_is_scoped_and_paged() {
     assert_eq!(app::call(&app, "GET", &next, None).await.0, 409);
     app::shut_down_app(app).await;
 }
+
+#[tokio::test]
+async fn catalog_groups_by_publisher_and_orders_by_installs() {
+    let app = native::fixture("sections").await;
+    let url = "/api/extensions/native/claude-code?tab=marketplace";
+    let (status, whole) = app::call(&app, "GET", url, None).await;
+    assert_eq!(status, 200, "{whole}");
+    assert_eq!(
+        whole["marketplaces"],
+        serde_json::json!([
+            {"name":"claude-plugins-official","source":"official","available":3,"installed":1},
+            {"name":"anthropic-plugin-directory","source":"directory","available":2,"installed":0},
+            {"name":"my-themes","source":"local","available":1,"installed":1}
+        ])
+    );
+    let official = format!("{url}&marketplace=claude-plugins-official&order=installs&limit=2");
+    let (_, first) = app::call(&app, "GET", &official, None).await;
+    let names = |page: &serde_json::Value| -> Vec<String> {
+        let items = page["items"].as_array().unwrap();
+        items
+            .iter()
+            .map(|i| i["name"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(names(&first), ["beta", "alpha"]);
+    assert_eq!(first["items"][0]["install_count"], 900);
+    assert_eq!(first["marketplaces"], whole["marketplaces"]);
+    let cursor = first["next"].as_str().unwrap();
+    let (_, second) = app::call(&app, "GET", &format!("{official}&cursor={cursor}"), None).await;
+    assert_eq!(names(&second), ["gamma"]);
+    assert!(second["items"][0]["install_count"].is_null());
+    let by_name = format!("{url}&marketplace=claude-plugins-official&limit=2&cursor={cursor}");
+    assert_eq!(app::call(&app, "GET", &by_name, None).await.0, 409);
+    let other = format!("{url}&marketplace=my-themes&order=installs&limit=2&cursor={cursor}");
+    assert_eq!(app::call(&app, "GET", &other, None).await.0, 409);
+    let directory = format!("{url}&marketplace=anthropic-plugin-directory");
+    let (_, page) = app::call(&app, "GET", &directory, None).await;
+    assert_eq!(names(&page), ["loose", "palette"]);
+    assert!(page["items"][0]["publisher"].is_null());
+    assert_eq!(page["items"][1]["publisher"], "asia-dev-team");
+    app::shut_down_app(app).await;
+}
