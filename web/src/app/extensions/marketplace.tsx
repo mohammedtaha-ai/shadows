@@ -110,9 +110,19 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
   // An opened marketplace keeps the title and owner line its section showed.
   const openedMarket = scope === undefined ? undefined : first.marketplaces.find(market => market.name === scope.marketplace)
   const heading = searching ? 'Search results' : scope !== undefined ? (openedMarket === undefined ? scope.marketplace : sectionTitle(openedMarket)) : HEADING[tab]
-  // Two rows of one name, such as a plugin installed for the user and for a project, are told apart by scope.
-  const names = new Map<string, number>()
-  for (const item of listed) names.set(item.name, (names.get(item.name) ?? 0) + 1)
+  // Rows of one name are told apart by what differs: their marketplace's source when they come from
+  // different marketplaces, and the scope of an install when one plugin is installed twice.
+  const namesakes = new Map<string, NativeItem[]>()
+  for (const item of listed) namesakes.set(item.name, [...(namesakes.get(item.name) ?? []), item])
+  const tagsOf = (item: NativeItem): string[] => {
+    const others = (namesakes.get(item.name) ?? []).filter(other => other !== item)
+    const tags: string[] = []
+    if (others.some(other => other.marketplace !== item.marketplace)) {
+      tags.push(sourceTag(item.marketplace, first.marketplaces.find(market => market.name === item.marketplace)))
+    }
+    if (item.installed && others.some(other => other.installed && other.marketplace === item.marketplace)) tags.push(SCOPE[item.scope])
+    return tags
+  }
 
   if (first.status !== 'ready') {
     if (refreshing) return loading
@@ -204,7 +214,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
         <ul className="mt-1 grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
           {listed.map(item => (
             <li key={item.key} className="flex min-w-0 items-center gap-1.5 border-b border-border py-2 @xl:py-[11px]">
-              <ItemRow item={item} onOpen={onOpen} detail={scope !== undefined || searching} scope={(names.get(item.name) ?? 0) > 1 ? SCOPE[item.scope] : undefined} />
+              <ItemRow item={item} onOpen={onOpen} detail={scope !== undefined || searching} tags={tagsOf(item)} />
             </li>
           ))}
         </ul>
@@ -224,6 +234,11 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
 const BUILTIN = 'builtin'
 
 const SCOPE: Record<NativeItem['scope'], string> = { user: 'User', project: 'Project', local: 'Local', profile: 'Profile', unknown: 'Unknown' }
+
+/** A row's marketplace as its tag: the source Core gives it, or a local (or unlisted) marketplace's own name. */
+function sourceTag(name: string, market: NativeMarketplace | undefined): string {
+  return market?.source === 'official' ? 'Official' : market?.source === 'directory' ? 'Directory' : name
+}
 
 const OWNER: Record<NativeMarketplace['source'], { Icon: typeof Package; line: (maker: string) => string }> = {
   official: { Icon: ShieldCheck, line: maker => `From ${maker}` },
@@ -431,10 +446,10 @@ function reachLine(item: NativeItem): string | null {
   return parts.length === 0 ? null : parts.join(' · ')
 }
 
-export function ItemRow({ item, onOpen, detail = false, scope }: {
+export function ItemRow({ item, onOpen, detail = false, tags = [] }: {
   item: NativeItem; onOpen: (key: string) => void; detail?: boolean
-  /** Where the item is installed, named when another row shares its name. */
-  scope?: string
+  /** What tells the item apart from another row of its name: its marketplace's source, its install scope. */
+  tags?: string[]
 }) {
   const reach = detail ? reachLine(item) : null
   const action = item.installed ? `Manage ${item.name}` : item.kind === 'plugin' ? `Review installation of ${item.name}` : undefined
@@ -450,7 +465,7 @@ export function ItemRow({ item, onOpen, detail = false, scope }: {
         <span className="flex min-w-0 flex-col gap-0.5 break-words">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
             <span dir="auto" className="text-[13px] font-semibold">{item.name}</span>
-            {scope !== undefined && <span className="rounded-[6px] border border-border px-1.5 text-[11px] leading-[1.6] text-muted-foreground">{scope}</span>}
+            {tags.map(tag => <span key={tag} dir="auto" className="rounded-[6px] border border-border px-1.5 text-[11px] leading-[1.6] text-muted-foreground">{tag}</span>)}
           </span>
           <span dir="auto" className="line-clamp-2 text-xs text-muted-foreground">{item.description}</span>
           {reach !== null && <span dir="auto" className="truncate text-[11.5px] text-faint-foreground">{reach}</span>}

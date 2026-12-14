@@ -224,6 +224,22 @@ it('a search result shows what Core says of its reach, and two rows of one name 
   expect(labels.find(text => text.includes('solo'))).not.toContain('User')
 })
 
+it('search rows of one name from different marketplaces show their source, never a scope', async () => {
+  const table = answers()
+  table['GET /api/extensions/native/claude-code'] = page('claude-code', [
+    row('github', { key: 'k-official', marketplace: 'claude-plugins-official' }),
+    row('github', { key: 'k-directory', marketplace: 'anthropic-plugin-directory' }),
+    row('github', { key: 'k-local', marketplace: 'my-themes' }),
+  ], { marketplaces: [...catalog] })
+  const view = (app = await startApp('/extensions?cli=claude-code&q=github', table))
+  await until(() => view.text().includes('Search results') && document.querySelector('[data-row-key="k-local"]') !== null)
+  const tag = (key: string) => document.querySelector(`[data-row-key="${key}"]`)?.textContent ?? ''
+  expect(tag('k-official')).toContain('Official')
+  expect(tag('k-directory')).toContain('Directory')
+  expect(tag('k-local')).toContain('my-themes')
+  for (const key of ['k-official', 'k-directory', 'k-local']) expect(tag(key)).not.toContain('User')
+})
+
 it('a local card opens its marketplace in name order', async () => {
   const calls: URLSearchParams[] = []
   const view = (app = await startApp('/extensions?cli=claude-code', sectioned(calls)))
