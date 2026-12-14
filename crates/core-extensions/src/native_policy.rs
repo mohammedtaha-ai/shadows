@@ -1,4 +1,4 @@
-use super::{NativeCli, NativeItem, NativeScope, native_cli::NativeProfiles};
+use super::{NativeCli, NativeItem, NativeScope};
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
 )]
@@ -70,18 +70,25 @@ pub struct NativeRule {
 
 pub(super) struct NativePolicy;
 
+// Each entry refers to docs/evidence and the launch it covers.
+const PROBE: &str = "2026-12-15-native-access-probe.md";
+const PROVED: [(NativeCli, NativeRole, &str); 4] = [
+    (NativeCli::ClaudeCode, NativeRole::Planner, PROBE),
+    (NativeCli::ClaudeCode, NativeRole::UiUx, PROBE),
+    (NativeCli::Codex, NativeRole::Planner, PROBE),
+    (NativeCli::Codex, NativeRole::UiUx, PROBE),
+];
+
 impl NativePolicy {
     pub(super) fn classify(
         &self,
         item: &NativeItem,
         role: NativeRole,
-        _cli: NativeCli,
-        profiles: &NativeProfiles,
+        cli: NativeCli,
     ) -> NativeRule {
-        // The fixture's Planner skill takes the same copy-only route as its
-        // UI/UX row, for either CLI.
-        let fixture = profiles.synthetic(item, role)
-            || (role == NativeRole::Planner && profiles.synthetic(item, NativeRole::UiUx));
+        let proved = PROVED
+            .iter()
+            .any(|&(provider, agent, _)| provider == cli && agent == role);
         let (scope, applies, reason) =
             if matches!(item.scope, NativeScope::Project | NativeScope::Local) {
                 (
@@ -89,17 +96,31 @@ impl NativePolicy {
                     NativeTiming::Provider,
                     Some("Managed by the project's Claude Code settings."),
                 )
-            } else if fixture
-                || (profiles.isolated()
-                    && item.kind == super::NativeKind::Plugin
-                    && item.inventory == super::Inventory::Complete)
+            } else if proved
+                && item.installed
+                && matches!(item.scope, NativeScope::User | NativeScope::Profile)
+                && item.inventory == super::Inventory::Complete
+                && matches!(
+                    item.kind,
+                    super::NativeKind::Plugin | super::NativeKind::Skill
+                )
+                && (item.kind != super::NativeKind::Plugin
+                    || !matches!(
+                        item.name.to_ascii_lowercase().as_str(),
+                        "shadows" | "shadows-skills"
+                    ))
             {
                 (NativeAccessScope::Agent, NativeTiming::NextOpen, None)
             } else {
+                let reason = match item.kind {
+                    super::NativeKind::Mcp => "Plugin servers stay off. Only skills are granted.",
+                    _ if !item.installed => "Install this plugin before granting access.",
+                    _ => "This package has no verified skill delivery for this scope.",
+                };
                 (
                     NativeAccessScope::Blocked,
                     NativeTiming::Provider,
-                    Some("Isolated access for this role has not been verified."),
+                    Some(reason),
                 )
             };
         NativeRule {

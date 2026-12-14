@@ -369,3 +369,53 @@ async fn a_malformed_delta_is_refused_and_the_plugin_switch_stays_closed() {
     assert_eq!(library["plugins"], json!([]));
     app::shut_down_app(app).await;
 }
+
+#[tokio::test]
+async fn only_proved_rows_are_grantable() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("codex");
+    let fake = shadows_core::testing::fake_acp_path();
+    for (root, meta) in [
+        (dir.path(), ".claude-plugin"),
+        (home.as_path(), ".codex-plugin"),
+    ] {
+        let kit = root.join(if root == dir.path() {
+            "plugins/cache/a/kit/1"
+        } else {
+            "plugins/cache/personal/kit/1"
+        });
+        std::fs::create_dir_all(kit.join(meta)).unwrap();
+        std::fs::write(root.join("scenario"), "inventory").unwrap();
+        std::fs::write(kit.join(meta).join("plugin.json"), r#"{"name":"kit"}"#).unwrap();
+        std::fs::write(kit.join(".mcp.json"), r#"{"mcpServers":{"docs":{}}}"#).unwrap();
+        std::fs::create_dir_all(kit.join("skills/layout")).unwrap();
+        std::fs::write(
+            kit.join("skills/layout/SKILL.md"),
+            "---\nname: layout\n---\nLayout",
+        )
+        .unwrap();
+    }
+    let profiles = shadows_core::NativeProfiles::new(fake.clone(), Some((fake, home)))
+        .with_claude_home(dir.path().to_owned());
+    let app = app::test_app_with_native(dir.path(), profiles).await;
+    for cli in ["codex", "claude-code"] {
+        let url = format!("/api/projects/{}/native-access/{cli}", app.project);
+        let access = read(&app, &url).await;
+        for role in ["planner", "ui_ux"] {
+            for (name, scope) in [("kit", "agent"), ("layout", "agent"), ("docs", "blocked")] {
+                let rule = access["rules"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|r| {
+                        r["role"] == role
+                            && r["item"]["name"] == name
+                            && r["item"]["marketplace"] != "b"
+                    })
+                    .unwrap_or_else(|| panic!("{cli} {role} {name}: {access}"));
+                assert_eq!(rule["scope"], scope, "{rule}");
+            }
+        }
+    }
+    app::shut_down_app(app).await;
+}

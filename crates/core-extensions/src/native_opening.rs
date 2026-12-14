@@ -153,7 +153,7 @@ impl Extensions {
                     if item.revision != grant.item_revision || grant.generation != generation {
                         return Err("Approved for an earlier revision. Review it again.");
                     }
-                    let rule = NativePolicy.classify(item, role, cli, &self.native.profiles);
+                    let rule = NativePolicy.classify(item, role, cli);
                     if rule.scope != NativeAccessScope::Agent {
                         return Err("Isolated access for this role has not been verified.");
                     }

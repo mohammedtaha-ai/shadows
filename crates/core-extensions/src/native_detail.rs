@@ -51,8 +51,7 @@ impl Extensions {
                     .filter(|i| i.parent_key.as_deref() == Some(key))
                     .cloned()
                     .collect();
-                let policy =
-                    NativePolicy.classify(item, NativeRole::Planner, cli, &self.native.profiles);
+                let policy = NativePolicy.classify(item, NativeRole::Planner, cli);
                 let inventory = item.inventory;
                 return Ok(NativeDetail {
                     item: item.clone(),

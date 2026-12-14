@@ -21,7 +21,7 @@ This file tracks the existing Shadows Core backend only. See
 - [x] B10: Group the Claude catalog by who publishes it · B1. Approved 2026-12-14 with the catalog-sections mockup. Widened: `shadows-http/src/openapi.rs`, `shadows-core/src/lib.rs` (register `NativeOrder`, HTTP bundle)
 - [x] B11: Probe what each real agent sees with a granted plugin · B7–B9. Evidence only. Approved 2026-12-15. Claude designer leaks user plugins and its `skills:` is not preloaded as main thread: finding 5 verifies the project-only route used in B12
 - [x] B12: Grant a whole plugin, delivered per role and CLI · B11. Plugin on = all its skills, each can be turned off; Claude designer takes the Planner route (project settings only), proved in B11 finding 5. Approved 2026-12-15
-- [ ] B13: Open the rows the probe proved · B11, B12. Approved 2026-12-15
+- [x] B13: Open the rows the probe proved (automated checks only, testing11 live acceptance with Mohammed) · B11, B12. Approved 2026-12-15
 
 ### Project roles and independent design
 

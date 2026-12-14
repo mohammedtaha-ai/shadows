@@ -105,7 +105,7 @@ pattern to follow, not merely an example.
 | `crates/core-extensions/src/native_access.rs` | revisioned plugin grants with skill exclusions | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/store/native_access.rs` | project native access SQL | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/native_detail.rs` | bounded native component metadata | `crates/core-extensions/contract.yaml` |
-| `crates/core-extensions/src/native_policy.rs` | native role eligibility | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_policy.rs` | evidence-backed native role eligibility | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/native_opening.rs` | verified native inputs for one opening | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/claude_catalog.rs` | Claude catalog projection | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/codex_catalog.rs` | Codex profile-scoped package identity | `crates/core-extensions/contract.yaml` |

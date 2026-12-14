@@ -16,7 +16,7 @@ modules:
   native_changes.rs: Supervise explicit provider changes with durable command identity.
   store/native_changes.rs: Record claims, recovery and reconciliation observations.
   native_detail.rs: Read bounded skill descriptions and inspect supported components under provider cache roots without loading them.
-  native_policy.rs: Classify provider-controlled or unverified access by project role.
+  native_policy.rs: Allow verified plugin skills for the four probed role and CLI pairs. Keep project and local installs provider-managed and MCP blocked.
   native_opening.rs: Resolve one opening's verified native skill copies for a role and CLI.
   codex_catalog.rs: Codex profile-scoped plugin JSON projection and command-result identity checks.
   native_catalog.rs: Bounded native marketplace snapshots, search and pagination.

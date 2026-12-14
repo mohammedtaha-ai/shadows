@@ -116,10 +116,7 @@ impl Extensions {
             let generations = self.store.generations(cli, &profile, &packages).await?;
             let current = |grant: &StoredGrant, item: &NativeItem, role: NativeRole| {
                 let generation = generations.get(&grant.package_key).copied().unwrap_or(0);
-                NativePolicy
-                    .classify(item, role, cli, &self.native.profiles)
-                    .scope
-                    == NativeAccessScope::Agent
+                NativePolicy.classify(item, role, cli).scope == NativeAccessScope::Agent
                     && grant.item_revision == item.revision
                     && grant.generation == generation
             };
@@ -130,7 +127,7 @@ impl Extensions {
                 .collect();
             for item in Self::plugins_first(&items) {
                 for role in [NativeRole::Planner, NativeRole::UiUx] {
-                    let mut rule = NativePolicy.classify(item, role, cli, &self.native.profiles);
+                    let mut rule = NativePolicy.classify(item, role, cli);
                     let plugin = item.parent_key.as_ref().and_then(|parent| {
                         let grant = stored
                             .iter()
@@ -428,7 +425,7 @@ impl Extensions {
                     parent.clone()
                 }
             };
-            let rule = NativePolicy.classify(item, change.role, cli, &self.native.profiles);
+            let rule = NativePolicy.classify(item, change.role, cli);
             if rule.scope != NativeAccessScope::Agent {
                 return Err(ExtensionsError::InvalidNative(rule.reason.unwrap_or_else(
                     || "This item cannot be granted to this role.".into(),

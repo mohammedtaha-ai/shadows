@@ -77,22 +77,6 @@ impl NativeProfiles {
         self
     }
 
-    /// The scoped provider an isolated test fixture stands for. No real launch has
-    /// proved isolated delivery yet, so a build without `test-support` grants nothing.
-    pub(super) fn synthetic(&self, item: &super::NativeItem, role: super::NativeRole) -> bool {
-        #[cfg(feature = "test-support")]
-        {
-            self.isolated
-                && role == super::NativeRole::UiUx
-                && item.kind == super::NativeKind::Skill
-        }
-        #[cfg(not(feature = "test-support"))]
-        {
-            let _ = (item, role);
-            false
-        }
-    }
-
     pub(super) fn resolve(&self, cli: NativeCli) -> Option<(&PathBuf, &PathBuf)> {
         match cli {
             NativeCli::ClaudeCode => self.claude.as_ref().zip(self.claude_home.as_ref()),
