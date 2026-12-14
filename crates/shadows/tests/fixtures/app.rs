@@ -151,7 +151,7 @@ pub async fn test_app_with_native(dir: &Path, profiles: shadows_core::NativeProf
     .await
 }
 
-async fn assemble_profiles(
+pub(super) async fn assemble_profiles(
     dir: &Path,
     config: SessionsConfig,
     mcp_url: &str,

@@ -17,7 +17,7 @@ This file tracks the existing Shadows Core backend only. See
 - [x] B6: Save project access using explicit role and provider identity · B3–B5
 - [x] B7: Apply verified Claude inputs before a Planner or designer starts · B6. Amendment approved 2026-12-14: no per-session records; resume and fork are never refused for an access change
 - [x] B8: Verify Codex role isolation in the managed home · B7. Codex amendment approved 2026-12-14: exact-name skill, plugin and MCP inputs per session; apps and hooks stay disabled, root untrusted
-- [ ] B9: Exercise the full project and provider matrix · B7–B8. Pair with F7 for the final human run.
+- [x] B9: Exercise the full project and provider matrix · B7–B8. Four pairings pass on the fixture; no real provider row ran (signed-in disposable profiles needed), so the capability matrix stays OPEN for the F7 human run. Widened: `crates/shadows/tests/fixtures/app.rs` (`assemble_profiles` made `pub(super)`), `crates/fake-acp/contract.yaml`
 
 ### Project roles and independent design
 

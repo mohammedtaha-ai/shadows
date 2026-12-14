@@ -127,7 +127,7 @@ fn change(dir: std::path::PathBuf, mode: String, args: Vec<String>, codex: bool)
         rows.push(if codex {
             item.clone()
         } else {
-            json!({"id":selector,"version":"1","scope":"user"})
+            json!({"id":selector,"version":"1","scope":"user","installPath":path})
         });
     }
     if args[0] == "list" {
@@ -169,14 +169,23 @@ fn change(dir: std::path::PathBuf, mode: String, args: Vec<String>, codex: bool)
     }
     if install {
         std::fs::write(present, "1").unwrap();
-        if codex {
-            std::fs::create_dir_all(path.join(".codex-plugin")).unwrap();
-            std::fs::write(
-                path.join(".codex-plugin/plugin.json"),
-                r#"{"name":"layout"}"#,
-            )
-            .unwrap();
+        if codex || mode == "change-pair" {
+            let meta = path.join(if codex {
+                ".codex-plugin"
+            } else {
+                ".claude-plugin"
+            });
+            std::fs::create_dir_all(&meta).unwrap();
+            std::fs::write(meta.join("plugin.json"), r#"{"name":"layout"}"#).unwrap();
             std::fs::create_dir_all(path.join("skills/layout")).unwrap();
+            if mode == "change-pair" {
+                std::fs::create_dir_all(path.join("skills/sibling")).unwrap();
+                std::fs::write(
+                    path.join("skills/sibling/SKILL.md"),
+                    "---\nname: sibling\n---\nUnselected",
+                )
+                .unwrap();
+            }
             std::fs::write(
                 path.join("skills/layout/SKILL.md"),
                 "---\nname: layout\n---\nFixture skill",
