@@ -132,6 +132,7 @@ const extensionsRoute = createRoute({
   path: '/extensions',
   validateSearch: (search: Record<string, unknown>): {
     cli?: 'claude-code' | 'codex'; tab?: 'marketplace' | 'installed' | 'skills' | 'mcp'; q?: string; item?: string
+    marketplace?: string; order?: 'installs'
     project?: string; profile?: string; agent_role?: 'planner' | 'ui_ux'
     origin?: ExtensionReturn
   } => ({
@@ -144,6 +145,8 @@ const extensionsRoute = createRoute({
     tab: search.tab === 'installed' || search.tab === 'skills' || search.tab === 'mcp' || search.tab === 'marketplace' ? search.tab : undefined,
     q: typeof search.q === 'string' && search.q.trim() !== '' ? search.q.slice(0, 160) : undefined,
     item: typeof search.item === 'string' && search.item !== '' && search.item.length <= 1024 ? search.item : undefined,
+    marketplace: typeof search.marketplace === 'string' && search.marketplace !== '' && search.marketplace.length <= 1024 ? search.marketplace : undefined,
+    order: search.order === 'installs' ? search.order : undefined,
   }),
   component: ExtensionsPage,
 })

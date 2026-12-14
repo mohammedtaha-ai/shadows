@@ -29,7 +29,7 @@ export function CatalogSearch({ value, label, placeholder, onChange }: { value: 
         aria-label={label}
         placeholder={placeholder}
         onChange={event => setTyped(event.target.value)}
-        className="h-[39px] w-full rounded-[11px] border border-border bg-card pr-9 pl-[38px] text-[13px] outline-none placeholder:text-faint-foreground focus-visible:border-accent-line focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:text-base"
+        className="h-[39px] w-full [&::-webkit-search-cancel-button]:appearance-none rounded-[11px] border border-border bg-card pr-9 pl-[38px] text-[13px] outline-none placeholder:text-faint-foreground focus-visible:border-accent-line focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:text-base"
       />
       {typed !== '' && (
         <button

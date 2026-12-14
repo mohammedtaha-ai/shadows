@@ -91,6 +91,17 @@ it('incomplete_inventory_never_promises_role_access', async () => {
   expect(view.calls.filter(call => call.startsWith('POST '))).toEqual([])
 })
 
+it('an access rule reason waits for the access controls', async () => {
+  const plugin = row('typescript-lsp')
+  const table = answers()
+  table['GET /api/extensions/native/claude-code'] = listing([plugin])
+  table[`GET /api/extensions/native/claude-code/items/${plugin.key}`] =
+    detail(plugin, { reason: 'Isolated access for this role has not been verified.' })
+  const view = (app = await startApp(`/extensions?item=${plugin.key}`, table))
+  await until(() => view.text().includes('Managed by Claude Code'))
+  expect(view.text()).not.toContain('has not been verified')
+})
+
 it('missing_detail_keeps_the_selected_key', async () => {
   let attempts = 0
   const table = answers()

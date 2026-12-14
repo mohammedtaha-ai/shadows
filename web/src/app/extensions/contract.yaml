@@ -35,19 +35,19 @@ components:
     # Confirm the exact review and persist only command identity and scope for explicit recovery.
   ExtensionsPage:
     signature: "() => JSX.Element"
-    # Route body for /extensions. Search keys cli, tab, q and item live in the URL; Marketplace, Installed, Skills and MCP servers are the tabs. The list stays mounted but hidden under a detail, so Back finds its pages, search, scroll and focused row. A provider change closes the detail. Agent access leads to the origin or chosen live project only; with neither it is hidden.
+    # Route body for /extensions. Search keys cli, tab, q, item and the opened marketplace (marketplace, order) live in the URL, so Back and a reload keep the place; a provider or tab change drops the marketplace; Marketplace, Installed, Skills and MCP servers are the tabs. The list stays mounted but hidden under a detail, so Back finds its pages, search, scroll and focused row. A provider change closes the detail. Agent access leads to the origin or chosen live project only; with neither it is hidden.
   Marketplace:
-    signature: "({ cli, name, tab, q, onClear, onOpen, onAgentAccess? }) => JSX.Element"
-    # A row and its side action open the extension for review. The catalog itself never sends a change. The featured banner shows only the item Core names in featured_key, and that item leaves the grid. With no search, the Marketplace tab draws one section per official or directory marketplace in NativePage.marketplaces (first six rows read by marketplace name; official ranked by installs, each row with its install count; directory A-Z, each row with github and its publisher) and one card per local marketplace. Show all (and a local card) opens that marketplace as a full list with Load more and a way back. A search, and the other tabs, keep one list. A page with no marketplaces keeps one list.
+    signature: "({ cli, name, tab, q, opened, onOpenMarketplace, onClear, onOpen, onAgentAccess? }) => JSX.Element"
+    # A row and its side action open the extension for review. The catalog itself never sends a change. The featured banner shows only the item Core names in featured_key, and that item leaves the grid. With no search, the Marketplace tab draws one section per official or directory marketplace in NativePage.marketplaces (first six rows read by marketplace name; official ranked by installs, each row with its install count; directory A-Z, each row with github and its publisher) and one card per local marketplace; the builtin marketplace (Claude Code's own plugins) stays in Installed only. Each owner line carries its Lucide pictogram (shield, globe, laptop), and Refresh list sits on the first heading row. Show all (and a local card) opens that marketplace as a full list, headed by its section's title and owner line, with Load more and All marketplaces; Load more never shows under the sections. A search, and the other tabs, keep one list; a search row shows the install count or github publisher Core sends. Two rows of one name show their scope.
   ExtensionDetail:
     signature: "({ cli, item, backLabel, onBack, onOpen, target?, returnToAgent?, chooser? }) => JSX.Element"
-    # A failed read hides earlier actions but permits checking an unresolved change.
+    # A failed read hides earlier actions but permits checking an unresolved change. It shows the item's own reason; an access rule's reason shows only with the access controls.
   ComponentList:
     signature: "({ title, items, onOpen }) => JSX.Element"
     # A package skills or MCP servers; one that is not ready stays listed with Core reason.
   CatalogSearch:
     signature: "({ value, label, placeholder, onChange }) => JSX.Element"
-    # Reports the text after a short pause, at most 160 characters; Clear empties it at once.
+    # Reports the text after a short pause, at most 160 characters; its one Clear (the native one is hidden) empties it at once.
 
 obligations:
   - rule: >
@@ -81,6 +81,12 @@ obligations:
       - "draws a section per marketplace from the page and reads each one by name"
       - "Show all opens that marketplace with its order, and a way back returns to the sections"
       - "draws no section for a marketplace Core does not list, and a search keeps one list"
+      - "a reload of an opened marketplace reads it again in its order"
+      - "leaves the builtin marketplace out of the sections, and the sections offer no Load more"
+      - "a search result shows what Core says of its reach, and two rows of one name show their scope"
+  - rule: The detail shows an access rule's reason only with the access controls it refers to.
+    tested_by:
+      - "an access rule reason waits for the access controls"
   - rule: A detail that cannot be read keeps its key, Back and Retry, with no package action.
     tested_by:
       - "missing_detail_keeps_the_selected_key"
@@ -101,7 +107,15 @@ tests:
   - name: "draws a section per marketplace from the page and reads each one by name"
     checks: "Official and directory sections show their rows with install count and github publisher, totals from Core, a local card; official is read with order=installs and 6 rows."
   - name: "Show all opens that marketplace with its order, and a way back returns to the sections"
-    checks: "Show all 311 reads the official marketplace with order=installs and 40 rows; All marketplaces returns to the sections."
+    checks: "Show all 311 reads the official marketplace with order=installs and 40 rows, puts marketplace and order in the URL and heads the list Most installed with From Anthropic; All marketplaces removes them and returns to the sections."
+  - name: "a reload of an opened marketplace reads it again in its order"
+    checks: "A URL with marketplace and order=installs opens that marketplace's full list with All marketplaces."
+  - name: "leaves the builtin marketplace out of the sections, and the sections offer no Load more"
+    checks: "A builtin local marketplace draws no card; a first page with next shows no Load more under the sections; Refresh list stays."
+  - name: "a search result shows what Core says of its reach, and two rows of one name show their scope"
+    checks: "A search row shows 1.2K installs · github · acme; Installed labels two typescript-lsp rows User and Project, and a lone row no scope."
+  - name: "an access rule reason waits for the access controls"
+    checks: "A detail with no project shows no access rule reason."
   - name: "a local card opens its marketplace in name order"
     checks: "A local card reads its marketplace with no order."
   - name: "draws no section for a marketplace Core does not list, and a search keeps one list"

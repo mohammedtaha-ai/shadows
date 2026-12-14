@@ -2,7 +2,7 @@ import { getRouteApi, useNavigate, useRouter } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { ArrowLeft, Asterisk, SquareTerminal } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { type NativeCli, type NativeTab, nativePages } from '@/api/native-extensions'
+import { type NativeCli, type NativeListing, type NativeTab, nativePages } from '@/api/native-extensions'
 import { CatalogSearch } from './catalog-search'
 import { ExtensionDetail } from './extension-detail'
 import { Marketplace } from './marketplace'
@@ -26,7 +26,7 @@ const TABS: { id: NativeTab; label: string; search: string }[] = [
 ]
 
 export function ExtensionsPage() {
-  const { cli = 'claude-code', tab, q = '', item, project, profile, agent_role, origin } = route.useSearch()
+  const { cli = 'claude-code', tab, q = '', item, marketplace, order, project, profile, agent_role, origin } = route.useSearch()
   const projects = useQuery(projectsQuery)
   const live = !projects.isError && projects.data?.find(p => p.id === project && !p.assistant)
   const navigate = useNavigate({ from: '/extensions' })
@@ -63,6 +63,8 @@ export function ExtensionsPage() {
 
   const change = useCallback((next: { cli?: NativeCli; tab?: NativeTab; q?: string }) => {
     void navigate({ search: previous => ({ ...previous, ...next, item: undefined,
+      // An opened marketplace belongs to one provider's Marketplace tab.
+      ...((next.cli && next.cli !== previous.cli) || (next.tab && next.tab !== (previous.tab ?? 'marketplace')) ? { marketplace: undefined, order: undefined } : {}),
       ...(next.cli && next.cli !== previous.cli ? {
         project:next.cli === origin?.cli ? origin?.projectId : undefined, profile:undefined,
         agent_role:next.cli === origin?.cli ? origin?.role : undefined,
@@ -70,6 +72,11 @@ export function ExtensionsPage() {
     setTrail([])
   }, [navigate, origin])
   const setQuery = useCallback((value: string) => change({ q: value.trim() === '' ? undefined : value }), [change])
+  // Opening a marketplace is a step of its own, so Back and a reload find it.
+  const openMarketplace = useCallback((listing: NativeListing | null) => {
+    void navigate({ search: previous => ({ ...previous, item: undefined, marketplace: listing?.marketplace, order: listing?.order === 'installs' ? 'installs' : undefined }) })
+  }, [navigate])
+  const opened: NativeListing | null = marketplace === undefined ? null : order === undefined ? { marketplace } : { marketplace, order }
   const open = useCallback((key: string) => {
     if (item === undefined) listScroll.current = scroller.current?.scrollTop ?? 0
     setTrail(previous => item === undefined ? [tabLabel] : [...previous, 'Previous extension'])
@@ -163,7 +170,7 @@ export function ExtensionsPage() {
         <div role="tabpanel" id="extensions-panel" aria-labelledby={`extensions-tab-${shownTab}`} className="space-y-4">
           <CatalogSearch value={q} label={`Search ${CLI_NAMES[cli]} extensions`} placeholder={`Search ${CLI_NAMES[cli]} ${shown.search}`} onChange={setQuery} />
           {/* A provider or search change is a new query key, so another provider's late answer lands in its own cache. */}
-          <Marketplace key={`${cli}:${shownTab}`} cli={cli} name={CLI_NAMES[cli]} tab={shownTab} q={q} onClear={() => setQuery('')} onOpen={open} onAgentAccess={agentAccess} />
+          <Marketplace key={`${cli}:${shownTab}`} cli={cli} name={CLI_NAMES[cli]} tab={shownTab} q={q} opened={opened} onOpenMarketplace={openMarketplace} onClear={() => setQuery('')} onOpen={open} onAgentAccess={agentAccess} />
         </div>
         </div>
         {item !== undefined &&

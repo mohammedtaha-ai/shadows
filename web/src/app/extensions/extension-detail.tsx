@@ -76,7 +76,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
     )
   }
 
-  const { item: shown, components, inventory, impact, reason, profile_label } = detail.data
+  const { item: shown, components, inventory, impact, profile_label } = detail.data
   const provider = cli === 'codex' ? 'Codex' : 'Claude Code'
   const skills = components.filter(component => component.kind === 'skill')
   const servers = components.filter(component => component.kind === 'mcp')
@@ -136,8 +136,8 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
         </div>
       </section>
 
+      {/* Core's detail reason is the item's own, or else the access rule's, which the access controls show beside the rule. */}
       {shown.reason != null && <p dir="auto" role="status" className="text-xs text-muted-foreground">{shown.reason}</p>}
-      {reason != null && <p dir="auto" role="status" className="text-xs text-muted-foreground">{reason}</p>}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-xs">
         {facts.map(([label, value]) => (

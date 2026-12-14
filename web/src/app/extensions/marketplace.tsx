@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, ArrowUpRight, CircleCheck, Laptop, Package, Plus, RefreshCw, Server, Sparkles, Zap } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, CircleCheck, Globe, Laptop, Package, Plus, RefreshCw, Server, ShieldCheck, Sparkles, Zap } from 'lucide-react'
+import type { CSSProperties, ReactNode } from 'react'
 import { useState } from 'react'
 import { cn } from 'cn'
 import { ApiError } from '@/api/error'
@@ -49,14 +49,15 @@ export function ItemPicture({ kind, size = 'md' }: { kind: NativeItem['kind']; s
   )
 }
 
-export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess }: {
-  cli: NativeCli; name: string; tab: NativeTab; q: string; onClear: () => void; onOpen: (key: string) => void
+export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onClear, onOpen, onAgentAccess }: {
+  cli: NativeCli; name: string; tab: NativeTab; q: string
+  /** The marketplace opened from the sections, as the URL names it; a search always reads the whole catalog. */
+  opened: NativeListing | null; onOpenMarketplace: (listing: NativeListing | null) => void
+  onClear: () => void; onOpen: (key: string) => void
   /** Where Agent access leads, when a live project is known; the link is hidden otherwise. */
   onAgentAccess?: () => void
 }) {
   const queryClient = useQueryClient()
-  // One marketplace opened from the sections; a search always reads the whole catalog.
-  const [opened, setOpened] = useState<NativeListing | null>(null)
   const searching = q.trim() !== ''
   const scope = tab === 'marketplace' && !searching && opened !== null ? opened : undefined
   const pages = useInfiniteQuery(nativePages(cli, tab, q, scope))
@@ -103,8 +104,15 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess 
   const spinning = refreshing || pages.isRefetching
   const featured = first.featured_key == null ? undefined : items.find(item => item.key === first.featured_key)
   const listed = featured === undefined ? items : items.filter(item => item.key !== featured.key)
-  const sectioned = tab === 'marketplace' && !searching && scope === undefined && first.marketplaces.length > 0
-  const heading = searching ? 'Search results' : scope !== undefined ? scope.marketplace : HEADING[tab]
+  const shownMarkets = first.marketplaces.filter(market => market.name !== BUILTIN)
+  const sectioned = tab === 'marketplace' && !searching && scope === undefined && shownMarkets.length > 0
+  const maker = cli === 'codex' ? 'OpenAI' : 'Anthropic'
+  // An opened marketplace keeps the title and owner line its section showed.
+  const openedMarket = scope === undefined ? undefined : first.marketplaces.find(market => market.name === scope.marketplace)
+  const heading = searching ? 'Search results' : scope !== undefined ? (openedMarket === undefined ? scope.marketplace : sectionTitle(openedMarket)) : HEADING[tab]
+  // Two rows of one name, such as a plugin installed for the user and for a project, are told apart by scope.
+  const names = new Map<string, number>()
+  for (const item of listed) names.set(item.name, (names.get(item.name) ?? 0) + 1)
 
   if (first.status !== 'ready') {
     if (refreshing) return loading
@@ -121,6 +129,35 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess 
     )
   }
 
+  const tools = (
+    <div className="flex shrink-0 items-center gap-1">
+      <Tooltip>
+        <TooltipTrigger render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Refresh list"
+            aria-busy={spinning}
+            className="text-muted-foreground data-disabled:opacity-60 pointer-coarse:size-11"
+            disabled={spinning || pages.isFetching}
+            focusableWhenDisabled
+            onClick={() => { void refresh() }}
+          >
+            <RefreshCw aria-hidden className={cn(spinning && 'motion-safe:animate-spin')} />
+          </Button>
+        } />
+        <TooltipContent side="bottom">Refresh list</TooltipContent>
+      </Tooltip>
+      {onAgentAccess !== undefined && (
+        <Button type="button" variant="ghost" size="sm" className="text-accent-line" onClick={onAgentAccess}>
+          Agent access
+          <ArrowRight aria-hidden />
+        </Button>
+      )}
+    </div>
+  )
+
   return (
     <div className="@container">
       {featured !== undefined && <Featured item={featured} onOpen={onOpen} />}
@@ -129,49 +166,28 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess 
           This is the last list Shadows saved. Refresh to read {name} again.
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        {sectioned ? <span /> : (
-          <div className="flex min-w-0 items-center gap-1">
-            {scope !== undefined && (
-              <Button type="button" variant="ghost" size="sm" className="-ml-2 text-accent-line" onClick={() => setOpened(null)}>
-                <ArrowLeft aria-hidden />
-                All marketplaces
-              </Button>
-            )}
-            <h2 dir="auto" className="min-w-0 text-base font-semibold tracking-[-0.15px] break-words">{heading}</h2>
-          </div>
-        )}
-        <div className="flex items-center gap-1">
-          <Tooltip>
-            <TooltipTrigger render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Refresh list"
-                aria-busy={spinning}
-                className="text-muted-foreground data-disabled:opacity-60 pointer-coarse:size-11"
-                disabled={spinning || pages.isFetching}
-                focusableWhenDisabled
-                onClick={() => { void refresh() }}
-              >
-                <RefreshCw aria-hidden className={cn(spinning && 'motion-safe:animate-spin')} />
-              </Button>
-            } />
-            <TooltipContent side="bottom">Refresh list</TooltipContent>
-          </Tooltip>
-          {onAgentAccess !== undefined && (
-            <Button type="button" variant="ghost" size="sm" className="text-accent-line" onClick={onAgentAccess}>
-              Agent access
-              <ArrowRight aria-hidden />
-            </Button>
-          )}
-        </div>
-      </div>
       {refreshError !== null && <ErrorLine error={refreshError} />}
       {sectioned ? (
-        <Sections cli={cli} name={name} marketplaces={first.marketplaces} onOpen={onOpen} onShowAll={setOpened} />
-      ) : listed.length === 0 ? (
+        <Sections cli={cli} name={name} maker={maker} marketplaces={shownMarkets} tools={tools} onOpen={onOpen} onShowAll={onOpenMarketplace} />
+      ) : (
+        <>
+          {scope !== undefined && (
+            <Button type="button" variant="ghost" size="sm" className="-ml-2 mb-2 text-accent-line" onClick={() => onOpenMarketplace(null)}>
+              <ArrowLeft aria-hidden />
+              All marketplaces
+            </Button>
+          )}
+          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+            <div className="min-w-0">
+              {openedMarket !== undefined && <OwnerLine market={openedMarket} maker={maker} />}
+              <h2 dir="auto" className="min-w-0 text-base font-semibold tracking-[-0.15px] break-words">{heading}</h2>
+              {openedMarket !== undefined && <p dir="auto" className="mt-0.5 text-xs text-muted-foreground break-words">{sectionLine(openedMarket, name)}</p>}
+            </div>
+            {tools}
+          </div>
+        </>
+      )}
+      {sectioned ? null : listed.length === 0 ? (
         <div role="status" className="space-y-2 py-9 text-center">
           {q.trim() === ''
             ? <>
@@ -188,13 +204,14 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess 
         <ul className="mt-1 grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
           {listed.map(item => (
             <li key={item.key} className="flex min-w-0 items-center gap-1.5 border-b border-border py-2 @xl:py-[11px]">
-              <ItemRow item={item} onOpen={onOpen} detail={scope !== undefined} />
+              <ItemRow item={item} onOpen={onOpen} detail={scope !== undefined || searching} scope={(names.get(item.name) ?? 0) > 1 ? SCOPE[item.scope] : undefined} />
             </li>
           ))}
         </ul>
       )}
       {pages.error !== null && <ErrorLine error={pages.error} />}
-      {pages.hasNextPage && (
+      {/* The sections read their own first rows; only a single list pages on. */}
+      {!sectioned && pages.hasNextPage && (
         <Button type="button" variant="outline" size="sm" className="mt-4" disabled={pages.isFetchingNextPage} onClick={() => { void pages.fetchNextPage() }}>
           {pages.error !== null ? 'Retry loading more' : 'Load more'}
         </Button>
@@ -203,29 +220,63 @@ export function Marketplace({ cli, name, tab, q, onClear, onOpen, onAgentAccess 
   )
 }
 
-const OWNER_LINE: Record<NativeMarketplace['source'], (maker: string) => string> = {
-  official: maker => `From ${maker}`,
-  directory: maker => `Listed by ${maker} · built by others`,
-  local: () => 'Not from Anthropic',
+/** Claude Code's own plugins: they stay in Installed and are no marketplace the person added. */
+const BUILTIN = 'builtin'
+
+const SCOPE: Record<NativeItem['scope'], string> = { user: 'User', project: 'Project', local: 'Local', profile: 'Profile', unknown: 'Unknown' }
+
+const OWNER: Record<NativeMarketplace['source'], { Icon: typeof Package; line: (maker: string) => string }> = {
+  official: { Icon: ShieldCheck, line: maker => `From ${maker}` },
+  directory: { Icon: Globe, line: maker => `Listed by ${maker} · built by others` },
+  local: { Icon: Laptop, line: maker => `Not from ${maker}` },
 }
 
-/** The marketplaces as Core names them: each official or directory one a section of its first rows, the local ones a card each. Every total is Core's. */
-function Sections({ cli, name, marketplaces, onOpen, onShowAll }: {
-  cli: NativeCli; name: string; marketplaces: NativeMarketplace[]
+/** Who stands behind a marketplace, with its pictogram: the maker's own, listed by the maker, or added on this computer. */
+function OwnerLine({ market, maker }: { market: Pick<NativeMarketplace, 'source'>; maker: string }) {
+  const { Icon, line } = OWNER[market.source]
+  return (
+    <p className={cn('mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.6px] uppercase', market.source === 'official' ? 'text-accent-line' : 'text-faint-foreground')}>
+      <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.9} />
+      {line(maker)}
+    </p>
+  )
+}
+
+/** A marketplace's title: what its section is, or a local one's own name. */
+function sectionTitle(market: NativeMarketplace): string {
+  return market.source === 'official' ? 'Most installed' : market.source === 'directory' ? 'Plugin directory' : market.name
+}
+
+/** Its name, Core's total, and the order Core reads it in. */
+function sectionLine(market: NativeMarketplace, name: string): string {
+  const total = `${market.available.toLocaleString('en-US')} plugins`
+  if (market.source === 'official') return `${market.name} · ${total} · ordered by installs ${name} reports`
+  if (market.source === 'directory') return `${market.name} · ${total} · A–Z, ${name} reports no ranking here`
+  return `${total} · A–Z`
+}
+
+/** The marketplaces as Core names them: each official or directory one a section of its first rows, the local ones a card each. Every total is Core's. The tools sit on the first heading row. */
+function Sections({ cli, name, maker, marketplaces, tools, onOpen, onShowAll }: {
+  cli: NativeCli; name: string; maker: string; marketplaces: NativeMarketplace[]; tools: ReactNode
   onOpen: (key: string) => void; onShowAll: (listing: NativeListing) => void
 }) {
-  const maker = cli === 'codex' ? 'OpenAI' : 'Anthropic'
+  const ranked = marketplaces.filter(market => market.source !== 'local')
   const local = marketplaces.filter(market => market.source === 'local')
   return (
     <>
-      {marketplaces.filter(market => market.source !== 'local').map(market => (
-        <Section key={market.name} cli={cli} name={name} maker={maker} market={market} onOpen={onOpen} onShowAll={onShowAll} />
+      {ranked.map((market, index) => (
+        <Section key={market.name} cli={cli} name={name} maker={maker} market={market} tools={index === 0 ? tools : undefined} onOpen={onOpen} onShowAll={onShowAll} />
       ))}
       {local.length > 0 && (
-        <section aria-labelledby="local-marketplaces" className="mt-[30px]">
-          <p className="text-[11px] font-semibold tracking-[0.6px] text-faint-foreground uppercase">Not from {maker}</p>
-          <h2 id="local-marketplaces" className="mt-1.5 mb-0.5 text-base font-semibold">On this computer</h2>
-          <p className="mb-3 text-xs text-muted-foreground">Marketplaces you added with {name}</p>
+        <section aria-labelledby="local-marketplaces" className="mt-[30px] first:mt-0">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <OwnerLine market={{ source: 'local' }} maker={maker} />
+              <h2 id="local-marketplaces" className="mb-0.5 text-base font-semibold">On this computer</h2>
+              <p className="text-xs text-muted-foreground">Marketplaces you added with {name}</p>
+            </div>
+            {ranked.length === 0 && tools}
+          </div>
           <ul className="grid grid-cols-1 gap-3.5 @xl:grid-cols-2 @3xl:grid-cols-3">
             {local.map(market => (
               <li key={market.name} className="min-w-0">
@@ -247,8 +298,8 @@ function Sections({ cli, name, marketplaces, onOpen, onShowAll }: {
   )
 }
 
-function Section({ cli, name, maker, market, onOpen, onShowAll }: {
-  cli: NativeCli; name: string; maker: string; market: NativeMarketplace
+function Section({ cli, name, maker, market, tools, onOpen, onShowAll }: {
+  cli: NativeCli; name: string; maker: string; market: NativeMarketplace; tools?: ReactNode
   onOpen: (key: string) => void; onShowAll: (listing: NativeListing) => void
 }) {
   const ranked = market.source === 'official'
@@ -260,16 +311,17 @@ function Section({ cli, name, maker, market, onOpen, onShowAll }: {
     <section aria-labelledby={`section-${market.name}`} className="mt-[30px] first:mt-0">
       <div className="mb-3 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className={cn('text-[11px] font-semibold tracking-[0.6px] uppercase', ranked ? 'text-accent-line' : 'text-faint-foreground')}>{OWNER_LINE[market.source](maker)}</p>
-          <h2 id={`section-${market.name}`} className="mt-1.5 text-base font-semibold">{ranked ? 'Most installed' : 'Plugin directory'}</h2>
-          <p dir="auto" className="mt-0.5 text-xs text-muted-foreground break-words">
-            {market.name} · {total} plugins · {ranked ? `ordered by installs ${name} reports` : `A–Z, ${name} reports no ranking here`}
-          </p>
+          <OwnerLine market={market} maker={maker} />
+          <h2 id={`section-${market.name}`} className="text-base font-semibold">{sectionTitle(market)}</h2>
+          <p dir="auto" className="mt-0.5 text-xs text-muted-foreground break-words">{sectionLine(market, name)}</p>
         </div>
-        <Button type="button" variant="ghost" size="sm" className="shrink-0 font-semibold text-accent-line" onClick={() => onShowAll(listing)}>
-          Show all {total}
-          <ArrowRight aria-hidden />
-        </Button>
+        <div className="flex shrink-0 flex-col items-end justify-between gap-1 self-stretch">
+          {tools}
+          <Button type="button" variant="ghost" size="sm" className="font-semibold text-accent-line" onClick={() => onShowAll(listing)}>
+            Show all {total}
+            <ArrowRight aria-hidden />
+          </Button>
+        </div>
       </div>
       {rows.isPending ? (
         <div role="status" aria-label={`Loading ${market.name}…`} aria-busy="true" className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2">
@@ -379,7 +431,11 @@ function reachLine(item: NativeItem): string | null {
   return parts.length === 0 ? null : parts.join(' · ')
 }
 
-export function ItemRow({ item, onOpen, detail = false }: { item: NativeItem; onOpen: (key: string) => void; detail?: boolean }) {
+export function ItemRow({ item, onOpen, detail = false, scope }: {
+  item: NativeItem; onOpen: (key: string) => void; detail?: boolean
+  /** Where the item is installed, named when another row shares its name. */
+  scope?: string
+}) {
   const reach = detail ? reachLine(item) : null
   const action = item.installed ? `Manage ${item.name}` : item.kind === 'plugin' ? `Review installation of ${item.name}` : undefined
   return (
@@ -392,7 +448,10 @@ export function ItemRow({ item, onOpen, detail = false }: { item: NativeItem; on
       >
         <ItemPicture kind={item.kind} />
         <span className="flex min-w-0 flex-col gap-0.5 break-words">
-          <span dir="auto" className="text-[13px] font-semibold">{item.name}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span dir="auto" className="text-[13px] font-semibold">{item.name}</span>
+            {scope !== undefined && <span className="rounded-[6px] border border-border px-1.5 text-[11px] leading-[1.6] text-muted-foreground">{scope}</span>}
+          </span>
           <span dir="auto" className="line-clamp-2 text-xs text-muted-foreground">{item.description}</span>
           {reach !== null && <span dir="auto" className="truncate text-[11.5px] text-faint-foreground">{reach}</span>}
         </span>

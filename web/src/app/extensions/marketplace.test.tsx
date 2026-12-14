@@ -159,9 +159,69 @@ it('Show all opens that marketplace with its order, and a way back returns to th
   const full = calls.find(query => query.get('limit') === '40' && query.get('marketplace') === 'claude-plugins-official')!
   expect(full.get('order')).toBe('installs')
   await until(() => view.button('All marketplaces') !== undefined)
-  expect(view.text()).not.toContain('Most installed')
+  // The opened marketplace keeps its section's title and owner line, and its place is in the URL.
+  const search = new URLSearchParams(window.location.search)
+  expect(search.get('marketplace')).toBe('claude-plugins-official')
+  expect(search.get('order')).toBe('installs')
+  expect([...document.querySelectorAll('h2')].map(h => h.textContent)).toContain('Most installed')
+  expect([...document.querySelectorAll('h2')].map(h => h.textContent)).not.toContain('claude-plugins-official')
+  expect(view.text()).toContain('From Anthropic')
+  expect(view.text()).not.toContain('Plugin directory')
+  expect(view.text()).toContain('483K installs')
   act(() => view.button('All marketplaces')!.click())
-  await until(() => view.text().includes('Most installed'))
+  await until(() => view.text().includes('Plugin directory'))
+  expect(new URLSearchParams(window.location.search).has('marketplace')).toBe(false)
+})
+
+it('a reload of an opened marketplace reads it again in its order', async () => {
+  const calls: URLSearchParams[] = []
+  const view = (app = await startApp('/extensions?cli=claude-code&marketplace=claude-plugins-official&order=installs', sectioned(calls)))
+  await until(() => view.button('All marketplaces') !== undefined && view.text().includes('Ranked plugin'))
+  const full = calls.find(query => query.get('limit') === '40' && query.get('marketplace') === 'claude-plugins-official')!
+  expect(full.get('order')).toBe('installs')
+  expect(view.text()).not.toContain('Plugin directory')
+})
+
+it('leaves the builtin marketplace out of the sections, and the sections offer no Load more', async () => {
+  const calls: URLSearchParams[] = []
+  const table = answers()
+  table['GET /api/extensions/native/claude-code'] = (request: Request) => {
+    const query = new URL(request.url).searchParams
+    calls.push(query)
+    return Response.json(page('claude-code', [row('Any row')], {
+      next: query.has('marketplace') ? null : 'c2',
+      marketplaces: [...catalog, { name: 'builtin', source: 'local', available: 2, installed: 2 }],
+    }))
+  }
+  const view = (app = await startApp('/extensions?cli=claude-code', table))
+  await until(() => view.text().includes('my-themes') && view.text().includes('Most installed'))
+  expect([...document.querySelectorAll('button')].some(b => b.textContent?.includes('builtin'))).toBe(false)
+  expect(view.button('Load more')).toBeUndefined()
+  expect(view.button('Refresh list')).toBeDefined()
+})
+
+it('a search result shows what Core says of its reach, and two rows of one name show their scope', async () => {
+  const table = answers()
+  table['GET /api/extensions/native/claude-code'] = (request: Request) => {
+    const query = new URL(request.url).searchParams
+    if (query.get('tab') === 'installed') {
+      return Response.json(page('claude-code', [
+        row('typescript-lsp', { key: 'k-user', installed: true, scope: 'user' }),
+        row('typescript-lsp', { key: 'k-project', installed: true, scope: 'project' }),
+        row('solo', { installed: true, scope: 'user' }),
+      ]))
+    }
+    return Response.json(page('claude-code', [row('Found plugin', { install_count: 1_200, publisher: 'acme' })]))
+  }
+  const view = (app = await startApp('/extensions?cli=claude-code&q=found', table))
+  await until(() => view.text().includes('Found plugin'))
+  expect(view.text()).toContain('1.2K installs · github · acme')
+  act(() => [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(tab => tab.textContent?.startsWith('Installed'))!.click())
+  await until(() => view.text().includes('solo'))
+  const labels = [...document.querySelectorAll('[data-row-key]')].map(rowEl => rowEl.textContent ?? '')
+  expect(labels.find(text => text.includes('typescript-lsp') && text.includes('User'))).toBeDefined()
+  expect(labels.find(text => text.includes('typescript-lsp') && text.includes('Project'))).toBeDefined()
+  expect(labels.find(text => text.includes('solo'))).not.toContain('User')
 })
 
 it('a local card opens its marketplace in name order', async () => {
