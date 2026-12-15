@@ -31,19 +31,21 @@ Every task's checks run from `web/`: the tests it names, then `npm run typecheck
 Mohammed (2026-12-16), with a screenshot of Claude's desktop app: the "Ran N tools" box is one
 header with a chevron, then one row per tool call, rows divided by a thin line inside one
 framed list, no numbering and no inner "Used 10 tools, searched 2 times" box. Each row opens on
-its own and shows the call's input (a command in a code block) and below it its output, from
-B-296's `input`, `output` and their `*_truncated` flags ("output cut at 16 KiB"). A row without
-either keeps its title and status and has no chevron. Diffs keep their current view inside the
-row. Depends on B-296.
+its own and fetches the call's detail from B-296's routes only when opened (thread or attempt,
+by the row's call id): its input (a command in a code block) and below it its output, with a
+note when either was cut. While it loads the row shows a skeleton; `available: false` says
+"Details are no longer available" (the CLI's transcript was removed). A live row has no detail
+until it ends. Diffs keep their current view inside the row. Depends on B-296.
 
 - Files: `web/src/app/conversation/turn-box.tsx`, `tool-group.tsx` and their tests,
-  `activity-rows.ts` (`ToolStep` gains `input`, `output` and the two flags from the card),
+  a query for the detail in `web/src/api/` beside the threads and runs queries,
   `web/src/api/schema.d.ts` regenerated (`npm run gen:api`), the conversation `contract.yaml`
   and the frontend code map if a file is added.
 - Keep: live rows (no input/output yet) and their spinner, status icons, durations, hash links
   opening the box, and the Agent board's counts.
-- Tests: a row opens and closes alone; a command shows in a code block above its output; a
-  truncated output says so; a row with neither has no chevron; old entries render unchanged.
+- Tests: a row opens and closes alone and fetches once; a command shows in a code block above
+  its output; a cut output says so; `available: false` shows its line; no fetch for a row
+  never opened or still live.
 
 ### F-173 through F-175 · Linked conversations, previews and task references
 

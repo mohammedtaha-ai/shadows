@@ -36,33 +36,37 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
-### B-296 · A tool call keeps what it was given and what it returned
+### B-296 · Read a tool call's input and output from the CLI's transcript
 
 Mohammed (2026-12-16): opening one tool call in a conversation shows the command or arguments it
-ran and the result it returned, as Claude's desktop app does. Medium change, no plan.
+ran and the result it returned, as Claude's desktop app does. Shadows stores none of it: the CLI
+already keeps it, so Shadows reads it from the CLI's transcript when the person opens the row.
+Medium change, no plan.
 
-- Today `ToolCallCard` (`crates/shadows-agent/src/events/tool.rs`) stores name, target, status,
-  times and diff. `core-turns` (`src/tools.rs`) gathers `ToolFacts.input`, `texts` and `output`
-  and uses them only for the target and a failed call's error. Claude (ACP) fills them from
-  `rawInput`, content and `rawOutput`. Codex (`crates/shadows-agent/src/codex/mapping.rs`,
-  `tool_event`) fills only an MCP call's `arguments` and result texts: a `commandExecution`
-  item's `command` and `aggregatedOutput`, and a `fileChange`'s paths, never reach the facts.
-  Map them there (input `{"command": …}`, output the aggregated text).
-- Add `input: Option<String>` and `output: Option<String>` to the card. `input` is the shell
-  command itself when the call is one (the `command` field, joined if it is an array), else the
-  arguments as pretty JSON. `output` is the content texts joined, else `rawOutput` (a string as
-  is, other JSON pretty). Each is capped at 16 KiB on a character boundary, with
-  `input_truncated` / `output_truncated: bool` (serde default false) set when cut. Absent stays
-  `None`, so cards written before this read as they did.
-- Owner: `core-turns` writes the card; `shadows-agent` owns the type and the Codex mapping.
-  Live check before the commit: one Claude and one Codex conversation in a test project run a
-  shell command and a Shadows tool; both cards hold input and output. Update both contracts,
-  regenerate `api/openapi.json` (`cargo test -p shadows --test openapi`), and leave the live
-  `ToolLive` frame unchanged.
-- Tests: `shadows-agent` — a Codex `commandExecution` item carries its command and output into
-  the facts. `core-turns` — a command call keeps its command and output; a JSON-arguments call keeps
-  pretty arguments; a 20 KiB output is cut to 16 KiB with `output_truncated`; a call with no
-  input or output keeps `None`. `shadows-agent` — an old card without the fields deserializes.
+- Probe (2026-12-16, Rasid): a card's `id` is the transcript's own id on both harnesses.
+  Claude: `~/.claude/projects/<cwd>/<session>.jsonl` has the `tool_use` block with that `id`
+  (its `input`) and the `tool_result` with that `tool_use_id` (its `content`, a string or text
+  blocks); lines repeat, so take the first of each. Codex: the session's rollout under the
+  managed Codex home has `event_msg` / `item_completed` with `item.id` equal to the card id:
+  `CommandExecution` carries `command` (the shell wrapper's argv; show `parsed_cmd[0].cmd` when
+  present) and `aggregated_output`; `McpToolCall` carries `arguments` and `result.content` texts.
+- `shadows-agent`: `Transcript::tool_call(&self, id) -> Option<ToolCallDetail>` with
+  `ToolCallDetail { input: Option<String>, output: Option<String>, input_truncated: bool,
+  output_truncated: bool }`. A command is its text; other input is pretty JSON; output text is
+  joined. Each field is capped at 256 KiB on a character boundary, flagging the cut. A missing
+  file, a missing id or an unreadable line is `None`, never an error. Reads go on a blocking
+  worker, bounded as `Runs::plan_usage` bounds its transcript scans.
+- Two readers, one parser: a planning thread's call through the service that owns its open
+  session and `harness_session_id` (`Harness::transcript`), and an attempt's call through
+  `core-runs` as `attempt_usage` finds the executor's transcript. Start at `AppCore`; if the
+  owner of either is unclear, stop and report. HTTP: `GET /api/threads/{thread}/tools/{call}` and
+  `GET /api/attempts/{attempt}/tools/{call}`, answering the detail or `available: false`.
+  Update the contracts and `api/openapi.json`. `ToolCallCard` and the database are unchanged.
+- Tests: parser tests on small Claude and Codex fixture files (command, MCP call, repeated
+  lines, missing id, a 300 KiB output cut with its flag); a route test for each reader with a
+  fixture transcript; a thread with no session answers `available: false`. Live check before
+  the commit: open one Claude and one Codex conversation in a test project, run a shell command
+  and a Shadows tool, and read both details through the routes.
 
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
