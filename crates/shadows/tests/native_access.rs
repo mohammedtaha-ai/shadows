@@ -434,6 +434,11 @@ async fn only_proved_rows_are_grantable() {
     assert_eq!(visualize[0]["item"]["installed"], true);
     assert_eq!(visualize[0]["item"]["version"], "1.0");
     assert_eq!(named(&codex, "chart").len(), 1, "{codex}");
+    // A remote install is isolated per session on the proved Codex rows.
+    let rules = codex["rules"].as_array().unwrap();
+    for rule in rules.iter().filter(|r| r["item"]["name"] == "visualize") {
+        assert_eq!(rule["scope"], "agent", "{rule}");
+    }
     let claude = format!("/api/projects/{}/native-access/claude-code", app.project);
     let claude = read(&app, &claude).await;
     let team = named(&claude, "team");

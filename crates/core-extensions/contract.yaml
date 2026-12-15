@@ -18,7 +18,7 @@ modules:
   native_detail.rs: Read bounded skill descriptions and inspect supported components under provider cache roots without loading them.
   native_policy.rs: Allow verified plugin skills for the four probed role and CLI pairs. Keep project and local installs provider-managed, MCP blocked and a plugin with no skill blocked as having none to grant.
   native_opening.rs: Resolve one opening's verified native skill copies for a role and CLI.
-  codex_catalog.rs: Codex profile-scoped plugin JSON projection, with the remote installs its cache records, and command-result identity checks.
+  codex_catalog.rs: Codex profile-scoped plugin JSON projection, with the remote installs its cache records (profile-scoped, as local ones), and command-result identity checks.
   native_catalog.rs: Bounded native marketplace snapshots, search and pagination.
   native_cli.rs: Configured CLI profiles and bounded child lifetimes.
   claude_catalog.rs: Claude list JSON projection without install paths; a project or local install keeps the folder it names.
@@ -149,6 +149,9 @@ obligations:
   - rule: "The Codex installed read never waits on the remote catalog: it runs `plugin list --json --disable remote_plugin` and adds each remote install the profile's cache records (plugins/cache/<marketplace>/<name>/ holding .codex-remote-plugin-install.json, one version folder and a manifest of that name), listed with the CLI's remote source so its key matches the marketplace read."
     tested_by: [only_proved_rows_are_grantable]
     note: "Live, 2026-12-15: the full list took 179 s once and 8 s later in the dedicated home; with remote plugins disabled it answers in 2 to 5 s with installed: []."
+  - rule: "A Codex remote install (source remote with a non-empty id) is scoped to the profile, as a local install with a path is, so it is grantable on the proved Codex rows: it loads only when the session's plugins table enables its <name>@openai-curated-remote key, and the opening names it there like any installed plugin, off unless delivered."
+    tested_by: [only_proved_rows_are_grantable, remote_catalog_plugin_is_switched_by_its_remote_key]
+    note: "Evidence 2026-12-15-native-access-probe.md, findings 6 and 7 (Codex 0.177.3 and 0.177.4): a remote install is off unless its key is enabled, skills.config hides a turned-off skill, and its declared apps stay off under features.apps=false."
   - rule: A Claude project or local install shows in a project's access list only when the folder it names resolves to that project's folder; the same plugin installed for two projects is two items.
     tested_by: [only_proved_rows_are_grantable]
   - rule: An installed plugin whose verified inventory has no skill, or whose package holds no SKILL.md in a bounded walk, is blocked with "This plugin has no skills to grant."

@@ -56,10 +56,16 @@ impl CodexCatalog {
                 .as_str()
                 .filter(|v| !v.is_empty() && v.len() <= 128)
                 .map(str::to_owned);
-            let source_known = v["source"]["source"] == "local"
-                && v["source"]["path"]
+            // A remote install loads only when the session's plugins table turns
+            // its `<name>@<marketplace>` key on, so it is scoped to the profile as
+            // a local one is.
+            let named = |field: &str| {
+                v["source"][field]
                     .as_str()
-                    .is_some_and(|path| !path.is_empty());
+                    .is_some_and(|value| !value.is_empty())
+            };
+            let source_known = (v["source"]["source"] == "local" && named("path"))
+                || (v["source"]["source"] == "remote" && named("id"));
             let scope = if source_known {
                 NativeScope::Profile
             } else {

@@ -397,6 +397,67 @@ async fn revoked_item_is_absent_from_the_next_codex_resume() {
     w.close().await;
 }
 
+/// A plugin installed from OpenAI's remote catalog, as `codex plugin add` caches it.
+fn remote(home: &Path, name: &str, skills: &[&str]) {
+    let package = home.join("plugins/cache/openai-curated-remote").join(name);
+    let version = package.join("1.0");
+    std::fs::create_dir_all(version.join(".codex-plugin")).unwrap();
+    std::fs::write(
+        package.join(".codex-remote-plugin-install.json"),
+        format!(r#"{{"schema_version":1,"remote_plugin_id":"plugin_{name}"}}"#),
+    )
+    .unwrap();
+    std::fs::write(
+        version.join(".codex-plugin/plugin.json"),
+        format!(r#"{{"name":"{name}","version":"1.0","skills":"./skills/"}}"#),
+    )
+    .unwrap();
+    for skill_name in skills {
+        skill(&version, skill_name, "Use it.");
+    }
+}
+
+#[tokio::test]
+async fn remote_catalog_plugin_is_switched_by_its_remote_key() {
+    let w = World::start().await;
+    remote(&w.home, "visualize", &["chart", "table"]);
+    remote(&w.home, "pets", &["pets"]);
+    for role in [NativeRole::Planner, NativeRole::UiUx] {
+        assert!(w.agent_row("visualize", role).await, "{role:?}");
+    }
+    w.decide("visualize", NativeRole::Planner, true, "grant")
+        .await;
+    w.decide("table", NativeRole::Planner, false, "table-off")
+        .await;
+    w.decide("visualize", NativeRole::UiUx, true, "grant-designer")
+        .await;
+
+    let (status, planner) = w.launch(&w.planner, "remote").await;
+    assert_eq!(status, "Completed", "{planner}");
+    let args: Vec<String> = serde_json::from_str(&planner).unwrap();
+    let table = args
+        .iter()
+        .find(|a| a.starts_with("plugins={"))
+        .expect("one plugins table");
+    for entry in [
+        r#""visualize@openai-curated-remote"={enabled=true}"#,
+        r#""pets@openai-curated-remote"={enabled=false}"#,
+        r#""kit@personal"={enabled=false}"#,
+    ] {
+        assert!(table.contains(entry), "{entry}: {table}");
+    }
+    assert!(args.contains(&r#"skills.config=[{name="visualize:table",enabled=false}]"#.into()));
+    let design = w
+        .core
+        .extensions()
+        .native_opening(&w.project, CLI, NativeRole::UiUx)
+        .await
+        .unwrap();
+    assert_eq!(design.skills(), ["visualize:chart", "visualize:table"]);
+    assert!(design.codex_disabled_skills().is_empty());
+    w.close().await;
+}
+
 #[tokio::test]
 async fn plugin_grant_delivers_every_skill_and_nothing_else() {
     let w = World::start().await;

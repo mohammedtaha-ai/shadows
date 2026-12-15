@@ -209,3 +209,25 @@ fn redirected(metadata: &fs::Metadata) -> bool {
     #[cfg(not(windows))]
     metadata.file_type().is_symlink()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{AGENT, EARLIER_AGENTS};
+    use sha2::{Digest, Sha256};
+
+    /// SHA-256 of the asset as shipped now. When `ui-ux.md` changes, this test
+    /// fails until this hash is appended to `EARLIER_AGENTS` and the new one is
+    /// pinned here, so an installed copy of the outgoing asset is still offered
+    /// an update instead of being reported as the person's own file.
+    const CURRENT_AGENT: &str = "237026e8d4797eb44a00bc33b28c0cf07013d23bbd00a086412767fcd3d9f603";
+
+    #[test]
+    fn a_changed_asset_keeps_its_previous_hash() {
+        let current = format!("{:x}", Sha256::digest(AGENT));
+        assert_eq!(
+            current, CURRENT_AGENT,
+            "ui-ux.md changed: append {CURRENT_AGENT} to EARLIER_AGENTS, then pin {current}"
+        );
+        assert!(!EARLIER_AGENTS.contains(&CURRENT_AGENT));
+    }
+}
