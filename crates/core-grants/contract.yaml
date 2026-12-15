@@ -137,9 +137,11 @@ functions:
   reads:
     tools_for:
       signature: "(kind: GrantKind) -> &'static [&'static str]"
-      # The Planner's (Thread) list holds 49 tools, including task_executor_set and
+      # The Planner's (Thread) list holds 54 tools, including task_executor_set and
       # executor_catalog. The external (Project) list holds 48: the Planner's less plan_approve,
-      # plan_show and person_ask, plus decision_accept and task_wait (only an external author
+      # plan_show, person_ask, design_session_offer, design_session_follow_up,
+      # design_session_transcript (they reach the Planner's linked design conversation),
+      # mockup_list and mockup_file, plus decision_accept and task_wait (only an external author
       # waits for its attempts; project_list is the MCP adapter's own). An external agent
       # approves its own vision, map and roadmap proposals and accepts its own decisions after
       # asking the person in its conversation. Only the Planner's holds plan_approve, plan_show
