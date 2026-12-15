@@ -35,14 +35,11 @@ mod store;
 mod tasks;
 mod titles;
 mod tool_rules_home;
+mod transcript;
 pub use tasks::BackgroundTask;
 
-use std::{
-    path::{Path, PathBuf},
-    sync::Arc,
-};
+use std::sync::Arc;
 
-use shadows_agent::Transcript;
 use shadows_agent::choices::{Offered, SessionChoices};
 use shadows_agent::events::{AccountLimits, SlashCommand};
 use shadows_agent::policy;
@@ -76,32 +73,11 @@ pub struct Harness {
     sessions: Arc<Sessions>,
     projects: Projects,
     catalogs: catalog::Catalogs,
+    /// Bounds the blocking workers that scan transcripts for a tool call.
+    transcript_reads: Arc<tokio::sync::Semaphore>,
 }
 
 impl Harness {
-    /// A CLI transcript in the executor's launch environment. Codex discovery
-    /// uses disk I/O, so callers do this on a blocking worker.
-    pub fn transcript(&self, harness: &str, cwd: &Path, session: &str) -> Option<Transcript> {
-        match harness {
-            policy::CLAUDE_CODE => {
-                let spec = self.sessions.adapter.process_spec(cwd);
-                let home_var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-                let config = spec
-                    .env
-                    .iter()
-                    .rev()
-                    .find(|(name, _)| name == "CLAUDE_CONFIG_DIR")
-                    .map(|(_, value)| PathBuf::from(value))
-                    .or_else(|| {
-                        std::env::var_os(home_var).map(|home| PathBuf::from(home).join(".claude"))
-                    })?;
-                Some(Transcript::claude(&config, cwd, session))
-            }
-            policy::CODEX => self.sessions.config.codex.as_ref()?.transcript(session),
-            _ => None,
-        }
-    }
-
     /// The open session's id before Turns has recorded it.
     pub async fn live_session_id(&self, thread: &ThreadId) -> Option<String> {
         self.sessions.live_session_id(thread).await
@@ -149,6 +125,7 @@ impl Harness {
             sessions,
             projects,
             catalogs: catalog::Catalogs::default(),
+            transcript_reads: Arc::new(tokio::sync::Semaphore::new(2)),
         })
     }
 

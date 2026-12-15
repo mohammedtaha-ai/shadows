@@ -42,6 +42,7 @@ mod scope;
 mod start;
 mod stop;
 mod store;
+mod transcript;
 mod usage;
 mod watch;
 

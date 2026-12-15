@@ -171,6 +171,7 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # executor::tests::the_executor_reports_commands_and_leaves_its_writes_clean.
 version: 1
 modules:
+  transcript.rs: reading a thread session's CLI transcript
   context_record.rs: Planning context record boundary
   store/context_record.rs: Planning context record persistence
   permissions.rs: live permission commands
@@ -365,10 +366,16 @@ shapes:
 
 functions:
   transcript: >
-    Resolves an executor transcript from its own trusted thread session id and project cwd.
+    Resolves a session's transcript from its own trusted thread session id and project cwd.
     Claude uses the effective launch spec's CLAUDE_CONFIG_DIR when present, otherwise
     the platform user home's .claude. Codex resolves under its configured CodexProgram home.
     Other harnesses answer none. Callers do lookup and reading on a blocking worker.
+  tool_call: >
+    Reads one planning thread tool call from its CLI transcript (Transcript::tool_call): the
+    thread's turn context gives the harness, project directory and recorded session, else
+    the live session id. No session, directory, transcript or call is None; an unknown or
+    removed thread is NotFound. The read runs on a blocking worker, two at a time.
+    Tested by shadows-http tool_call_routes.
   live_session_id: >
     Answers the usable open session's id from the existing slot, without opening a
     session or allocating a slot. Used while the first turn has yet to record its id.

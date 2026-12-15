@@ -12564,6 +12564,40 @@
         ],
         "type": "object"
       },
+      "ToolCallRead": {
+        "description": "What the tool call ran and what it returned. `available` is false when the\nCLI's transcript, its session or the call cannot be found; the other fields\nare then null and false. A field longer than 256 KiB is cut and flagged.",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "input": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "input_truncated": {
+            "type": "boolean"
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output_truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "input",
+          "output",
+          "input_truncated",
+          "output_truncated"
+        ],
+        "type": "object"
+      },
       "ToolLive": {
         "properties": {
           "id": {
@@ -13923,6 +13957,67 @@
           }
         },
         "summary": "Stops the attempt and answers once its turn's end is confirmed. An\nattempt that already ended keeps its state.",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/attempts/{id}/tools/{call}": {
+      "get": {
+        "operationId": "attempt_tool_call",
+        "parameters": [
+          {
+            "description": "The attempt",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AttemptId"
+            }
+          },
+          {
+            "description": "The tool call card's id",
+            "in": "path",
+            "name": "call",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCallRead"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such attempt"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "An attempt's tool call, read from its executor's transcript.",
         "tags": [
           "runs"
         ]
@@ -24217,6 +24312,57 @@
           }
         },
         "summary": "Requests that the adapter stop one background task.",
+        "tags": [
+          "threads"
+        ]
+      }
+    },
+    "/api/threads/{id}/tools/{call}": {
+      "get": {
+        "operationId": "thread_tool_call",
+        "parameters": [
+          {
+            "description": "The thread",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          },
+          {
+            "description": "The tool call card's id",
+            "in": "path",
+            "name": "call",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCallRead"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such thread"
+          }
+        },
+        "summary": "A planning thread's tool call, read from its session's transcript.",
         "tags": [
           "threads"
         ]

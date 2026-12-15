@@ -121,48 +121,10 @@ impl Runs {
         from: i128,
         to: i128,
     ) -> Result<Spent, RunsError> {
-        let recorded = self
-            .inner
-            .threads
-            .harness_session_id(&attempt.thread_id)
-            .await
-            .map_err(|error| RunsError::Unavailable(error.to_string()))?;
-        let session = match recorded {
-            Some(id) => Some(id),
-            None => {
-                let live = self.inner.harness.live_session_id(&attempt.thread_id).await;
-                if live.is_some() {
-                    live
-                } else {
-                    // The first turn can record the id and close the slot between the reads.
-                    self.inner
-                        .threads
-                        .harness_session_id(&attempt.thread_id)
-                        .await
-                        .map_err(|error| RunsError::Unavailable(error.to_string()))?
-                }
-            }
-        };
-        let Some(session) = session else {
-            return Ok(Spent::default());
-        };
-        let permits = self.inner.transcript_reads.clone();
-        let permit = permits
-            .acquire_owned()
-            .await
-            .expect("transcript semaphore stays open");
-        let harness = self.inner.harness.clone();
-        let kind = attempt.harness.clone();
-        let cwd = cwd.to_owned();
-        tokio::task::spawn_blocking(move || {
-            let _permit = permit;
-            harness
-                .transcript(&kind, &cwd, &session)
-                .map(|file| file.spent(from, Some(to)))
-                .unwrap_or_default()
-        })
-        .await
-        .map_err(|_| RunsError::Unavailable("the transcript read did not finish".into()))
+        let spent = self
+            .read_transcript(attempt, cwd, move |file| file.spent(from, Some(to)))
+            .await?;
+        Ok(spent.unwrap_or_default())
     }
 }
 

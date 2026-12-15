@@ -179,6 +179,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/queue.rs` | the routes of a conversation's waiting messages | `crates/shadows-http/src/queue.rs` |
 | `crates/shadows-http/src/harness.rs` | the routes over harnesses, their sessions included | `crates/shadows-http/src/harness.rs` |
 | `crates/shadows-http/src/thread.rs` | the routes that change a planning thread itself | `crates/shadows-http/src/thread.rs` |
+| `crates/shadows-http/src/tool_calls.rs` | the routes that read one tool call from its CLI transcript | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/workflow.rs` | the routes over plan versions | `crates/shadows-http/src/workflow.rs` |
 | `crates/shadows-http/src/runs.rs` | routes over executor runs | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/grants.rs` | the routes over external agents' MCP grants | `crates/shadows-http/src/grants.rs` |
@@ -255,6 +256,7 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/recover.rs` | settling attempts at startup | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/checks.rs` | confirming an attempt's task checks | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/usage.rs` | measuring an attempt's own executor turn | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/transcript.rs` | reading an attempt's executor transcript | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/checks.rs` | check results SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/message.rs` | plain questions to a task's executor | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/executor_choice.rs` | validation of task executor choices | `crates/core-runs/contract.yaml` |
@@ -318,6 +320,7 @@ pattern to follow, not merely an example.
 | `crates/core-harness/src/standards.rs` | Planner standards rendering | `crates/core-harness/src/standards.rs` |
 | `crates/core-harness/src/offers.rs` | the latest choices each open session offers | `crates/core-harness/src/offers.rs` |
 | `crates/core-harness/src/commands.rs` | the latest `/` list each open session sent | `crates/core-harness/src/commands.rs` |
+| `crates/core-harness/src/transcript.rs` | reading a thread session's CLI transcript | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/titles.rs` | handing the titles a harness sends to its thread | `crates/core-harness/src/titles.rs` |
 | `crates/core-plans/src/` | project plans under the rules of §16 | `crates/core-plans/src/lib.rs` |
 | `crates/core-plans/src/model.rs` | the plan types callers meet | `crates/core-plans/src/model.rs` |
@@ -438,6 +441,8 @@ pattern to follow, not merely an example.
 | `crates/shadows-agent/src/events/` | harness report definitions | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/usage.rs` | session cost accounting | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/transcript.rs` | reading usage from CLI session files | `crates/shadows-agent/contract.yaml` |
+| `crates/shadows-agent/src/transcript/` | private transcript readers | `crates/shadows-agent/contract.yaml` |
+| `crates/shadows-agent/src/transcript/tool_call.rs` | reading one tool call from CLI session files | `crates/shadows-agent/contract.yaml` |
 | `crates/shadows-agent/src/acp_tests.rs` | ACP boundary tests | `crates/shadows-agent/src/acp.rs` |
 | `crates/shadows-agent/src/acp.rs` | the ACP client connection to one adapter process | `crates/shadows-agent/src/acp.rs` |
 | `crates/shadows-agent/src/events.rs` |

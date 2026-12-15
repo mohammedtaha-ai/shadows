@@ -258,6 +258,7 @@ async fn no_get_route_changes_state() {
                 "outcome" => outcome.to_string(),
                 "element" => "E1".into(),
                 "recheck" => "read-recheck".into(),
+                "call" => "read-call".into(),
                 "mockup_id" => "missing-mockup".into(),
                 "revision" if template.contains("/mockups/") => "1".into(),
                 _ => panic!("unseeded path parameter {name} in {template}"),

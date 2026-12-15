@@ -60,6 +60,7 @@ mod transport;
 pub use runtime::RuntimeIdentity;
 mod sse;
 mod thread;
+mod tool_calls;
 mod workflow;
 
 pub use failure::Failure;

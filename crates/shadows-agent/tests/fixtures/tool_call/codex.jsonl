@@ -1,0 +1,6 @@
+{"timestamp":"2026-12-13T18:29:00.000Z","type":"session_meta","payload":{"id":"session"}}
+{"timestamp":"2026-12-13T18:29:38.701Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"exec-command","command":["pwsh.exe","-Command","docker compose config --quiet"],"parsed_cmd":[{"type":"unknown","cmd":"docker compose config --quiet"}],"status":"failed","aggregated_output":"unknown flag: --env-file\n","exit_code":1}}}
+{"timestamp":"2026-12-13T18:30:00.000Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"exec-raw","command":["bash","-lc","ls"],"status":"completed","aggregated_output":"a\nb\n","exit_code":0}}}
+{broken
+{"timestamp":"2026-12-13T18:33:02.161Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"McpToolCall","id":"exec-mcp","server":"shadows","tool":"workflow_get","arguments":{"workflow_id":"wf-1","summary":true},"status":"completed","result":{"content":[{"type":"text","text":"{\"id\":\"wf-1\"}"},{"type":"text","text":"second part"}]}}}}
+{"timestamp":"2026-12-13T18:34:00.000Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"CommandExecution","id":"exec-command","command":["x"],"aggregated_output":"a later repeat"}}}

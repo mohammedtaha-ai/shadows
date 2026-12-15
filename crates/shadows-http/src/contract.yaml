@@ -51,6 +51,7 @@ modules:
   routes/core.rs: Core's route groups
   routes/aylul.rs: AYLUL's route groups
   runs.rs: Runs service HTTP translation
+  tool_calls.rs: tool call detail HTTP translation
   failure/runs.rs: run failure status mapping
 decisions: >
   GET /api/projects/{id}/decisions calls Design::decisions; POST
@@ -179,6 +180,8 @@ runs:
     - 'GET /api/attempts/{id}/conflict -> Runs::conflict (TaskConflict, or null for an attempt with none; unknown attempt 404)'
     - 'GET /api/attempts/{id}/diff -> Runs::diff'
     - 'GET /api/attempts/{id}/files?path= -> Runs::file (AttemptFile; 409 outside_writes is a RunRefusal)'
+    - 'GET /api/attempts/{id}/tools/{call} -> Runs::tool_call (ToolCallRead; None is available false)'
+    - 'GET /api/threads/{id}/tools/{call} -> Harness::tool_call (ToolCallRead; None is available false)'
     - 'GET /api/rechecks/{recheck} -> Runs::recheck_rows ([RecheckRow]; unknown batch 404)'
     - 'GET /api/rechecks/{recheck}/output -> Runs::watch_recheck, SSE live only: started, chunk, finished, lagged and end frames, each one RecheckOutput; the stream ends after end or at shutdown; unknown batch 404'
   refusals: >

@@ -30,6 +30,7 @@ modules:
   profile.rs: Explicit provider environment for a Claude invocation.
   usage.rs: Connection-local attribution of cumulative session cost to prompts.
   transcript.rs: Local CLI transcript usage.
+  transcript/tool_call.rs: One tool call's input and output from a local CLI transcript.
 
 functions:
   Connection::open: Initializes ACP v1 over the managed process pipes.
@@ -63,6 +64,14 @@ functions:
     tallies increases of its rolling total, seeded by token_count rows preceding the window.
     Transcript input excludes cached input. A readable file has a known tool count even
     when there is no usage in the requested window.
+  Transcript::tool_call: >
+    Finds the call by the card id, which is the transcript's own id: Claude's tool_use id
+    (its input) and tool_result tool_use_id (its content); Codex's item_completed item id
+    (CommandExecution: parsed_cmd[0].cmd, else the argv joined, and aggregated_output;
+    McpToolCall: arguments and result.content). Lines repeat, so the first of each half wins.
+    A command is its text, other input pretty JSON, output text blocks joined by newlines.
+    Each field is cut at 256 KiB on a character boundary with its truncated flag. A missing
+    file or id is None; an unparseable line is skipped. Tested by tests/tool_call.rs.
   CodexProgram::process_spec: >
     `app-server --listen stdio://` with apps, plugins, hooks, multi-agent and
     web search off, the project forced untrusted, the bearer variable excluded

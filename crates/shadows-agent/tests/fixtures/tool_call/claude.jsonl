@@ -1,0 +1,8 @@
+{"type":"user","message":{"role":"user","content":"Check the compose file"},"timestamp":"2026-12-07T16:28:00.000Z"}
+{"type":"assistant","message":{"id":"msg_1","role":"assistant","content":[{"type":"tool_use","id":"toolu_bash","name":"Bash","input":{"command":"docker compose config --quiet; echo \"exit $?\"","description":"Check the compose file"}}]},"timestamp":"2026-12-07T16:28:05.000Z"}
+not json at all
+{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_bash","type":"tool_result","content":"exit 0\nok","is_error":false}]},"timestamp":"2026-12-07T16:28:08.957Z"}
+{"type":"assistant","message":{"id":"msg_2","role":"assistant","content":[{"type":"tool_use","id":"toolu_mcp","name":"mcp__shadows__workflow_get","input":{"workflow_id":"wf-1","summary":true}}]},"timestamp":"2026-12-07T16:29:00.000Z"}
+{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_mcp","type":"tool_result","content":[{"type":"text","text":"{\"id\":\"wf-1\"}"},{"type":"text","text":"second part"}]}]},"timestamp":"2026-12-07T16:29:01.000Z"}
+{"type":"api-request-blob","message":{"role":"user","content":[{"tool_use_id":"toolu_bash","type":"tool_result","content":"a later repeat","is_error":false}]}}
+{"type":"api-request-blob","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_bash","name":"Bash","input":{"command":"a later repeat"}}]}}

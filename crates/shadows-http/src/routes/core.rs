@@ -134,6 +134,7 @@ pub(super) fn session(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(routes!(crate::thread::set_design_targets))
         .routes(routes!(crate::thread::dismiss_suggestion))
         .routes(routes!(crate::thread::answer_question))
+        .routes(routes!(crate::tool_calls::thread_tool_call))
         .routes(routes!(
             crate::planning_context::get_anchor,
             crate::planning_context::set_anchor
@@ -173,6 +174,7 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::runs::conflict))
         .routes(routes!(crate::runs::checks))
         .routes(routes!(crate::runs::file))
+        .routes(routes!(crate::tool_calls::attempt_tool_call))
         .routes(routes!(
             crate::grants::list_grants,
             crate::grants::issue_grant
