@@ -14,6 +14,19 @@ impl ExtensionsStore {
         Self::require_project_in(&mut conn, project).await
     }
 
+    /// A live project's folder, as Projects stores it; NotFound otherwise.
+    pub(crate) async fn project_directory(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Option<String>, ExtensionsError> {
+        let mut conn = self.storage.reader().acquire().await?;
+        match Projects::get_in(&mut conn, project).await {
+            Ok(project) => Ok(project.directory),
+            Err(StorageError::NotFound(_)) => Err(ExtensionsError::NotFound),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     async fn require_project_in(
         conn: &mut SqliteConnection,
         project: &ProjectId,

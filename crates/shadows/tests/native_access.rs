@@ -395,9 +395,53 @@ async fn only_proved_rows_are_grantable() {
         )
         .unwrap();
     }
+    // A package with no SKILL.md and no manifest, as Claude Code's LSP plugins are.
+    let bare = dir.path().join("plugins/cache/a/bare/1");
+    std::fs::create_dir_all(&bare).unwrap();
+    std::fs::write(bare.join("README.md"), "Language server").unwrap();
+    std::fs::create_dir_all(dir.path().join("elsewhere")).unwrap();
+    // A remote Codex install the profile's cache records; the installed read
+    // never waits on the remote catalog to list it.
+    let remote = home.join("plugins/cache/openai-curated-remote/visualize");
+    std::fs::create_dir_all(remote.join("1.0/.codex-plugin")).unwrap();
+    std::fs::write(
+        remote.join(".codex-remote-plugin-install.json"),
+        r#"{"schema_version":1,"remote_plugin_id":"plugin_visualize"}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        remote.join("1.0/.codex-plugin/plugin.json"),
+        r#"{"name":"visualize","version":"1.0","skills":"./skills/"}"#,
+    )
+    .unwrap();
+    std::fs::create_dir_all(remote.join("1.0/skills/chart")).unwrap();
+    std::fs::write(
+        remote.join("1.0/skills/chart/SKILL.md"),
+        "---\nname: chart\n---\nChart",
+    )
+    .unwrap();
     let profiles = shadows_core::NativeProfiles::new(fake.clone(), Some((fake, home)))
         .with_claude_home(dir.path().to_owned());
     let app = app::test_app_with_native(dir.path(), profiles).await;
+    let named = |access: &Value, name: &str| -> Vec<Value> {
+        let rules = access["rules"].as_array().unwrap();
+        let found = rules.iter().filter(|r| r["item"]["name"] == name);
+        found.filter(|r| r["role"] == "planner").cloned().collect()
+    };
+    let codex = read(&app, &access_path(&app.project)).await;
+    let visualize = named(&codex, "visualize");
+    assert_eq!(visualize.len(), 1, "{codex}");
+    assert_eq!(visualize[0]["item"]["installed"], true);
+    assert_eq!(visualize[0]["item"]["version"], "1.0");
+    assert_eq!(named(&codex, "chart").len(), 1, "{codex}");
+    let claude = format!("/api/projects/{}/native-access/claude-code", app.project);
+    let claude = read(&app, &claude).await;
+    let team = named(&claude, "team");
+    assert_eq!(team.len(), 1, "only this project's install: {claude}");
+    assert_eq!(team[0]["scope"], "provider");
+    let bare = named(&claude, "bare");
+    assert_eq!(bare[0]["scope"], "blocked");
+    assert_eq!(bare[0]["reason"], "This plugin has no skills to grant.");
     for cli in ["codex", "claude-code"] {
         let url = format!("/api/projects/{}/native-access/{cli}", app.project);
         let access = read(&app, &url).await;

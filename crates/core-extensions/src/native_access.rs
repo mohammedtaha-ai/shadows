@@ -1,10 +1,10 @@
 use super::{
     Extensions, ExtensionsError, NativeAccessScope, NativeCli, NativeEffect, NativeItem,
-    NativeKind, NativeRole, NativeSource, NativeStatus, NativeTiming, native_cli::NativeRequest,
-    native_policy::NativePolicy,
+    NativeKind, NativeRole, NativeScope, NativeSource, NativeStatus, NativeTiming,
+    native_cli::NativeRequest, native_policy::NativePolicy,
 };
 use core_db::CommandContext;
-use core_projects::ProjectId;
+use core_projects::{ProjectDirectory, ProjectId};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
@@ -105,7 +105,7 @@ impl Extensions {
         project: &ProjectId,
         cli: NativeCli,
     ) -> Result<NativeAccess, ExtensionsError> {
-        self.store.require_project(project).await?;
+        let directory = self.store.project_directory(project).await?;
         let profile = self.native.profiles.id(cli);
         let (revision, stored, off) = self.store.access(project, cli, &profile).await?;
         let (data, status) = self.native.read(cli, NativeRequest::Installed, false).await;
@@ -123,7 +123,7 @@ impl Extensions {
             let items: Vec<_> = snapshot
                 .items
                 .iter()
-                .filter(|i| grantable(cli, i))
+                .filter(|i| grantable(cli, i) && Self::of_project(i, directory.as_deref()))
                 .collect();
             for item in Self::plugins_first(&items) {
                 for role in [NativeRole::Planner, NativeRole::UiUx] {
@@ -295,6 +295,19 @@ impl Extensions {
         self.store
             .save_access(ctx, project.clone(), cli, profile, expected_revision, batch)
             .await
+    }
+
+    /// Whether an item shows in this project's list: a project or local install
+    /// belongs only to the folder it names, compared as Projects resolves one.
+    fn of_project(item: &NativeItem, directory: Option<&str>) -> bool {
+        if !matches!(item.scope, NativeScope::Project | NativeScope::Local) {
+            return true;
+        }
+        let named = item
+            .project
+            .as_deref()
+            .and_then(|path| ProjectDirectory::resolve(path).ok());
+        matches!((named, directory), (Some(named), Some(own)) if named.as_str() == own)
     }
 
     /// Each installed plugin followed by its components, then every item that

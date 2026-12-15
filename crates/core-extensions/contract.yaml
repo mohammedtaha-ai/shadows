@@ -16,12 +16,12 @@ modules:
   native_changes.rs: Supervise explicit provider changes with durable command identity.
   store/native_changes.rs: Record claims, recovery and reconciliation observations.
   native_detail.rs: Read bounded skill descriptions and inspect supported components under provider cache roots without loading them.
-  native_policy.rs: Allow verified plugin skills for the four probed role and CLI pairs. Keep project and local installs provider-managed and MCP blocked.
+  native_policy.rs: Allow verified plugin skills for the four probed role and CLI pairs. Keep project and local installs provider-managed, MCP blocked and a plugin with no skill blocked as having none to grant.
   native_opening.rs: Resolve one opening's verified native skill copies for a role and CLI.
-  codex_catalog.rs: Codex profile-scoped plugin JSON projection and command-result identity checks.
+  codex_catalog.rs: Codex profile-scoped plugin JSON projection, with the remote installs its cache records, and command-result identity checks.
   native_catalog.rs: Bounded native marketplace snapshots, search and pagination.
   native_cli.rs: Configured CLI profiles and bounded child lifetimes.
-  claude_catalog.rs: Claude list JSON projection without install paths.
+  claude_catalog.rs: Claude list JSON projection without install paths; a project or local install keeps the folder it names.
   lib.rs: library commands and the projection guard
   model.rs: public extension metadata
   files.rs: bounded library file copies
@@ -89,7 +89,7 @@ functions:
   change_native: Recheck the reviewed identity and claim a single native operation before launch.
   native_receipt: Read the current provider-specific status by command id.
   reconcile_native: Observe installation state for an uncertain change without a second launch.
-  native_access: Read a project's saved decisions and current verified rules for one CLI profile; Claude's builtin items (NativeSource::Builtin) get no rule.
+  native_access: Read a project's saved decisions and current verified rules for one CLI profile; Claude's builtin items (NativeSource::Builtin) get no rule, and a project or local install gets one only in the project whose folder it names (ProjectDirectory::resolve on both sides).
   set_native_access: Require the parent grant for skill switches and exact revocation before a replacement grant. Commit one revision-checked batch of role decisions; a replay answers before discovery; enabling a builtin item is a NativeConflict, as for an item not installed.
   native_detail: Resolve an item in its exact profile and return safe component metadata only.
   native_opening: "Resolve a role's saved selection for one open, resume or fork. An empty selection reads no provider. Otherwise a fresh installed read, the saved revision and package generation, the role rule, a complete parent inventory and the installed SKILL.md whose hash gives the approved revision must all hold; for Claude the bytes read are copied with a generated manifest into <home_root>/native-inputs/<content hash>/, which holds nothing else and is rewritten when it differs; for Codex no folder is written: with anything delivered, codex_plugins names every installed plugin of the profile (only the delivered packages enabled, each with all its servers listed off) and codex_disabled_skills lists the delivered packages' unselected skills. Plugin grants expand to verified skills minus role exclusions. Only skills are delivered; a package named shadows or shadows-skills, two packages with one name, no Claude home_root, no configured profile or no inventory leave the item out with a reason. Nothing fails the opening for an access change."
@@ -143,9 +143,16 @@ shared_in_transaction:
 obligations:
   - rule: Codex changes require the configured profile, an unambiguous reviewed package and version, and a matching installed-state observation to confirm success.
     tested_by: [switched_profile_rejects_reviewed_install, mismatched_codex_success_is_not_a_confirmed_install, missing_codex_success_is_not_a_confirmed_install]
-  - rule: A catalog read times out at 15 seconds for Claude and 120 seconds for Codex (Codex pages OpenAI's remote catalog first), a change at 90 seconds, and a timed-out child is terminated and reaped. Each CLI and request holds its own slot, so a stalled Codex read blocks neither Claude, conversations nor the database writer.
+  - rule: A catalog read times out at 15 seconds, except the Codex marketplace read at 120 seconds (Codex pages OpenAI's remote catalog first), a change at 90 seconds, and a timed-out child is terminated and reaped. Each CLI and request holds its own slot, so a stalled Codex read blocks neither Claude, conversations nor the database writer.
     tested_by: [stalled_codex_does_not_hide_installed_or_claude, invalid_or_stalled_children_never_return_an_inventory]
     note: The Codex test shortens its read bound to 15 seconds through the test-support with_codex_read_seconds, so a stalled read times out without a two-minute wait; the 120-second value itself is untested.
+  - rule: "The Codex installed read never waits on the remote catalog: it runs `plugin list --json --disable remote_plugin` and adds each remote install the profile's cache records (plugins/cache/<marketplace>/<name>/ holding .codex-remote-plugin-install.json, one version folder and a manifest of that name), listed with the CLI's remote source so its key matches the marketplace read."
+    tested_by: [only_proved_rows_are_grantable]
+    note: "Live, 2026-12-15: the full list took 179 s once and 8 s later in the dedicated home; with remote plugins disabled it answers in 2 to 5 s with installed: []."
+  - rule: A Claude project or local install shows in a project's access list only when the folder it names resolves to that project's folder; the same plugin installed for two projects is two items.
+    tested_by: [only_proved_rows_are_grantable]
+  - rule: An installed plugin whose verified inventory has no skill, or whose package holds no SKILL.md in a bounded walk, is blocked with "This plugin has no skills to grant."
+    tested_by: [only_proved_rows_are_grantable]
   - rule: A catalog search ranks exact name, then name prefix, then name contains, then description-only matches; within a rank official comes before directory before local, then the chosen name or installs order, and paging follows that order.
     tested_by: [search_orders_by_relevance_then_the_chosen_order]
   - rule: Claude's builtin marketplace (Claude Code's own plugins) is never listed in a page's marketplaces; its items stay in the Installed tab.

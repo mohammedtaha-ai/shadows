@@ -171,6 +171,12 @@ pub struct NativeItem {
     pub(super) inventory: super::Inventory,
     #[serde(skip)]
     pub(super) location: Option<std::path::PathBuf>,
+    /// The project folder a project or local install names; none for others.
+    #[serde(skip)]
+    pub(super) project: Option<std::path::PathBuf>,
+    /// The installed package folder holds no skill, so it has none to grant.
+    #[serde(skip)]
+    pub(super) skillless: bool,
     pub key: String,
     pub name: String,
     pub description: String,
@@ -272,7 +278,10 @@ impl Catalog {
                 .await
                 .and_then(|bytes| match cli {
                     NativeCli::ClaudeCode => ClaudeCatalog::decode(&bytes, &profile, request),
-                    NativeCli::Codex => CodexCatalog::decode(&bytes, &profile, request),
+                    NativeCli::Codex => {
+                        let home = profiles.resolve(cli).map(|(_, home)| home.as_path());
+                        CodexCatalog::decode(&bytes, &profile, request, home)
+                    }
                 });
             let status = match answer {
                 Ok(mut items) => {

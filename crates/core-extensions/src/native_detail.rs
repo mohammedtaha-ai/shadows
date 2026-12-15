@@ -75,11 +75,19 @@ impl NativeItem {
             return vec![];
         }
         let mut descriptions = std::collections::BTreeMap::new();
-        let Some(entries) = components(self, home, cli, &mut descriptions) else {
+        let root = package_root(self, home);
+        let Some(entries) = root
+            .as_ref()
+            .and_then(|root| components(self, root, cli, &mut descriptions))
+        else {
             self.availability = NativeAvailability::Unknown;
             self.reason = Some("Component inventory could not be verified.".into());
+            // A package with no SKILL.md anywhere has no skill to grant, whatever
+            // else of it could not be verified.
+            self.skillless = root.is_some_and(|root| holds_no_skill(&root));
             return vec![];
         };
+        self.skillless = !entries.iter().any(|(kind, ..)| *kind == NativeKind::Skill);
         self.inventory = Inventory::Complete;
         self.revision = hash(&(&self.revision, &entries));
         entries
@@ -112,12 +120,9 @@ impl NativeItem {
     }
 }
 
-fn components(
-    item: &mut NativeItem,
-    home: &Path,
-    cli: NativeCli,
-    descriptions: &mut std::collections::BTreeMap<String, String>,
-) -> Option<Vec<(NativeKind, String, String)>> {
+/// The installed package's own version folder, `plugins/cache/<market>/<name>/<version>`
+/// under the profile home, with no link on the way.
+fn package_root(item: &NativeItem, home: &Path) -> Option<std::path::PathBuf> {
     let path = item.location.as_ref()?;
     let cache = home.join("plugins").join("cache");
     let relative = path.strip_prefix(&cache).ok()?;
@@ -148,6 +153,34 @@ fn components(
     {
         return None;
     }
+    Some(root)
+}
+
+/// Whether a bounded walk of the package finds no `SKILL.md`; a link, an
+/// unreadable folder or more than 4096 entries leaves it undecided (false).
+fn holds_no_skill(root: &Path) -> bool {
+    fn walk(dir: &Path, depth: usize, seen: &mut usize) -> Option<bool> {
+        for entry in std::fs::read_dir(dir).ok()? {
+            let path = entry.ok()?.path();
+            *seen += 1;
+            if *seen > 4096 || path.file_name()? == "SKILL.md" {
+                return Some(false);
+            }
+            if checked(&path)?.is_dir() && (depth == 0 || !walk(&path, depth - 1, seen)?) {
+                return Some(false);
+            }
+        }
+        Some(true)
+    }
+    walk(root, 8, &mut 0).unwrap_or(false)
+}
+
+fn components(
+    item: &mut NativeItem,
+    root: &Path,
+    cli: NativeCli,
+    descriptions: &mut std::collections::BTreeMap<String, String>,
+) -> Option<Vec<(NativeKind, String, String)>> {
     let folder = match cli {
         NativeCli::ClaudeCode => ".claude-plugin",
         NativeCli::Codex => ".codex-plugin",

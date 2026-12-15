@@ -100,6 +100,7 @@ impl NativePolicy {
                 && item.installed
                 && matches!(item.scope, NativeScope::User | NativeScope::Profile)
                 && item.inventory == super::Inventory::Complete
+                && !(item.kind == super::NativeKind::Plugin && item.skillless)
                 && matches!(
                     item.kind,
                     super::NativeKind::Plugin | super::NativeKind::Skill
@@ -115,6 +116,9 @@ impl NativePolicy {
                 let reason = match item.kind {
                     super::NativeKind::Mcp => "Plugin servers stay off. Only skills are granted.",
                     _ if !item.installed => "Install this plugin before granting access.",
+                    super::NativeKind::Plugin if item.skillless => {
+                        "This plugin has no skills to grant."
+                    }
                     _ => "This package has no verified skill delivery for this scope.",
                 };
                 (

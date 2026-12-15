@@ -43,8 +43,8 @@ impl NativeProfiles {
         self.isolated = true;
         self
     }
-    /// A shorter Codex read bound, so a test proves a stalled read times out
-    /// without waiting the production two minutes.
+    /// A shorter Codex marketplace read bound, so a test proves a stalled read
+    /// times out without waiting the production two minutes.
     #[cfg(feature = "test-support")]
     pub fn with_codex_read_seconds(mut self, seconds: u64) -> Self {
         self.codex_read_seconds = Some(seconds);
@@ -116,13 +116,19 @@ impl NativeProfiles {
         cli: NativeCli,
         request: NativeRequest,
     ) -> Result<Vec<u8>, NativeStatus> {
-        let args = match request {
-            NativeRequest::Marketplace => vec!["plugin", "list", "--available", "--json"],
-            NativeRequest::Installed => vec!["plugin", "list", "--json"],
+        let args = match (cli, request) {
+            (_, NativeRequest::Marketplace) => vec!["plugin", "list", "--available", "--json"],
+            (NativeCli::ClaudeCode, NativeRequest::Installed) => vec!["plugin", "list", "--json"],
+            // With remote plugins on, Codex pages OpenAI's whole remote catalog
+            // before it answers, minutes on a slow day. Their installs are read
+            // from the profile's cache instead (CodexCatalog::decode).
+            (NativeCli::Codex, NativeRequest::Installed) => {
+                vec!["plugin", "list", "--json", "--disable", "remote_plugin"]
+            }
         };
-        let seconds = match cli {
-            NativeCli::ClaudeCode => 15,
-            NativeCli::Codex => self.codex_read_seconds(),
+        let seconds = match (cli, request) {
+            (NativeCli::Codex, NativeRequest::Marketplace) => self.codex_read_seconds(),
+            _ => 15,
         };
         self.invoke(cli, args, seconds).await
     }

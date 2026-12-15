@@ -12,7 +12,7 @@ pub(super) fn respond() {
         return change(dir, mode, args, false);
     }
     if mode == "inventory" {
-        let installed: Vec<_> = ["kit@a", "kit@b", "missing@a"]
+        let mut installed: Vec<_> = ["kit@a", "kit@b", "missing@a", "bare@a"]
             .into_iter()
             .map(|id| {
                 let (name, market) = id.split_once('@').unwrap();
@@ -21,6 +21,11 @@ pub(super) fn respond() {
                 "icon":"https://CANARY","description":"<b>CANARY</b>"})
             })
             .collect();
+        // One plugin installed for two projects: this folder and another one.
+        for project in [dir.clone(), dir.join("elsewhere")] {
+            installed.push(json!({"id":"team@a","version":"1","scope":"project",
+                "projectPath":project}));
+        }
         if args == ["list", "--json"] {
             println!("{}", json!(installed))
         } else {
@@ -129,6 +134,9 @@ fn search(args: Vec<String>) {
     println!("{}", json!({"installed":[],"available":available}));
 }
 
+/// What Shadows asks Codex for an installed read: no remote catalog.
+const CODEX_INSTALLED: [&str; 4] = ["list", "--json", "--disable", "remote_plugin"];
+
 fn codex(home: std::path::PathBuf) {
     let args: Vec<_> = std::env::args().skip(2).collect();
     let mode = std::fs::read_to_string(home.join("scenario")).unwrap();
@@ -136,7 +144,7 @@ fn codex(home: std::path::PathBuf) {
         return change(home, mode, args, true);
     }
     // Installed packages under the profile's cache, so their components are read.
-    if mode == "inventory" && args == ["list", "--json"] {
+    if mode == "inventory" && args == CODEX_INSTALLED {
         let installed: Vec<_> = ["kit", "ambient"]
             .into_iter()
             .map(|name| {
@@ -156,7 +164,7 @@ fn codex(home: std::path::PathBuf) {
         "marketplaceName":"personal","version":null,"installed":true,"enabled":true,
         "source":{"source":"local","path":"CANARY"},"installPolicy":"AVAILABLE",
         "authPolicy":"ON_INSTALL"});
-    if args == ["list", "--json"] {
+    if args == CODEX_INSTALLED {
         let mut log = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
@@ -210,7 +218,8 @@ fn change(dir: std::path::PathBuf, mode: String, args: Vec<String>, codex: bool)
         if !codex && args == ["list", "--json"] {
             println!("{}", json!(rows));
         } else {
-            let available = if installed || args == ["list", "--json"] {
+            let listed = args == ["list", "--json"] || args == CODEX_INSTALLED;
+            let available = if installed || listed {
                 vec![]
             } else {
                 vec![item]

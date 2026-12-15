@@ -33,7 +33,8 @@ impl ClaudeCatalog {
                 _ => NativeScope::Unknown,
             };
             let item = plugin(profile, id, scope, Some(v))?;
-            if rows.insert((id, scope as usize), item).is_some() {
+            let project = item.project.clone();
+            if rows.insert((id, scope as usize, project), item).is_some() {
                 return Err(BAD);
             }
         }
@@ -51,7 +52,9 @@ impl ClaudeCatalog {
                 .filter(|c| !c.is_control())
                 .take(1024)
                 .collect();
-            let row = rows.entry((id, scope as usize)).or_insert(item.clone());
+            let row = rows
+                .entry((id, scope as usize, None))
+                .or_insert(item.clone());
             row.description = item.description;
             row.install_count = v["installCount"].as_u64();
             row.publisher = publisher(&v["source"]);
@@ -90,14 +93,25 @@ fn plugin(
     {
         return Err(BAD);
     }
-    let key = hash(&(
+    // A project or local install belongs to the folder it names, so the same
+    // plugin installed for two projects is two items.
+    let project = installed
+        .filter(|_| matches!(scope, NativeScope::Project | NativeScope::Local))
+        .and_then(|v| v["projectPath"].as_str())
+        .filter(|p| !p.is_empty() && p.len() <= 4096 && !p.chars().any(char::is_control))
+        .map(std::path::PathBuf::from);
+    let identity = (
         NativeCli::ClaudeCode,
         profile,
         market,
         name,
         scope,
         NativeKind::Plugin,
-    ));
+    );
+    let key = match &project {
+        Some(path) => hash(&(identity, path)),
+        None => hash(&identity),
+    };
     let version = installed
         .and_then(|v| v["version"].as_str())
         .filter(|v| !v.is_empty() && v.len() <= 128)
@@ -112,6 +126,8 @@ fn plugin(
         location: installed
             .and_then(|v| v["installPath"].as_str())
             .map(Into::into),
+        project,
+        skillless: false,
         key,
         revision,
         scope,
