@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { agentSetupQuery, saveAgentSetupAnswer, setAgentSetup, type AgentSetupAction } from '@/api/projects'
 import { Button } from '@/components/ui/button'
@@ -31,18 +31,34 @@ export function AgentSetup({ projectId, focused }: { projectId: string; focused:
         await openProject()
       }
     },
+    // A refused update means the file changed on disk; show what Core finds there now.
+    onError: () => { void setup.refetch() },
   })
 
   const status = setup.data?.status
+  // The earlier copy keeps running, so postponing is only this visit's choice:
+  // a Skip would record a decision that stops the designer.
+  const [later, setLater] = useState(false)
+  const runs = status === 'installed' || status === 'update_available'
   return (
     <section ref={panel} tabIndex={-1} aria-labelledby="claude-designer-setup" className="surface-panel space-y-3 rounded-lg p-4">
       <h2 id="claude-designer-setup" className="text-sm font-medium">Claude UI/UX designer</h2>
-      {status === 'installed' && (
+      {runs && (
         <p className="text-xs text-muted-foreground">
           Claude designs with this project&apos;s agent. Codex is available independently.
         </p>
       )}
-      {status !== undefined && status !== 'installed' && (
+      {status === 'update_available' && !later && (
+        <p className="text-sm" role="status">
+          The designer was updated in Shadows. Update the local copy?
+        </p>
+      )}
+      {status === 'update_available' && later && (
+        <p className="text-sm" role="status">
+          Claude keeps using the local copy until you update it.
+        </p>
+      )}
+      {status !== undefined && !runs && (
         <p className="text-xs text-muted-foreground">
           Install the project agent to design with Claude. You can set it up later. Codex is available independently.
         </p>
@@ -58,12 +74,23 @@ export function AgentSetup({ projectId, focused }: { projectId: string; focused:
       {status === 'skipped' && <p className="text-sm" role="status">Setup skipped</p>}
       {decision.error && <ErrorLine error={decision.error} />}
       <div className="flex flex-wrap gap-2">
-        {status && status !== 'installed' && (
+        {status === 'update_available' && (
+          <Button type="button" size="sm" variant={later ? 'outline' : 'default'} disabled={decision.isPending}
+            onClick={() => decision.mutate('update')}>
+            Update
+          </Button>
+        )}
+        {status === 'update_available' && !later && (
+          <Button type="button" size="sm" variant="outline" disabled={decision.isPending} onClick={() => setLater(true)}>
+            Later
+          </Button>
+        )}
+        {status && !runs && (
           <Button type="button" size="sm" disabled={decision.isPending} onClick={() => decision.mutate('install')}>
             Install agent
           </Button>
         )}
-        {status && status !== 'skipped' && status !== 'installed' && (
+        {status && status !== 'skipped' && !runs && (
           <Button type="button" size="sm" variant="outline" disabled={decision.isPending} onClick={() => decision.mutate('skip')}>
             Skip
           </Button>

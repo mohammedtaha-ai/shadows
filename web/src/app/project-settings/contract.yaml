@@ -64,8 +64,12 @@ components:
   AgentSetup:
     signature: "({ projectId: string, focused: boolean }) => JSX.Element"
     # Offers install or skip with a replayable command; the install prompt shows only
-    # while Core's status is known and not `installed`. A focused onboarding
-    # visit continues to the new conversation after either successful action.
+    # while Core's status is known and neither `installed` nor `update_available`.
+    # `update_available` (an earlier shipped copy that still runs) asks to update the
+    # local copy: Update sends the `update` action; Later only hides the question for
+    # this visit and sends nothing, since Skip would stop the designer. `conflict` (an
+    # edited file) offers no update. A refused action refetches Core's status. A focused
+    # onboarding visit continues to the new conversation once the answer is installed or skipped.
   DesignerSettings:
     signature: "({ projectId: string, instructionsOpen: boolean, onInstructions: (open: boolean) => void }) => JSX.Element"
     # Shows the compiled role and skill defaults with isolated project
@@ -237,6 +241,14 @@ obligations:
       - "keeps the CLIs choosable and offers the Claude setup while the designer cannot start"
 
   - rule: >
+      An earlier shipped Claude designer asks to update the local copy and keeps describing the
+      designer as working; Later sends nothing, Update sends the `update` action. A conflict never
+      offers an update.
+    tested_by:
+      - "an earlier shipped designer offers an update that can wait"
+      - "an edited agent file offers no update"
+
+  - rule: >
       Agent access says a reason shared by several rows once, above those rows, and keeps a
       reason only one row has on that row.
     tested_by:
@@ -362,6 +374,12 @@ tests:
       With every designer harness unavailable and setup pending, the designer opens on Codex with
       Install agent shown, Claude Code is enabled with Core's reason as its title, and Install agent
       stays after choosing Claude Code.
+  - name: "an earlier shipped designer offers an update that can wait"
+    checks: >
+      With `update_available`, the question and the working description show with no Install agent
+      or Skip; Later hides the question without a request; Update sends `update` and the card shows installed.
+  - name: "an edited agent file offers no update"
+    checks: "With `conflict`, the existing-path line shows and neither the question nor Update does."
   - name: "says a reason several access rows share once, and keeps a different one on its row"
     checks: "Two rows sharing a reason show it once; the third row shows its own reason."
 

@@ -61,6 +61,40 @@ it('an agent file conflict explains the existing file', async () => {
   expect(view.calls).not.toContain(`PUT ${api}`)
 })
 
+it('an earlier shipped designer offers an update that can wait', async () => {
+  const table = answers()
+  table[`GET ${api}`] = { status: 'update_available', path }
+  table[`PUT ${api}`] = () => {
+    const saved = { status: 'installed', path }
+    table[`GET ${api}`] = saved
+    return Response.json(saved)
+  }
+  const view = (app = await startApp(designer, table))
+  await until(() => view.text().includes('The designer was updated in Shadows. Update the local copy?'))
+  expect(view.text()).toContain('Claude designs with this project')
+  expect(view.button('Install agent')).toBeUndefined()
+  expect(view.button('Skip')).toBeUndefined()
+
+  act(() => view.button('Later')!.click())
+  expect(view.text()).toContain('Claude keeps using the local copy until you update it.')
+  expect(view.text()).not.toContain('Update the local copy?')
+  expect(view.calls).not.toContain(`PUT ${api}`)
+
+  await act(async () => view.button('Update')!.click())
+  await until(() => view.text().includes('Claude designer agent installed'))
+  expect(view.bodies.at(-1)).toMatchObject({ action: 'update', command_id: expect.any(String) })
+  expect(view.button('Update')).toBeUndefined()
+})
+
+it('an edited agent file offers no update', async () => {
+  const table = answers()
+  table[`GET ${api}`] = { status: 'conflict', path }
+  const view = (app = await startApp(designer, table))
+  await until(() => view.text().includes('Shadows could not use the existing agent path'))
+  expect(view.button('Update')).toBeUndefined()
+  expect(view.text()).not.toContain('Update the local copy?')
+})
+
 it('saves Codex designer additions separately from Planner instructions', async () => {
   const table = answers({ instructions: { body: 'Original Planner text', number: 3, created_at: '2026-12-10' } })
   const url = '/api/projects/p1/codex-designer-instructions'

@@ -2734,9 +2734,9 @@ export interface components {
             status: components["schemas"]["AgentSetupStatus"];
         };
         /** @enum {string} */
-        AgentSetupAction: "install" | "skip";
+        AgentSetupAction: "install" | "update" | "skip";
         /** @enum {string} */
-        AgentSetupStatus: "pending" | "installed" | "skipped" | "conflict";
+        AgentSetupStatus: "pending" | "installed" | "update_available" | "skipped" | "conflict";
         AgentTemplate: {
             instructions: string;
         };
