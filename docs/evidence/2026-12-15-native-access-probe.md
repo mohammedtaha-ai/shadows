@@ -109,6 +109,41 @@ the probe used `approvalPolicy: never`, `sandbox: read-only`.
      before this run, so the absence of user plugins is shown by the person's
      own installed plugins (`superpowers`, `codex`, `frontend-design`,
      `i-have-adhd`, …), not by `probe`/`other`.
+6. **Codex, plugins installed from OpenAI's remote catalog: isolated.** A
+   follow-up run on the same date, approved by Mohammed; nothing was installed
+   or removed. The dedicated home holds four remote installs under
+   `plugins/cache/openai-curated-remote/<name>/<version>/`, each with a
+   `.codex-remote-plugin-install.json` naming its `remote_plugin_id`, and no
+   entry in `config.toml`: `superpowers` 7.1.0 (15 skills, no servers, hooks or
+   apps), `plugin-management` 0.1.0, `work-pets` 0.1.6 and `visualize` 1.0.131
+   (each declares an app in `.app.json`).
+   - **Key.** The CLI names a remote install `<name>@openai-curated-remote`;
+     that key in the inline `plugins` table switches it.
+   - **Controls.** `features.plugins=true` with an empty table: no remote
+     plugin skill (38 skills, the `HOME` ones). All four keys `enabled=true`:
+     58 skills, including `plugin-management:plugin-management`,
+     `visualize:visualize` and `work-pets:{create-pet,pets,update-pet}`. Unlike
+     marketplace installs (finding 2 of the
+     [Codex probe](2026-12-14-codex-native-plugin-probe.md)), a remote install
+     is off unless its key is enabled.
+   - **The grant.** `plugins={"superpowers@openai-curated-remote"={enabled=true},`
+     the other three `={enabled=false}}` and
+     `skills.config=[{name="superpowers:brainstorming",enabled=false}]`, the
+     rest of the launch as above. `skills/list`: the 15 `superpowers:*` skills,
+     `superpowers:brainstorming` marked disabled, 53 in all. In a live turn the
+     Planner and the designer each named the other 14 `superpowers:*` skills as
+     available and `superpowers:brainstorming`, `visualize:visualize`,
+     `work-pets:pets` and `plugin-management:plugin-management` as unavailable.
+     Neither turn invoked a skill (the prompt said to run nothing), so "can use"
+     is shown by the model's list, not by a skill body.
+   - **Servers, hooks, apps.** No MCP tool call, no MCP startup event and no
+     approval request in either turn; the designer reported no MCP tool and no
+     app or connector. `features.apps=false` and `features.hooks=false` held.
+   - **Network.** With `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY` set to a dead
+     address, `skills/list` returned the same 53 skills (15 `superpowers:*`,
+     `brainstorming` disabled), while a model turn under the same proxy never
+     completed. Listing a remote plugin's skills needs only the local cache;
+     the turn needs the network for the model, as any turn does.
 
 ## Verdicts
 
@@ -119,6 +154,7 @@ the probe used `approvalPolicy: never`, `sandbox: read-only`.
 | Claude designer on the Planner route (finding 5) | isolated |
 | Codex Planner | isolated (the person's `HOME` skills recorded, not counted) |
 | Codex designer | isolated (the person's `HOME` skills recorded, not counted) |
+| Codex Planner and designer, a plugin from OpenAI's remote catalog (finding 6) | isolated: only the enabled remote plugin's skills, minus the one turned off; no server, hook or app; the opening reads the local cache only |
 
 ## Not shown
 
