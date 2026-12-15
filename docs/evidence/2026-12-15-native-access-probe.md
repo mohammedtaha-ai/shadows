@@ -4,7 +4,8 @@
 [the native extensions plan](../backend/plans/2026-12-13-native-extensions.md#task-b11-probe-what-each-real-agent-sees-with-a-granted-plugin).
 **CLIs:** Claude Code 2.1.347 through `@anthropic-ai/claude-agent-sdk` 0.3.318
 (the SDK the pinned ACP adapter uses), model `sonnet`; Codex CLI 0.177.3
-(`codex-win32-x64`), `codex app-server`. Both signed in on the subscription.
+(`codex-win32-x64`), `codex app-server`, and the Codex rows rerun on 0.177.4
+(finding 7). Both signed in on the subscription.
 
 ## Setup
 
@@ -144,6 +145,39 @@ the probe used `approvalPolicy: never`, `sandbox: read-only`.
      `brainstorming` disabled), while a model turn under the same proxy never
      completed. Listing a remote plugin's skills needs only the local cache;
      the turn needs the network for the model, as any turn does.
+7. **Codex 0.177.4 rerun (same date): both Codex cases match 0.177.3.** The
+   same launch and driver, the `codex.exe` of `codex-win32-x64` 0.177.4.
+   - **Marketplace plugins (finding 4): matches.** The scratch `probe` and
+     `other` plugins were installed in the dedicated home with
+     `codex plugin marketplace add` and `codex plugin add`, and removed the same
+     way afterwards; `config.toml` was byte-equal to its backup at the end.
+     Planner and designer: `skills/list` gave `probe:probe-a`, `probe:probe-b`
+     (40 in all with the `HOME` ones); each model named those two and called
+     `other:probe-other` unavailable. With `probe:probe-b` off in
+     `skills.config`: `probe:probe-b (disabled)` in `skills/list`, and the model
+     reported it unavailable. No server or hook marker was written in any run;
+     no `mcp__` tool from a plugin server. Reading a `SKILL.md` was again
+     refused by the probe's sandbox.
+   - **One unexplained answer.** In the `probe-b`-off run the model also named
+     `plugin-management:plugin-management`, `visualize:visualize` and
+     `work-pets:{create-pet,pets,update-pet}` (the remote installs, not in the
+     `plugins` table) as available, although `skills/list` in that same run did
+     not list them. Three reruns of that launch did not repeat it: asked to
+     copy its skills list verbatim, the model gave only `probe:probe-a`, from
+     `## Skills` in its developer instructions; asked whether `visualize`,
+     `work-pets` or `plugin-management` appear in its context, it answered
+     absent twice, once quoting a "Visualizations" paragraph of Codex's own
+     instructions. Recorded as unexplained, not as a leak; the run did not try
+     to use those skills.
+   - **Remote-catalog plugins (finding 6): matches.** Nothing installed or
+     removed. Empty `plugins` table: 38 skills, none from a remote plugin. All
+     four enabled: 58 (20 plugin skills). Superpowers only, `brainstorming` off:
+     53, 15 `superpowers:*` with `brainstorming` disabled; the same 53 with
+     every proxy pointed at a dead address. In live turns the Planner and the
+     designer each named the 14 other `superpowers:*` skills as available and
+     `superpowers:brainstorming`, `visualize:visualize`, `work-pets:pets`,
+     `plugin-management:plugin-management` as unavailable, with no app or
+     connector and no plugin MCP tool (only Codex's own built-in tools).
 
 ## Verdicts
 
@@ -152,9 +186,9 @@ the probe used `approvalPolicy: never`, `sandbox: read-only`.
 | Claude Planner | isolated |
 | Claude designer, as launched today (user, project, local sources) | leaks: every enabled user plugin's skills are loaded and its hooks run; the `skills:` preload does not apply to the main-thread agent |
 | Claude designer on the Planner route (finding 5) | isolated |
-| Codex Planner | isolated (the person's `HOME` skills recorded, not counted) |
-| Codex designer | isolated (the person's `HOME` skills recorded, not counted) |
-| Codex Planner and designer, a plugin from OpenAI's remote catalog (finding 6) | isolated: only the enabled remote plugin's skills, minus the one turned off; no server, hook or app; the opening reads the local cache only |
+| Codex Planner (0.177.3, 0.177.4) | isolated (the person's `HOME` skills recorded, not counted) |
+| Codex designer (0.177.3, 0.177.4) | isolated (the person's `HOME` skills recorded, not counted) |
+| Codex Planner and designer, a plugin from OpenAI's remote catalog (findings 6, 7; 0.177.3, 0.177.4) | isolated: only the enabled remote plugin's skills, minus the one turned off; no server, hook or app; the opening reads the local cache only |
 
 ## Not shown
 
