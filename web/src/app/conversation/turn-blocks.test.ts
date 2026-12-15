@@ -8,6 +8,7 @@ const entryRow = (entry: ThreadEntry): Row => ({ kind: 'entry', entry })
 
 function toolRow(entry: ThreadEntry): Row {
   const step: ToolStep = {
+    callId: null,
     key: entry.id, ordinal: entry.ordinal, tool: null, kind: null, title: entry.body, sentence: null,
     target: null, lines: null, status: 'completed', added: null, removed: null, diff: null,
     error: null, startedAt: null, finishedAt: null,

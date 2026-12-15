@@ -341,7 +341,8 @@ components:
       (plan: Plan, task: PlanTask) => void; subagents: readonly SubagentCard[]; onOpenSubagent: (id:
       string) => void; tools: Readonly<Record<string, ToolFrame>>; todos: Readonly<Record<string,
       readonly TodoItem[]>>; operations: readonly Operation[] | undefined; models: readonly Choice[];
-      harness: string; forkFrom: { projectId: string; threadId: string } | null; loading: boolean;
+      harness: string; forkFrom: { projectId: string; threadId: string } | null; toolSource?:
+      ToolSource; loading: boolean;
       reply: ShownReply | null; running: boolean; thinking: boolean; label: string | undefined }) =>
       JSX.Element"
     # Entries in order with the reply's cuts before the entries they were cut at, the running
@@ -359,14 +360,19 @@ components:
     # is not drawn here; `Messages` draws it as a `ToolGroup`.
   ToolGroup:
     signature: "(props: { steps: readonly ToolStep[]; ordinals: string; forkProjectId?: string;
-      forkThreadId?: string; forkEntryId?: string }) => JSX.Element"
+      forkThreadId?: string; forkEntryId?: string; source?: ToolSource }) => JSX.Element"
     # Memoised. One step is a line; two or more are a summary button (words, total time,
-    # '· N failed') that opens into numbered steps. Open while a step runs, unless the person
+    # '· N failed') that opens into one framed list of rows, divided by thin lines and not numbered. Open while a step runs, unless the person
     # chose; a link to a member's ordinal opens it. A failed step's `error` shows under its
     # line, clamped to six lines with Show all. Copy takes each step's line. An edit step with a diff
-    # (or counts without one) has its own chevron that opens `ToolDiff`; every numbered step keeps
-    # that chevron's column, so the numbers line up. A step that ended well shows a check where a
-    # running one shows a spinner.
+    # (or counts without one) opens `ToolDiff` in its row. A row of an ended call with a `callId`
+    # opens alone and reads the call once, only when opened, from `source` (the thread or the
+    # attempt; none, and the row does not open): the command in a code block above its output,
+    # a note when either was cut, "no text output" when the output is null, "Details are no
+    # longer available" when `available` is false, a skeleton while it loads. A running call has
+    # no detail. A step that ended well shows a check where a running one shows a spinner.
+    # `Messages` takes `toolSource` from its caller: the conversation its thread, the Run tab
+    # of an executor its attempt, the deleted conversation none.
   ToolDiff:
     signature: "(props: { diff: readonly DiffHunk[] | null }) => JSX.Element"
     # Lines with old and new numbers (none when a hunk has no start), added on green and removed on

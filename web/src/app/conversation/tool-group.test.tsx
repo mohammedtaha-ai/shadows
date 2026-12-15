@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 //
-// A run of tool calls as one line, opened into numbered steps.
+// A run of tool calls as one line, opened into framed rows, each opening alone to its command and output.
 
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -49,10 +49,10 @@ async function open(entries: ReturnType<typeof read>[], url = '/projects/p1/thre
   return a
 }
 
-const summary = () => document.querySelector<HTMLButtonElement>('[data-entry-kind="tool"] button[aria-expanded]')
+const summary = () => document.querySelector<HTMLButtonElement>('[data-entry-kind="tool"] button[aria-expanded]:not([aria-label])')
 
 describe('a tool group', () => {
-  it('a finished group is one closed line with its time, and opens into numbered steps', async () => {
+  it('a finished group is one closed line with its time, and opens into plain rows', async () => {
     const a = await open([
       read('a'),
       read('b', { started_at: '2026-10-31T10:00:01Z', finished_at: '2026-10-31T10:00:04Z' }),
@@ -60,12 +60,12 @@ describe('a tool group', () => {
     expect(summary()?.textContent).toContain('Read 2 files')
     expect(summary()?.textContent).toContain('4s')
     expect(summary()?.getAttribute('aria-expanded')).toBe('false')
-    expect(a.text()).not.toContain('1.')
+    expect(a.text()).not.toContain('Read a.ts')
     await act(async () => summary()?.click())
     expect(summary()?.getAttribute('aria-expanded')).toBe('true')
-    expect(a.text()).toContain('1.')
+    expect(a.text()).toContain('Read a.ts')
     expect(a.text()).toContain('Read b.ts')
-    expect(a.text()).toContain('2.')
+    expect(a.text()).not.toMatch(/\b1\.\s/)
   })
 
   it('a running group is open, spins, and counts its seconds', async () => {

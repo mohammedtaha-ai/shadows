@@ -328,6 +328,7 @@ function Conversation({
             operations={c.operations}
             models={session.state === 'ready' ? session.choices.models : []}
             harness={harness}
+            toolSource={{ kind: 'thread', id: threadId }}
             forkFrom={(roleId === 'planner' || !projectWorkspace) && c.known && c.running === null ? { projectId, threadId } : null}
             projectId={projectId}
             onPointAt={onPointAt}

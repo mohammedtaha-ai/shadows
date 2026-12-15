@@ -21,7 +21,7 @@ import { describeLabel } from './operational-label'
 import type { SubagentCard, TodoItem, ToolFrame } from '@/stream'
 import { TodoCard } from './todo-card'
 import { type Row, activityRows, liveSteps, withLiveSteps } from './activity-rows'
-import { ToolGroup } from './tool-group'
+import { ToolGroup, type ToolSource } from './tool-group'
 import { type Block, turnBlocks } from './turn-blocks'
 import { TurnBox } from './turn-box'
 import type { Cut, ShownReply } from './reply'
@@ -59,6 +59,7 @@ export function Messages({
   onOpenMockup,
   tools,
   todos,
+  toolSource,
 }: {
   entries: readonly ThreadEntry[] | undefined
   projectId: string
@@ -84,6 +85,8 @@ export function Messages({
   /** Where a fork from the last message goes; `null` unless the thread is
    * known to be idle. */
   forkFrom: { projectId: string; threadId: string } | null
+  /** Where a tool row reads its input and output; none, and its rows do not open. */
+  toolSource?: ToolSource
   /** The stream has not caught up yet: history is still arriving. */
   loading: boolean
   reply: ShownReply | null
@@ -169,6 +172,13 @@ export function Messages({
       : turnBlocks(rows, runningOp, entries ?? NO_ENTRIES),
     [rows, runningOp, entries, harness],
   )
+  // Callers pass a fresh object each render; the rows are memoised on a stable one.
+  const sourceKind = toolSource?.kind
+  const sourceId = toolSource?.id
+  const source = useMemo<ToolSource | undefined>(
+    () => (sourceKind === undefined || sourceId === undefined ? undefined : { kind: sourceKind, id: sourceId }),
+    [sourceKind, sourceId],
+  )
   const drawRow = (row: Row) => row.kind === 'text' ? (
     <motion.li key={row.key} {...appear}>
       <ReplyText text={row.text} />
@@ -178,6 +188,7 @@ export function Messages({
       key={row.key}
       row={row}
       answered={answered.get(row.steps.at(-1)?.key ?? row.key)}
+      toolSource={source}
       {...forkProps(row, forkFrom, forkAt)}
     />
   ) : (
@@ -277,12 +288,14 @@ export function Messages({
 function ToolRow({
   row,
   answered,
+  toolSource,
   forkProjectId,
   forkThreadId,
   forkEntryId,
 }: {
   row: Extract<Row, { kind: 'tools' }>
   answered: string | undefined
+  toolSource: ToolSource | undefined
   forkProjectId?: string
   forkThreadId?: string
   forkEntryId?: string
@@ -291,6 +304,7 @@ function ToolRow({
     <motion.li {...appear} data-entry-kind='tool' className='group space-y-1.5'>
       <ToolGroup
         steps={row.steps}
+        {...(toolSource === undefined ? {} : { source: toolSource })}
         ordinals={row.steps.flatMap((step) => (step.ordinal === null ? [] : [step.ordinal])).join(',')}
         {...(forkProjectId !== undefined && forkThreadId !== undefined && forkEntryId !== undefined
           ? { forkProjectId, forkThreadId, forkEntryId }

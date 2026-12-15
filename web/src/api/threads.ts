@@ -4,6 +4,8 @@ import type { components } from './schema'
 import type { TurnSettings } from './sessions'
 import { client, DAEMON_URL, unwrap, unwrapEmpty } from './transport'
 
+export type ToolCallRead = components['schemas']['ToolCallRead']
+
 export const threadKeys = {
   list: (projectId: string) => ['projects', projectId, 'threads'],
   detail: (threadId: string) => ['threads', threadId, 'detail'],
@@ -40,6 +42,15 @@ export function threadEntriesKey(threadId: string) {
 
 export function entriesQuery(threadId: string) {
   return queryOptions({ queryKey: threadEntriesKey(threadId), queryFn: () => listEntries(threadId) })
+}
+
+/** What one tool call ran and returned, read from the CLI's transcript. Read once the call has ended: the answer does not change. */
+export function threadToolCallQuery(threadId: string, call: string) {
+  return queryOptions({
+    queryKey: [...threadKeys.detail(threadId), 'tool', call],
+    queryFn: () => unwrap(client.GET('/api/threads/{id}/tools/{call}', { params: { path: { id: threadId, call } } })),
+    staleTime: Infinity,
+  })
 }
 
 /** Queue events invalidate this query so waiting messages follow the stream. */

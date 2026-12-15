@@ -124,6 +124,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attempts/{id}/tools/{call}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An attempt's tool call, read from its executor's transcript. */
+        get: operations["attempt_tool_call"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/aylul/agent-template": {
         parameters: {
             query?: never;
@@ -2383,6 +2400,23 @@ export interface paths {
         put?: never;
         /** Requests that the adapter stop one background task. */
         post: operations["stop_task"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/threads/{id}/tools/{call}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A planning thread's tool call, read from its session's transcript. */
+        get: operations["thread_tool_call"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5958,6 +5992,18 @@ export interface components {
             target?: string | null;
             tool?: string | null;
         };
+        /**
+         * @description What the tool call ran and what it returned. `available` is false when the
+         *     CLI's transcript, its session or the call cannot be found; the other fields
+         *     are then null and false. A field longer than 256 KiB is cut and flagged.
+         */
+        ToolCallRead: {
+            available: boolean;
+            input: string | null;
+            input_truncated: boolean;
+            output: string | null;
+            output_truncated: boolean;
+        };
         ToolLive: {
             id: string;
             kind: components["schemas"]["CallKind"];
@@ -6468,6 +6514,48 @@ export interface operations {
                 };
             };
             /** @description the session could not be terminated */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    attempt_tool_call: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The attempt */
+                id: components["schemas"]["AttemptId"];
+                /** @description The tool call card's id */
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolCallRead"];
+                };
+            };
+            /** @description no such attempt */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -13791,6 +13879,39 @@ export interface operations {
             };
             /** @description Harness request failed */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    thread_tool_call: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The thread */
+                id: components["schemas"]["ThreadId"];
+                /** @description The tool call card's id */
+                call: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolCallRead"];
+                };
+            };
+            /** @description no such thread */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
