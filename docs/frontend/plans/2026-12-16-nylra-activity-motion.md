@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give Shadows a static NYLRA workspace mark, seven truthful activity poses, and a floating way back to the streaming reply, with a development preview linked from Companion Studio.
+**Goal:** Give Shadows a static NYLRA workspace mark and seven truthful activity poses, with a development preview linked from Companion Studio. The floating way back to the streaming reply is its own plan, [2026-12-16-jump-to-latest.md](2026-12-16-jump-to-latest.md).
 
 **Architecture:** Keep SVG artwork, timing and the visual vocabulary in the shared web UI. The open conversation projects existing facts into one visual state and shares it with its own surfaces and the corresponding sidebar row. The development preview imports the same renderer through web Vite, while AYLUL Studio links out without loading web source.
 
@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- “Motion: bounded; no continuous decorative animation. Reduced motion is respected.”
+- “Motion: bounded; no continuous decorative animation. Reduced motion is respected.” T2 amends this LOOK line to: “Motion: bounded. A live activity indicator repeats only while its activity is true; nothing else animates continuously. Reduced motion is respected.” Until T2 lands, no task adds a repeating animation.
 - “Color never replaces the text or icon of an operation state.”
 - “Keep the disclosure arrow, CLI and activity state separate.”
 - Production defaults are 1.25× and a 33 CSS px square in the transcript. The workspace mark never moves.
@@ -24,9 +24,8 @@
 
 1. A paused or reduced-motion user can recognize the pen, hourglass and result without seeing a frame advance (T2).
 2. A previous operation's tool, permission or trailing reply cannot override the current operation on reconnect (T3).
-3. A long reply, delayed image or shrinking viewport during a smooth jump cannot strand the reader or fight a new upward gesture (T5).
-4. Switching quickly between a planner and linked designer cannot leave activity on the wrong role or replay an old success (T4, T6).
-5. Starting only one dev server, or shipping either production bundle, cannot introduce a dependency on the other workspace's Studio (T7).
+3. Switching quickly between a planner and linked designer cannot leave activity on the wrong role or replay an old success (T4, T5).
+4. Starting only one dev server, or shipping either production bundle, cannot introduce a dependency on the other workspace's Studio (T6).
 
 ---
 
@@ -40,14 +39,12 @@ C:/Users/Mohammed/.codex/visualizations/2026/12/15/01a27bb9-a26f-7ff0-a12f-9cf82
 
 The snapshot is a reference only. Keep the four-piece silhouette, orbit, pen tip following the ink and independent controls. Its timer drives simulated data, its size toggle scales an entire stage, and its paths approximate the original. Production uses a real 33 px component, explicit activity inputs and final artwork matched to the PNG. Never import the HTML, sample plan, global IDs, synthetic progress or inline script into the application.
 
-| Root file at planning time | Purpose |
+| Tracked reference | Purpose |
 |---|---|
-| `35271c2e-8226-4878-947f-038b94d919ff-no-bg.png` | NYLRA transparent shape and rightward lean |
-| `nylra-icon.jpg` | Check violet-to-pink contrast on white |
-| `9ca07b12-7544-4c92-9130-7ed4cb33a213-no-bg.png` | Separate AYLUL reference |
-| `aylul-icon.jpg` | AYLUL white-background reference |
+| `assets/nylra/nylra-reference.png` | NYLRA transparent shape and rightward lean, cropped to the shape, 1024 px |
+| `assets/nylra/nylra-icon-on-white.jpg` | Check violet-to-pink contrast on white, 1024 px |
 
-All four are untracked at baseline. Keep them intact. T1 uses the two NYLRA references from this checkout, records the normalized paths in tracked source, and makes later tasks independent of local originals. Preserve the AYLUL workspace's current mark. No global brand rename, app icon replacement or second identity switcher.
+Both are 1024 px copies of Mohammed's 4096 px originals, which stay local and untracked at the repository root with the two AYLUL references; no task reads, moves or deletes those. T1 fits the paths from the tracked copies and records them in tracked source, so later tasks need no image. Preserve the AYLUL workspace's current mark. No global brand rename, app icon replacement or second identity switcher.
 
 ### Playback contract
 
@@ -72,7 +69,6 @@ Paths below use `W = web/src`, `A = web/src/app`, `C = web/src/app/conversation`
 | Shared web presentation | `A/activity-mark.tsx` inline SVG, `A/activity-geometry.ts` normalized paths, `A/activity-motion.ts` deterministic sampling, `A/activity-presence.tsx` mounted conversation presentation bridge |
 | Web composition | `A/shell.tsx` provider above sidebar and outlet, `W/index.css` theme and focus styles |
 | Conversation | `C/activity-visual.ts` fact projection, `C/use-activity-visual.ts` live inputs and terminal lifetime, `C/conversation.tsx` wiring, `C/messages.tsx` tail and viewport, `C/status-badge.tsx` compact icon, `C/agent-board.tsx` board status, `C/permission-card.tsx` live match reuse |
-| Follow behavior | `C/use-message-follow.ts` sole pin owner, `C/jump-to-latest.tsx` accessible action |
 | Sidebar | `S/workspace-switcher.tsx` fixed symbol, `S/thread-list.tsx` separate activity slot |
 | Development | `web/activity-studio.html`, `web/activity-studio.tsx` standalone Vite entry, `D/studio.html` local link, desktop tests and README |
 | Documentation | `docs/frontend/codebase/README.md` (MAP), `docs/frontend/specs/2026-11-01-visual-direction.md` (LOOK), `C/contract.yaml`, `S/contract.yaml`, `D/src/features/companion/studio/contract.yaml` |
@@ -106,6 +102,7 @@ For each task run its RED command under `web/` unless stated. A test failure mus
 - [ ] Write `keeps a readable mid-pose without ticking`: mock reduced motion, render writing, assert `expect(svg.dataset.activity).toBe('writing')`, `expect(raf).not.toHaveBeenCalled()` on the isolated motion scheduler. Verify idle, still and controlled preview allocate no clock, hidden tab pauses, cleanup cancels the last frame.
 - [ ] RED: `npx vitest run src/app/activity-motion.test.ts src/app/activity-mark.test.tsx` fails on missing samples.
 - [ ] Port the reference arrays `pen/tool/glass/error/done`, stroke path and piece ordering to geometry. Use cosine interpolation `(1-cos(πp))/2` after clamping. Match reference seconds before speed scaling: thinking starts .35 over 3.2, other entries .32 over 1.55, return starts 1.8 before end over 1.5. Writing follows path from 2.4 to 7.1, lifts by 7.9. Sample stroke length once, offset the pen by its rotated tip. Keep the full pen and its glow inside the viewport. No samples from untrusted HTML at runtime.
+- [ ] Amend LOOK's motion line to the wording in Global Constraints, in this commit.
 - [ ] Use local SVG refs and one cancellable requestAnimationFrame loop per visible live mark. Use motion/react reduced-motion preference, visibilitychange and IntersectionObserver. No per-frame React state in production. Reset only on state or operation identity changes. Controlled progress clamps to [0,1]. For still/reduced use midpoint, idle uses the leaf. Compact sizes ≤20 use the legible still silhouette without dust or blur. Limit bloom to the main mark, reserve stable layout independent of rotation.
 - [ ] GREEN: repeat both tests and gates. Check StrictMode remount and two instances with different phases.
 - [ ] Commit `git commit -m "Animate NYLRA activity poses with deterministic SVG frames"`.
@@ -140,23 +137,7 @@ For each task run its RED command under `web/` unless stated. A test failure mus
 - [ ] GREEN: repeat tests and gates. Verify transitions at 33 px with light/dark themes and no layout shift on each delta.
 - [ ] Commit `git commit -m "Show current activity in conversation and board surfaces"`.
 
-### Task 5: Floating return to live output
-
-**Files:** Create `C/use-message-follow.ts`, `C/jump-to-latest.tsx`, `C/use-message-follow.test.tsx`, `C/jump-to-latest.test.tsx`. Modify `C/messages.tsx`, `C/conversation.tsx`, `C/conversation.test.tsx`, `C/contract.yaml`, `W/index.css`, MAP, LOOK.
-
-**Interfaces:** `useMessageFollow(threadId: string, entries: readonly ThreadEntry[] | undefined): {scroller: React.RefObject<HTMLDivElement|null>; content: React.RefObject<HTMLOListElement|null>; detached: boolean; jump: () => void}` owns location hash and all scroll listeners. Pass `threadId?: string` to Messages from Conversation, fall back to location.pathname for other mounted readers. `JumpToLatest({state,onJump}: {state: ActivityState; onJump: () => void}): React.JSX.Element`.
-
-- [ ] Test `uses the existing pin boundary` with a simulated 1000 px scrollHeight and 500 px viewport. Assert at scrollTop 453 `expect(detached()).toBe(false)`, at 452 true. Send deltas and resize while detached, assert scrollTop remains 452. Include no overflow, a hash loaded after entries, and route change.
-- [ ] Test `resumes on latest bottom and yields to manual scroll`. Drive animation frames, increase scrollHeight to 1260 mid-jump, assert `expect(el.scrollTop).toBe(760)` after the jump, then follow new deltas. A new upward wheel, touch drag, keyboard scroll or scrollbar drag cancels the jump. Reduced motion reaches 760 immediately. Unmount releases observer, listeners and frame.
-- [ ] Test `returns by mouse, keyboard and touch` on a native button. Assert `expect(button.getAttribute('aria-label')).toBe('Jump to latest message')`, single activation, fresh pose while detached, safe arrow after completion, disappearance on pin and no activation on hover. Test opening the dock while detached.
-- [ ] RED: `npx vitest run src/app/conversation/use-message-follow.test.tsx src/app/conversation/jump-to-latest.test.tsx src/app/conversation/conversation.test.tsx` fails before the hook and control exist.
-- [ ] Move existing pinned, followed and hash effects out of Messages. Keep strict gap <48 pin detection. Use refs for pinned/detached/jumping and publish React state only on a boundary change. Observe the scroller and ol with ResizeObserver for delayed media, composer height and dock reflow. While pinned follow content. While detached retain position and hide only when naturally back at bottom. Honor the existing one-time pathname + hash target first. Reset on thread change.
-- [ ] Animate jump for 260 ms with `1-(1-p)^3` easing from the start to the current maximum each frame. Ignore own scroll events while jumping. On finish snap to the latest maximum, re-pin and resume. Cancel on user input, new hash, route change or unmount. No global window scroll or focus theft.
-- [ ] Put an absolute button in a relative flex-1 min-h-0 wrapper beside the scroller, centered 12 px above its lower edge, outside the ol. Use a 44 px hit target with a 33 px moving mark. Mouse hover and focus-visible crossfade to Lucide ArrowDown in 140 ms, restore on leave/blur. Coarse pointers get a visible arrow cue and first-tap action. Reduced motion swaps immediately. After activity ends while detached keep an arrow to unread output. Hide when pinned, empty, loading without content, or in a read-only surface. No jump from an unsolicited delta.
-- [ ] GREEN: repeat tests and gates. Browser-check the real hover, touch and keyboard paths in T7's acceptance matrix.
-- [ ] Commit `git commit -m "Return to the latest reply without disturbing readers"`.
-
-### Task 6: Mirror activity beside the selected sidebar conversation
+### Task 5: Mirror activity beside the selected sidebar conversation
 
 **Files:** Create `A/activity-presence.tsx`, `A/activity-presence.test.tsx`. Modify `A/shell.tsx`, `C/conversation.tsx`, `S/thread-list.tsx`, `C/contract.yaml`, `S/contract.yaml`, MAP, LOOK. Test `S/sidebar.test.tsx`.
 
@@ -169,14 +150,14 @@ For each task run its RED command under `web/` unless stated. A test failure mus
 - [ ] GREEN: repeat tests and gates. Confirm 100 inactive rows open no extra connections. The list alone has no verified live activity for other sessions. Broader coverage needs a separately approved data source.
 - [ ] Commit `git commit -m "Mirror the selected conversation activity in the sidebar"`.
 
-### Task 7: Development motion preview accessible from Companion Studio
+### Task 6: Development motion preview accessible from Companion Studio
 
 **Files:** Create `web/activity-studio.html`, `web/activity-studio.tsx`, `web/activity-studio.test.tsx`. Modify `web/tsconfig.app.json`, `D/studio.html`, `D/tests/companion/studio.spec.ts`, `D/tests/companion/production.test.ts`, `D/src/features/companion/studio/contract.yaml`, `D/README.md`, `web/README.md`. Keep `D/src/features/companion/studio/CompanionStudio.tsx` and both production entry graphs untouched.
 
-**Interfaces:** `ActivityStudio(): React.JSX.Element` consumes T2's renderer, state type and duration function. Mount only under `import.meta.env.DEV` at a dedicated root. Development link contract is `http://127.0.0.1:5184/activity-studio.html`. This is a proposed new local preview endpoint served by Vite, not a Core API or production route.
+**Interfaces:** `ActivityStudio(): React.JSX.Element` consumes T2's renderer, state type and duration function. Mount only under `import.meta.env.DEV` at a dedicated root. Development link contract is `http://localhost:5173/activity-studio.html`: the web dev server the project already runs (`.claude/launch.json` entry `web`, Vite's default port), so no new server or port. `localhost`, not `127.0.0.1`: that server binds Vite's default host, which may be IPv6 only. This is a local preview page served by Vite, not a Core API or production route.
 
 - [ ] Write `plays a selected state without auto-advancing` with happy-dom, createRoot, act and a mocked clock. Assert `expect(speed.textContent).toBe('1.25×')`, speed cycle `[1.5,2,1,1.25]`, initial thinking, writing still selected after 16 seconds, progress stays constant on pause, replay resets time, seek pauses, exact width 33 in compact view. Keyboard-select all seven poses. Assert no API call.
-- [ ] Add desktop Playwright test `character studio offers the local motion preview`. Navigate explicitly to `/studio.html` after existing fixture setup. Assert `await expect(page.getByRole('link',{name:'Activity motion'})).toHaveAttribute('href','http://127.0.0.1:5184/activity-studio.html')`. Keep it local, no second server for this test. Add a production assertion rejecting the preview URL and module in companion output.
+- [ ] Add desktop Playwright test `character studio offers the local motion preview`. Navigate explicitly to `/studio.html` after existing fixture setup. Assert `await expect(page.getByRole('link',{name:'Activity motion'})).toHaveAttribute('href','http://localhost:5173/activity-studio.html')`. Keep it local, no second server for this test. Add a production assertion rejecting the preview URL and module in companion output.
 - [ ] RED: from web run `npx vitest run activity-studio.test.tsx`. From apps/desktop run `npx playwright test studio.spec.ts -g "local motion preview"`. Expect missing component and link respectively.
 - [ ] Extend tsconfig.app include with both root TSX files explicitly. Use a separate Vite HTML input for dev only, outside public and outside normal production inputs. Load web index.css and existing theme classes. Recreate the reference's isolated state tabs, preview stage, demo writing rows, 33 px/enlarged toggle, light/dark toggle, pause, replay, speed and range 0–1000. Use a single controlled preview clock. On speed change preserve progress. Seeking works while paused. Reduced motion starts paused on a meaningful pose. No settings storage.
 - [ ] Put an ordinary development-only anchor outside the desktop Studio React root, new tab with noopener noreferrer. Add the web preview start command beside it as local help if the server is absent. Never auto-open or prefetch. Document the two commands below, and keep companion production entries unchanged.
@@ -185,23 +166,22 @@ For each task run its RED command under `web/` unless stated. A test failure mus
 
 ## Manual acceptance and evidence
 
-After T7 start these in separate terminals from the repo root. The preview server works alone. Existing companion development uses the second command.
+After T6 start the two servers the project already defines in `.claude/launch.json`: `web` (port 5173) and `studio` (port 5174). From a terminal at the repo root:
 
 ```powershell
-npm --prefix web run dev -- --host 127.0.0.1 --port 5184 --strictPort
-npm --prefix apps/desktop run dev -- --port 5185 --strictPort
+npx --prefix web vite web
+npx --prefix apps/desktop vite apps/desktop --host 127.0.0.1 --port 5174 --strictPort
 ```
 
-Open [Character Studio](http://127.0.0.1:5185/studio.html), follow Activity motion, and compare [web preview](http://127.0.0.1:5184/activity-studio.html) with the archived mockup. Then use the project's normal configured `shadows serve` and connected web client for real conversation checks. Keep the following evidence separate from fixture results.
+Open [Character Studio](http://127.0.0.1:5174/studio.html), follow Activity motion, and compare [web preview](http://localhost:5173/activity-studio.html) with the archived mockup. Then use the project's normal configured `shadows serve` and connected web client for real conversation checks. Keep the following evidence separate from fixture results.
 
 - [ ] Compare all seven states paused at entry, midpoint and exit at 1.25×. Capture both themes at 33 px plus enlarged pen tip and separated leaves. Check the static Shadows menu, existing AYLUL identity and no clipped glow at 100% and 200% zoom.
-- [ ] Run a long plan reply in a test project. Scroll up, read through new tokens, hover and leave, click the arrow, repeat using Tab + Enter and touch. Check 390 px and 1030 px widths, RTL text, dock open/closed and composer growth. Switch threads during a jump. Check a hash link still lands on its entry.
 - [ ] Use a benign permission prompt on a test conversation. Confirm the hourglass appears only while waiting, answer manually through the original card, and verify state clears. Test disconnection, cancellation, failure and successful completion separately. Never manufacture a real approval or post automatically.
 - [ ] Profile a long stream. Verify no per-frame transcript render, zero clocks for static/reduced/hidden marks, no new subscriptions on sidebar expansion and no leaked callbacks after navigation. Review console and daemon logs. Report provider scenarios not exercised as pending.
 - [ ] Record tested commit, commands, screenshots, observed states, failures and limitations in the execution report. Run the repository branch gate once before PR per AGENTS.md. Keep generated API files unchanged. No release or merge approval is implied.
 
 ## Self-review and approval boundary
 
-T1 owns artwork and static identity. T2 owns seven pose definitions and rate. T3 owns fact precedence. T4 displays them. T5 owns navigation and follow. T6 handles the selected row. T7 supplies the reusable preview and production exclusion checks. All five review risks have named tests. T1 → T2 → T3 → T4 → T5/T6 is the integration order. T7 depends on T2 for development, with final acceptance after T5 and T6.
+T1 owns artwork and static identity. T2 owns seven pose definitions, rate and the LOOK motion line. T3 owns fact precedence. T4 displays them. T5 handles the selected row. T6 supplies the reusable preview and production exclusion checks. All four review risks have named tests. T1 → T2 → T3 → T4 → T5 is the integration order. T6 depends on T2 for development, with final acceptance after T5.
 
 Approval includes the proposed local Studio link, selected-row scope, small still icons and one-shot results. A persistent settings editor, a live overview of every background session and new AYLUL animation artwork are separate decisions. After approval, assign stage IDs in the owning workspaces, keeping web work and the desktop link under their respective owners. Until then this plan and the archived reference are the only deliverables.
