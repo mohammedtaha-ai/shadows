@@ -26,6 +26,25 @@ flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d6
 Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
 `npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
 
+### F-176 · Tool calls as separate rows that open to their command and result
+
+Mohammed (2026-12-16), with a screenshot of Claude's desktop app: the "Ran N tools" box is one
+header with a chevron, then one row per tool call, rows divided by a thin line inside one
+framed list, no numbering and no inner "Used 10 tools, searched 2 times" box. Each row opens on
+its own and shows the call's input (a command in a code block) and below it its output, from
+B-296's `input`, `output` and their `*_truncated` flags ("output cut at 16 KiB"). A row without
+either keeps its title and status and has no chevron. Diffs keep their current view inside the
+row. Depends on B-296.
+
+- Files: `web/src/app/conversation/turn-box.tsx`, `tool-group.tsx` and their tests,
+  `activity-rows.ts` (`ToolStep` gains `input`, `output` and the two flags from the card),
+  `web/src/api/schema.d.ts` regenerated (`npm run gen:api`), the conversation `contract.yaml`
+  and the frontend code map if a file is added.
+- Keep: live rows (no input/output yet) and their spinner, status icons, durations, hash links
+  opening the box, and the Agent board's counts.
+- Tests: a row opens and closes alone; a command shows in a code block above its output; a
+  truncated output says so; a row with neither has no chevron; old entries render unchanged.
+
 ### F-173 through F-175 · Linked conversations, previews and task references
 
 - [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `a77873d4`, `ec2b5338`, `fe5b0aac`.

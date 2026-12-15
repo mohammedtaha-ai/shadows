@@ -36,6 +36,28 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
+### B-296 · A tool call keeps what it was given and what it returned
+
+Mohammed (2026-12-16): opening one tool call in a conversation shows the command or arguments it
+ran and the result it returned, as Claude's desktop app does. Medium change, no plan.
+
+- Today `ToolCallCard` (`crates/shadows-agent/src/events/tool.rs`) stores name, target, status,
+  times and diff; `core-turns` (`src/tools.rs`) already gathers `ToolFacts.input`, `texts` and
+  `output` for every call from both harnesses (ACP `rawInput`/`rawOutput`/content, Codex
+  `arguments`) and drops them when it writes the card.
+- Add `input: Option<String>` and `output: Option<String>` to the card. `input` is the shell
+  command itself when the call is one (the `command` field, joined if it is an array), else the
+  arguments as pretty JSON. `output` is the content texts joined, else `rawOutput` (a string as
+  is, other JSON pretty). Each is capped at 16 KiB on a character boundary, with
+  `input_truncated` / `output_truncated: bool` (serde default false) set when cut. Absent stays
+  `None`, so cards written before this read as they did.
+- Owner: `core-turns` writes the card; `shadows-agent` owns the type. Update both contracts,
+  regenerate `api/openapi.json` (`cargo test -p shadows --test openapi`), and leave the live
+  `ToolLive` frame unchanged.
+- Tests: `core-turns` — a command call keeps its command and output; a JSON-arguments call keeps
+  pretty arguments; a 20 KiB output is cut to 16 KiB with `output_truncated`; a call with no
+  input or output keeps `None`. `shadows-agent` — an old card without the fields deserializes.
+
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
 - [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `8f1a57f0`, `4b579287`, `fed51823`.
