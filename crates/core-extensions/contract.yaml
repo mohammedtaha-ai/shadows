@@ -133,6 +133,7 @@ shared_in_transaction:
   claim_native: Check identity and reserve the package in one write.
   finish_native: Record the provider outcome or a separately identified observation, and raise the package's generation.
   generations: Read the generation each package reached through a recorded change.
+  project_directory: Read a live project's folder through Projects, NotFound otherwise.
   require_project: Prove a project is live in the caller's snapshot.
   save_access: Recheck the revision and generations, apply the batch and record its acknowledgement.
   native_replay: Classify the person command before any provider call.
