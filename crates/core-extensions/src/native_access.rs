@@ -1,5 +1,5 @@
 use super::{
-    Extensions, ExtensionsError, Inventory, NativeAccessScope, NativeCli, NativeEffect, NativeItem,
+    Extensions, ExtensionsError, NativeAccessScope, NativeCli, NativeEffect, NativeItem,
     NativeKind, NativeRole, NativeSource, NativeStatus, NativeTiming, native_cli::NativeRequest,
     native_policy::NativePolicy,
 };
@@ -163,6 +163,14 @@ impl Extensions {
                         };
                         rule.applies = NativeTiming::NextOpen;
                     }
+                    if item.kind == NativeKind::Skill
+                        && item.parent_key.is_some()
+                        && rule.scope == NativeAccessScope::Agent
+                        && rule.effective == NativeEffect::Unknown
+                    {
+                        rule.scope = NativeAccessScope::Blocked;
+                        rule.reason = Some("Grant the plugin before choosing its skills.".into());
+                    }
                     rules.push(rule);
                 }
             }
@@ -239,9 +247,9 @@ impl Extensions {
         if revision != expected_revision {
             return Err(ExtensionsError::NativeConflict);
         }
-        // A revoke and turning a skill back on match saved rows exactly and read
-        // no inventory; a grant and turning a skill off are verified first.
-        let (mut enables, mut disables, mut turn_on, mut offs) = (vec![], vec![], vec![], vec![]);
+        // Only an exact saved grant can be revoked without reading inventory.
+        let (mut enables, mut disables, mut turn_on, mut switches) =
+            (vec![], vec![], vec![], vec![]);
         for change in &changes {
             let saved = stored
                 .iter()
@@ -261,17 +269,20 @@ impl Extensions {
                         .iter()
                         .any(|g| g.role == change.role && g.item_key == g.package_key) =>
                 {
-                    offs.push(change)
+                    switches.push(change)
                 }
                 (false, None) => return Err(ExtensionsError::NativeConflict),
-                (true, _) if is_off => turn_on.push(change.clone()),
+                (true, _) if is_off => {
+                    switches.push(change);
+                    turn_on.push(change.clone());
+                }
                 (true, _) => enables.push(change),
             }
         }
-        let (verified, turn_off) = match enables.is_empty() && offs.is_empty() {
+        let (verified, turn_off) = match enables.is_empty() && switches.is_empty() {
             true => (Vec::new(), Vec::new()),
             false => {
-                self.verify_enables(cli, &profile, &stored, &off, &enables, &offs)
+                self.verify_enables(cli, &profile, &stored, &off, &enables, &switches)
                     .await?
             }
         };
@@ -316,9 +327,9 @@ impl Extensions {
         stored: &[StoredGrant],
         off: &[StoredOff],
         enables: &[&AccessChange],
-        offs: &[&AccessChange],
+        switches: &[&AccessChange],
     ) -> Result<(Vec<VerifiedGrant>, Vec<StoredOff>), ExtensionsError> {
-        let (data, status) = self.native.read(cli, NativeRequest::Installed, false).await;
+        let (data, status) = self.native.read(cli, NativeRequest::Installed, true).await;
         let snapshot = data
             .filter(|_| status == NativeStatus::Ready)
             .ok_or_else(|| {
@@ -326,8 +337,10 @@ impl Extensions {
                     "The installed inventory is unavailable. Refresh it and try again.".into(),
                 )
             })?;
-        let mut turn_off = Vec::with_capacity(offs.len());
-        for change in offs {
+        let mut turn_off = Vec::with_capacity(switches.len());
+        let parents: Vec<_> = stored.iter().map(|g| g.package_key.clone()).collect();
+        let generations = self.store.generations(cli, profile, &parents).await?;
+        for change in switches {
             let skill = snapshot
                 .items
                 .iter()
@@ -346,13 +359,18 @@ impl Extensions {
             if !snapshot.items.iter().any(|p| {
                 p.key == plugin_key
                     && p.kind == NativeKind::Plugin
+                    && NativePolicy.classify(p, change.role, cli).scope == NativeAccessScope::Agent
                     && stored.iter().any(|g| {
                         g.item_key == p.key
                             && g.role == change.role
+                            && g.generation == generations.get(&p.key).copied().unwrap_or(0)
                             && g.item_revision == p.revision
                     })
             }) {
                 return Err(ExtensionsError::NativeConflict);
+            }
+            if change.enabled {
+                continue;
             }
             if off
                 .iter()
@@ -369,11 +387,10 @@ impl Extensions {
         }
         let mut verified = Vec::with_capacity(enables.len());
         for change in enables {
-            if stored.iter().any(|g| {
-                g.item_key == change.item_key
-                    && g.role == change.role
-                    && g.item_revision == change.item_revision
-            }) {
+            if stored
+                .iter()
+                .any(|g| g.item_key == change.item_key && g.role == change.role)
+            {
                 return Err(ExtensionsError::NativeConflict);
             }
             let item = snapshot
@@ -384,47 +401,20 @@ impl Extensions {
             if item.revision != change.item_revision {
                 return Err(ExtensionsError::NativeConflict);
             }
-            let package_key = match &item.parent_key {
-                None => {
-                    let component_granted = stored.iter().any(|g| {
-                        g.package_key == item.key && g.item_key != item.key && g.role == change.role
-                    }) || enables.iter().any(|o| {
-                        o.role == change.role
-                            && snapshot.items.iter().any(|i| {
-                                i.key == o.item_key && i.parent_key == Some(item.key.clone())
-                            })
-                    });
-                    if component_granted {
-                        return Err(ExtensionsError::InvalidNative(
-                            "A package and its component cannot be granted to one role.".into(),
-                        ));
-                    }
-                    item.key.clone()
-                }
-                Some(parent) => {
-                    let package = snapshot
-                        .items
-                        .iter()
-                        .find(|i| i.key == *parent && i.installed)
-                        .ok_or_else(|| {
-                            ExtensionsError::InvalidNative(
-                                "The package of this component is not installed.".into(),
-                            )
-                        })?;
-                    let whole_package = enables
-                        .iter()
-                        .any(|o| o.item_key == *parent && o.role == change.role)
-                        || stored
-                            .iter()
-                            .any(|g| g.item_key == *parent && g.role == change.role);
-                    if package.inventory != Inventory::Complete || whole_package {
-                        return Err(ExtensionsError::InvalidNative(
-                            "A package and its component cannot be granted to one role.".into(),
-                        ));
-                    }
-                    parent.clone()
-                }
-            };
+            if item.parent_key.is_some() {
+                return Err(ExtensionsError::InvalidNative(
+                    "Grant the plugin first, then choose its skills.".into(),
+                ));
+            }
+            if stored
+                .iter()
+                .any(|g| g.package_key == item.key && g.role == change.role)
+            {
+                return Err(ExtensionsError::InvalidNative(
+                    "Remove the earlier skill decision before granting this plugin.".into(),
+                ));
+            }
+            let package_key = item.key.clone();
             let rule = NativePolicy.classify(item, change.role, cli);
             if rule.scope != NativeAccessScope::Agent {
                 return Err(ExtensionsError::InvalidNative(rule.reason.unwrap_or_else(

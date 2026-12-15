@@ -35,7 +35,7 @@ async fn installed(app: &app::App) -> Value {
     let (status, receipt) =
         app::call(app, "POST", &format!("{MARKET}/changes"), Some(reviewed)).await;
     assert_eq!((status, &receipt["state"]), (200, &json!("succeeded")));
-    let (_, page) = app::call(app, "GET", &format!("{MARKET}?tab=skills"), None).await;
+    let (_, page) = app::call(app, "GET", &format!("{MARKET}?tab=installed"), None).await;
     page["items"][0].clone()
 }
 
@@ -54,14 +54,14 @@ fn rule_for<'a>(access: &'a Value, item: &Value, role: &str) -> &'a Value {
         .expect("a rule for the item and role")
 }
 
-/// The installed skill's package.
-fn package_of(access: &Value, item: &Value) -> Value {
+/// A skill inside this installed plugin.
+fn child_of(access: &Value, item: &Value) -> Value {
     access["rules"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|r| r["item"]["key"] == item["parent_key"])
-        .expect("a rule for the package")["item"]
+        .find(|r| r["item"]["parent_key"] == item["key"] && r["item"]["kind"] == "skill")
+        .expect("a rule for the child")["item"]
         .clone()
 }
 
@@ -81,7 +81,7 @@ async fn access_is_atomic_and_replay_precedes_inventory() {
     let item = installed(&app).await;
     let (other_project, _) = app::other_project(&app).await;
     let allow = decision(&item, "ui_ux", true);
-    let blocked = decision(&package_of(&read(&app, &path).await, &item), "ui_ux", true);
+    let blocked = decision(&child_of(&read(&app, &path).await, &item), "ui_ux", true);
     let request = edit("first", &initial, vec![allow.clone()]);
     let first = app::call(&app, "PUT", &path, Some(request.clone())).await;
     assert_eq!(first.0, 200, "{}", first.1);
@@ -104,7 +104,7 @@ async fn access_is_atomic_and_replay_precedes_inventory() {
 }
 
 #[tokio::test]
-async fn skill_level_decision_stays_revocable_offline() {
+async fn plugin_decision_stays_revocable_offline() {
     let dir = tempfile::tempdir().unwrap();
     let app = native::changes(dir.path(), "normal").await;
     let path = access_path(&app.project);
@@ -163,7 +163,7 @@ async fn a_reinstalled_package_keeps_a_saved_grant_blocked() {
     );
     change(&app, "remove", "remove-1").await;
     change(&app, "install", "install-2").await;
-    let (_, page) = app::call(&app, "GET", &format!("{MARKET}?tab=skills"), None).await;
+    let (_, page) = app::call(&app, "GET", &format!("{MARKET}?tab=installed"), None).await;
     let reinstalled = page["items"][0].clone();
     assert_eq!(reinstalled["key"], item["key"]);
     assert_eq!(reinstalled["revision"], item["revision"]);
@@ -326,7 +326,7 @@ async fn a_malformed_delta_is_refused_and_the_plugin_switch_stays_closed() {
     let allow = decision(&item, "ui_ux", true);
     let duplicate = vec![
         allow.clone(),
-        decision(&package_of(&initial, &item), "ui_ux", true),
+        decision(&child_of(&initial, &item), "ui_ux", true),
     ];
     let many: Vec<_> = (0..101)
         .map(|i| {
@@ -402,7 +402,7 @@ async fn only_proved_rows_are_grantable() {
         let url = format!("/api/projects/{}/native-access/{cli}", app.project);
         let access = read(&app, &url).await;
         for role in ["planner", "ui_ux"] {
-            for (name, scope) in [("kit", "agent"), ("layout", "agent"), ("docs", "blocked")] {
+            for (name, scope) in [("kit", "agent"), ("layout", "blocked"), ("docs", "blocked")] {
                 let rule = access["rules"]
                     .as_array()
                     .unwrap()
@@ -417,5 +417,66 @@ async fn only_proved_rows_are_grantable() {
             }
         }
     }
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn plugin_children_need_parent_approval() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = native::changes(dir.path(), "normal").await;
+    let path = access_path(&app.project);
+    let _ = installed(&app).await;
+    let access = read(&app, &path).await;
+    let child = &access["rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["item"]["kind"] == "skill")
+        .unwrap()["item"];
+    let request = edit("direct", &access, vec![decision(child, "planner", true)]);
+    assert_eq!(app::call(&app, "PUT", &path, Some(request)).await.0, 422);
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn plugin_revision_change_requires_revoking_old_exclusions() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = native::changes(dir.path(), "normal").await;
+    let path = access_path(&app.project);
+    let _ = installed(&app).await;
+    let access = read(&app, &path).await;
+    let items = access["rules"].as_array().unwrap();
+    let plugin = &items
+        .iter()
+        .find(|r| r["item"]["kind"] == "plugin")
+        .unwrap()["item"];
+    let child = &items.iter().find(|r| r["item"]["kind"] == "skill").unwrap()["item"];
+    let send = async |id: &str, item: &Value, enabled: bool| {
+        let request = edit(
+            id,
+            &read(&app, &path).await,
+            vec![decision(item, "planner", enabled)],
+        );
+        app::call(&app, "PUT", &path, Some(request)).await.0
+    };
+    assert_eq!(send("allow", plugin, true).await, 200);
+    assert_eq!(send("exclude", child, false).await, 200);
+    std::fs::write(
+        dir.path()
+            .join("codex/plugins/cache/personal/layout/1/skills/layout/SKILL.md"),
+        "---\nname: layout\n---\nchanged",
+    )
+    .unwrap();
+    // The catalog still holds the old revision. Restoring it must re-read the provider.
+    assert_eq!(send("restore-old", child, true).await, 409);
+    let fresh = read(&app, &path).await;
+    let updated = &rule_for(&fresh, plugin, "planner")["item"];
+    assert_ne!(updated["revision"], plugin["revision"]);
+    assert_eq!(send("replace", updated, true).await, 409);
+    assert_eq!(send("remove", plugin, false).await, 200);
+    assert_eq!(send("fresh", updated, true).await, 200);
+    let after = read(&app, &path).await;
+    assert_eq!(after["saved"][0]["skills_off"], json!([]));
+    assert_eq!(rule_for(&after, child, "planner")["enabled"], true);
     app::shut_down_app(app).await;
 }

@@ -179,13 +179,18 @@ async fn run_pair(planner: NativeCli, designer: NativeCli) -> PairEvidence {
     let url = format!("/api/projects/{project}/native-access/{}", name(designer));
     change(a, &base, "install").await;
     let (_, skills) = app::call(a, "GET", &format!("{base}?tab=skills"), None).await;
-    let item = skills["items"]
+    let sibling = skills["items"]
         .as_array()
         .unwrap()
         .iter()
-        .find(|i| i["name"] == "layout")
+        .find(|i| i["name"] == "sibling")
         .unwrap_or_else(|| panic!("missing skill {skills}"));
+    let installed = app::call(a, "GET", &format!("{base}?tab=installed"), None)
+        .await
+        .1;
+    let item = &installed["items"][0];
     edit(a, &url, item, true).await;
+    edit(a, &url, sibling, false).await;
     let opening = |role| service.native_opening(project, designer, role);
     let selected = opening(NativeRole::UiUx).await.unwrap();
     assert_eq!(selected.skills(), ["layout:layout"], "{selected:?}");

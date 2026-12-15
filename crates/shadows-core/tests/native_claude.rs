@@ -261,7 +261,9 @@ fn files(dir: &Path) -> Vec<String> {
 async fn claude_preload_does_not_authorize_siblings() {
     let w = World::start().await;
     let agent_before = std::fs::read(w.claude.join("agents/ui-ux.md")).unwrap();
-    w.decide("layout", NativeRole::Planner, true, "grant").await;
+    w.decide("kit", NativeRole::Planner, true, "grant").await;
+    w.decide("sibling", NativeRole::Planner, false, "exclude-grant")
+        .await;
 
     let (status, report) = w.turn(&w.thread, "report", "report").await;
     assert_eq!(status, "Completed", "{report}");
@@ -305,14 +307,15 @@ async fn claude_preload_does_not_authorize_siblings() {
 #[tokio::test]
 async fn revoked_item_is_absent_from_the_next_resume() {
     let w = World::start().await;
-    w.decide("layout", NativeRole::Planner, true, "grant").await;
+    w.decide("kit", NativeRole::Planner, true, "grant").await;
+    w.decide("sibling", NativeRole::Planner, false, "exclude-grant")
+        .await;
     let (status, first) = w.turn(&w.thread, "first", "report").await;
     assert_eq!(status, "Completed", "{first}");
     assert_eq!(strings(&first["options"]["skills"]), ["kit:layout"]);
     let native_id = first["session"].as_str().unwrap().to_owned();
 
-    w.decide("layout", NativeRole::Planner, false, "revoke")
-        .await;
+    w.decide("kit", NativeRole::Planner, false, "revoke").await;
     // Any provider read from here on would stall past the turn's wait.
     std::fs::write(w.claude.join("scenario"), "timeout").unwrap();
     w.core.harness().close_session(&w.thread).await.unwrap();

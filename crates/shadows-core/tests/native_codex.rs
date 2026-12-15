@@ -270,10 +270,13 @@ async fn codex_ignores_ambient_and_rejects_replaced_components() {
     assert!(w.agent_row("kit", NativeRole::Planner).await);
     assert!(!w.agent_row("kit-docs", NativeRole::Planner).await);
     assert!(w.agent_row("kit", NativeRole::UiUx).await);
-    assert!(w.agent_row("layout", NativeRole::Planner).await);
-    w.decide("layout", NativeRole::Planner, true, "planner")
+    assert!(!w.agent_row("layout", NativeRole::Planner).await);
+    w.decide("kit", NativeRole::Planner, true, "planner").await;
+    w.decide("sibling", NativeRole::Planner, false, "exclude-planner")
         .await;
-    w.decide("layout", NativeRole::UiUx, true, "designer").await;
+    w.decide("kit", NativeRole::UiUx, true, "designer").await;
+    w.decide("sibling", NativeRole::UiUx, false, "exclude-designer")
+        .await;
 
     let (status, planner) = w.launch(&w.planner, "p1").await;
     assert_eq!(status, "Completed", "{planner}");
@@ -345,13 +348,14 @@ async fn codex_ignores_ambient_and_rejects_replaced_components() {
 #[tokio::test]
 async fn revoked_item_is_absent_from_the_next_codex_resume() {
     let w = World::start().await;
-    w.decide("layout", NativeRole::Planner, true, "grant").await;
+    w.decide("kit", NativeRole::Planner, true, "grant").await;
+    w.decide("sibling", NativeRole::Planner, false, "exclude-grant")
+        .await;
     let (status, first) = w.launch(&w.planner, "first").await;
     assert_eq!(status, "Completed", "{first}");
     assert!(first.contains("features.plugins=true"));
 
-    w.decide("layout", NativeRole::Planner, false, "revoke")
-        .await;
+    w.decide("kit", NativeRole::Planner, false, "revoke").await;
     // Any provider read from here on would stall past the turn's wait.
     std::fs::write(w.home.join("scenario"), "timeout").unwrap();
     w.core.harness().close_session(&w.planner).await.unwrap();
