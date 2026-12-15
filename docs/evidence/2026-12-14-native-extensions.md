@@ -1,7 +1,7 @@
 # Native extensions: project and provider matrix
 
 **Date:** 2026-12-14. **Base commit:** `d99736b9`. **Task:** B9 of
-[the native extensions plan](../backend/plans/2026-12-13-native-extensions.md#task-b9-exercise-the-full-project-and-provider-matrix).
+the native extensions plan `docs/backend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe` (task B9).
 
 This file records what ran. A row marked "not run" is not evidence of anything,
 and no fixture row is provider acceptance.

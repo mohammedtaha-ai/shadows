@@ -1,7 +1,7 @@
 # Extensions in the web: fixture journeys and layout check
 
 **Date:** 2026-12-14. **Base commit:** `7cb9990c` (branch `codex/codex-cli-0.175`). **Task:** F7 of
-[the native extensions plan](../frontend/plans/2026-12-13-native-extensions.md).
+the native extensions plan `docs/frontend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe`.
 Backend evidence: [2026-12-14-native-extensions.md](2026-12-14-native-extensions.md).
 
 A fixture row is not provider acceptance. A row marked "not run" proves nothing.

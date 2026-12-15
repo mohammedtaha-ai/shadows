@@ -32,8 +32,8 @@ Return every running attempt followed by at most 20 ended attempts. Order within
 
 ## Backend answer
 
-As asked. [Core Runs](../../../crates/core-runs/contract.yaml) owns the summary and resolves titles through Plans for the exact recorded versions. Existing project and thread streams provide refresh and activity. See [B-291](../../backend/plans/2026-12-10-project-executions.md).
+As asked. [Core Runs](../../../crates/core-runs/contract.yaml) owns the summary and resolves titles through Plans for the exact recorded versions. Existing project and thread streams provide refresh and activity. See B-291 (`docs/backend/plans/2026-12-10-project-executions.md` at `ec9a1dbe`).
 
 ## Frontend reply
 
-Accepted with the conversation side panel plan. F-171 uses the generated response and the existing read-only Run view.
+Accepted with the conversation side panel plan. F-171 (`docs/frontend/stages.md` at `ec9a1dbe`) uses the generated response and the existing read-only Run view.

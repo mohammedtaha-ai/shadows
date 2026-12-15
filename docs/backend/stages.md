@@ -5,36 +5,6 @@ This file tracks the existing Shadows Core backend only. See
 
 ## Now
 
-### Native extensions
-
-[Approved plan](plans/2026-12-13-native-extensions.md) · follow each packet's files and tests.
-
-- [x] B1: Browse the Claude marketplace from a regular project installation · Accepted shared request. No AYLUL prerequisite.
-- [x] B2: Discover the configured Codex market without blocking Claude · B1
-- [x] B3: Inspect native packages, skills and MCP without loading them · B1–B2
-- [x] B4: Record native changes and deliver reviewed Claude install and removal · B3
-- [x] B5: Manage Codex installations through the dedicated profile · B4. Managed session acceptance is tracked in B8–B9.
-- [x] B6: Save project access using explicit role and provider identity · B3–B5
-- [x] B7: Apply verified Claude inputs before a Planner or designer starts · B6. Amendment approved 2026-12-14: no per-session records; resume and fork are never refused for an access change
-- [x] B8: Verify Codex role isolation in the managed home · B7. Codex amendment approved 2026-12-14: exact-name skill, plugin and MCP inputs per session; apps and hooks stay disabled, root untrusted
-- [x] B9: Exercise the full project and provider matrix · B7–B8. Four pairings pass on the fixture; no real provider row ran (signed-in disposable profiles needed), so the capability matrix stays OPEN for the F7 human run. Widened: `crates/shadows/tests/fixtures/app.rs` (`assemble_profiles` made `pub(super)`), `crates/fake-acp/contract.yaml`
-- [x] B10: Group the Claude catalog by who publishes it · B1. Approved 2026-12-14 with the catalog-sections mockup. Widened: `shadows-http/src/openapi.rs`, `shadows-core/src/lib.rs` (register `NativeOrder`, HTTP bundle)
-- [x] B11: Probe what each real agent sees with a granted plugin · B7–B9. Evidence only. Approved 2026-12-15. Claude designer leaks user plugins and its `skills:` is not preloaded as main thread: finding 5 verifies the project-only route used in B12
-- [x] B12: Grant a whole plugin, delivered per role and CLI · B11. Plugin on = all its skills, each can be turned off; Claude designer takes the Planner route (project settings only), proved in B11 finding 5. Approved 2026-12-15
-- [x] B13: Open the rows the probe proved (automated checks only, testing11 live acceptance with Mohammed) · B11, B12. Approved 2026-12-15
-
-### Project roles and independent design
-
-[Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
-
-- [x] B1: Persist project roles independently of conversation links
-- [x] B2: Resolve Draft, Frozen and completed work by entry path
-- [x] B3: Create standalone designers and guard publication
-- [x] B3a: Edit targets and confirm designer suggestions
-- [x] B4: Read the current implementation and adjacent Screens
-- [x] B5: Deliver an approved design with an optional confirmed question
-
-
 Rules for every task: CLAUDE.md "Code structure"; its strict rule binds every task: start at
 `AppCore`, work only in the owning service. Live keys: only `OPENROUTER` and `API_KEY_MINIMAX`,
 read with a loop, never `. ./.env`, never printed or committed. Before dispatch the controller
@@ -61,26 +31,10 @@ guided MCP tools (B-269 to B-275). B-262, the external agents' live acceptance, 
 PR #81 (`4345a65d`) is on `main`: external approvals (B-276 to B-284). A decision names who proposed it; an
 external agent approves its own vision, map and roadmap proposals and accepts its own decision after asking the
 person; Core lists what waits for the person, and the person can decline it. B-281's live acceptance is done
-(2026-12-06). Its tasks are in the Shipped table. B-262 and B-199 stay open.
+(2026-12-06). Its tasks are in the Shipped table. B-262 and B-199 stay open. PR #82 (`2bdb2c81`) is on `main`: the Rasid run's improvements (B-285 to B-289). PR #83 (`ec9a1dbe`) is on `main`: native extensions (B1 to B13), project roles (B1 to B5, B3a), the project execution summary (B-291) and the designers' configuration (B-292). Their tasks are in the Shipped table; B-290 and B-293 to B-295 stay open.
 
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
-
-### B-291 · Serve the project execution summary
-- Status: done
-- Plan: [Task 1](plans/2026-12-10-project-executions.md#task-1--serve-the-project-execution-summary)
-- Read: `crates/core-runs/contract.yaml`, `docs/shared/requests/2026-12-10-project-executions.md`
-- Touch: Task 1 **Files**
-- Needs: accepted project executions request
-- Verified: 18 run-route tests, 10 OpenAPI tests and the backend code map pass. The route test checks the exact 20 recent IDs, project isolation, legacy timestamp precision, nullable labels and thread identity.
-
-### B-292 · Configure project UI/UX designers
-
-- Status: done
-- Plan: [Task 1](plans/2026-12-10-ui-ux-mockups.md#task-1--configure-the-codex-designer-and-install-the-claude-project-agent)
-- Read: `crates/core-projects/contract.yaml`, `crates/core-instructions/contract.yaml`, `crates/core-extensions/contract.yaml`, `docs/shared/requests/2026-12-10-ui-ux-mockups.md`
-- Touch: Task 1 **Files**
-- Verified: 3 agent setup, 11 switch, 10 OpenAPI and 1 code map tests. Opening provider sessions with the saved settings belongs to Task 2.
 
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
@@ -126,6 +80,8 @@ A shipped task's entry, and its plan once deleted, are in this file in Git at th
 | #79 | The last five backend review fixes: a call-hierarchy question bounded by one deadline and a root cap (B-244); the map's parents indexed once during validation (B-245); usage rows folded as SQLite returns them (B-246); one table for the crate dependency rules (B-247); the suspended name index and the `shadows-index` crate removed, migration `0082` drops `code_tag` (B-248). Also: test temp files under `target/tmp`; `fake-acp` and `fake-codex` built once per nextest run; `.claude/settings.json` enables the Rust and TypeScript language-server plugins | B-244 to B-248 | `6680cfd8` |
 | #80 | External agents like the Planner: a project grant on the Planner's task calls (B-249); vision, map and roadmap proposals, decisions and design elements kept with their provenance (B-250, B-251); an executor chosen by an external agent (B-252); the external inventory grown to the Planner's (B-253); each attempt's report kept for its author, one wait over MCP and HTTP, and a task run that says its result waits (B-257 to B-261); the review findings and every notice to its author (B-263 to B-268); guided MCP tools: every shape finding reported, `project_state` answers the stage's next steps, `draft_start` takes `command_id` and links outcomes, `draft_prepare` removed (B-269 to B-274); the `testing10` acceptance with no guessed refusal (B-275; evidence `docs/evidence/2026-11-29-guided-mcp-tools-live.md`). Late CI fixes: the desktop job creates `target/tmp` before cargo, migration `0084`'s checksum is pinned, six stale tests are updated. B-262 stays open | B-249 to B-261, B-263 to B-275 (B-262 open); F-153 to F-157 | `ec50f66f` |
 | #81 | External approvals: a decision names who proposed it and every proposal keeps its connection (B-276); an external agent approves its own vision, map and roadmap proposals (B-277) and accepts its own decision (B-278) after asking the person (B-279); route registration split by domain (B-280); what waits for the person, listed by Core (B-282); the person declines a pending proposal and the decline is served over HTTP (B-283, B-284); the live acceptance with Claude Code and the browser (B-281; evidence `docs/evidence/2026-12-06-external-approvals-live.md`; plan `docs/backend/plans/2026-12-05-external-approvals.md` at `4345a65d`). The web's "Waiting for you" queue (F-158 to F-164; plan `docs/frontend/plans/2026-12-05-waiting-for-you.md` at `4345a65d`) | B-276 to B-284; F-158 to F-164 | `4345a65d` |
+| #82 | The Rasid run's improvements: a confirmation shows what it waits for, the agent is told how to wait, a large plan is read in summary and patched by field, paths stay in the project and missing reads warn, and each attempt's spend is read from the CLI's transcript (plan `docs/backend/plans/2026-12-07-improvements.md` for B-290) | B-285 to B-289 | `2bdb2c81` |
+| #83 | Native extensions: marketplace browsing, native changes, access per project role and provider, the managed Codex home, the provider matrix and plugin grants (plan `docs/backend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe`; [spec](specs/2026-12-13-native-extensions.md)); project roles and standalone designers (plan `docs/backend/plans/2026-12-12-project-agent-roles.md` at `ec9a1dbe`); the project execution summary (plan `docs/backend/plans/2026-12-10-project-executions.md` at `ec9a1dbe`); the designers' configuration (plan `docs/backend/plans/2026-12-10-ui-ux-mockups.md`, Task 1) | Native B1 to B13; roles B1 to B5 and B3a; B-291; B-292 | `ec9a1dbe` |
 
 Replaced or dropped without being built: B-97, B-98, B-119 (by slice 2), B-102, B-110 (with the
 critic), B-112 (by the Planner's judgment), B-115, B-116 (by B-125 and B-126). Their entries are in
@@ -166,15 +122,16 @@ this file at `db760593`.
 - Outcome acceptance is not recorded by Shadows: no owner decides an outcome's acceptance items ([§18.3 OPEN](../core/specs/2026-10-03-project-planning-workspace-design.md#183-roadmap-outcomes), 2026-11-26; [future](../core/future.md)).
 - Python checks left inconclusive by `__pycache__` (live-run finding 5 of `docs/evidence/2026-11-29-guided-mcp-tools-live.md`): the checks' owner; no task yet.
 - The crate dependency table (`docs/backend/stages.md` at `6680cfd8`) holds production and build edges only: a dev-only edge between service crates is no longer checked, where the old `Cargo.lock` tests held it too. A test fake (`fake-acp`, `fake-codex`) is refused as a production edge.
+- Native extensions (PR #83, `ec9a1dbe`): the capability matrix in [the native extensions spec](specs/2026-12-13-native-extensions.md) stays OPEN, since no real provider row ran (signed-in disposable profiles needed); F7's human run closes it. B13's live acceptance with Mohammed (testing11) is not run.
+- B-289's two real-provider usage tests compiled and remain pending; Mohammed reserved them (`docs/backend/stages.md` at `2bdb2c81`).
 
 ## Open
 
 B-244 to B-248 are done and shipped in PR #79 (`6680cfd8`), so the backend review fixes have no task
 left; their entries are in `docs/backend/stages.md` at `6680cfd8`. B-199 is open, paused: the
-`testing8` run is finished and its findings below remain. The tasks that PRs #75 to #81
+`testing8` run is finished and its findings below remain. The tasks that PRs #75 to #83
 delivered are in the Shipped table, and their open remainders are in Known and left. B-262
-is the one external-agent task left open, in its section above. The branch `feature/improvements`
-builds B-285 to B-290, in the last section of this file.
+is the one external-agent task left open, in its section above. B-290, the Rasid run's live acceptance, is the one task of that run left open, in its section at the end.
 
 ### B-199 · Finish the testing8 live run, and the findings it left
 
@@ -254,55 +211,11 @@ Plan: [improvements](plans/2026-12-07-improvements.md), approved by Mohammed on 
 Specs: [executors §4 "What an attempt spent" and §5.4 "The wait is visible"](specs/2026-11-08-executors-design.md);
 [guided MCP tools §6](specs/2026-11-28-guided-mcp-tools-design.md#6-a-large-plan-read-and-edited-in-parts-mohammed-2026-12-07).
 Shared request: [`2026-12-07-improvements.md`](../shared/requests/2026-12-07-improvements.md),
-accepted 2026-12-07. Web plan: `docs/frontend/plans/2026-12-07-improvements.md`.
+accepted 2026-12-07. Web plan: `docs/frontend/plans/2026-12-07-improvements.md` at `2bdb2c81`.
 
 Rules for every task here: the plan's "Global Constraints", and its task section is the task's
 full text (files, interfaces, tests, commands). Usage is never written to Shadows' database.
 The order below is the build order; B-290 runs last.
-
-### B-285 · The confirmation is visible, and a done mark says which refusal
-- Status: done
-- Plan: docs/backend/plans/2026-12-07-improvements.md#b-285--the-confirmation-is-visible-and-a-done-mark-says-which-refusal
-- Needs: none
-- Read: `crates/core-runs/contract.yaml` (`confirmation`, `done_checks`); `crates/core-runs/src/checks.rs`; `crates/core-runs/src/store/marks.rs`; `crates/project-state/src/next.rs` (`task_steps`)
-- Touch: the plan's B-285 **Files**
-- Widened: `crates/shadows-core/src/lib.rs`, `crates/shadows-core/tests/runs_attempts/contract_check.rs`, `crates/shadows/tests/planner_mcp.rs`, `crates/shadows-http/src/contract.yaml`, `crates/shadows-mcp/src/contract.yaml`
-- Done when: `cargo test -p shadows-core --test runs_attempts`, `cargo test -p shadows-core --test project_state_next` and `cargo test -p shadows --test runs_routes --test openapi` pass, with the plan's new tests
-
-### B-286 · The agent is told how to wait
-- Status: done
-- Plan: docs/backend/plans/2026-12-07-improvements.md#b-286--the-agent-is-told-how-to-wait
-- Needs: none
-- Read: `crates/shadows-mcp/src/contract.yaml`; `crates/core-runs/contract.yaml` (`author_wait`)
-- Touch: the plan's B-286 **Files**
-- Done when: `cargo test -p shadows --test mcp_server --test mcp_tools` passes, with the plan's three new tests
-
-### B-287 · A large plan read in summary, a task patched by field
-- Status: done
-- Plan: docs/backend/plans/2026-12-07-improvements.md#b-287--a-large-plan-read-in-summary-a-task-patched-by-field
-- Needs: none
-- Read: `crates/core-plans/contract.yaml` (`get_for`, `task_for`, `edit`, agreements); `crates/core-plans/src/ops.rs`
-- Touch: the plan's B-287 **Files**
-- Done when: `cargo test -p core-plans --test workflow_rules` and `cargo test -p shadows --test planner_mcp --test openapi` pass, with the plan's new tests
-
-### B-288 · Paths stay in the project; missing reads warn; returns say `()`; one executor for many tasks
-- Status: done
-- Plan: docs/backend/plans/2026-12-07-improvements.md#b-288--paths-stay-in-the-project-missing-reads-warn-returns-say--one-executor-for-many-tasks
-- Needs: B-287 (both touch `crates/core-plans/src/lib.rs` and `model.rs`)
-- Read: `crates/core-plans/contract.yaml` (`present_files`); `crates/core-runs/src/executor_choice.rs`; `crates/core-runs/src/store/executor_choice.rs`
-- Touch: the plan's B-288 **Files**
-- Widened: `crates/core-plans/src/write_paths.rs` and `crates/core-plans/Cargo.toml` (globset moves from `crates/core-runs/Cargo.toml`; `crates/core-runs/src/scope.rs` matches through it, so a read warning and the write scope match by one rule), `crates/core-plans/src/ops.rs`, `crates/core-plans/src/store/edit.rs`, `docs/codebase/README.md`, `docs/shared/requests/2026-12-07-improvements.md` (`EditOutcome.warnings`)
-- Done when: `cargo test -p core-plans --test workflow_rules --test task_contract`, `cargo test -p shadows-core --test runs_attempts`, `cargo test -p shadows-core --test project_state_next` and `cargo test -p shadows --test planner_mcp --test openapi` pass, with the plan's new tests
-
-### B-289 · What an attempt spent, read from the CLI's transcript
-- Status: done
-- Plan: docs/backend/plans/2026-12-07-improvements.md#b-289--what-an-attempt-spent-read-from-the-clis-transcript
-- Needs: B-285 (both touch `crates/core-runs/src/model.rs` and `lib.rs`)
-- Read: `crates/core-runs/contract.yaml`; `crates/core-harness/contract.yaml`; `crates/shadows-agent/src/codex/mapping.rs`; `crates/shadows-agent/src/claude.rs`
-- Touch: the plan's B-289 **Files**
-- Widened: `crates/core-threads/src/lib.rs`, `crates/core-threads/src/store/thread.rs` and `crates/core-threads/contract.yaml` (`Threads::harness_session_id`), `crates/core-harness/src/live.rs`, `crates/shadows-agent/src/codex.rs`, `crates/shadows-agent/contract.yaml`, `crates/core-grants/contract.yaml`, `crates/shadows-core/src/lib.rs`, `crates/shadows-core/tests/runs_attempts.rs`, `crates/shadows/tests/openapi.rs`
-- Verified: `cargo test -p shadows-agent --lib --test transcript --test codex`, `cargo test -p shadows-core --test runs_attempts` and `cargo test -p shadows --test runs_routes --test openapi --test codemap --test planner_mcp` passed.
-- Live acceptance: Mohammed reserved both real-provider usage tests. They compiled and remain pending.
 
 ### B-290 · Acceptance: the Rasid gaps, live
 - Status: todo

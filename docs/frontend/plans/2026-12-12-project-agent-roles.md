@@ -11,7 +11,7 @@
 
 **Tech Stack:** React, TypeScript, Vite, TanStack Router and Query, generated OpenAPI types, existing UI components and theme tokens, SVG, Vitest.
 
-**Spec:** [Shared request](../../shared/requests/2026-12-12-project-agent-roles.md) · [Core plan](../../backend/plans/2026-12-12-project-agent-roles.md) · [original linked flow](../../shared/requests/2026-12-10-ui-ux-mockups.md)
+**Spec:** [Shared request](../../shared/requests/2026-12-12-project-agent-roles.md) · Core plan `docs/backend/plans/2026-12-12-project-agent-roles.md` at `ec9a1dbe` · [original linked flow](../../shared/requests/2026-12-10-ui-ux-mockups.md)
 
 ## Global Constraints
 
