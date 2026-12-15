@@ -528,6 +528,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/extensions/native/{cli}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_catalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/native/{cli}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["change_native"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/native/{cli}/changes/{command_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_receipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/native/{cli}/changes/{command_id}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reconcile_native"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/extensions/native/{cli}/items/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["native_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/external-connections": {
         parameters: {
             query?: never;
@@ -857,6 +937,24 @@ export interface paths {
         patch: operations["update_project"];
         trace?: never;
     };
+    "/api/projects/{id}/agent-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reports the Claude designer agent setup for this project. */
+        get: operations["get_agent_setup"];
+        /** Installs or skips the Claude designer agent with the person's consent. */
+        put: operations["set_agent_setup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/agreements": {
         parameters: {
             query?: never;
@@ -1050,6 +1148,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/codex-designer-extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["project_codex_designer_extensions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/codex-designer-extensions/{kind}/{item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_project_codex_designer_extension"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/codex-designer-instructions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_designer_instructions"];
+        put: operations["save_designer_instructions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/conversation-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["conversation_roles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/decisions": {
         parameters: {
             query?: never;
@@ -1092,6 +1254,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["decline_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/design-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["design_targets"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1254,6 +1432,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/executions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The project's running and recently ended attempts. */
+        get: operations["project_executions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/map-proposals": {
         parameters: {
             query?: never;
@@ -1296,6 +1491,102 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["decline_map_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/mockups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_mockups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_mockup_revision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_mockup_revision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/handoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["handoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_mockup_revision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/native-access/{cli}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["project_native_access"];
+        put: operations["set_project_native_access"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1520,6 +1811,22 @@ export interface paths {
         put?: never;
         /** Creates a planning thread in a project. */
         post: operations["create_thread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/threads/{parent}/design-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start_design_session"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1780,6 +2087,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["resend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/threads/{id}/design-target-suggestions/{entry_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismiss_suggestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/threads/{id}/design-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_design_targets"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2284,6 +2623,26 @@ export interface components {
             number: number;
             text: string;
         };
+        AccessChange: {
+            enabled: boolean;
+            item_key: string;
+            item_revision: string;
+            role: components["schemas"]["NativeRole"];
+        };
+        AccessEdit: {
+            changes: components["schemas"]["AccessChange"][];
+            command_id: string;
+            expected_profile: string;
+            /** Format: int64 */
+            expected_revision: number;
+        };
+        AccessSaved: {
+            cli: components["schemas"]["NativeCli"];
+            profile_id: string;
+            project_id: components["schemas"]["ProjectId"];
+            /** Format: int64 */
+            revision: number;
+        };
         /**
          * @description The account's limits as last reported by the harness. A
          *     window the harness did not report is `None`, never estimated.
@@ -2370,6 +2729,14 @@ export interface components {
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
         };
+        AgentSetup: {
+            path: string;
+            status: components["schemas"]["AgentSetupStatus"];
+        };
+        /** @enum {string} */
+        AgentSetupAction: "install" | "update" | "skip";
+        /** @enum {string} */
+        AgentSetupStatus: "pending" | "installed" | "update_available" | "skipped" | "conflict";
         AgentTemplate: {
             instructions: string;
         };
@@ -2493,6 +2860,11 @@ export interface components {
             /** Format: int64 */
             ordinal: number;
             thread_id: components["schemas"]["ThreadId"];
+        };
+        ApproveMockup: {
+            command_id: string;
+            /** Format: int64 */
+            expected_screen_revision: number;
         };
         ApprovePlan: {
             /** @description The idempotency key, scoped to the plan version. */
@@ -2748,6 +3120,8 @@ export interface components {
             model: string;
         };
         /** @enum {string} */
+        ChangeState: "running" | "succeeded" | "failed" | "unknown" | "observed_present" | "observed_absent";
+        /** @enum {string} */
         CheckOutcome: "passed" | "failed" | "timed_out" | "inconclusive" | "not_run";
         /** @description What the executor reported alongside what Shadows independently observed. */
         CheckResult: {
@@ -2928,11 +3302,11 @@ export interface components {
             slug: string;
         };
         CreateThread: {
-            /** @description The idempotency key, scoped to the project. */
+            agent_role?: string | null;
             command_id: string;
-            /** @description The CLI for this conversation; `claude-code` when omitted. */
             harness?: string | null;
             profile?: string | null;
+            targets?: components["schemas"]["ScreenScope"][];
             title: string;
         };
         DecisionAccept: {
@@ -3037,6 +3411,15 @@ export interface components {
             /** @description The Planner's thread id. */
             written_by: string;
         };
+        DesignHandoff: {
+            action?: components["schemas"]["HandoffAction"];
+            command_id: string;
+            destination: components["schemas"]["PlannerDestination"];
+            note?: string | null;
+            question?: null | components["schemas"]["HandoffQuestion"];
+        };
+        /** Format: uuid */
+        DesignOfferId: string;
         DesignOp: {
             before?: null | components["schemas"]["OutcomeId"];
             content: components["schemas"]["OutcomeContent"];
@@ -3108,6 +3491,55 @@ export interface components {
             kind: "PlanLinkRemove";
             plan: components["schemas"]["PlanId"];
         };
+        /** @enum {string} */
+        DesignOrigin: "standalone" | "linked";
+        DesignPage: {
+            items: components["schemas"]["DesignTarget"][];
+            next?: string | null;
+        };
+        DesignScreenRef: {
+            id: string;
+            /** Format: int64 */
+            revision: number;
+        };
+        DesignTarget: {
+            behind: boolean;
+            build_state: components["schemas"]["BuildState"];
+            /** Format: int64 */
+            built_revision?: number | null;
+            confirmed?: null | components["schemas"]["Confirmation"];
+            eligible: boolean;
+            implemented_files: components["schemas"]["ElementTask"][];
+            name: string;
+            reason?: string | null;
+            route?: string | null;
+            screen: components["schemas"]["DesignScreenRef"];
+            tasks: components["schemas"]["TaskEvidence"][];
+            why?: string | null;
+        };
+        DesignTaskRef: {
+            /** Format: int32 */
+            task: number;
+            /** Format: int64 */
+            version: number;
+            workflow_id: string;
+        };
+        DesignerExtensions: {
+            mcp: components["schemas"]["AgentMcpItem"][];
+            skills: components["schemas"]["AgentItem"][];
+            unsupported: components["schemas"]["UnsupportedDesignerExtension"][];
+        };
+        DesignerInstructions: {
+            base_prompt: string;
+            project?: null | components["schemas"]["InstructionsVersion"];
+            starter_skills: components["schemas"]["DesignerSkill"][];
+        };
+        DesignerSkill: {
+            body: string;
+            name: string;
+            /** Format: int32 */
+            version: number;
+        };
         DiffHunk: {
             lines: components["schemas"]["DiffLine"][];
             /** Format: int32 */
@@ -3145,6 +3577,9 @@ export interface components {
             parent?: string | null;
             /** @description The directory listed, canonical. `None` for the roots. */
             path?: string | null;
+        };
+        DismissSuggestion: {
+            command_id: string;
         };
         Edit: {
             command_id: string;
@@ -3397,6 +3832,30 @@ export interface components {
         };
         /** Format: uuid */
         GroupId: string;
+        /** @enum {string} */
+        HandoffAction: "reference" | "ask";
+        HandoffAsk: {
+            command_id: string;
+            effort: string | null;
+            mode: string;
+            model: string;
+            prompt: string;
+        };
+        HandoffQuestion: {
+            effort: string | null;
+            mode: string;
+            model: string;
+            text: string;
+        };
+        HandoffResult: {
+            action: components["schemas"]["HandoffAction"];
+            ask?: null | components["schemas"]["HandoffAsk"];
+            entry_id: string;
+            mockup_id: string;
+            /** Format: int64 */
+            revision: number;
+            thread_id: components["schemas"]["ThreadId"];
+        };
         HarnessCatalog: {
             harness: string;
             models: components["schemas"]["CatalogModel"][];
@@ -3466,6 +3925,8 @@ export interface components {
              */
             number: number;
         };
+        /** @enum {string} */
+        Inventory: "complete" | "unknown";
         /** @description One path of a project's folder. */
         InventoryEntry: {
             /** @description `dependencies`, `ignored`, `secret` or `link`; null unless `kind` is `excluded`. */
@@ -3772,6 +4233,47 @@ export interface components {
         MessageId: string;
         /** @enum {string} */
         MessageKind: "chat" | "notice";
+        MockupFile: {
+            /** Format: int32 */
+            bytes: number;
+            media_type: string;
+            path: string;
+            sha256: string;
+        };
+        MockupPage: {
+            items: components["schemas"]["MockupRevision"][];
+            /** Format: int64 */
+            next?: number | null;
+        };
+        MockupPin: {
+            mockup_id: string;
+            regions?: string[];
+            /** Format: int64 */
+            revision: number;
+            screen_id: string;
+            /** Format: int64 */
+            screen_revision: number;
+        };
+        MockupRegion: {
+            id: string;
+            label: string;
+            page: string;
+        };
+        MockupRevision: {
+            approved_at?: string | null;
+            created_at: string;
+            design_thread_id: components["schemas"]["ThreadId"];
+            entry_file: string;
+            files: components["schemas"]["MockupFile"][];
+            mockup_id: string;
+            project_id: components["schemas"]["ProjectId"];
+            regions: components["schemas"]["MockupRegion"][];
+            /** Format: int64 */
+            revision: number;
+            screen_id: string;
+            /** Format: int64 */
+            screen_revision: number;
+        };
         ModelUsage: {
             /** Format: double */
             cost?: number | null;
@@ -3785,6 +4287,121 @@ export interface components {
             /** Format: int64 */
             tokens_out: number;
         };
+        NativeAccess: {
+            cli: components["schemas"]["NativeCli"];
+            complete: boolean;
+            profile_id: string;
+            project_id: components["schemas"]["ProjectId"];
+            reason?: string | null;
+            /** Format: int64 */
+            revision: number;
+            rules: components["schemas"]["NativeRule"][];
+            saved: components["schemas"]["SavedGrant"][];
+        };
+        /** @enum {string} */
+        NativeAccessScope: "agent" | "provider" | "built_in" | "blocked";
+        /** @enum {string} */
+        NativeAction: "install" | "remove";
+        /** @enum {string} */
+        NativeAvailability: "ready" | "setup_required" | "unknown";
+        NativeChange: {
+            action: components["schemas"]["NativeAction"];
+            command_id: string;
+            expected_profile: string;
+            expected_revision: string;
+            item_key: string;
+        };
+        /** @enum {string} */
+        NativeCli: "claude-code" | "codex";
+        NativeDetail: {
+            actions: components["schemas"]["NativeAction"][];
+            components: components["schemas"]["NativeItem"][];
+            impact: string;
+            inventory: components["schemas"]["Inventory"];
+            item: components["schemas"]["NativeItem"];
+            profile_id: string;
+            profile_label: string;
+            reason?: string | null;
+        };
+        /** @enum {string} */
+        NativeEffect: "included" | "excluded" | "unknown";
+        NativeItem: {
+            availability: components["schemas"]["NativeAvailability"];
+            description: string;
+            /**
+             * Format: int64
+             * @description The CLI's own install count, never computed here.
+             */
+            install_count?: number | null;
+            installed: boolean;
+            key: string;
+            kind: components["schemas"]["NativeKind"];
+            marketplace: string;
+            name: string;
+            parent_key?: string | null;
+            /** @description The GitHub owner named by the item's source; none for other sources. */
+            publisher?: string | null;
+            reason?: string | null;
+            revision: string;
+            scope: components["schemas"]["NativeScope"];
+            version?: string | null;
+        };
+        /** @enum {string} */
+        NativeKind: "plugin" | "skill" | "mcp";
+        NativeMarketplace: {
+            /** @description Plugins the marketplace lists in the snapshot, installed ones included. */
+            available: number;
+            installed: number;
+            name: string;
+            source: components["schemas"]["NativeSource"];
+        };
+        /** @enum {string} */
+        NativeOrder: "name" | "installs";
+        NativePage: {
+            cli: components["schemas"]["NativeCli"];
+            featured_key?: string | null;
+            items: components["schemas"]["NativeItem"][];
+            marketplaces: components["schemas"]["NativeMarketplace"][];
+            next?: string | null;
+            profile_id: string;
+            profile_label: string;
+            reason?: string | null;
+            snapshot: string;
+            stale: boolean;
+            status: components["schemas"]["NativeStatus"];
+        };
+        NativeReceipt: {
+            action: components["schemas"]["NativeAction"];
+            cli: components["schemas"]["NativeCli"];
+            command_id: string;
+            item_key: string;
+            reason?: string | null;
+            state: components["schemas"]["ChangeState"];
+        };
+        /** @enum {string} */
+        NativeRole: "planner" | "ui_ux";
+        NativeRule: {
+            applies: components["schemas"]["NativeTiming"];
+            effective: components["schemas"]["NativeEffect"];
+            enabled: boolean;
+            item: components["schemas"]["NativeItem"];
+            reason?: string | null;
+            role: components["schemas"]["NativeRole"];
+            scope: components["schemas"]["NativeAccessScope"];
+        };
+        /** @enum {string} */
+        NativeScope: "user" | "project" | "local" | "profile" | "unknown";
+        /**
+         * @description Who publishes a marketplace, in the order the catalog shows them.
+         * @enum {string}
+         */
+        NativeSource: "official" | "directory" | "local" | "builtin";
+        /** @enum {string} */
+        NativeStatus: "ready" | "unavailable" | "timeout" | "unsupported" | "setup_required" | "invalid_output";
+        /** @enum {string} */
+        NativeTab: "marketplace" | "installed" | "skills" | "mcp";
+        /** @enum {string} */
+        NativeTiming: "next_open" | "new_session" | "provider";
         /**
          * @description A task this one waits on through a `needs` link: a task of the same
          *     version, or of another plan's latest version.
@@ -4216,13 +4833,26 @@ export interface components {
             state: components["schemas"]["PlanState"];
             versions: components["schemas"]["VersionLine"][];
         };
+        PlannerDestination: {
+            /** @enum {string} */
+            kind: "existing";
+            thread_id: components["schemas"]["ThreadId"];
+        } | {
+            harness: string;
+            /** @enum {string} */
+            kind: "new";
+        };
         /**
          * @description Whether the session acknowledged a recorded planning context.
          * @enum {string}
          */
         PlanningContextState: "heard" | "prepared";
         PlanningThread: {
+            agent_role?: string | null;
             created_at: string;
+            design_offer_id?: null | components["schemas"]["DesignOfferId"];
+            design_origin?: null | components["schemas"]["DesignOrigin"];
+            design_parent_thread_id?: null | components["schemas"]["ThreadId"];
             /** @description The thread this one was forked from, if it is a fork. */
             forked_from_thread: string | null;
             /**
@@ -4235,7 +4865,10 @@ export interface components {
             project_id: components["schemas"]["ProjectId"];
             /** @description Set when this conversation was removed; its history remains readable. */
             removed_at: string | null;
+            /** Format: int64 */
+            scope_revision?: number | null;
             status: string;
+            targets: components["schemas"]["ScreenScope"][];
             title: string;
         };
         PostServer: components["schemas"]["AddedServer"] & {
@@ -4291,6 +4924,26 @@ export interface components {
             planner_reads_claude_md: boolean;
             slug: string;
         };
+        /** @description The recorded identity and display fields needed to inspect an executor. */
+        ProjectExecution: {
+            effort?: string | null;
+            ended_at?: string | null;
+            harness: string;
+            id: components["schemas"]["AttemptId"];
+            model: string;
+            /** Format: int32 */
+            number: number;
+            plan_title?: string | null;
+            started_at: string;
+            state: components["schemas"]["AttemptState"];
+            /** Format: int32 */
+            task: number;
+            task_title?: string | null;
+            thread_id: components["schemas"]["ThreadId"];
+            /** Format: int64 */
+            version: number;
+            workflow_id: components["schemas"]["WorkflowId"];
+        };
         /** Format: uuid */
         ProjectId: string;
         /**
@@ -4311,6 +4964,14 @@ export interface components {
         ProjectRecheck: {
             /** @description The batch begun; none when no done task of the project has checks to run. */
             recheck_id: string | null;
+        };
+        ProjectRole: {
+            entry_modes: components["schemas"]["DesignOrigin"][];
+            harnesses: components["schemas"]["RoleChoice"][];
+            icon_key: string;
+            id: string;
+            label: string;
+            tone: string;
         };
         /** @description The project's stage, its parts with their plans and elements, and its gaps. */
         ProjectStateView: {
@@ -4579,6 +5240,9 @@ export interface components {
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
         };
+        ReconcileNative: {
+            command_id: string;
+        };
         /** @description The model and effort last chosen for this harness. */
         RememberedSettings: {
             effort: string | null;
@@ -4619,6 +5283,17 @@ export interface components {
             status: components["schemas"]["ProposalStatus"];
             thread_id: null | components["schemas"]["ThreadId"];
         };
+        RoleCatalog: {
+            default_role: string;
+            roles: components["schemas"]["ProjectRole"][];
+        };
+        RoleChoice: {
+            available: boolean;
+            entry_mode: components["schemas"]["DesignOrigin"];
+            kind: string;
+            reason?: string | null;
+            recovery?: string | null;
+        };
         RuleText: {
             id: string;
             text: string;
@@ -4644,6 +5319,13 @@ export interface components {
             body: string;
             /** @description The idempotency key, scoped to the project. */
             command_id: string;
+        };
+        SavedGrant: {
+            item_key: string;
+            item_revision: string;
+            role: components["schemas"]["NativeRole"];
+            /** @description For a plugin, the keys of its skills the person turned off; empty otherwise. */
+            skills_off: string[];
         };
         SavedProviderTest: {
             api_key?: string | null;
@@ -4672,6 +5354,10 @@ export interface components {
             /** @description The target screen's element id. */
             screen: string;
             when: string;
+        };
+        ScreenScope: {
+            screen: components["schemas"]["DesignScreenRef"];
+            task?: null | components["schemas"]["DesignTaskRef"];
         };
         SendMessage: {
             command_id: string;
@@ -4738,9 +5424,20 @@ export interface components {
             models: components["schemas"]["Choice"][];
             modes: components["schemas"]["Choice"][];
         };
+        SetAgentSetup: {
+            action: components["schemas"]["AgentSetupAction"];
+            command_id: string;
+        };
         SetAnchor: {
             anchor: null | components["schemas"]["ThreadPlanningAnchor"];
             command_id: string;
+        };
+        SetDesignTargets: {
+            command_id: string;
+            /** Format: int64 */
+            expected_scope_revision: number;
+            suggestion_entry_id?: string | null;
+            targets: components["schemas"]["ScreenScope"][];
         };
         SetEnv: {
             command_id: string;
@@ -4829,6 +5526,11 @@ export interface components {
         StartAttempt: {
             /** @description The idempotency key: the same key and body answer the first attempt. */
             command_id: string;
+        };
+        StartDesignSession: {
+            command_id: string;
+            designer_harness: string;
+            offer_id: components["schemas"]["DesignOfferId"];
         };
         /** @description Starts a turn as one command. */
         StartTurn: {
@@ -5000,6 +5702,8 @@ export interface components {
             elements?: components["schemas"]["DesignElement"][];
             /** Format: int64 */
             map_revision: number;
+            /** @description Manifests of the exact approved designs captured with the task. */
+            mockup_revisions?: components["schemas"]["MockupRevision"][];
             /** @description The outcomes the plan serves now; absent from briefs saved before. */
             outcomes?: components["schemas"]["DeliveryOutcome"][];
             ownership?: null | components["schemas"]["TaskOwnership"];
@@ -5024,6 +5728,8 @@ export interface components {
             forbidden?: string[];
             /** @description What must stay true. */
             invariants?: string[];
+            /** @description Approved mockup revisions for Screens this task implements. */
+            mockups?: components["schemas"]["MockupPin"][];
             produces?: components["schemas"]["ProducedOutput"][];
             /** @description The order of work, when it matters. */
             steps?: string[];
@@ -5046,6 +5752,17 @@ export interface components {
             /** Format: int32 */
             number: number;
             ownership: components["schemas"]["TaskOwnership"];
+        };
+        TaskEvidence: {
+            action: components["schemas"]["ElementAction"];
+            completed: boolean;
+            file: string;
+            ref: components["schemas"]["DesignTaskRef"];
+            state: string;
+            symbol_id?: string | null;
+            title: string;
+            /** Format: int64 */
+            workflow_revision: number;
         };
         /**
          * @description The fields a `task_patch` replaces. An absent field keeps the task's; a given one replaces
@@ -5190,7 +5907,7 @@ export interface components {
          *     Each variant uses its name for storage and serialization.
          * @enum {string}
          */
-        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange";
+        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage" | "MockupSaved" | "DesignHandoff" | "DesignTargetSuggestion";
         /** Format: uuid */
         ThreadId: string;
         ThreadPlanningAnchor: {
@@ -5283,6 +6000,11 @@ export interface components {
             /** Format: int32 */
             line: number;
             name: string;
+        };
+        UnsupportedDesignerExtension: {
+            id: string;
+            name: string;
+            reason: string;
         };
         UpdateGrantProjects: {
             command_id: string;
@@ -7235,6 +7957,243 @@ export interface operations {
             };
         };
     };
+    native_catalog: {
+        parameters: {
+            query: {
+                tab: components["schemas"]["NativeTab"];
+                q?: string;
+                cursor?: string;
+                limit?: number;
+                refresh?: boolean;
+                /** @description One marketplace by its exact name. */
+                marketplace?: string;
+                order?: components["schemas"]["NativeOrder"];
+            };
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativePage"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    change_native: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NativeChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeReceipt"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    native_receipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+                command_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeReceipt"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reconcile_native: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+                command_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReconcileNative"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeReceipt"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    native_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cli: components["schemas"]["NativeCli"];
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeDetail"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     list_grants: {
         parameters: {
             query?: never;
@@ -8436,6 +9395,100 @@ export interface operations {
             };
         };
     };
+    get_agent_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSetup"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_agent_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAgentSetup"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSetup"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     agreement_list: {
         parameters: {
             query?: never;
@@ -9116,6 +10169,203 @@ export interface operations {
             };
         };
     };
+    project_codex_designer_extensions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignerExtensions"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_project_codex_designer_extension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                kind: components["schemas"]["ExtensionKind"];
+                item: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Toggle"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentItem"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_designer_instructions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignerInstructions"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_designer_instructions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveInstructions"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstructionsVersion"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    conversation_roles: {
+        parameters: {
+            query?: {
+                offer_id?: string;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleCatalog"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     decisions: {
         parameters: {
             query?: never;
@@ -9263,6 +10513,42 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    design_targets: {
+        parameters: {
+            query?: {
+                workflow_id?: string;
+                version?: number;
+                task?: number;
+                screen_id?: string;
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesignPage"];
+                };
+            };
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9659,6 +10945,46 @@ export interface operations {
             };
         };
     };
+    project_executions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectExecution"][];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     map_proposals: {
         parameters: {
             query?: never;
@@ -9776,6 +11102,302 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeclineOutcome"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_mockups: {
+        parameters: {
+            query?: {
+                screen_id?: string;
+                design_thread_id?: components["schemas"]["ThreadId"];
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockupPage"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_mockup_revision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                mockup_id: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockupRevision"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approve_mockup_revision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                mockup_id: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveMockup"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MockupRevision"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    handoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                mockup_id: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesignHandoff"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoffResult"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    preview_mockup_revision: {
+        parameters: {
+            query?: {
+                file?: string;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                mockup_id: string;
+                revision: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    project_native_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                cli: components["schemas"]["NativeCli"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NativeAccess"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_project_native_access: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                cli: components["schemas"]["NativeCli"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessEdit"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSaved"];
                 };
             };
             404: {
@@ -10514,6 +12136,64 @@ export interface operations {
             };
         };
     };
+    start_design_session: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                parent: components["schemas"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartDesignSession"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningThread"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     vision_proposals: {
         parameters: {
             query?: never;
@@ -11226,6 +12906,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    dismiss_suggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ThreadId"];
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissSuggestion"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_design_targets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ThreadId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDesignTargets"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningThread"];
                 };
             };
             409: {

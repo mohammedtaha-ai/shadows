@@ -19,6 +19,82 @@
         ],
         "type": "object"
       },
+      "AccessChange": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "item_key": {
+            "type": "string"
+          },
+          "item_revision": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/NativeRole"
+          }
+        },
+        "required": [
+          "item_key",
+          "item_revision",
+          "role",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "AccessEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/AccessChange"
+            },
+            "type": "array"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "expected_profile": {
+            "type": "string"
+          },
+          "expected_revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_profile",
+          "expected_revision",
+          "changes"
+        ],
+        "type": "object"
+      },
+      "AccessSaved": {
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/NativeCli"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "cli",
+          "profile_id",
+          "revision"
+        ],
+        "type": "object"
+      },
       "AccountLimits": {
         "description": "The account's limits as last reported by the harness. A\nwindow the harness did not report is `None`, never estimated.",
         "properties": {
@@ -388,6 +464,39 @@
           "message"
         ],
         "type": "object"
+      },
+      "AgentSetup": {
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AgentSetupStatus"
+          }
+        },
+        "required": [
+          "status",
+          "path"
+        ],
+        "type": "object"
+      },
+      "AgentSetupAction": {
+        "enum": [
+          "install",
+          "update",
+          "skip"
+        ],
+        "type": "string"
+      },
+      "AgentSetupStatus": {
+        "enum": [
+          "pending",
+          "installed",
+          "update_available",
+          "skipped",
+          "conflict"
+        ],
+        "type": "string"
       },
       "AgentTemplate": {
         "properties": {
@@ -870,6 +979,22 @@
           "thread_id",
           "entry_id",
           "ordinal"
+        ],
+        "type": "object"
+      },
+      "ApproveMockup": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "expected_screen_revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_screen_revision"
         ],
         "type": "object"
       },
@@ -1716,6 +1841,17 @@
         ],
         "type": "object"
       },
+      "ChangeState": {
+        "enum": [
+          "running",
+          "succeeded",
+          "failed",
+          "unknown",
+          "observed_present",
+          "observed_absent"
+        ],
+        "type": "string"
+      },
       "CheckOutcome": {
         "enum": [
           "passed",
@@ -2283,12 +2419,16 @@
       },
       "CreateThread": {
         "properties": {
+          "agent_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "command_id": {
-            "description": "The idempotency key, scoped to the project.",
             "type": "string"
           },
           "harness": {
-            "description": "The CLI for this conversation; `claude-code` when omitted.",
             "type": [
               "string",
               "null"
@@ -2299,6 +2439,12 @@
               "string",
               "null"
             ]
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenScope"
+            },
+            "type": "array"
           },
           "title": {
             "type": "string"
@@ -2665,6 +2811,45 @@
         ],
         "type": "object"
       },
+      "DesignHandoff": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/HandoffAction"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "destination": {
+            "$ref": "#/components/schemas/PlannerDestination"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "question": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HandoffQuestion"
+              }
+            ]
+          }
+        },
+        "required": [
+          "command_id",
+          "destination"
+        ],
+        "type": "object"
+      },
+      "DesignOfferId": {
+        "format": "uuid",
+        "type": "string"
+      },
       "DesignOp": {
         "oneOf": [
           {
@@ -3023,6 +3208,224 @@
           }
         ]
       },
+      "DesignOrigin": {
+        "enum": [
+          "standalone",
+          "linked"
+        ],
+        "type": "string"
+      },
+      "DesignPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DesignTarget"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "DesignScreenRef": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "DesignTarget": {
+        "properties": {
+          "behind": {
+            "type": "boolean"
+          },
+          "build_state": {
+            "$ref": "#/components/schemas/BuildState"
+          },
+          "built_revision": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "confirmed": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Confirmation"
+              }
+            ]
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "implemented_files": {
+            "items": {
+              "$ref": "#/components/schemas/ElementTask"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "screen": {
+            "$ref": "#/components/schemas/DesignScreenRef"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskEvidence"
+            },
+            "type": "array"
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "screen",
+          "name",
+          "behind",
+          "build_state",
+          "implemented_files",
+          "eligible",
+          "tasks"
+        ],
+        "type": "object"
+      },
+      "DesignTaskRef": {
+        "properties": {
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "workflow_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workflow_id",
+          "version",
+          "task"
+        ],
+        "type": "object"
+      },
+      "DesignerExtensions": {
+        "properties": {
+          "mcp": {
+            "items": {
+              "$ref": "#/components/schemas/AgentMcpItem"
+            },
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/AgentItem"
+            },
+            "type": "array"
+          },
+          "unsupported": {
+            "items": {
+              "$ref": "#/components/schemas/UnsupportedDesignerExtension"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "skills",
+          "mcp",
+          "unsupported"
+        ],
+        "type": "object"
+      },
+      "DesignerInstructions": {
+        "properties": {
+          "base_prompt": {
+            "type": "string"
+          },
+          "project": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InstructionsVersion"
+              }
+            ]
+          },
+          "starter_skills": {
+            "items": {
+              "$ref": "#/components/schemas/DesignerSkill"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_prompt",
+          "starter_skills"
+        ],
+        "type": "object"
+      },
+      "DesignerSkill": {
+        "properties": {
+          "body": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "body"
+        ],
+        "type": "object"
+      },
       "DiffHunk": {
         "properties": {
           "lines": {
@@ -3129,6 +3532,17 @@
         },
         "required": [
           "entries"
+        ],
+        "type": "object"
+      },
+      "DismissSuggestion": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id"
         ],
         "type": "object"
       },
@@ -4052,6 +4466,108 @@
         "format": "uuid",
         "type": "string"
       },
+      "HandoffAction": {
+        "enum": [
+          "reference",
+          "ask"
+        ],
+        "type": "string"
+      },
+      "HandoffAsk": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "prompt",
+          "model",
+          "mode",
+          "effort"
+        ],
+        "type": "object"
+      },
+      "HandoffQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "model",
+          "mode",
+          "effort"
+        ],
+        "type": "object"
+      },
+      "HandoffResult": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/HandoffAction"
+          },
+          "ask": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HandoffAsk"
+              }
+            ]
+          },
+          "entry_id": {
+            "type": "string"
+          },
+          "mockup_id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "thread_id": {
+            "$ref": "#/components/schemas/ThreadId"
+          }
+        },
+        "required": [
+          "thread_id",
+          "entry_id",
+          "mockup_id",
+          "revision",
+          "action"
+        ],
+        "type": "object"
+      },
       "HarnessCatalog": {
         "properties": {
           "harness": {
@@ -4298,6 +4814,13 @@
           "created_at"
         ],
         "type": "object"
+      },
+      "Inventory": {
+        "enum": [
+          "complete",
+          "unknown"
+        ],
+        "type": "string"
       },
       "InventoryEntry": {
         "description": "One path of a project's folder.",
@@ -5556,6 +6079,165 @@
         ],
         "type": "string"
       },
+      "MockupFile": {
+        "properties": {
+          "bytes": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "media_type",
+          "bytes",
+          "sha256"
+        ],
+        "type": "object"
+      },
+      "MockupPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MockupRevision"
+            },
+            "type": "array"
+          },
+          "next": {
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "MockupPin": {
+        "additionalProperties": false,
+        "properties": {
+          "mockup_id": {
+            "type": "string"
+          },
+          "regions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "screen_id": {
+            "type": "string"
+          },
+          "screen_revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mockup_id",
+          "revision",
+          "screen_id",
+          "screen_revision"
+        ],
+        "type": "object"
+      },
+      "MockupRegion": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "page": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "page"
+        ],
+        "type": "object"
+      },
+      "MockupRevision": {
+        "properties": {
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "design_thread_id": {
+            "$ref": "#/components/schemas/ThreadId"
+          },
+          "entry_file": {
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/MockupFile"
+            },
+            "type": "array"
+          },
+          "mockup_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "regions": {
+            "items": {
+              "$ref": "#/components/schemas/MockupRegion"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "screen_id": {
+            "type": "string"
+          },
+          "screen_revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id",
+          "mockup_id",
+          "revision",
+          "screen_id",
+          "screen_revision",
+          "design_thread_id",
+          "created_at",
+          "entry_file",
+          "regions",
+          "files"
+        ],
+        "type": "object"
+      },
       "ModelUsage": {
         "properties": {
           "cost": {
@@ -5601,6 +6283,474 @@
           "tokens_out"
         ],
         "type": "object"
+      },
+      "NativeAccess": {
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/NativeCli"
+          },
+          "complete": {
+            "type": "boolean"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/NativeRule"
+            },
+            "type": "array"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/SavedGrant"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "cli",
+          "profile_id",
+          "revision",
+          "rules",
+          "saved",
+          "complete"
+        ],
+        "type": "object"
+      },
+      "NativeAccessScope": {
+        "enum": [
+          "agent",
+          "provider",
+          "built_in",
+          "blocked"
+        ],
+        "type": "string"
+      },
+      "NativeAction": {
+        "enum": [
+          "install",
+          "remove"
+        ],
+        "type": "string"
+      },
+      "NativeAvailability": {
+        "enum": [
+          "ready",
+          "setup_required",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "NativeChange": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/NativeAction"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "expected_profile": {
+            "type": "string"
+          },
+          "expected_revision": {
+            "type": "string"
+          },
+          "item_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "action",
+          "item_key",
+          "expected_profile",
+          "expected_revision"
+        ],
+        "type": "object"
+      },
+      "NativeCli": {
+        "enum": [
+          "claude-code",
+          "codex"
+        ],
+        "type": "string"
+      },
+      "NativeDetail": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/NativeAction"
+            },
+            "type": "array"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/NativeItem"
+            },
+            "type": "array"
+          },
+          "impact": {
+            "type": "string"
+          },
+          "inventory": {
+            "$ref": "#/components/schemas/Inventory"
+          },
+          "item": {
+            "$ref": "#/components/schemas/NativeItem"
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "profile_label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "item",
+          "profile_id",
+          "profile_label",
+          "components",
+          "inventory",
+          "actions",
+          "impact"
+        ],
+        "type": "object"
+      },
+      "NativeEffect": {
+        "enum": [
+          "included",
+          "excluded",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "NativeItem": {
+        "properties": {
+          "availability": {
+            "$ref": "#/components/schemas/NativeAvailability"
+          },
+          "description": {
+            "type": "string"
+          },
+          "install_count": {
+            "description": "The CLI's own install count, never computed here.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/NativeKind"
+          },
+          "marketplace": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publisher": {
+            "description": "The GitHub owner named by the item's source; none for other sources.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/NativeScope"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "description",
+          "kind",
+          "marketplace",
+          "revision",
+          "installed",
+          "scope",
+          "availability"
+        ],
+        "type": "object"
+      },
+      "NativeKind": {
+        "enum": [
+          "plugin",
+          "skill",
+          "mcp"
+        ],
+        "type": "string"
+      },
+      "NativeMarketplace": {
+        "properties": {
+          "available": {
+            "description": "Plugins the marketplace lists in the snapshot, installed ones included.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "installed": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/NativeSource"
+          }
+        },
+        "required": [
+          "name",
+          "source",
+          "available",
+          "installed"
+        ],
+        "type": "object"
+      },
+      "NativeOrder": {
+        "enum": [
+          "name",
+          "installs"
+        ],
+        "type": "string"
+      },
+      "NativePage": {
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/NativeCli"
+          },
+          "featured_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NativeItem"
+            },
+            "type": "array"
+          },
+          "marketplaces": {
+            "items": {
+              "$ref": "#/components/schemas/NativeMarketplace"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile_id": {
+            "type": "string"
+          },
+          "profile_label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "snapshot": {
+            "type": "string"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/NativeStatus"
+          }
+        },
+        "required": [
+          "cli",
+          "profile_id",
+          "profile_label",
+          "snapshot",
+          "items",
+          "marketplaces",
+          "stale",
+          "status"
+        ],
+        "type": "object"
+      },
+      "NativeReceipt": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/NativeAction"
+          },
+          "cli": {
+            "$ref": "#/components/schemas/NativeCli"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "item_key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChangeState"
+          }
+        },
+        "required": [
+          "command_id",
+          "cli",
+          "action",
+          "item_key",
+          "state"
+        ],
+        "type": "object"
+      },
+      "NativeRole": {
+        "enum": [
+          "planner",
+          "ui_ux"
+        ],
+        "type": "string"
+      },
+      "NativeRule": {
+        "properties": {
+          "applies": {
+            "$ref": "#/components/schemas/NativeTiming"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/NativeEffect"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "item": {
+            "$ref": "#/components/schemas/NativeItem"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "$ref": "#/components/schemas/NativeRole"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/NativeAccessScope"
+          }
+        },
+        "required": [
+          "item",
+          "role",
+          "scope",
+          "enabled",
+          "effective",
+          "applies"
+        ],
+        "type": "object"
+      },
+      "NativeScope": {
+        "enum": [
+          "user",
+          "project",
+          "local",
+          "profile",
+          "unknown"
+        ],
+        "type": "string"
+      },
+      "NativeSource": {
+        "description": "Who publishes a marketplace, in the order the catalog shows them.",
+        "enum": [
+          "official",
+          "directory",
+          "local",
+          "builtin"
+        ],
+        "type": "string"
+      },
+      "NativeStatus": {
+        "enum": [
+          "ready",
+          "unavailable",
+          "timeout",
+          "unsupported",
+          "setup_required",
+          "invalid_output"
+        ],
+        "type": "string"
+      },
+      "NativeTab": {
+        "enum": [
+          "marketplace",
+          "installed",
+          "skills",
+          "mcp"
+        ],
+        "type": "string"
+      },
+      "NativeTiming": {
+        "enum": [
+          "next_open",
+          "new_session",
+          "provider"
+        ],
+        "type": "string"
       },
       "Need": {
         "description": "A task this one waits on through a `needs` link: a task of the same\nversion, or of another plan's latest version.",
@@ -7316,6 +8466,46 @@
         ],
         "type": "object"
       },
+      "PlannerDestination": {
+        "oneOf": [
+          {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "existing"
+                ],
+                "type": "string"
+              },
+              "thread_id": {
+                "$ref": "#/components/schemas/ThreadId"
+              }
+            },
+            "required": [
+              "thread_id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "harness": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "new"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "harness",
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "PlanningContextState": {
         "description": "Whether the session acknowledged a recorded planning context.",
         "enum": [
@@ -7326,8 +8516,44 @@
       },
       "PlanningThread": {
         "properties": {
+          "agent_role": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "created_at": {
             "type": "string"
+          },
+          "design_offer_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DesignOfferId"
+              }
+            ]
+          },
+          "design_origin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DesignOrigin"
+              }
+            ]
+          },
+          "design_parent_thread_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadId"
+              }
+            ]
           },
           "forked_from_thread": {
             "description": "The thread this one was forked from, if it is a fork.",
@@ -7359,14 +8585,28 @@
               "null"
             ]
           },
+          "scope_revision": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "status": {
             "type": "string"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenScope"
+            },
+            "type": "array"
           },
           "title": {
             "type": "string"
           }
         },
         "required": [
+          "targets",
           "profile",
           "id",
           "project_id",
@@ -7516,6 +8756,83 @@
         ],
         "type": "object"
       },
+      "ProjectExecution": {
+        "description": "The recorded identity and display fields needed to inspect an executor.",
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "harness": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/AttemptId"
+          },
+          "model": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "plan_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AttemptState"
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "task_title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thread_id": {
+            "$ref": "#/components/schemas/ThreadId"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "workflow_id": {
+            "$ref": "#/components/schemas/WorkflowId"
+          }
+        },
+        "required": [
+          "id",
+          "workflow_id",
+          "version",
+          "task",
+          "number",
+          "thread_id",
+          "state",
+          "harness",
+          "model",
+          "started_at"
+        ],
+        "type": "object"
+      },
       "ProjectId": {
         "format": "uuid",
         "type": "string"
@@ -7555,6 +8872,43 @@
         },
         "required": [
           "recheck_id"
+        ],
+        "type": "object"
+      },
+      "ProjectRole": {
+        "properties": {
+          "entry_modes": {
+            "items": {
+              "$ref": "#/components/schemas/DesignOrigin"
+            },
+            "type": "array"
+          },
+          "harnesses": {
+            "items": {
+              "$ref": "#/components/schemas/RoleChoice"
+            },
+            "type": "array"
+          },
+          "icon_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "tone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "icon_key",
+          "tone",
+          "entry_modes",
+          "harnesses"
         ],
         "type": "object"
       },
@@ -8557,6 +9911,18 @@
         ],
         "type": "object"
       },
+      "ReconcileNative": {
+        "additionalProperties": false,
+        "properties": {
+          "command_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id"
+        ],
+        "type": "object"
+      },
       "RememberedSettings": {
         "description": "The model and effort last chosen for this harness.",
         "properties": {
@@ -8754,6 +10120,55 @@
         ],
         "type": "object"
       },
+      "RoleCatalog": {
+        "properties": {
+          "default_role": {
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectRole"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "default_role",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "RoleChoice": {
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "entry_mode": {
+            "$ref": "#/components/schemas/DesignOrigin"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recovery": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "entry_mode",
+          "available"
+        ],
+        "type": "object"
+      },
       "RuleText": {
         "properties": {
           "id": {
@@ -8818,6 +10233,33 @@
         "required": [
           "command_id",
           "body"
+        ],
+        "type": "object"
+      },
+      "SavedGrant": {
+        "properties": {
+          "item_key": {
+            "type": "string"
+          },
+          "item_revision": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/NativeRole"
+          },
+          "skills_off": {
+            "description": "For a plugin, the keys of its skills the person turned off; empty otherwise.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "item_key",
+          "item_revision",
+          "role",
+          "skills_off"
         ],
         "type": "object"
       },
@@ -8917,6 +10359,27 @@
         "required": [
           "screen",
           "when"
+        ],
+        "type": "object"
+      },
+      "ScreenScope": {
+        "properties": {
+          "screen": {
+            "$ref": "#/components/schemas/DesignScreenRef"
+          },
+          "task": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DesignTaskRef"
+              }
+            ]
+          }
+        },
+        "required": [
+          "screen"
         ],
         "type": "object"
       },
@@ -9174,6 +10637,21 @@
         ],
         "type": "object"
       },
+      "SetAgentSetup": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/AgentSetupAction"
+          },
+          "command_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "action"
+        ],
+        "type": "object"
+      },
       "SetAnchor": {
         "properties": {
           "anchor": {
@@ -9193,6 +10671,35 @@
         "required": [
           "command_id",
           "anchor"
+        ],
+        "type": "object"
+      },
+      "SetDesignTargets": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "expected_scope_revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "suggestion_entry_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/ScreenScope"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_scope_revision",
+          "targets"
         ],
         "type": "object"
       },
@@ -9522,6 +11029,25 @@
         },
         "required": [
           "command_id"
+        ],
+        "type": "object"
+      },
+      "StartDesignSession": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "designer_harness": {
+            "type": "string"
+          },
+          "offer_id": {
+            "$ref": "#/components/schemas/DesignOfferId"
+          }
+        },
+        "required": [
+          "command_id",
+          "offer_id",
+          "designer_harness"
         ],
         "type": "object"
       },
@@ -10064,6 +11590,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "mockup_revisions": {
+            "description": "Manifests of the exact approved designs captured with the task.",
+            "items": {
+              "$ref": "#/components/schemas/MockupRevision"
+            },
+            "type": "array"
+          },
           "outcomes": {
             "description": "The outcomes the plan serves now; absent from briefs saved before.",
             "items": {
@@ -10175,6 +11708,13 @@
             },
             "type": "array"
           },
+          "mockups": {
+            "description": "Approved mockup revisions for Screens this task implements.",
+            "items": {
+              "$ref": "#/components/schemas/MockupPin"
+            },
+            "type": "array"
+          },
           "produces": {
             "items": {
               "$ref": "#/components/schemas/ProducedOutput"
@@ -10250,6 +11790,48 @@
         "required": [
           "number",
           "ownership"
+        ],
+        "type": "object"
+      },
+      "TaskEvidence": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ElementAction"
+          },
+          "completed": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          },
+          "ref": {
+            "$ref": "#/components/schemas/DesignTaskRef"
+          },
+          "state": {
+            "type": "string"
+          },
+          "symbol_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "workflow_revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "workflow_revision",
+          "state",
+          "title",
+          "action",
+          "file",
+          "completed"
         ],
         "type": "object"
       },
@@ -10765,7 +12347,12 @@
           "RoadmapProposal",
           "DecisionProposal",
           "PersonQuestion",
-          "ProjectChange"
+          "ProjectChange",
+          "DesignSessionOffer",
+          "DesignSessionMessage",
+          "MockupSaved",
+          "DesignHandoff",
+          "DesignTargetSuggestion"
         ],
         "type": "string"
       },
@@ -11145,6 +12732,25 @@
         "required": [
           "name",
           "line"
+        ],
+        "type": "object"
+      },
+      "UnsupportedDesignerExtension": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "reason"
         ],
         "type": "object"
       },
@@ -14306,6 +15912,398 @@
         ]
       }
     },
+    "/api/extensions/native/{cli}": {
+      "get": {
+        "operationId": "native_catalog",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tab",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeTab"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "One marketplace by its exact name.",
+            "in": "query",
+            "name": "marketplace",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/NativeOrder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativePage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
+    "/api/extensions/native/{cli}/changes": {
+      "post": {
+        "operationId": "change_native",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NativeChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeReceipt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
+    "/api/extensions/native/{cli}/changes/{command_id}": {
+      "get": {
+        "operationId": "native_receipt",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeReceipt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
+    "/api/extensions/native/{cli}/changes/{command_id}/reconcile": {
+      "post": {
+        "operationId": "reconcile_native",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileNative"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeReceipt"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
+    "/api/extensions/native/{cli}/items/{item}": {
+      "get": {
+        "operationId": "native_detail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeDetail"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      }
+    },
     "/api/external-connections": {
       "get": {
         "operationId": "list_grants",
@@ -15841,6 +17839,136 @@
         ]
       }
     },
+    "/api/projects/{id}/agent-setup": {
+      "get": {
+        "operationId": "get_agent_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSetup"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Reports the Claude designer agent setup for this project.",
+        "tags": [
+          "projects"
+        ]
+      },
+      "put": {
+        "operationId": "set_agent_setup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAgentSetup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSetup"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Installs or skips the Claude designer agent with the person's consent.",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/projects/{id}/agreements": {
       "get": {
         "operationId": "agreement_list",
@@ -16818,6 +18946,298 @@
         ]
       }
     },
+    "/api/projects/{id}/codex-designer-extensions": {
+      "get": {
+        "operationId": "project_codex_designer_extensions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignerExtensions"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/projects/{id}/codex-designer-extensions/{kind}/{item}": {
+      "put": {
+        "operationId": "set_project_codex_designer_extension",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ExtensionKind"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Toggle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentItem"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/projects/{id}/codex-designer-instructions": {
+      "get": {
+        "operationId": "get_designer_instructions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignerInstructions"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "projects"
+        ]
+      },
+      "put": {
+        "operationId": "save_designer_instructions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveInstructions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstructionsVersion"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/projects/{id}/conversation-roles": {
+      "get": {
+        "operationId": "conversation_roles",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offer_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleCatalog"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "threads"
+        ]
+      }
+    },
     "/api/projects/{id}/decisions": {
       "get": {
         "operationId": "decisions",
@@ -17035,6 +19455,98 @@
             "description": ""
           },
           "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/design-targets": {
+      "get": {
+        "operationId": "design_targets",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "workflow_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "screen_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
@@ -17625,6 +20137,61 @@
         ]
       }
     },
+    "/api/projects/{id}/executions": {
+      "get": {
+        "operationId": "project_executions",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectExecution"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          }
+        },
+        "summary": "The project's running and recently ended attempts.",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/projects/{id}/map-proposals": {
       "get": {
         "operationId": "map_proposals",
@@ -17851,6 +20418,522 @@
         },
         "tags": [
           "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/mockups": {
+      "get": {
+        "operationId": "list_mockups",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "screen_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "design_thread_id",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockupPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}": {
+      "get": {
+        "operationId": "get_mockup_revision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mockup_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockupRevision"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/approve": {
+      "post": {
+        "operationId": "approve_mockup_revision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mockup_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveMockup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MockupRevision"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/handoff": {
+      "post": {
+        "operationId": "handoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mockup_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignHandoff"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoffResult"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview": {
+      "get": {
+        "operationId": "preview_mockup_revision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mockup_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "file",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "design"
+        ]
+      }
+    },
+    "/api/projects/{id}/native-access/{cli}": {
+      "get": {
+        "operationId": "project_native_access",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NativeAccess"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
+        ]
+      },
+      "put": {
+        "operationId": "set_project_native_access",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cli",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/NativeCli"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessSaved"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "extensions"
         ]
       }
     },
@@ -18859,6 +21942,94 @@
         ]
       }
     },
+    "/api/projects/{id}/threads/{parent}/design-sessions": {
+      "post": {
+        "operationId": "start_design_session",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "parent",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartDesignSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningThread"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "threads"
+        ]
+      }
+    },
     "/api/projects/{id}/vision-proposals": {
       "get": {
         "operationId": "vision_proposals",
@@ -19824,6 +22995,122 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "threads"
+        ]
+      }
+    },
+    "/api/threads/{id}/design-target-suggestions/{entry_id}/dismiss": {
+      "post": {
+        "operationId": "dismiss_suggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissSuggestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "threads"
+        ]
+      }
+    },
+    "/api/threads/{id}/design-targets": {
+      "put": {
+        "operationId": "set_design_targets",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDesignTargets"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningThread"
                 }
               }
             },
@@ -21933,6 +25220,10 @@
     }
   },
   "tags": [
+    {
+      "description": "Native CLI marketplaces",
+      "name": "extensions"
+    },
     {
       "description": "AYLUL agents, providers and write-only credentials",
       "name": "aylul"

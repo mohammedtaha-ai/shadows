@@ -3,6 +3,8 @@ agent_invocation :: harness
 invocation_context :: harness
 context_forget :: harness
 design_thread_anchor :: design
+design_session_offer :: threads
+mockup_revision :: design
 attachment :: threads
 agreement :: design
 agreement_operation_identity :: design
@@ -15,7 +17,10 @@ aylul_extension :: extensions
 aylul_extension_declined :: extensions
 aylul_mcp_server :: extensions
 project_extension :: extensions
+project_agent_setup :: projects
 project_mcp :: extensions
+codex_designer_extension :: extensions
+codex_designer_mcp :: extensions
 aylul_person :: person
 aylul_provider :: providers
 aylul_usage :: usage
@@ -66,6 +71,7 @@ operation :: operations
 person_question :: turns
 plan :: plans
 planner_instructions_version :: instructions
+codex_designer_instructions_version :: instructions
 planning_thread :: threads
 project :: projects
 project_link :: codebase
@@ -81,6 +87,7 @@ task_agreement_binding :: plans
 task_parent :: plans
 task_plan_parent :: plans
 thread_attachment :: threads
+design_target_resolution :: threads
 thread_entry :: threads
 workflow :: plans
 # secrets owner source: crates/core-secrets/src/store/
@@ -126,3 +133,8 @@ run_recheck_results :: runs
 run_executor_saves :: runs
 run_task_executors :: runs
 run_author_report :: runs
+native_extension_change :: extensions
+native_access_revision :: extensions
+native_extension_access :: extensions
+native_package_generation :: extensions
+native_access_skill_off :: extensions

@@ -2,17 +2,19 @@
 //
 
 import { act } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ThreadEntry } from '@/api/threads'
 import {
   completedOperation,
   entryOfKind,
   planFixture,
+  planListing,
   planViewEntry,
   toolEntry,
   userEntry,
 } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
+import { FakeResizeObserver, resize } from '@/test/fake-resize-observer'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
 
 const CONVERSATION = '/projects/p1/threads/t1'
@@ -97,6 +99,36 @@ function planShow(
 }
 
 describe('the plan in the conversation', () => {
+  it('opens a project plan on demand and returns focus to the composer on a narrow view', async () => {
+    vi.stubGlobal('ResizeObserver', FakeResizeObserver)
+    const plan = planFixture({ id: 'w2', version: 2, revision: 4, title: 'Router Onboarding' })
+    const routes = answers()
+    routes['GET /api/projects/p1/workflows'] = [planListing(plan)]
+    routes['GET /api/workflows/w2'] = plan
+    const a = open = await startApp(CONVERSATION, routes)
+    await until(ready(a))
+    const click = async (label: string) => {
+      await until(() => a.button(label) !== undefined)
+      await act(async () => a.button(label)?.click())
+    }
+
+    await click('Side panel')
+    const layout = a.container.querySelector('[aria-label="Conversation side panel"]')!.parentElement!
+    await act(async () => resize(layout, 700, 620))
+    await click('Plans')
+    expect(a.calls).not.toContain('GET /api/workflows/w2')
+    await click('Router Onboarding')
+    const panel = () => a.container.querySelector(PANEL)
+    await until(() => node(panel(), 2) !== null)
+    expect(panel()?.textContent).toContain('Plan v2 · revision 4')
+    await act(async () => node(panel(), 2)?.click())
+    await until(() => document.activeElement === textarea(a))
+    expect(a.button('Side panel')?.getAttribute('aria-expanded')).toBe('false')
+    expect(a.container.querySelector('[data-focus-chip]')?.textContent).toContain('T2 · Login screen')
+    expect((await send(a, 'Review this task')).focus).toEqual({ workflow_id: 'w2', task_id: 'task-2', revision: 4 })
+    expect(a.container.querySelector('[data-focus-chip]')).not.toBeNull()
+  })
+
   it('a PlanView entry renders the graph of its version', async () => {
     const a = await start(shown(), { plan: planFixture({ revision: 3 }) })
     await until(() => node(card(a), 2) !== null)
@@ -179,7 +211,7 @@ describe('the plan in the conversation', () => {
     expect(panel()?.textContent).toContain('Plan v1 · revision 3')
     expect(a.path()).toBe(CONVERSATION)
 
-    await act(async () => a.button('Close plan')?.click())
+    await act(async () => a.button('Back to plans')?.click())
     await until(() => panel() === null)
   })
 

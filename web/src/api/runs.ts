@@ -9,6 +9,7 @@ export type ExecutorChoice = components['schemas']['ExecutorChoice']
 export type ExecutorInput = components['schemas']['ExecutorInput']
 export type Attempt = components['schemas']['Attempt']
 export type AttemptState = components['schemas']['AttemptState']
+export type ProjectExecution = components['schemas']['ProjectExecution']
 type FileDiff = components['schemas']['FileDiff']
 export type AttemptFile = components['schemas']['AttemptFile']
 export type AttemptNotice = components['schemas']['AttemptNotice']
@@ -39,6 +40,7 @@ const runKeys = {
   task: (workflowId: string, version: number, task: number) => ['runs', 'task', workflowId, version, task],
   usage: (workflowId: string, version: number) => ['runs', 'usage', workflowId, version] as const,
   attempts: (workflowId: string, version: number, task: number) => ['runs', 'attempts', workflowId, version, task],
+  projectExecutions: (projectId: string) => ['runs', 'project-executions', projectId] as const,
   diff: (attemptId: string) => ['runs', 'diff', attemptId],
   file: (attemptId: string, path: string) => ['runs', 'file', attemptId, path],
   brief: (attemptId: string) => ['runs', 'brief', attemptId],
@@ -76,6 +78,21 @@ export function attemptsQuery(workflowId: string, version: number, task: number)
     queryFn: () => listAttempts(workflowId, version, task),
     retry: retryLost,
   })
+}
+
+/** The project's recorded running and recent executions. */
+export function projectExecutionsQuery(projectId: string) {
+  return queryOptions({
+    queryKey: runKeys.projectExecutions(projectId),
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/executions', {
+      params: { path: { id: projectId } },
+    })),
+    retry: retryLost,
+  })
+}
+
+export function invalidateProjectExecutions(client: QueryClient, projectId: string): void {
+  void client.invalidateQueries({ queryKey: runKeys.projectExecutions(projectId), exact: true })
 }
 
 /** Core's usage for a plan version, shared by its header and each Report tab. */

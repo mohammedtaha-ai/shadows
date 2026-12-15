@@ -5,9 +5,9 @@ import { cn } from 'cn'
 import { motion, useReducedMotion } from 'motion/react'
 import { useRef, useState } from 'react'
 import { SidebarToggle } from './sidebar-toggle'
-import { useParams, useSearch } from '@tanstack/react-router'
+import { Link, useMatchRoute, useParams, useSearch } from '@tanstack/react-router'
 import { DesktopSidebarActions } from '@/app/desktop'
-import { Plus, Search, Settings, X } from 'lucide-react'
+import { Plus, Puzzle, Search, Settings, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ConnectionIndicator } from '../daemon-status'
@@ -25,6 +25,7 @@ export function Sidebar({ narrow, onToggle, onHide }: { narrow: boolean; onToggl
   const { workspace, switchTo } = useWorkspace()
   const openSettings = useOpenSettings()
   const { projectId } = useParams({ strict: false })
+  const onExtensions = useMatchRoute()({ to: '/extensions' }) !== false
   const onSettings = useSearch({ from: '__root__' }).settings !== undefined
   // Display only: the lists narrow what the client already holds.
   const [filter, setFilter] = useState('')
@@ -134,6 +135,21 @@ export function Sidebar({ narrow, onToggle, onHide }: { narrow: boolean; onToggl
           : <ProjectList filter={filter} />}
       </nav>
       <DesktopSidebarActions />
+      <div className="border-t border-sidebar-border/50 px-3 py-2">
+        <Link
+          to="/extensions"
+          search={prev => ({ settings:prev.settings, agent:prev.agent, project:projectId })}
+          aria-current={onExtensions ? 'page' : undefined}
+          onClick={() => { if (narrow) onHide() }}
+          className={cn(
+            'flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+            onExtensions ? 'pill-active font-medium' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground',
+          )}
+        >
+          <Puzzle aria-hidden className="size-4" />
+          Extensions
+        </Link>
+      </div>
       <footer className="flex items-center justify-between gap-3 border-t border-sidebar-border/70 bg-sidebar/90 px-4 py-3">
         <div className="min-w-0">
           <ConnectionIndicator projectId={projectId} />

@@ -72,7 +72,7 @@ impl Fixture {
         .await
         .unwrap();
         let operations = Operations::new(storage.clone());
-        let design = Design::new(storage.clone(), operations.clone());
+        let design = Design::new(storage.clone(), operations.clone(), dir.path().into());
         design.seed_roadmap_for_tests(&project.id).await.unwrap();
         let plans = Plans::new(
             storage.clone(),

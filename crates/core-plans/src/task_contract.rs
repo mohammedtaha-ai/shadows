@@ -50,6 +50,30 @@ pub struct TaskContract {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub elements: Vec<ElementPin>,
+    /// Approved mockup revisions for Screens this task implements.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub mockups: Vec<MockupPin>,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct MockupPin {
+    pub mockup_id: String,
+    pub revision: i64,
+    pub screen_id: String,
+    pub screen_revision: i64,
+    #[serde(default)]
+    pub regions: Vec<String>,
 }
 
 /// One exact revision of a table or screen the task builds, changes or deletes.

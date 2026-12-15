@@ -1,3 +1,7 @@
+# POST mockup revision handoff returns a Planner card reference and an optional explicit queue request.
+# PUT design-targets and POST design-target-suggestions/{entry_id}/dismiss delegate person decisions to Turns.
+# Existing thread creation accepts optional agent_role and targets. Approval goes through Turns.
+# Project role choices and paged design-target reads use Turns.
 # Events errors translate through CoreError with unchanged responses.
 # ProjectLifecycle errors translate through CoreError with unchanged responses.
 # Turns errors translate through CoreError with unchanged responses.
@@ -20,11 +24,14 @@ version: 1
 status: current
 source: crates/shadows-http/src
 modules:
+  # Native changes and reconciliation detach from the lifetime of the HTTP waiter.
+  native_extensions.rs: Guarded person-facing native catalog and item detail translation.
   grants.rs: External connection HTTP translation for issue, list, project edits and revoke
   external_wait.rs: An external connection hook waiting for its reports with the connection bearer
   planning_context.rs: Planning context HTTP translation
   harness.rs: Harness session HTTP translation
   design.rs: Design service HTTP translation, including the project waiting queue
+  mockups.rs: mockup HTTP translation with inert direct responses and a document policy permitting local scripts only in an opted-in sandbox
   # The four decline routes dispatch to Design; decisions carry their revision.
   project_state.rs: ProjectState service HTTP translation
   code_record.rs: CodeRecord service HTTP translation
@@ -60,6 +67,11 @@ elements: >
   INVALID_ELEMENT is 422. Tested by design_routes::element_routes_list_states_and_revisions,
   project_state_routes::the_state_route_answers_the_method and
   project_state_routes::an_unknown_part_is_422.
+native_access: >
+  GET /api/projects/{id}/native-access/{cli} calls Extensions::native_access and answers
+  NativeAccess. PUT on that path with AccessEdit calls Extensions::set_native_access and answers
+  AccessSaved. A removed project is 404, a stale profile, access revision or saved reference is
+  409, a malformed or blocked delta is 422.
 planner_switches: >
   GET /api/projects/{id}/planner-extensions calls Extensions::project_extensions and answers
   AgentExtensions (plugins always empty). PUT /api/projects/{id}/planner-extensions/{kind}/{item}
@@ -71,6 +83,20 @@ planner_switches: >
   planner_switches::the_routes_list_and_switch_a_project_s_items,
   planner_switches::the_routes_refuse_a_plugin_and_an_unknown_project and
   planner_switches::the_claude_md_route_sets_the_project.
+agent_setup: >
+  GET /api/projects/{id}/agent-setup calls Projects::agent_setup.
+  PUT on that path calls Projects::set_agent_setup with the person's command and action.
+  Both answer AgentSetup. An existing different file or redirected managed path is a
+  conflict status, while changed replay input is 409 COMMAND_CONFLICT.
+design_session_start: >
+  POST /api/projects/{id}/threads/{parent}/design-sessions dispatches to
+  Turns::start_design_session. The person chooses the harness. A recorded
+  child is returned again when the same harness is selected.
+codex_designer_settings: >
+  GET and PUT /api/projects/{id}/codex-designer-instructions use the Instructions
+  service. GET /api/projects/{id}/codex-designer-extensions and PUT
+  /api/projects/{id}/codex-designer-extensions/{kind}/{item} use Extensions.
+  These routes address the Codex designer's settings. The Planner routes are independent.
 code_where: >
   GET /api/projects/{id}/code-where?topic= calls CodeRecord::code_where (asking as
   Asker::Person of the project) and answers WhereAnswer. An unknown or removed project is 404;
@@ -143,6 +169,7 @@ runs:
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task} -> Runs::task (TaskRun with needs, start, executor)'
     - 'GET /api/workflows/{workflow}/versions/{version}/progress -> Runs::progress ([TaskProgress] in task order; 404 as the task read)'
     - 'GET /api/workflows/{workflow}/versions/{version}/usage -> Runs::plan_usage (PlanUsage; 404 as progress)'
+    - 'GET /api/projects/{id}/executions -> Runs::project_executions ([ProjectExecution]; 404 for a missing project)'
     - 'PUT /api/workflows/{workflow}/versions/{version}/tasks/{task}/executor -> Runs::set_executor (ExecutorChoice)'
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts -> Runs::attempts'
     - 'POST /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts -> Runs::start, 201, run detached'

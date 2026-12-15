@@ -136,6 +136,29 @@ async fn assemble_on(
     roadmap: bool,
     adapter: Arc<shadows_agent::claude::ClaudeAdapter>,
 ) -> App {
+    assemble_profiles(dir, config, mcp_url, roadmap, adapter, Default::default()).await
+}
+
+pub async fn test_app_with_native(dir: &Path, profiles: shadows_core::NativeProfiles) -> App {
+    assemble_profiles(
+        dir,
+        acp::test_config(),
+        acp::MCP_URL,
+        true,
+        acp::fake_adapter(),
+        profiles,
+    )
+    .await
+}
+
+pub(super) async fn assemble_profiles(
+    dir: &Path,
+    config: SessionsConfig,
+    mcp_url: &str,
+    roadmap: bool,
+    adapter: Arc<shadows_agent::claude::ClaudeAdapter>,
+    profiles: shadows_core::NativeProfiles,
+) -> App {
     let db = dir.join("s.sqlite3");
     let storage = Arc::new(Storage::open(&db).await.unwrap());
     let (runtime, _report) = shadows_core::AppCore::runtime_for_tests(storage.clone())
@@ -183,7 +206,12 @@ async fn assemble_on(
         secrets: Some(secrets.clone()),
         ..config
     };
-    let sessions = shadows_core::AppCore::harness_for_tests(adapter, storage.clone(), config);
+    let sessions = shadows_core::AppCore::harness_with_native_for_tests(
+        adapter,
+        storage.clone(),
+        config,
+        profiles,
+    );
     let handles = Arc::new(LiveHandles::default());
     let (bus, _) = tokio::sync::broadcast::channel(256);
     let (ui, _) = tokio::sync::broadcast::channel(64);

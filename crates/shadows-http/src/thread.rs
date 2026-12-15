@@ -195,3 +195,48 @@ pub(super) async fn answer_question(
     .await?;
     Ok((StatusCode::ACCEPTED, Json(answer)))
 }
+
+#[utoipa::path(put,
+    path="/api/threads/{id}/design-targets",
+    tag="threads",
+    params(("id"=ThreadId,Path)),
+    request_body=shadows_core::SetDesignTargets,
+    responses(
+        (status=200,body=PlanningThread),
+        (status=409,body=ErrorBody),
+        (status=422,body=ErrorBody)
+    )
+)]
+pub(super) async fn set_design_targets(
+    State(s): State<AppState>,
+    Path(id): Path<ThreadId>,
+    Json(body): Json<shadows_core::SetDesignTargets>,
+) -> Result<Json<PlanningThread>, Failure> {
+    Ok(Json(s.core.turns().set_design_targets(id, body).await?))
+}
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct DismissSuggestion {
+    command_id: String,
+}
+#[utoipa::path(post,
+    path="/api/threads/{id}/design-target-suggestions/{entry_id}/dismiss",
+    tag="threads",
+    params(("id"=ThreadId,Path),("entry_id"=String,Path)),
+    request_body=DismissSuggestion,
+    responses(
+        (status=200,body=serde_json::Value),
+        (status=404,body=ErrorBody)
+    )
+)]
+pub(super) async fn dismiss_suggestion(
+    State(s): State<AppState>,
+    Path((id, entry)): Path<(ThreadId, String)>,
+    Json(body): Json<DismissSuggestion>,
+) -> Result<Json<serde_json::Value>, Failure> {
+    Ok(Json(
+        s.core
+            .turns()
+            .dismiss_suggestion(id, entry, body.command_id)
+            .await?,
+    ))
+}

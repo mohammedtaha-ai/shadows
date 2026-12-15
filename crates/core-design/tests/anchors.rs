@@ -37,7 +37,11 @@ impl Fixture {
         )
         .await
         .unwrap();
-        let design = Design::new(storage.clone(), Operations::new(storage.clone()));
+        let design = Design::new(
+            storage.clone(),
+            Operations::new(storage.clone()),
+            dir.path().into(),
+        );
         let part = design.seed_roadmap_for_tests(&project.id).await.unwrap();
         Self {
             _dir: dir,

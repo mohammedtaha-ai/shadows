@@ -1,12 +1,27 @@
 mod app;
-pub use core_runs::LiveAttempt;
+pub use core_extensions::{AccessChange, AccessEdit, AccessSaved, NativeAccess, SavedGrant};
+pub use core_extensions::{ChangeState, NativeChange, NativeReceipt};
+pub use core_extensions::{CodexPluginSwitch, LeftOut, NativeOpening};
+pub use core_extensions::{NativeAction, NativeDetail, NativeRole};
+pub use core_extensions::{
+    NativeCli, NativeFilter, NativeItem, NativeOrder, NativePage, NativeProfiles, NativeStatus,
+    NativeTab,
+};
 pub use core_runs::PlanUsage;
 pub use core_runs::{AuthorReport, AuthorWait, ResultPhase, WaitOutcome};
 pub use core_runs::{Chooser, ExecutorChoice, ExecutorInput};
 pub use core_runs::{LastRecheck, RecheckBegan, RecheckCounts};
+pub use core_runs::{LiveAttempt, ProjectExecution};
 pub use core_runs::{ProjectRecheck, RecheckFailure, RecheckNotice};
 pub use core_runs::{RecheckOutput, RecheckRow, RecheckWatch};
 pub use core_runtime::RuntimeError;
+pub use core_threads::OfferedScreen;
+pub use core_threads::{DesignOrigin, DesignTaskRef, ScreenScope};
+pub use core_turns::SetDesignTargets;
+pub use core_turns::{CreateThread, DesignHandoff, HandoffResult};
+pub use core_turns::{
+    DesignPage, DesignTarget, ProjectRole, RoleCatalog, RoleChoice, TargetFilter, TaskEvidence,
+};
 mod error;
 pub use core_project_lifecycle::ProjectLifecycle;
 #[cfg(feature = "test-support")]
@@ -47,12 +62,16 @@ pub use core_design::{
     ScreenContent, ScreenLink, TableColumn, TableContent,
 };
 pub use core_design::{DeclineOutcome, DeclineTarget, Finding, MapRefusal};
+pub use core_design::{
+    MockupFile, MockupFileContent, MockupFileInput, MockupPage, MockupQuery, MockupRegion,
+    MockupRevision, SaveMockup,
+};
 pub use core_design::{ProposalStatus, VisionAction, VisionProposal, VisionPropose};
 pub use core_design::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub use core_events::{Delivery, Events, StoredEvent, Subscription};
 pub use core_extensions::{
-    AgentExtensions, AgentItem, AgentTools, ExtensionKind, ExtensionLibrary, Extensions,
-    ExtensionsError, Item, McpInput, McpItem, McpTool, ToolRule, ToolRuleEntry,
+    AgentExtensions, AgentItem, AgentTools, DesignerExtensions, ExtensionKind, ExtensionLibrary,
+    Extensions, ExtensionsError, Item, McpInput, McpItem, McpTool, ToolRule, ToolRuleEntry,
 };
 pub use core_grants::{ExternalConnection, ExternalConnectionId, IssuedExternalConnection};
 pub use core_grants::{Grant, GrantId, GrantKind, Grants, GrantsError};
@@ -61,7 +80,7 @@ pub use core_harness::{
     HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError, OpenSession,
     PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
 };
-pub use core_instructions::{Instructions, InstructionsVersion};
+pub use core_instructions::{DesignerInstructions, Instructions, InstructionsVersion};
 pub use core_messages::{
     Address, Group, GroupId, Member, Message, MessageKind, MessagesError, Speaker,
 };
@@ -84,7 +103,8 @@ pub use core_plans::{
     ElementAction, ElementPin, ProducedOutput, ResolvedContract,
 };
 pub use core_projects::{
-    DirectoryEntry, DirectoryError, DirectoryListing, Project, ProjectId, Projects,
+    AgentSetup, AgentSetupAction, DirectoryEntry, DirectoryError, DirectoryListing, Project,
+    ProjectId, Projects,
 };
 pub use core_providers::{
     ListedModel, PresetRegion, Provider, ProviderInput, ProviderModel, ProviderModelInput,
@@ -93,9 +113,9 @@ pub use core_providers::{
 pub use core_runtime::{RuntimeInstanceId, StopKind};
 pub use core_secrets::{EnvEntry, KeySource, SecretKey, Secrets, SecretsError};
 pub use core_threads::{
-    Attachment, AttachmentId, AttachmentRef, EntryRef, MAX_IMAGE_BYTES, OperationRef,
-    PlanningThread, TaskRef, ThreadEntry, ThreadEntryId, ThreadEntryKind, ThreadId, Threads,
-    WorkflowRef,
+    Attachment, AttachmentId, AttachmentRef, DesignOfferId, DesignScreenRef, DesignSessionOffer,
+    EntryRef, MAX_IMAGE_BYTES, OperationRef, PlanningThread, TaskRef, ThreadEntry, ThreadEntryId,
+    ThreadEntryKind, ThreadId, Threads, WorkflowRef,
 };
 pub use core_turns::{
     Asked, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption, Queued,

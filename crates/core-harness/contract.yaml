@@ -1,3 +1,6 @@
+# cached_catalog reads an existing model offer without a probe. heard_design_references_in returns successful handoff context sources across sessions.
+# Planner guidance requests exact task pins when offering Draft design.
+# Open and resume use the role origin supplied by Threads. The enabled designer tools use the same Grants profile as MCP.
 # Operations lifecycle and transactions are imported from core-operations.
 # Grant authority and approval provenance are imported from core-grants.
 # Thread identities and transaction methods are imported from core-threads.
@@ -59,6 +62,12 @@
 # owns whether it replaces the title.
 
 name: harness
+designer_opening: >
+  The stored design offer selects the designer setup for a planning thread.
+  Claude receives the named project agent after its install is verified at
+  each native open or resume. Codex receives the designer's
+  compiled role, project additions, enabled skills and configured MCP servers.
+  The opening receives its own grant and never inherits Planner instructions.
 layer_catalog: 'Planner standards text lists every kind presence and its layers with required/optional roles and allowed dependencies. The prompt explains places, module patterns, not-used reasons and grouping parts. Tested by planner_mcp::the_standards_text_lists_backend_layers.'
 # Planner instructions map responsibilities into the chosen framework's layout.
 # Map approval opens Roadmap; framework scaffolding is a task of the Setup plan,
@@ -220,6 +229,7 @@ planner_switches:
   skills: "Switched-on skills are written by Setups::write_skills (planner_skills.rs) to <aylul_root>/planner-skills/<thread>/ as the plugin shadows-skills (.claude-plugin/plugin.json, skills/<name>/ through Homes::copy_item); the setup gets plugins [folder], tools PLANNER_TOOLS + Skill, skills shadows-skills:<name>. No skill writes nothing and leaves the three as before. A failure removes the folder. Setups::forget removes it (remove_skills), so it goes when the session closes and before each new opening; two conversations never share one."
   file_access: The CLAUDE.md read is capped at 65537 bytes to detect growth past the limit. Skills teardown checks the managed parent and session folder for filesystem links before removal.
   held: Held records nothing new; a switch change reaches the next opening, not a live session.
+  native: "Every codex Planner and Codex designer open, resume and fork asks the same owner with NativeCli::Codex; its codex_plugins and codex_disabled_skills become the setup's, which CodexProgram::apply_native renders into the launch; nothing delivered keeps plugins off, and no plugin folder or skill list reaches Codex. Every claude-code Planner and Claude designer open, resume and fork asks Extensions::native_opening for the thread's role (Planner, or UiUx when the thread has a design origin) before the grant is issued. Its plugin folders follow the AYLUL skills folder; for the Planner its qualified skills join `skills` and Skill joins the tools; the designer reads project settings only and sends the qualified list even when empty. A left-out item is logged as harness.native_item_left_out; a failed read opens with no native item. No access change refuses an opening, a resume or a fork, and nothing about earlier inputs is recorded or compared."
   homes: "Homes::copy_item (refuses a non-UUID id and an unsafe name) and Homes::mcp_spec are shared by AYLUL home projection and the Planner."
   tested_by: [planner_switches::with_nothing_switched_on_the_planner_opens_as_before,
     planner_switches::a_switched_on_skill_reaches_the_planner_as_a_plugin,
@@ -227,7 +237,11 @@ planner_switches:
     planner_switches::a_switched_off_item_and_a_library_plugin_never_reach_the_planner,
     planner_switches::the_claude_md_switch_appends_the_file,
     planner_switches::a_claude_md_that_is_too_large_or_a_symlink_is_skipped,
-    planner_switches::a_switch_change_reaches_the_next_opening_only]
+    planner_switches::a_switch_change_reaches_the_next_opening_only,
+    native_claude::claude_preload_does_not_authorize_siblings,
+    native_claude::revoked_item_is_absent_from_the_next_resume,
+    native_codex::codex_ignores_ambient_and_rejects_replaced_components,
+    native_codex::revoked_item_is_absent_from_the_next_codex_resume]
 source: crates/core-harness/src
 
 
@@ -696,6 +710,7 @@ called_by_other_services:
 
 
 shared_in_transaction:
+  heard_design_references_in: Collects design handoff IDs from acknowledged context records for the thread.
   mark_context_heard_in: Harness acknowledges context with the successful turn completion transaction.
   permission_replay: Private store read; Harness classifies a permission answer's command before acting.
   record_permission_answer: Private store write of a classified permission answer and its command record.

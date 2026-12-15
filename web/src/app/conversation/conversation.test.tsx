@@ -78,7 +78,9 @@ it('shows the project stage in the conversation header', async () => {
   const a = app = await startApp('/projects/p1/threads/t1', {
     ...answers(), 'GET /api/projects/p1/stage': () => Response.json(stage),
   })
-  const header = () => [...a.container.querySelectorAll('header')].find(h => h.textContent?.includes('Stage:'))
+  await until(() => a.button('Conversation details') !== undefined)
+  await act(async () => a.button('Conversation details')?.click())
+  const header = () => document.querySelector('[data-slot="popover-content"][aria-label="Conversation details"]')
   await until(() => header()?.textContent?.includes('Stage: map') === true)
   expect(header()?.textContent).toContain('missing database')
   stage = { stage: 'structure', missing: [] }

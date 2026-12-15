@@ -40,6 +40,73 @@ pub enum ThreadKind {
     Executor,
 }
 
+core_db::newtype_id! {
+    /// A persisted invitation to design the Screen revisions selected by the Planner.
+    DesignOfferId
+}
+
+impl DesignOfferId {
+    pub fn from_recorded(id: String) -> Self {
+        Self::from_stored(id)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize, utoipa::ToSchema)]
+pub struct DesignTaskRef {
+    pub workflow_id: String,
+    pub version: i64,
+    pub task: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize, utoipa::ToSchema)]
+pub struct ScreenScope {
+    pub screen: DesignScreenRef,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub task: Option<DesignTaskRef>,
+}
+
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum DesignOrigin {
+    Standalone,
+    Linked,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize, serde::Serialize, utoipa::ToSchema)]
+pub struct DesignScreenRef {
+    pub id: String,
+    pub revision: i64,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct OfferedScreen {
+    pub id: String,
+    pub revision: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task: Option<DesignTaskRef>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub workflow_revision: Option<i64>,
+}
+impl OfferedScreen {
+    pub fn scope(&self) -> ScreenScope {
+        ScreenScope {
+            screen: DesignScreenRef {
+                id: self.id.clone(),
+                revision: self.revision,
+            },
+            task: self.task.clone(),
+        }
+    }
+}
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct DesignSessionOffer {
+    pub offer_id: DesignOfferId,
+    pub parent_thread_id: ThreadId,
+    pub screens: Vec<OfferedScreen>,
+}
+
 impl ThreadKind {
     pub fn as_str(self) -> &'static str {
         match self {
@@ -60,6 +127,10 @@ impl ThreadKind {
 
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct PlanningThread {
+    pub agent_role: Option<String>,
+    pub design_origin: Option<DesignOrigin>,
+    pub targets: Vec<ScreenScope>,
+    pub scope_revision: Option<i64>,
     /// Not on the wire: a client lists planning threads only.
     #[serde(skip)]
     #[schema(ignore)]
@@ -80,6 +151,10 @@ pub struct PlanningThread {
     /// The thread this one was forked from, if it is a fork.
     #[schema(value_type = Option<String>, required)]
     pub forked_from_thread: Option<ThreadId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub design_parent_thread_id: Option<ThreadId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub design_offer_id: Option<DesignOfferId>,
 }
 
 /// What a thread's next turn inherits from durable state, read by the
@@ -87,6 +162,7 @@ pub struct PlanningThread {
 /// client that could name a turn's directory could run it anywhere.
 #[derive(Debug, Clone)]
 pub struct TurnContext {
+    pub design_origin: Option<DesignOrigin>,
     pub profile: Option<String>,
     /// The owning project's directory; `None` when no directory is recorded.
     pub project_directory: Option<PathBuf>,
@@ -103,6 +179,7 @@ pub struct TurnContext {
     /// What the thread is for: an executor thread opens only for its attempt
     /// and runs in the executor's mode only.
     pub kind: ThreadKind,
+    pub design_offer_id: Option<DesignOfferId>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
@@ -183,6 +260,11 @@ pub enum ThreadEntryKind {
     /// noted }`: `noted` when it said why with `project_change_note`, else
     /// recorded by Shadows at the turn's end with `reason` null.
     ProjectChange,
+    DesignSessionOffer,
+    DesignSessionMessage,
+    MockupSaved,
+    DesignHandoff,
+    DesignTargetSuggestion,
 }
 
 impl ThreadEntryKind {
@@ -205,6 +287,11 @@ impl ThreadEntryKind {
             Self::DecisionProposal => "DecisionProposal",
             Self::PersonQuestion => "PersonQuestion",
             Self::ProjectChange => "ProjectChange",
+            Self::DesignSessionOffer => "DesignSessionOffer",
+            Self::DesignSessionMessage => "DesignSessionMessage",
+            Self::MockupSaved => "MockupSaved",
+            Self::DesignHandoff => "DesignHandoff",
+            Self::DesignTargetSuggestion => "DesignTargetSuggestion",
         }
     }
 
@@ -227,6 +314,11 @@ impl ThreadEntryKind {
             Self::DecisionProposal,
             Self::PersonQuestion,
             Self::ProjectChange,
+            Self::DesignSessionOffer,
+            Self::DesignSessionMessage,
+            Self::MockupSaved,
+            Self::DesignHandoff,
+            Self::DesignTargetSuggestion,
         ]
         .into_iter()
         .find(|kind| kind.as_str() == s)

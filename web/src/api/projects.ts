@@ -66,6 +66,53 @@ export type Project = components['schemas']['Project']
 type CreateProject = components['schemas']['CreateProject']
 
 export type InstructionsVersion = components['schemas']['InstructionsVersion']
+export type AgentSetup = components['schemas']['AgentSetup']
+export type AgentSetupAction = components['schemas']['AgentSetupAction']
+
+export function agentSetupQuery(projectId: string) {
+  return queryOptions({
+    queryKey: [...projectKeys.project(projectId), 'agent-setup'],
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/agent-setup', {
+      params: { path: { id: projectId } },
+    })),
+  })
+}
+
+export function setAgentSetup(projectId: string, commandId: string, action: AgentSetupAction): Promise<AgentSetup> {
+  return unwrap(client.PUT('/api/projects/{id}/agent-setup', {
+    params: { path: { id: projectId } }, body: { command_id: commandId, action },
+  }))
+}
+
+export function saveAgentSetupAnswer(client: QueryClient, projectId: string, saved: AgentSetup) {
+  return writeSaved(client, agentSetupQuery(projectId).queryKey, saved)
+}
+
+type DesignerInstructions = components['schemas']['DesignerInstructions']
+
+export function designerInstructionsQuery(projectId: string) {
+  return queryOptions({
+    queryKey: [...projectKeys.project(projectId), 'codex-designer-instructions'],
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/codex-designer-instructions', {
+      params: { path: { id: projectId } },
+    })),
+  })
+}
+
+export function saveDesignerInstructions(
+  projectId: string,
+  commandId: string,
+  body: string,
+): Promise<InstructionsVersion> {
+  return unwrap(client.PUT('/api/projects/{id}/codex-designer-instructions', {
+    params: { path: { id: projectId } }, body: { command_id: commandId, body },
+  }))
+}
+
+export function saveDesignerInstructionsAnswer(client: QueryClient, projectId: string, version: InstructionsVersion) {
+  return writeSaved<DesignerInstructions>(client, designerInstructionsQuery(projectId).queryKey, current =>
+    current ? { ...current, project: version } : undefined)
+}
 
 /** Every project, oldest first. Also the reachability probe: it is the
  * cheapest call that proves the daemon answers this origin. */

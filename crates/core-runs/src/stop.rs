@@ -68,7 +68,7 @@ impl Runs {
                 ("Thread", thread.to_string(), Stopper::Planner)
             }
             GrantKind::Project => ("Grant", grant.id.to_string(), Stopper::External),
-            GrantKind::Executor => return Err(RunsError::NotFound),
+            GrantKind::Executor | GrantKind::Designer => return Err(RunsError::NotFound),
         };
         let command = CommandContext {
             agent: None,

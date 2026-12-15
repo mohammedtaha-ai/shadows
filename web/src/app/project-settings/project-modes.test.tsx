@@ -18,7 +18,7 @@ afterEach(() => {
 describe('allowed modes', () => {
   it('project settings edit allowed modes', async () => {
     const app = (open = await startApp(
-      '/projects/p1/settings',
+      '/projects/p1/settings?section=modes',
       answers({ project: projectWithModes({ 'claude-code': ['acceptEdits', 'auto'] }) }),
     ))
     await until(() => app.checkbox('Auto') !== undefined)
@@ -36,7 +36,7 @@ describe('allowed modes', () => {
 
   it('a click after a save uses that save while the project query has not rendered', async () => {
     const app = (open = await startApp(
-      '/projects/p1/settings',
+      '/projects/p1/settings?section=modes',
       answers({ project: projectWithModes({ 'claude-code': ['acceptEdits', 'auto'] }) }),
     ))
     await until(() => app.checkbox('Auto') !== undefined)
@@ -63,7 +63,7 @@ describe('allowed modes', () => {
   })
 
   it('lists Codex with the one mode Core gives it', async () => {
-    const app = (open = await startApp('/projects/p1/settings', answers()))
+    const app = (open = await startApp('/projects/p1/settings?section=modes', answers()))
     await until(() => app.checkbox('Read only') !== undefined)
     expect(app.text()).toContain('Codex')
     expect(app.text()).not.toContain('Modes are decided')
@@ -71,7 +71,7 @@ describe('allowed modes', () => {
 
   it('a harness whose modes are not decided says so instead of a checklist', async () => {
     const undecided = { ...codexHarness, kind: 'next-cli', label: 'Next CLI', modes: [], initial_mode: null }
-    const app = (open = await startApp('/projects/p1/settings', answers({ harnesses: [claudeHarness, undecided] })))
+    const app = (open = await startApp('/projects/p1/settings?section=modes', answers({ harnesses: [claudeHarness, undecided] })))
     await until(() => app.checkbox('Auto') !== undefined)
     expect(app.text()).toContain('Modes are decided when Next CLI is enabled')
   })

@@ -1,3 +1,4 @@
+import type { PlanningThread } from '@/api/threads'
 // Orchestrate the draft's first send.
 
 import { useQueryClient } from '@tanstack/react-query'
@@ -26,7 +27,8 @@ const DRAFT_TITLE = 'New conversation'
  * A failed anchor goes with them, so the thread's retry sets it before any turn.
  * A person who left the draft while it sent stays where they went: the
  * thread shows in the sidebar, and nothing pulls them back to it. */
-export function useFirstSend(projectId: string, harness: string, planId?: string, profile?: string, anchor?: ThreadPlanningAnchor) {
+export function useFirstSend(projectId: string, harness: string, planId?: string, profile?: string, anchor?: ThreadPlanningAnchor,
+  role = 'planner', targets: PlanningThread['targets'] = []) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const create = useRef<Attempt | null>(null)
@@ -39,7 +41,13 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
   }, [])
 
   return async (commandId: string, text: string, chosen: TurnSettings, images: PendingImage[], changed: () => void): Promise<string> => {
-    const request = { title: DRAFT_TITLE, harness, ...(profile === undefined ? {} : { profile }) }
+    const request = {
+      title: DRAFT_TITLE, harness, ...(profile === undefined ? {} : { profile }),
+      ...(role === 'planner' ? {} : {
+        agent_role: role,
+        targets: [...targets].sort((a, b) => a.screen.id.localeCompare(b.screen.id)),
+      }),
+    }
     create.current = attemptFor(create.current, request)
     const thread = await createThread(projectId, { ...request, command_id: create.current.commandId })
     await noteCompanionSend(thread.id)

@@ -1,3 +1,5 @@
+# Approved designs may be sent as reference or delivered with a question after explicit confirmation.
+# Screen links retain the viewed revision for standalone design.
 # Owns the screens that show a project's state, its tables and screens, and where a topic
 # is in the code, read only, over Core's answers. Nothing here writes.
 #
@@ -6,6 +8,11 @@
 # answer again, checks a length or counts what Core counted.
 
 name: web-project-state
+mockups: >
+  The Mockups view accepts a Screen filter and an exact mockup revision.
+  Selection stays on that revision whenever background queries refresh.
+  Screen links open the matching revision. A stale draft links to the live
+  Planner that offered it when the conversation is still available.
 version: 1
 status: current
 source: web/src/app/project-state

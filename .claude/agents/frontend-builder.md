@@ -48,6 +48,14 @@ You build exactly one frontend task in the Shadows repository. Your task is one 
 - **Never use Python.** No `python`, `py`, `pip` or Python one-liners, for anything:
   not to edit files, parse JSON or run probes. Use Edit/Write for files, `node`
   or the shell for scripts, `jq` only if it is installed.
+- **Never wait on a backgrounded command.** When a command is moved to the background
+  ("You will be notified when it completes"), do not wait for it: no `sleep`, no `until`
+  loops, no reading its output file early. Go on with other work that does not need its
+  result and starts no second cargo or vitest command; if none is left, stop. Its
+  notification brings you back.
+- **Edit files with Edit by default.** A script (`node -e`, `sed`) edits files only
+  for one mechanical change repeated across five or more files. It must fail when
+  a pattern is not found, and you review `git diff` right after it.
 - **Use the Rust LSP for Rust, every time.** To find where a Rust symbol is
   defined, its signature, its callers or its references, call the `LSP` tool
   first (`workspaceSymbol`, `goToDefinition`, `findReferences`, `documentSymbol`),

@@ -7,6 +7,7 @@ export type ExtensionKind = components['schemas']['ExtensionKind']
 export type Item = components['schemas']['Item']
 export type AgentItem = components['schemas']['AgentItem']
 export type AgentExtensions = components['schemas']['AgentExtensions']
+type DesignerExtensions = components['schemas']['DesignerExtensions']
 export type McpItem = components['schemas']['McpItem']
 export type McpInput = components['schemas']['McpInput']
 export type McpValueInput = components['schemas']['McpValueInput']
@@ -43,6 +44,8 @@ export const extensionKeys = {
   agent: (slug: string) => ['aylul-agent-extensions', slug],
   projects: () => ['aylul-project-extensions'],
   project: (projectId: string) => ['aylul-project-extensions', projectId],
+  designers: () => ['codex-designer-extensions'],
+  designer: (projectId: string) => ['codex-designer-extensions', projectId],
 }
 
 export const extensionsQuery = queryOptions({ queryKey: extensionKeys.library(), retry: false,
@@ -94,8 +97,32 @@ export function saveProjectExtensionAnswer(client: QueryClient, projectId: strin
   return writeSaved<AgentExtensions>(client, extensionKeys.project(projectId), withSaved(kind, saved))
 }
 
+export function designerExtensionsQuery(projectId: string) {
+  return queryOptions({ queryKey: extensionKeys.designer(projectId), retry: false,
+    queryFn: () => unwrap(client.GET('/api/projects/{id}/codex-designer-extensions', {
+      params: { path: { id: projectId } },
+    })),
+  })
+}
+
+export function setDesignerExtension(projectId: string, kind: PlannerExtensionKind, id: string, enabled: boolean, commandId: string): Promise<AgentItem> {
+  return unwrap(client.PUT('/api/projects/{id}/codex-designer-extensions/{kind}/{item}', {
+    params: { path: { id: projectId, kind, item: id } }, body: { command_id: commandId, enabled },
+  }))
+}
+
+export function saveDesignerExtensionAnswer(client: QueryClient, projectId: string, kind: PlannerExtensionKind, saved: AgentItem) {
+  return writeSaved<DesignerExtensions>(client, extensionKeys.designer(projectId), current => {
+    if (!current) return current
+    if (kind === 'skill') {
+      return { ...current, skills: current.skills.map(item => item.id === saved.id ? saved : item) }
+    }
+    return { ...current, mcp: current.mcp.map(item => item.id === saved.id ? { ...item, enabled: saved.enabled } : item) }
+  })
+}
+
 /** Refreshes every view that lists the library: the library, each agent's, each project's. */
 export async function invalidateLibraryViews(client: QueryClient): Promise<void> {
-  await Promise.all([extensionKeys.library(), extensionKeys.agents(), extensionKeys.projects()]
+  await Promise.all([extensionKeys.library(), extensionKeys.agents(), extensionKeys.projects(), extensionKeys.designers()]
     .map(queryKey => client.invalidateQueries({ queryKey })))
 }

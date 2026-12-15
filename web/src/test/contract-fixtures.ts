@@ -6,6 +6,7 @@
 // of product behaviour depends on real Claude model names.
 
 import type { HarnessInfo } from '@/api/harnesses'
+import type { RoleCatalog } from '@/api/conversation-roles'
 import type { Plan, PlanListing, PlanTask, PlanVersions, TaskProgress } from '@/api/workflows'
 import type { Project } from '@/api/projects'
 import type { Choice, SessionChoices } from '@/api/sessions'
@@ -137,6 +138,10 @@ export function projectWithModes(modes: Record<string, string[]>): Project {
 export const projectFixture: Project = projectWithModes({ 'claude-code': ['acceptEdits', 'auto'] })
 
 export const threadFixture: PlanningThread = {
+  agent_role: 'planner',
+  design_origin: null,
+  targets: [],
+  scope_revision: null,
   profile: null,
   id: 't1',
   project_id: 'p1',
@@ -146,6 +151,19 @@ export const threadFixture: PlanningThread = {
   harness: 'claude-code',
   forked_from_thread: null,
   removed_at: null,
+}
+
+export const conversationRolesFixture: RoleCatalog = {
+  default_role: 'planner',
+  roles: [
+    { id: 'planner', label: 'Planner', icon_key: 'layers', tone: 'violet', entry_modes: ['standalone'],
+      harnesses: ['claude-code', 'codex'].map(kind => ({ kind, entry_mode: 'standalone', available: true })) },
+    { id: 'ui_ux', label: 'UI/UX Designer', icon_key: 'petals', tone: 'rose', entry_modes: ['standalone', 'linked'],
+      harnesses: ['claude-code', 'codex'].flatMap(kind => [
+        { kind, entry_mode: 'standalone' as const, available: true },
+        { kind, entry_mode: 'linked' as const, available: kind === 'codex' },
+      ]) },
+  ],
 }
 
 export const invocationFixture: InvocationView = {

@@ -20,6 +20,20 @@ state.
   the palette tokens so they hold in light mode.
 - Motion: bounded; no continuous decorative animation. Reduced motion is respected.
 
+## Project role icons
+
+**Planned, 2026-12-12.** Use the [project role](../../core/specs/2026-09-24-harness-controls-design.md#project-conversation-roles)
+as the visual identity in the picker, conversation header, cards and sidebar.
+Replace the generic message bubble for both root conversations and linked
+children. Keep the disclosure arrow, CLI and activity state separate.
+
+Use local SVG artwork with a distinct silhouette and theme token per role.
+The starting direction is offset violet diamond layers for Planner and four
+rose petals with a central cutout for UI/UX. Keep the same icon across CLIs.
+Give every link an accessible role name, including when an Arabic title is
+truncated. Use a neutral fallback for unavailable artwork. Verify both themes,
+keyboard navigation and the narrow sidebar with identically titled threads.
+
 ## Ownership and dependencies
 
 `web/src/index.css` owns palette and effects. Shared UI controls consume those tokens;

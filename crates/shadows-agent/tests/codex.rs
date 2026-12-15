@@ -1,6 +1,6 @@
 use shadows_agent::acp::{McpServerSpec, PromptBlock, SessionSetup, SessionStart, TurnEnd};
 use shadows_agent::codex::{CodexProgram, Connection};
-use shadows_agent::connection::ConnectionError;
+use shadows_agent::connection::{CodexPlugin, ConnectionError};
 use shadows_agent::events::HarnessEvent;
 use shadows_process::ProcessHandle;
 use std::{path::PathBuf, sync::OnceLock, time::Duration};
@@ -47,12 +47,14 @@ impl Peer {
         let spec = program.process_spec(&cwd, &setup).unwrap();
         let mut process = shadows_process::spawn(spec).expect("build fake-codex with test-support");
         let (send, events) = mpsc::unbounded_channel();
+        let protocol: serde_json::Value =
+            serde_json::from_str(include_str!("../src/codex/tested_protocol.json")).unwrap();
         let connection = Connection::open(
             &mut process,
             move |e| {
                 let _ = send.send(e);
             },
-            "0.171.0",
+            protocol["version"].as_str().unwrap(),
         )
         .await
         .unwrap();
@@ -198,4 +200,72 @@ async fn adopt_the_installed_codex_protocol() {
     let _ = std::fs::remove_dir_all(&scratch);
     let target = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/codex/tested_protocol.json");
     std::fs::write(target, snapshot).unwrap();
+}
+
+/// A Codex launch keeps apps and hooks off; plugins go on only through one table
+/// naming every installed plugin, and a Claude plugin folder or skill list is refused.
+#[test]
+fn codex_native_inputs_keep_the_launch_isolated() {
+    let cwd = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let program = CodexProgram::new(PathBuf::from("codex"), cwd.clone());
+    let shadows = McpServerSpec::Http {
+        name: "shadows".into(),
+        url: "http://127.0.0.1:1/mcp".into(),
+        headers: vec![("Authorization".into(), "Bearer fixture".into())],
+    };
+    let plain = SessionSetup {
+        mcp: vec![shadows.clone()],
+        ..SessionSetup::default()
+    };
+    let spec = program.process_spec(&cwd, &plain).unwrap();
+    for flag in [
+        "features.apps=false",
+        "features.plugins=false",
+        "features.hooks=false",
+    ] {
+        assert!(spec.args.iter().any(|a| a == flag), "{flag}");
+    }
+    assert!(!spec.args.iter().any(|a| a == "features.plugins=true"));
+    let with_plugins = SessionSetup {
+        mcp: vec![shadows.clone()],
+        plugins: vec!["/tmp/native".into()],
+        ..SessionSetup::default()
+    };
+    assert!(program.process_spec(&cwd, &with_plugins).is_err());
+    let with_skills = SessionSetup {
+        mcp: vec![shadows],
+        skills: Some(vec!["kit:layout".into()]),
+        ..SessionSetup::default()
+    };
+    assert!(program.process_spec(&cwd, &with_skills).is_err());
+    let selected = SessionSetup {
+        mcp: plain.mcp.clone(),
+        codex_plugins: vec![
+            CodexPlugin {
+                id: "kit@m".into(),
+                enabled: true,
+                disabled_servers: vec!["docs".into()],
+            },
+            CodexPlugin {
+                id: "other@m".into(),
+                enabled: false,
+                disabled_servers: vec![],
+            },
+        ],
+        codex_disabled_skills: vec!["kit:color".into()],
+        ..SessionSetup::default()
+    };
+    let args = program.process_spec(&cwd, &selected).unwrap().args;
+    assert!(args.iter().any(|a| a == "features.plugins=true"));
+    assert!(!args.iter().any(|a| a == "features.plugins=false"));
+    assert!(args.iter().any(|a| a == "features.hooks=false"));
+    let table = concat!(
+        r#"plugins={"kit@m"={enabled=true,mcp_servers={"docs"={enabled=false}}},"#,
+        r#""other@m"={enabled=false}}"#
+    );
+    assert!(args.contains(&table.to_string()));
+    assert!(args.contains(&r#"skills.config=[{name="kit:color",enabled=false}]"#.to_string()));
+    let mut widened = program.catalog_spec(&cwd).unwrap();
+    widened.args.retain(|a| a != "features.plugins=false");
+    assert!(program.apply_native(&mut widened, &plain).is_err());
 }

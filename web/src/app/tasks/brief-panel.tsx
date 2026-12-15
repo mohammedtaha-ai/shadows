@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: an attempt's saved context drawn as Core recorded it, from the plan version the attempt began on.
 
@@ -5,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { attemptBriefQuery, contextNotRecorded, type AttemptBrief } from '@/api/runs'
 import { ElementContent } from '../element-content'
 import { ErrorLine } from '../error-line'
+import { MockupReferences } from './mockup-references'
 
 type TaskContract = NonNullable<AttemptBrief['context']['task']['contract']>
 type ProducedOutput = NonNullable<TaskContract['produces']>[number]
@@ -113,6 +115,8 @@ function Brief({ brief }: { brief: AttemptBrief }) {
         <span className="font-semibold">Original plan</span>{' '}
         <span dir="auto">{context.plan.title}</span>, version {context.plan.version}; saved {brief.captured_at}
       </p>
+      <Link to="/projects/$projectId/new" params={{ projectId: attempt.project_id }} className="text-primary underline"
+        search={{ role: 'ui_ux', workflow_id: attempt.workflow_id, version: attempt.version, task: attempt.task }}>Design screens</Link>
       <p dir="auto" className="whitespace-pre-wrap break-words">{context.task.goal}</p>
       <p className="text-muted-foreground">
         base {attempt.model} · map revision {context.map_revision} · standards {context.standards.base}
@@ -125,6 +129,7 @@ function Brief({ brief }: { brief: AttemptBrief }) {
       </p>
       <List label="Reads" items={context.task.reads} />
       <List label="Writes" items={context.task.writes} />
+      <MockupReferences projectId={attempt.project_id} pins={contract?.mockups} />
       {contract != null && (
         <div aria-label="Original contract" className="space-y-1">
           <List label="Steps" items={contract.steps} />

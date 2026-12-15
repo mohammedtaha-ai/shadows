@@ -1,3 +1,4 @@
+# design_task_evidence_in reads task contracts and workflow state including Draft versions without exposing Draft executor briefs.
 # Design values and transaction APIs are imported from core-design.
 # Harness invocation and session APIs are imported from core-harness.
 # Operations lifecycle and transaction reads are imported from core-operations.
@@ -30,6 +31,12 @@
 # parameters reach this service.
 
 name: plans
+mockup_pins: >
+  A task pins an approved mockup only when it builds or changes the exact
+  Screen revision in the manifest. Region ids must exist. Edits and approvals
+  validate pins. Task contexts carry verified revision identities and file
+  manifests without source bytes. The pinned-file read checks the saved task,
+  captured manifest, project and requested path.
 external_connections: External MCP reads resolve dependency previews and diagnostics within the selected project. Connection writers cannot add dependencies on another project's plans. Draft references stay bound to the scoped project grant.
 # approve_plan_with validates Planner authority transactionally and records §24 provenance.
 version: 2
@@ -722,6 +729,7 @@ enums:
 
 
 shared_in_transaction:
+  design_task_evidence_in: Reads project task contracts and workflow state including Draft versions for Screen eligibility.
   task_lineage_in: Returns the task id followed by its recorded copy ancestors, newest first.
   version_ids_in: 'Runs snapshots the version identities for a done-mark recheck in its mark write; all workflow SQL remains owned by Plans'
   task_context: Reads approved task context in one owner snapshot after live grant checks.

@@ -134,6 +134,7 @@ impl Sessions {
         owners: crate::AylulOwners,
         instructions: core_instructions::Instructions,
         grants: core_grants::Grants,
+        projects: core_projects::Projects,
     ) -> Arc<Self> {
         let period = (config.idle_after / 4)
             .min(Duration::from_secs(60))
@@ -147,6 +148,7 @@ impl Sessions {
                 instructions,
                 config.mcp_url.clone(),
                 grants,
+                projects,
                 extensions,
                 config.aylul.as_ref().map(|a| a.home_root.clone()),
             ),

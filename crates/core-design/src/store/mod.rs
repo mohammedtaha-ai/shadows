@@ -12,6 +12,8 @@ mod map_proposal_read;
 mod map_proposal_shape;
 mod map_proposals;
 mod map_versions;
+mod mockups;
+pub use mockups::{Preparation, PreparedApproval, PreparedMockup};
 mod outcome_edit;
 mod outcomes;
 mod part_edit;
@@ -39,6 +41,7 @@ use crate::{DecisionRecord, DesignError, MapProposal, ProjectId, RoadmapProposal
 
 pub(super) struct DesignStore {
     pub(super) storage: Arc<Storage>,
+    pub(super) data_dir: std::path::PathBuf,
 }
 
 pub(super) struct WaitingRows {

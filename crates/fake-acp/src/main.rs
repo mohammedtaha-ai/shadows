@@ -3,6 +3,7 @@
 
 mod handlers;
 mod mcp;
+mod native_plugins;
 mod prompts;
 mod session;
 mod steer;
@@ -24,6 +25,10 @@ use session::Shared;
 
 #[tokio::main]
 async fn main() -> agent_client_protocol::Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("plugin") {
+        native_plugins::respond();
+        return Ok(());
+    }
     if std::env::args().nth(1).as_deref() == Some("--version") {
         println!("fake-claude-1");
         return Ok(());

@@ -19,7 +19,9 @@ const outcome: Outcome = {
 }
 
 async function show(routes = answers()) {
-  return open = await startApp('/projects/p1/threads/t1', routes)
+  const app = open = await startApp('/projects/p1/threads/t1', routes)
+  await click(app, 'Conversation details')
+  return app
 }
 
 async function click(app: TestApp, label: string) {
@@ -124,11 +126,24 @@ it('changing_the_selection_waits_for_an_unknown_previous_write', async () => {
 
 it('send_again_says_the_next_message_carries_it', async () => {
   const routes = answers()
-  routes['POST /api/threads/t1/context/resend'] = { owed: true }
+  const commandIds: string[] = []
+  routes['POST /api/threads/t1/context/resend'] = async (request: Request) => {
+    const body = await request.json() as { command_id: string }
+    commandIds.push(body.command_id)
+    if (commandIds.length === 1) throw new TypeError('Lost response')
+    return Response.json({ owed: true })
+  }
   const app = await show(routes)
   await until(() => app.text().includes('Not anchored'))
   await click(app, 'Send context again')
+  await until(() => app.text().includes('The daemon is not reachable'))
+  await click(app, 'Conversation details')
+  await until(() => app.button('Conversation details')?.getAttribute('aria-expanded') === 'false')
+  await until(() => document.querySelector('[data-slot="popover-content"][data-open]') === null)
+  await click(app, 'Conversation details')
+  await click(app, 'Send context again')
   await until(() => app.text().includes('Your next message carries it again'))
+  expect(commandIds).toEqual([expect.any(String), commandIds[0]])
   expect(app.bodies).toContainEqual({ command_id: expect.any(String) })
   expect(app.calls).not.toContain('POST /api/threads/t1/turns')
 })
@@ -136,7 +151,7 @@ it('send_again_says_the_next_message_carries_it', async () => {
 it('not_shown_for_aylul', async () => {
   const routes = answers()
   routes['GET /api/projects/p1/threads'] = [{ ...threadFixture, harness: 'aylul' }]
-  const app = await show(routes)
+  const app = open = await startApp('/projects/p1/threads/t1', routes)
   await until(() => app.text().includes(threadFixture.title))
   expect(app.button('Send context again')).toBeUndefined()
   expect(app.calls).not.toContain('GET /api/threads/t1/anchor')

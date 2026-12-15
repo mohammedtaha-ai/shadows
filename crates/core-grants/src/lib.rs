@@ -50,6 +50,16 @@ impl Grants {
         (scheme.eq_ignore_ascii_case("bearer") && !token.is_empty()).then_some(token)
     }
 
+    /// Project identity comes from the authenticated thread, never from a tool argument.
+    pub async fn design_origin(
+        &self,
+        grant: &Grant,
+    ) -> Result<Option<core_threads::DesignOrigin>, GrantsError> {
+        if grant.kind != GrantKind::Designer {
+            return Ok(None);
+        }
+        self.store.design_origin(grant).await.map(Some)
+    }
     /// Resolves a bearer by its hash; unknown or revoked tokens return none.
     pub async fn authorize(&self, token: &str) -> Result<Option<Grant>, GrantsError> {
         Ok(self.store.grant_for_token(token).await?)

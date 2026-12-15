@@ -419,6 +419,14 @@ impl From<core_extensions::ExtensionsError> for CoreError {
         use core_extensions::ExtensionsError;
         match error {
             ExtensionsError::NotFound => Self::ExtensionNotFound,
+            ExtensionsError::InvalidNative(message) => Self::Refused {
+                code: ErrorCode::InvalidCommand,
+                message,
+            },
+            ExtensionsError::NativeConflict => Self::Refused {
+                code: ErrorCode::RevisionConflict,
+                message: error.to_string(),
+            },
             ExtensionsError::NameConflict => Self::ExtensionNameConflict,
             ExtensionsError::Invalid(reason) => Self::ProfileInvalid(reason),
             ExtensionsError::NotConfigured => Self::AylulNotConfigured,

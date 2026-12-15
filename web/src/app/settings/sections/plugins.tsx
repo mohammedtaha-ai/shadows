@@ -1,6 +1,7 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { extensionsQuery, type ExtensionKind, type McpItem } from '@/api/extensions'
 import { Button } from '@/components/ui/button'
@@ -20,6 +21,10 @@ export function PluginsSection() {
     ? <McpForm item={editing} onDone={() => { setAdding(false); setEditing(null) }} />
     : <ExtensionImport kind={kind} onDone={() => setAdding(false)} />
   return <div className="space-y-4">
+    <p className="text-xs text-muted-foreground">
+      This library holds what you import for AYLUL agents and project agents.{' '}
+      <Link to="/extensions" className="underline underline-offset-2">Browse Claude Code and Codex marketplaces</Link>
+    </p>
     <div
       role="tablist"
       aria-label="Extension library"

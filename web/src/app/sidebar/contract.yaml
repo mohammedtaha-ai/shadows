@@ -1,3 +1,4 @@
+# Extensions may prefill the current project for a visible choice without selecting a role.
 # Owns the left pane (spec §13.11): the workspace menu in its title, the project tree
 # (Shadows) or the agent tree (AYLUL, brain spec §11), the conversations and plans
 # shown under each, the Settings button, and deleting a conversation from its row. The one piece of state it keeps is which projects are
@@ -14,6 +15,16 @@
 # them here; the archived fold is a local toggle, not a second request.
 
 name: web-sidebar
+extensions_link: >
+  One Extensions link sits directly above the footer row that holds Settings; in the narrow drawer it closes the drawer.
+linked_design_threads: >
+  Design conversations are nested beneath a live parent and appear at the
+  project root when that parent is removed. Selecting a child opens its branch.
+project_conversation_roles: >
+  Both levels use the saved agent role to render shared 16px artwork with the
+  project's catalog label in the link's accessible name. The decorative SVG
+  has no tab stop. Unavailable artwork uses the neutral faceted outline.
+  Profile-scoped AYLUL conversation rows keep their own presentation.
 version: 1
 status: current
 source: web/src/app/sidebar
@@ -42,7 +53,7 @@ shapes:
 external:
   Desktop: "Native-only Local activity link and Hide to tray; failures shown locally"
   Project: "web/src/api/projects; id, slug, name, directory"
-  PlanningThread: "web/src/api/threads; id, project_id, title, removed_at"
+  PlanningThread: "web/src/api/threads; id, project_id, title, removed_at, agent_role, design_parent_thread_id"
   PlanListing: "web/src/api/workflows; id, plan_id, plan_state, title, state, version"
   Agent: "web/src/api/aylul-profiles; slug, name, provider, default_model"
 

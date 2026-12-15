@@ -17,6 +17,32 @@ pub(crate) enum Forgot {
     Written { parent_prompt: bool },
 }
 
+impl crate::Harness {
+    pub async fn heard_design_references_in(
+        tx: &mut core_db::Tx,
+        thread: &ThreadId,
+    ) -> Result<std::collections::HashSet<String>, StorageError> {
+        let records: Vec<String> = sqlx::query_scalar(
+            "SELECT sources_json FROM invocation_context
+             WHERE thread_id=? AND heard=1 AND instr(sources_json, 'design_handoff')>0
+             ORDER BY start_seq",
+        )
+        .bind(thread.as_str())
+        .fetch_all(tx)
+        .await?;
+        let mut ids = std::collections::HashSet::new();
+        for row in records {
+            let sources: Vec<crate::ContextSource> = serde_json::from_str(&row)?;
+            ids.extend(
+                sources
+                    .into_iter()
+                    .filter(|s| s.kind == "design_handoff")
+                    .map(|s| s.id),
+            );
+        }
+        Ok(ids)
+    }
+}
 impl HarnessStore {
     pub async fn mark_context_heard_in(
         conn: &mut core_db::Tx,

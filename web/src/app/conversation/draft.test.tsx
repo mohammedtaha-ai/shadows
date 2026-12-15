@@ -507,3 +507,78 @@ describe('a draft on Codex', () => {
     expect(app.bodies.filter((b) => (b as { harness?: string }).harness === 'claude-code')).toEqual([])
   })
 })
+
+it('keeps designer intent through CLI changes and retries the same creation', async () => {
+  const table = answers({ harnesses: [claudeHarness, codexConfigured] })
+  const created: Record<string, unknown>[] = []
+  table['POST /api/projects/p1/threads'] = async (req: Request) => {
+    created.push(await req.json())
+    if (created.length === 1) throw new TypeError('Lost response')
+    return Response.json({ ...threadFixture, agent_role: 'ui_ux', design_origin: 'standalone', scope_revision: 1 })
+  }
+  const app = open = await startApp('/projects/p1/new', table)
+  await until(() => app.button('Planner')?.disabled === false)
+  await choose(app,'Planner','UI/UX Designer')
+  const message = () => app.container.querySelector('textarea')
+  await until(() => message()?.placeholder === 'Ask the Designer…')
+  typeInto(message()!, 'راجع الشاشة')
+  await choose(app,claudeHarness.label,codexConfigured.label)
+  await until(() => !!app.button(codexConfigured.label))
+  expect(message()?.placeholder).toBe('Ask the Designer…')
+  await choose(app,codexConfigured.label,claudeHarness.label)
+  await until(() => !!app.button(claudeHarness.label))
+  await pressSend(app)
+  await until(() => created.length === 1)
+  expect(message()?.value).toBe('راجع الشاشة')
+  await pressSend(app)
+  await until(() => created.length === 2)
+  expect(created[0]).toMatchObject({ agent_role: 'ui_ux', targets: [], harness: 'claude-code' })
+  expect(created[1]).toEqual(created[0])
+})
+
+it.each([1,2])('only preselects the requested current screen revision %i', async requested => {
+  const table = answers()
+  table['GET /api/projects/p1/design-targets'] = { items: [
+    { name: 'Routers', screen: { id: 'E15', revision: 2 }, behind: true, built_revision: 1, eligible: true, tasks: [], implemented_files: [] },
+  ] }
+  const a = open = await startApp('/projects/p1/new?role=ui_ux&screen_id=E15&screen_revision=' + requested, table)
+  await until(() => a.container.querySelector('textarea')?.placeholder === 'Ask the Designer…')
+  typeInto(a.container.querySelector('textarea')!, 'Review routers')
+  if (requested === 1) {
+    await until(() => a.text().includes('Screen revision changed'))
+    expect(a.button('Send')?.disabled).toBe(true)
+  } else {
+    await until(() => a.button('Send')?.disabled === false)
+    expect(a.text()).toContain('E15 · r2')
+  }
+})
+
+it('requires a selection for a task that names two screens', async () => {
+  const table = answers()
+  table['GET /api/projects/p1/design-targets'] = { items: ['E14', 'E15'].map(id => ({
+    name: id, screen: { id, revision: 2 }, eligible: true, tasks: [], implemented_files: [],
+  })) }
+  const a = open = await startApp('/projects/p1/new?role=ui_ux&workflow_id=w1&version=1&task=2', table)
+  await until(() => a.text().includes('Choose screens for this task'))
+  typeInto(a.container.querySelector('textarea')!, 'Review')
+  expect(a.button('Send')?.disabled).toBe(true)
+  await act(async () => a.button('Browse Screens')!.click())
+  await until(() => !!a.button('Add E15'))
+  await act(async () => a.button('Add E15')!.click())
+  await act(async () => a.button('Confirm selection')!.click())
+  await until(() => a.button('Send')?.disabled === false)
+  expect(a.text()).toContain('v1 T2')
+})
+
+it('never sends a draft against the previous selection during target review', async () => {
+  const a = open = await startApp('/projects/p1/new?role=ui_ux', {
+    ...answers(), 'GET /api/projects/p1/design-targets': { items: [] },
+  })
+  await until(() => !!a.button('Browse Screens'))
+  typeInto(a.container.querySelector('textarea')!, 'Review my selected screens')
+  await until(() => a.button('Send')?.disabled === false)
+  await act(async () => a.button('Browse Screens')!.click())
+  expect(a.button('Send')?.disabled).toBe(true)
+  await act(async () => a.button('Confirm selection')!.click())
+  await until(() => a.button('Send')?.disabled === false)
+})

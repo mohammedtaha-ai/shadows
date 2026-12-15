@@ -1,3 +1,4 @@
+# Refresh design scope from thread events or project evidence changes and reconnect.
 # Owns the client half of spec §2.10 for the two event streams: one thread's
 # (`/api/subscribe`) and one project's plan and design notifications
 # (`/api/projects/{id}/events`). It owns the resume cursor, the at-most-once rule
@@ -19,13 +20,14 @@
 #  - `tab-id.ts` keeps its id in memory only. A reload is a new tab by design.
 
 name: web-stream
+mockups_refresh: Project MockupSaved and MockupApproved events refresh revision queries.
 version: 1
 status: current
 source: web/src/stream
 executor_choice_refresh: "TaskExecutorChosen refreshes task run queries. Replay batches refreshes at catch-up, and this invalidates the saved choice and Start readiness together."
 
 refresh_pinning:
-  conversation_order: "ThreadEntryAppended with kind AgentMessage invalidates thread lists; user messages and tool entries do not. Other background threads use the existing list polling."
+  conversation_order: "ThreadEntryAppended refreshes destination entries. AgentMessage and DesignHandoff entries also invalidate thread lists. Other background threads use the existing list polling."
   groups: "MessageAdded invalidates the affected group detail and log, plus the group list."
   group_members: "The group page holds the normal refresh for each member thread while open."
   project: "pins project refresh for %s covers all five plan event kinds: design, agreement versions, project maps/lists, plan versions, sibling versions and project neighbours."
@@ -749,6 +751,7 @@ refresh_policy:
     kinds: "STATE_EVENTS: the five plan kinds, DesignElementChanged, CodeRecordChanged, TaskProgressChanged, ProjectDesignChanged, MapProposed, RoadmapProposed and RoadmapApproved refresh the project's state and elements reads."
     revisions: "DesignElementChanged with a string element_id also refreshes that element's revisions only; TaskProgressChanged with workflow_id, version and task also refreshes that task's run, attempts and its plan version's progress (target task-progress; replayed ones reconcile at caught-up) and no other task's; TaskProgressChanged with a string attempt_id also refreshes that attempt's checks and conflict only (target attempt-reads, invalidateAttemptReads); CodeRecordChanged gives no other target."
     waiting_checks: "TaskProgressChanged, RecheckStarted and RecheckFinished refresh cached waiting confirmations in the event's project only. Attempt-specific invalidation still matches the attempt prefix."
+    project_executions: "TaskProgressChanged refreshes the execution list of its project. Replay reconciles with the baseline invalidation at project caught-up."
     plan_usage: "A task-progress target also refreshes usage for its plan version, with the same caught-up reconciliation as progress."
     replay: "Task progress, attempt reads and waiting checks are parked until caught-up and reconcile once."
     baseline: "Every project caught-up reconciles the state and the elements; the revisions are not in the baseline."

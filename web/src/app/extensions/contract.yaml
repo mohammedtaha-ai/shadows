@@ -1,0 +1,131 @@
+# Owns the Extensions page: the catalog of one command line's marketplace and installed
+# extensions, as Core lists them. It shows Core's answer and never runs a command line.
+#
+# Trap: the provider, tab and trimmed search are the query key. A late answer from
+# another provider lands in that provider's own cache and never in the visible list.
+
+name: web-extensions
+version: 1
+status: current
+source: web/src/app/extensions
+loading: >
+  A first read, a Retry or a Start over shows the catalog's own labelled skeleton (heading row,
+  divider rows); it holds for as long as Core reads, up to two minutes for Codex. Shown pages stay
+  visible during a refresh, and the Refresh list icon spins.
+# Look: docs/frontend/specs/2026-12-13-native-extensions/shadows-extensions.html, matched by
+# Mohammed's ruling of 2026-12-14. Pictograms are local Lucide icons chosen by kind, never
+# provider artwork. The Installed count shows only when Core returned the whole installed list
+# on one page; a partial count is never shown.
+
+shapes: {}
+
+external:
+  NativePage: "web/src/api/native-extensions; cli, profile_id, profile_label, snapshot, items, marketplaces, next, featured_key, stale, status, reason"
+  NativeItem: "web/src/api/native-extensions; key, name, description, kind, marketplace, version, installed, parent_key, scope, availability, install_count, publisher, reason"
+  NativeMarketplace: "web/src/api/native-extensions; name, source (official, directory, local, builtin), available, installed; every total is Core's, never counted by the page"
+  NativeDetail: "web/src/api/native-extensions; item, components, inventory, impact, actions, profile_label, reason"
+
+components:
+  # A typed origin survives CLI changes. Only a live matching agent accepts a return.
+  NativeAccessEditor:
+    # Send only the grant identity on revoke and display inherited plugin skill access.
+    signature: "({ projectId, cli, item, profileId, role?, detail?, cancel, onSaved? }) => JSX.Element"
+    # Only verified agent rules accept new grants. Unavailable saved references retain exact revocation.
+  ChangeReview:
+    signature: "({ cli, item, detail }) => JSX.Element | null"
+    # Confirm the exact review and persist only command identity and scope for explicit recovery.
+  ExtensionsPage:
+    signature: "() => JSX.Element"
+    # Route body for /extensions. Search keys cli, tab, q, item and the opened marketplace (marketplace, order) live in the URL, so Back and a reload keep the place; a provider or tab change drops the marketplace; Marketplace, Installed, Skills and MCP servers are the tabs. The list stays mounted but hidden under a detail, so Back finds its pages, search, scroll and focused row. A provider change closes the detail. Agent access leads to the origin or chosen live project only; with neither it is hidden.
+  Marketplace:
+    signature: "({ cli, name, tab, q, opened, onOpenMarketplace, onClear, onOpen, onAgentAccess? }) => JSX.Element"
+    # A row and its side action open the extension for review. The catalog itself never sends a change. The featured banner shows only the item Core names in featured_key, and that item leaves the grid. With no search, the Marketplace tab draws one section per official or directory marketplace in NativePage.marketplaces (first six rows read by marketplace name; official ranked by installs, each row with its install count; directory A-Z, each row with github and its publisher) and one card per local marketplace; Core leaves the builtin marketplace (Claude Code's own plugins) out of NativePage.marketplaces, so the page draws every marketplace it is given and filters none by name. Each owner line carries its Lucide pictogram (shield, globe, laptop), and Refresh list sits on the first heading row. Show all (and a local card) opens that marketplace as a full list, headed by its section's title and owner line, with Load more and All marketplaces; Load more never shows under the sections. A search, and the other tabs, keep one list; a search row shows the install count or github publisher Core sends. Rows of one name from different marketplaces each show their source from NativePage.marketplaces (Official, Directory, or a local marketplace's name); two installed rows of one name in one marketplace show their scope, and an uninstalled row never does.
+  ExtensionDetail:
+    signature: "({ cli, item, backLabel, onBack, onOpen, target?, returnToAgent?, chooser? }) => JSX.Element"
+    # A failed read hides earlier actions but permits checking an unresolved change. It shows the item's own reason; an access rule's reason shows only with the access controls.
+  ComponentList:
+    signature: "({ title, items, onOpen }) => JSX.Element"
+    # A package skills or MCP servers; one that is not ready stays listed with Core reason.
+  CatalogSearch:
+    signature: "({ value, label, placeholder, onChange }) => JSX.Element"
+    # Reports the text after a short pause, at most 160 characters; its one Clear (the native one is hidden) empties it at once.
+
+obligations:
+  - rule: >
+      A page that arrives late for another provider or search never replaces or extends the
+      visible list, and browsing sends no write.
+    tested_by:
+      - "late_codex_page_cannot_replace_claude"
+  - rule: >
+      A provider whose page status is not ready says what happened in its own words, offers
+      Retry or Refresh and leaves the other provider usable.
+    tested_by:
+      - "a timed out provider explains itself and leaves the other usable"
+  - rule: >
+      A retry in flight replaces the provider's status with the loading skeleton; a refresh of a
+      shown list keeps its rows and spins the Refresh list icon button.
+    tested_by:
+      - "a retry or a refresh in flight shows that Core is reading"
+  - rule: An empty search offers Clear; an empty catalog says so.
+    tested_by:
+      - "an empty search offers Clear and an empty catalog says so"
+  - rule: >
+      A package whose inventory Core could not verify shows Inventory unavailable and no component
+      count, access control or save action.
+    tested_by:
+      - "incomplete_inventory_never_promises_role_access"
+  - rule: >
+      The Marketplace tab with no search draws a section per marketplace Core lists, each read by its
+      name and order; Show all sends the same filter and order; no section for an absent marketplace;
+      every total is Core's.
+    tested_by:
+      - "draws a section per marketplace from the page and reads each one by name"
+      - "Show all opens that marketplace with its order, and a way back returns to the sections"
+      - "draws no section for a marketplace Core does not list, and a search keeps one list"
+      - "a reload of an opened marketplace reads it again in its order"
+      - "the sections offer no Load more"
+      - "a search result shows what Core says of its reach, and two rows of one name show their scope"
+  - rule: >
+      Rows of one name are told apart by their marketplace's source when their marketplaces differ,
+      and by scope only when both are installed from one marketplace.
+    tested_by:
+      - "a search result shows what Core says of its reach, and two rows of one name show their scope"
+      - "search rows of one name from different marketplaces show their source, never a scope"
+  - rule: The detail shows an access rule's reason only with the access controls it refers to.
+    tested_by:
+      - "an access rule reason waits for the access controls"
+  - rule: A detail that cannot be read keeps its key, Back and Retry, with no package action.
+    tested_by:
+      - "missing_detail_keeps_the_selected_key"
+
+tests:
+  - name: "incomplete_inventory_never_promises_role_access"
+    checks: "Unknown inventory says so; a complete package lists its skills, a child opens and Back restores the package, the list, the search and the focused row."
+  - name: "missing_detail_keeps_the_selected_key"
+    checks: "A 404 then an error keeps item in the URL and shows Extension unavailable with Retry and Back."
+  - name: "late_codex_page_cannot_replace_claude"
+    checks: "Extensions sits above Settings in the sidebar, Claude's search result stays, the late Codex row never shows, no POST is sent."
+  - name: "a timed out provider explains itself and leaves the other usable"
+    checks: "A Codex timeout shows Core's reason and Retry, and Claude Code still lists its rows."
+  - name: "a retry or a refresh in flight shows that Core is reading"
+    checks: "Retry after a Codex timeout shows the labelled skeleton until Core answers; Refresh list is an icon button that is busy and spinning while the shown rows stay."
+  - name: "an empty search offers Clear and an empty catalog says so"
+    checks: "A search with no match offers Clear search, and clearing shows the empty-catalog line."
+  - name: "draws a section per marketplace from the page and reads each one by name"
+    checks: "Official and directory sections show their rows with install count and github publisher, totals from Core, a local card; official is read with order=installs and 6 rows."
+  - name: "Show all opens that marketplace with its order, and a way back returns to the sections"
+    checks: "Show all 311 reads the official marketplace with order=installs and 40 rows, puts marketplace and order in the URL and heads the list Most installed with From Anthropic; All marketplaces removes them and returns to the sections."
+  - name: "a reload of an opened marketplace reads it again in its order"
+    checks: "A URL with marketplace and order=installs opens that marketplace's full list with All marketplaces."
+  - name: "the sections offer no Load more"
+    checks: "A first page with next shows no Load more under the sections; Refresh list stays."
+  - name: "a search result shows what Core says of its reach, and two rows of one name show their scope"
+    checks: "A search row shows 1.2K installs · github · acme; Installed labels two typescript-lsp rows User and Project, and a lone row no scope."
+  - name: "search rows of one name from different marketplaces show their source, never a scope"
+    checks: "Three uninstalled github search rows show Official, Directory and my-themes, and none shows User."
+  - name: "an access rule reason waits for the access controls"
+    checks: "A detail with no project shows no access rule reason."
+  - name: "a local card opens its marketplace in name order"
+    checks: "A local card reads its marketplace with no order."
+  - name: "draws no section for a marketplace Core does not list, and a search keeps one list"
+    checks: "Codex lists only its directory section; a search shows one Search results list with no marketplace filter."

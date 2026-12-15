@@ -21,7 +21,7 @@ use core_agents::Agents;
 use core_db::Storage;
 use core_design::Design;
 use core_events::Events;
-use core_extensions::Extensions;
+use core_extensions::{Extensions, NativeProfiles};
 use core_grants::Grants;
 use core_harness::{AylulOwners, Harness, SessionsConfig};
 use core_instructions::Instructions;
@@ -217,6 +217,7 @@ impl AppCore {
         secrets: Arc<Secrets>,
         home_root: Option<PathBuf>,
         projects: Projects,
+        profiles: NativeProfiles,
     ) -> AylulOwners {
         let providers = Providers::new(storage.clone(), secrets.clone());
         let agents = Agents::new(
@@ -228,7 +229,13 @@ impl AppCore {
         );
         AylulOwners {
             providers,
-            extensions: Extensions::new(storage.clone(), secrets, agents.clone(), home_root),
+            extensions: Extensions::with_native(
+                storage.clone(),
+                secrets,
+                agents.clone(),
+                home_root,
+                profiles,
+            ),
             agents,
             person: PersonSettings::new(storage),
         }
@@ -261,6 +268,16 @@ impl AppCore {
         storage: Arc<Storage>,
         config: SessionsConfig,
     ) -> Arc<Harness> {
+        Self::harness_with_native_for_tests(adapter, storage, config, NativeProfiles::default())
+    }
+
+    #[cfg(feature = "test-support")]
+    pub fn harness_with_native_for_tests(
+        adapter: Arc<ClaudeAdapter>,
+        storage: Arc<Storage>,
+        config: SessionsConfig,
+        profiles: NativeProfiles,
+    ) -> Arc<Harness> {
         let secrets = config
             .secrets
             .clone()
@@ -270,6 +287,7 @@ impl AppCore {
             secrets,
             config.aylul.as_ref().map(|c| c.home_root.clone()),
             crate::testing::projects(storage.clone()),
+            profiles,
         );
         let instructions = core_instructions::Instructions::new(storage.clone());
         let grants = crate::app::AppCore::grants_for_tests(
@@ -347,10 +365,15 @@ impl AppCore {
             secrets.clone(),
             config.aylul.as_ref().map(|c| c.home_root.clone()),
             projects.clone(),
+            NativeProfiles::new(
+                config.harness_path.clone(),
+                config.codex_path.clone().zip(config.codex_home.clone()),
+            ),
         );
         for slug in owners.agents.import_home_instructions().await? {
             tracing::warn!(slug, "agent.instructions_import_skipped");
         }
+        owners.extensions.recover_native().await?;
         owners.extensions.import_bundled().await?;
         let instructions = Instructions::new(storage.clone());
         let standards = Standards::new(storage.clone());
@@ -382,6 +405,7 @@ impl AppCore {
             projects.clone(),
         );
         let (bus, _) = tokio::sync::broadcast::channel(4096);
+        let data_dir = Self::data_dir(&config.db_path);
         let core = Self::assemble_services(
             CoreParts {
                 secrets,
@@ -400,6 +424,7 @@ impl AppCore {
             instructions,
             standards,
             projects,
+            data_dir,
         );
         // No attempt survives its daemon: settle them before anything is served.
         let recovered = core.runs.recover().await?;
@@ -424,7 +449,29 @@ impl AppCore {
         let instructions = Instructions::new(parts.storage.clone());
         let projects = Projects::new(parts.storage.clone());
         let standards = Standards::new(parts.storage.clone());
-        Self::assemble_services(parts, owners, grants, instructions, standards, projects)
+        let data_dir = Self::fixture_data_dir(&parts.storage);
+        Self::assemble_services(
+            parts,
+            owners,
+            grants,
+            instructions,
+            standards,
+            projects,
+            data_dir,
+        )
+    }
+
+    fn data_dir(db_path: &Path) -> PathBuf {
+        db_path
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf()
+    }
+
+    #[cfg(feature = "test-support")]
+    fn fixture_data_dir(storage: &Storage) -> PathBuf {
+        Self::data_dir(storage.reader().connect_options().get_filename())
     }
 
     /// The services over parts and the owners built before assembly.
@@ -435,6 +482,7 @@ impl AppCore {
         instructions: Instructions,
         standards: Standards,
         projects: Projects,
+        data_dir: PathBuf,
     ) -> Arc<AppCore> {
         let CoreParts {
             secrets,
@@ -457,7 +505,7 @@ impl AppCore {
             extensions,
             person,
         } = owners;
-        let design = Design::new(storage.clone(), operations.clone());
+        let design = Design::new(storage.clone(), operations.clone(), data_dir);
         let plans = Plans::new(
             storage.clone(),
             operations.clone(),
@@ -772,7 +820,8 @@ impl AppCore {
 impl AppCore {
     pub fn plans_for_tests(storage: Arc<Storage>) -> Plans {
         let operations = Operations::new(storage.clone());
-        let design = Design::new(storage.clone(), operations.clone());
+        let data_dir = Self::fixture_data_dir(&storage);
+        let design = Design::new(storage.clone(), operations.clone(), data_dir);
         let code = Codebase::new(storage.clone(), Projects::new(storage.clone()));
         Plans::new(storage, operations, design, code)
     }
@@ -782,7 +831,8 @@ impl AppCore {
 impl AppCore {
     pub fn design_for_tests(storage: Arc<Storage>) -> Design {
         let operations = Operations::new(storage.clone());
-        Design::new(storage, operations)
+        let data_dir = Self::fixture_data_dir(&storage);
+        Design::new(storage, operations, data_dir)
     }
 }
 

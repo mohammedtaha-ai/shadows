@@ -53,7 +53,7 @@ The external inventory (`PROJECT_TOOLS` in Core Grants) grows to the Planner's
 | Propose, design and read | `vision_propose`, `map_propose`, `roadmap_propose`, `decision_propose`, `decision_list`, `design_element_put`, `design_element_delete`, `design_elements`, `project_state`, `code_where`, `project_files`, `project_refresh`, `project_change_note` | Granted |
 | Run tasks | `task_ready`, `task_runs`, `task_start`, `task_start_status`, `task_executor_set`, `executor_catalog`, `task_stop`, `task_done`, `task_amend`, `task_lessons`, `task_diff`, `task_file`, `task_checks`, `project_recheck`, `project_git_init`, `message_agent` | Granted, with the Planner's limits: scopes, checks and the executor's own approvals do not change |
 | Approve | `vision_approve`, `map_approve`, `roadmap_approve`, `decision_accept` | **Its own proposals only, after asking the person** with its question tool (AskUserQuestion) and getting Accept; recorded as the person's approval through the connection ([the ruling of 2026-12-05](./2026-11-28-guided-mcp-tools-design.md#elicitation-is-not-this)). A first map with a waiver, and `plan_approve`, stay the person's button |
-| Bound to a conversation | `plan_show`, `person_ask` | Not granted: they draw in a Shadows conversation the external agent does not have. An external agent asks the person directly in its own client (Mohammed, 2026-11-28) |
+| Bound to a conversation | `plan_show`, `person_ask`, `design_session_offer`, `design_session_follow_up`, `design_session_transcript` | Not granted: they draw in a Shadows conversation the external agent does not have. An external agent asks the person directly in its own client (Mohammed, 2026-11-28) |
 
 ### How the plan's author hears of its tasks
 

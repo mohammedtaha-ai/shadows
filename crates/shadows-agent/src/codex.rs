@@ -52,7 +52,75 @@ impl CodexProgram {
         let (_, token) = planner_server(setup)?;
         let mut spec = self.catalog_spec(cwd)?;
         spec.env.push((GRANT_ENV.into(), token.into()));
+        self.apply_native(&mut spec, setup)?;
         Ok(spec)
+    }
+
+    /// Applies a session's native inputs to its launch before it starts. A
+    /// selected skill loads from the profile's own installation: plugins are
+    /// switched on only with one inline table naming every installed plugin
+    /// (an explicit entry overrides any default, and a dotted quoted key is
+    /// ignored), the selected packages enabled with their servers off, and each
+    /// unselected skill of them off. Apps and hooks stay off. A setup with
+    /// Claude plugin folders or a skill list is refused.
+    pub fn apply_native(
+        &self,
+        spec: &mut ProcessSpec,
+        setup: &SessionSetup,
+    ) -> Result<(), ConnectionError> {
+        if !setup.plugins.is_empty() || setup.skills.is_some() {
+            return Err(ConnectionError::Protocol(
+                "Codex receives no plugin folders or skill lists",
+            ));
+        }
+        let isolated = [
+            "features.apps=false",
+            "features.plugins=false",
+            "features.hooks=false",
+        ]
+        .iter()
+        .all(|flag| spec.args.iter().any(|arg| arg == flag));
+        if !isolated {
+            return Err(ConnectionError::Protocol(
+                "the Codex launch lost its plugin, app or hook isolation",
+            ));
+        }
+        if !setup.codex_plugins.iter().any(|p| p.enabled) {
+            return Ok(());
+        }
+        let entries: Vec<String> = setup
+            .codex_plugins
+            .iter()
+            .map(|p| {
+                let mut entry = format!("enabled={}", p.enabled);
+                if p.enabled && !p.disabled_servers.is_empty() {
+                    let servers: Vec<_> = p
+                        .disabled_servers
+                        .iter()
+                        .map(|name| format!("{}={{enabled=false}}", json!(name)))
+                        .collect();
+                    entry.push_str(&format!(",mcp_servers={{{}}}", servers.join(",")));
+                }
+                format!("{}={{{entry}}}", json!(p.id))
+            })
+            .collect();
+        for arg in spec.args.iter_mut() {
+            if arg == "features.plugins=false" {
+                *arg = "features.plugins=true".into();
+            }
+        }
+        spec.args
+            .extend(["-c".into(), format!("plugins={{{}}}", entries.join(","))]);
+        if !setup.codex_disabled_skills.is_empty() {
+            let skills: Vec<_> = setup
+                .codex_disabled_skills
+                .iter()
+                .map(|name| format!("{{name={},enabled=false}}", json!(name)))
+                .collect();
+            spec.args
+                .extend(["-c".into(), format!("skills.config=[{}]", skills.join(","))]);
+        }
+        Ok(())
     }
 
     /// Launches the app-server without the credentials of a thread grant.
@@ -257,11 +325,16 @@ impl CodexProgram {
 }
 
 fn planner_server(setup: &SessionSetup) -> Result<(&str, &str), ConnectionError> {
-    let [McpServerSpec::Http { name, url, headers }] = setup.mcp.as_slice() else {
+    let Some(McpServerSpec::Http { name, url, headers }) = setup.mcp.first() else {
         return Err(ConnectionError::Protocol(
             "Codex needs one Shadows HTTP MCP server",
         ));
     };
+    if !setup.codex_designer && setup.mcp.len() != 1 {
+        return Err(ConnectionError::Protocol(
+            "Codex needs one Shadows HTTP MCP server",
+        ));
+    }
     let token = headers
         .iter()
         .find(|(key, _)| key.eq_ignore_ascii_case("Authorization"))

@@ -13,9 +13,28 @@ written beyond the vision). A feature leaves this list when it is delivered.
 
 | Feature | What it gives Mohammed | Status | Why |
 |---|---|---|---|
+| [Embedded desktop browser](#embedded-desktop-browser) | After interactive Mockups, test a running project beside the conversation and compare it with the approved design. | next | [current direction](./vision.md#current-direction-2026-10-19) |
 | Work profile | Watches the agents through hooks, explains their work, alerts. Sessions, requests and refusal rules for Claude Code are built ([hook design](native/specs/2026-10-13-aylul-hook-laptop-design.md)); explaining and alerting are not | next | [current direction](./vision.md#current-direction-2026-10-19) |
 | Personal profile | Email, YouTube and personal preferences | idea | [current direction](./vision.md#current-direction-2026-10-19) |
 | Voice | Speech in and out, separate from the reasoning model, falls back to text | idea | [vision §14](./vision.md#14-voice-must-be-decoupled-from-reasoning) |
+
+### Embedded desktop browser
+
+Preliminary structure discussed on 2026-12-12. Engine choice and permission rules remain open.
+
+1. **Shadows Mockups.** Core owns [saved designs, revisions, approval and task references](../core/specs/2026-10-03-project-planning-workspace-design.md#screen-mockups).
+   The shared web client previews the design and its local interactions without requiring Desktop.
+2. **AYLUL Desktop.** Use the existing [Tauri shell](native/specs/2026-10-26-desktop-architecture-design.md)
+   with a maintained browser engine. Keep the shared Shadows UI alongside a separate Browser panel.
+   Give the person tabs, an address bar, back, forward and reload for websites and locally running apps.
+   Keep page content isolated from the desktop's native commands.
+3. **Inspection.** Switch between phone, tablet and desktop viewport sizes, inspect elements,
+   read console messages and capture screenshots. Compare the running app at the same viewport
+   with the exact approved Mockup revision pinned to the task.
+4. **Agent control.** Later, expose browser actions through permissioned MCP tools. The Planner
+   and Designer can review the result, the Executor can exercise the implementation, and the
+   Reviewer can send differences back to the Executor. Define which tabs and actions each agent
+   may access and how the person can revoke access before enabling automation.
 
 ### Voice: where the talk stopped (2026-11-02)
 

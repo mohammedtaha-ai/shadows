@@ -51,6 +51,22 @@ pub struct SessionSetup {
     /// The only skills the session lists (`_meta.claudeCode.options.skills`).
     /// `None` sends none.
     pub skills: Option<Vec<String>>,
+    /// A named project agent chosen for the managed Claude designer.
+    pub claude_agent: Option<&'static str>,
+    pub codex_designer: bool,
+    /// Codex's native plugins for this session: every installed plugin named,
+    /// the selected ones enabled. Empty keeps plugins off.
+    pub codex_plugins: Vec<CodexPlugin>,
+    /// Skills of an enabled Codex plugin that stay off, as `<plugin>:<skill>`.
+    pub codex_disabled_skills: Vec<String>,
+}
+
+/// One installed Codex plugin a session names, by `<name>@<marketplace>`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CodexPlugin {
+    pub id: String,
+    pub enabled: bool,
+    pub disabled_servers: Vec<String>,
 }
 
 /// Transport settings. The header and environment values stay out of Debug.

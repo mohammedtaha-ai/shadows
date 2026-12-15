@@ -1,3 +1,6 @@
+# Preparation carries replay metadata by Box to keep the generic result compact. Its API response remains the saved revision.
+# Prepare immutable bundles outside the writer. Turns revalidates evidence before transactional publication or approval. Reject designer planning anchors.
+# screens_in returns live Screens at their current revision in the caller transaction.
 # Harness invocation and session APIs are imported from core-harness.
 # Grant authority and approval provenance are imported from core-grants.
 # Thread identities and transaction methods are imported from core-threads.
@@ -11,7 +14,7 @@
 # Owns project design edits (§18.2, §18.10–18.11), first called by person HTTP.
 # Reads lazily return an empty revision-zero vision for a live project.
 # Map paths reject Windows device names. Map approval opens Roadmap.
-# Design records layout but writes no folders or files.
+# Mockup publications write only to the daemon's owned data directory.
 # Replay precedes project/revision validation and returns an immutable result.
 name: design
 # Approval stores derive principal/agent/request in one transaction (§24.1).
@@ -19,6 +22,27 @@ name: design
 version: 1
 status: current
 source: crates/core-design/src
+mockups: >
+  Each offered Screen includes expected_revision, the latest mockup number
+  across Screen edits (zero if absent). Old Screen files remain scoped to
+  their exact offer. AppCore supplies the data root. Files are immutable under
+  projects/<project>/visualizations/<mockup>/v<revision>,
+  with manifests and approval in SQLite. The Planner reads project files
+  through the manifest. Approval compares the live Screen revision and checks
+  that the stored pages still render. Preview preserves inline SVG, forms,
+  event handlers and scripts. It removes submission targets, preserves fragment
+  references and embeds local CSS, images and browser-ready .js/.mjs from
+  the manifest. Broken asset references and nested frames refuse the draft.
+  One exported image without index.html gets a generated entry within the
+  same file and byte limits. Standalone SVG requires a complete SVG root in
+  the SVG namespace. SVG, scripts and source attachments in other languages
+  round-trip as UTF-8. Unrecognized source types are inert text/plain.
+  Each successful save records its exact revision in the design conversation
+  in the same transaction. Replay does not append a second entry.
+  Save and approval decode PNG, JPEG and WebP with a 128 MiB decoder allocation
+  budget per image. Private staging and approval verification run outside
+  the writer. Only the serialized writer can publish after rechecking scope,
+  replay, live Screen and draft head. Approval rechecks replay and live Screen.
 
 shapes:
   ElementContent:
@@ -484,6 +508,15 @@ agreements:
     tested_by: part_order_is_stable_across_restart
 
 shared_in_transaction:
+  approve_mockup_in: Records approval of the verified revision in the caller's write.
+  mockup_head_in: Returns the latest mockup number across edits to the Screen, or zero.
+  mockup_page: Reads ordered revision metadata in a private snapshot with optional exact Screen pins.
+  mockup_revision_in: Reads one project mockup at the requested revision in the caller's snapshot.
+  prepare_approval: Checks the stored bundle before the approval write.
+  prepare_mockup: Checks replay and stages a new bundle outside the publication write.
+  publish_mockup_in: Publishes the staged revision with its evidence and conversation entry.
+  saved_evidence_in: Reads the task evidence captured for a specific saved revision.
+  screens_in: Lists current live Screens in the caller's project snapshot.
   decline: "Private DesignStore entry called only by Design::decline_proposal, owning its transaction, decline state, journal event and command replay."
   layout_in: Reads the accepted project layout in the caller snapshot.
   decision_in: "Plans checks a task contract's decision pins in its edit's write, and reads them into TaskContext. Design owns design_decisions."

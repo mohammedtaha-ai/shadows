@@ -23,6 +23,7 @@ use utoipa::OpenApi;
                        plain text."
     ),
     components(schemas(
+        shadows_core::NativeTab, shadows_core::NativeOrder,
         shadows_core::ToolCallCard, shadows_core::DiffHunk, shadows_core::DiffLine,
         shadows_core::DiffOp, shadows_core::CallKind, shadows_core::CallStatus,
         shadows_core::TodoListCard, shadows_core::TodoItem, shadows_core::TodoStatus,
@@ -36,6 +37,7 @@ use utoipa::OpenApi;
         shadows_core::CatalogModel, shadows_core::HarnessCatalog
     )),
     tags(
+        (name = "extensions", description = "Native CLI marketplaces"),
         (name = "aylul", description = "AYLUL agents, providers and write-only credentials"),
         (name = "design", description = "Project design workspace"),
         (name = "projects", description = "Projects and the directory each owns"),

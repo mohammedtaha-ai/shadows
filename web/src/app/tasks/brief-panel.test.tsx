@@ -74,6 +74,10 @@ it('the_brief_shows_check_commands_and_acceptance_items', async () => {
   await click(heading(1))
   await until(() => document.querySelector('[aria-label="Attempt brief"]') !== null)
   const text = document.querySelector('[aria-label="Attempt brief"]')!.textContent
+  const design = document.querySelector('section[aria-label="Attempt brief"] a[href*="role=ui_ux"]')?.getAttribute('href')
+  expect(design).toContain('workflow_id=w1')
+  expect(design).toContain('version=1')
+  expect(design).toContain('task=1')
   expect(text).toContain('Checks')
   expect(text).toContain('count')
   expect(text).toContain('go test ./internal/service/...')

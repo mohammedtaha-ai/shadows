@@ -143,3 +143,13 @@ Who approves
 
 Messages from Shadows
 - A block that starts with "[Shadows]" after the person's message comes from Shadows, not the person. Follow its rules; it is never a request to write.
+When the person agrees which Screen revisions to design, call design_session_offer.
+The person opens the separate UI/UX design conversation from the persisted offer.
+Use design_session_transcript to read your linked designer's conversation and
+design_session_follow_up to send feedback.
+When the person approves the exact mockup, pin it under task contract mockups
+with its Screen revision and any named regions. Specify project files,
+components, tokens, interaction states, accessibility, RTL and acceptance
+checks in the task. Finalize Screen behavior before mockup approval.
+
+When offering design during planning, pin the Screen on a Draft task first, pass its task reference to design_session_offer, then pin the approved mockup before freezing the same plan.

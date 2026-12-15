@@ -1,21 +1,24 @@
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { projectsQuery } from '@/api/projects'
+import { AgentSettings } from './agent-settings'
 import { CodeIndex } from './code-index'
-import { InstructionsEditor } from './instructions-editor'
-import { PlannerSwitches } from './planner-switches'
 import { ProjectModes } from './project-modes'
 import { RemoveProject } from './remove-project'
+import { SettingsNav } from './settings-nav'
 
 const route = getRouteApi('/projects/$projectId/settings')
 
 export function ProjectSettings() {
   const { projectId } = route.useParams()
+  const { setup, section, agent_role: role, cli, panel } = route.useSearch()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
+  const onboarding = setup === 'ui-ux'
+  const shown = section ?? 'agents'
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl space-y-8 px-6 py-8">
+      <div className="mx-auto max-w-2xl space-y-6 px-6 py-8">
         <header className="space-y-1">
           <h1 className="text-base font-medium">Project settings</h1>
           {project !== undefined && (
@@ -27,20 +30,21 @@ export function ProjectSettings() {
             </p>
           )}
         </header>
-        {/* The router keeps this page mounted when only the project changes. */}
-        <InstructionsEditor key={`instructions-${projectId}`} projectId={projectId} />
-        {project !== undefined && (
-          <ProjectModes key={`modes-${projectId}`} project={project} />
-        )}
-        {project !== undefined && (
-          <PlannerSwitches key={`planner-${projectId}`} project={project} />
-        )}
-        {project !== undefined && (
-          <>
-            <CodeIndex key={`code-${projectId}`} project={project} />
-            <RemoveProject key={`remove-${projectId}`} project={project} />
-          </>
-        )}
+        <SettingsNav section={shown} />
+        <div>
+          {shown === 'agents' && (
+            <AgentSettings
+              projectId={projectId}
+              role={onboarding ? 'ui_ux' : role}
+              cli={onboarding ? 'claude-code' : cli}
+              panel={panel}
+              focusSetup={onboarding}
+            />
+          )}
+          {shown === 'modes' && project !== undefined && <ProjectModes key={`modes-${projectId}`} project={project} />}
+          {shown === 'code' && project !== undefined && <CodeIndex key={`code-${projectId}`} project={project} />}
+          {shown === 'general' && project !== undefined && <RemoveProject key={`remove-${projectId}`} project={project} />}
+        </div>
       </div>
     </div>
   )

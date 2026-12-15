@@ -14,12 +14,13 @@ use super::Harness;
 use crate::error::HarnessError;
 use crate::executor::ExecutorSession;
 use core_db::{Storage, StorageError};
+use core_extensions::{NativeCli, NativeOpening, NativeRole};
 use core_grants::GrantId;
 use core_instructions::{Instructions, InstructionsVersion};
 use core_projects::{ProjectId, Projects};
 use core_standards::{EffectiveStandards, Standards};
-use core_threads::{ThreadId, ThreadKind};
-use shadows_agent::connection::{McpServerSpec, SessionSetup};
+use core_threads::{DesignOrigin, ThreadId, ThreadKind};
+use shadows_agent::connection::{CodexPlugin, McpServerSpec, SessionSetup};
 use shadows_agent::policy;
 
 /// Shadows' instructions to the Planner, compiled in.
@@ -94,6 +95,7 @@ pub struct ContextFacts {
 pub(crate) struct Setups {
     storage: Arc<Storage>,
     instructions: Instructions,
+    projects: Projects,
     grants: core_grants::Grants,
     mcp_url: Option<String>,
     /// The library a Planner's switched-on skills and servers come from.
@@ -112,12 +114,14 @@ impl Setups {
         instructions: Instructions,
         mcp_url: Option<String>,
         grants: core_grants::Grants,
+        projects: Projects,
         extensions: Arc<core_extensions::Extensions>,
         aylul_root: Option<PathBuf>,
     ) -> Self {
         Self {
             storage,
             instructions,
+            projects,
             grants,
             mcp_url,
             extensions,
@@ -152,6 +156,7 @@ impl Setups {
         thread: &ThreadId,
         project: &ProjectId,
         kind: ThreadKind,
+        design_offer: Option<&DesignOrigin>,
         harness: &str,
         cwd: &Path,
     ) -> Result<SessionSetup, String> {
@@ -170,6 +175,9 @@ impl Setups {
                 return Err("an executor thread opens only for its attempt".into());
             }
             (ThreadKind::Planning, _) => {}
+        }
+        if let Some(offer) = design_offer {
+            return self.for_designer(thread, project, harness, offer).await;
         }
         let current = self
             .instructions
@@ -201,6 +209,17 @@ impl Setups {
                 self.switched_on(root, thread, project)
                     .await
                     .map_err(|e| e.to_string())?,
+            ),
+            _ => None,
+        };
+        let native = match harness {
+            policy::CLAUDE_CODE => Some(
+                self.native_inputs(project, NativeCli::ClaudeCode, NativeRole::Planner)
+                    .await,
+            ),
+            policy::CODEX => Some(
+                self.native_inputs(project, NativeCli::Codex, NativeRole::Planner)
+                    .await,
             ),
             _ => None,
         };
@@ -243,6 +262,19 @@ impl Setups {
                 skills = Some(switched.skills);
             }
         }
+        let (codex_plugins, codex_disabled_skills) = match &native {
+            Some(native) if !claude => Self::codex_native(native),
+            _ => (vec![], vec![]),
+        };
+        if let Some(native) = native.filter(|n| claude && n.native_items() > 0) {
+            plugins.extend(native.plugins().iter().cloned());
+            if !tools.iter().any(|t| t == "Skill") {
+                tools.push("Skill".to_string());
+            }
+            skills
+                .get_or_insert_with(Vec::new)
+                .extend(native.skills().iter().cloned());
+        }
         let instructions = current.as_ref().map(|v| v.id.clone());
         self.lock().insert(
             thread.clone(),
@@ -270,7 +302,148 @@ impl Setups {
             permissions: vec![],
             plugins,
             skills,
+            claude_agent: None,
+            codex_designer: false,
+            codex_plugins,
+            codex_disabled_skills,
         })
+    }
+
+    async fn for_designer(
+        &self,
+        thread: &ThreadId,
+        project: &ProjectId,
+        harness: &str,
+        offer: &DesignOrigin,
+    ) -> Result<SessionSetup, String> {
+        let mut snapshot = self
+            .storage
+            .reader()
+            .begin()
+            .await
+            .map_err(|e| e.to_string())?;
+        let scope = core_threads::Threads::design_targets_in(&mut snapshot, thread)
+            .await
+            .map_err(|e| e.to_string())?;
+        snapshot.commit().await.map_err(|e| e.to_string())?;
+        let mut append = format!(
+            concat!(
+                "You are the UI/UX designer in a Shadows conversation. ",
+                "Selected Screen revisions: {}. Read them using mockup_targets. ",
+                "Save mockup drafts with mockup_save. Keep product sources untouched. ",
+                "{}"
+            ),
+            serde_json::to_string(&scope).map_err(|e| e.to_string())?,
+            if *offer == DesignOrigin::Linked {
+                "Use design_session_transcript for follow-ups and design_session_report to reply."
+            } else {
+                "Discuss design directly with the person."
+            },
+        );
+        let mut extra_mcp = Vec::new();
+        let mut setup = SessionSetup {
+            allowed_tools: vec![ALLOWED.into()],
+            ..SessionSetup::default()
+        };
+        if harness == policy::CODEX {
+            setup.codex_designer = true;
+            let instructions = self
+                .instructions
+                .designer_instructions(project)
+                .await
+                .map_err(|e| e.to_string())?;
+            append.push_str(&format!("\n\n{}", instructions.base_prompt));
+            for skill in instructions.starter_skills {
+                append.push_str(&format!("\n\n## {}\n{}", skill.name, skill.body));
+            }
+            if let Some(project) = instructions.project {
+                append.push_str(&format!(
+                    "\n\n## Project design instructions\n{}",
+                    project.body
+                ));
+            }
+            let library = self
+                .extensions
+                .designer_snapshot(project)
+                .await
+                .map_err(|e| e.to_string())?;
+            for skill in library.library.skills.iter().filter(|item| item.enabled) {
+                let root = self
+                    .aylul_root
+                    .as_ref()
+                    .ok_or("design skill library is unavailable")?;
+                let path = root.join("library").join(&skill.item.id).join("SKILL.md");
+                let body = read_design_skill(&path)
+                    .map_err(|e| format!("cannot load enabled skill {}: {e}", skill.item.name))?;
+                append.push_str(&format!("\n\n## {}\n{}", skill.item.name, body));
+            }
+            let native = self
+                .native_inputs(project, NativeCli::Codex, NativeRole::UiUx)
+                .await;
+            (setup.codex_plugins, setup.codex_disabled_skills) = Self::codex_native(&native);
+            extra_mcp.extend(
+                library
+                    .mcp
+                    .into_iter()
+                    .map(super::profile_home::Homes::mcp_spec),
+            );
+        } else {
+            let agent = self
+                .projects
+                .agent_setup(project)
+                .await
+                .map_err(|error| error.to_string())?;
+            if !agent.status.runs_designer() {
+                return Err(
+                    "Install the Claude designer agent in Project settings before opening this \
+                     session."
+                        .into(),
+                );
+            }
+            setup.claude_agent = Some("ui-ux");
+            setup.setting_sources = Some(vec!["project".into()]);
+            setup.tools = Some(
+                ["Read", "Grep", "Glob", "Skill"]
+                    .map(str::to_owned)
+                    .to_vec(),
+            );
+            let native = self
+                .native_inputs(project, NativeCli::ClaudeCode, NativeRole::UiUx)
+                .await;
+            setup.plugins.extend(native.plugins().iter().cloned());
+            setup.skills = Some(native.skills().to_vec());
+        }
+        if let Some(url) = &self.mcp_url {
+            let (thread_id, project) = (thread.clone(), project.clone());
+            let (grant, token) = self
+                .storage
+                .write_txn(move |conn| {
+                    Box::pin(async move {
+                        core_threads::Threads::require_live_in(conn, &thread_id).await?;
+                        core_grants::Grants::issue_thread_grant_in(conn, &project, &thread_id).await
+                    })
+                })
+                .await
+                .map_err(|e| e.to_string())?;
+            setup.mcp.push(McpServerSpec::Http {
+                name: "shadows".into(),
+                url: url.clone(),
+                headers: vec![("Authorization".into(), format!("Bearer {}", token.as_str()))],
+            });
+            self.lock().insert(
+                thread.clone(),
+                Held {
+                    grant: Some(grant.id),
+                    instructions: None,
+                    standards: None,
+                    withheld: None,
+                    pending: None,
+                },
+            );
+        }
+        setup.mcp.extend(extra_mcp);
+        setup.append = Some(append);
+        Ok(setup)
     }
 
     /// The executor's setup: its task's grant, its tools and its instructions,
@@ -328,6 +501,10 @@ impl Setups {
             permissions: vec![],
             plugins: vec![],
             skills: None,
+            claude_agent: None,
+            codex_designer: false,
+            codex_plugins: vec![],
+            codex_disabled_skills: vec![],
         })
     }
 
@@ -384,7 +561,10 @@ impl Setups {
         .await?;
         // An executor's prompts carry no Planner instructions or standards, so
         // nothing changes for it between turns.
-        if context.harness == policy::AYLUL || context.kind == ThreadKind::Executor {
+        if context.harness == policy::AYLUL
+            || context.kind == ThreadKind::Executor
+            || context.design_origin.is_some()
+        {
             return Ok(None);
         }
         let invocation = invocation.ok_or(StorageError::NotFound("invocation"))?;
@@ -533,6 +713,45 @@ impl Setups {
         }
     }
 
+    /// The project's native selection for `role`, resolved for this opening.
+    /// A failure to read it opens without native items: an access change
+    /// never refuses an open, a resume or a fork.
+    async fn native_inputs(
+        &self,
+        project: &ProjectId,
+        cli: NativeCli,
+        role: NativeRole,
+    ) -> NativeOpening {
+        match self.extensions.native_opening(project, cli, role).await {
+            Ok(opening) => {
+                for left in opening.left_out() {
+                    tracing::info!(project_id = %project, item_key = %left.item_key,
+                        reason = %left.reason, "harness.native_item_left_out");
+                }
+                opening
+            }
+            Err(error) => {
+                tracing::warn!(project_id = %project, %error, "harness.native_inputs_unread");
+                NativeOpening::default()
+            }
+        }
+    }
+
+    /// The opening's Codex plugin switches in the launch's terms. Nothing
+    /// delivered gives none, which keeps plugins off.
+    fn codex_native(native: &NativeOpening) -> (Vec<CodexPlugin>, Vec<String>) {
+        let plugins = native
+            .codex_plugins()
+            .iter()
+            .map(|p| CodexPlugin {
+                id: p.id.clone(),
+                enabled: p.enabled,
+                disabled_servers: p.disabled_servers.clone(),
+            })
+            .collect();
+        (plugins, native.codex_disabled_skills().to_vec())
+    }
+
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<ThreadId, Held>> {
         self.held
             .lock()
@@ -542,6 +761,21 @@ impl Setups {
 
 /// The largest `CLAUDE.md` a Planner opening reads, in bytes.
 const CLAUDE_MD_LIMIT: u64 = 65_536;
+
+fn read_design_skill(path: &Path) -> std::io::Result<String> {
+    const LIMIT: u64 = 64 * 1024;
+    let mut body = String::new();
+    std::fs::File::open(path)?
+        .take(LIMIT + 1)
+        .read_to_string(&mut body)?;
+    if body.len() as u64 > LIMIT {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "skill exceeds 64 KiB",
+        ));
+    }
+    Ok(body)
+}
 
 /// What a project switched on for its Planner, ready for the setup.
 struct Switched {

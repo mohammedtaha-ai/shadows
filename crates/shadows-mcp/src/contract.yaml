@@ -1,3 +1,8 @@
+# Designers use project-only LSP scope. code_read, design_screens and design_screen_context delegate to Codebase or Turns.
+# design_target_suggest sends standalone designer proposals to Turns without changing scope.
+# Turns supplies task evidence to mockup_targets and checks expected_workflow_revision for Draft saves.
+# design_session_offer accepts a task reference for Draft-based design.
+# Resolve scoped credentials with designer origin. Use the same tool inventory for discovery and invocation.
 # Events errors translate through CoreError with unchanged responses.
 # ProjectState errors translate by their inner owner's error; an unknown part is INVALID_COMMAND.
 # ProjectLifecycle errors translate through CoreError with unchanged responses.
@@ -17,6 +22,8 @@ modules:
   plan_tools.rs: Plans service MCP translation
   code_tools.rs: Code service MCP translation
   turn_tools.rs: Turns service MCP translation
+  design_session_tools.rs: scoped design transcript with direct messages and reportable ordinals
+  mockup_tools.rs: offered Screens with expected_revision, portable interactive draft inputs and pinned executor reads
   agreement_tools.rs: grant scoped agreement translation
   workspace_tools.rs: workspace read translation
   run_tools.rs: Runs service MCP translation

@@ -65,13 +65,14 @@ boundaries do not exempt their sources from the other architecture rules.
 
 | Owner | Sources | Entry | Contract | Allowed dependencies |
 |---|---|---|---|---|
-| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell.tsx, app/home.tsx, app/page-pending.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell.tsx, app/home.tsx, app/page-pending.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation` |
+| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell.tsx, app/home.tsx, app/page-pending.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell.tsx, app/home.tsx, app/page-pending.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions` |
+| `extensions` | `app/extensions/**` | `app/extensions/extensions-page.tsx` | `app/extensions/contract.yaml` | `api, ui, shared, navigation` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
 | `api` | `api/**` | `api/*` | `api/contract.yaml` | `-` |
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api` |
 | `desktop` | `desktop/**` | `desktop/index.ts, desktop/startup.ts` | `desktop/contract.yaml` | `api` |
 | `ui` | `components/ui/**` | `components/ui/*` | `-` | `-` |
-| `shared` | `app/error-line.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx` | `app/error-line.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx` | `-` | `api, stream, ui` |
+| `shared` | `app/error-line.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx` | `app/error-line.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx` | `-` | `api, stream, ui` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, navigation` |
@@ -122,6 +123,7 @@ above. `codemap.test.ts` checks that each one exists.
 - `web/src/app/new-project`
 - `web/src/app/project-settings`
 - `web/src/app/navigation`
+- `web/src/app/extensions`
 - `web/src/app/settings`
 - `web/src/app/agents`
 - `web/src/app/sidebar`
@@ -162,6 +164,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/groups.ts` | AYLUL group server state | `web/src/api/contract.yaml` |
 | `web/src/api/groups.test.ts` | Group HTTP request checks | `web/src/api/contract.yaml` |
 | `web/src/api/command-id.ts` | Idempotency key reused on each retry of a send | `web/src/api/contract.yaml` |
+| `web/src/api/conversation-roles.ts` | Project role catalog reads | `web/src/api/contract.yaml` |
 | `web/src/api/project-state.ts` | ProjectState server state | `web/src/api/contract.yaml` |
 | `web/src/api/project-state.test.ts` | ProjectState request checks | `web/src/api/contract.yaml` |
 | `web/src/api/code-record.ts` | Where a topic is, as CodeRecord answers it | `web/src/api/contract.yaml` |
@@ -176,11 +179,24 @@ it is that folder's `contract.yaml`.
 | `web/src/api/code.ts` | The code service's web calls | `web/src/api/contract.yaml` |
 | `web/src/api/directories.ts` | Filesystem directory server state | `web/src/api/contract.yaml` |
 | `web/src/api/harnesses.ts` | Harness capabilities server state | `web/src/api/contract.yaml` |
+| `web/src/api/native-extensions.ts` | Native marketplace catalog queries | `web/src/api/contract.yaml` |
+| `web/src/api/native-changes.ts` | Provider change requests | `web/src/api/contract.yaml` |
+| `web/src/api/native-access.ts` | Project native access requests | `web/src/api/contract.yaml` |
 | `web/src/api/native-activity.ts` | Native activity query identity | `web/src/api/contract.yaml` |
 | `web/src/api/projects.ts` | Project server state | `web/src/api/contract.yaml` |
+| `web/src/api/mockups.ts` | Mockup revision server state | `web/src/api/contract.yaml` |
 | `web/src/api/external-connections.ts` | External connection server state | `web/src/api/contract.yaml` |
 | `web/src/api/sessions.ts` | Harness session server state | `web/src/api/contract.yaml` |
 | `web/src/api/threads.ts` | Thread server state | `web/src/api/contract.yaml` |
+| `web/src/app/project-state/design-handoff.test.tsx` | Check approved handoff retry behavior | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/design-handoff.tsx` | Deliver one approved design revision to a Planner | `web/src/app/project-state/contract.yaml` |
+| `web/src/app/conversation/design-scope.ts` | Manage designer scope write state | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/design-target-suggestion.test.tsx` | Check suggestion resolution after reload | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/design-target-suggestion.tsx` | Display an explicit target proposal decision | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/design-targets.tsx` | Review or replace designer save targets | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/design-targets.test.tsx` | Check editable design scope | `web/src/app/conversation/contract.yaml` |
+| `web/src/api/design-targets.ts` | Authoritative Screen selection queries | `web/src/api/contract.yaml` |
+| `web/src/app/conversation/role-picker.tsx` | Pick one available role for the draft CLI | `web/src/app/conversation/contract.yaml` |
 | `web/src/api/workflows.ts` | Workflow server state | `web/src/api/contract.yaml` |
 | `web/src/api/runs.ts` | A task's runs server state | `web/src/api/contract.yaml` |
 | `web/src/api/saved-answer.ts` | A mutation's answer written to the cache over any earlier read | `web/src/api/contract.yaml` |
@@ -233,6 +249,10 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/composer.tsx` | Compose the message writing surface | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/context-ring.tsx` | Shows the context-usage summary in a ring popover | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/conversation.tsx` | Open conversation pane, assembled from its parts | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/conversation-header.tsx` | Compact header with persisted role identity | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/conversation-dock.tsx` | Side panel tool navigation | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/dock-divider.tsx` | Side panel resize grip | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/conversation-dock.test.tsx` | Side panel interaction checks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/deleted-conversation.tsx` | Readable history of a removed conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft.tsx` | Render the draft conversation routes | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft-session.ts` | Offer choices before a draft session exists | `web/src/app/conversation/contract.yaml` |
@@ -257,8 +277,12 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/operational-label.ts` | Maps a harness meta label to a person's line | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-card.tsx` | Plan version shown as a card in the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-side-panel.tsx` | Plan version shown beside the conversation | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/dock-plans.tsx` | Project plan index in the conversation dock | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/dock-executors.tsx` | Project execution picker in the conversation dock | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/executor-run.tsx` | Read-only executor thread | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply-text.tsx` | Renders the Planner's markdown in the reply voice | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply.ts` | Transient streamed reply text with its lifetime | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/soft-breaks.ts` | A reply's single newlines as line breaks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/design/proposal-approval.tsx` | Render proposal status, attribution, approval control, errors | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/roadmap-proposal-card.tsx` | Card for an immutable roadmap proposal, with approval state | `web/src/app/design/contract.yaml` |
 | `web/src/app/conversation/session-commands.ts` | Reads the /model, /effort commands as picker choices | `web/src/app/conversation/contract.yaml` |
@@ -338,6 +362,10 @@ it is that folder's `contract.yaml`.
 | `web/src/app/project-state/index.ts` | Expose app/project-state public capabilities | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/design/index.ts` | Expose app/design public capabilities | `web/src/app/design/contract.yaml` |
 | `web/src/app/error-line.tsx` | Inline line saying why a daemon call failed | `web/src/app/copy-button.tsx` |
+| `web/src/app/mockup-browser.tsx` | Saved mockup revision browser | `web/src/api/contract.yaml` |
+| `web/src/app/role-icon.tsx` | Local project role artwork | `web/src/api/contract.yaml` |
+| `web/src/app/role-icon.test.tsx` | Role artwork fallback checks | `web/src/app/role-icon.tsx` |
+| `web/src/app/tasks/mockup-references.tsx` | Pinned mockup links | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/check-row.tsx` | One check's result row | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/spent-line.tsx` | Measured executor usage for an attempt or plan | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/spent-line.test.tsx` | Formatting of recorded usage | `web/src/app/tasks/contract.yaml` |
@@ -354,8 +382,17 @@ it is that folder's `contract.yaml`.
 | `web/src/app/new-project/slug.ts` | Derives a project's slug from its name | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/new-project/index.ts` | Expose app/new-project public capabilities | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/page-pending.tsx` | Pane shown while a lazy page loads | `web/src/app/home.tsx` |
+| `web/src/app/project-settings/agent-settings.tsx` | Settings of the agent picked in the page | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/agent-extensions.tsx` | Plugin grants with per-skill switches for one role | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/settings-drafts.tsx` | Unsaved instructions by project role | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/draft-provider.tsx` | Shell lifetime for instruction drafts | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/extensions/marketplace-return.test.tsx` | Agent destination checks | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/project-settings/settings-nav.tsx` | Section buttons of project settings | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/code-index.tsx` | The projects this one reads code from | `web/src/app/project-settings/contract.yaml` |
-| `web/src/app/project-settings/instructions-editor.tsx` | Editor for the Planner's project instructions | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/instructions-editor.tsx` | Editor for role-specific project instructions | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/agent-setup.tsx` | Claude designer agent consent | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/project-settings/designer-settings.tsx` | Codex designer configuration | `web/src/app/project-settings/contract.yaml` |
+| `web/src/app/conversation/design-session-card.tsx` | linked design conversation cards | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/project-settings/planner-switches.tsx` | Switches for what the Planner may use | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/project-modes.tsx` | Checklist of the project's allowed modes | `web/src/app/project-settings/contract.yaml` |
 | `web/src/app/project-settings/project-settings.tsx` | Project settings page, assembled from its sections | `web/src/app/project-settings/contract.yaml` |
@@ -382,6 +419,16 @@ it is that folder's `contract.yaml`.
 | `web/src/api/person.ts` | Person server state | `web/src/api/contract.yaml` |
 | `web/src/api/usage.ts` | Usage report server state | `web/src/api/contract.yaml` |
 | `web/src/api/extensions.ts` | Extension library server state | `web/src/api/contract.yaml` |
+| `web/src/app/extensions/catalog-search.tsx` | Search box for a catalog | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/component-list.tsx` | The components a package ships | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/extension-detail.tsx` | Detail of one extension | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/change-review.tsx` | Package change confirmation | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/change-attempt.ts` | Pending command recovery | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/change-review.test.tsx` | Lost response checks | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/extensions-page.tsx` | The Extensions route page | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/native-access-editor.tsx` | Item access decisions | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/native-access-editor.test.tsx` | Access conflict tests | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/marketplace.tsx` | One provider's catalog pages | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/settings/sections/plugins.tsx` | Extension library navigation | `web/src/app/settings/contract.yaml` |
 | `web/src/app/settings/sections/code.tsx` | Language servers panel | `web/src/app/settings/contract.yaml` |
 | `web/src/app/settings/sections/external-agents.tsx` | External MCP connection settings | `web/src/app/settings/contract.yaml` |
@@ -413,7 +460,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/sidebar/sidebar-state.ts` | Whether the sidebar shows, kept per browser | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/sidebar-toggle.tsx` | Button that hides or shows the sidebar | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/sidebar.tsx` | Left pane with a search filter over its trees | `web/src/app/sidebar/contract.yaml` |
-| `web/src/app/sidebar/thread-list.tsx` | An open project's conversations in the sidebar | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/thread-list.tsx` | Project conversation tree with persisted role identity | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/workflow-list.tsx` | An open project's plans in the sidebar | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/workspace-switcher.tsx` | Sidebar title as the workspace menu | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/workspace.ts` | Which workspace the sidebar shows, the page deciding before the stored choice | `web/src/app/sidebar/contract.yaml` |
@@ -422,7 +469,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/tasks/task-header.tsx` | The task header: state, needs, Start or Stop, mark done | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/details-tab.tsx` | The Details tab | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/executor-settings.tsx` | Editing a task's saved executor choice | `web/src/app/tasks/contract.yaml` |
-| `web/src/app/tasks/run-tab.tsx` | The latest attempt's executor thread | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/run-tab.tsx` | Executor thread entry for the task page | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/run-tab.test.tsx` | Executor thread rendering in the Run tab | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/diff-tab.tsx` | The Diff tab: the open file above, the changed files below | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/file-view.tsx` | One file at the attempt's commit with its changes marked | `web/src/app/tasks/contract.yaml` |

@@ -1,5 +1,7 @@
 //! One job: a project's rows — the project itself and the modes it allows.
 
+mod agent_setup;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 

@@ -26,6 +26,10 @@ pub struct TaskContext {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub elements: Vec<core_design::DesignElement>,
+    /// Manifests of the exact approved designs captured with the task.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub mockup_revisions: Vec<core_design::MockupRevision>,
     pub parts: Vec<TaskPart>,
     pub unowned_paths: Vec<String>,
     pub standards: ContextStandards,
@@ -38,6 +42,43 @@ pub struct TaskContext {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false)]
     pub ownership: Option<TaskOwnership>,
+}
+
+impl Plans {
+    pub async fn read_pinned_mockup_file(
+        &self,
+        project: &ProjectId,
+        context: &TaskContext,
+        mockup_id: &str,
+        revision: i64,
+        path: &str,
+    ) -> Result<core_design::MockupFileContent, PlansError> {
+        let pin = context
+            .task
+            .contract
+            .as_ref()
+            .and_then(|contract| {
+                contract
+                    .mockups
+                    .iter()
+                    .find(|pin| pin.mockup_id == mockup_id && pin.revision == revision)
+            })
+            .ok_or(PlansError::OutsideGrant)?;
+        let captured = context
+            .mockup_revisions
+            .iter()
+            .find(|captured| {
+                &captured.project_id == project
+                    && captured.mockup_id == pin.mockup_id
+                    && captured.revision == pin.revision
+                    && captured.screen_id == pin.screen_id
+                    && captured.screen_revision == pin.screen_revision
+                    && captured.approved_at.is_some()
+                    && captured.files.iter().any(|file| file.path == path)
+            })
+            .ok_or(PlansError::OutsideGrant)?;
+        Ok(self.design.read_mockup_file(captured.clone(), path).await?)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]

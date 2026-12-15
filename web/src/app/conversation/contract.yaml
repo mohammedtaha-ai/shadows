@@ -1,3 +1,9 @@
+# Draft Send waits for the person to confirm or cancel the open target editor.
+# Handoff cards link to immutable approved revisions. Only the original destination can retry the saved question.
+# Design deep links resolve against server evidence. Partial references and changed revisions block first Send. Multi-screen tasks require selection.
+# Suggestions remain inert until confirmed or dismissed by the person on the original standalone conversation.
+# Standalone designers edit targets while idle. Linked targets stay fixed. Both keep revision history.
+# Role and provider are independent before first Send. Only Planner carries focus, plan or anchor. Linked offers query their own availability. Setup opens separately to preserve the draft.
 # Owns the open conversation's pane and the Planner's writing surface: the thread's
 # stream folded into screen state (`useConversation`), the turn and reply state
 # machines that decide what runs and what the reply text is, the composer's send,
@@ -31,6 +37,22 @@
 # A created draft thread is targeted before session opening; binding errors remain
 # independent of the command and never replace its idempotency key.
 name: web-conversation
+project_conversation_roles: >
+  The active conversation header uses the thread's saved role and catalog
+  label with shared 20px artwork. The role is part of the heading's accessible
+  name. The CLI and running status keep their own controls. Stage and planning
+  anchor controls appear for the persisted Planner role. AYLUL has no project
+  role artwork.
+design_session_cards: >
+  A DesignSessionOffer lets the person select a configured designer or reopen
+  its existing child. Offers copied to forks link to the original Planner.
+  MockupSaved opens the exact saved revision in the side panel.
+  The offer shows Designer artwork. A DesignSessionMessage displays the
+  sender's role artwork and links to the source when present. An active child
+  can return to its live Planner.
+mockups_dock: >
+  The existing dock lists mockup revisions and retains the person's selection.
+  A design child filters the list to revisions saved in that conversation.
 version: 1
 status: current
 reply_text: The group log reuses the conversation Markdown renderer and its per-block text direction.
@@ -44,7 +66,16 @@ loading: Initial content reads use labelled SkeletonContent regions; placeholder
 planning_context_record:
   mark: A Planner user message shows its operation's heard or prepared state. A missing record has no mark.
   panel: Fetch the selected operation's immutable record only on open. Read acknowledgement from the refreshed operations list.
-  side_panels: Context, plan, subagent, and background tasks share one panel slot. A deleted conversation can inspect its context record.
+  side_panels: Context, subagent, and background tasks share the side area with the conversation dock. A deleted conversation can inspect its context record.
+conversation_dock:
+  header: The compact Planner header exposes Conversation details and Side panel. Details keeps the existing stage, planning anchor and context resend controls mounted so a lost resend reply keeps its command ID across closing the popover. The AYLUL agent name remains visible in its conversation header.
+  header_controls: The shell reserves space in the header for the collapsed sidebar's reveal button. The Side panel control displays an icon with an accessible name and a tooltip on hover.
+  launcher: A Planner conversation opens the dock on demand. With no tabs open the dock centers Plans and Executors. Tabs and active selection survive collapse or a temporary auxiliary panel.
+  plans: Plans reads the project index before a user selects a workflow version. The selected version's graph lives in that tab and its camera survives switching tabs. A live targeted side plan-show opens the same tab, and replay leaves it alone. Selecting a graph task on a narrow view closes the dock and focuses the composer.
+  executions: Executors reads the project's running and recent attempts while visible. RunTab shows the selected attempt's read-only thread. A retry or list refresh keeps the selected attempt open, using its last summary if it leaves the list.
+  width: The dock width defaults to 46 percent. The divider clamps width to 320 through 760 pixels while reserving 360 pixels for the conversation and 8 for the divider. Below 736 pixels the dock occupies the body. Closing returns focus to the toggle; the desktop width survives.
+  mode: The Planner mode switch is gated off by SHOW_PLANNER_MODE_SWITCH. The Chat and Agent view handlers and the board remain available for enabling it.
+  tested_by: [opens the launcher and remembers a tab across collapse, shows the messages while the mode switch is hidden]
 planning_anchor:
   AnchorChip: Shows the Planner thread's selected, absent or removed anchor.
   AnchorPicker: Browses paginated design parts or outcomes by parent.
@@ -427,8 +458,8 @@ hooks:
     # Draft delivery calls to.draft. Unchanged retries reuse the command; conflict
     # drops it. focusOf uses the task id in the attempt and the request alike.
     # Send success drops sent images, resets the attempt, clears continued plan and
-    # prompt, clears the pointed task, then calls onStarted. Queue success drops
-    # images, clears prompt and attempt, then refreshes the queue; focus/plan remain.
+    # prompt, then calls onStarted. Queue success drops images, clears prompt and
+    # attempt, then refreshes the queue. The pointed task remains until dismissed or replaced.
     # inFlight is computed once for image intake and the composer controls;
     # sending preserves the settings hook's busy input independently of queuing.
     # A thread send first settles a carried anchor recovery (see planning_anchor.recovery);
@@ -564,6 +595,10 @@ pure:
   rehypeDirAuto:
     signature: "() => (tree: HastNode) => void"
     # Runs after Streamdown's plugins. Gives each block its own direction.
+  remarkSoftBreaks:
+    signature: "() => (tree: MdastNode) => void"
+    # Runs after Streamdown's remark plugins. A newline inside a prose text node becomes a
+    # line break; code, inline code, HTML, list and table structure keep markdown's reading.
 
 draft_owners:
   draft.tsx: "Render draft conversation routes; DraftRoute, AgentDraftRoute, Draft read API-owned query state (the harness list too: while it fails, the composer shows its error and offers no mode); first-send.ts owns mutations"
@@ -1363,6 +1398,9 @@ tests:
   - name: "gives every block its own direction, and code left to right"
     checks: "p, li, h2, td, th carry dir=auto; ul and blockquote get rtl; inline code ltr; pre
       none."
+  - name: "keeps a single newline as a line break, outside code, lists and tables"
+    checks: "Three lines of one paragraph give two br; list items, table cells and the code
+      block get none."
 
   # slash-menu.test.tsx
   - name: "opens on / and filters as the person types"
@@ -1488,7 +1526,7 @@ tests:
   - name: "a plan-show frame for this tab and page navigates"
     checks: "A page plan-show for this tab navigates to the workflow page."
   - name: "a plan-show frame for this tab and side opens the panel on that version"
-    checks: "Side plan-show opens the panel at revision 3; Close plan closes it."
+    checks: "Side plan-show opens the panel at revision 3; Back to plans returns to the plan index."
   - name: "a plan-show frame for another tab only shows the card"
     checks: "Frames for other tabs and null tabs change nothing, route and panel."
   - name: "a replayed PlanView entry does not open the side panel"

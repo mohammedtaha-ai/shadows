@@ -5,6 +5,36 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 ## Now
 
+### Native extensions
+
+[Approved plan](plans/2026-12-13-native-extensions.md) · follow each packet's files and tests.
+
+- [x] F1: Reorganize project settings by agent and preserve the current features · Visual approval and accepted packet. Uses current APIs independently of B1.
+- [x] F2: Open Extensions above Settings and browse both markets · B1 and B2 schemas. F1 can ship separately.
+- [x] F3: Inspect components and show who manages each extension · F2 and B3
+- [x] F4: Confirm native changes and recover a lost result · F3, B4 and B5 routes
+- [x] F5: Assign capabilities from an item or a role without changing installation · F1, F3, F4, B6. B7/B8 determine which rows can be enabled.
+- [x] F6: Make Browse marketplace a round trip from the selected agent · F1–F5
+- [x] F7: Validate the approved layout and release paths · F6, B9. Fixture and layout evidence in `docs/evidence/2026-12-14-extensions-web.md`; live CLI acceptance pending Mohammed.
+- [x] F8: Show the Claude catalog in publisher sections · B10. Approved 2026-12-14 with the catalog-sections mockup
+- [x] F9: Agent access lists plugins (automated checks passed, live visual acceptance with Mohammed) · B12. Plugins first, then plugin-less skills; a plugin page with a switch per skill. Approved 2026-12-15
+
+### Project roles and independent design
+
+[Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
+
+- [x] F1: Replace project conversation bubbles with role icons
+- [x] F2: Pick CLI and role before sending
+- [x] F3: Select and revise standalone targets in the same session
+- [x] F3a: Review suggestions from the designer
+- [x] F4: Start design from a Screen or an existing task
+- [x] F5: Choose reference-only or ask the Planner
+
+F5 covers explicit confirmation, exact-revision delivery, and idempotent question recovery.
+Core exposes saved task evidence on the destination card. The preview API lacks this evidence
+before delivery. Joint real-provider acceptance remains open.
+
+
 PR #81 (`4345a65d`) is on `main`: the "Waiting for you" queue (F-158 to F-164). The page lists each proposal and
 decision that waits for the person, with Accept, Skip and Decline; the sidebar counts them; the design pages link to
 the queue; an approval made through an external connection names it; declined and answered items show what became
@@ -20,6 +50,52 @@ flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d6
 
 Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
 `npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
+
+### F-168 · Open the conversation dock from the compact header
+- Status: done
+- Plan: [Task 1](plans/2026-12-10-resizable-conversation-side-panel.md#task-1--compact-header-and-dock-shell)
+- Read: `web/src/app/conversation/contract.yaml`
+- Touch: Task 1 **Files**
+- Needs: none
+- Verified: 20 conversation tests, typecheck, lint, build and 82 code map and architecture checks.
+
+### F-169 · Resize the conversation dock
+- Status: done
+- Plan: [Task 2](plans/2026-12-10-resizable-conversation-side-panel.md#task-2--resize-the-dock-without-losing-conversation-space)
+- Read: `web/src/app/conversation/contract.yaml`
+- Touch: Task 2 **Files**
+- Needs: F-168
+- Verified: divider tests, lint, production build and 82 code map and architecture checks.
+
+### F-170 · Open the existing plan graph inside the dock
+- Status: done
+- Plan: [Task 3](plans/2026-12-10-resizable-conversation-side-panel.md#task-3--project-plans-and-the-existing-graph)
+- Read: `web/src/app/conversation/contract.yaml`, `web/src/app/workflows/contract.yaml`
+- Touch: Task 3 **Files**
+- Needs: F-169
+- Verified: 16 conversation tests cover manual selection, the focused composer and Planner frames. Lint, build and 82 architecture checks passed.
+
+### F-171 · Watch the selected execution inside the dock
+- Status: done
+- Plan: [Task 4](plans/2026-12-10-resizable-conversation-side-panel.md#task-4--open-live-executor-activity-in-the-dock)
+- Read: `web/src/app/tasks/contract.yaml`, `web/src/stream/contract.yaml`, `web/src/api/contract.yaml`
+- Touch: Task 4 **Files**
+- Needs: F-168 and B-291 with generated OpenAPI
+- Verified: dock, stream refresh and read-only Run tab tests pass. The execution test keeps the selected attempt pinned when new attempts refresh the project list. Lint and production build pass.
+
+### F-172 · Configure project UI/UX designers
+
+- Status: done
+- Plan: [Task 1](plans/2026-12-10-ui-ux-mockups.md#task-1--configure-the-codex-designer-and-install-the-claude-project-agent)
+- Read: `web/src/app/project-settings/contract.yaml`, `web/src/app/new-project/contract.yaml`, `web/src/api/contract.yaml`
+- Touch: Task 1 **Files**, including the shared instructions editor and library query
+- Needs: B-292
+- Verified: 112 frontend tests including onboarding, settings, code map and architecture. Typecheck, lint and production build pass.
+
+### F-173 through F-175 · Linked conversations, previews and task references
+
+- [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `a77873d4`, `ec2b5338`, `fe5b0aac`.
+- Pending browser acceptance of the full design journey with both crossed provider pairs.
 
 ### Improvements from the Rasid run (branch `feature/improvements`)
 

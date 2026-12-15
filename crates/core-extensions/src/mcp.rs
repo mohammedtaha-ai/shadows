@@ -207,6 +207,14 @@ impl Extensions {
             .await
     }
 
+    pub async fn designer_snapshot(
+        &self,
+        project: &core_projects::ProjectId,
+    ) -> Result<crate::AgentExtensionSnapshot, ExtensionsError> {
+        self.snapshot(&crate::model::Holder::CodexDesigner(project.clone()))
+            .await
+    }
+
     async fn snapshot(
         &self,
         holder: &crate::model::Holder,
@@ -231,7 +239,9 @@ impl Extensions {
             let item = agent_item.item.clone();
             let rules = match holder {
                 crate::model::Holder::Agent(slug) => self.store.tool_rules(slug, &item.id).await?,
-                crate::model::Holder::Project(_) => Vec::new(),
+                crate::model::Holder::Project(_) | crate::model::Holder::CodexDesigner(_) => {
+                    Vec::new()
+                }
             };
             let declared = match &item.transport {
                 McpTransport::Http { headers, .. } => headers,

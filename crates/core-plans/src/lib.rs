@@ -25,6 +25,7 @@ mod dependency_graph;
 mod execution;
 mod live_versions;
 pub use execution::{ExecutionPlan, ExecutionRefusal};
+pub use store::DesignTask;
 mod map;
 mod model;
 mod phases;
@@ -36,14 +37,15 @@ mod ops;
 mod rules;
 mod task_context;
 mod task_contract;
+pub use core_design::MockupFileContent as PinnedMockupFile;
 pub use task_context::{
     ContextPlan, ContextStandards, PhaseDependency, ScopeOwner, ScopePath, TaskContext,
     TaskOwnership, TaskPart, TaskPath,
 };
 pub use task_contract::{
     ContractSource, ContractTarget, ContractUse, ContractValue, ElementAction, ElementPin,
-    FileAction, FileWork, ProducedOutput, ResolvedContract, SymbolKind, SymbolWork, TaskCheck,
-    TaskContract,
+    FileAction, FileWork, MockupPin, ProducedOutput, ResolvedContract, SymbolKind, SymbolWork,
+    TaskCheck, TaskContract,
 };
 mod scope;
 mod signal;
@@ -340,7 +342,7 @@ impl Plans {
         let started = match grant.kind {
             GrantKind::Thread => self.planner_draft(grant, args).await,
             GrantKind::Project => self.external_draft(grant, args).await,
-            GrantKind::Executor => Err(PlansError::OutsideGrant),
+            GrantKind::Executor | GrantKind::Designer => Err(PlansError::OutsideGrant),
         };
         match started {
             // A request missing its reason, not an invalid plan.
@@ -367,7 +369,7 @@ impl Plans {
                     .running_for(Scope::own_thread(grant)?)
                     .await?
             }
-            GrantKind::Project | GrantKind::Executor => None,
+            GrantKind::Project | GrantKind::Executor | GrantKind::Designer => None,
         };
         let expected = args.expected_revision;
         let params = json!({ "workflow": plan.id, "expected_revision": expected, "ops": args.ops });

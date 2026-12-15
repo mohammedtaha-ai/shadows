@@ -193,6 +193,7 @@ impl Sessions {
                         thread,
                         &context.project_id,
                         context.kind,
+                        context.design_origin.as_ref(),
                         &context.harness,
                         &cwd,
                     )
@@ -268,6 +269,7 @@ impl Sessions {
                             thread,
                             &context.project_id,
                             context.kind,
+                            context.design_origin.as_ref(),
                             &context.harness,
                             &cwd,
                         )
@@ -283,14 +285,16 @@ impl Sessions {
                             &cwd,
                             start,
                             &setup,
-                            core_grants::Grants::tools_for(match context.kind {
-                                core_threads::ThreadKind::Executor => {
-                                    core_grants::GrantKind::Executor
-                                }
-                                core_threads::ThreadKind::Planning => {
-                                    core_grants::GrantKind::Thread
-                                }
-                            }),
+                            match context.design_origin {
+                                Some(origin) => core_grants::Grants::designer_tools(origin),
+                                None => core_grants::Grants::tools_for(
+                                    if context.kind == core_threads::ThreadKind::Executor {
+                                        core_grants::GrantKind::Executor
+                                    } else {
+                                        core_grants::GrantKind::Thread
+                                    },
+                                ),
+                            },
                         )
                         .await
                         .map_err(|e| e.to_string())?;

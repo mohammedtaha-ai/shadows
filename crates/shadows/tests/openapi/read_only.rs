@@ -247,6 +247,9 @@ async fn no_get_route_changes_state() {
                 "id" if template.starts_with("/api/attempts/") => "read-attempt".into(),
                 "workflow" => workflow.to_string(),
                 "kind" if template.starts_with("/api/harnesses/") => "claude-code".into(),
+                "cli" => "claude-code".into(),
+                "command_id" => "unknown".into(),
+                "item" => "0".repeat(64),
                 "version" | "task" => "1".into(),
                 "slug" if template.starts_with("/api/aylul/agents/") => "aylul".into(),
                 "agreement" => agreement["agreement_id"].as_str().unwrap().to_string(),
@@ -255,11 +258,15 @@ async fn no_get_route_changes_state() {
                 "outcome" => outcome.to_string(),
                 "element" => "E1".into(),
                 "recheck" => "read-recheck".into(),
+                "mockup_id" => "missing-mockup".into(),
+                "revision" if template.contains("/mockups/") => "1".into(),
                 _ => panic!("unseeded path parameter {name} in {template}"),
             };
             path = path.replace(&format!("{{{name}}}"), &value);
         }
-        if template == "/api/aylul/usage" {
+        if template == "/api/extensions/native/{cli}" {
+            path.push_str("?tab=marketplace");
+        } else if template == "/api/aylul/usage" {
             path.push_str("?from=2000-01-01T00:00:00Z&to=2100-01-01T00:00:00Z");
         } else if template.ends_with("/code-where") {
             path.push_str("?topic=users");
@@ -267,6 +274,27 @@ async fn no_get_route_changes_state() {
             path.push_str("?path=src/t1.rs");
         }
         let before = observer.version().await.unwrap();
+        if template.ends_with("/revisions/{revision}/preview") {
+            let response = a
+                .router
+                .clone()
+                .oneshot(Request::get(&path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::NOT_FOUND);
+            assert_eq!(
+                response.headers()[header::X_CONTENT_TYPE_OPTIONS],
+                "nosniff"
+            );
+            assert!(
+                response.headers()[header::CONTENT_SECURITY_POLICY]
+                    .to_str()
+                    .unwrap()
+                    .contains("sandbox")
+            );
+            assert_eq!(before, observer.version().await.unwrap());
+            continue;
+        }
         if template.ends_with("/attachments/{attachment_id}") {
             let response = a
                 .router
@@ -288,9 +316,12 @@ async fn no_get_route_changes_state() {
         // brief is refused as not recorded. The project has no element, so its revisions are
         // not found. The project has had no recheck, so its batch is not found.
         let not_found = (template == "/api/attempts/{id}/files" && status == 404)
+            || (template.ends_with("/items/{item}") && status == 404)
+            || (template.ends_with("/changes/{command_id}") && status == 404)
             || (template == "/api/attempts/{id}/brief" && status == 409)
             || (template.ends_with("/elements/{element}/revisions") && status == 404)
-            || (template.starts_with("/api/rechecks/") && status == 404);
+            || (template.starts_with("/api/rechecks/") && status == 404)
+            || (template.contains("/mockups/{mockup_id}/") && status == 404);
         assert!(
             (200..300).contains(&status) || not_found,
             "{path}: {status} {body}"

@@ -18,6 +18,19 @@
 //! through `Turns` only.
 
 mod changes;
+mod design_context;
+mod design_handoff;
+pub use design_handoff::{DesignHandoff, HandoffResult};
+mod design_publication;
+mod design_selection;
+mod design_session;
+pub use design_selection::SetDesignTargets;
+mod design_targets;
+mod project_conversation;
+pub use design_targets::{
+    DesignPage, DesignTarget, ProjectRole, RoleCatalog, RoleChoice, TargetFilter, TaskEvidence,
+};
+pub use project_conversation::CreateThread;
 mod entries;
 mod error;
 mod handles;
@@ -267,6 +280,7 @@ impl Turns {
         dequeue: Option<Dequeued>,
         default_effort: bool,
     ) -> Result<OperationId, TurnsError> {
+        self.reject_design_focus(&thread_id, &turn).await?;
         let notice = dequeue.as_ref().and_then(|(_, _, notice)| notice.as_ref());
         let mut command = start_command(turn.command_id.clone(), &thread_id, &turn, notice);
         if default_effort {
@@ -360,10 +374,20 @@ impl Turns {
                 .await;
             return Err(TurnsError::ThreadBusy);
         }
-        let planning = self
-            .planning_context(&thread_id, &context.project_id)
+        let planning = if context.design_origin.is_some() {
+            self.designer_context(&thread_id)
+                .await
+                .map_err(|error| error.to_string())
+        } else {
+            self.planner_delivery_context(
+                &thread_id,
+                &context.project_id,
+                dequeue.as_ref().map(|d| &d.0),
+                notice.is_none() && !default_effort,
+            )
             .await
-            .map_err(|error| error.to_string());
+            .map_err(|error| error.to_string())
+        };
         let turn = Turn {
             command: &command,
             attachments: &attachments,

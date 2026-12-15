@@ -62,6 +62,15 @@ pattern to follow, not merely an example.
 
 | Module | Its one job | Reference file |
 |---|---|---|
+| `crates/core-threads/src/store/design_session.rs` | linked design conversation persistence | `crates/core-threads/contract.yaml` |
+| `crates/core-turns/src/design_session.rs` | linked design conversation commands | `crates/core-turns/contract.yaml` |
+| `crates/shadows-mcp/src/design_session_tools.rs` | design conversation MCP translation | `crates/shadows-mcp/src/contract.yaml` |
+| `crates/core-design/src/mockups.rs` | mockup revision boundary | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/mockup_bundle.rs` | immutable mockup file storage | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/mockup_preview.rs` | static preview rendering | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/store/mockups.rs` | mockup revision persistence | `crates/core-design/contract.yaml` |
+| `crates/shadows-http/src/mockups.rs` | mockup HTTP translation | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-mcp/src/mockup_tools.rs` | mockup MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/core-runs/src/recheck.rs` | rechecking done tasks | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/rechecks.rs` | recheck persistence | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/recheck_live.rs` | a running recheck's output in memory | `crates/core-runs/contract.yaml` |
@@ -89,6 +98,17 @@ pattern to follow, not merely an example.
 | `crates/core-agents/src/store/` | agent identity SQL | `crates/core-agents/contract.yaml` |
 | `crates/core-extensions/src/` | the shared extension library | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/model.rs` | public extension metadata | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_catalog.rs` | native catalog pages | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_cli.rs` | bounded provider invocation | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_changes.rs` | reviewed provider changes | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/store/native_changes.rs` | native change receipts | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_access.rs` | revisioned plugin grants with skill exclusions | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/store/native_access.rs` | project native access SQL | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_detail.rs` | bounded native component metadata | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_policy.rs` | evidence-backed native role eligibility | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/native_opening.rs` | verified native inputs for one opening | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/claude_catalog.rs` | Claude catalog projection | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/codex_catalog.rs` | Codex profile-scoped package identity | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/files.rs` | bounded library file copies | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/mcp.rs` | MCP configuration commands | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/bundled.rs` | embedded library import | `crates/core-extensions/contract.yaml` |
@@ -105,6 +125,7 @@ pattern to follow, not merely an example.
 | `crates/core-person/src/store/` | person record SQL | `crates/core-person/contract.yaml` |
 | `crates/core-harness/src/extension_home.rs` | per-agent extension projection | `crates/core-harness/contract.yaml` |
 | `crates/shadows-http/src/aylul_extensions.rs` | extension HTTP translation | `crates/core-extensions/contract.yaml` |
+| `crates/shadows-http/src/native_extensions.rs` | native extension HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_extensions_tests.rs` | extension route acceptance | `crates/shadows-http/src/aylul_extensions.rs` |
 | `crates/shadows-http/src/planner_switches.rs` | Planner switch HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/core-turns/src/store/usage.rs` | atomic turn usage insertion | `crates/core-turns/contract.yaml` |
@@ -159,7 +180,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/harness.rs` | the routes over harnesses, their sessions included | `crates/shadows-http/src/harness.rs` |
 | `crates/shadows-http/src/thread.rs` | the routes that change a planning thread itself | `crates/shadows-http/src/thread.rs` |
 | `crates/shadows-http/src/workflow.rs` | the routes over plan versions | `crates/shadows-http/src/workflow.rs` |
-| `crates/shadows-http/src/runs.rs` | the routes over a task's attempts | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-http/src/runs.rs` | routes over executor runs | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/grants.rs` | the routes over external agents' MCP grants | `crates/shadows-http/src/grants.rs` |
 | `crates/shadows-http/src/external_wait.rs` | an external connection's wait for its reports over HTTP | `crates/shadows-http/src/external_wait.rs` |
 | `crates/shadows-http/src/instructions.rs` | the routes over a project's Planner instructions | `crates/shadows-http/src/instructions.rs` |
@@ -435,6 +456,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-lsp/src/lib.rs` | one language server, spoken to over stdio | `crates/shadows-lsp/src/lib.rs` |
 | `crates/shadows-lsp/src/client.rs` | the JSON-RPC client loop over a server's stdio | `crates/shadows-lsp/src/lib.rs` |
 | `crates/fake-acp/src/main.rs` | test apparatus that no product code links | `crates/fake-acp/contract.yaml` |
+| `crates/fake-acp/src/native_plugins.rs` | synthetic CLI marketplace | `crates/fake-acp/contract.yaml` |
 | `crates/fake-acp/src/handlers.rs` | fake protocol handler registration | `crates/fake-acp/src/main.rs` |
 | `crates/fake-acp/src/handlers/` | fake protocol request handling | `crates/fake-acp/src/main.rs` |
 | `crates/fake-acp/src/handlers/session.rs` | fake session lifecycle requests | `crates/fake-acp/src/session.rs` |
@@ -550,6 +572,8 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-projects/src/lib.rs` | project registration boundary | `crates/core-projects/contract.yaml` |
 | `crates/core-projects/src/error.rs` | project refusals | `crates/core-projects/contract.yaml` |
 | `crates/core-projects/src/directory.rs` | project directory validation | `crates/core-projects/contract.yaml` |
+| `crates/core-projects/src/agent_setup.rs` | Claude designer agent provisioning | `crates/core-projects/contract.yaml` |
+| `crates/core-projects/src/store/agent_setup.rs` | agent setup decision persistence | `crates/core-projects/contract.yaml` |
 
 | `crates/core-usage/src/lib.rs` | measured usage boundary | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/error.rs` | usage refusals | `crates/core-usage/contract.yaml` |
@@ -558,6 +582,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-person/src/error.rs` | person refusals | `crates/core-person/contract.yaml` |
 
 | `crates/core-instructions/src/lib.rs` | numbered instructions boundary | `crates/core-instructions/contract.yaml` |
+| `crates/core-instructions/src/designer.rs` | Codex designer instructions | `crates/core-instructions/contract.yaml` |
 | `crates/core-instructions/src/model.rs` | public saved instructions | `crates/core-instructions/contract.yaml` |
 | `crates/core-instructions/src/error.rs` | instructions failures | `crates/core-instructions/contract.yaml` |
 | `crates/core-instructions/src/store/` | private instructions SQL | `crates/core-instructions/contract.yaml` |
@@ -639,3 +664,11 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-plans/src/phases.rs` | ordered phase contracts | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/phase_refs.rs` | exact phase target resolution | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/phase_projection.rs` | pinned foreign-phase previews | `crates/core-plans/contract.yaml` |
+| `crates/core-plans/src/store/design_targets.rs` | task pin evidence for project design | `crates/core-plans/contract.yaml` |
+| `crates/core-turns/src/design_targets.rs` | design eligibility per conversation origin | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/project_conversation.rs` | project conversation creation | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/design_publication.rs` | design task revalidation at mockup publication | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/design_selection.rs` | person-confirmed design scope changes | `crates/core-turns/contract.yaml` |
+| `crates/codebase/src/source.rs` | Read bounded UTF-8 source through the current inventory | `crates/codebase/contract.yaml` |
+| `crates/core-turns/src/design_context.rs` | Project selected Screen requirements for a designer | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/design_handoff.rs` | Deliver approved revisions to a chosen Planner | `crates/core-turns/contract.yaml` |

@@ -1,4 +1,9 @@
 name: shadows-agent
+designer_opening: >
+  The Claude adapter receives the named UI/UX agent option. A Codex designer
+  may add explicit session MCP configuration after Shadows. The app-server
+  inventory must include every configured server, with Shadows still matching
+  its exact grant tool list.
 version: 1
 status: current
 source: crates/shadows-agent/src
@@ -15,7 +20,7 @@ modules:
   codex.rs: The configured Codex executable, its process-local Planner launch policy and handshake.
   codex/connection.rs: Ordered JSONL dispatch for one app-server child.
   codex/protocol.rs: What Shadows uses of the app-server protocol, compared against a CLI's.
-  codex/tested_protocol.json: The tested protocol extract; its version is the floor.
+  codex/tested_protocol.json: The tested protocol extract. Its version (0.177.3) is the minimum supported Codex CLI version.
   codex/session.rs: Thread opening, MCP inventory verification and native model choices.
   codex/prompt.rs: Turn start, binding to the acknowledged turn and confirmed interruption.
   codex/mapping.rs: Translation of the active turn's notifications to HarnessEvent.
@@ -66,6 +71,15 @@ functions:
     write, `.git/hooks` and `.git/config` read, `.git/config.lock` deny; the
     project path with forward slashes) and (Windows) the MXC sandbox. The environment carries
     CODEX_HOME and the thread grant; arguments never carry the grant.
+  CodexProgram::apply_native: >
+    Applies a session's native inputs to its launch before it starts, called by
+    process_spec. With an enabled entry in SessionSetup.codex_plugins it turns
+    features.plugins on and adds one -c plugins={...} table naming every
+    installed plugin (enabled flag; mcp_servers={<name>={enabled=false}} inside
+    an enabled one) and -c skills.config=[{name,enabled=false}] for each
+    disabled skill; never plugins._default or a dotted quoted key. Otherwise the
+    launch is unchanged. Refuses Claude plugin folders, a skill list, and a launch
+    missing apps, plugins or hooks off.
   CodexProgram::catalog_spec: >
     The same app-server launch as process_spec without a thread grant in its
     environment, used only to read the model catalog.

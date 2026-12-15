@@ -69,7 +69,18 @@ async fn the_external_inventory_is_the_planners_less_plan_approval_and_conversat
         .into_iter()
         .map(|tool| tool.name.into_owned())
         .collect();
-    for excluded in ["plan_approve", "plan_show", "person_ask"] {
+    // The design-session tools reach the Planner's linked design conversation,
+    // and the mockup reads are the Planner's own.
+    for excluded in [
+        "plan_approve",
+        "plan_show",
+        "person_ask",
+        "design_session_offer",
+        "design_session_follow_up",
+        "design_session_transcript",
+        "mockup_list",
+        "mockup_file",
+    ] {
         assert!(expected.remove(excluded), "{excluded}");
     }
     expected.extend([
@@ -197,11 +208,16 @@ async fn the_tool_list_depends_on_the_grant_kind() {
             "design_element_delete",
             "design_element_put",
             "design_elements",
+            "design_session_follow_up",
+            "design_session_offer",
+            "design_session_transcript",
             "draft_start",
             "executor_catalog",
             "map_approve",
             "map_propose",
             "message_agent",
+            "mockup_file",
+            "mockup_list",
             "person_ask",
             "plan_approve",
             "plan_edit",

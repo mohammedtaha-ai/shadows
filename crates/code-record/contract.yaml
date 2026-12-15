@@ -1,3 +1,4 @@
+# element_pins_in reads ordered implementation evidence in the caller transaction.
 # Owns the rule "does the code hold what the contract promised", its verdicts
 # and the record a done mark writes (code-record plan, Rulings for every task).
 # It reads Design's elements, layout and path owners to answer code_where.
@@ -439,6 +440,7 @@ element_states:
   tested_by: [element_states_read_the_record_and_the_folder]
 
 shared_in_transaction:
+  element_pins_in: Groups recorded task and file evidence by element in descending revision order.
   delete_project_in: "ProjectLifecycle's removal transaction: a removed project's verdicts and record go in the removal's own write"
   record_done_in: "Runs' put_mark write: records the task's contract, verdict and element pins; journals CodeRecordChanged"
   forget_done_in: "Runs' put_mark write: a not-done mark, or a done one with no contract, removes the task's record"

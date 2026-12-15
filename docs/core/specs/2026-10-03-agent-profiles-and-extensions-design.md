@@ -20,6 +20,10 @@ full decision policy. Many saved profiles do not imply many concurrent runs.
 
 ## 19.1 Distinct concepts
 
+The [built-in project roles](2026-09-24-harness-controls-design.md#project-conversation-roles)
+can ship independently of this draft. The Dashboard editor described below
+remains a future proposal for user-configured profiles.
+
 | Concept | Responsibility |
 |---|---|
 | Agent profile | Reusable role, instructions, allowed tools, output expectations and resource limits. |

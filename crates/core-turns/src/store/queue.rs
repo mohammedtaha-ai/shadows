@@ -421,3 +421,17 @@ impl super::TurnsStore {
         Ok(queued)
     }
 }
+
+impl super::TurnsStore {
+    pub(crate) async fn has_waiting_in(
+        tx: &mut SqliteConnection,
+        thread: &ThreadId,
+    ) -> Result<bool, StorageError> {
+        Ok(
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM queued_message WHERE thread_id=?)")
+                .bind(thread.as_str())
+                .fetch_one(tx)
+                .await?,
+        )
+    }
+}

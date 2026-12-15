@@ -457,6 +457,7 @@ mod tests {
             checks: Vec::new(),
             decisions: Vec::new(),
             elements: Vec::new(),
+            mockups: Vec::new(),
         }
     }
 

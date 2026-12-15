@@ -357,6 +357,76 @@ harness; a thread whose turns alternated harnesses would have no session to
 continue. Moving a conversation between harnesses is §2.11's continuity, not a
 setting. A trigger enforces the lock in storage, below the application.
 
+### Project conversation roles
+
+**Direction agreed with Mohammed on 2026-12-12. Implementation pending.**
+In a regular project, the person chooses a supported CLI, then a role, then a model
+offered by that CLI. Start with **Planner** as the default and **UI/UX Designer**
+as the other project role. Keep the role fixed after creation. A permitted CLI change
+before the first turn must still support the selected role. Existing AYLUL profiles
+and task-bound executors keep their own entry paths.
+
+Core defines each role once. The definition refers to the owners of its settings
+and permissions so each can evolve independently.
+
+| Part of a role | What a new role must specify |
+|---|---|
+| Identity | Stable ID and display name. Threads persists the ID independently of the CLI, model and parent link. |
+| Appearance | Icon key and theme color token. The web client supplies the artwork and accessible label in the picker, header, cards and sidebar, including linked children. Keep the same symbol across CLIs. |
+| Instructions and skills | Base instructions, project additions, bundled skills and enabled extensions. Specify what each supported CLI receives on open and resume. |
+| Tools and permissions | MCP tool set, allowed operations and approval boundaries. Grants derives access from the authenticated role and session origin. Harness setup, tool discovery and calls use that same decision. Native CLI permissions remain a separate control. |
+| Compatibility | Supported CLIs, setup requirements and a reason when unavailable. A new provider cannot expand the role's authority. |
+| Session types | Standalone, linked or both. Define who can start each type, its prerequisites, allowed parent relationships and what happens if a parent disappears. |
+
+**Native extension inputs (approved by Mohammed, 2026-12-14).** Every open, resume
+and fork of a Claude Planner or Claude designer resolves the project's current
+native selection for the thread's role and passes it as that session's inputs. An
+access change never refuses a resume or a fork, and no record of earlier inputs is
+kept or compared. A selected skill arrives as a verified copy of its `SKILL.md`
+alone, in a plugin folder of the provider's package name; its siblings, hooks and
+servers never come with it. An item that fails verification is left out with its
+reason. The Planner keeps reading no user settings, so ambient plugins stay absent;
+the Claude designer reads the user, project and local settings, so plugins the
+person enabled in Claude Code stay provider-wide there. No real-adapter launch has
+yet proved hooks, siblings and disabled skills absent for a role, so outside the
+isolated test fixture every native row stays blocked
+([native extensions](../../backend/specs/2026-12-13-native-extensions.md#access-changes-and-existing-conversations)).
+
+**Codex native inputs (approved by Mohammed, 2026-12-14).** Every open, resume and
+fork of a Codex Planner or designer resolves the role's current native selection,
+as for Claude. Apps and hooks stay off and the project untrusted. A selected skill
+loads from the profile's own installation: the session turns `features.plugins`
+on and passes one `-c plugins={...}` inline table naming every installed plugin
+of the profile, the selected skill's package `enabled=true` with
+`mcp_servers={<server>={enabled=false}}` for each of its servers, every other
+plugin `enabled=false`, and `-c skills.config=[{name="<plugin>:<skill>",enabled=false}]`
+for each unselected skill of an enabled package. `plugins._default` and dotted
+quoted `-c plugins."x".enabled` keys are never used: neither closes an installed
+plugin ([probe](../../evidence/2026-12-14-codex-native-plugin-probe.md)). An empty
+selection, or an installed inventory that cannot be read completely, keeps
+`features.plugins=false` with no native item. Plugin and server rows stay
+blocked, as does every row outside the isolated test fixture. A failed
+verification never broadens access, and resume or fork is never refused.
+
+Threads keeps the session origin even when the parent disappears. Grants uses
+one common tool set for a role plus the capabilities specific to its origin.
+The picker cannot grant permissions. See [designer eligibility and scope](2026-10-03-project-planning-workspace-design.md#designer-eligibility-and-scope)
+and the [web identity rules](../../frontend/specs/2026-11-01-visual-direction.md#project-role-icons).
+
+**Adding a role.** Start from a concrete workflow. Register its definition in Core
+and test creation, resume, visible tools and refusal of unauthorized calls for
+each supported pairing. The picker consumes the catalog. Unknown roles cannot
+start or inherit Planner permissions. Historical entries remain recognizable
+with a fallback icon. The first release has no custom role editor in Settings.
+
+**OPEN — Future roles.** Candidates include Reviewer for checking delivered work,
+Researcher for gathering evidence, Architect for design trade-offs, and dedicated
+testing or documentation roles. These examples do not block the first two roles. Revisit
+each when a real task needs distinct instructions, tools or authority. Revisit
+[user-configured profiles](2026-10-03-agent-profiles-and-extensions-design.md#191-distinct-concepts)
+when repeated use shows which fields people need to configure and how Core can
+validate their permissions.
+
 ## 12.7 Starting a turn as one command
 
 `POST /api/threads/{id}/turns` carries `{ command_id, prompt, model, mode, effort }`;

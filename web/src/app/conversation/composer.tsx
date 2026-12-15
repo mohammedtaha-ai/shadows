@@ -2,7 +2,7 @@
 
 import { useSearch } from '@tanstack/react-router'
 import { Square } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react'
 import { type TurnSettings } from '@/api/sessions'
 import type { CatalogModel } from '@/api/harnesses'
 import { Button } from '@/components/ui/button'
@@ -52,7 +52,10 @@ export function Composer({
   pointed,
   onPointed,
   agentProfile,
+  inputRef,
+  agentRole,
 }: {
+  agentRole?: string
   to: SendTo
   /** A draft's first message whose turn failed once its thread existed: its
    * text, command and error, shown here as the draft showed them. */
@@ -70,14 +73,16 @@ export function Composer({
   ring?: ReactNode
   /** The start route answered: the turn exists before its events arrive. */
   onStarted: (operationId: string) => void
-  /** The task the person points at, sent with the next turn. */
+  /** The selected task sent with each message until the person clears it. */
   pointed: PointedTask | null
-  /** Clears the chip: pressed ×, or the turn that carried it started. */
+  /** Clears the chip for the task the person dismissed. */
   onPointed: (done: PointedTask) => void
   /** The live AYLUL agent whose settings belong to this conversation. */
   agentProfile?: string
+  inputRef?: RefObject<HTMLTextAreaElement | null>
 }) {
-  const messageBox = useRef<HTMLTextAreaElement | null>(null)
+  const localMessageBox = useRef<HTMLTextAreaElement | null>(null)
+  const messageBox = inputRef ?? localMessageBox
   const returnFromPlugins = useRef(false)
   const { settings: settingsSection } = useSearch({ from: '__root__' })
   const openSettings = useOpenSettings()
@@ -101,7 +106,7 @@ export function Composer({
       observer.disconnect()
       if (frame !== undefined) cancelAnimationFrame(frame)
     }
-  }, [settingsSection])
+  }, [messageBox, settingsSection])
   const threadId = 'threadId' in to ? to.threadId : null
   const companionProblem=useCompanionSendProblem(threadId)
   const [prompt, setPrompt] = useState(carried?.text ?? '')
@@ -285,7 +290,7 @@ export function Composer({
                   submit()
                 }
               },
-              placeholder: harness === AYLUL_HARNESS ? 'Ask AYLUL…' : 'Ask the Planner…',
+              placeholder: harness === AYLUL_HARNESS ? 'Ask AYLUL…' : agentRole === 'ui_ux' ? 'Ask the Designer…' : 'Ask the Planner…',
               'aria-label': 'Message',
             }}
           overlay={<>

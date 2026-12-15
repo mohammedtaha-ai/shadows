@@ -11,6 +11,13 @@ mod decisions;
 mod decline;
 pub use decline::{DeclineOutcome, DeclineTarget};
 mod elements;
+mod mockup_bundle;
+mod mockup_preview;
+mod mockups;
+pub use mockups::{
+    MockupFile, MockupFileContent, MockupFileInput, MockupPage, MockupQuery, MockupRegion,
+    MockupRevision, MockupTarget, SaveMockup,
+};
 mod map_proposals;
 mod map_rules;
 pub use map_proposals::{MapAction, MapProposal, MapPropose, ProposedPart, ProposedWaiver};
@@ -27,6 +34,7 @@ pub use proposals::{ProposalStatus, VisionAction, VisionProposal, VisionPropose}
 pub use roadmap_proposals::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub mod stage;
 mod store;
+pub use store::{Preparation, PreparedApproval, PreparedMockup};
 mod vision_items;
 mod waiting;
 mod workspace;
@@ -89,9 +97,13 @@ impl Design {
         ))
     }
 
-    pub fn new(storage: Arc<Storage>, operations: core_operations::Operations) -> Self {
+    pub fn new(
+        storage: Arc<Storage>,
+        operations: core_operations::Operations,
+        data_dir: std::path::PathBuf,
+    ) -> Self {
         Self {
-            store: Arc::new(store::DesignStore { storage }),
+            store: Arc::new(store::DesignStore { storage, data_dir }),
             operations,
         }
     }

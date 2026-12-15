@@ -44,6 +44,18 @@ impl Catalogs {
 }
 
 impl Harness {
+    /// Handoff validation uses only choices already shown to the person.
+    pub async fn cached_catalog(&self, kind: &str) -> Option<HarnessCatalog> {
+        self.catalogs
+            .for_kind(kind)
+            .ok()?
+            .cached
+            .lock()
+            .await
+            .as_ref()
+            .map(|(catalog, _)| catalog.clone())
+    }
+
     /// Catalogs the Planner can currently use.
     pub async fn executor_catalogs(&self) -> Vec<HarnessCatalog> {
         let (claude, codex) = tokio::join!(

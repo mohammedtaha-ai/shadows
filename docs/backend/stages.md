@@ -5,6 +5,36 @@ This file tracks the existing Shadows Core backend only. See
 
 ## Now
 
+### Native extensions
+
+[Approved plan](plans/2026-12-13-native-extensions.md) · follow each packet's files and tests.
+
+- [x] B1: Browse the Claude marketplace from a regular project installation · Accepted shared request. No AYLUL prerequisite.
+- [x] B2: Discover the configured Codex market without blocking Claude · B1
+- [x] B3: Inspect native packages, skills and MCP without loading them · B1–B2
+- [x] B4: Record native changes and deliver reviewed Claude install and removal · B3
+- [x] B5: Manage Codex installations through the dedicated profile · B4. Managed session acceptance is tracked in B8–B9.
+- [x] B6: Save project access using explicit role and provider identity · B3–B5
+- [x] B7: Apply verified Claude inputs before a Planner or designer starts · B6. Amendment approved 2026-12-14: no per-session records; resume and fork are never refused for an access change
+- [x] B8: Verify Codex role isolation in the managed home · B7. Codex amendment approved 2026-12-14: exact-name skill, plugin and MCP inputs per session; apps and hooks stay disabled, root untrusted
+- [x] B9: Exercise the full project and provider matrix · B7–B8. Four pairings pass on the fixture; no real provider row ran (signed-in disposable profiles needed), so the capability matrix stays OPEN for the F7 human run. Widened: `crates/shadows/tests/fixtures/app.rs` (`assemble_profiles` made `pub(super)`), `crates/fake-acp/contract.yaml`
+- [x] B10: Group the Claude catalog by who publishes it · B1. Approved 2026-12-14 with the catalog-sections mockup. Widened: `shadows-http/src/openapi.rs`, `shadows-core/src/lib.rs` (register `NativeOrder`, HTTP bundle)
+- [x] B11: Probe what each real agent sees with a granted plugin · B7–B9. Evidence only. Approved 2026-12-15. Claude designer leaks user plugins and its `skills:` is not preloaded as main thread: finding 5 verifies the project-only route used in B12
+- [x] B12: Grant a whole plugin, delivered per role and CLI · B11. Plugin on = all its skills, each can be turned off; Claude designer takes the Planner route (project settings only), proved in B11 finding 5. Approved 2026-12-15
+- [x] B13: Open the rows the probe proved (automated checks only, testing11 live acceptance with Mohammed) · B11, B12. Approved 2026-12-15
+
+### Project roles and independent design
+
+[Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
+
+- [x] B1: Persist project roles independently of conversation links
+- [x] B2: Resolve Draft, Frozen and completed work by entry path
+- [x] B3: Create standalone designers and guard publication
+- [x] B3a: Edit targets and confirm designer suggestions
+- [x] B4: Read the current implementation and adjacent Screens
+- [x] B5: Deliver an approved design with an optional confirmed question
+
+
 Rules for every task: CLAUDE.md "Code structure"; its strict rule binds every task: start at
 `AppCore`, work only in the owning service. Live keys: only `OPENROUTER` and `API_KEY_MINIMAX`,
 read with a loop, never `. ./.env`, never printed or committed. Before dispatch the controller
@@ -35,6 +65,27 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
+
+### B-291 · Serve the project execution summary
+- Status: done
+- Plan: [Task 1](plans/2026-12-10-project-executions.md#task-1--serve-the-project-execution-summary)
+- Read: `crates/core-runs/contract.yaml`, `docs/shared/requests/2026-12-10-project-executions.md`
+- Touch: Task 1 **Files**
+- Needs: accepted project executions request
+- Verified: 18 run-route tests, 10 OpenAPI tests and the backend code map pass. The route test checks the exact 20 recent IDs, project isolation, legacy timestamp precision, nullable labels and thread identity.
+
+### B-292 · Configure project UI/UX designers
+
+- Status: done
+- Plan: [Task 1](plans/2026-12-10-ui-ux-mockups.md#task-1--configure-the-codex-designer-and-install-the-claude-project-agent)
+- Read: `crates/core-projects/contract.yaml`, `crates/core-instructions/contract.yaml`, `crates/core-extensions/contract.yaml`, `docs/shared/requests/2026-12-10-ui-ux-mockups.md`
+- Touch: Task 1 **Files**
+- Verified: 3 agent setup, 11 switch, 10 OpenAPI and 1 code map tests. Opening provider sessions with the saved settings belongs to Task 2.
+
+### B-293 through B-295 · Linked designers, revisions and attempt pins
+
+- [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `8f1a57f0`, `4b579287`, `fed51823`.
+- Pending live acceptance with both crossed provider pairs, including designer instructions, skills, MCP and resume.
 
 ### Shipped
 

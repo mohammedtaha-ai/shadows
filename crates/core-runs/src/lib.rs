@@ -54,9 +54,9 @@ pub use model::{
     AgentMessage, AgentMessageId, AgentMessageState, AgentReplyNotice, Attempt, AttemptFile,
     AttemptId, AttemptNotice, AttemptOrigin, AttemptState, CheckOutcome, CheckResult,
     ConflictDelivery, ConflictEvidence, ConflictInput, DoneMark, FileDiff, LessonAttempt,
-    LessonCommand, LiveAttempt, Need, ReadyGroup, ReadyTask, RecheckFailure, RecheckNotice,
-    RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer, TaskConflict,
-    TaskLesson, TaskProgress, TaskRun,
+    LessonCommand, LiveAttempt, Need, ProjectExecution, ReadyGroup, ReadyTask, RecheckFailure,
+    RecheckNotice, RecoverReport, ReportedCheck, ReportedOutcome, ResultPhase, StartAnswer,
+    TaskConflict, TaskLesson, TaskProgress, TaskRun,
 };
 pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
 pub use model::{AttemptUsage, PlanUsage, TaskUsage};
@@ -71,7 +71,7 @@ use codebase::Codebase;
 use core_db::{CommandContext, Storage};
 use core_harness::Harness;
 use core_plans::{Plans, PlansError, WorkflowId};
-use core_projects::{ProjectId, Projects};
+use core_projects::{ProjectId, Projects, ProjectsError};
 use core_threads::{ThreadId, Threads};
 use core_turns::Turns;
 use store::RunsStore;
@@ -278,6 +278,45 @@ impl Runs {
                 None
             }
         }
+    }
+
+    /// All running attempts and the 20 most recent ended attempts in this project.
+    pub async fn project_executions(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<ProjectExecution>, RunsError> {
+        self.inner
+            .projects
+            .get(project)
+            .await
+            .map_err(|error| match error {
+                ProjectsError::Storage(error) => RunsError::Storage(error),
+                other => RunsError::Unavailable(other.to_string()),
+            })?;
+        let mut rows = self.inner.store.project_executions(project).await?;
+        let mut plans = std::collections::HashMap::new();
+        for row in &mut rows {
+            let plan = match plans.entry(row.workflow_id.clone()) {
+                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    let plan = match self.read_plan(&row.workflow_id).await {
+                        Ok(plan) => Some(plan),
+                        Err(RunsError::NotFound) => None,
+                        Err(error) => return Err(error),
+                    };
+                    entry.insert(plan)
+                }
+            };
+            if let Some(plan) = plan.as_ref().filter(|plan| plan.project_id == *project) {
+                row.plan_title = Some(plan.title.clone());
+                row.task_title = plan
+                    .tasks
+                    .iter()
+                    .find(|task| task.content.number == row.task)
+                    .map(|task| task.content.title.clone());
+            }
+        }
+        Ok(rows)
     }
 
     /// A task's attempts, newest first.

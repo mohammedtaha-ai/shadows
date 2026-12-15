@@ -15,6 +15,7 @@ import { Home } from './app/home'
 import { storedWorkspace } from '@/app/sidebar'
 import { PagePending } from './app/page-pending'
 import { Shell } from './app/shell'
+import { parseProjectSettingsSearch, readExtensionReturn, type ExtensionReturn } from '@/app/navigation'
 import { readSettingsSearch } from '@/app/settings'
 
 // Each page loads when it is first opened, so the first load carries only the
@@ -23,6 +24,7 @@ const ConversationRoute = lazyRouteComponent(() => import('./app/conversation/co
 const DraftRoute = lazyRouteComponent(() => import('./app/conversation/draft'), 'DraftRoute')
 const WorkspacePage = lazyRouteComponent(() => import('./app/design/workspace-page'), 'WorkspacePage')
 const WaitingPage = lazyRouteComponent(() => import('./app/design/waiting-page'), 'WaitingPage')
+const ExtensionsPage = lazyRouteComponent(() => import('./app/extensions/extensions-page'), 'ExtensionsPage')
 const ProjectSettings = lazyRouteComponent(() => import('./app/project-settings/project-settings'), 'ProjectSettings')
 const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), 'PlanPage')
 const PlanMapPage = lazyRouteComponent(() => import('./app/workflows/plan-map'), 'PlanMapPage')
@@ -53,13 +55,36 @@ const projectRoute = createRoute({
   },
 })
 
+type DraftSearch = {
+  plan?: string; anchor?: string; role?: 'ui_ux'
+  screen_id?: string; screen_revision?: number
+  workflow_id?: string; version?: number; task?: number
+  invalidDesign?: boolean
+}
+
+function draftSearch(s: Record<string, unknown>): DraftSearch {
+  const design = ['role','screen_id','screen_revision','workflow_id','version','task'].some(k => s[k] != null)
+  if (!design) return {
+    plan: typeof s.plan === 'string' ? s.plan : undefined,
+    anchor: typeof s.anchor === 'string' && /^(part|outcome):[^:\s]+$/u.test(s.anchor) ? s.anchor : undefined,
+  }
+  const positive = (n: unknown) => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
+  const screen = s.screen_id != null || s.screen_revision != null
+  const task = s.workflow_id != null || s.version != null || s.task != null
+  const valid = s.role === 'ui_ux' && s.plan == null && s.anchor == null &&
+    (!screen || (typeof s.screen_id === 'string' && !!s.screen_id.trim() && positive(s.screen_revision))) &&
+    (!task || (typeof s.workflow_id === 'string' && !!s.workflow_id.trim() && positive(s.version) && positive(s.task)))
+  if (!valid) return { role: 'ui_ux', invalidDesign: true }
+  return { role: 'ui_ux',
+    ...(screen ? { screen_id: String(s.screen_id), screen_revision: Number(s.screen_revision) } : {}),
+    ...(task ? { workflow_id: String(s.workflow_id), version: Number(s.version), task: Number(s.task) } : {}),
+  }
+}
+
 const draftRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/new',
-  validateSearch: (search: Record<string, unknown>): { plan?: string; anchor?: string } => ({
-    plan: typeof search.plan === 'string' ? search.plan : undefined,
-    anchor: typeof search.anchor === 'string' && /^(part|outcome):[^:\s]+$/u.test(search.anchor) ? search.anchor : undefined,
-  }),
+  validateSearch: draftSearch,
   component: DraftRoute,
 })
 
@@ -98,7 +123,32 @@ const planMapRoute = createRoute({
 const settingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/settings',
+  validateSearch: parseProjectSettingsSearch,
   component: ProjectSettings,
+})
+
+const extensionsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/extensions',
+  validateSearch: (search: Record<string, unknown>): {
+    cli?: 'claude-code' | 'codex'; tab?: 'marketplace' | 'installed' | 'skills' | 'mcp'; q?: string; item?: string
+    marketplace?: string; order?: 'installs'
+    project?: string; profile?: string; agent_role?: 'planner' | 'ui_ux'
+    origin?: ExtensionReturn
+  } => ({
+    origin: typeof search.origin === 'object' && search.origin !== null
+      ? readExtensionReturn(search.origin as Record<string, unknown>) : undefined,
+    project: typeof search.project === 'string' && search.project ? search.project : undefined,
+    profile: typeof search.profile === 'string' && search.profile ? search.profile : undefined,
+    agent_role: search.agent_role === 'planner' || search.agent_role === 'ui_ux' ? search.agent_role : undefined,
+    cli: search.cli === 'codex' || search.cli === 'claude-code' ? search.cli : undefined,
+    tab: search.tab === 'installed' || search.tab === 'skills' || search.tab === 'mcp' || search.tab === 'marketplace' ? search.tab : undefined,
+    q: typeof search.q === 'string' && search.q.trim() !== '' ? search.q.slice(0, 160) : undefined,
+    item: typeof search.item === 'string' && search.item !== '' && search.item.length <= 1024 ? search.item : undefined,
+    marketplace: typeof search.marketplace === 'string' && search.marketplace !== '' && search.marketplace.length <= 1024 ? search.marketplace : undefined,
+    order: search.order === 'installs' ? search.order : undefined,
+  }),
+  component: ExtensionsPage,
 })
 
 const workspaceRoute = createRoute({
@@ -131,13 +181,17 @@ const stateRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/state',
   validateSearch: (search: Record<string, unknown>): {
-    view?: 'state' | 'tables' | 'screens' | 'where'; part?: string; element?: string; removed?: boolean; topic?: string
+    view?: 'state' | 'tables' | 'screens' | 'where' | 'mockups'; part?: string; element?: string
+    removed?: boolean; topic?: string; mockup_id?: string; revision?: number
   } => ({
-    view: search.view === 'tables' || search.view === 'screens' || search.view === 'where' ? search.view : 'state',
+    view: search.view === 'tables' || search.view === 'screens' || search.view === 'where' || search.view === 'mockups' ? search.view : 'state',
     part: typeof search.part === 'string' ? search.part : undefined,
     element: typeof search.element === 'string' ? search.element : undefined,
     removed: search.removed === true || search.removed === 'true' ? true : undefined,
     topic: typeof search.topic === 'string' ? search.topic : undefined,
+    mockup_id: typeof search.mockup_id === 'string' ? search.mockup_id : undefined,
+    revision: typeof search.revision === 'number' && Number.isSafeInteger(search.revision) && search.revision > 0
+      ? search.revision : undefined,
   }),
   component: ProjectStatePage,
 })
@@ -170,6 +224,7 @@ export const router = createRouter({
     taskRoute,
     planMapRoute,
     settingsRoute,
+    extensionsRoute,
     workspaceRoute,
     waitingRoute,
     agreementsRoute,

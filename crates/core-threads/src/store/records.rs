@@ -1,5 +1,5 @@
 //! Thread records accessed inside another owner's transaction or read snapshot.
-use crate::{PlanningThread, ThreadEntryId, ThreadId, ThreadKind, Threads, TurnContext};
+use crate::{PlanningThread, ThreadEntryId, ThreadId, Threads, TurnContext};
 use core_db::StorageError;
 use core_projects::{ProjectId, Projects};
 use sqlx::SqliteConnection;
@@ -56,32 +56,28 @@ impl Threads {
         conn: &mut SqliteConnection,
         thread: &ThreadId,
     ) -> Result<TurnContext, StorageError> {
-        type Row = (
-            Option<String>,
-            String,
-            String,
-            Option<String>,
-            Option<String>,
-            String,
-        );
-        let (session, harness, project, fork_session, profile, kind): Row = sqlx::query_as(
-            "SELECT harness_session_id,harness_kind,project_id,fork_session_id,profile,kind
-             FROM planning_thread WHERE id=? AND removed_at IS NULL",
+        let row = Self::get_in(conn, thread).await?;
+        if row.removed_at.is_some() {
+            return Err(StorageError::NotFound("planning_thread"));
+        }
+        let (session, fork_session): (Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT harness_session_id,fork_session_id FROM planning_thread WHERE id=?",
         )
         .bind(thread.as_str())
-        .fetch_optional(&mut *conn)
-        .await?
-        .ok_or(StorageError::NotFound("planning_thread"))?;
-        let project_id = ProjectId::from_recorded(project);
+        .fetch_one(&mut *conn)
+        .await?;
+        let project_id = row.project_id;
         let project = Projects::get_in(conn, &project_id).await?;
         Ok(TurnContext {
-            profile,
+            profile: row.profile,
             project_directory: project.directory.map(PathBuf::from),
             harness_session_id: session,
-            harness,
+            harness: row.harness,
             project_id,
             fork_session_id: fork_session,
-            kind: ThreadKind::from_stored(&kind),
+            kind: row.kind,
+            design_origin: row.design_origin,
+            design_offer_id: row.design_offer_id,
         })
     }
 
@@ -101,7 +97,8 @@ impl super::ThreadsStore {
     ) -> Result<Vec<PlanningThread>, StorageError> {
         let rows: Vec<super::thread::ThreadRow> = sqlx::query_as(
             "SELECT id,project_id,title,status,created_at,harness_kind,
-                    forked_from_thread,removed_at,profile,kind
+                    forked_from_thread,removed_at,profile,kind,design_parent_thread_id,
+                    design_offer_id,agent_role,scope_revision,design_targets AS targets
              FROM planning_thread WHERE profile=? AND removed_at IS NULL
                AND kind='planning'
                AND (? OR hidden = 0)
@@ -111,10 +108,9 @@ impl super::ThreadsStore {
         .bind(include_hidden)
         .fetch_all(conn)
         .await?;
-        Ok(rows
-            .into_iter()
+        rows.into_iter()
             .map(super::ThreadsStore::into_thread)
-            .collect())
+            .collect()
     }
 }
 

@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;; script-src &apos;self&apos; &apos;unsafe-inline&apos;; connect-src &apos;none&apos;; base-uri &apos;none&apos;; form-action &apos;none&apos;">
+<title>Shadows · Extensions preview</title>
+<style>html{color-scheme:dark light;background:light-dark(#f5f4fa,#080710)}body{margin:clamp(0px,2vw,32px) auto;max-width:1024px}</style>
+<script src="icons.js"></script></head><body>
+<!-- Approved fragment begins -->
+<div id="shx-market" lang="en" dir="ltr" aria-label="Shadows Extensions">
+  <div class="shell">
+    <aside>
+      <div class="brand"><span class="brandmark"><i data-lucide="feather"></i></span>Shadows</div>
+      <div class="tree"></div>
+      <div class="bottom"></div>
+    </aside>
+    <main>
+      <div class="heading"></div>
+      <div class="work"></div>
+      <div class="notice" role="status" aria-live="polite"></div>
+    </main>
+  </div>
+</div>
+<style>
+#shx-market{
+ --bg:light-dark(#fefeff,#090813);--side:light-dark(#f6f5fc,#100d1e);--surface:light-dark(#faf9ff,#141124);
+ --ink:light-dark(#201a32,#f5f2ff);--sub:light-dark(#66607b,#b1a9c8);--quiet:light-dark(#726888,#978eb1);
+ --line:light-dark(#e5e0f1,#2c2541);--active:light-dark(#6f35cb,#bc90ff);--tint:light-dark(#ede6ff,#291c47);
+ --pink:light-dark(#be3c69,#ff94ad);--ok:light-dark(#097453,#68dbb2);--cta:#7641db;--gap:26px;
+ background:var(--bg);color:var(--ink);font:14px/1.45 "Plus Jakarta Sans","Segoe UI",sans-serif;
+ container-type:inline-size;isolation:isolate;border-radius:15px;overflow:hidden;border:1px solid var(--line);text-align:left
+}
+#shx-market *{box-sizing:border-box}
+#shx-market :is(h1,h2,h3,p){margin:0;color:inherit;letter-spacing:normal}
+#shx-market :is(button,input,select){font:inherit;color:inherit;margin:0}
+#shx-market button{cursor:pointer;background:none;border:0;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;font-weight:500;font-size:13px;line-height:1.45;text-align:left}
+#shx-market button:hover{background:var(--tint);color:var(--ink)}
+#shx-market button:active{transform:translateY(1px)}
+#shx-market svg{width:16px;height:16px;flex:none;stroke-width:1.8}
+#shx-market .shell{display:grid;grid-template-columns:196px minmax(0,1fr);min-height:624px}
+#shx-market aside{display:flex;flex-direction:column;background:var(--side);border-right:1px solid var(--line);padding:0 12px}
+#shx-market .brand{display:flex;gap:11px;align-items:center;padding:20px 7px 21px;font-size:16px;font-weight:600;letter-spacing:.6px}
+#shx-market .brandmark{border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;width:31px;height:31px;color:var(--active);background:var(--bg)}
+#shx-market .brandmark svg{transform:rotate(-83deg);fill:var(--tint)}
+#shx-market .tree{border-top:1px solid var(--line);padding:22px 0}
+#shx-market .label{font-size:11px;letter-spacing:1.1px;font-weight:600;text-transform:uppercase;color:var(--quiet);padding:0 10px 9px}
+#shx-market aside button{justify-content:flex-start;width:100%;color:var(--sub);padding:10px;gap:10px;margin:1px 0}
+#shx-market .folder{display:flex;align-items:center;gap:8px;padding:9px;color:var(--ink);font-weight:500}
+#shx-market .folder svg:last-of-type,#shx-market .planner svg,#shx-market .bottom .here svg{color:var(--active)}
+#shx-market .designer svg{color:var(--pink)}
+#shx-market .nested{border-left:1px solid var(--line);padding-left:6px;margin:3px 0 12px 16px}
+#shx-market .nested button{font-size:12px;gap:8px;padding:8px}
+#shx-market aside .here{background:var(--tint);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--active) 19%,transparent);color:var(--ink)}
+#shx-market .bottom{margin-top:auto;border-top:1px solid var(--line);padding:12px 0 16px}
+#shx-market .bottom .here:after{content:"";width:6px;height:6px;margin-left:auto;border-radius:100%;background:var(--active)}
+#shx-market main{min-width:0;padding:var(--gap);display:flex;flex-direction:column}
+#shx-market .heading,#shx-market .hrow,#shx-market .flex{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+#shx-market .heading,#shx-market .hrow{justify-content:space-between}
+#shx-market h1{font-size:23px;letter-spacing:-.65px;font-weight:600}
+#shx-market h2{font-size:16px;letter-spacing:-.15px;font-weight:600}
+#shx-market p,#shx-market .muted{color:var(--sub);font-size:12px;line-height:1.55}
+#shx-market .provider{display:inline-flex;gap:3px;padding:4px;border:1px solid var(--line);background:var(--surface);border-radius:12px}
+#shx-market .provider button{padding:6px 11px;font-size:12px;color:var(--sub);border-radius:8px;gap:7px}
+#shx-market .provider button:first-child svg{color:var(--active)}
+#shx-market .provider button:last-child svg{color:light-dark(#b74e2b,#fb9166)}
+#shx-market .provider .chosen{color:var(--ink);background:var(--tint);box-shadow:0 1px 3px #0001}
+#shx-market .tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin:11px 0 18px;flex-wrap:wrap;row-gap:0}
+#shx-market .tabs button{border-radius:0;color:var(--sub);background:transparent;padding:12px 0;gap:6px;position:relative}
+#shx-market .tabs button:hover{color:var(--ink)}
+#shx-market .tabs .chosen{color:var(--active)}
+#shx-market .tabs .chosen:after{content:"";position:absolute;background:var(--active);inset:auto 0 -1px;height:2px}
+#shx-market .n{font-size:11px;line-height:1.7;padding:0 6px;background:var(--surface);border:1px solid var(--line);border-radius:7px}
+#shx-market .search{display:flex;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:0 13px;gap:9px;color:var(--quiet)}
+#shx-market .search:focus-within{border-color:var(--active)}
+#shx-market .search input{min-width:0;width:100%;height:39px;background:none;border:none;padding:0;outline-offset:2px;font-size:13px;color:var(--ink)}
+#shx-market .search input::placeholder{color:var(--quiet)}
+#shx-market .promo{position:relative;isolation:isolate;overflow:hidden;border-radius:15px;background:radial-gradient(ellipse at 82% 109%,#653aa6 0,transparent 56%),linear-gradient(110deg,#1a1232 5%,#2c1754 65%,#321d63);margin:16px 0 21px;padding:20px 22px 21px;color:#fff;box-shadow:inset 0 0 0 1px #b794ff38}
+#shx-market .promo:before{position:absolute;content:"";inset:0;z-index:-2;background:radial-gradient(#c0a5fa4d .9px,transparent 1px) 0 0/15px 15px;mask-image:linear-gradient(90deg,transparent 24%,black 95%)}
+#shx-market .promo .eyebrow{display:flex;align-items:center;gap:6px;color:#d2b5ff;text-transform:uppercase;font-size:10.5px;letter-spacing:1.5px;font-weight:600}
+#shx-market .promo .eyebrow svg{width:13px}
+#shx-market .promo h2{font-size:23px;letter-spacing:-.5px;margin:4px 0 3px}
+#shx-market .promo p{color:#e0d6fa;max-width:64%;font-size:13px}
+#shx-market .promo button{padding:7px 12px;background:#f4efff;color:#2b154f;font-size:12px;font-weight:600;margin-top:15px}
+#shx-market .promo button:hover{background:#ded0ff}
+#shx-market .art{position:absolute;right:17%;top:45%;width:0;height:0;z-index:-1}
+#shx-market .art span{position:absolute;display:grid;place-items:center;inset:-47px;width:94px;height:94px;border:1px solid #d5baffab;border-radius:22px;transform:translateY(var(--lift)) scaleY(.68) rotate(45deg);box-shadow:0 14px 26px #200d5466,inset 0 0 12px #e0cfff44;background:linear-gradient(135deg,#aa81fb88,#48199199)}
+#shx-market .art span:last-child{background:linear-gradient(140deg,#d6c0ff,#9460f6 52%,#6833cd);box-shadow:5px 6px 0 #5525b5,7px 7px 0 #ae82ff,0 0 36px #bf88ff88,inset 0 0 20px #e3ceff66}
+#shx-market .art svg{width:45px;height:45px;transform:rotate(-45deg) scaleY(1.25);fill:#f8efff;color:#f8efff;stroke-width:1.3}
+#shx-market .results{margin-top:19px}
+#shx-market .results:has(.promo){margin-top:0}
+#shx-market .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;margin-top:5px}
+#shx-market .tile{display:flex;align-items:center;gap:5px;min-width:0;border-bottom:1px solid var(--line);padding:var(--row,11px) 0}
+#shx-market .item{min-width:0;flex:1;display:flex;justify-content:flex-start;gap:11px;padding:5px 3px}
+#shx-market .item:hover{background:var(--surface)}
+#shx-market .pic{flex:none;display:grid;place-items:center;background:color-mix(in srgb,var(--tone) 12%,var(--surface));color:var(--tone);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 21%,transparent);border-radius:12px;width:39px;height:39px}
+#shx-market .pic svg{width:21px;height:21px;stroke-width:1.85}
+#shx-market .txt{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+#shx-market .txt strong{font-weight:600;color:var(--ink);font-size:13px}
+#shx-market .txt small{color:var(--sub);font-size:12px;font-weight:400}
+#shx-market .tiny{flex:none;padding:7px;color:var(--sub);background:var(--surface);border:1px solid var(--line)}
+#shx-market .tiny.done{color:var(--ok);background:none;border-color:transparent}
+#shx-market .plain{font-size:12px;color:var(--active);padding:6px 8px}
+#shx-market .back{margin:20px 0 14px;padding:6px 0;font-size:12px;color:var(--sub)}
+#shx-market .primary{background:var(--cta);color:white;border:1px solid #a577ff77;font-weight:600}
+#shx-market .primary:hover{background:#6932d0;color:white}
+#shx-market .secondary{border:1px solid var(--line);background:var(--surface)}
+#shx-market .notice{font-size:12px;color:var(--ok);margin-top:auto}
+#shx-market .notice:not(:empty){padding-top:14px}
+#shx-market .detail{border-bottom:1px solid var(--line);padding:3px 0 21px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+#shx-market .detail .pic{width:55px;height:55px;border-radius:16px}
+#shx-market .detail .pic svg{width:28px;height:28px}
+#shx-market .grow{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
+#shx-market .detail h2{font-size:19px}
+#shx-market .block{margin:22px 0 10px}
+#shx-market .block p,#shx-market .detail p{margin-top:4px}
+#shx-market .scope{padding:15px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:14px;display:flex;gap:12px;align-items:flex-start}
+#shx-market .scope>svg{color:var(--active);margin-top:3px}
+#shx-market .entry{display:flex;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+#shx-market .entry strong,#shx-market .scope strong{font-size:13px;font-weight:600}
+#shx-market .entry .txt{flex:1}
+#shx-market .entry .pic{width:34px;height:34px}
+#shx-market .entry .pic svg{width:18px;height:18px}
+#shx-market .entry label{display:flex;gap:9px;align-items:center;font-size:12px;color:var(--sub);cursor:pointer;min-height:32px}
+#shx-market input[type=checkbox]{appearance:none;border:none;border-radius:20px;background:light-dark(#bbb4cf,#453d5f);width:35px;height:21px;position:relative;cursor:pointer}
+#shx-market input[type=checkbox]:checked{background:var(--cta)}
+#shx-market input[type=checkbox]:before{content:"";position:absolute;width:15px;height:15px;left:3px;top:3px;background:white;border-radius:50%}
+#shx-market input[type=checkbox]:checked:before{left:17px}
+#shx-market .foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:17px;flex-wrap:wrap}
+#shx-market .success{color:var(--ok);font-size:12px;display:flex;align-items:center;gap:5px}
+#shx-market .pill{font-size:11px;padding:3px 8px;border-radius:7px;color:var(--sub);border:1px solid var(--line);background:var(--surface)}
+#shx-market .empty{padding:36px 0;text-align:center}
+#shx-market .empty p{margin:7px auto 15px;max-width:330px}
+#shx-market .agentbar{margin:23px 0 15px}
+#shx-market .agentbar button{border:1px solid var(--line)}
+#shx-market .agentbar .chosen{background:var(--tint);border-color:var(--active)}
+#shx-market .agentbar button+button{margin-left:5px}
+#shx-market .agentbar .flex{gap:4px}
+@container (max-width:875px){
+ #shx-market .shell{grid-template-columns:171px minmax(0,1fr)}
+ #shx-market main{padding:21px 18px}
+ #shx-market aside{padding:0 9px}
+ #shx-market .grid{column-gap:15px}
+ #shx-market .item{gap:8px}
+ #shx-market .nested{margin-left:7px}
+ #shx-market .tabs{gap:0 16px}
+ #shx-market .promo p{max-width:68%}
+}
+@container (max-width:730px){
+ #shx-market .shell{display:block;min-height:0}
+ #shx-market aside{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid var(--line);border-right:0}
+ #shx-market .brand{padding:3px;gap:7px;font-size:14px}
+ #shx-market .tree{display:none}
+ #shx-market .bottom{display:flex;gap:4px;margin:0;padding:0;border:0}
+ #shx-market .bottom button{width:auto;font-size:12px;gap:6px;padding:8px}
+ #shx-market .bottom .here:after{display:none}
+ #shx-market main{padding:17px 14px}
+ #shx-market .tabs{justify-content:space-between;gap:0 8px}
+}
+@container (max-width:555px){
+ #shx-market .grid{grid-template-columns:minmax(0,1fr)}
+ #shx-market .heading{gap:12px}
+ #shx-market .heading h1{font-size:20px}
+ #shx-market .provider button{padding:6px 8px}
+ #shx-market .tabs button{font-size:12px}
+ #shx-market .tabs .n{display:none}
+ #shx-market .promo{padding:16px}
+ #shx-market .art{transform:scale(.75);right:18%}
+ #shx-market .promo h2{font-size:20px}
+ #shx-market .promo p{font-size:12px}
+ #shx-market .tile{padding:8px 0}
+ #shx-market .bottom button:last-child{font-size:0;gap:0}
+ #shx-market .entry label span{display:none}
+ #shx-market .agentbar .flex{gap:5px}
+}
+@container (max-width:380px){
+ #shx-market .tabs button{font-size:11.5px}
+ #shx-market .art{transform:scale(.57);right:16%}
+ #shx-market .promo p{max-width:72%}
+ #shx-market .agentbar button{padding:7px;font-size:12px}
+ #shx-market .detail .pic{width:44px;height:44px}
+}
+@media(pointer:coarse){#shx-market button,#shx-market .entry label{min-height:44px}#shx-market .tiny{min-width:44px}#shx-market .search input{font-size:16px}}
+</style>
+<script>
+(()=>{
+ const root=document.getElementById('shx-market');
+ const $=s=>root.querySelector(s);
+ const icon=i=>'<i aria-hidden="true" data-lucide="'+i+'"></i>';
+ const providers=['Codex','Claude Code'], tabs=['Marketplace','Installed','Skills','MCP servers'];
+ const agents=['Planner','UI/UX Designer'];
+ const colors=['var(--active)','var(--pink)','light-dark(#2463c7,#79afff)','light-dark(#b2531b,#ffab69)','var(--ok)','var(--ink)'];
+ const pic=(i,c)=>'<span class="pic" style="--tone:'+colors[c]+'">'+icon(i)+'</span>';
+ const entries={
+  super:['Superpowers','Plan work, debug issues and review code with reusable skills.','zap',0,'Skills and hooks',false],
+  fig:['Figma','Turn designs into UI code.','pen-tool',1,'Design tools and MCP',true],
+  git:['GitHub','Review issues and pull requests.','git-pull-request',5,'Repository tools',true],
+  linear:['Linear','Track issues and milestones.','chart-no-axes-column-increasing',0,'Issue tracking tools',true],
+  notion:['Notion','Read project docs and notes.','notebook-text',5,'Workspace connector',false],
+  browser:['Browser','Inspect pages and test flows.','globe',2,'Browser tools',true],
+  drive:['Google Drive','Find files and design briefs.','folder-open',4,'Workspace connector',false],
+  front:['Frontend Design','Design distinctive interfaces.','panels-top-left',1,'Design skill',true],
+  ts:['TypeScript LSP','Navigate TypeScript symbols.','code-xml',2,'Language server',false],
+  rust:['Rust Analyzer','Inspect Rust types and calls.','braces',3,'Language server',false],
+  review:['Code Review','Review changes before merging.','scan-text',0,'Review skills',true],
+  debug:['Systematic debugging','Trace failures to their cause.','bug',3,'Skill · Superpowers',true],
+  plan:['Writing plans','Break a feature into tasks.','list-tree',0,'Skill · Superpowers',true],
+  layout:['Screen layout','Keep spacing and grids consistent.','layout-dashboard',1,'Skill · Project',true],
+  docs:['Context7','Look up current library docs.','book-open',4,'MCP server',true],
+  play:['Playwright','Inspect browser interactions.','monitor',2,'MCP server',true]
+ };
+ const markets=[['super','fig','git','linear','notion','browser','drive'],['super','front','git','ts','rust','review','fig']];
+ const isPart=id=>['debug','plan'].includes(id);
+ const packageId=id=>isPart(id)?'super':id;
+ const initial={p:0,tab:0,agent:1,view:'market',installed:[['super','git','docs','layout'],['super','front','ts','rust','docs','layout']],use:[{git:[true,false],docs:[true,true],layout:[false,true],plan:[true,false]},{front:[false,true],layout:[false,true],docs:[true,true]}]};
+ let s=structuredClone(initial),detail='',query='',draft=[],confirmRemove=false,fromAgent=false;
+ const has=id=>s.installed[s.p].includes(packageId(id));
+ const access=id=>s.use[s.p][id]||[false,false];
+ const listing=()=>[...markets[s.p], 'layout', ...(has('super')?['debug','plan']:[]),'docs','play'];
+ const provider=()=>providers[s.p];
+ const button=(act,name,body,cls='',label='')=>'<button type="button" data-act="'+act+'" data-key="'+name+'" class="'+cls+'"'+(label?' aria-label="'+label+'"':'')+(cls.includes('chosen')||cls.includes('here')?' aria-current="true"':'')+'>'+body+'</button>';
+ const note=txt=>{$('.notice').textContent=txt};
+ const refreshIcons=()=>{if(globalThis.lucide)lucide.createIcons({attrs:{width:16,height:16}})};
+ function restore(data){
+  const x=data?.privateContent;
+  if(!x||x.v!==1||![0,1].includes(x.p)||![0,1].includes(x.agent)||![0,1,2,3].includes(x.tab))return;
+  if(!['market','agent','settings'].includes(x.view))return;
+  if(!Array.isArray(x.installed)||!Array.isArray(x.use)||x.installed.length!==2||x.use.length!==2)return;
+  if(!x.installed.every(l=>Array.isArray(l)&&l.every(k=>Object.hasOwn(entries,k))))return;
+  if(!x.use.every(u=>u&&Object.values(u).every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(b=>typeof b==='boolean'))))return;
+  s=structuredClone(x);
+  fromAgent=!!s.fromAgent;
+  detail=listing().includes(x.detail)?x.detail:'';
+  draft=access(detail).slice();query='';confirmRemove=false;
+ }
+ function remember(){
+  if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{provider:provider(),screen:s.view==='market'?tabs[s.tab]:s.view,extension:entries[detail]?.[0]||null},privateContent:{...s,v:1,detail,fromAgent}}).catch(()=>{});
+ }
+ function render(){
+  const agentView=s.view==='agent',settings=s.view==='settings';
+  $('.tree').innerHTML='<div class="label">Projects</div><div class="folder">'+icon('chevron-down')+icon('folder-open')+'rasid</div><div class="nested">'+agents.map((name,i)=>button('agent',i,icon(i?'flower':'layers')+name,(i?'designer':'planner')+(agentView&&s.agent===i?' here':''))).join('')+'</div>'+button('agent',s.agent,icon('sliders-horizontal')+'Project settings');
+  $('.bottom').innerHTML=button('market','',icon('blocks')+'Extensions',s.view==='market'?'here':'')+button('settings','',icon('settings')+'Settings',settings?'here':'','Settings');
+  $('.heading').innerHTML='<h1>'+(settings?'Settings':agentView?'Project settings':'Extensions')+'</h1>'+(settings?'':'<div class="provider" aria-label="Extension provider">'+providers.map((name,i)=>button('provider',i,icon(i?'asterisk':'square-terminal')+name,i===s.p?'chosen':'')).join('')+'</div>');
+  if(detail)showDetail();
+  else if(settings)showSettings();
+  else if(agentView)showAgent();
+  else showMarket();
+  refreshIcons();
+ }
+ function showSettings(){
+  $('.work').innerHTML='<div class="block"><h2>Extension sources</h2><p>Each CLI manages its own installations and updates.</p></div>'+providers.map((name,i)=>'<div class="entry">'+pic(i?'asterisk':'square-terminal',i?3:0)+'<div class="txt"><strong>'+name+'</strong><small>'+s.installed[i].filter(x=>markets[i].includes(x)).length+' installed plugins</small></div>'+button('source',i,'Browse '+icon('arrow-right'),'secondary')+'</div>').join('')+'<div class="block"><h2>Project access</h2></div>'+button('agent',s.agent,icon('folder-open')+'rasid · Agent settings '+icon('chevron-right'),'secondary');
+ }
+ function showMarket(){
+  $('.work').innerHTML='<div class="tabs" aria-label="Extensions sections">'+tabs.map((t,i)=>button('tab',i,t+(i===1?'<span class="n">'+markets[s.p].filter(has).length+'</span>':''),i===s.tab?'chosen':'')).join('')+'</div>'+(fromAgent?button('agent',s.agent,icon('arrow-left')+'rasid / '+agents[s.agent],'plain'):'')+'<label class="search">'+icon('search')+'<input type="search" aria-label="Search extensions" placeholder="Search '+provider()+' '+['marketplace','plugins','skills','MCP servers'][s.tab]+'"></label><div class="results"></div>';
+  $('.search input').value=query;results();
+ }
+ function tile(id){
+  const [name,desc,i,c]=entries[id];
+  const installed=has(id);
+  return '<div class="tile">'+button('detail',id,pic(i,c)+'<span class="txt"><strong>'+name+'</strong><small>'+desc+'</small></span>','item')+button('detail',id,icon(installed?'circle-check':'plus'),'tiny'+(installed?' done':''),(installed?'Manage ':'Review installation of ')+name)+'</div>';
+ }
+ function results(){
+  const needle=query.trim().toLowerCase(),market=s.tab===0;
+  const ids=[markets[s.p],markets[s.p].filter(has),listing().filter(id=>['debug','plan','layout'].includes(id)),['docs','play']][s.tab];
+  const featured=market&&!needle;
+  const available=ids.filter(id=>(!featured||id!=='super')&&entries[id].slice(0,2).join(' ').toLowerCase().includes(needle));
+  const banner='<div class="promo"><div class="eyebrow">'+icon('sparkles')+'Featured plugin</div><h2>Superpowers</h2><p>'+entries.super[1]+'</p>'+button('detail','super',(has('super')?'Manage plugin':'View plugin')+icon('arrow-up-right'))+'<div class="art" aria-hidden="true"><span style="--lift:34px"></span><span style="--lift:10px"></span><span style="--lift:-14px">'+icon('zap')+'</span></div></div>';
+  const title=needle?'Search results':['Popular','Installed plugins','Skills','MCP servers'][s.tab];
+  $('.results').innerHTML=(featured?banner:'')+'<div class="hrow"><h2>'+title+'</h2>'+button('agent',s.agent,'Agent access '+icon('arrow-right'),'plain')+'</div>'+(available.length?'<div class="grid">'+available.map(tile).join('')+'</div>':'<div class="empty"><h2>'+(needle?'No matching extensions':'No plugins installed')+'</h2><p>'+(needle?'Try another name.':'Browse plugins for '+provider()+'.')+'</p>'+button('tab',needle?s.tab:0,needle?'Clear search':'Browse marketplace','secondary')+'</div>');
+  refreshIcons();
+ }
+ function showAgent(){
+  const ids=listing().filter(id=>has(id)&&entries[id][5]);
+  $('.work').innerHTML='<div class="agentbar"><div class="label" style="padding-left:0">rasid / Agents</div><div class="flex">'+agents.map((name,i)=>button('agent',i,icon(i?'flower':'layers')+name,(i?'designer':'planner')+(i===s.agent?' chosen':''))).join('')+'</div></div><div class="hrow block"><h2>Agent access</h2>'+button('browse','',icon('plus')+'Browse marketplace','secondary')+'</div><p>'+provider()+' · '+agents[s.agent]+' · rasid</p>'+ids.map(id=>{
+   const [name,,i,c,type]=entries[id];
+   return '<div class="entry">'+pic(i,c)+'<div class="txt"><strong>'+name+'</strong><small>'+type+'</small></div>'+button('detail',id,(access(id)[s.agent]?'Enabled':'Off')+icon('chevron-right'),access(id)[s.agent]?'plain':'secondary')+'</div>';
+  }).join('')+'<div class="scope">'+icon('lock-keyhole')+'<div><strong>Managed by '+provider()+'</strong><p>Provider-wide plugins are listed under Installed.</p>'+button('tab',1,'View installed '+icon('arrow-right'),'plain')+'</div></div>';
+ }
+ function showDetail(){
+  const [name,desc,i,c,type,scoped]=entries[detail],installed=has(detail),plugin=markets[s.p].includes(detail);
+  const back=button('back','',icon('arrow-left')+(s.view==='agent'?agents[s.agent]:tabs[s.tab]),'back');
+  const intro='<div class="detail">'+pic(i,c)+'<div class="grow"><h2>'+name+'</h2><p>'+desc+'</p></div>'+(installed?'<span class="success">'+icon('circle-check')+'Installed</span>':'')+'</div>';
+  const source='<div class="scope">'+icon('package')+'<div><strong>'+provider()+' · '+type+'</strong><p>'+(detail==='layout'?'Available in rasid.':isPart(detail)?'Included with Superpowers. Updates follow the parent plugin.':'Installation and updates stay in '+provider()+'.')+'</p></div></div>';
+  let body='';
+  if(confirmRemove){
+   body='<div class="block"><h2>Remove '+name+' from '+provider()+'?</h2><p>All agents using this installation will lose access. The other CLI is unaffected.</p></div><div class="foot">'+button('cancel','','Cancel','secondary')+button('remove','','Remove plugin','primary')+'</div>';
+  }else if(!installed){
+   body='<div class="block"><h2>'+(scoped?'Choose agents after installation':'Provider-wide installation')+'</h2><p>'+(scoped?'Review access for Planner and UI/UX Designer in rasid after installing.':'This plugin applies across the CLI environment. Individual agents cannot switch it off.')+'</p></div><div class="foot">'+button('back','','Cancel','secondary')+button('install','',icon('download')+'Install in '+provider(),'primary')+'</div>';
+  }else if(scoped){
+   body='<div class="hrow block"><h2>Agent access</h2><span class="pill">rasid</span></div><p>Changes apply to the next '+provider()+' session.</p>'+agents.map((name,j)=>'<div class="entry">'+pic(j?'flower':'layers',j?1:0)+'<div class="txt"><strong>'+name+'</strong></div><label><span>'+(draft[j]?'Enabled':'Off')+'</span><input role="switch" aria-label="'+name+'" data-agent="'+j+'" type="checkbox" '+(draft[j]?'checked':'')+'></label></div>').join('')+'<div class="foot">'+button('back','','Cancel','secondary')+button('save','','Save access','primary')+'</div>';
+  }else{
+   body='<div class="scope">'+icon('lock-keyhole')+'<div><strong>Managed by '+provider()+'</strong><p>This plugin applies to the CLI environment. It cannot be switched off for a single agent.</p></div></div>';
+   if(detail==='super')body+='<div class="block"><h2>Included skills</h2></div><div class="grid">'+['plan','debug'].map(tile).join('')+'</div>';
+  }
+  $('.work').innerHTML=back+intro+source+body+(plugin&&installed&&!confirmRemove?button('ask','','Remove from '+provider(),'plain'):'');
+ }
+ root.addEventListener('input',e=>{if(e.target.matches('input[type=search]')){query=e.target.value;note('');results()}});
+ root.addEventListener('change',e=>{
+  if(e.target.dataset.agent!==undefined){
+   draft[+e.target.dataset.agent]=e.target.checked;
+   e.target.previousElementSibling.textContent=e.target.checked?'Enabled':'Off';
+   note('Unsaved access changes');
+  }
+ });
+ root.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;
+  const {act,key}=b.dataset;
+  note('');confirmRemove=false;
+  if(['provider','tab','market','source','browse','agent','settings'].includes(act)){query='';detail=''}
+  if(act==='provider'||act==='source'){s.p=+key;if(act==='source'){s.view='market';s.tab=0;fromAgent=false}}
+  if(act==='agent'){s.agent=+key;s.view='agent';fromAgent=false}
+  if(act==='settings'){s.view='settings';fromAgent=false}
+  if(act==='market'||act==='browse'){s.view='market';s.tab=0;fromAgent=act==='browse'}
+  if(act==='tab'){fromAgent=fromAgent||s.view==='agent';s.view='market';s.tab=+key}
+  if(act==='detail'){
+   if(detail==='super'&&isPart(key)){s.tab=2;query=''}
+   detail=key;draft=access(detail).slice();
+  }
+  if(act==='back')detail='';
+  if(act==='install'){
+   if(!has(detail))s.installed[s.p].push(detail);
+   draft=[false,false];
+   if(fromAgent&&entries[detail][5])draft[s.agent]=true;
+   note('Installed in '+provider()+' · Preview only');
+  }
+  if(act==='save'){
+   s.use[s.p][detail]=draft.slice();
+   note(entries[detail][0]+' · Access saved for rasid in this preview');
+   detail='';if(fromAgent){s.view='agent';fromAgent=false}
+  }
+  if(act==='ask')confirmRemove=true;
+  if(act==='remove'){
+   s.installed[s.p]=s.installed[s.p].filter(x=>x!==detail);
+   delete s.use[s.p][detail];
+   if(detail==='super'){delete s.use[s.p].plan;delete s.use[s.p].debug}
+   note(entries[detail][0]+' removed from the '+provider()+' preview');detail='';
+  }
+  render();remember();
+ });
+ restore(window.openai?.widgetState);render();
+ window.addEventListener('openai:set_globals',e=>{
+  const state=e.detail?.globals?.widgetState;
+  if(state){restore(state);note('');render()}
+ });
+ if(globalThis.Tweak){
+  const options={compact:false,accent:'#7641db'};
+  const apply=()=>{root.style.setProperty('--row',options.compact?'5px':'11px');root.style.setProperty('--cta',options.accent);root.style.setProperty('--gap',options.compact?'19px':'26px')};
+  const t=new Tweak({container:root,onChange:apply});
+  t.addToggle(options,'compact',{label:'Compact rows'});
+  t.addColorPicker(options,'accent',{label:'Action color',reference:'--cta'});
+ }
+})();
+</script>
+
+<!-- Approved fragment ends -->
+</body></html>

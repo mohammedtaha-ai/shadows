@@ -1,3 +1,10 @@
+# Planner handoff checks replay before CLI discovery outside the writer, then revalidates the chosen destination, harness and approved revision in the publication transaction.
+# handoff_design stores approved revision evidence and optional question settings without starting a turn. Queue verifies the handoff ID and payload. planner_delivery_context includes unacknowledged references on ordinary person turns.
+# design_screens projects selected targets and navigation. design_screen_context binds requirements and file availability to a selected revision. Carry reading guidance on every ordinary designer turn.
+# set_design_targets requires idle standalone scope and current evidence. suggest_design_targets proposes only. dismiss_suggestion consumes a pending suggestion.
+# create_project_conversation validates the selected role. Designer saves and first approvals require exact live evidence; a Draft save includes expected_workflow_revision.
+# conversation_roles and design_targets separate linked Draft eligibility from standalone approved or delivered pins. Check the original offer at first Start.
+# Only a project Planner may offer a child. Both designer origins take the designer prompt and record Designer invocations.
 # Turns records permission lifecycle entries; a Planner refusal keeps its null card.
 # Each held-permission entry and its PermissionsChanged journal event share one write;
 # Threads supplies the project's identity inside that transaction.
@@ -54,6 +61,7 @@ version: 1
 status: current
 source: crates/core-turns/src
 modules:
+  design_session.rs: linked design dialogue with scoped readable report sources
   planning/mod.rs: Planning context compilation
   planning/block.rs: Planning context rendering
   planning/budget.rs: Planning context budgets
@@ -697,6 +705,10 @@ enums:
 
 
 shared_in_transaction:
+  has_waiting_in: Checks for queued messages before changing a designer's selection.
+  load: Evidence reads recorded element pins and includes task evidence only at the Plans stage.
+  require: Evidence checks the live Screen revision and matching tasks for the session origin.
+  standalone_available: Evidence checks whether any current Screen qualifies for standalone design.
   images: Private store composition of validated thread attachment inputs.
   remove_thread: Private store command composing thread removal with its declared owners.
   replayed_queue: Private store replay lookup before any queue mutation.

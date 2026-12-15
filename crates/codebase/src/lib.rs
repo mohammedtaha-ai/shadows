@@ -17,6 +17,7 @@ mod lsp;
 mod model;
 mod scan;
 mod scope;
+mod source;
 mod store;
 mod watch;
 

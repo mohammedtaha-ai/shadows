@@ -59,6 +59,7 @@ fn contract(files: Vec<FileWork>, existing: &[&str]) -> TaskContract {
         checks: Vec::new(),
         decisions: vec![],
         elements: Vec::new(),
+        mockups: Vec::new(),
     }
 }
 

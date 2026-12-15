@@ -23,6 +23,7 @@ impl Sessions {
             permissions: vec![],
             plugins: vec![],
             skills: None,
+            ..SessionSetup::default()
         }
     }
 }

@@ -16,8 +16,8 @@ const KINDS = {
   screen: { view: 'screens', diagram: screenDiagram, canvas: 'Screen flow', list: 'Screens list', loading: 'Loading screens…', noun: 'screen', plural: 'screens' },
 } as const
 
-export function ElementsView({ kind, projectId, element, removed }: {
-  kind: 'table' | 'screen'; projectId: string; element?: string; removed: boolean
+export function ElementsView({ kind, projectId, element, revision, removed }: {
+  kind: 'table' | 'screen'; projectId: string; element?: string; revision?: number; removed: boolean
 }) {
   const config = KINDS[kind]
   const elements = useQuery(elementsQuery(projectId))
@@ -63,7 +63,7 @@ export function ElementsView({ kind, projectId, element, removed }: {
         {hasRemoved && (
           <Button variant="outline" size="sm" onClick={() => void navigate({
             to: '/projects/$projectId/state', params: { projectId },
-            search: { view: config.view, element, removed: removed ? undefined : true },
+            search: { view: config.view, element, revision, removed: removed ? undefined : true },
           })}>
             {removed ? 'Hide removed' : 'Show removed'}
           </Button>
@@ -71,7 +71,8 @@ export function ElementsView({ kind, projectId, element, removed }: {
       </div>
       <div className="min-w-0">
         {opened !== undefined ? (
-          <ElementPanel key={opened.element.id} projectId={projectId} view={opened} names={names} onClose={() => open()} />
+          <ElementPanel key={opened.element.id} projectId={projectId} view={opened}
+            revision={revision} names={names} onClose={() => open()} />
         ) : element !== undefined ? (
           <p className="text-sm text-muted-foreground">No {config.noun} {element} in this project.</p>
         ) : null}

@@ -29,6 +29,29 @@ pub struct AttemptBrief {
 }
 
 impl Runs {
+    pub async fn task_mockup_file(
+        &self,
+        grant: &Grant,
+        mockup_id: &str,
+        revision: i64,
+        path: &str,
+    ) -> Result<core_plans::PinnedMockupFile, RunsError> {
+        let brief = self.brief_for(grant).await?;
+        if brief.attempt.project_id != grant.project_id {
+            return Err(RunsError::NotFound);
+        }
+        self.inner
+            .plans
+            .read_pinned_mockup_file(
+                &brief.attempt.project_id,
+                &brief.context,
+                mockup_id,
+                revision,
+                path,
+            )
+            .await
+            .map_err(RunsError::from_plans)
+    }
     /// The brief of `attempt`: unknown is `NotFound`, an attempt with no saved
     /// context is `ContextNotRecorded`.
     pub async fn brief(&self, attempt: &AttemptId) -> Result<AttemptBrief, RunsError> {

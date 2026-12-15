@@ -1,6 +1,21 @@
 import { useNavigate, type RegisteredRouter, type InferFullSearchSchema } from '@tanstack/react-router'
 type SectionId = NonNullable<InferFullSearchSchema<RegisteredRouter['routeTree']>['settings']>
 
+export type ExtensionReturn = {
+  projectId: string
+  role: 'planner' | 'ui_ux'
+  cli: 'codex' | 'claude-code'
+  panel: 'access'
+}
+
+export function readExtensionReturn(input: Record<string, unknown>): ExtensionReturn | undefined {
+  const { projectId, role, cli, panel } = input
+  if (typeof projectId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(projectId) ||
+      (role !== 'planner' && role !== 'ui_ux') || (cli !== 'codex' && cli !== 'claude-code') ||
+      panel !== 'access') return undefined
+  return { projectId, role, cli, panel }
+}
+
 export function useOpenSettings(): (section: SectionId, agent?: string) => void {
   const navigate = useNavigate()
   return (section, agent) => {
@@ -12,5 +27,36 @@ export function useCloseSettings(): () => void {
   const navigate = useNavigate()
   return () => {
     void navigate({ to: '.', search: previous => ({ ...previous, settings: undefined, agent: undefined }) })
+  }
+}
+
+export type ProjectSettingsSearch = {
+  setup?: 'ui-ux'
+  section?: 'agents' | 'general' | 'modes' | 'code'
+  agent_role?: 'planner' | 'ui_ux'
+  cli?: 'codex' | 'claude-code'
+  panel?: 'instructions' | 'access'
+}
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | undefined {
+  return allowed.find(entry => entry === value)
+}
+
+/** Unknown values fall away, so the page applies its own defaults. */
+export function parseProjectSettingsSearch(search: Record<string, unknown>): ProjectSettingsSearch {
+  return {
+    setup: search.setup === 'ui-ux' ? 'ui-ux' : undefined,
+    section: oneOf(search.section, ['agents', 'general', 'modes', 'code'] as const),
+    agent_role: oneOf(search.agent_role, ['planner', 'ui_ux'] as const),
+    cli: oneOf(search.cli, ['codex', 'claude-code'] as const),
+    panel: oneOf(search.panel, ['instructions', 'access'] as const),
+  }
+}
+
+/** Changes project-settings choices on the current route and keeps every other search value. */
+export function useChangeProjectSettings(): (change: Partial<ProjectSettingsSearch>) => void {
+  const navigate = useNavigate()
+  return change => {
+    void navigate({ to: '.', search: previous => ({ ...previous, ...change }) })
   }
 }

@@ -44,6 +44,20 @@ impl Turns {
         turn: SendTurn,
         notice: Option<Notice>,
     ) -> Result<Queued, TurnsError> {
+        self.reject_design_focus(&thread, &turn).await?;
+        if turn.command_id.starts_with("handoff:") {
+            if notice.is_some()
+                || !turn.attachments.is_empty()
+                || turn.focus.is_some()
+                || turn.plan.is_some()
+            {
+                return Err(core_db::StorageError::CommandConflict.into());
+            }
+            let ask = serde_json::json!({"command_id":turn.command_id,"prompt":turn.prompt,
+                "model":turn.model,"mode":turn.mode,"effort":turn.effort});
+            let mut tx = self.storage.reader().begin().await?;
+            core_threads::Threads::check_handoff_question_in(&mut tx, &thread, &ask).await?;
+        }
         let derived = start_command(idle_start_id(&turn.command_id), &thread, &turn, None);
         if let Some(replay) = self.store.replayed_turn(&derived, &thread).await? {
             return Ok(Queued::Started {

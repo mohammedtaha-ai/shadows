@@ -46,6 +46,7 @@ impl Fixture {
             core_design::Design::new(
                 storage.clone(),
                 core_operations::Operations::new(storage.clone()),
+                db.path().into(),
             ),
         );
         Fixture {
@@ -103,6 +104,7 @@ fn contract(files: &[(&str, FileAction)], symbols: &[(&str, &str, &str)]) -> Tas
         checks: Vec::new(),
         decisions: Vec::new(),
         elements: Vec::new(),
+        mockups: Vec::new(),
     }
 }
 

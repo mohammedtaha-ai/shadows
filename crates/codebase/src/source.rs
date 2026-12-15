@@ -1,0 +1,66 @@
+//! Current project text, independent of the language server and its index.
+use crate::{Codebase, CodebaseError};
+use core_projects::ProjectId;
+use serde_json::{Value, json};
+use std::io::Read;
+
+const MAX_FILE: u64 = 8 * 1024 * 1024;
+const MAX_PAGE: usize = 32768;
+
+impl Codebase {
+    pub async fn read_source(
+        &self,
+        project: &ProjectId,
+        file: &str,
+        start_line: usize,
+        line_count: usize,
+    ) -> Result<Value, CodebaseError> {
+        if start_line == 0 || !(1..=200).contains(&line_count) {
+            return Err(CodebaseError::InvalidCommand(
+                "Use one-based lines and request 1 to 200 lines.".into(),
+            ));
+        }
+        let invalid =
+            || CodebaseError::InvalidCommand("Source is missing, excluded or unreadable.".into());
+        let dir = self.folder(project).await.ok_or_else(invalid)?;
+        let file = Self::inside(file)?;
+        let path = Self::checked_path(&dir, &file, false).await?;
+        tokio::task::spawn_blocking(move || {
+            if Self::listed_now(&dir, std::slice::from_ref(&file)).is_empty() {
+                return Err(invalid());
+            }
+            let mut bytes = Vec::new();
+            std::fs::File::open(path)
+                .and_then(|f| f.take(MAX_FILE + 1).read_to_end(&mut bytes))
+                .map_err(|_| invalid())?;
+            if bytes.len() as u64 > MAX_FILE || bytes.contains(&0) {
+                return Err(invalid());
+            }
+            let source = String::from_utf8(bytes).map_err(|_| invalid())?;
+            let digest =
+                core_db::CommandContext::fingerprint("source", &Value::String(source.clone()));
+            let mut lines = source.split_inclusive('\n').skip(start_line - 1).peekable();
+            let mut text = String::new();
+            let mut end_line = start_line - 1;
+            let mut partial = false;
+            for line in lines.by_ref().take(line_count) {
+                let room = MAX_PAGE - text.len();
+                let boundary = line.floor_char_boundary(room.min(line.len()));
+                if boundary > 0 {
+                    text.push_str(&line[..boundary]);
+                    end_line += 1;
+                }
+                if boundary < line.len() {
+                    partial = true;
+                    break;
+                }
+            }
+            Ok(json!({
+                "file": file, "start_line": start_line, "end_line": end_line,
+                "text": text, "truncated": partial || lines.peek().is_some(), "digest": digest
+            }))
+        })
+        .await
+        .map_err(|_| invalid())?
+    }
+}

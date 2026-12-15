@@ -78,3 +78,24 @@ it('an_opened_screen_shows_its_route_and_links_in_the_panel', async () => {
   expect(panel.textContent).toContain('Route: /login')
   expect(panel.textContent).toContain('Home when signed in')
 })
+
+it('opens the Screen revision linked from a saved mockup', async () => {
+  const original = screen('E1', 'Original Login', 'planned', [], '/old-login')
+  const latest = screen('E1', 'New Login', 'planned', [], '/new-login')
+  latest.element.revision = 2
+  const a = app = await route('/projects/p1/state?view=screens&element=E1&revision=1', [latest], {
+    'GET /api/projects/p1/elements/E1/revisions': [latest.element, original.element],
+  })
+  await until(() => a.container.querySelector('aside details[open]')?.textContent?.includes('/old-login') === true)
+})
+
+it('opens design at the exact built screen revision', async () => {
+  const routers = screen('E15', 'Routers', 'built')
+  const a = app = await route('/projects/p1/state?view=screens&element=E15', [routers], {
+    'GET /api/projects/p1/elements/E15/revisions': [routers.element],
+  })
+  await until(() => a.container.querySelector('aside[aria-label="Element E15"]') !== null)
+  const href = a.container.querySelector('aside a[href*="role=ui_ux"]')?.getAttribute('href')
+  expect(href).toContain('screen_id=E15')
+  expect(href).toContain('screen_revision=1')
+})

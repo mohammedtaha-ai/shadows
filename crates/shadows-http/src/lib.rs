@@ -42,6 +42,8 @@ mod groups;
 mod guard;
 mod harness;
 mod instructions;
+mod mockups;
+mod native_extensions;
 mod openapi;
 mod plan_design;
 mod planner_switches;

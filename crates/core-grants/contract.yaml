@@ -1,3 +1,6 @@
+# Both designers read project files, source, language servers and Screen evidence.
+# Only standalone designers can call design_target_suggest.
+# Designer tool profiles use the live thread origin at authentication. Only linked designers receive parent dialogue.
 # Thread identities and transaction methods are imported from core-threads.
 # Project identities and registration methods are imported from core-projects.
 # Durable journal publication converts owned ids directly to core-db JournalEntry.
@@ -95,6 +98,8 @@ shapes:
     Thread: unit
     Project: unit
     Executor: unit
+    Designer: "Internal thread grant derived from the stored role with origin-specific communication and Screen-scoped mockup tools."
+    executor_mockup_read: task_mockup_file reads files by the saved attempt's own approved pins.
   Token:
     # `shd_` and two simple v4 UUIDs: 68 characters, 244 random bits.
     # Private field; Debug never prints it.
@@ -116,6 +121,7 @@ modules:
   error.rs: grant refusal mapping
   store/mod.rs: grant persistence
   tools.rs: grant tool policy
+  # check_designer_in validates the grant identity, project, thread, and role in the caller's snapshot.
   testing.rs: test-only grant entry points
 
 dependencies:
@@ -123,6 +129,7 @@ dependencies:
   threads: crates/core-threads/contract.yaml
 
 functions:
+  design_origin: Resolves linked or standalone origin from a verified designer thread. Other grants return None.
   new: "(storage, mcp_url) -> Grants; AppCore constructs the service"
   from_recorded: Retained GrantId reconstruction for cross-owner database references.
   principal_resolution:
@@ -130,9 +137,11 @@ functions:
   reads:
     tools_for:
       signature: "(kind: GrantKind) -> &'static [&'static str]"
-      # The Planner's (Thread) list holds 49 tools, including task_executor_set and
+      # The Planner's (Thread) list holds 54 tools, including task_executor_set and
       # executor_catalog. The external (Project) list holds 48: the Planner's less plan_approve,
-      # plan_show and person_ask, plus decision_accept and task_wait (only an external author
+      # plan_show, person_ask, design_session_offer, design_session_follow_up,
+      # design_session_transcript (they reach the Planner's linked design conversation),
+      # mockup_list and mockup_file, plus decision_accept and task_wait (only an external author
       # waits for its attempts; project_list is the MCP adapter's own). An external agent
       # approves its own vision, map and roadmap proposals and accepts its own decisions after
       # asking the person in its conversation. Only the Planner's holds plan_approve, plan_show
@@ -242,6 +251,7 @@ enums:
 
 
 shared_in_transaction:
+  check_designer_in: Verifies the designer grant against the project, thread and stored role.
   authorise_in: Approval authorization in the caller write.
   read_in: Approval provenance in the caller snapshot.
   issue_thread_grant_in: Harness issues the live session grant in its write.
@@ -364,8 +374,8 @@ agreements:
     holds: true
     why: >
       Both read `mcp_grant.revoked_at` for the grant: `grant_for_token`
-      filters `revoked_at IS NULL`, `check_writer` refuses a row whose
-      `revoked_at` is set, and neither reads anything else to decide liveness.
+      and `check_writer` filter `revoked_at IS NULL`, and neither reads
+      anything else to decide liveness.
     tested_by:
       - a_revoked_grant_no_longer_resolves
       - an_edit_by_a_revoked_grant_writes_nothing

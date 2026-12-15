@@ -20,6 +20,71 @@ use app::{
 
 const ENV_VALUE: &str = "switch-env-secret";
 
+#[tokio::test]
+async fn codex_designer_settings_are_independent_of_planner_settings() {
+    let app = switch_app().await;
+    let http = format!("/api/projects/{}", app.project);
+    let designer = format!("{http}/codex-designer-instructions");
+    let planner = format!("{http}/planner-instructions");
+    let (status, initial) = app::call(&app, "GET", &designer, None).await;
+    assert_eq!(status, 200, "{initial}");
+    assert!(!initial["base_prompt"].as_str().unwrap().is_empty());
+    assert!(initial["starter_skills"].as_array().unwrap().len() >= 2);
+    assert!(initial["project"].is_null());
+
+    let saved = json!({"command_id":"designer-save","body":"Use charcoal and blue."});
+    let (status, body) = app::call(&app, "PUT", &designer, Some(saved.clone())).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["number"], 1);
+    assert_eq!(
+        app::call(&app, "PUT", &designer, Some(saved)).await,
+        (200, body)
+    );
+    let (_, read) = app::call(&app, "GET", &designer, None).await;
+    assert_eq!(read["project"]["body"], "Use charcoal and blue.");
+    assert_eq!(
+        app::call(&app, "GET", &planner, None).await,
+        (200, Value::Null)
+    );
+    let (status, _) = app::call(
+        &app,
+        "PUT",
+        &designer,
+        Some(json!({"command_id":"designer-clear","body":""})),
+    )
+    .await;
+    assert_eq!(status, 200);
+    let (_, cleared) = app::call(&app, "GET", &designer, None).await;
+    assert_eq!(cleared["project"]["body"], "");
+
+    let skill = add_skill(&app).await;
+    let server = add_server(&app).await;
+    let plugin = add_plugin(&app).await;
+    let extensions = format!("{http}/codex-designer-extensions");
+    for (kind, item) in [("skill", &skill), ("mcp", &server)] {
+        let (status, body) = app::call(
+            &app,
+            "PUT",
+            &format!("{extensions}/{kind}/{item}"),
+            Some(json!({"command_id":fresh_command(),"enabled":true})),
+        )
+        .await;
+        assert_eq!(status, 200, "{body}");
+    }
+    let (status, listed) = app::call(&app, "GET", &extensions, None).await;
+    assert_eq!(status, 200, "{listed}");
+    assert_eq!(listed["skills"][0]["enabled"], true);
+    assert_eq!(listed["mcp"][0]["enabled"], true);
+    assert!(listed["mcp"][0]["transport"]["env"][0]["value"].is_null());
+    assert_eq!(listed["unsupported"][0]["id"], plugin);
+    assert!(listed["unsupported"][0]["reason"].is_string());
+    let (_, planner_state) =
+        app::call(&app, "GET", &format!("{http}/planner-extensions"), None).await;
+    assert_eq!(planner_state["skills"][0]["enabled"], false);
+    assert_eq!(planner_state["mcp"][0]["enabled"], false);
+    shut_down_app(app).await;
+}
+
 async fn switch_app() -> App {
     let tmp = tempfile::tempdir().unwrap();
     let config = SessionsConfig {

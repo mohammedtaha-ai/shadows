@@ -6,6 +6,20 @@ use utoipa_axum::routes;
 use crate::AppState;
 
 #[inline(never)]
+pub(super) fn native(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::native_extensions::catalog))
+        .routes(routes!(crate::native_extensions::detail))
+        .routes(routes!(crate::native_extensions::change))
+        .routes(routes!(crate::native_extensions::receipt))
+        .routes(routes!(crate::native_extensions::reconcile))
+        .routes(routes!(
+            crate::native_extensions::access,
+            crate::native_extensions::set_access
+        ))
+}
+
+#[inline(never)]
 pub(super) fn attachments(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::attachments::upload))
@@ -40,6 +54,11 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::project_state::elements))
         .routes(routes!(crate::code_record::code_where))
         .routes(routes!(crate::design::element_revisions))
+        .routes(routes!(crate::mockups::list))
+        .routes(routes!(crate::mockups::revision))
+        .routes(routes!(crate::mockups::preview))
+        .routes(routes!(crate::mockups::approve))
+        .routes(routes!(crate::mockups::handoff))
 }
 
 #[inline(never)]
@@ -68,12 +87,21 @@ pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppS
             crate::project::remove_project
         ))
         .routes(routes!(
+            crate::project::get_agent_setup,
+            crate::project::set_agent_setup
+        ))
+        .routes(routes!(
             crate::project::list_threads,
             crate::project::create_thread
         ))
+        .routes(routes!(crate::project::start_design_session))
+        .routes(routes!(crate::project::conversation_roles))
+        .routes(routes!(crate::project::design_targets))
         .routes(routes!(crate::planner_switches::extensions))
         .routes(routes!(crate::planner_switches::set_extension))
         .routes(routes!(crate::planner_switches::set_claude_md))
+        .routes(routes!(crate::planner_switches::designer_extensions))
+        .routes(routes!(crate::planner_switches::set_designer_extension))
         .routes(routes!(crate::conversation::list_entries))
         .routes(routes!(crate::conversation::list_operations))
         .routes(routes!(crate::conversation::start_turn))
@@ -103,6 +131,8 @@ pub(super) fn session(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
             crate::thread::remove_thread
         ))
         .routes(routes!(crate::thread::fork_thread))
+        .routes(routes!(crate::thread::set_design_targets))
+        .routes(routes!(crate::thread::dismiss_suggestion))
         .routes(routes!(crate::thread::answer_question))
         .routes(routes!(
             crate::planning_context::get_anchor,
@@ -127,6 +157,7 @@ pub(super) fn plans(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
 #[inline(never)]
 pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
+        .routes(routes!(crate::runs::project_executions))
         .routes(routes!(crate::runs::task))
         .routes(routes!(crate::runs::progress))
         .routes(routes!(crate::runs::plan_usage))
@@ -154,6 +185,10 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(
             crate::instructions::get_instructions,
             crate::instructions::save_instructions
+        ))
+        .routes(routes!(
+            crate::instructions::get_designer_instructions,
+            crate::instructions::save_designer_instructions
         ))
 }
 

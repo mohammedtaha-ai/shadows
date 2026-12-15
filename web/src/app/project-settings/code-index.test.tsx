@@ -42,7 +42,7 @@ describe('reads code from', () => {
       return new Response(null, { status: 204 })
     }
 
-    const app = (open = await startApp('/projects/p1/settings', table))
+    const app = (open = await startApp('/projects/p1/settings?section=code', table))
     await until(() => app.text().includes('Only this project.'))
     expect(app.text()).not.toContain('Code index')
 

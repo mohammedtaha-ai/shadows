@@ -30,9 +30,10 @@ function TaskLines({ projectId, tasks }: { projectId: string; tasks: ElementTask
   )
 }
 
-export function ElementPanel({ projectId, view, names, onClose }: {
+export function ElementPanel({ projectId, view, revision, names, onClose }: {
   projectId: string
   view: ElementView
+  revision?: number
   names: (id: string) => string | undefined
   onClose: () => void
 }) {
@@ -49,6 +50,9 @@ export function ElementPanel({ projectId, view, names, onClose }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 dir="auto" className="text-sm font-semibold">{element.id} · {element.content.kind} · {element.content.name}</h2>
           <StateBadge state={state.state} />
+          {element.content.kind === 'screen' && !element.deleted && <Link className={link}
+            to="/projects/$projectId/new" params={{ projectId }}
+            search={{ role: 'ui_ux', screen_id: element.id, screen_revision: revision ?? element.revision }}>Design</Link>}
           <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
         </div>
         {state.why != null && <p dir="auto" className="text-muted-foreground">{state.why}</p>}
@@ -72,6 +76,10 @@ export function ElementPanel({ projectId, view, names, onClose }: {
         )}
         {state.confirmed === 'file_and_symbol' && <p>File and symbol confirmed</p>}
         {state.confirmed === 'file_only' && <p>File confirmed</p>}
+        {element.content.kind === 'screen' && (
+          <Link to="/projects/$projectId/state" params={{ projectId }}
+            search={{ view: 'mockups', element: element.id }} className={link}>Screen mockups</Link>
+        )}
         <div className="space-y-1">
           <h3 className="font-medium">Built by</h3>
           <TaskLines projectId={projectId} tasks={state.done} />
@@ -99,7 +107,8 @@ export function ElementPanel({ projectId, view, names, onClose }: {
                 </>
               )}
               {all.map(item => (
-                <details key={item.revision} className="rounded-lg border border-border p-2">
+                <details key={item.revision} open={item.revision === revision}
+                  className="rounded-lg border border-border p-2">
                   <summary className="cursor-pointer">
                     r{item.revision} · {item.created_at}{item.deleted ? ' · deleted' : ''}
                   </summary>
