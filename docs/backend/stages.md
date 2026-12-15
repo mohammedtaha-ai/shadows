@@ -38,7 +38,7 @@ at `627a0e94`.
 
 ### B-296 · Read a tool call's input and output from the CLI's transcript
 
-Status: done (live check pending: routes tested on fixture transcripts only).
+Status: done. Live check 2026-12-16 on the Rasid threads in the dev database: a Claude Bash call and a Codex command return their command and output, a Claude ToolSearch and a Codex `workflow_get` return their arguments (ToolSearch has no text output), and an unknown call answers `available: false`.
 
 Mohammed (2026-12-16): opening one tool call in a conversation shows the command or arguments it
 ran and the result it returned, as Claude's desktop app does. Shadows stores none of it: the CLI
