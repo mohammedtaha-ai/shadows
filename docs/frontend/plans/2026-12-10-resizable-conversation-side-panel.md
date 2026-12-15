@@ -10,7 +10,7 @@
 
 **Spec:** [Approved interaction](#interaction-spec), [conversation contract](../../../web/src/app/conversation/contract.yaml), [plan graph contract](../../../web/src/app/workflows/contract.yaml), and [executor Run view](../../backend/specs/2026-11-08-executors-design.md#4-what-the-person-sees).
 
-**Status:** Approved for inline implementation on 2026-12-10. Tasks F-168 to F-171 are in [stages](../stages.md).
+**Status:** Approved for inline implementation on 2026-12-10. Tasks F-168 to F-171 were in `docs/frontend/stages.md` at `ec9a1dbe`.
 
 ## Global Constraints
 
@@ -25,7 +25,7 @@
 1. A replay, a frame for another browser tab, or a switch to another Planner thread leaves the new conversation's dock and composer alone. Task 3.
 2. The same task number in two plan versions carries the exact selected task ID and revision. Sending twice retains the same focus until the person removes or replaces it. Task 3.
 3. Resize past either edge, cancel a pointer drag, or shrink the conversation below the split threshold. The composer stays usable and the dock can be reopened at its previous desktop size. Task 2.
-4. An execution changes state, a retry starts, or two projects have executions at once. The list refreshes in its own project and the selected attempt's thread stays pinned to its ID. Task 4 and [Core read](../../backend/plans/2026-12-10-project-executions.md).
+4. An execution changes state, a retry starts, or two projects have executions at once. The list refreshes in its own project and the selected attempt's thread stays pinned to its ID. Task 4 and Core read `docs/backend/plans/2026-12-10-project-executions.md` at `ec9a1dbe`.
 5. A legacy auxiliary view opens over the dock or an executor asks for a permission. Closing the auxiliary view restores the dock, and the executor stream exposes read-only activity. Tasks 1 and 4.
 
 ---
@@ -54,7 +54,7 @@ The width values, keyboard behavior and narrow layout are proposed defaults for 
 | `web/src/app/conversation/dock-plans.tsx`, `plan-side-panel.tsx` | List project plans and reuse the exact plan version graph in the dock. The existing composer continues to own the focus presentation and sending. |
 | `web/src/app/conversation/dock-executors.tsx`, `web/src/app/tasks/run-tab.tsx` | Select a recorded attempt and share the existing read-only Run view. |
 | `web/src/api/runs.ts`, `web/src/stream/refresh.ts` | Type the execution-list read and invalidate its project-scoped query through current events. |
-| [Core Runs companion plan](../../backend/plans/2026-12-10-project-executions.md) | Serve a single bounded project execution read. |
+| Core Runs companion plan `docs/backend/plans/2026-12-10-project-executions.md` at `ec9a1dbe` | Serve a single bounded project execution read. |
 
 ## Task 1 · Compact header and dock shell
 
@@ -155,7 +155,7 @@ The width values, keyboard behavior and narrow layout are proposed defaults for 
 
 ## Task 4 · Open live executor activity in the dock
 
-**Depends on:** [Core project executions read](../../backend/plans/2026-12-10-project-executions.md) and its generated OpenAPI. The first three tasks can proceed while that read is being reviewed.
+**Depends on:** Core project executions read `docs/backend/plans/2026-12-10-project-executions.md` at `ec9a1dbe` and its generated OpenAPI. The first three tasks can proceed while that read is being reviewed.
 
 **Files**
 

@@ -2,7 +2,7 @@
 
 - Status: accepted (Mohammed, 2026-12-07, with the plans; reviewed three times by Codex)
 - Asked by: Mohammed (controller), 2026-12-07
-- Screen: [`docs/frontend/plans/2026-12-07-improvements.md`](../../frontend/plans/2026-12-07-improvements.md)
+- Screen: `docs/frontend/plans/2026-12-07-improvements.md` at `2bdb2c81`
 
 ## Need
 
@@ -20,7 +20,7 @@ call.
 | `GET /api/workflows/{workflow}/versions/{version}/tasks/{task}` | — | `TaskRun` gains `confirmation: Confirmation \| null` (its latest committed attempt's) |
 | `GET /api/workflows/{workflow}/versions/{version}/usage` | — | `PlanUsage { tasks: TaskUsage[], total: Spent, partial: boolean, unknown: number }` |
 
-B-288 adds optional `warnings: string[]` to the shared `EditOutcome` schema. MCP `plan_edit`
+B-288 (`docs/backend/stages.md` at `2bdb2c81`) adds optional `warnings: string[]` to the shared `EditOutcome` schema. MCP `plan_edit`
 populates it for missing exact reads uncovered by the plan's writes. The HTTP bindings edit
 uses the same schema and omits the field because it only changes agreement bindings.
 
@@ -32,7 +32,7 @@ uses the same schema and omits the field because it only changes agreement bindi
 - `Tokens { input: number, output: number, cache_read: number, cache_write: number }`
 
 `TaskProgressChanged` refreshes the task run and its checks; a check row's start now journals it
-too (B-285), as its finish does, so an open panel moves `waiting → running → passed`.
+too (B-285, `docs/backend/stages.md` at `2bdb2c81`), as its finish does, so an open panel moves `waiting → running → passed`.
 `Confirmation.head` is set only when every finished check ran at one HEAD; otherwise each
 `CheckResult` shows its own `head_after`, or `head_before → head_after` when the HEAD moved
 during it. Whom a wait names changes on another attempt's event, so the web rereads every
@@ -50,10 +50,10 @@ the wait (`passed`, its row `not_run`).
 
 ## Backend answer
 
-As asked, written by the controller with the backend plan: Runs (`crates/core-runs/contract.yaml`) owns the confirmation and usage, Harness finds the transcript, shadows-agent reads it. B-285 and B-289.
+As asked, written by the controller with the backend plan: Runs (`crates/core-runs/contract.yaml`) owns the confirmation and usage, Harness finds the transcript, shadows-agent reads it. B-285 and B-289 (`docs/backend/stages.md` at `2bdb2c81`).
 
 ## Frontend reply
 
-Accepted with the web plan (F-165 to F-167).
+Accepted with the web plan (F-165 to F-167, `docs/frontend/stages.md` at `2bdb2c81`).
 
 ## Ruling

@@ -1,0 +1,101 @@
+name: Acceptance
+
+# The Windows acceptance gate. Milestone 0 claims Windows, so this job runs the
+# whole suite there and its failure is a real failure: it blocks a release, not
+# a pull request (see the tiers at the top of ci.yml).
+#
+# It runs on main, by hand (Actions → Acceptance → Run workflow, on any
+# branch), and on a pull request labelled `windows`: put the label on a pull
+# request that touches Windows-only behaviour, such as process trees, paths or
+# the desktop.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_dispatch:
+
+concurrency:
+  group: acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Acceptance — Windows
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'windows')
+    timeout-minutes: 60
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Line length — what makes rustfmt skip a block
+        # Spec structure-hygiene §1. `cargo fmt --check` exits 0 even when
+        # rustfmt emits a whole block verbatim because one of its lines
+        # cannot fit `max_width` (100): every statement in that block is then
+        # unformatted and unchecked. This step fails on the cause — any
+        # `crates/**/*.rs` line over 100 characters — and names it. Width is
+        # counted in characters, as rustfmt counts it: UTF-8 continuation
+        # bytes and a CRLF checkout's `\r` are dropped first, so mawk (Linux)
+        # and gawk (Windows) agree.
+        shell: bash
+        run: |
+          find crates -name '*.rs' -not -path '*/target/*' -print0 \
+            | LC_ALL=C xargs -0 awk '
+                { s = $0; sub(/\r$/, "", s); gsub(/[\200-\277]/, "", s) }
+                length(s) > 100 {
+                  printf "::error file=%s,line=%d::%d characters; the limit is 100\n",
+                    FILENAME, FNR, length(s)
+                  bad = 1
+                }
+                END { exit bad }'
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --features fake-acp/test-support -- -D warnings
+      - name: Boundary — the adapters see only the core's public surface
+        # Spec §14.6. Every other step builds with `test-support`, which opens
+        # `shadows_core::testing` (storage, the runtime and the sessions below
+        # the services). This one builds without it, as the binary ships: a
+        # crate that reaches past a service fails to compile here, and a
+        # public method answering a type from a private module fails
+        # `unnameable_types`.
+        run: cargo clippy --workspace -- -D warnings
+      - name: Ship build — nothing behind test-support may be in it
+        # What `test-support` compiles in exists only because the feature is
+        # off in an ordinary build: `shadows_core::testing` (storage, the
+        # runtime and the sessions, which no adapter may reach, and
+        # `append_event_for_test`, a durable event appended with no state
+        # write), `<Id>::from_literal` (an id minted from arbitrary text), and
+        # `ProcessHandle::force_termination_failure` (termination that reports
+        # failure on demand). A crate enables the feature only in its
+        # `[dev-dependencies]`, so every step that builds tests builds WITH it
+        # and none of them can notice if it became a default feature or a
+        # normal dependency started requesting it. The whole suite would stay
+        # green while all of it shipped.
+        #
+        # So this step builds what ships and then asks Cargo, of the whole
+        # workspace's non-dev graph, whether the feature is on. A failure here
+        # means test-only code has entered the product build: fix the gating,
+        # never relax the step.
+        shell: bash
+        run: |
+          cargo build
+          if cargo tree -e features,no-dev --workspace | grep -q 'test-support'; then
+            echo "::error::test-support is enabled in the shipping build - test-only code would ship"
+            exit 1
+          fi
+      - name: Test
+        shell: bash
+        run: .github/scripts/cargo-test.sh required
+      - name: Quarantine — the flaky tests alone, reported as a warning
+        shell: bash
+        run: .github/scripts/cargo-test.sh quarantine

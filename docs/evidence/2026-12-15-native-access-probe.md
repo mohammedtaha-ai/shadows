@@ -1,7 +1,7 @@
 # Native access probe: what each real agent sees with a granted plugin
 
 **Date:** 2026-12-15. **Base commit:** `a2a7d6f3`. **Task:** B11 of
-[the native extensions plan](../backend/plans/2026-12-13-native-extensions.md#task-b11-probe-what-each-real-agent-sees-with-a-granted-plugin).
+the native extensions plan `docs/backend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe` (task B11).
 **CLIs:** Claude Code 2.1.347 through `@anthropic-ai/claude-agent-sdk` 0.3.318
 (the SDK the pinned ACP adapter uses), model `sonnet`; Codex CLI 0.177.3
 (`codex-win32-x64`), `codex app-server`, and the Codex rows rerun on 0.177.4

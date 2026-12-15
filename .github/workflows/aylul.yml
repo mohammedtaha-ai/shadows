@@ -1,9 +1,11 @@
 name: AYLUL desktop
 
+# Not a required check: a pull request is blocked only by ci.yml's Required
+# jobs. A branch's push is not a trigger; its pull request runs the same commit.
 on:
   pull_request:
   push:
-    branches: ["**"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

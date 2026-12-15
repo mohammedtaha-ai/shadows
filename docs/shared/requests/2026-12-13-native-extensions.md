@@ -2,7 +2,7 @@
 
 - **Accepted by Mohammed on 2026-12-13.** Native controls require the runtime evidence below.
 - [Approved Extensions mockup and visual rules](../../frontend/specs/2026-12-13-native-extensions/README.md) · [Core policy](../../backend/specs/2026-12-13-native-extensions.md)
-- [Backend plan](../../backend/plans/2026-12-13-native-extensions.md) · [Frontend plan](../../frontend/plans/2026-12-13-native-extensions.md)
+- Backend plan `docs/backend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe` · Frontend plan `docs/frontend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe`
 
 ## Need
 

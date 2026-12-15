@@ -155,6 +155,13 @@ reads a request, calls one method, and shapes the answer.
   6. `git diff --exit-code api/`: `api/openapi.json` changes only with a route
 
   The AYLUL desktop has its own gate (`.github/workflows/aylul.yml`), clippy included.
+- **CI has three tiers.** *Required* (`ci.yml`, Linux and Web) runs on every pull
+  request and is what a merge waits for. *Acceptance* (`acceptance.yml`, the
+  whole suite on Windows) runs on main, by hand, or on a pull request labelled
+  `windows`, and blocks a release. *Quarantine* is `.github/flaky-tests.txt`:
+  tests that fail at random, skipped by every tier and run alone as a warning.
+  A test enters it with its reason and leaves it when fixed; never quarantine a
+  test that fails for a real cause.
 - **One build cache per workspace, built over in place.** Never a second copy: no
   `CARGO_TARGET_DIR`, no worktree build, no `cargo clean`, no `--release`,
   `--profile`, `--target` or changed `RUSTFLAGS`. Keep `rust-lld.exe` in
@@ -190,6 +197,13 @@ reads a request, calls one method, and shapes the answer.
 - Every decision has one owner spec, amended in place. Others link to it. New specs
   and plans follow their product: `docs/backend/`, `docs/frontend/`, `docs/aylul/`,
   `docs/code-intelligence/`. `docs/core/specs/` (the earlier Core decisions, §0–§24) is read and amended, never added to.
+- **The size of a change sets its paperwork:**
+  - *Small* (a bug fix, a wording change, a test): a commit with the tests it
+    touches. No plan, no stages entry.
+  - *Medium* (new behaviour inside an existing service): amend that service's
+    contract and owner spec in the same commit. No plan.
+  - *Large* (a new service, a new route family, a design decision): a plan,
+    Mohammed's approval, then stages.
 - No ADR, design note or plan for a struct shape, a library call or a test fix: amend the owner spec.
 - An open question is an **OPEN** block in its owner spec, with the trigger that closes it.
 - Evidence (`docs/evidence/`) is dated fact, never authority. A spike's code is
