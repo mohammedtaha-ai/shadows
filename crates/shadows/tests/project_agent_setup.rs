@@ -97,6 +97,40 @@ async fn install_replays_and_preserves_an_existing_agent() {
 }
 
 #[tokio::test]
+async fn an_earlier_shipped_agent_is_updated_only_on_request() {
+    const EARLIER: &[u8] = include_bytes!("fixtures/ui-ux-earlier.md");
+    const CURRENT: &[u8] = include_bytes!("../../core-projects/assets/ui-ux.md");
+    let app = app::test_app().await;
+    let root = tempfile::tempdir().unwrap();
+    let uri = register(&app, root.path()).await;
+    let agent = root.path().join(".claude/agents/ui-ux.md");
+    std::fs::create_dir_all(agent.parent().unwrap()).unwrap();
+    std::fs::write(&agent, EARLIER).unwrap();
+
+    let (status, body) = set(&app, &uri, "install", "install").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "update_available");
+    let (_, body) = app::call(&app, "GET", &uri, None).await;
+    assert_eq!(body["status"], "update_available");
+    assert_eq!(std::fs::read(&agent).unwrap(), EARLIER);
+
+    let (status, body) = set(&app, &uri, "update", "update").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "installed");
+    assert_eq!(std::fs::read(&agent).unwrap(), CURRENT);
+    let (_, body) = app::call(&app, "GET", &uri, None).await;
+    assert_eq!(body["status"], "installed");
+
+    std::fs::write(&agent, "my edited agent").unwrap();
+    let (status, body) = set(&app, &uri, "update-edited", "update").await;
+    assert_eq!(status, 409, "{body}");
+    assert_eq!(std::fs::read_to_string(&agent).unwrap(), "my edited agent");
+    let (_, body) = app::call(&app, "GET", &uri, None).await;
+    assert_eq!(body["status"], "conflict");
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
 async fn a_redirected_claude_directory_is_left_untouched() {
     let app = app::test_app().await;
     let root = tempfile::tempdir().unwrap();

@@ -17,7 +17,7 @@ use core_db::{Storage, StorageError};
 use core_extensions::{NativeCli, NativeOpening, NativeRole};
 use core_grants::GrantId;
 use core_instructions::{Instructions, InstructionsVersion};
-use core_projects::{AgentSetupStatus, ProjectId, Projects};
+use core_projects::{ProjectId, Projects};
 use core_standards::{EffectiveStandards, Standards};
 use core_threads::{DesignOrigin, ThreadId, ThreadKind};
 use shadows_agent::connection::{CodexPlugin, McpServerSpec, SessionSetup};
@@ -393,7 +393,7 @@ impl Setups {
                 .agent_setup(project)
                 .await
                 .map_err(|error| error.to_string())?;
-            if agent.status != AgentSetupStatus::Installed {
+            if !agent.status.runs_designer() {
                 return Err(
                     "Install the Claude designer agent in Project settings before opening this \
                      session."

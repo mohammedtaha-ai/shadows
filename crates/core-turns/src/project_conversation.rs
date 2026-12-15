@@ -1,7 +1,7 @@
 //! Person-initiated project conversations. Linked sessions start through their offer.
 use crate::{Turns, TurnsError, design_targets::Evidence};
 use core_db::{CommandContext, Storage, Tx};
-use core_projects::{AgentSetupStatus, ProjectId, Projects};
+use core_projects::{ProjectId, Projects};
 use core_threads::{PlanningThread, ScreenScope, ThreadId, Threads};
 use shadows_agent::policy;
 
@@ -90,7 +90,7 @@ impl Turns {
         }
         read.commit().await?;
         if harness == policy::CLAUDE_CODE
-            && self.projects.agent_setup(p).await?.status != AgentSetupStatus::Installed
+            && !self.projects.agent_setup(p).await?.status.runs_designer()
         {
             return Err(TurnsError::InvalidCommand(
                 "Install the Claude UI/UX agent in Project settings".into(),

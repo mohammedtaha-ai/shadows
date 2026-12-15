@@ -6,7 +6,7 @@ use core_db::{CommandContext, Storage, StorageError, Tx};
 
 use core_grants::{Grant, GrantKind, Grants, Writer};
 use core_operations::Operations;
-use core_projects::{AgentSetupStatus, ProjectId};
+use core_projects::ProjectId;
 use core_threads::{
     DesignOfferId, DesignSessionOffer, NewThreadEntry, OfferedScreen, PlanningThread, ThreadEntry,
     ThreadEntryKind, ThreadId, ThreadKind, Threads,
@@ -320,8 +320,7 @@ impl Turns {
                             Self::check_design_parent(conn, &project, &parent).await?;
                             Self::check_offer(conn, &project, &mut offer.screens, false).await?;
                             if harness == policy::CLAUDE_CODE
-                                && projects.agent_setup(&project).await?.status
-                                    != AgentSetupStatus::Installed
+                                && !projects.agent_setup(&project).await?.status.runs_designer()
                             {
                                 return Err(TurnsError::InvalidCommand(
                                     "install the Claude designer agent in Project settings first"

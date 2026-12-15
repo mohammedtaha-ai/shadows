@@ -483,6 +483,7 @@
       "AgentSetupAction": {
         "enum": [
           "install",
+          "update",
           "skip"
         ],
         "type": "string"
@@ -491,6 +492,7 @@
         "enum": [
           "pending",
           "installed",
+          "update_available",
           "skipped",
           "conflict"
         ],

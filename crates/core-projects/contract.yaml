@@ -107,15 +107,22 @@ functions:
     agent_setup:
       signature: "(&self, project: &ProjectId) -> Result<AgentSetup, ProjectsError>"
       # Inspects the registered project for the managed agent without writes.
-      # Reports a different file or redirected managed path as a conflict. A copy of
-      # an earlier asset is a different file: changing assets/ui-ux.md turns every
-      # installed copy into a conflict until the person removes it and installs again.
+      # A copy equal to an earlier shipped asset (EARLIER_AGENTS, SHA-256) reports
+      # update_available; any other different file or redirected managed path is a
+      # conflict. Changing assets/ui-ux.md appends the outgoing asset's hash.
+      # AgentSetupStatus::runs_designer is the one rule for opening, offering and
+      # resuming the Claude designer: installed or update_available, so an older
+      # copy keeps working until the person updates it.
       # The asset tells the designer to save one drawn draft per design direction.
     set_agent_setup:
       signature: "(&self, command_id: String, project: &ProjectId, action: AgentSetupAction) -> Result<AgentSetup, ProjectsError>"
       # Person command project.agent_setup. Skip only records the decision.
-      # Install publishes only the managed file without overwriting existing bytes.
+      # Install publishes only the managed file without overwriting existing bytes;
+      # over an earlier shipped copy it reports update_available and records consent.
+      # Update replaces the file only from update_available (re-read just before the
+      # replace); from any other state it writes nothing and is TransitionConflict.
       # An equal replay returns its recorded status before any filesystem work.
+      # test: crates/shadows/tests/project_agent_setup.rs::an_earlier_shipped_agent_is_updated_only_on_request
     list:
       signature: "(&self) -> Result<Vec<Project>, ProjectsError>"
       # Oldest first by the `ProjectCreated` event's seq.

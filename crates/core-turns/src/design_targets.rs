@@ -4,7 +4,7 @@ use code_record::CodeRecord;
 use core_db::{StorageError, Tx};
 use core_design::{Design, ElementContent, Stage};
 use core_plans::{ElementAction, Plans};
-use core_projects::{AgentSetupStatus, ProjectId};
+use core_projects::ProjectId;
 use core_threads::{
     DesignOfferId, DesignOrigin, DesignScreenRef, DesignTaskRef, OfferedScreen, ScreenScope,
     Threads,
@@ -319,7 +319,7 @@ impl Turns {
             None
         };
         tx.commit().await?;
-        let claude = self.projects.agent_setup(p).await?.status == AgentSetupStatus::Installed;
+        let claude = self.projects.agent_setup(p).await?.status.runs_designer();
         let mut roles = vec![];
         for (id, label, icon, tone) in [
             ("planner", "Planner", "layers", "violet"),
