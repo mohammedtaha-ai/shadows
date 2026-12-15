@@ -107,7 +107,10 @@ functions:
     agent_setup:
       signature: "(&self, project: &ProjectId) -> Result<AgentSetup, ProjectsError>"
       # Inspects the registered project for the managed agent without writes.
-      # Reports a different file or redirected managed path as a conflict.
+      # Reports a different file or redirected managed path as a conflict. A copy of
+      # an earlier asset is a different file: changing assets/ui-ux.md turns every
+      # installed copy into a conflict until the person removes it and installs again.
+      # The asset tells the designer to save one drawn draft per design direction.
     set_agent_setup:
       signature: "(&self, command_id: String, project: &ProjectId, action: AgentSetupAction) -> Result<AgentSetup, ProjectsError>"
       # Person command project.agent_setup. Skip only records the decision.

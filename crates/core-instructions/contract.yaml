@@ -64,7 +64,9 @@ functions:
     designer_instructions:
       signature: "(&self, project: &ProjectId) -> Result<DesignerInstructions, InstructionsError>"
       # Compiled role prompt including optional browser interactions and source
-      # attachments, starter skill versions and project additions. An unknown
+      # attachments, starter skill versions and project additions. The role has
+      # the designer draw each design direction it offers as its own saved draft
+      # revision and ask the person to choose by looking. An unknown
       # or removed project is refused.
     save_designer_instructions:
       signature: "(&self, command_id: String, project: &ProjectId, body: &str) -> Result<InstructionsVersion, InstructionsError>"
