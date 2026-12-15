@@ -28,6 +28,7 @@ Every task's checks run from `web/`: the tests it names, then `npm run typecheck
 
 ### F-176 · Tool calls as separate rows that open to their command and result
 
+
 Mohammed (2026-12-16), with a screenshot of Claude's desktop app: the "Ran N tools" box is one
 header with a chevron, then one row per tool call, rows divided by a thin line inside one
 framed list, no numbering and no inner "Used 10 tools, searched 2 times" box. Each row opens on
@@ -37,7 +38,15 @@ note when either was cut. While it loads the row shows a skeleton; `available: f
 "Details are no longer available" (the CLI's transcript was removed). A live row has no detail
 until it ends. Diffs keep their current view inside the row. Depends on B-296.
 
+- Where a row finds its detail: `ToolStep` gains `callId` (the card's `id`, or the live
+  frame's `id`) in `activity-rows.ts`. `Messages` gains an optional `toolSource:
+  {kind: 'thread' | 'attempt', id: string}` and passes it to `ToolGroup`: the open conversation
+  (`conversation.tsx`) passes its thread, the executor's Run tab (`executor-run.tsx`) passes the
+  attempt (add `id` to its `ExecutorThread` pick), and the deleted conversation passes none, so
+  its rows do not open. Thread query in `web/src/api/threads.ts`, attempt query in
+  `web/src/api/runs.ts`.
 - Files: `web/src/app/conversation/turn-box.tsx`, `tool-group.tsx` and their tests,
+  `activity-rows.ts` and its test, `messages.tsx`, `conversation.tsx`, `executor-run.tsx`,
   a query for the detail in `web/src/api/` beside the threads and runs queries,
   `web/src/api/schema.d.ts` regenerated (`npm run gen:api`), the conversation `contract.yaml`
   and the frontend code map if a file is added.
