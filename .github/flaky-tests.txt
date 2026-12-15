@@ -1,0 +1,12 @@
+# Tests that fail at random, unrelated to the change under test.
+#
+# Every CI tier skips the tests named here; the Linux job then runs them alone
+# and reports a failure as a warning. One test name per line (the name libtest
+# prints, matched as a substring), each with the reason above it.
+#
+# A test leaves this file when it is fixed or deleted. Fix the cause, never
+# lengthen a timeout to make it pass.
+
+# Timing: two follow-up requests share one deadline; on a loaded runner the
+# second misses it (seen on Windows, 2026-12-15).
+slow_hierarchy_follow_ups_share_one_deadline
