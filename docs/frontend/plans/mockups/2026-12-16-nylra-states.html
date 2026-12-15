@@ -1,0 +1,154 @@
+<div id="ny-orbit" dir="ltr">
+<header><span><b>✧</b>　NYLRA <em>/</em> Planner</span><button id="ny-size">33 px</button></header>
+<div class="ny-scene">
+<svg viewBox="-170 -100 340 210" role="img" aria-label="تحوّل شعار نيلرا إلى قلم يكتب الخطة">
+<defs>
+<linearGradient id="ny-a" x1="0" x2=".95" y1="0" y2="1"><stop stop-color="#ffdefe"/><stop offset=".24" stop-color="#eb88ff"/><stop offset=".62" stop-color="#a460ff"/><stop offset="1" stop-color="#6034d6"/></linearGradient>
+<linearGradient id="ny-b" x1=".85" x2=".15" y1="0" y2="1"><stop stop-color="#fff3ff"/><stop offset=".22" stop-color="#ff9aec"/><stop offset=".56" stop-color="#d566ef"/><stop offset="1" stop-color="#7443ec"/></linearGradient>
+<linearGradient id="ny-ink"><stop stop-color="#8447ed"/><stop offset=".55" stop-color="#f8aaff"/><stop offset="1" stop-color="#ac85ff"/></linearGradient>
+<filter id="ny-bloom" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="5"/></filter>
+<radialGradient id="ny-star"><stop stop-color="#fff"/><stop offset=".18" stop-color="#ffd4ff"/><stop offset="1" stop-color="#dd6bff" stop-opacity="0"/></radialGradient>
+</defs>
+<g id="ny-orbits" fill="none" stroke="url(#ny-ink)" stroke-width=".6">
+<ellipse rx="87" ry="38" transform="rotate(-32)" opacity=".32"/>
+<ellipse rx="87" ry="38" transform="rotate(32)" opacity=".18"/>
+<path d="M-74 46 Q-95 15 -31 -26" stroke-width="1.3" opacity=".8"/>
+<circle cx="-74" cy="46" r="2" fill="#fff"/><circle cx="74" cy="-46" r="1.7" fill="#fff"/>
+</g>
+<g id="ny-dust" fill="#e1b5ff"></g>
+<g fill="none" stroke="url(#ny-ink)" stroke-linecap="round">
+<path id="ny-stroke" d="M-95 53 C-78 54 -44 4 -52 28 S-86 83 -54 58 Q-23 27 -33 46 T-14 45 Q-10 55 5 48 C25 38 14 57 29 51 Q45 44 66 46" stroke-width="2.1"/>
+<use href="#ny-stroke" filter="url(#ny-bloom)" stroke-width="4"/>
+</g>
+<g id="ny-object">
+<use href="#ny-pieces" filter="url(#ny-bloom)" opacity=".38"/>
+<g id="ny-pieces" stroke="#ffeaff" stroke-opacity=".52" stroke-width=".55" stroke-linejoin="round">
+<path fill="url(#ny-a)"/><path fill="url(#ny-b)"/><path fill="url(#ny-a)"/><path fill="url(#ny-b)"/>
+</g>
+<g id="ny-nib" transform="rotate(43)">
+<path d="M0 64V47" stroke="#422265" stroke-width="1.45"/><circle cy="46" r="2.5" fill="#422265"/>
+<path d="M-6 15V-37 Q-6 -46 0 -47" stroke="#fff" opacity=".7" stroke-width="1.3" fill="none"/>
+<path d="M-11 24H11" stroke="#fff1d2" stroke-width="2"/>
+<circle cy="64" r="8" fill="url(#ny-star)"/>
+</g></g>
+</svg>
+</div>
+<div class="ny-state" dir="rtl" aria-live="polite"></div>
+<div class="ny-plan" dir="rtl">
+<div>خطة التنفيذ <small dir="ltr">Rasid</small></div>
+<div><i>١</i><span>مراجعة مصادر بيانات الشبكة</span></div>
+<div><i>٢</i><span>تحديد مؤشرات الأداء والتنبيهات</span></div>
+<div><i>٣</i><span>اختبار التقرير على بيانات فعلية</span></div>
+</div>
+<nav dir="rtl"><button data-t="0">التفكير</button><button data-t="1">الأدوات</button><button data-t="2">الكتابة</button><button data-t="3">الإنجاز</button><button data-t="4">انتظار الموافقة</button><button data-t="5">الخطأ</button><button data-t="6">السكون</button></nav>
+<div class="ny-controls"><button id="ny-pause">إيقاف مؤقت</button><input type="range" min="0" max="1000" value="0" aria-label="موضع الحركة"><button id="ny-speed">1×</button><button id="ny-again">↻ إعادة</button></div>
+</div>
+<style>
+#ny-orbit .ny-controls{display:flex;align-items:center;gap:6px;border-top:1px solid #342747;margin-top:14px;padding-top:12px;font-size:13px}
+#ny-orbit input{flex:1;min-width:32px;accent-color:#c585ff}
+#ny-orbit #ny-speed{color:#efccff;background:#32204b;min-width:58px;font-weight:600}
+#ny-orbit .ny-plan[hidden],#ny-orbit .ny-controls[hidden]{display:none}
+#ny-orbit .ny-controls button{white-space:nowrap}
+#ny-orbit{background:#090710;color:#eee9ff;font:14px 'Segoe UI',Tahoma,sans-serif;border:1px solid #342747;border-radius:20px;overflow:hidden;padding:0 5% 18px;position:relative}
+#ny-orbit header,#ny-orbit nav,#ny-orbit .ny-plan div{display:flex;align-items:center}
+#ny-orbit header{height:58px;justify-content:space-between;font-size:12px;letter-spacing:1.3px;border-bottom:1px solid #241b33}
+#ny-orbit b{color:#e1a3ff;font-size:19px;vertical-align:middle}
+#ny-orbit em{margin:0 7px;color:#846998}
+#ny-orbit button{font:inherit;color:#c5b9da;background:transparent;border:1px solid transparent;border-radius:999px;min-height:34px;padding:4px 12px;cursor:pointer}
+#ny-orbit header button,#ny-orbit button:hover,#ny-orbit button[aria-pressed=true]{background:#241736;border-color:#543573;color:#f0d7ff}
+#ny-orbit .ny-scene{height:240px;display:grid;place-items:center;background:radial-gradient(ellipse closest-side,#28134599,transparent)}
+#ny-orbit svg{height:auto;width:min(100%,388px);overflow:visible}
+#ny-orbit.compact svg{width:100px}
+#ny-orbit.compact .ny-scene{height:80px}
+#ny-orbit .ny-state{text-align:center;color:#e3c3ff;min-height:34px}
+#ny-orbit .ny-plan{background:linear-gradient(120deg,#171125,#100d1c);border:1px solid #352549;padding:13px 18px;border-radius:15px;max-width:460px;margin:auto}
+#ny-orbit .ny-plan div{gap:10px;height:32px;font-size:13px}
+#ny-orbit .ny-plan div:first-child{justify-content:space-between;border-bottom:1px solid #332740;margin-bottom:6px;padding-bottom:7px;font-size:15px}
+#ny-orbit small{color:#ad9ac9;font-size:12px}
+#ny-orbit i{font-style:normal;color:#c392ff;font-size:12px}
+#ny-orbit .ny-plan span{background:linear-gradient(90deg,#2c223e,#403053);height:7px;border-radius:8px;width:62%}
+#ny-orbit .ny-plan span.active{background:none;height:auto;width:auto}
+#ny-orbit nav{justify-content:center;gap:4px;margin-top:18px;flex-wrap:wrap;font-size:13px}
+@media(max-width:450px){#ny-orbit button{padding:4px 7px}#ny-orbit .ny-scene{height:185px}#ny-orbit .ny-plan{padding:10px}}
+</style>
+<script>
+(()=>{
+const root=document.getElementById('ny-orbit'),q=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)]
+const logo=[
+[-25,50,-41,21,-41,0,-40,-10,-34,-13,-15,-8,-34,3,-22,27],
+[-34,-13,-10,-25,9,-38,-22,39,-21,9,-15,-8,-26,-9,-31,-10],
+[-20,56,0,1,18,-28,41,-56,27,-21,15,2,-9,35,-14,46],
+[-20,56,-9,35,21,14,27,-21,41,-56,41,-13,33,23,18,36]]
+const pen=[
+[-1,64,-13,40,-9,30,0,30,9,30,13,40,1,64,0,64],
+[-12,28,-12,21,-10,19,10,19,12,21,12,28,10,29,-10,29],
+[-10,18,-12,-34,-12,-40,0,-40,0,-10,0,18,-4,18,-8,18],
+[0,18,0,-40,-12,-40,-11,-51,0,-56,12,-52,12,-39,10,18]]
+const tool=[
+[-22,25,-49,0,-23,-25,-17,-18,-35,0,-17,18,-20,22,-21,24],
+[-15,33,-4,1,7,-31,12,-31,15,-30,4,2,-7,34,-12,34],
+[17,-18,23,-25,49,0,36,1,35,0,29,-6,23,-12,19,-16],
+[17,18,35,0,39,-3,49,0,23,25,21,23,19,21,18,20]]
+const done=[
+[-44,0,-36,-8,-21,7,-27,17,-32,12,-37,7,-40,4,-43,1],
+[-27,17,-21,7,-13,15,-6,22,-13,30,-18,26,-22,22,-25,19],
+[-13,30,-13,15,12,-10,20,-2,10,8,2,16,-6,24,-10,28],
+[12,-10,36,-34,44,-26,20,-2,18,-4,16,-6,14,-8,13,-9]]
+const pieces=all('#ny-pieces path'),rows=all('.ny-plan span'),words=rows.map(r=>r.textContent),buttons=all('[data-t]'),ink=q('#ny-stroke'),len=ink.getTotalLength(),dust=q('#ny-dust')
+for(let i=0;i<24;i++){let c=document.createElementNS(ink.namespaceURI,'circle');c.setAttribute('r',.45+i%4*.24);dust.append(c)}
+const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>.5-.5*Math.cos(Math.PI*clamp(x)),mix=(a,b,h)=>a+(b-a)*h
+function rotate(p,a){let r=a*Math.PI/180;return [p[0]*Math.cos(r)-p[1]*Math.sin(r),p[0]*Math.sin(r)+p[1]*Math.cos(r)]}
+const fountain=pen.map(arr=>arr.flatMap((v,i)=>i%2?[]:rotate([v,arr[i+1]],43)))
+const tip=rotate([0,64],43)
+let t=0,last=performance.now(),paused=matchMedia('(prefers-reduced-motion: reduce)').matches,prev=-1
+function draw(){
+const a=logo,b=[logo,tool,fountain,done,glass,error,logo][phase],duration=times[phase]
+const enter=ease((t-.32)/1.55),leave=ease((t-duration+1.8)/1.5)
+const h=phase===6?0:phase===0?ease((t-.35)/3.2):enter-leave
+const split=Math.sin(Math.PI*h),u=phase===2?clamp((t-2.4)/4.7):phase===3?1:0,v=u*u*(3-2*u),pt=ink.getPointAtLength(len*v),writing=phase===2?h:0
+const follow=phase===2?ease((t-1.87)/.53)-ease((t-7.3)/.6):0
+let x=(pt.x-tip[0])*follow,y=(pt.y-tip[1])*follow
+if(phase===5)x+=Math.sin(t*35)*5*clamp(1-(t-1.87)*2)*enter**10
+const spin=phase===0?360*h:phase===6?0:360*(enter+leave)
+q('#ny-object').setAttribute('transform','translate('+x+' '+y+') rotate('+spin+') scale('+(phase===4?1+.045*h*Math.sin(4*t):1)+')')
+q('#ny-object').style.filter='hue-rotate('+([0,0,0,-118,119,70,0][phase]*h)+'deg)'
+q('input').value=1000*t/duration
+pieces.forEach((p,i)=>{
+let coords=a[i].map((n,j)=>mix(n,b[i][j],h))
+let d='M'+coords.slice(0,2).join(' ')
+for(let j=2;j<16;j+=2)d+=' L'+coords[j]+' '+coords[j+1]
+p.setAttribute('d',d+' Z')
+let angle=[2.6,3.98,5.3,.55][i],s=split*(24+5*(i%2))+(phase===1?4*h**10*Math.sin(6*t-i):0)
+p.setAttribute('transform','translate('+s*Math.cos(angle)+' '+s*Math.sin(angle)+') rotate('+((i%2?1:-1)*split*20)+')')
+})
+q('#ny-nib').style.opacity=writing**5
+ink.style.strokeDasharray=len+' '+len
+ink.style.strokeDashoffset=len*(1-v)
+ink.style.opacity=writing
+const orbit=q('#ny-orbits')
+orbit.style.opacity=split
+orbit.setAttribute('transform','rotate('+(h*300)+')')
+Array.from(dust.children).forEach((el,i)=>{
+let r=40+(i*19%53)*split,ang=i*2.4+h*4
+el.setAttribute('cx',r*Math.cos(ang));el.setAttribute('cy',r*Math.sin(ang)*.86);el.style.opacity=split*(.5+.5*Math.sin(i+14*h))
+})
+if(prev!==phase){prev=phase;q('.ny-state').textContent=['أفكّر في طلبك','أشغّل الأداة','أكتب خطة التنفيذ','اكتمل التنفيذ','بانتظار موافقتك','تعذّر التنفيذ','جاهز'][phase];buttons.forEach((el,i)=>el.setAttribute('aria-pressed',i===phase));q('.ny-plan').hidden=phase!==2;q('.ny-controls').hidden=phase===6}
+rows.forEach((r,i)=>{let n=Math.ceil(clamp(u*3-i)*words[i].length);if(+r.dataset.n===n && +r.dataset.phase===phase)return;r.dataset.phase=phase;r.dataset.n=n;r.classList.toggle('active',n>0);r.textContent=words[i].slice(0,n);r.previousElementSibling.style.color=phase===3?'#5cdbb6':'';r.previousElementSibling.textContent=phase===3?'✓':'١٢٣'[i]})
+}
+const rect=(x,y,w,h)=>[x,y,x+w/2,y,x+w,y,x+w,y+h/2,x+w,y+h,x+w/2,y+h,x,y+h,x,y+h/2]
+const glass=[rect(-32,-42,64,7),[-28,-31,28,-31,25,-20,4,0,25,20,13,20,-4,1,-25,-20],[-25,20,-4,0,-25,-20,-14,-20,4,0,25,20,28,31,-28,31],rect(-32,35,64,7)]
+const error=[rect(-7,-41,14,20),rect(-7,-21,14,18),rect(-7,-3,14,15),rect(-8,23,16,16)]
+const times=[4,6,9.8,5.5,7,5,1],rates=[1,1.25,1.5,2]
+let phase=0,speed=0
+function play(){q('#ny-pause').textContent=paused?'▶ تشغيل':'Ⅱ إيقاف'}
+function replay(){t=0;paused=false;play();draw()}
+buttons.forEach(b=>b.onclick=()=>{phase=+b.dataset.t;replay()})
+q('#ny-speed').onclick=e=>{speed=(speed+1)%rates.length;e.currentTarget.textContent=rates[speed]+'×'}
+q('#ny-again').onclick=replay
+q('input').oninput=e=>{paused=true;t=times[phase]*e.target.value/1000;play();draw()}
+q('#ny-pause').onclick=()=>{paused=!paused;play()}
+q('#ny-size').onclick=e=>{const small=root.classList.toggle('compact');e.currentTarget.textContent=small?'تكبير':'33 px'}
+function frame(now){if(!paused&&phase!==6){t=(t+Math.min(.06,(now-last)/1000)*rates[speed])%times[phase];draw()}last=now;requestAnimationFrame(frame)}
+play();draw();requestAnimationFrame(frame)
+})()
+</script>
