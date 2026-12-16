@@ -1,0 +1,138 @@
+# Performance: Findings and Draft Plan
+
+**Status:** draft for discussion with Mohammed. Nothing here is approved and nothing enters stages
+until it is. Written 2026-12-16 on `feature/ui-polish-and-fixes` from a check of the code and two
+live reproductions against the dev daemon (port 4318) and web client (port 5173).
+
+**Scope:** Mohammed brought a list of 31 common performance practices. Each one was checked
+against Shadows as it is today. Shadows is local-first: one daemon and its SQLite database on the
+person's own machine, a web client served by Vite in development and bundled into the AYLUL
+desktop app. Practices meant for a public website on remote servers mostly do not apply.
+
+---
+
+## 1. Problems found and reproduced
+
+### 1.1 Several browser tabs freeze the client
+
+**Reproduced:** four tabs open on the same conversation. In the fourth tab,
+`fetch('http://127.0.0.1:4318/api/projects')` did not answer within 8 seconds. After closing three
+tabs the same call answered 200 at once.
+
+**Cause:** the daemon speaks HTTP/1.1, and a browser allows at most 6 open connections to one
+host. Every tab holds its own live streams: the project's events
+(`/api/projects/{id}/events`) and the open conversation's stream, plus one per executor or linked
+conversation shown in the dock, and a check's output while it runs. Three tabs use all six
+connections; every later request in any tab waits forever.
+
+**Options:**
+
+| Option | What it does | Cost |
+|---|---|---|
+| A. One connection per browser | A `SharedWorker` (or a leader tab chosen with `navigator.locks`, relaying through `BroadcastChannel`) holds the streams once and fans the frames out to every tab. `stream/thread-registry.ts` already shares one connection per key inside a tab; this lifts it to the browser. | Medium. Web only. |
+| B. One stream per tab | The daemon multiplexes the project and thread streams into one SSE per tab. | Medium, both sides. Still freezes at six tabs. |
+| C. HTTP/2 | Many streams share one connection. | Browsers speak HTTP/2 only over TLS, so the daemon would need a local certificate. Large. |
+
+**Recommendation:** A. It removes the limit for any number of tabs without changing Core.
+
+### 1.2 An executor's conversation opened as a Planner conversation
+
+**Reproduced:** opening an executor thread (`Task T11 execution`) at
+`/projects/{p}/threads/{t}` shows the composer and `HARNESS_START_FAILED`. The daemon log names
+the cause: `an executor thread opens only for its attempt`. Every Retry or reload repeats it.
+
+**Two defects:**
+
+1. **Web:** the conversation page does not know the thread is an executor's. It should show it
+   read-only, as the task page's Run tab does, or send the person to that tab.
+2. **Core:** `core-harness/src/setup.rs` refuses the thread only after it has spawned the
+   adapter (`node`), so each attempt starts and kills a process. The kind check belongs before
+   the spawn.
+
+Both are medium changes and can go straight to stages once approved.
+
+### 1.3 Long conversations load and draw everything
+
+`GET /api/threads/{id}/entries` has no paging: the whole conversation is read and sent, and
+`messages.tsx` draws every entry. A conversation with hundreds of tool calls and long replies
+grows the page and its memory with no bound.
+
+**Direction:** page the entries (the newest first, older ones loaded when the person scrolls up),
+and draw only what is near the screen (a virtualised list). This changes how the conversation
+scrolls, pins to the bottom and follows a hash link, and overlaps the jump-to-latest plan
+(`2026-12-16-jump-to-latest.md`). It needs its own plan.
+
+---
+
+## 2. The 31 practices, one by one
+
+### Already in place
+
+| # | Practice | In Shadows |
+|---|---|---|
+| 1 | Skeleton loading | `Skeleton` components in 57 files |
+| 3 | Duplicate API calls | TanStack Query shares one request per key; streams share one connection per key in a tab (but see 1.1 across tabs) |
+| 13 | AI streaming | Replies, tools and plans stream over SSE |
+| 15 | Lazy loading | Routes load on demand (27 dynamic imports) |
+| 16 | Parallel requests | Independent queries run side by side |
+| 17 | Database indexes | 44 indexes in the migrations |
+| 22 | Code splitting | Per-route chunks from the lazy routes |
+| 25 | Connection pooling | One SQLx pool in `core-db` |
+| 26 | Unnecessary re-renders | `memo`, `useMemo` and `useCallback` in 55 places; not measured under a long stream |
+
+### Missing, worth doing
+
+| # | Practice | Finding | Proposal |
+|---|---|---|---|
+| 5, 23 | Pagination, virtualization | Conversations load and draw whole (1.3) | Own plan |
+| 12 | API timeouts | No request timeout in the daemon's HTTP layer and none in the web client's `fetch` | A server timeout for ordinary routes (streams excluded), and a client timeout that turns a hung request into a visible error. Small. |
+| 31 | Performance testing | No benchmark or load test anywhere | One repeatable check: open a long recorded conversation and several tabs, and measure load time and memory. After 1.1 and 1.3. |
+| 11 | Unused dependencies | Nothing checks for them | `cargo machete` and `knip` once by hand; add to CI only if they find something. Small. |
+
+### Small gain here
+
+| # | Practice | Finding |
+|---|---|---|
+| 2 | WebP / AVIF | 10 PNG images, 320 KB in all. Converting saves little. |
+| 4 | Debounce | 2 places; no search box sends a request per key that was seen. |
+| 9 | Brotli / Gzip | The daemon compresses nothing. Its answers travel inside the same machine, and the web bundle is served by Vite or by the desktop app, not the daemon. Worth it only for large JSON answers such as a whole conversation, which 1.3 shrinks anyway. |
+| 14 | Optimistic UI | 1 place. Local answers arrive in milliseconds; more is not needed. |
+| 24 | Required columns only | About 9 `SELECT *` in stores (`core-extensions`, `core-design`, `core-agents`). Tidy-up, not a speed problem at this size. |
+| 27 | Browser caching | Attachments and mockups answer `no-store` on purpose. Static files are Vite's or the desktop app's. |
+| 29 | Font optimization | Fonts ship with the app through `@fontsource`; no network fonts. |
+
+### Does not apply to a local-first app
+
+| # | Practice | Why |
+|---|---|---|
+| 6 | CDN | Nothing is served from the internet. |
+| 7 | Background job queue | Core runs long work as its own operations (turns, attempts, checks) on tokio tasks; a separate queue adds nothing on one machine. |
+| 8 | N+1 queries | Not audited; SQLite on the same disk makes each query cheap. Look only if a profile points at one. |
+| 10 | Redis caching | One local SQLite database; React Query caches in the client. |
+| 18 | OpenTelemetry | `tracing` in 16 crates and the daemon's log cover one local process. |
+| 19 | Server / database proximity | The daemon and the database are on the same machine. |
+| 20 | SSR / static generation | A local single-page client behind a daemon; no search engines, no first-visit cost. |
+| 21 | Third-party scripts | None in the client. |
+| 28 | Load balancing | One daemon per person. |
+| 30 | Real user monitoring | No remote telemetry by design; local logs instead. |
+
+---
+
+## 3. Proposed order
+
+1. **1.1 One stream connection per browser** (web, medium). Fixes the freeze.
+2. **1.2 Executor conversation** (web and Core, medium each). Stops the error and the wasted
+   processes.
+3. **Timeouts** (Core and web, small).
+4. **1.3 Long conversations** (own plan, large), together with the jump-to-latest plan.
+5. **Performance check and unused dependencies** (small), after 1.1 and 1.3.
+
+## 4. Open questions for Mohammed
+
+- **OPEN:** 1.1 option A, B or C? Recommended A. Closes when Mohammed picks one.
+- **OPEN:** 1.2 web: show the executor's conversation read-only in place, or send the person to
+  the task's Run tab? Closes when Mohammed picks one.
+- **OPEN:** 1.3: how long must a conversation get before it is paged (for example the newest 200
+  entries first)? Closes when the plan for 1.3 is written.
+- **OPEN:** timeouts: how long may an ordinary request take before it is an error (for example 30
+  seconds)? Closes when Mohammed picks a number.
