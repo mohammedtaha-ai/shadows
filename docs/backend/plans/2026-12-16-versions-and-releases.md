@@ -1,6 +1,6 @@
 # Versions, Protocols and Releases
 
-**Status:** draft for Mohammed's approval, 2026-12-16. Decided in discussion the same day:
+**Status:** draft for Mohammed's approval, 2026-12-16, amended after a second review the same day (hook and external wait separated, R0 trial, compatibility rules, release manifest, late-work and data-folder decisions). Decided in discussion the same day:
 the desktop app is named **Shadows**, with AYLUL inside it; every part carries its own version;
 no version is typed by hand; what exists today is version 1 of every protocol.
 
@@ -21,7 +21,7 @@ its owner. Tasks enter the stages of their owner after approval.
 | `web` | the React client | `web/package.json` | 0.0.0 |
 | `desktop` | the Shadows window (Tauri) | `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml`, `apps/desktop/src-tauri/tauri.conf.json` | 0.1.0 in three places, by hand |
 | `aylul` | AYLUL's Node sidecar inside Shadows | `apps/desktop/sidecar/package.json` | 0.1.0 |
-| `hook` | the hook that connects agents | `apps/desktop/hook/Cargo.toml` | 0.1.0 |
+| `hook` | AYLUL's hook binary, which agents run and which talks to the sidecar over a named pipe | `apps/desktop/hook/Cargo.toml` | 0.1.0 |
 | `runtime` | our agent runtime, later | its own workspace | not built |
 
 NYLRA stays the name of the companion character (the activity mark). It is no longer the app's
@@ -66,7 +66,8 @@ the contract breaks; an addition that old readers ignore keeps the number.
 | `events` | core ↔ web | the per-key streams (`/api/subscribe`, project events, check output) and their frames | 1 |
 | `streams` | core ↔ web | the multiplexed stream (performance plan P5) | 1 when built |
 | `entry_pages` | core ↔ web | paged conversation reads (performance plan P7) | 1 when built |
-| `hook` | hook ↔ core | `POST /api/external/task-wait` and the hook's calls | 1 |
+| `external_wait` | external agents (through MCP) ↔ core | `POST /api/external/task-wait`: its body, its waits and its answers | 1 |
+| `hook` | hook ↔ aylul | the named-pipe line `{"v":1,"token","project_dir"?,"event"}` and its answer (`hook/contract.yaml`); the field `v` already carries the version | 1 |
 | `sidecar` | desktop ↔ aylul | the stdio methods in `sidecar/mod.rs` (`METHODS`) | 1 |
 
 Not ours to number: MCP negotiates its own protocol version; the database has numbered
@@ -79,17 +80,34 @@ migrations; Claude and Codex transcripts are read defensively.
 2. Core announces them at `GET /api/version`, which answers in every mode (the existing
    `/api/runtime` answers only inside the desktop):
    ```json
-   { "core": "0.5.2", "protocols": { "api": [1], "events": [1], "hook": [1] } }
+   {
+     "product": "shadows",
+     "core": "0.5.2",
+     "protocols": { "api": [1], "events": [1], "external_wait": [1], "streams": [1], "entry_pages": [1] }
+   }
    ```
-   Each list holds the versions Core still serves: the current one and the one before it.
-3. A client picks the highest version both sides know. With none in common it says so plainly
-   ("Shadows' service is older/newer than this window; update or restart") instead of failing
-   in odd ways.
-4. A breaking change cannot slip by: CI compares the generated `api/openapi.json` with `main`
+   `streams` and `entry_pages` appear once the performance plan builds them. The protocols
+   between desktop, sidecar and hook are not Core's to announce; each pair checks its own.
+3. **One version at a time, for now.** The web is built into the desktop and ships with it, so
+   each list holds only the current version. A part keeps serving the previous version only once
+   parts are updated separately (Layer 3); a list then holds two numbers **and** the tests run
+   both. A number is never announced without code that serves it.
+4. A client reads `GET /api/version` once per daemon origin and again whenever the connection
+   to Core comes back (a restart on the same port can change it):
+
+   | What it finds | What it does |
+   |---|---|
+   | `/api/version` answers 404 (a Core from before this plan) | treats it as `api` 1 and `events` 1, without streams or pages |
+   | `api` shared | starts normally |
+   | `streams` not shared | uses the per-key streams |
+   | `entry_pages` not shared | reads the whole conversation as today |
+   | `api` not shared | says plainly that the service is older or newer than this window, and to update or restart; makes no other call |
+   | Core unreachable | the existing reconnect, then reads the versions again |
+5. A breaking change cannot slip by: CI compares the generated `api/openapi.json` with `main`
    using a breaking-change checker (`oasdiff`, a library for infrastructure); a breaking diff
    without a raised `api` number fails the build. Frame fixtures in `stream_frames` hold the
-   `events` contract the same way.
-5. The multiplexed stream's first `ready` frame repeats its version, so a client confirms the
+   `events` contract the same way. The checker finds breaks; only tests prove a version is served.
+6. The multiplexed stream's first `ready` frame repeats its version, so a client confirms the
    protocol on the connection it uses.
 
 ### Layer 3 · Release manifest and partial updates (later)
@@ -102,8 +120,29 @@ the first MVP installer and goes to `docs/aylul/future.md` with this plan as its
 
 ## 3. Tasks
 
-Order: R1 → R2 → R3; R4 and R5 after R1. R1 and R4 touch different files and can run side by
-side.
+Order: R0 → R2. R1 and R3 do not depend on R0. R4 after R3. R5 any time. R1 and R3 touch
+different files and can run side by side.
+
+### R0 · Trial release-please on this repository (backend, small)
+
+- On a throwaway branch, configure the five parts and run `release-please release-pr --dry-run`
+  against commits made for the trial. Each row must hold:
+
+  | Commit | Expected |
+  |---|---|
+  | `feat(web): …` | only `web` rises |
+  | `fix(core): …` in `crates/` | only `core` rises; every crate inheriting `version.workspace` and `Cargo.lock` follow |
+  | `fix(hook): …` in `apps/desktop/hook/` | only `hook` rises, not `desktop` |
+  | `feat(aylul): …` in `apps/desktop/sidecar/` | only `aylul` rises, not `desktop` |
+  | a change in `apps/desktop/src-tauri/` | `desktop` rises in all three manifests together |
+  | one commit touching web and core | both rise |
+  | `docs: …` only | nothing rises |
+
+- Check every lockfile (`Cargo.lock`, the desktop's `Cargo.lock`, the three `package-lock.json`)
+  after the dry run. Record the results as dated evidence. If the Rust strategy cannot carry
+  `crates/*` with the inherited version, stop and report before R2: the fallback is a small
+  script of ours that release-please calls through `extra-files`, decided then.
+- Delete the trial branch once the evidence is written.
 
 ### R1 · Rename the desktop app to Shadows (desktop, medium)
 
@@ -118,18 +157,26 @@ side.
   `NYLRA_DEV_CA`, which name the separate account backend's API (owner
   `shadows-backend/api/nylra-v1.d.ts`). OPEN: rename them with that backend's owner; closes when
   Mohammed decides whether the backend keeps its name.
-- The new identifier means a new data folder. Nothing is installed yet, so nothing is migrated.
+- The new identifier means a new data folder (`%APPDATA%\app.shadows.desktop`). Mohammed decided
+  2026-12-16 that the data under `app.nylra.desktop` (sign-in and local settings) is not carried
+  over: the first start of Shadows signs in afresh. The old folder is left untouched for him to
+  delete.
 - Tests: the desktop gate (`aylul.yml`), the bootstrap Playwright test, a search that finds no
   `NYLRA` as the app's name outside the character and the backend API.
 
 ### R2 · Release tooling computes every part's version (backend, medium)
 
 - Add `release-please-config.json` and `.release-please-manifest.json` with the five parts,
-  their paths, exclusions and the desktop `extra-files`; set `web` to 0.1.0 in the manifest so
-  every part starts at 0.1.0.
+  their paths, exclusions and the desktop `extra-files`, as proven in R0. In the same commit set
+  `web/package.json` to 0.1.0, so every part starts at 0.1.0 and the manifest check passes from
+  the first run.
 - Add `.github/workflows/release.yml`: release-please on `main`, opening the release pull
   request; tags and GitHub releases per part when it merges. No installer is built yet.
 - Add the CI check that every manifest of a part equals `.release-please-manifest.json`.
+- The release workflow also writes `release/shadows.json`, the product manifest, from the
+  manifest file: `{"product":"Shadows","version":…,"components":{"desktop","core","web","aylul","hook"}}`.
+  The product version is the `desktop` version, because the desktop is what a person installs.
+  It is generated, never edited.
 - Commit style: `CONTRIBUTING.md` names the Conventional Commit types and scopes and which part
   each scope reaches.
 - Tests: a dry run (`release-please release-pr --dry-run`) on the branch lists the five parts
@@ -137,28 +184,32 @@ side.
 
 ### R3 · Protocol versions announced by Core (backend, medium)
 
-- `shadows-http`: one constant per protocol (`api`, `events`, `hook`), `GET /api/version`
-  answering Core's version (from the crate) and the protocol lists. Its line in the
+- `shadows-http`: one constant per protocol (`api`, `events`, `external_wait`), `GET /api/version`
+  answering the product name, Core's version (from the crate) and the protocol lists. Its line in the
   `shadows-http` contract, its schema in `api/openapi.json`, and the decision in the Core API
   owner spec (`docs/core/specs/2026-09-21-persistence-api-and-migrations-design.md`), amended
   in place.
-- `hook`: sends its `hook` version with `task-wait`; Core refuses an unknown one with a clear
-  error.
+- `external_wait`: the request carries its version; Core refuses an unknown one with a clear
+  error and its own version list.
+- `hook`: the hook's `v` and the sidecar's accepted value become one constant on each side, and
+  the sidecar refuses an unknown `v` with a plain answer the hook prints.
 - `sidecar`: the desktop sends its `sidecar` version in its first message; the sidecar refuses
   an unknown one.
 - CI: the `oasdiff` breaking-change check against `main`.
-- Tests: the route answers outside the desktop; the hook and sidecar refusals; a removed field
+- Tests: the route answers outside the desktop; the external-wait, hook and sidecar refusals; a removed field
   in a fixture schema fails the breaking-change check unless `api` rises.
 
 ### R4 · The web reads the versions (frontend, small)
 
-- `gen:api` writes the protocol numbers the web was built against; the client reads
-  `GET /api/version` once per daemon origin and shows the plain mismatch message when no
-  version is shared.
-- Tests: matching versions start normally; a Core that serves only `api` 2 shows the message
-  and makes no other call.
+- `gen:api` writes the protocol numbers the web was built against; the client follows the table
+  in Layer 2 rule 4.
+- Tests: one per row of that table, including a 404 from an older Core and a re-read after a
+  reconnect to a Core with a different version.
 
 ### R5 · Record Layer 3 (docs, small)
 
-- `docs/aylul/future.md`: the release manifest and partial updates, with this plan as reference
-  and the trigger that starts it (the first MVP installer).
+- `docs/aylul/future.md`: the release manifest and partial updates, and supporting the previous
+  protocol version, with this plan as reference and the trigger that starts them (the first MVP
+  installer).
+- `docs/aylul/future.md`: an **About Shadows** page in Settings listing each part's version and
+  whether their protocols agree, for diagnosis and support.
