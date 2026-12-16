@@ -28,6 +28,10 @@ project_conversation_roles: >
 workspace_mark: >
   The Shadows workspace menu shows the static NYLRA mark (20px, no animation); the
   AYLUL workspace keeps its leaf.
+selected_row_activity: >
+  The row of the open conversation shows a separate 14px still mark of its state while it
+  is not idle, read from the shell-level activity bridge (activity-presence.ts); the list
+  itself has no verified live activity for other sessions and opens no connection per row.
 version: 1
 status: current
 source: web/src/app/sidebar

@@ -31,6 +31,8 @@ state.
 - Conversation surfaces: one 33 px live tail under the transcript replaces the Thinking pill, and
   the header badge shows a 16 px still mark of the same state. Operational labels, tool rows,
   the approval card and the streamed cursor stay; a result plays once for a turn seen running.
+- Sidebar: the selected conversation's row shows a 14 px still mark of its state, beside the role
+  icon and apart from the disclosure arrow. Rows of other conversations show none.
 
 ## Project role icons
 

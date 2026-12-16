@@ -9,6 +9,8 @@ import type { PlanningThread } from '@/api/threads'
 import { threadsQuery } from '@/api/threads'
 import { agentThreadsQuery } from '@/api/aylul-profiles'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
+import { ActivityMark } from '@/app/activity-mark'
+import { useRowActivity } from '@/app/activity-presence'
 import { RoleIcon } from '@/app/role-icon'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -16,6 +18,12 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DeleteThreadDialog } from './delete-thread-dialog'
+
+/** What the open conversation is doing, beside its own row; its own slot, apart from the role icon and the arrow. */
+function RowActivity({ projectId, threadId }: { projectId: string; threadId: string }) {
+  const state = useRowActivity(projectId, threadId)
+  return state === null || state === 'idle' ? null : <ActivityMark state={state} size={14} mode="still" />
+}
 
 export function ThreadList({ projectId, selected, profile }: { projectId: string; selected?: string; profile?: string }) {
   const { data: threads, isPending } = useQuery(profile === undefined ? threadsQuery(projectId) : agentThreadsQuery(profile))
@@ -69,6 +77,7 @@ export function ThreadList({ projectId, selected, profile }: { projectId: string
                 <span dir="auto" className="min-w-0 flex-1 truncate text-left">
                   {thread.title}
                 </span>
+                {isSelected && <RowActivity projectId={projectId} threadId={thread.id} />}
               </Link>
               <DropdownMenu>
                 <DropdownMenuTrigger render={

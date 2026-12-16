@@ -45,6 +45,7 @@ import { StageChip } from './stage-chip'
 import { StreamBanner } from './stream-banner'
 import { SubagentPanel } from './subagent-panel'
 import { subagentOf } from './tool-text'
+import { usePublishActivity } from '../activity-presence'
 import { useActivityVisual } from './use-activity-visual'
 import { useConversation } from './use-conversation'
 import { useSession } from './use-session'
@@ -172,6 +173,7 @@ function Conversation({
   )
   const c = useConversation(threadId, showHere, projectId)
   const activity = useActivityVisual(threadId, c)
+  usePublishActivity(projectId, threadId, activity.state)
   // Open the session with the conversation so its menus are ready for the first message.
   const session = useSession(threadId)
   const carried = useCarriedSend(threadId)
