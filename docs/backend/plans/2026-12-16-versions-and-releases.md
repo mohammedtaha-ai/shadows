@@ -155,8 +155,9 @@ different files and can run side by side.
   `apps/desktop` docs and `docs/aylul` mentions of the app's name.
 - **Not renamed in this task:** the generated `nylra-v1.d.ts` and `NYLRA_BACKEND_URL` /
   `NYLRA_DEV_CA`, which name the separate account backend's API (owner
-  `shadows-backend/api/nylra-v1.d.ts`). OPEN: rename them with that backend's owner; closes when
-  Mohammed decides whether the backend keeps its name.
+  `shadows-backend/api/nylra-v1.d.ts`). OPEN: the account backend is to be rebuilt from scratch
+  (Mohammed, 2026-12-16); its name, its API file and these two variables are decided with that
+  rebuild. Closes when the rebuilt backend's plan names its API.
 - The new identifier means a new data folder (`%APPDATA%\app.shadows.desktop`). Mohammed decided
   2026-12-16 that the data under `app.nylra.desktop` (sign-in and local settings) is not carried
   over: the first start of Shadows signs in afresh. The old folder is left untouched for him to
