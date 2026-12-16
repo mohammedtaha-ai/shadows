@@ -375,6 +375,8 @@ components:
     # a note when either was cut, "no text output" when the output is null, "Details are no
     # longer available" when `available` is false, a skeleton while it loads. A running call has
     # no detail. A step that ended well shows a check where a running one shows a spinner.
+    # The detail is held by tool-group.test.tsx, "a tool row's detail" and
+    # a_row_with_no_source_to_read_from_does_not_open_and_reads_nothing.
     # `Messages` takes `toolSource` from its caller: the conversation its thread, the Run tab
     # of an executor its attempt, the deleted conversation none.
   ToolDiff:
