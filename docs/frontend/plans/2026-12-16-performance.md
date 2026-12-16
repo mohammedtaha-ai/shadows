@@ -219,15 +219,15 @@ impl Deadline {
 
 **Why:** Abandoning the HTTP wait must not cancel a change halfway: a grant, a process or a write that started has to finish under its owner.
 
-**Files:** Modify `R/deadline.rs`, `R/deadline_tests.rs`, `R/lib.rs`, `R/failure/mod.rs`, MAP-B. Create `I/request_deadlines.rs`. Read `R/guard.rs`, `R/external_wait.rs`.
+**Files:** Modify `R/deadline.rs`, `R/deadline_tests.rs`, `R/lib.rs`, `R/failure/mod.rs`, `crates/shadows/src/cli/mod.rs`, MAP-B. Create `I/request_deadlines.rs`. Read `R/guard.rs`, `R/external_wait.rs`.
 
 **Interfaces:** `async fn enforce(request: Request<Body>, next: Next) -> Response` in deadline.rs through `axum::middleware::from_fn`, with a private `run_with_deadline` that takes the policy, the future and an injectable test duration.
 
-- [ ] Write `timeout_has_cors_and_trace_status`, `external_wait_and_stream_survive_ordinary_bound`, `finish_work_completes_after_timeout`, `late_work_is_bounded_and_drained_on_shutdown` (the 33rd late task is refused with 503, Stop still passes, shutdown waits for the late tasks). Assert 504 with the JSON code and the allowed-origin header, unchanged preflight and MCP, and that a Finish job past a 20 ms bound still reaches its end once, and a replayed command gives one durable result.
+- [ ] Write `timeout_has_cors_and_trace_status`, `external_wait_and_stream_survive_ordinary_bound`, `finish_work_completes_after_timeout`, `late_work_is_bounded_and_drained_on_shutdown` (100 simultaneous Finish requests leave at most 32 running, the rest are refused with 503 before starting, Stop still passes, shutdown waits for the permits). Assert 504 with the JSON code and the allowed-origin header, unchanged preflight and MCP, and that a Finish job past a 20 ms bound still reaches its end once, and a replayed command gives one durable result.
 - [ ] RED: `cargo test -p shadows --test request_deadlines` and `cargo test -p shadows-http --lib deadline`.
 - [ ] Apply to API routes after extractor normalization and **before** `.merge(mcp)`; guard, CORS and trace stay outside. Bound only the wait for response headers, never an SSE body.
 - [ ] Read: `tokio::time::timeout` on the handler. Finish: move the request into `tokio::spawn` and time the wait on its handle; never abort the task at the cutoff, so the handler finishes as it would have. A panic maps to the existing safe 500. The request moves into the task whole, under the existing body limits; no body buffering.
-- [ ] Bound the work that outlives its response: one router-local counter of Finish tasks still running after their HTTP deadline, at most 32. While it is full a new Finish request is refused with 503 `REQUEST_BUSY` before it starts; Stop and permission answers are never refused. Each late task logs once when its response times out and once when it ends (route template and duration, never a body). On shutdown, close admission and wait up to 10 s for late tasks before `serve` returns, logging any left.
+- [ ] Bound the work that can outlive its response with a `tokio::sync::Semaphore` of 32 permits, taken **before** a Finish request starts (`try_acquire_owned`) and carried inside its task to its end, so 100 simultaneous requests can never leave more than 32 running. Without a permit the request is refused with 503 `REQUEST_BUSY` before it starts. Stop and permission answers take a separate semaphore of 8 and are never refused for the other's load. Each late task logs once when its response times out and once when it ends (route template and duration, never a body). On shutdown (`crates/shadows/src/cli/mod.rs`, which owns the shutdown sequence), close admission and wait up to 10 s for the permits to return before `serve` returns, logging any left; keep `core.shut_down` and the second Ctrl+C as they are.
 - [ ] GREEN: repeat RED plus `cargo test -p shadows --test core_harness --test native_changes --test stream_frames` and the Rust gate.
 - [ ] Commit `git commit -m "Bound API response waits while letting started changes finish"`.
 
@@ -381,6 +381,7 @@ if revision == current.revision { return Ok(revision); }
 - [ ] RED: regenerate API, then `npx vitest run src/api/streams.test.ts src/stream/multiplex-source.test.ts src/stream/thread-registry.test.tsx`.
 - [ ] Open the stream on the first key, validate `ready` and its version within 5 s, batch key changes in one microtask, send one PUT at a time with a dirty flag, retry a lost control PUT once with the same body (no product side effect), then reopen. Keep the existing backoff (ten attempts, 500 ms to 10 s). Release the whole connection when the tab has been hidden for 5 s (today 30 s), and reconnect with every key's cursor when it shows again. Parse each envelope once and pass the original string to its key's listeners.
 - [ ] When `GET /api/version` shares no `streams` version, keep today's per-key routes. Never open both transports for one key.
+- [ ] **Decision point:** if the six-visible-windows probe still starves ordinary calls, stop before landing P6 and bring the recorded numbers to Mohammed; a shared worker is then re-evaluated on those numbers. Never relax the probe to make it pass.
 - [ ] GREEN: `npx vitest run src/stream`, Web gate, desktop build and the P0 tab probes: one stream per visible tab, none per tab hidden past 5 s, no stuck GET with 10 tabs opened within 2 s or 6 visible windows.
 - [ ] Commit `git commit -m "Route each tab's subscriptions through one resumable event connection"`.
 
@@ -469,11 +470,13 @@ client.setQueryData<History>(historyKey(threadId), current => {
   if (!current || current.through !== requestedAfter || !sameEpoch()) return current
   const last = page.items.at(-1)?.ordinal ?? current.through
   const atHead = current.rangeEnd === current.through
-  return {...current, through:last, revision:current.revision+1,
-    knownHead: Math.max(current.knownHead ?? -1, page.head_ordinal ?? -1),
-    // At the head the new rows join the range; under an old link's window they wait,
-    // and Latest or loadNewer reads them, so no row is skipped.
-    ...(atHead ? {items:[...current.items,...page.items], rangeEnd:last, hasNewer:page.has_newer} : {})}
+  // Only a head read merges rows, so only it may advance through.
+  const knownHead = Math.max(current.knownHead ?? -1, page.head_ordinal ?? -1)
+  // Under an old link's window nothing is merged: only knownHead moves. Latest or
+  // loadNewer reads from rangeEnd later, so no row is skipped.
+  if (!atHead) return {...current, knownHead}
+  return {...current, knownHead, through:last, rangeEnd:last, revision:current.revision+1,
+    items:[...current.items,...page.items], hasNewer:page.has_newer}
 })
 // sameEpoch compares captured request epoch to active coordinator epoch.
 // Strictly increasing, disjoint rows only here. Validate, trim and reconcile
@@ -496,7 +499,7 @@ client.setQueryData<History>(historyKey(threadId), current => {
 - [ ] In classifyRefresh add `{kind:'entry-appended',threadId,ordinal}` for a valid live ThreadEntryAppended. At dispatch call syncHead with its ordinal, route malformed hints to a safe head check. Keep operation refresh and thread-list invalidation. During replay coalesce to one head reconciliation per thread at caught-up. On a terminal operation force an immediate after check, even for an empty response. Preserve project-only and plansOnly filtering. Maintain legacy invalidateEntries for genuine older consumers, without making history a descendant of the old key. Centralize explicit question/handoff invalidations through the same sync path.
 - [ ] Remove unconditional entries-key invalidation in refreshDesignScope for a paged reader. Handle DesignTargetSuggestionResolved and DesignTargetsChanged through current project and thread listeners. Refresh the addressed loaded entry by ID when present. If no target ID or after reconnect, re-read only loaded unresolved suggestion cards by ID in batches of four. Also update pending question cards through their existing owner queries and permission status through waitingPermissionsQuery. No full-history polling. Check an unresolved visible card after a late response. A settled approval must never become actionable through a recycled old row.
 - [ ] Preserve useConversation's streaming reducer and per-tab plan-show targeting. Build the durable ordinal set from the retained active head/cuts, memoized on data identity. Replace entries.dataUpdatedAt with headReadStartedAt, recorded only for a successful head read **started after** the end event. Increment a local request generation at head-read start and capture its current value on terminal observation. A completion counts only if completedReadGeneration exceeds that captured generation. A forced terminal sync arriving during a pending read sets a dirty flag and starts another check after it resolves. Historical, projected and around reads cannot settle a live reply. Keep the existing covered-cuts shortcut. While an old link's window is shown, hide detached head-only text, live lists and composer-tail activity from that segment. Keep the active state available for the jump button. Return to head without duplicating text.
-- [ ] Feed useActivityVisual the active head and retained pending entries, not the virtual viewport. Memoize asked/busy inputs on entry, running-ID and tool identity so each text delta does not scan all history. Keep pending approval query independent of whether the card is mounted. Provide a visible path back to a live pending card beyond the first page. Preserve operationsQuery and turnReducer seq precedence. Shared RunTab and deleted view receive paging controls without a composer or write actions. Disable fork and latest-only actions on detached ranges. Until P9 expose functional Load older / Load newer / Latest controls.
+- [ ] Feed useActivityVisual the active head and retained pending entries, not the virtual viewport. Test a new permission request arriving while an old link's window is shown: NYLRA shows the waiting state and the way back to the live card. Memoize asked/busy inputs on entry, running-ID and tool identity so each text delta does not scan all history. Keep pending approval query independent of whether the card is mounted. Provide a visible path back to a live pending card beyond the first page. Preserve operationsQuery and turnReducer seq precedence. Shared RunTab and deleted view receive paging controls without a composer or write actions. Disable fork and latest-only actions on detached ranges. Until P9 expose functional Load older / Load newer / Latest controls.
 - [ ] GREEN: repeat RED plus `npx vitest run src/app/conversation src/stream src/api/entry-history.test.ts` and Web gate. Recheck designer handoff, deep links, first send and queued messages. Synthetic 100 spaced appends transfer only new entries plus targeted changes and small metadata.
 **Implementation reference**
 

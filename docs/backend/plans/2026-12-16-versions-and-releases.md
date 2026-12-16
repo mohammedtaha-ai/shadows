@@ -18,14 +18,28 @@ its owner. Tasks enter the stages of their owner after approval.
 | Part | What it is | Manifests that carry its version | Today |
 |---|---|---|---|
 | `core` | `shadows.exe`: the services, the HTTP API and MCP | root `Cargo.toml` (`[workspace.package] version`) | 0.1.0 |
-| `web` | the React client | `web/package.json` | 0.0.0 |
-| `desktop` | the Shadows window (Tauri) | `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml`, `apps/desktop/src-tauri/tauri.conf.json` | 0.1.0 in three places, by hand |
+| `web` | the client a person opens in a browser: everything under `web/` except `web/src/desktop/` | `web/package.json` | 0.0.0 |
+| `desktop` | what only the desktop has: its Rust (`apps/desktop/src-tauri/`), its own UI (`apps/desktop/src/`: companion, studio) and the desktop-only parts of the main window (`web/src/desktop/`, and later the built-in browser) | `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml`, `apps/desktop/src-tauri/tauri.conf.json` | 0.1.0 in three places, by hand |
 | `aylul` | AYLUL's Node sidecar inside Shadows | `apps/desktop/sidecar/package.json` | 0.1.0 |
 | `hook` | AYLUL's hook binary, which agents run and which talks to the sidecar over a named pipe | `apps/desktop/hook/Cargo.toml` | 0.1.0 |
 | `runtime` | our agent runtime, later | its own workspace | not built |
 
 NYLRA stays the name of the companion character (the activity mark). It is no longer the app's
 name.
+
+**How a change moves the numbers (Mohammed, 2026-12-16):**
+
+| What changed | Part that rises | Product `Shadows` |
+|---|---|---|
+| Core only (a service, a route) | `core` | rises; a later updater replaces only the daemon |
+| The browser client (shared screens in `web/`) | `web` | rises; the desktop package carries the new build |
+| Something only the desktop has (its Rust, companion, studio, `web/src/desktop/`, the built-in browser) | `desktop` | rises |
+| AYLUL's sidecar or the hook | `aylul` or `hook` | rises |
+| Docs, tests or CI only | none | does not rise |
+
+The main window packages the shared client from `web/` (built with `--mode desktop`), so a
+desktop can hold features the browser client lacks, and a `web` change still reaches the desktop
+through its package.
 
 ## 2. Three layers
 
@@ -34,7 +48,7 @@ name.
                       │  release manifest: which version of each part
    ┌──────────────┬───┴──────────┬─────────────┬──────────────┐
  desktop 0.3.0   core 0.5.2     web 0.4.1    aylul 0.2.0    hook 0.1.4      part versions (semver)
-      └──────── they talk through protocols: api 1, events 1, hook 1, sidecar 1 ────────┘
+      └──── they talk through protocols: api 1, events 1, external_wait 1, hook 1, sidecar 1 ────┘
 ```
 
 ### Layer 1 · Part versions, computed from commits
@@ -50,6 +64,9 @@ name.
   - The desktop's three manifests move together through `extra-files` (`tauri.conf.json` by
     JSONPath `$.version`).
   - `aylul` and `hook` live under `apps/desktop/`, so the `desktop` part excludes their paths.
+  - `web/src/desktop/` belongs to `desktop`, not `web`. release-please roots a part at one folder,
+    so R0 proves how a commit there reaches `desktop` (a second path for the part, or our own
+    small attribution step); `web` excludes that folder either way.
   - Core's crates share the workspace version; the `core` part covers `crates/` and the root
     manifests.
 - A check refuses a version edited by hand: CI compares every manifest of a part against
@@ -120,13 +137,15 @@ the first MVP installer and goes to `docs/aylul/future.md` with this plan as its
 
 ## 3. Tasks
 
-Order: R0 → R2. R1 and R3 do not depend on R0. R4 after R3. R5 any time. R1 and R3 touch
+Order across both plans: R0 and the performance plan's P0 first (they check assumptions), then R1 and P1, then R2 → R3 → R4 before the performance plan's P5 and P7. Here: R0 → R2. R1 and R3 do not depend on R0. R4 after R3. R5 any time. R1 and R3 touch
 different files and can run side by side.
 
 ### R0 · Trial release-please on this repository (backend, small)
 
-- On a throwaway branch, configure the five parts and run `release-please release-pr --dry-run`
-  against commits made for the trial. Each row must hold:
+- On a throwaway branch, configure the five parts and run `release-please release-pr --dry-run --trace`
+  against commits made for the trial. A dry run only prints the proposed changes, so then apply
+  them on that branch (`release-please release-pr` against a throwaway fork or a local
+  repository copy) and build and test the result. Each row must hold:
 
   | Commit | Expected |
   |---|---|
@@ -135,11 +154,15 @@ different files and can run side by side.
   | `fix(hook): …` in `apps/desktop/hook/` | only `hook` rises, not `desktop` |
   | `feat(aylul): …` in `apps/desktop/sidecar/` | only `aylul` rises, not `desktop` |
   | a change in `apps/desktop/src-tauri/` | `desktop` rises in all three manifests together |
+  | a change in `web/src/desktop/` | `desktop` rises, `web` does not |
   | one commit touching web and core | both rise |
   | `docs: …` only | nothing rises |
 
-- Check every lockfile (`Cargo.lock`, the desktop's `Cargo.lock`, the three `package-lock.json`)
-  after the dry run. Record the results as dated evidence. If the Rust strategy cannot carry
+- Check every lockfile after the applied run: the root `Cargo.lock`, `apps/desktop/src-tauri/Cargo.lock`,
+  `apps/desktop/hook/Cargo.lock` and the three `package-lock.json`; then build each part and run
+  its gate.
+- Check the product step: a web-only rise and a core-only rise each give a new product version
+  while `desktop` keeps its number. Record the results as dated evidence. If the Rust strategy cannot carry
   `crates/*` with the inherited version, stop and report before R2: the fallback is a small
   script of ours that release-please calls through `extra-files`, decided then.
 - Delete the trial branch once the evidence is written.
@@ -176,11 +199,14 @@ different files and can run side by side.
 - Add the CI check that every manifest of a part equals `.release-please-manifest.json`.
 - The release workflow also writes `release/shadows.json`, the product manifest, from the
   manifest file: `{"product":"Shadows","version":…,"components":{"desktop","core","web","aylul","hook"}}`.
-  The product version is the `desktop` version, because the desktop is what a person installs.
-  It is generated, never edited.
+  The product has **its own version**, not the desktop's: it rises whenever any part it contains
+  rises, by the largest step among them (a part's minor rise makes a product minor rise, only
+  patches make a product patch). This rule is ours, a small step in the release workflow that
+  reads the parts' new versions; it is generated, never edited. So a web-only or core-only change
+  still gives a new Shadows version, while `desktop` keeps its number.
 - Commit style: `CONTRIBUTING.md` names the Conventional Commit types and scopes and which part
   each scope reaches.
-- Tests: a dry run (`release-please release-pr --dry-run`) on the branch lists the five parts
+- Tests: a dry run (`release-please release-pr --dry-run --trace`) on the branch lists the five parts
   with their next versions; the manifest check fails when one manifest is edited by hand.
 
 ### R3 · Protocol versions announced by Core (backend, medium)
