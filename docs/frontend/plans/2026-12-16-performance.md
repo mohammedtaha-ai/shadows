@@ -132,7 +132,17 @@ scrolls, pins to the bottom and follows a hash link, and overlaps the jump-to-la
 
 ## 4. Open questions for Mohammed
 
-- **OPEN:** 1.1 option A, B or C? Recommended A. Closes when Mohammed picks one.
+- **Decided (Mohammed left it to the controller, 2026-12-16):** 1.1 takes A and B together, in two
+  steps. A alone still freezes once the tabs show six different conversations, because the
+  shared holder would open one connection per conversation; B alone still freezes at six tabs.
+  1. **One holder per browser (web):** a `SharedWorker` owns every stream and fans frames out to
+     the tabs; where `SharedWorker` is missing, each tab keeps its own connections as today. Fixes
+     the common case: several tabs on the same project or conversation.
+  2. **One connection for all streams (Core and web):** the daemon serves one multiplexed stream
+     per holder; the worker adds and drops the project and conversation subscriptions on it as
+     tabs open and close, and each subscription resumes from its own `after` sequence. Then any
+     number of tabs and conversations uses one connection.
+  HTTP/2 (C) stays out: browsers need TLS for it, so a local certificate for every person.
 - **Decided (2026-12-16):** 1.3 loads a conversation's newest 200 entries, then 200 older ones
   each time the person reaches the top, never splitting a turn's tool box; only entries near the
   screen are drawn. Measured on the dev database: 159 conversations, median 19 entries, 90% under
