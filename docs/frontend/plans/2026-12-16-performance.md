@@ -142,3 +142,22 @@ scrolls, pins to the bottom and follows a hash link, and overlaps the jump-to-la
   clear error; streams and routes with their own longer bound (the marketplace read, 120 s) are
   excluded by name. The client shows "still waiting" after 10 seconds and an error with Retry at
   30 seconds.
+- **Decided (Mohammed, 2026-12-16):** requests that need longer get their own bound, named in one
+  table the timeout task keeps beside the layer, and the client waits as long as that bound before
+  its error. Found in the code today:
+
+  | Request | Bound in Core | Where |
+  |---|---|---|
+  | Codex marketplace read | 120 s | `core-extensions/src/native_cli.rs` (`CODEX_READ_SECONDS`) |
+  | Native plugin install or remove | 90 s | `native_cli.rs` (`change`) |
+  | Other native CLI reads (installed list, Claude marketplace) | 15 s | `native_cli.rs` (`run`) |
+  | Opening a conversation's session | 20 s setup, more on a cold start | `core-harness/src/sessions.rs` (`setup_wait`) |
+  | A language server starting for code tools | 120 s | `codebase/src/watch.rs` (`START_WAIT`) |
+  | Streams (SSE) | none, open by design | every `/events` and `/subscribe` route |
+
+  The timeout task re-reads the routes before it sets the table; anything with a Core bound above
+  30 s gets that bound plus a margin, never the 30 s default.
+- **Decided (Mohammed, 2026-12-16):** a failed or timed-out request can be tried again. A read
+  (`GET`) retries by itself once after 2 seconds and then shows Retry. A change never retries by
+  itself: it shows Retry, and since a mutating command carries its `CommandId`, a retried change
+  is answered once and never applied twice.
