@@ -26,6 +26,18 @@ flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d6
 Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
 `npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
 
+### F-177 through F-182 · NYLRA activity motion
+
+[Approved plan](plans/2026-12-16-nylra-activity-motion.md) · run in order, each with the plan's
+files, RED/GREEN commands and web gates. References: `assets/nylra/`.
+
+- F-177 · T1 Static NYLRA artwork in the workspace menu
+- F-178 · T2 Seven deterministic poses and animation (amends the LOOK motion line)
+- F-179 · T3 One activity projection for the open conversation
+- F-180 · T4 Show the same state in Chat Mode, Agent Mode and the header
+- F-181 · T5 Mirror activity beside the selected sidebar conversation
+- F-182 · T6 Development motion preview from Companion Studio (web on 5173, studio on 5174)
+
 ### F-176 · Tool calls as separate rows that open to their command and result
 
 

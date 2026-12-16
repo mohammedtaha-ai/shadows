@@ -8,7 +8,7 @@
 
 **Tech Stack:** Existing React ^19.2.8, TypeScript ~6.0.2, SVG, CSS, motion/react ^13.4.2, lucide-react ^1.47.0, TanStack React Query ^5.103.2, Vite ^8.3.0, Vitest ^5.0.1, happy-dom ^20.14.5 and desktop @playwright/test 1.64.1.
 
-**Spec:** [Visual direction](../specs/2026-11-01-visual-direction.md), [themes](../specs/2026-11-16-themes-design.md), [motion reference](mockups/2026-12-16-nylra-states.html) and the user requirements recorded below. Draft for Mohammed's review. Baseline `feature/ui-polish-and-fixes` at `4f6434f6`. No stage assignments until approval.
+**Spec:** [Visual direction](../specs/2026-11-01-visual-direction.md), [themes](../specs/2026-11-16-themes-design.md), [motion reference](mockups/2026-12-16-nylra-states.html) and the user requirements recorded below. Approved by Mohammed 2026-12-16 with the review fixes in `79840073`; tasks T1 to T6 are F-177 to F-182 in `docs/frontend/stages.md`. Baseline `feature/ui-polish-and-fixes` at `4f6434f6`.
 
 ## Global Constraints
 

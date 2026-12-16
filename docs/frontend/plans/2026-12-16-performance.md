@@ -60,7 +60,7 @@ grows the page and its memory with no bound.
 **Direction:** page the entries (the newest first, older ones loaded when the person scrolls up),
 and draw only what is near the screen (a virtualised list). This changes how the conversation
 scrolls, pins to the bottom and follows a hash link, and overlaps the jump-to-latest plan
-(`2026-12-16-jump-to-latest.md`). It needs its own plan.
+(`2026-12-16-jump-to-latest.md`). It needs its own plan, and takes in the jump-to-latest plan (Mohammed, 2026-12-16).
 
 ---
 

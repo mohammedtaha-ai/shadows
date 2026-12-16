@@ -2,7 +2,7 @@
 
 **Goal:** A floating button above the composer returns a reader who scrolled up to the live end of the conversation, without disturbing a reader who is reading history.
 
-**Origin:** Task 5 of [NYLRA activity motion](2026-12-16-nylra-activity-motion.md), split out on 2026-12-16 because it rewrites the conversation's scroll ownership and is independent of the artwork. Draft for Mohammed's review. No stage assignments until approval.
+**Origin:** Task 5 of [NYLRA activity motion](2026-12-16-nylra-activity-motion.md), split out on 2026-12-16 because it rewrites the conversation's scroll ownership and is independent of the artwork. Not approved. Mohammed (2026-12-16): it waits for the performance plan ([2026-12-16-performance.md](2026-12-16-performance.md), 1.3 long conversations), which changes the same scrolling, and is planned with it.
 
 **Order:** after the NYLRA plan's Task 4, which also changes `messages.tsx`. Until NYLRA's T2 lands, `JumpToLatest` shows the Lucide `ArrowDown` alone, and the moving mark is added after T2. Paths and the working convention follow the NYLRA plan (`C = web/src/app/conversation`, `W = web/src`, MAP, LOOK).
 
