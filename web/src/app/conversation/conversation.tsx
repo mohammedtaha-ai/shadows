@@ -45,6 +45,7 @@ import { StageChip } from './stage-chip'
 import { StreamBanner } from './stream-banner'
 import { SubagentPanel } from './subagent-panel'
 import { subagentOf } from './tool-text'
+import { useActivityVisual } from './use-activity-visual'
 import { useConversation } from './use-conversation'
 import { useSession } from './use-session'
 import { WaitingMessages } from './waiting-messages'
@@ -170,6 +171,7 @@ function Conversation({
     [],
   )
   const c = useConversation(threadId, showHere, projectId)
+  const activity = useActivityVisual(threadId, c)
   // Open the session with the conversation so its menus are ready for the first message.
   const session = useSession(threadId)
   const carried = useCarriedSend(threadId)
@@ -238,7 +240,7 @@ function Conversation({
               <AnchorChip projectId={projectId} threadId={threadId} />
             </>}
         </>}
-        status={<StatusBadge running={c.running} latest={c.latest} />}
+        status={<StatusBadge running={c.running} latest={c.latest} activity={activity} />}
         controls={<>
             {(!projectWorkspace || SHOW_PLANNER_MODE_SWITCH) && <div
               role="group"
@@ -312,6 +314,7 @@ function Conversation({
             running={c.running}
             latest={c.latest}
             thinking={c.thinking}
+            activity={activity}
             label={c.label}
             context={c.context}
             onOpenSubagent={openAgent}
@@ -324,6 +327,7 @@ function Conversation({
             reply={c.reply}
             running={c.running !== null}
             thinking={c.thinking}
+            activity={activity}
             label={c.label}
             operations={c.operations}
             models={session.state === 'ready' ? session.choices.models : []}

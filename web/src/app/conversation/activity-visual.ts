@@ -25,6 +25,17 @@ export interface ActivityFacts {
   thinking: boolean
 }
 
+/** What the hidden live region says when the state changes, once per change. */
+export const ACTIVITY_TEXT: Record<ActivityState, string> = {
+  thinking: 'Thinking',
+  tool: 'Running a tool',
+  writing: 'Writing the reply',
+  waiting: 'Waiting for your approval',
+  completed: 'Completed',
+  error: 'Failed',
+  idle: '',
+}
+
 export interface ActivityVisual {
   state: ActivityState
   /** The operation the state belongs to; a new one restarts the animation. */

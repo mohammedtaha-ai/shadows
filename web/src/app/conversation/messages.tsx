@@ -13,6 +13,8 @@ import type { MockupSelection } from '@/api/mockups'
 import type { Choice } from '@/api/sessions'
 import type { Operation, ThreadEntry } from '@/api/threads'
 import { type HarnessPolicy, harnessesQuery, policyOf } from '@/api/harnesses'
+import { ActivityMark } from '../activity-mark'
+import { ACTIVITY_TEXT, type ActivityVisual } from './activity-visual'
 import { AYLUL_HARNESS } from './cli-picker'
 import { Entry, ReplyText } from './entry'
 import { ContextMark, type PlanningContextState } from './context-mark'
@@ -44,6 +46,7 @@ export function Messages({
   reply,
   running,
   thinking,
+  activity,
   label,
   operations,
   models,
@@ -93,6 +96,8 @@ export function Messages({
   running: boolean
   /** A turn runs and has said nothing yet. */
   thinking: boolean
+  /** The conversation's NYLRA state; given, it replaces the Thinking pill with one live tail. */
+  activity?: ActivityVisual
   label: string | undefined
 }) {
   const scroller = useRef<HTMLDivElement>(null)
@@ -263,10 +268,16 @@ export function Messages({
               <SubagentCardView card={card} onOpen={onOpenSubagent} />
             </motion.li>
           ))}
-          {thinking && (
+          {activity === undefined && thinking && (
             <motion.li key="waiting" {...appear} className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent-line/30 bg-accent/10 px-3.5 py-1.5">
               <span className="size-2 animate-pulse rounded-full bg-accent-line motion-reduce:animate-none" />
               <span className="text-xs font-medium text-accent-foreground">Thinking</span>
+            </motion.li>
+          )}
+          {activity?.showTail === true && (
+            <motion.li key="activity" {...appear} data-activity-tail className="flex h-[33px] items-center">
+              <ActivityMark key={`${activity.operationId}:${activity.state}`} state={activity.state} size={33} />
+              <span className="sr-only" role="status">{ACTIVITY_TEXT[activity.state]}</span>
             </motion.li>
           )}
           {running && operational !== null && (

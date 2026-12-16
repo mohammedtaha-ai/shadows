@@ -28,6 +28,9 @@ state.
   5.6, 4.4, 4.0 s). Completed and error play once and hold; the rest repeat only while visible.
   A paused, reduced-motion or 20 px or smaller mark shows a still pose (the middle of the
   interval; a plain silhouette at 20 px or smaller) that is still recognizable.
+- Conversation surfaces: one 33 px live tail under the transcript replaces the Thinking pill, and
+  the header badge shows a 16 px still mark of the same state. Operational labels, tool rows,
+  the approval card and the streamed cursor stay; a result plays once for a turn seen running.
 
 ## Project role icons
 

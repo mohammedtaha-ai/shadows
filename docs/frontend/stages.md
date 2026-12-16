@@ -34,7 +34,7 @@ files, RED/GREEN commands and web gates. References: `assets/nylra/`.
 - F-177 · T1 Static NYLRA artwork in the workspace menu (done)
 - F-178 · T2 Seven deterministic poses and animation (amends the LOOK motion line) (done)
 - F-179 · T3 One activity projection for the open conversation (done)
-- F-180 · T4 Show the same state in Chat Mode, Agent Mode and the header
+- F-180 · T4 Show the same state in Chat Mode, Agent Mode and the header (done)
 - F-181 · T5 Mirror activity beside the selected sidebar conversation
 - F-182 · T6 Development motion preview from Companion Studio (web on 5173, studio on 5174)
 

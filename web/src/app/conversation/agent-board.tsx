@@ -11,6 +11,7 @@ import { Planned } from '@/components/ui/planned'
 import { AgentConsole } from './agent-console'
 import { activityRows, currentTodos, liveSteps, stepsOf, withLiveSteps } from './activity-rows'
 import { stepLine } from './activity-text'
+import type { ActivityVisual } from './activity-visual'
 import { StatusBadge } from './status-badge'
 import { SubagentCardView } from './subagent-card'
 import { duration } from './subagent-text'
@@ -35,6 +36,7 @@ export function AgentBoard({
   running,
   latest,
   thinking,
+  activity,
   label,
   context,
   onOpenSubagent,
@@ -52,6 +54,8 @@ export function AgentBoard({
   running: Turn | null
   latest: Turn | null
   thinking: boolean
+  /** The conversation's NYLRA state; the board shows it as a still badge mark, never an animated tail. */
+  activity?: ActivityVisual
   /** What the running turn says it is doing. */
   label: string | undefined
   context: ContextFigures | null
@@ -145,7 +149,7 @@ export function AgentBoard({
                 <span className="text-muted-foreground">Model:</span>
                 <span className="font-medium text-foreground">{modelLabel}</span>
               </div>
-              <StatusBadge running={running} latest={latest} />
+              <StatusBadge running={running} latest={latest} activity={activity} />
             </div>
           </div>
 

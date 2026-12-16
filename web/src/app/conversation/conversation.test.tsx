@@ -5,9 +5,9 @@
 // the turn's durable ending returns it to Send.
 
 import { act } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ThreadEntry } from '@/api/threads'
-import { agentEntry, runningOperation, threadFixture, toolCardEntry, toolCardFixture, userEntry } from '@/test/contract-fixtures'
+import { agentEntry, entryOfKind, runningOperation, threadFixture, toolCardEntry, toolCardFixture, userEntry } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
@@ -198,5 +198,87 @@ describe('Codex replies', () => {
     expect(count('Reading the plan.')).toBe(1)
     expect(a.container.querySelectorAll('[data-entry-kind="tool"]')).toHaveLength(1)
     expect(count('workspace_get')).toBe(1)
+  })
+})
+
+describe('the NYLRA activity tail', () => {
+  const tail = (a: TestApp) => a.container.querySelector('[data-activity-tail]')
+  const header = (a: TestApp) => a.container.querySelector('[aria-live="polite"] svg[data-activity]')
+  const open = async (extra: Record<string, unknown> = {}, operations = [runningOperation()]) => {
+    const a = app = await startApp('/projects/p1/threads/t1', { ...answers({ operations }), ...extra } as never)
+    await until(() => a.sources.some((s) => s.param('thread_id') === 't1'))
+    const stream = a.sources.find((s) => s.param('thread_id') === 't1')!
+    await act(async () => stream.caughtUp(0))
+    return { a, stream }
+  }
+  const tool = (status: string) => JSON.stringify({
+    op: 'op1', id: 'c', tool: 'Bash', kind: 'execute', title: 'Run tests', target: null,
+    lines: null, status, started_at: '2026-10-31T10:00:00Z',
+  })
+
+  it('shows one live tail through thinking, tools and writing, with the same state in the header', async () => {
+    const { a, stream } = await open()
+    await until(() => tail(a)?.querySelector('svg[data-activity="thinking"]') != null)
+    expect(tail(a)?.querySelectorAll('svg[data-activity]')).toHaveLength(1)
+    expect(tail(a)?.querySelector('svg')?.getAttribute('width')).toBe('33')
+    expect(a.container.textContent).not.toContain('Thinking…')
+    await act(async () => stream.emit('tool', tool('in_progress')))
+    await until(() => tail(a)?.querySelector('svg')?.getAttribute('data-activity') === 'tool')
+    expect(header(a)?.getAttribute('data-activity')).toBe('tool')
+    await act(async () => stream.emit('tool', tool('completed')))
+    await act(async () => stream.emit('delta', JSON.stringify({ op: 'op1', text: 'Reading the plan.' })))
+    await until(() => tail(a)?.querySelector('svg')?.getAttribute('data-activity') === 'writing')
+    expect(tail(a)?.querySelectorAll('svg[data-activity]')).toHaveLength(1)
+    expect((a.container.textContent?.split('Reading the plan.').length ?? 1) - 1).toBe(1)
+  })
+
+  it('keeps the approval actions and warning beside the waiting hourglass', async () => {
+    const options = [{ option_id: 'allow', name: 'Allow once', kind: 'allow_once' }]
+    const asked = { ...entryOfKind('permission1', 'PermissionAsked', 'Run a command'), card: { request_id: 'r1', options } }
+    const request = { request_id: 'r1', thread_id: 't1', agent: 'work', title: 'Run a command', options, asked_at: '2026-11-01T12:00:00Z' }
+    const { a } = await open({
+      'GET /api/threads/t1/entries': [userEntry('u1', 'go'), asked],
+      'GET /api/aylul/permissions': [request],
+    })
+    await until(() => tail(a)?.querySelector('svg')?.getAttribute('data-activity') === 'waiting')
+    expect(a.button('Allow once')).toBeDefined()
+    expect(a.text()).toContain('Run a command')
+    expect(tail(a)?.querySelectorAll('svg[data-activity]')).toHaveLength(1)
+  })
+
+  it('does not celebrate old history', async () => {
+    const done = await open({}, [{ ...runningOperation(), status_kind: 'Completed' }])
+    expect(tail(done.a)).toBeNull()
+    expect(done.a.text()).toContain('Completed')
+    app?.unmount()
+    const { a, stream } = await open()
+    await until(() => tail(a) !== null)
+    vi.useFakeTimers()
+    try {
+      await act(async () => { stream.durable(9, 'OperationCompleted', 'op1', { status_kind: 'Completed', cancel_requested: false }) })
+      expect(tail(a)?.querySelector('svg')?.getAttribute('data-activity')).toBe('completed')
+      await act(async () => { await vi.advanceTimersByTimeAsync(4400) })
+      expect(tail(a)).toBeNull()
+      expect(a.text()).toContain('Completed')
+    } finally { vi.useRealTimers() }
+  })
+
+  it('removes a failure after its interval and never shows a stopped turn as a success', async () => {
+    const { a, stream } = await open()
+    await until(() => tail(a) !== null)
+    vi.useFakeTimers()
+    try {
+      await act(async () => { stream.durable(9, 'OperationFailed', 'op1', { status_kind: 'Failed', cancel_requested: false }) })
+      expect(tail(a)?.querySelector('svg')?.getAttribute('data-activity')).toBe('error')
+      await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+      expect(tail(a)).toBeNull()
+    } finally { vi.useRealTimers() }
+    app?.unmount()
+    const stopped = await open()
+    await until(() => tail(stopped.a) !== null)
+    await act(async () => { stopped.stream.durable(9, 'OperationCancelled', 'op1', { status_kind: 'Cancelled', cancel_requested: true }) })
+    await until(() => tail(stopped.a) === null)
+    expect(stopped.a.container.querySelector('svg[data-activity="completed"]')).toBeNull()
+    expect(stopped.a.text()).toContain('Stopped')
   })
 })
