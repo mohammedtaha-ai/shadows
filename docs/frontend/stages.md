@@ -56,6 +56,8 @@ until it ends. Diffs keep their current view inside the row. Depends on B-296.
   its output; a cut output says so; `available: false` shows its line; no fetch for a row
   never opened or still live.
 
+Status: done in `02e8c607`, `520b49d6` (one header, one-line rows) and `44166940` (detail tests). Checked in the browser 2026-12-16 on a Rasid executor thread: rows open alone to the command and its real output.
+
 ### F-173 through F-175 · Linked conversations, previews and task references
 
 - [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `a77873d4`, `ec2b5338`, `fe5b0aac`.
