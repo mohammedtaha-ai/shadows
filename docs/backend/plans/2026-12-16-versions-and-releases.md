@@ -1,6 +1,6 @@
 # Versions, Protocols and Releases
 
-**Status:** draft for Mohammed's approval, 2026-12-16, amended after a second review the same day (hook and external wait separated, R0 trial, compatibility rules, release manifest, late-work and data-folder decisions). Decided in discussion the same day:
+**Status:** draft for Mohammed's approval, 2026-12-16, amended after two reviews the same day and written to execution detail (files, interfaces, RED/GREEN, commit subjects). Decided in discussion the same day:
 the desktop app is named **Shadows**, with AYLUL inside it; every part carries its own version;
 no version is typed by hand; what exists today is version 1 of every protocol.
 
@@ -135,108 +135,212 @@ their signatures, and updates parts together when a protocol requires it. This n
 installer (today `bundle.active` is `false`), signing keys and an update server, so it waits for
 the first MVP installer and goes to `docs/aylul/future.md` with this plan as its reference.
 
-## 3. Tasks
+## 3. Execution rules
 
-Order across both plans: R0 and the performance plan's P0 first (they check assumptions), then R1 and P1, then R2 → R3 → R4 before the performance plan's P5 and P7. Here: R0 → R2. R1 and R3 do not depend on R0. R4 after R3. R5 any time. R1 and R3 touch
-different files and can run side by side.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax. Every value below is decided; where a step says "stop and report", stop: do not choose an alternative yourself.
 
-### R0 · Trial release-please on this repository (backend, small)
+**Global constraints**
 
-- On a throwaway branch, configure the five parts and run `release-please release-pr --dry-run --trace`
-  against commits made for the trial. A dry run only prints the proposed changes, so then apply
-  them on that branch (`release-please release-pr` against a throwaway fork or a local
-  repository copy) and build and test the result. Each row must hold:
+- Start Core work at `crates/shadows-core/src/app.rs`; the protocol constants are the HTTP adapter's own facts (`shadows-http` speaks the wire), so no Core service changes in this plan.
+- No version number is typed in two places. A protocol number is one `const` in its owner; a part version is written only by release-please; the web reads both from generated files.
+- Every new route, field and error is in `api/openapi.json` through utoipa, regenerated, never hand-edited.
+- Commit subjects are given per packet; each commit ends with the repository's attribution trailer. No push.
 
-  | Commit | Expected |
-  |---|---|
-  | `feat(web): …` | only `web` rises |
-  | `fix(core): …` in `crates/` | only `core` rises; every crate inheriting `version.workspace` and `Cargo.lock` follow |
-  | `fix(hook): …` in `apps/desktop/hook/` | only `hook` rises, not `desktop` |
-  | `feat(aylul): …` in `apps/desktop/sidecar/` | only `aylul` rises, not `desktop` |
-  | a change in `apps/desktop/src-tauri/` | `desktop` rises in all three manifests together |
-  | a change in `web/src/desktop/` | `desktop` rises, `web` does not |
-  | one commit touching web and core | both rise |
-  | `docs: …` only | nothing rises |
+**File aliases**
 
-- Check every lockfile after the applied run: the root `Cargo.lock`, `apps/desktop/src-tauri/Cargo.lock`,
-  `apps/desktop/hook/Cargo.lock` and the three `package-lock.json`; then build each part and run
-  its gate.
-- Check the product step: a web-only rise and a core-only rise each give a new product version
-  while `desktop` keeps its number. Record the results as dated evidence. If the Rust strategy cannot carry
-  `crates/*` with the inherited version, stop and report before R2: the fallback is a small
-  script of ours that release-please calls through `extra-files`, decided then.
-- Delete the trial branch once the evidence is written.
+| Alias | Path |
+|---|---|
+| R | `crates/shadows-http/src` |
+| K | `crates/shadows-core/src` |
+| I | `crates/shadows/tests` |
+| D | `apps/desktop/src-tauri` |
+| DS | `apps/desktop/sidecar/src` |
+| DH | `apps/desktop/hook/src` |
+| W | `web/src` |
+| A | `web/src/api` |
+| CI | `.github/workflows` |
+| MAP-B / MAP-F | `docs/codebase/README.md` / `docs/frontend/codebase/README.md` |
+
+A changed module updates its `contract.yaml` in the same commit (R, D, DS, DH and the web modules each have one).
+
+**Check commands**
+
+- **Rust (Core)** from root: `cargo fmt --all --check`, the named tests, `cargo test -p shadows --test codemap` when a file is added.
+- **Wire** after Core tests: in PowerShell `$env:UPDATE_OPENAPI='1'; cargo test -p shadows --test openapi; Remove-Item Env:UPDATE_OPENAPI`, then the same test without the variable; inspect the `api/openapi.json` diff; then `npm --prefix web run gen:api`.
+- **Desktop** from `apps/desktop`: `cargo test --manifest-path src-tauri/Cargo.toml`, `cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings`, `npm run typecheck`, `npm --prefix sidecar test`, `cargo test --manifest-path hook/Cargo.toml`.
+- **Web** from `web/`: `npm run typecheck`, `npm run lint`, `npm run build`, `npx vitest run src/codemap.test.ts src/architecture` plus the named tests.
+- Run every RED command first and see it fail for the stated reason; GREEN repeats it.
+
+**Order:** R0 and the performance plan's P0 first. R1 and R3 are independent of R0 and of each other. R2 after R0. R4 after R3. R5 any time. R3 and R4 land before the performance plan's P5 and P7.
+
+## 4. Tasks
+
+### R0 · Prove release-please on this repository (backend, small)
+
+**Why:** release-please roots each part at one folder and its Rust strategy expects one crate per package; our Core shares one workspace version over `crates/*`, and `web/src/desktop/` belongs to another part. Prove the configuration before R2 depends on it.
+
+**Files:** Create `docs/evidence/2026-12-16-release-please-trial.md`. Everything else lives on a throwaway branch `trial/release-please` that is deleted after the evidence is written.
+
+- [ ] On `trial/release-please`, add `release-please-config.json` and `.release-please-manifest.json` exactly as in R2's reference below.
+- [ ] Make one trial commit per row of the table, each touching only the named path, with the given subject. Run `npx release-please@16 release-pr --dry-run --trace --repo-url=<the repository> --target-branch=trial/release-please --token=$env:GH_TOKEN` after the last one. Record the proposed version of every part:
+
+  | Commit subject | Path touched | Expected |
+  |---|---|---|
+  | `feat(web): trial` | `web/src/app/home.tsx` (a comment) | only `web` rises (minor) |
+  | `fix(core): trial` | `crates/core-threads/src/lib.rs` (a comment) | only `core` rises (patch); `Cargo.toml` `[workspace.package] version` changes |
+  | `fix(hook): trial` | `apps/desktop/hook/src/lib.rs` | only `hook` rises |
+  | `feat(aylul): trial` | `apps/desktop/sidecar/src/app.ts` | only `aylul` rises |
+  | `fix(desktop): trial` | `apps/desktop/src-tauri/src/lib.rs` | only `desktop` rises, in all three manifests |
+  | `fix(desktop): trial` | `web/src/desktop/auth.ts` | only `desktop` rises; `web` does not |
+  | `feat(web,core): trial` | one file in each of `web/` and `crates/` | `web` and `core` rise |
+  | `docs: trial` | `docs/README.md` | nothing rises |
+
+- [ ] Apply the proposed release pull request on a disposable copy of the repository (a fork or `git clone` of the trial branch pushed to a private scratch repository), then: `cargo metadata --format-version 1 --no-deps` reports the new Core version for every crate; `cargo build --locked` passes or reports `Cargo.lock` must change; the three `package-lock.json` (`web/`, `apps/desktop/`, `apps/desktop/sidecar/`) carry the new versions; `apps/desktop/src-tauri/Cargo.lock` and `apps/desktop/hook/Cargo.lock` carry the new desktop and hook versions; each part builds.
+- [ ] Write the evidence: the table with actual results, the lockfile findings, the release-please version used. Delete the trial branch and the scratch repository.
+- [ ] **Stop and report** instead of continuing to R2 if any row differs from Expected. The known risks and their decided fixes, to be confirmed by the evidence and written into R2 only by the controller:
+  - `exclude-paths` not honoured for the root `core` package → `core` gets the path `crates` and the root `Cargo.toml` is an `extra-files` entry.
+  - `web/src/desktop/` cannot reach `desktop` → a commit there must use the scope `desktop`, and a small step of ours in `release.yml` re-labels it (designed then).
+  - `Cargo.lock` not updated → `release.yml` runs `cargo update --workspace --offline` on the release branch and commits the lockfile to the release pull request.
+- [ ] Commit (on the work branch, the evidence only) `git commit -m "docs: release-please trial evidence"`.
 
 ### R1 · Rename the desktop app to Shadows (desktop, medium)
 
-- `tauri.conf.json`: `productName` `Shadows`, `identifier` `app.shadows.desktop`.
-- `apps/desktop/src-tauri/Cargo.toml` and `apps/desktop/package.json`: `nylra-desktop` →
-  `shadows-desktop`; `main.rs` calls `shadows_desktop::run()`.
-- `windows/mod.rs`: tray id, tooltip, "Open Shadows" and "Quit Shadows". `lib.rs`: the
-  startup failure text.
-- Test temp names in `native_login/protected_store.rs`; `tests/desktop-bootstrap.spec.ts`;
-  `apps/desktop` docs and `docs/aylul` mentions of the app's name.
-- **Not renamed in this task:** the generated `nylra-v1.d.ts` and `NYLRA_BACKEND_URL` /
-  `NYLRA_DEV_CA`, which name the separate account backend's API (owner
-  `shadows-backend/api/nylra-v1.d.ts`). OPEN: the account backend is to be rebuilt from scratch
-  (Mohammed, 2026-12-16); its name, its API file and these two variables are decided with that
-  rebuild. Closes when the rebuilt backend's plan names its API.
-- The new identifier means a new data folder (`%APPDATA%\app.shadows.desktop`). Mohammed decided
-  2026-12-16 that the data under `app.nylra.desktop` (sign-in and local settings) is not carried
-  over: the first start of Shadows signs in afresh. The old folder is left untouched for him to
-  delete.
-- Tests: the desktop gate (`aylul.yml`), the bootstrap Playwright test, a search that finds no
-  `NYLRA` as the app's name outside the character and the backend API.
+**Why:** the product a person installs is Shadows; NYLRA is the companion character only.
+
+**Files:** Modify `D/tauri.conf.json`, `D/Cargo.toml`, `D/Cargo.lock`, `D/src/main.rs`, `D/src/lib.rs`, `D/src/windows/mod.rs`, `D/src/native_login/protected_store.rs`, `D/examples/auth_state.rs`, `D/examples/native_fixture.rs`, `apps/desktop/package.json`, `apps/desktop/package-lock.json`, `apps/desktop/tests/desktop-bootstrap.spec.ts`, `apps/desktop/README.md`, `apps/desktop/AGENTS.md`, `apps/desktop/CLAUDE.md`, `D/src/contract.yaml`, `docs/aylul/` pages that name the app.
+
+**Not changed:** `apps/desktop/src/api/generated/nylra-v1.d.ts`, `provenance.json`, `NYLRA_BACKEND_URL`, `NYLRA_DEV_CA` (the account backend, OPEN below); the companion character's name NYLRA anywhere.
+
+- [ ] Write the RED check in `apps/desktop/tests/desktop-bootstrap.spec.ts`: the window title and the tray tooltip read `Shadows`. Add a node test `apps/desktop/tests/companion/app-name.test.ts` that reads `D/tauri.conf.json` and asserts `productName === 'Shadows'` and `identifier === 'app.shadows.desktop'`, and reads `apps/desktop/package.json` and `D/Cargo.toml` and asserts the name `shadows-desktop`.
+- [ ] RED: `node --test apps/desktop/tests/companion/app-name.test.ts` fails on `NYLRA`.
+- [ ] Change exactly:
+
+  | File | From | To |
+  |---|---|---|
+  | `D/tauri.conf.json` | `"productName":"NYLRA"`, `"identifier":"app.nylra.desktop"` | `"productName":"Shadows"`, `"identifier":"app.shadows.desktop"` |
+  | `D/Cargo.toml` | `name = "nylra-desktop"` | `shadows-desktop` (the library crate becomes `shadows_desktop`) |
+  | `D/src/main.rs` | `nylra_desktop::run()` | `shadows_desktop::run()` |
+  | `D/src/lib.rs` | `"NYLRA native runtime failed"` | `"Shadows native runtime failed"` |
+  | `D/src/windows/mod.rs` | `"Open NYLRA"`, `"Quit NYLRA"`, tray id `"nylra"`, tooltip `"NYLRA"` | `"Open Shadows"`, `"Quit Shadows"`, `"shadows"`, `"Shadows"` |
+  | `D/src/native_login/protected_store.rs` | test temp names `nylra-native-test-`, `nylra-replace-test-` | `shadows-native-test-`, `shadows-replace-test-` |
+  | `apps/desktop/package.json` | `"name": "nylra-desktop"` | `"shadows-desktop"` |
+
+  Then `cargo update --manifest-path D/Cargo.toml -p shadows-desktop --offline` and `npm --prefix apps/desktop install --package-lock-only` to refresh the two lockfiles. Search `rg -n "NYLRA|nylra" apps/desktop -g '!node_modules' -g '!dist' -g '!*.d.ts' -g '!provenance.json'`; every remaining hit must be the character, the account backend variables, or a test of them. Stop and report any other hit.
+- [ ] The data folder becomes `%APPDATA%\app.shadows.desktop`. Do not migrate or delete `app.nylra.desktop` (Mohammed, 2026-12-16: sign in again on first start).
+- [ ] GREEN: the RED test, the Desktop checks, `npx --prefix apps/desktop playwright test tests/desktop-bootstrap.spec.ts`.
+- [ ] Commit `git commit -m "feat(desktop)!: the desktop app is named Shadows"`.
+
+OPEN: the account backend (`nylra-v1.d.ts`, `NYLRA_BACKEND_URL`, `NYLRA_DEV_CA`) is to be rebuilt from scratch (Mohammed, 2026-12-16); its name is decided with that rebuild. Closes when the rebuilt backend's plan names its API.
 
 ### R2 · Release tooling computes every part's version (backend, medium)
 
-- Add `release-please-config.json` and `.release-please-manifest.json` with the five parts,
-  their paths, exclusions and the desktop `extra-files`, as proven in R0. In the same commit set
-  `web/package.json` to 0.1.0, so every part starts at 0.1.0 and the manifest check passes from
-  the first run.
-- Add `.github/workflows/release.yml`: release-please on `main`, opening the release pull
-  request; tags and GitHub releases per part when it merges. No installer is built yet.
-- Add the CI check that every manifest of a part equals `.release-please-manifest.json`.
-- The release workflow also writes `release/shadows.json`, the product manifest, from the
-  manifest file: `{"product":"Shadows","version":…,"components":{"desktop","core","web","aylul","hook"}}`.
-  The product has **its own version**, not the desktop's: it rises whenever any part it contains
-  rises, by the largest step among them (a part's minor rise makes a product minor rise, only
-  patches make a product patch). This rule is ours, a small step in the release workflow that
-  reads the parts' new versions; it is generated, never edited. So a web-only or core-only change
-  still gives a new Shadows version, while `desktop` keeps its number.
-- Commit style: `CONTRIBUTING.md` names the Conventional Commit types and scopes and which part
-  each scope reaches.
-- Tests: a dry run (`release-please release-pr --dry-run --trace`) on the branch lists the five parts
-  with their next versions; the manifest check fails when one manifest is edited by hand.
+**Why:** nobody types a version; each part rises only when its own files change, and the product version follows its parts.
 
-### R3 · Protocol versions announced by Core (backend, medium)
+**Files:** Create `release-please-config.json`, `.release-please-manifest.json`, `CI/release.yml`, `.github/scripts/versions-match.mjs`, `.github/scripts/versions-match.test.mjs`, `.github/scripts/product-manifest.mjs`, `.github/scripts/product-manifest.test.mjs`, `CHANGELOG.md` files are created by the tool, not by hand. Modify `web/package.json`, `web/package-lock.json`, `CI/ci.yml`, `CONTRIBUTING.md`. Apply any decided fix from R0's evidence.
 
-- `shadows-http`: one constant per protocol (`api`, `events`, `external_wait`), `GET /api/version`
-  answering the product name, Core's version (from the crate) and the protocol lists. Its line in the
-  `shadows-http` contract, its schema in `api/openapi.json`, and the decision in the Core API
-  owner spec (`docs/core/specs/2026-09-21-persistence-api-and-migrations-design.md`), amended
-  in place.
-- `external_wait`: the request carries its version; Core refuses an unknown one with a clear
-  error and its own version list.
-- `hook`: the hook's `v` and the sidecar's accepted value become one constant on each side, and
-  the sidecar refuses an unknown `v` with a plain answer the hook prints.
-- `sidecar`: the desktop sends its `sidecar` version in its first message; the sidecar refuses
-  an unknown one.
-- CI: the `oasdiff` breaking-change check against `main`.
-- Tests: the route answers outside the desktop; the external-wait, hook and sidecar refusals; a removed field
-  in a fixture schema fails the breaking-change check unless `api` rises.
+**Interfaces:** `versions-match.mjs` exits 1 and prints each mismatch when any manifest of a part differs from `.release-please-manifest.json`. `product-manifest.mjs <previous release/shadows.json> <.release-please-manifest.json>` writes `release/shadows.json` and prints the product version.
+
+- [ ] Write `versions-match.test.mjs` (node:test, fixtures in a temp folder): equal manifests pass; `apps/desktop/src-tauri/tauri.conf.json` at a different version fails naming that file; `web/package.json` at 0.0.0 against 0.1.0 fails. Write `product-manifest.test.mjs`: parts `{web 0.1.0→0.2.0}` raise the product minor; `{core 0.1.0→0.1.1}` alone raises the product patch; no change keeps it; the output lists all five parts.
+- [ ] RED: `node --test .github/scripts/versions-match.test.mjs .github/scripts/product-manifest.test.mjs`.
+- [ ] Set `web/package.json` `"version": "0.1.0"` and refresh its lockfile with `npm --prefix web install --package-lock-only`.
+- [ ] Write the configuration (adjusted only by R0's evidence):
+
+```json
+// release-please-config.json
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bump-minor-pre-major": true,
+  "separate-pull-requests": false,
+  "include-component-in-tag": true,
+  "tag-separator": "-",
+  "packages": {
+    ".": {
+      "component": "core", "release-type": "simple",
+      "exclude-paths": ["web", "apps", "docs", ".github", "runtime", "code-intelligence"],
+      "extra-files": [{ "type": "toml", "path": "/Cargo.toml", "jsonpath": "$.workspace.package.version" }]
+    },
+    "web": { "component": "web", "release-type": "node", "exclude-paths": ["web/src/desktop"] },
+    "apps/desktop": {
+      "component": "desktop", "release-type": "node",
+      "exclude-paths": ["apps/desktop/sidecar", "apps/desktop/hook"],
+      "extra-files": [
+        { "type": "json", "path": "src-tauri/tauri.conf.json", "jsonpath": "$.version" },
+        { "type": "toml", "path": "src-tauri/Cargo.toml", "jsonpath": "$.package.version" }
+      ]
+    },
+    "apps/desktop/sidecar": { "component": "aylul", "release-type": "node" },
+    "apps/desktop/hook": { "component": "hook", "release-type": "rust" }
+  }
+}
+// .release-please-manifest.json
+{ ".": "0.1.0", "web": "0.1.0", "apps/desktop": "0.1.0", "apps/desktop/sidecar": "0.1.0", "apps/desktop/hook": "0.1.0" }
+```
+
+- [ ] `CI/release.yml`: on push to `main` only, `googleapis/release-please-action@v4` with the two files, `permissions: contents: write, pull-requests: write`; when it reports releases created, run `node .github/scripts/product-manifest.mjs` and attach `release/shadows.json` to a GitHub release tagged `shadows-v<product version>`. No installer, no signing. When the action opens or updates its pull request, the same job runs `versions-match.mjs` on that branch.
+- [ ] `CI/ci.yml` Required — Linux: a step `Versions — every manifest of a part agrees` running `node .github/scripts/versions-match.mjs` and the two node tests.
+- [ ] `CONTRIBUTING.md`: a table of commit scopes → part (`core`, `web`, `desktop`, `aylul`, `hook`), the rule that `web/src/desktop/` uses `desktop`, that `!` marks a break, and that versions are never edited by hand.
+- [ ] GREEN: the RED tests; `node .github/scripts/versions-match.mjs` on the branch exits 0; `npx release-please@16 release-pr --dry-run --trace ...` lists the five parts at 0.1.0 with no proposed release for unchanged parts.
+- [ ] Commit `git commit -m "ci: release-please computes every part's version and the product manifest"`.
+
+### R3 · Protocol versions announced and checked (backend + desktop, medium)
+
+**Why:** a part must know whether it can talk to the other before it tries.
+
+**Files:** Create `R/version.rs`, `I/version_route.rs`. Modify `R/lib.rs`, `R/routes/core.rs`, `R/openapi.rs`, `R/external_wait.rs`, `R/failure/mod.rs`, `K/error.rs`, `R/contract.yaml`, `I/openapi.rs`, `I/grants.rs`, `api/openapi.json`, `docs/core/specs/2026-09-21-persistence-api-and-migrations-design.md`, MAP-B, `CI/ci.yml`; `DS/hooks/server.ts`, `DS/hooks/server.test.ts`, `DS/rpc.ts`, `DS/handlers.ts`, `DS/handlers.test.ts`, `DS/contract.yaml`; `DH/lib.rs`, `apps/desktop/hook/contract.yaml`; `D/src/sidecar/mod.rs`, `D/src/contract.yaml`.
+
+**Interfaces:**
+
+```rust
+// R/version.rs — the only place these numbers are written.
+pub(crate) const API: u32 = 1;
+pub(crate) const EVENTS: u32 = 1;
+pub(crate) const EXTERNAL_WAIT: u32 = 1;
+
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(crate) struct Protocols { pub api: Vec<u32>, pub events: Vec<u32>, pub external_wait: Vec<u32> }
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(crate) struct Version { pub product: &'static str, pub core: &'static str, pub protocols: Protocols }
+
+#[utoipa::path(get, path = "/api/version", tag = "meta",
+    responses((status = 200, description = "Core's version and the protocol versions it serves", body = Version)))]
+pub(super) async fn version() -> axum::Json<Version> {
+    axum::Json(Version {
+        product: "shadows",
+        core: env!("CARGO_PKG_VERSION"),
+        protocols: Protocols { api: vec![API], events: vec![EVENTS], external_wait: vec![EXTERNAL_WAIT] },
+    })
+}
+```
+
+The OpenAPI document's `info` gains `x-shadows-protocols: {"api":1,"events":1,"external_wait":1}`, written in `R/openapi.rs` from the same constants, so the web generator reads them without a second copy.
+
+- [ ] Core tests in `I/version_route.rs`: `GET /api/version` answers 200 with `product: "shadows"`, `core` equal to `CARGO_PKG_VERSION`, each list `[1]`, with no desktop runtime configured (unlike `/api/runtime`); the OpenAPI `info.x-shadows-protocols` equals the route's numbers. In `I/grants.rs`: a `task-wait` body with `"protocol": 2` answers 400 `PROTOCOL_UNSUPPORTED` with `"supported":[1]` in its detail; a body without `protocol` behaves exactly as today.
+- [ ] RED: `cargo test -p shadows --test version_route` and `cargo test -p shadows --test grants task_wait`.
+- [ ] Register `crate::version::version` with `.routes(routes!(...))` in `R/routes/core.rs` beside `crate::openapi::serve`. Add `ErrorCode::ProtocolUnsupported` in `K/error.rs` and `Failure::protocol_unsupported(supported: &[u32])` (400) in `R/failure/mod.rs`. In `R/external_wait.rs` add `protocol: Option<u32>` to `TaskWait` (absent means 1); a value not equal to `EXTERNAL_WAIT` returns that failure before the bearer check.
+- [ ] Amend the owner spec in place: a section "Versions" stating rules 1–6 of Layer 2 above and the 404 fallback table.
+- [ ] Breaking-change check in `CI/ci.yml` Required — Linux, after the OpenAPI test: fetch `api/openapi.json` from `origin/main` to `$RUNNER_TEMP/base.json` and run `docker run --rm -v "$PWD:/w" -v "$RUNNER_TEMP:/b" tufin/oasdiff breaking /b/base.json /w/api/openapi.json --fail-on ERR`. When it fails and `R/version.rs` `API` did not rise in the same pull request, the step fails with "a breaking API change needs a new api protocol version". First run `oasdiff breaking --help` in the container; if the flags differ, stop and report.
+- [ ] Hook ↔ sidecar: in `DH/lib.rs` replace the literal `"v": 1` with `const PROTOCOL: u32 = 1;`. In `DS/hooks/server.ts` add `export const HOOK_PROTOCOL = 1` and compare `value?.v !== HOOK_PROTOCOL`; on a mismatch only, reply `{}` (never block the agent) and write `aylul-sidecar: hook_protocol_unsupported\n` to stderr once per process. Test both in `DS/hooks/server.test.ts` and the hook's existing request test.
+- [ ] Desktop ↔ sidecar: add the method `hello` to `METHODS` in `D/src/sidecar/mod.rs` and to `DS/handlers.ts`: params `{protocol: number}`, result `{protocol: 1}` when equal, error code `protocol_unsupported` (added to `ERROR_CODES` in `DS/rpc.ts`) otherwise. `Sidecar::start` calls `hello` with `SIDECAR_PROTOCOL = 1` before returning and fails start with that code. Tests: `DS/handlers.test.ts` for both answers; a Rust test in the sidecar module that a mismatched `hello` fails start.
+- [ ] GREEN: the RED commands, `cargo test -p shadows --test openapi --test grants`, Wire, Desktop checks.
+- [ ] Commit `git commit -m "feat(core): announce protocol versions and refuse unknown external-wait, hook and sidecar versions"`.
 
 ### R4 · The web reads the versions (frontend, small)
 
-- `gen:api` writes the protocol numbers the web was built against; the client follows the table
-  in Layer 2 rule 4.
-- Tests: one per row of that table, including a 404 from an older Core and a re-read after a
-  reconnect to a Core with a different version.
+**Why:** the web must refuse plainly, or fall back, instead of failing in odd ways against a Core it does not match.
 
-### R5 · Record Layer 3 (docs, small)
+**Files:** Create `web/scripts/protocols.mjs`, `A/protocols.generated.ts`, `A/version.ts`, `A/version.test.ts`, `W/app/version-gate.tsx`, `W/app/version-gate.test.tsx`. Modify `web/package.json` (`gen:api`), `A/schema.d.ts`, `W/app/shell.tsx`, the api and app contracts, MAP-F.
 
-- `docs/aylul/future.md`: the release manifest and partial updates, and supporting the previous
-  protocol version, with this plan as reference and the trigger that starts them (the first MVP
-  installer).
-- `docs/aylul/future.md`: an **About Shadows** page in Settings listing each part's version and
-  whether their protocols agree, for diagnosis and support.
+**Interfaces:** `protocols.generated.ts` exports `BUILT_FOR = {api:1, events:1, external_wait:1} as const`, written by `protocols.mjs` from `api/openapi.json` `info.x-shadows-protocols`. `A/version.ts` exports `versionQuery` (queryOptions, key `['version', DAEMON_URL]`, `staleTime: Infinity`, `retry: false`) and `type Compatibility = {kind:'ok'; streams:boolean; entryPages:boolean} | {kind:'older-core'} | {kind:'mismatch'; core:string}` with `compatibility(answer: Version | 'missing'): Compatibility`. `VersionGate({children})` renders children unless the kind is `mismatch`.
+
+- [ ] Tests in `A/version.test.ts`, one per row: a 404 answer gives `older-core` (and the app runs, without streams or pages); `api:[1]` gives `ok`; `streams` absent gives `streams:false`; `entry_pages` absent gives `entryPages:false`; `api:[2]` gives `mismatch`. In `W/app/version-gate.test.tsx`: `mismatch` shows "Shadows' service (core <version>) does not match this window. Update or restart Shadows." and makes no other API call; reconnecting after the stream reports `failed` then `live` refetches `versionQuery` once.
+- [ ] RED: `npx vitest run src/api/version.test.ts src/app/version-gate.test.tsx`.
+- [ ] Append `&& node scripts/protocols.mjs` to `gen:api`; run it; commit both generated files. In `W/app/shell.tsx` wrap the routed content in `VersionGate`. Invalidate `versionQuery` when `useProjectConnection` turns from `failed` to `live`. Export `useCompatibility()` from `A/version.ts` for the performance plan's P6 and P8.
+- [ ] GREEN: the RED tests and the Web checks; CI's "API types match" step also covers `protocols.generated.ts`.
+- [ ] Commit `git commit -m "feat(web): read Core's protocol versions and refuse a mismatched service plainly"`.
+
+### R5 · Record what waits (docs, small)
+
+**Files:** Modify `docs/aylul/future.md`.
+
+- [ ] Add two rows, each naming this plan and its trigger (the first MVP installer): the release manifest with signed partial updates and serving the previous protocol version; an **About Shadows** page in Settings listing each part's version and whether their protocols agree.
+- [ ] Commit `git commit -m "docs: partial updates and About Shadows wait for the first installer"`.
