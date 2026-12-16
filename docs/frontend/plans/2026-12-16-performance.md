@@ -171,3 +171,131 @@ scrolls, pins to the bottom and follows a hash link, and overlaps the jump-to-la
   (`GET`) retries by itself once after 2 seconds and then shows Retry. A change never retries by
   itself: it shows Retry, and since a mutating command carries its `CommandId`, a retried change
   is answered once and never applied twice.
+
+---
+
+## 5. Tasks
+
+**Status:** proposed with the decisions above, for Mohammed's approval. On approval the tasks
+enter stages as B and F numbers. Each task starts at `AppCore` (`crates/shadows-core/src/app.rs`)
+for Core, or the code map for the web, and stops and reports if the named owner is wrong. Each
+updates its contract and the code map in the same commit. A new dependency's commit says it is a
+library for infrastructure. Web checks per task: the named tests, `npm run typecheck`,
+`npm run lint`, `npm run build`, `npx vitest run src/codemap.test.ts src/architecture`.
+
+Order: P1, P2 and P3 are independent. P4 → P5 → P6. P7 → P8. P9 last.
+
+### P1 · Core: an executor thread is refused before anything starts (small)
+
+- **Today:** `core-harness/src/live.rs` starts the adapter (`node`) and only then asks
+  `Setups::for_opening` (`setup.rs`), which refuses an executor thread with no attempt
+  (`an executor thread opens only for its attempt`). Every refused open starts and kills a process.
+- **Change:** move the kind check to the start of the open path, before the spawn, with the same
+  error. `for_opening` keeps its check as the second guard.
+- **Test:** opening an executor thread that has no attempt answers the same error and spawns
+  nothing (the live count and the process spawn log stay unchanged).
+
+### P2 · Core: an ordinary request times out at 30 seconds (small)
+
+- **Change:** a timeout layer in `shadows-http`'s router (`lib.rs`, beside the trace layer)
+  answers an ordinary request that runs past 30 s with an `ErrorBody` (`REQUEST_TIMEOUT`, 504).
+- **Exceptions, named in one table beside the layer**, each with its own bound plus 10 s: the
+  streams (`/api/subscribe`, `/api/projects/{id}/events`, `/api/rechecks/{recheck}/output` and
+  P5's stream: none), the Codex marketplace read (120 s), native installs and removals (90 s),
+  opening a session (`POST /api/threads/{id}/session`), and code tool reads that wait for a
+  language server (120 s). Before setting the table, read every route's Core bound again
+  (`Duration::from_secs` in the owning crates) and add any above 30 s.
+- **Tests:** a route stub that sleeps past the bound answers 504 with the body; a stream and a
+  listed route are not cut at 30 s; the table names only routes that exist (checked against the
+  route list).
+
+### P3 · Web: waiting, timeouts and retries (small)
+
+- **Change:**
+  - `web/src/app-root.tsx`: the one `QueryClient` gets `retry: 1` with a 2 s delay for queries
+    and `retry: 0` for mutations (today queries retry 3 times by default).
+  - `web/src/api/transport/index.ts`: each request carries a timeout from the same classes as
+    P2 (30 s, or the listed bound plus margin), and a timed-out call becomes a `Problem` the
+    screens already know how to show, with Retry.
+  - A pending view shows "Still waiting…" after 10 s (`page-pending.tsx` and the shared pending
+    states), and an error with Retry when the call fails or times out.
+  - A change retried by the person sends the same `CommandId`, so Core answers it once.
+- **Tests:** a query that fails retries once after 2 s, then shows Retry; a mutation never
+  retries by itself; "Still waiting…" appears at 10 s and not before; a timeout shows Retry; a
+  retried change sends the same `CommandId`.
+
+### P4 · Web: one stream holder per browser (medium)
+
+- **Change:** `web/src/stream/thread-registry.ts` already shares one connection per key inside a
+  tab. Lift the holder into a `SharedWorker` (`web/src/stream/stream-worker.ts`, a module worker
+  Vite builds): tabs ask the worker for `thread:<id>` and `project:<id>`, the worker opens each
+  key once, keeps its last `seq`, and fans frames out; a tab's frames arrive exactly as from its
+  own `EventSource` today, so the reducers in `thread-stream.ts` do not change. A key closes
+  when its last tab lets go; the worker closes with the last tab. Where `SharedWorker` is missing
+  the registry connects per tab as today.
+- **Tests:** two tabs (two worker ports in the test) on one thread open one connection; the
+  second tab gets the replay from the worker's `seq`; closing one tab keeps the other live;
+  closing both closes the connection; the fallback path is today's.
+- **Live check:** four tabs on one conversation, a fifth request answers at once (the 1.1
+  reproduction).
+
+### P5 · Core: one stream for many subscriptions (medium)
+
+- **Change:** the Events service, which owns `subscribe` and `subscribe_project`, gains a
+  multiplexed subscription: `GET /api/streams?client=<id>` opens one SSE, and
+  `POST /api/streams/{client}/subscriptions` adds or drops `{thread_id, after}` and
+  `{project_id, after}`. Every frame carries its subscription key; each subscription replays
+  from its own `after`, then `caught-up`, then live, exactly as its single route does. The
+  single routes stay for the fallback and for other clients. Owner: the Events service and
+  `shadows-http/src/sse.rs`.
+- **Tests:** two subscriptions on one stream each replay and go live independently; dropping one
+  stops only its frames; an unknown client answers 404; a reconnect with each `after` loses and
+  repeats nothing.
+
+### P6 · Web: the worker uses the one stream (medium)
+
+- **Change:** the P4 worker opens P5's stream once and adds or drops subscriptions as tabs come
+  and go, routing frames by key to the same subscribers.
+- **Tests:** six tabs on six different conversations hold one connection; a dropped tab's
+  subscription is removed on the daemon.
+- **Live check:** six tabs on six conversations, a seventh request answers at once.
+
+### P7 · Core: a conversation is read in pages (medium)
+
+- **Today:** `Threads::entries` (`core-threads/src/lib.rs`) returns the whole conversation, and
+  the client refetches the whole of it each time an entry is added during a turn
+  (`web/src/stream/use-thread-stream.ts` invalidates the entries query): a 580-entry
+  conversation is 560 KB per refetch.
+- **Change:** `GET /api/threads/{id}/entries` takes `before=<ordinal>` and `limit` (default
+  and max 200) and answers the newest entries before that ordinal, widened so a turn's tool calls
+  are never split, with `has_more`. `around=<ordinal>` answers the page holding that entry, for a
+  hash link to an old entry. With no parameters it answers the newest page.
+- **Tests:** paging walks a 580-entry fixture back to the start with no gap or repeat; a page
+  boundary inside a turn's tool run widens to the whole run; `around` holds its entry; ordering
+  is by ordinal.
+
+### P8 · Web: the conversation draws only what is near the screen (large)
+
+- **Change:**
+  - The entries query becomes paged: newest page first, older pages when the person reaches the
+    top, the page holding a hash link's entry when one is followed. A new entry during a turn
+    refetches the newest page only.
+  - `messages.tsx` draws a virtualised list (`@tanstack/react-virtual`, a new dependency, a
+    library for infrastructure) with measured row heights, so long replies, open tool boxes and
+    images keep their place.
+  - The scroll-follow rules move into one owner with the jump-to-latest button, taking in
+    [2026-12-16-jump-to-latest.md](2026-12-16-jump-to-latest.md) Task 1 (pin boundary, smooth
+    jump, manual scroll wins, hash link first), adapted to the virtual list.
+- **Tests:** the jump-to-latest plan's tests, plus: reaching the top loads the older page once
+  and keeps the reader's place; a hash link to an entry three pages back lands on it; a
+  580-entry fixture mounts far fewer rows than entries; a new entry during a turn refetches the
+  newest page only.
+- **Live check:** the 580-entry Rasid conversation opens, scrolls to its start and back, and
+  follows a live turn.
+
+### P9 · Checks: performance and unused dependencies (small)
+
+- A repeatable check, written up as evidence: load time and memory of the 580-entry
+  conversation, and requests answering with six tabs open, before P4 and after P8.
+- `cargo machete` and `npx knip` run once by hand; what they find is removed or recorded. They
+  join CI only if they find something.
