@@ -29,6 +29,13 @@ Then open `http://localhost:5173` in any browser. To reach a daemon somewhere
 other than `http://127.0.0.1:4318`, set `VITE_SHADOWS_URL` (for example in
 `web/.env.local`).
 
+## NYLRA motion preview
+
+`npm run dev` also serves `http://localhost:5173/activity-studio.html`, a development-only
+page that plays NYLRA's seven activity poses with a pause, seek, speed and size control.
+It reads no daemon data and is not part of the production build or the desktop build.
+AYLUL Character Studio (`apps/desktop/studio.html`) links to it.
+
 ## The API types
 
 `src/api/schema.d.ts` is generated from the daemon's OpenAPI document,

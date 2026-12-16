@@ -20,6 +20,7 @@ test("the bundle check recognises tests and fixtures by their module id", () => 
 test("production includes companion and excludes studio modules and remote assets", async () => {
   const ids: string[] = [];
   const resources: string[] = [];
+  const code: string[] = [];
   const chunks=new Map<string,{ids:string[];imports:string[]}>();
   const htmlFiles:string[]=[];
   const built = await build({
@@ -32,6 +33,7 @@ test("production includes companion and excludes studio modules and remote asset
         generateBundle(_options, bundle) {
           for (const output of Object.values(bundle)) {
             if (output.type === "chunk") {
+              code.push(output.code);
               chunks.set(output.fileName,{ids:output.moduleIds.map(id=>id.replaceAll('\\','/')),imports:[...output.imports,...output.dynamicImports]});
               ids.push(
                 ...output.moduleIds.map((id) => id.replaceAll("\\", "/")),
@@ -67,6 +69,11 @@ test("production includes companion and excludes studio modules and remote asset
   assert.ok(
     !ids.some((id) => id.includes("/companion/studio/")),
     "development studio must not be bundled",
+  );
+  assert.ok(
+    !ids.some((id) => id.includes("activity-studio")) &&
+      ![...resources, ...code].some((value) => value.includes("activity-studio") || value.includes("localhost:5173")),
+    "the web activity preview and its link must not reach companion output",
   );
   assert.ok(
     !ids.some(isTestModule),

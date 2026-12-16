@@ -86,7 +86,17 @@ cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
 
 Browser checks use installed Chrome with synthetic IPC; they do not establish
 native focus, tray behavior or a real provider response. The development server
-exposes `studio.html` separately; production excludes the studio.
+exposes `studio.html` separately; production excludes the studio. The studio page links
+(an ordinary new-tab link, nothing loaded) to the web client's NYLRA motion preview, which
+needs the web dev server the project already runs:
+
+```sh
+npx --prefix web vite web
+npx --prefix apps/desktop vite apps/desktop --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Open `http://127.0.0.1:5174/studio.html`, follow "Activity motion" to
+`http://localhost:5173/activity-studio.html`. The browser checks use their own port, 4173.
 
 The explicit automated native regression
 `AYLUL_RUN_NATIVE=1 node --test apps/desktop/tests/desktop-bootstrap.spec.ts`

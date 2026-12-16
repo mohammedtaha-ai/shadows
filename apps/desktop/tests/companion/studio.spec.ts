@@ -270,3 +270,13 @@ test("export failure shows error", async ({ page }) => {
   await studio.getByRole("button", { name: "Export PNG" }).click();
   await expect(studio.getByRole("alert")).toContainText("export");
 });
+test("character studio offers the local motion preview", async ({ page }) => {
+  await page.goto("/studio.html");
+  const link = page.getByRole("link", { name: "Activity motion" });
+  await expect(link).toHaveAttribute(
+    "href",
+    "http://localhost:5173/activity-studio.html",
+  );
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+});
