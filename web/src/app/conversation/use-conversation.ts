@@ -110,6 +110,8 @@ export function useConversation(threadId: string, onShowHere?: (show: PlanShowFr
     running,
     latest: latestTurn(turns),
     reply: shown,
+    /** The turn the shown reply belongs to; only the running turn's counts as writing. */
+    replyOperationId: reply.op,
     // Between its turn-end and its durable ending a turn still runs, but has
     // finished talking.
     thinking: running !== null && shown === null && stream.lastTurnEnd?.op !== running.id,

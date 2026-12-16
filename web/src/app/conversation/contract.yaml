@@ -90,6 +90,13 @@ planning_anchor:
 refresh_pinning:
   conversation: "pins conversation refresh for %s covers all five plan kinds; all five kinds refresh the entire workflows family, the project design and agreement versions."
 
+activity_visual:
+  owner: activity-visual.ts, use-activity-visual.ts
+  state: "One state per open conversation, computed once: a live approval of the running turn outranks a pending tool call, which outranks the running turn's own streaming reply, which outranks thinking. A stopped, disconnected or ended turn claims nothing live. With no running turn the newest Completed turn reads completed, Failed reads error, anything else idle; Core's status is read, never derived."
+  proof: "A tool frame counts only for the running operation and only while pending or in progress; writing needs the reply of the running operation, still live, with text. A waiting request must match thread and request in the live waiting list and not name another operation (matchingPermission, also used by the permission card)."
+  ending: "A result shows in the transcript for one interval (4400 ms completed, 4000 ms error) only when the turn was seen running on a live, caught-up stream; an initial terminal snapshot shows the static result. A new operation, a disconnect or unmount clears it."
+  tested_by: ["prioritizes live approval over tool over writing", "celebrates a result seen live once, and never an initial terminal snapshot"]
+
 permission_cards:
   presentation: "A glow surface and a text-labelled warning pill distinguish a live request; palette and surfaces remain in index.css."
   owner: permission-card.tsx
