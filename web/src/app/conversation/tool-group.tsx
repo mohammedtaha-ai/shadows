@@ -1,5 +1,6 @@
 // One job: a run of tool calls drawn as one line that opens into a framed list of
-// rows, each opening alone to its command and result; a lone call is its own row.
+// rows, each opening alone to its command and result; a lone call is its own row,
+// and inside a turn box the run is the framed rows alone.
 
 import { cn } from 'cn'
 import { useLocation } from '@tanstack/react-router'
@@ -177,17 +178,16 @@ function StepLine({
         <span aria-hidden className="size-3.5 shrink-0" />
       )}
       <StatusMark step={step} />
-      <span dir="auto" className="min-w-0 break-words text-foreground/90">
+      {/* One line, cut with an ellipsis: the full text is the hover title and, opened, the code block. */}
+      <span dir="auto" title={line.text} className="min-w-0 truncate text-foreground/90">
         {line.text}
-        {line.counts !== null && (
-          <span className="ms-2 rounded-md border border-accent-line/30 bg-accent-softer/90 px-1.5 py-0.5 font-mono text-2xs font-medium text-accent-line tabular-nums">
-            {line.counts}
-          </span>
-        )}
-        {step.status === 'failed' && (
-          <span className="ms-1.5 font-medium text-destructive">failed</span>
-        )}
       </span>
+      {line.counts !== null && (
+        <span className="shrink-0 rounded-md border border-accent-line/30 bg-accent-softer/90 px-1.5 py-0.5 font-mono text-2xs font-medium text-accent-line tabular-nums">
+          {line.counts}
+        </span>
+      )}
+      {step.status === 'failed' && <span className="shrink-0 font-medium text-destructive">failed</span>}
       {time !== null && (
         <span className="ms-auto shrink-0 ps-2 font-mono text-2xs text-faint-foreground tabular-nums">
           {time}
@@ -195,7 +195,7 @@ function StepLine({
       )}
     </>
   )
-  const headClass = 'flex w-full items-start gap-2 text-start text-xs text-muted-foreground'
+  const headClass = 'flex w-full min-w-0 items-center gap-2 text-start text-xs text-muted-foreground'
   return (
     <div
       id={step.ordinal === null ? undefined : `entry-${step.ordinal}`}
@@ -238,6 +238,7 @@ export const ToolGroup = memo(function ToolGroup({
   forkThreadId,
   forkEntryId,
   source,
+  inTurn = false,
 }: {
   steps: readonly ToolStep[]
   /** The members' ordinals joined: a stable key for a link and for memo. */
@@ -247,6 +248,8 @@ export const ToolGroup = memo(function ToolGroup({
   forkEntryId?: string
   /** Where an ended call's input and output are read; none, and its rows do not open for them. */
   source?: ToolSource
+  /** Inside a turn box, whose header already opens and sums the run: the rows alone. */
+  inTurn?: boolean
 }) {
   const busy = steps.some(running)
   const now = useElapsed(busy)
@@ -278,9 +281,21 @@ export const ToolGroup = memo(function ToolGroup({
   const failed = steps.filter((step) => step.status === 'failed').length
   const time = groupTime(steps, busy, now)
 
+  const rows = (
+    <ol className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
+      {steps.map((step) => (
+        <li key={step.key}>
+          <StepLine step={step} now={now} source={source} />
+        </li>
+      ))}
+    </ol>
+  )
+
   return (
     <>
-      {only !== undefined ? (
+      {inTurn ? (
+        rows
+      ) : only !== undefined ? (
         <div
           id={only.ordinal === null ? undefined : `entry-${only.ordinal}`}
           className="surface-panel rounded-xl px-3 py-2"
@@ -319,15 +334,7 @@ export const ToolGroup = memo(function ToolGroup({
               </span>
             )}
           </button>
-          {open && (
-            <ol className="mt-2.5 divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
-              {steps.map((step) => (
-                <li key={step.key}>
-                  <StepLine step={step} now={now} source={source} />
-                </li>
-              ))}
-            </ol>
-          )}
+          {open && <div className="mt-2.5">{rows}</div>}
         </div>
       )}
       {!busy && (

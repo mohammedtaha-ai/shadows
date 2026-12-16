@@ -41,6 +41,25 @@ it('a_finished_turn_shows_one_summary_line_and_opens_on_click', async () => {
   expect(a.text()).toContain('Read five.ts')
 })
 
+it('an_open_turn_box_lists_its_tool_rows_directly_without_a_second_summary', async () => {
+  const notice: ThreadEntry = {
+    ...entryOfKind('n1', 'UserMessage', 'instructions'),
+    author: { kind: 'Executor', id: 'x1' },
+    card: card as unknown as ThreadEntry['card'],
+  }
+  const tools = ['one', 'two', 'three'].map((word) => toolEntry(`t-${word}`, `Read ${word}.ts`))
+  const a = (open = await startApp('/projects/p1/threads/t1', answers({ entries: [notice, ...tools] })))
+  const summary = 'Received a notice from Executor (sonnet), ran 3 tools'
+  await until(() => a.button(summary) !== undefined)
+  await act(async () => a.button(summary)?.click())
+  await until(() => a.text().includes('Read one.ts'))
+  const box = a.container.querySelector('[data-entry-kind="turn"]')
+  // The box's own header is the only one that opens the run.
+  expect(box?.querySelectorAll('button[aria-expanded]:not([aria-label])')).toHaveLength(1)
+  expect(a.text()).not.toContain('Read 3 files')
+  expect(box?.querySelectorAll('[data-entry-kind="tool"] ol > li')).toHaveLength(3)
+})
+
 it('the_planner_text_between_tools_stays_outside_and_splits_the_box', async () => {
   const notice: ThreadEntry = {
     ...entryOfKind('n1', 'UserMessage', 'instructions'),

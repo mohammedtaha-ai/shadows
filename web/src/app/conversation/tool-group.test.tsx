@@ -6,6 +6,7 @@ import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   runningOperation,
+  threadFixture,
   toolCardEntry,
   toolCardFixture,
   userEntry,
@@ -38,11 +39,14 @@ const card = (id: string, extra: Partial<ToolCallCard> = {}) =>
 const read = (id: string, extra: Partial<ToolCallCard> = {}) =>
   toolCardEntry(`e-${id}`, `Read ${id}.ts`, card(id, extra))
 
+// AYLUL's turns fold into no turn box, so its runs keep their own summary line; a Planner's
+// runs are the rows of the turn box (turn-box.test.tsx).
 async function open(entries: ReturnType<typeof read>[], url = '/projects/p1/threads/t1') {
-  const a = (app = await startApp(
-    url,
-    answers({ entries: [userEntry('u1', 'go'), ...entries], operations: [runningOperation()] }),
-  ))
+  const routes = answers({ entries: [userEntry('u1', 'go'), ...entries], operations: [runningOperation()] })
+  const aylul = { ...threadFixture, harness: 'aylul' }
+  routes['GET /api/threads/t1'] = aylul
+  routes['GET /api/projects/p1/threads'] = [aylul]
+  const a = (app = await startApp(url, routes))
   await until(() => a.sources.length > 0)
   act(() => a.pushFrame('caught-up', { seq: 0 }))
   await until(() => a.container.querySelector('[data-entry-kind="tool"]') !== null)
@@ -66,6 +70,20 @@ describe('a tool group', () => {
     expect(a.text()).toContain('Read a.ts')
     expect(a.text()).toContain('Read b.ts')
     expect(a.text()).not.toMatch(/\b1\.\s/)
+  })
+
+  it('a long command keeps its row to one cut line, with the whole of it on hover', async () => {
+    const command = 'Run cd /work; git status --short; ' + 'echo "step"; '.repeat(40)
+    const a = await open([
+      read('a'),
+      toolCardEntry('e-b', command, card('b', { tool: 'Bash', kind: 'execute', target: null })),
+    ])
+    await act(async () => summary()?.click())
+    const line = [...a.container.querySelectorAll<HTMLElement>('span[title]')].find((el) =>
+      el.title.startsWith('Run cd /work'),
+    )
+    expect(line?.className).toContain('truncate')
+    expect(line?.title).toBe(line?.textContent)
   })
 
   it('a running group is open, spins, and counts its seconds', async () => {

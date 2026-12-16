@@ -360,10 +360,14 @@ components:
     # is not drawn here; `Messages` draws it as a `ToolGroup`.
   ToolGroup:
     signature: "(props: { steps: readonly ToolStep[]; ordinals: string; forkProjectId?: string;
-      forkThreadId?: string; forkEntryId?: string; source?: ToolSource }) => JSX.Element"
+      forkThreadId?: string; forkEntryId?: string; source?: ToolSource; inTurn?: boolean }) =>
+      JSX.Element"
     # Memoised. One step is a line; two or more are a summary button (words, total time,
     # '· N failed') that opens into one framed list of rows, divided by thin lines and not numbered. Open while a step runs, unless the person
-    # chose; a link to a member's ordinal opens it. A failed step's `error` shows under its
+    # chose; a link to a member's ordinal opens it. With `inTurn` (`Messages` sets it for a run
+    # inside a `TurnBox`) there is no summary and no inner box: the framed rows alone, under the
+    # box's one header. A row's line is one line cut with an ellipsis, its full text the hover
+    # `title`; an opened command's code block carries it whole. A failed step's `error` shows under its
     # line, clamped to six lines with Show all. Copy takes each step's line. An edit step with a diff
     # (or counts without one) opens `ToolDiff` in its row. A row of an ended call with a `callId`
     # opens alone and reads the call once, only when opened, from `source` (the thread or the

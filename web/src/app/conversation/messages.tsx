@@ -179,7 +179,7 @@ export function Messages({
     () => (sourceKind === undefined || sourceId === undefined ? undefined : { kind: sourceKind, id: sourceId }),
     [sourceKind, sourceId],
   )
-  const drawRow = (row: Row) => row.kind === 'text' ? (
+  const drawRow = (row: Row, inTurn = false) => row.kind === 'text' ? (
     <motion.li key={row.key} {...appear}>
       <ReplyText text={row.text} />
     </motion.li>
@@ -189,6 +189,7 @@ export function Messages({
       row={row}
       answered={answered.get(row.steps.at(-1)?.key ?? row.key)}
       toolSource={source}
+      inTurn={inTurn}
       {...forkProps(row, forkFrom, forkAt)}
     />
   ) : (
@@ -243,7 +244,7 @@ export function Messages({
           {blocks.map((block) => block.kind === 'turn' ? (
             <motion.li key={block.key} {...appear} data-entry-kind="turn">
               <TurnBox summary={block.summary} live={block.live} ordinals={block.ordinals}>
-                {block.inside.map(drawRow)}
+                {block.inside.map((row) => drawRow(row, true))}
               </TurnBox>
             </motion.li>
           ) : drawRow(block.row))}
@@ -289,6 +290,7 @@ function ToolRow({
   row,
   answered,
   toolSource,
+  inTurn,
   forkProjectId,
   forkThreadId,
   forkEntryId,
@@ -296,6 +298,8 @@ function ToolRow({
   row: Extract<Row, { kind: 'tools' }>
   answered: string | undefined
   toolSource: ToolSource | undefined
+  /** Drawn inside a turn box: the rows without their own summary. */
+  inTurn: boolean
   forkProjectId?: string
   forkThreadId?: string
   forkEntryId?: string
@@ -305,6 +309,7 @@ function ToolRow({
       <ToolGroup
         steps={row.steps}
         {...(toolSource === undefined ? {} : { source: toolSource })}
+        inTurn={inTurn}
         ordinals={row.steps.flatMap((step) => (step.ordinal === null ? [] : [step.ordinal])).join(',')}
         {...(forkProjectId !== undefined && forkThreadId !== undefined && forkEntryId !== undefined
           ? { forkProjectId, forkThreadId, forkEntryId }
