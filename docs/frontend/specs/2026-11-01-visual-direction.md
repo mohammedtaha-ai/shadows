@@ -19,6 +19,10 @@ state.
 - Surfaces: the design's panel, glow, active-pill and grid-backdrop treatments, built on
   the palette tokens so they hold in light mode.
 - Motion: bounded; no continuous decorative animation. Reduced motion is respected.
+- Identity: the Shadows workspace menu shows NYLRA, a four-piece violet-to-pink leaf, as static
+  inline SVG (20 px in the menu, 33 px in a transcript row, 16 px in the header, 14 px in the
+  sidebar). Its stops are the `--nylra-*` tokens in both themes. The AYLUL workspace keeps its
+  leaf. The mark is decorative: text names every state.
 
 ## Project role icons
 

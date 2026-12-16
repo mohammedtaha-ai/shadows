@@ -31,7 +31,7 @@ Every task's checks run from `web/`: the tests it names, then `npm run typecheck
 [Approved plan](plans/2026-12-16-nylra-activity-motion.md) · run in order, each with the plan's
 files, RED/GREEN commands and web gates. References: `assets/nylra/`.
 
-- F-177 · T1 Static NYLRA artwork in the workspace menu
+- F-177 · T1 Static NYLRA artwork in the workspace menu (done)
 - F-178 · T2 Seven deterministic poses and animation (amends the LOOK motion line)
 - F-179 · T3 One activity projection for the open conversation
 - F-180 · T4 Show the same state in Chat Mode, Agent Mode and the header

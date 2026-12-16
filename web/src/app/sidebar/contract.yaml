@@ -25,6 +25,9 @@ project_conversation_roles: >
   project's catalog label in the link's accessible name. The decorative SVG
   has no tab stop. Unavailable artwork uses the neutral faceted outline.
   Profile-scoped AYLUL conversation rows keep their own presentation.
+workspace_mark: >
+  The Shadows workspace menu shows the static NYLRA mark (20px, no animation); the
+  AYLUL workspace keeps its leaf.
 version: 1
 status: current
 source: web/src/app/sidebar

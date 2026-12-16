@@ -122,3 +122,20 @@ it('the agent list holds the AYLUL project’s stream', async () => {
   })
   await until(() => app!.sources.some(source => source.url.includes('/projects/ay1/')))
 })
+it('shows a static NYLRA only in Shadows', async () => {
+  app = await startApp('/', { ...answers(), 'GET /api/aylul/providers': [{ slug: 'fixture', models: [] }],
+    'GET /api/aylul/agents': { project_id: 'ay1', agents: [{ slug: 'work', name: 'Work' }] } })
+  await until(() => button('Workspace') !== null)
+  const trigger = () => button('Workspace')!
+  const mark = () => trigger().querySelector('svg[data-activity="idle"]')
+  expect(mark()?.getAttribute('width')).toBe('20')
+  expect(trigger().querySelector('animate')).toBeNull()
+  const item = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(i => i.textContent?.includes(name))
+  act(() => trigger().click())
+  await until(() => item('AYLUL') !== undefined)
+  act(() => item('AYLUL')!.click())
+  await until(() => trigger().textContent?.includes('AYLUL') === true)
+  expect(mark()).toBeNull()
+  act(() => trigger().click())
+  await until(() => item('Shadows') !== undefined)
+})
