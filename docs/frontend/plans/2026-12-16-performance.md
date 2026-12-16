@@ -4,32 +4,33 @@
 
 **Goal:** Keep ordinary calls responsive with multiple tabs open, fetch only new transcript data during a turn, and keep the reader anchored while long replies stream.
 
-**Architecture:** Core Events owns resumable subscriptions, Runs owns check output, Threads owns ordinal reads and Harness owns adapter eligibility. HTTP translates those operations. A web worker shares transport across tabs of one origin and daemon, each tab retains its own query cache, and the conversation uses one measured viewport for history and follow.
+**Architecture:** Core Events owns resumable subscriptions, Runs owns check output, Threads owns ordinal reads and Harness owns adapter eligibility. HTTP translates those operations. Each tab carries all its subscriptions on one multiplexed connection and keeps its own query cache, and the conversation uses one measured viewport for history and follow.
 
 **Tech Stack:** Rust 1.94+, Tokio, axum, utoipa-axum, SQLx 0.9 and SQLite. Web uses React 19, Vite 8, TypeScript 6, @tanstack/react-query 5.103.2, openapi-fetch, Motion, Lucide, Vitest and happy-dom. P9 alone adds a web runtime dependency, `@tanstack/react-virtual@3.15.0` with `@tanstack/virtual-core@3.21.0` for layout infrastructure.
 
 **Spec:** [Core API and replay](../../core/specs/2026-09-21-persistence-api-and-migrations-design.md), [harness](../../core/specs/2026-09-24-harness-controls-design.md), [visual direction](../specs/2026-11-01-visual-direction.md), [NYLRA](2026-12-16-nylra-activity-motion.md), [jump behavior](2026-12-16-jump-to-latest.md), and the proposed wire contracts in §4 below. Read these with the owner contracts named per task.
 
-**Status:** Revised draft, 2026-12-16. Supersedes the task breakdown at `960279bb`. Reviewed against the web integration through `e3d3ae64` (F-182). NYLRA has landed through the Studio integration. Rebase the task's line references on the integrated branch by symbol before execution. Preserve that work. No implementation approval or stage allocation is implied.
+**Status:** Revised draft, 2026-12-16, amended after the controller's review against the code (deadline gaps, protocol versions, a per-tab stream instead of a shared worker, one contiguous history range, measurement on a real daemon). Supersedes the task breakdown at `960279bb`. Reviewed against the web integration through `e3d3ae64` (F-182). NYLRA has landed through the Studio integration. Rebase the task's line references on the integrated branch by symbol before execution. Preserve that work. No implementation approval or stage allocation is implied.
 
 ## Global Constraints
 
 - “Every task in Core begins at `crates/shadows-core/src/app.rs`.” Follow its service and contract. Keep SQL inside the owning store and keep HTTP types out of Core.
 - “One rule, one method, one owner.” Never duplicate turn status, permission settlement, executor eligibility, replay ordering or tool grouping rules.
-- “Motion: bounded; no continuous decorative animation. Reduced motion is respected.” Use the current NYLRA component with its 33 px conversation mark and 1.25× rate.
+- “Motion: bounded. A live activity indicator repeats only while its activity is true.” Reduced motion is respected. Use the current NYLRA component with its 33 px conversation mark and 1.25× rate.
 - Ordinary server deadline 30 s, slow feedback 10 s, one eligible read retry after 2 s, no automatic mutation retries. A proposed 5 s client grace allows the server error body to arrive.
 - Last 200 entries by default, hard maximum 200 per response. Keep tool groups continuous in presentation. Preserve the existing array route. Every cursor is scoped to one thread.
 - Durable seq, thread ordinal and command ID are different identifiers. Never use one as another. Never infer a missing event from a gap in global seq.
+- Every new wire contract carries a protocol version from [versions and releases](../../backend/plans/2026-12-16-versions-and-releases.md): `streams` 1 (P5) and `entry_pages` 1 (P7), announced by `GET /api/version` (its R3). The web reads them from the generated client, never from a hand-typed number. R3 lands before P5 and P7.
 - Existing Core origin and origin guard, explicit allowed origins, response redaction, tab-specific plan-show, read-only executor and deleted views, Stop, Queue, forks, approvals and reconnect behavior remain acceptance requirements.
 - No second composition root, raw UI fetch, per-sidebar-row subscription, global browser history cache, extra build cache, provider execution in fixtures, real user text in evidence or edits to generated schemas by hand.
 
 ## Review Focus
 
 1. A response is lost after Core applied a change. A second click must preserve intent without repeating the side effect (P2b, P3b).
-2. A tab joins during a streamed answer, another disappears, then Core restarts. Replay must not duplicate text, cross tabs or cause every subscriber to reconnect independently (P4–P6).
+2. A tab opens during a streamed answer, another closes, then Core restarts. Replay must not duplicate text or cross tabs (P5, P6).
 3. An old card changes while the head advances by more than 200 rows. The cache must retain history, update that card and finish the streamed handoff exactly once (P7, P8).
 4. A hash targets a folded tool amid a prepend, image resize and dock change. The target must open without jumping back to the bottom or stealing keyboard focus (P9).
-5. A hidden tab, blocked worker, slow subscriber or running check must not exhaust the connection pool or leave unbounded queues, orphan adapters or timers (P1, P4–P6, P10).
+5. A hidden tab, slow subscriber or running check must not exhaust the connection pool or leave unbounded queues, orphan adapters or timers (P1, P5, P6, P10).
 
 ---
 
@@ -41,9 +42,8 @@
 | P1 | [Adapter preflight](#p1--reject-an-unowned-executor-before-adapter-work) | The rejected open never creates an adapter |
 | P2a, P2b | [HTTP policy](#p2a--classify-route-deadlines-once) | Timeout responses preserve cleanup and long-running protocols |
 | P3a, P3b | [Web recovery](#p3a--request-deadlines-cancellation-and-retry-classification) | Only eligible reads retry, uncertain writes recover safely |
-| P4a, P4b | [Worker](#p4a--shared-transport-engine-with-late-join-recovery) | Two tabs share identical subscriptions |
 | P5a, P5b | [Core delivery](#p5a--events-owns-multiplex-subscription-sets) | One connection carries independent resumable keys |
-| P6 | [Multiplex transport](#p6--replace-the-worker-per-key-sources-with-one-connection) | The shared worker opens one physical stream |
+| P6 | [Multiplex transport](#p6--one-multiplexed-connection-per-tab) | Each tab opens one physical stream |
 | P7 | [Entry API](#p7--add-bounded-ordinal-reads-without-changing-the-array-route) | Stable bounded pages and old clients coexist |
 | P8a, P8b | [Incremental cache](#p8a--page-transport-and-a-race-safe-transcript-cache) | Fresh entries do not refetch history |
 | P9a, P9b | [Viewport](#p9a--measure-logical-blocks-and-preserve-row-state) | Scroll, jumps, tools and approvals survive recycling |
@@ -51,7 +51,7 @@
 
 ## 1. Evidence and limits
 
-- The original four-tab reproduction saw a projects GET wait over 8 s and recover after three tabs closed. HTTP/1.1 SSE can consume the browser's per-host connection budget. The current ThreadStream releases a hidden document after 30 s. P0 must distinguish a short queue stall, background throttling and permanent starvation. Use actual network queue timing.
+- The original four-tab reproduction saw a projects GET wait over 8 s and recover after three tabs closed. HTTP/1.1 SSE can consume the browser's per-host connection budget. The current ThreadStream releases a hidden document after 30 s, so only tabs visible at the same moment hold connections: one multiplexed connection per tab (P5, P6) needs six tabs visible at once to fill the budget, which the shared worker's late-join replay, leases and acknowledgements would cost far more to prevent. The shared worker is dropped from this delivery. P0 must distinguish a short queue stall, background throttling and permanent starvation. Use actual network queue timing.
 - The previous draft cited both 365 KB and 560 KB for 580 entries. These are unverified historical figures. In the review's read-only sample the visible Rasid list had 10 threads, maximum 273 entries (199,505 response bytes, 43 ms in one local call), the serialized last 200 occupied 127,310 bytes, and 27 operations occupied 21,171 bytes. Among 16 execution threads the maximum was 54. Reproduce 580 synthetically. No claim about browser render time follows from a daemon GET.
 - The existing `refresh.ts` invalidates entries on live ThreadEntryAppended and Operation* events and reconciles at caught-up. Deltas alone do not request the whole thread. An isolated three-page invalidation with installed Query 5.103.2 refetched [0,1,2]. P8 separates range reads and reconciliation.
 - Current `list_thread_entries` projects `design_target_resolution.status`. Old cards can change. `shownReply` also uses ordinals and a fetch timestamp. Loading old pages must never count as a fresh end-of-turn read.
@@ -86,12 +86,12 @@ All paths below are repository-relative. Expand these aliases literally in stage
 - **Rust** from root: `cargo fmt --all --check`, `cargo test -p shadows --test codemap` for mapped files, and the named integration tests. No workspace-wide gate per commit.
 - **Wire** after the Rust tests: in PowerShell set `$env:UPDATE_OPENAPI='1'`, run `cargo test -p shadows --test openapi`, remove it with `Remove-Item Env:UPDATE_OPENAPI` in finally, then rerun the test without the variable. Inspect the intended diff in `api/openapi.json`. The dependent web packet starts with `npm --prefix web run gen:api` and includes `A/schema.d.ts`. Preserve the two ownership scopes. Serialize wire commits in order P2 → P5 → P7 so a generated diff never includes a concurrent contract change.
 - **Web** from `web/`: `npm run typecheck`, `npm run lint`, `npm run build`, `npx vitest run src/codemap.test.ts src/architecture` plus focused tests. Keep test-only code out of production. Green means every process exits 0 and the named assertions ran.
-- **Commit** from root: stage each expanded file explicitly via `git add -- <individual paths>`. Review `git diff --cached --check` and `git diff --cached --stat`. Use the exact subject at the end of the packet, no attribution trailers. Do not stage concurrent work, push or switch branches.
+- **Commit** from root: stage each expanded file explicitly via `git add -- <individual paths>`. Review `git diff --cached --check` and `git diff --cached --stat`. Use the exact subject at the end of the packet, followed by the repository's attribution trailer. Do not stage concurrent work, push or switch branches.
 
 ## 3. Scheduling
 
 1. P0 captures the baseline before changes. P1 can then run independently. P2a → P2b → P3a → P3b deliver request behavior.
-2. P4a → P4b reduces duplicate same-key connections. P5a → P5b can be developed once the stream contract is accepted. P6 requires P4b, P5b and the generated types. The old routes remain usable throughout.
+2. P5a → P5b → P6 give each tab one connection. P6 requires P5b, the generated types and versions R3/R4. The old routes remain usable throughout as `events` 1.
 3. P7 → P8a → P8b → P9a → P9b deliver history. P8b also needs integrated NYLRA and the current tool row implementation. P6 and P8b both touch the refresh path, so land P6 first. Do not build the old scroll hook as a second implementation.
 4. P10 compares the same fixture and browser settings. Owner-specific B/F IDs are allocated after approval. Keep evidence, automated checks, browser checks and real-provider acceptance distinct.
 
@@ -107,6 +107,7 @@ Use `docs/shared/requests/TEMPLATE.md` and the [shared request process](../../sh
 
 ### Wire decisions
 
+- Versions: `GET /api/version` lists `streams: [1]` and `entry_pages: [1]` once these land. The web uses the multiplexed stream only when `streams` shares a version with it, and paged reads only when `entry_pages` does; otherwise it keeps the per-key routes and the whole-array read. No capability is guessed from `openapi.json`.
 - New stream handshake: `GET /api/streams` returns SSE. First event `ready` carries JSON `{version:1,connection_id:string}`. Core allocates a fresh random UUIDv4 per connection. Never accept a client-selected reusable handle. No connection id in a logged URL. All controls use `PUT /api/streams/subscriptions` with JSON `{connection_id, revision, subscriptions:[{kind,id,generation,after}]}`. Kinds are thread, project, recheck. For recheck after must equal 0. Revision and generation start at 1. Integers must be safe nonnegative JS integers. Keys are tuples, duplicate keys fail validation. PUT replaces the desired set atomically. A retry of identical revision and body returns the original `{revision}`, a stale revision or changed body at equal revision returns 409. This is connection-local desired state, no durable command or database row. Empty set releases all keys. Unknown/expired handle 404. Reject malformed or >64 keys with 400 before changing the set. Restrict control to the opening origin (including absent origin on both sides for trusted non-browser clients) through the existing guard. Keep handles out of logs.
 - SSE event `frame` carries JSON `{kind,id,generation,event,data}` where data is the exact **string** previously given to EventSource listeners. Keep plain fatal messages, empty lagged payloads and serialized JSON distinct. `event` includes the existing names and a per-key `subscription-error` with a stable code string. A new generation is a new subscription. A retained generation ignores later cursor movement in control snapshots and continues uninterrupted. Drop queued stale-generation frames on both ends. One heartbeat event `ping` with data `{}` every 15 s, even when idle. Disconnect is never Stop.
 - History: `GET /api/threads/{id}/entries/page` accepts optional `limit` (1–200, default 200) plus at most one exclusive `before`, exclusive `after` or inclusive target `around`. Response `EntryPage {items:ThreadEntry[], has_older:boolean, has_newer:boolean, head_ordinal:number|null}`, ascending ordinal. Empty history returns [] with false flags and null head. Missing around target 404. Invalid selectors/range 400. Additional `GET /api/threads/{id}/entries/{entry_id}` returns the projected ThreadEntry if it belongs to that thread, else 404. Static page path must win over the dynamic ID. Existing `GET /entries` remains a complete array. No change to operation history or other readers' response types.
@@ -117,31 +118,14 @@ Use `docs/shared/requests/TEMPLATE.md` and the [shared request process](../../sh
 
 **Why:** The previous byte counts conflict, and an 8 s stall can finish before the 30 s hidden-tab grace expires. Separate browser queueing, server work and rendering before assigning a cause.
 
-**Files:** Create `B/.gitignore`, `B/package.json`, `B/package-lock.json`, `B/fixture.mjs`, `B/daemon.mjs`, `B/measure.mjs`, `B/measure.test.mjs`, `B/README.md`, `docs/evidence/2026-12-16-performance-baseline.md`. Read `W/test/fake-daemon.ts`, `W/test/contract-fixtures.ts`, `I/stream_frames.rs`. Keep benchmark tooling isolated from the web build.
+**Files:** Create `B/.gitignore`, `B/package.json`, `B/package-lock.json`, `B/seed.mjs`, `B/measure.mjs`, `B/measure.test.mjs`, `B/README.md`, `docs/evidence/2026-12-16-performance-baseline.md`.
 
-**Interfaces:** `fixture(count, seed=16)` produces synthetic thread entries and operations. `startDaemon({port, count, transport})` returns a loopback HTTP/1.1 server with `close()`, `emit(event)` and counters. `runCase({tabs, distinct, count, mode})` returns numeric samples and environment metadata. No real project data.
+**How:** measure the real product. Start `shadows serve` on a disposable data directory and port (never the person's database or daemon), seed it through the public API with synthetic conversations of 19, 200, 580 and 1,000 entries (markdown, a long code block, a folded tool run of 350 calls, an image), and serve the built web with `vite preview`. Drive Chrome with `playwright@1.64.1` (the desktop's version), one fresh context per case.
 
-- [ ] Write `node:test` cases `fixture order and privacy` and `counts queued and closed streams`. Assert `assert.equal(new Set(rows.map(r=>r.id)).size,580)`, ascending ordinals, exactly 350 adjacent tool calls in the large-run case, two open held responses returning to zero on abort.
-- [ ] RED from root: `node --test web/performance/measure.test.mjs` fails before fixture and counters exist.
-- [ ] Ignore only the local node_modules, results and build-output directories in B/.gitignore. Write aggregate results to `web/performance/results/baseline.json` and `web/performance/results/candidate.json`. Add a private ESM runner package with dev-only `playwright@1.64.1` matching the desktop test version. Run `npm --prefix web/performance install --save-dev --save-exact playwright@1.64.1` once, then use npm ci. Use installed Chrome, one fresh context per case and multiple pages within that context. Never import another workspace's node_modules.
-- [ ] Model p1/t1 using the existing fixture shapes, GET projects/threads/detail/entries/operations, shell metadata, session POST and SSE routes. Serve deterministic JSON in memory, deny unknown paths and record them. Use a real local HTTP server on 127.0.0.1:4398 with allowed origin http://127.0.0.1:5198 and OPTIONS support. No browser route mocking for connection tests. Set VITE_SHADOWS_URL for the child Vite process only. Run Vite build from web with `--outDir performance/build-output`, preview that same outDir on 5198 with strict port, always shut down children and pages in finally. Never use a user's daemon or kill an existing listener.
-- [ ] Run 19, 200, 580, 1,000 and 10,000 entries. Include markdown, a late image, a long code block, a folded tool group, a pending permission and a 350-tool operation. Drive one 100-append burst and one sequence of 100 spaced appends. Keep fixture seed, viewport 1030×901, browser version, build mode and CPU settings in output. For 1/4/6/10 pages test same and distinct threads. Measure a projects GET immediately, at 8 s and after 35 s. Record actual visibilityState per page and a separate all-visible windows run. Bound every probe to 8 s, record timeouts as failures even when a later probe succeeds.
-- [ ] Record request counts, returned bytes by route, connection high-water and final open count, queue wait via Chrome Network timing, first visible durable entry via MutationObserver, long tasks via PerformanceObserver, DOM rows, JS heap after settling and React commit counts via a separate profiling build (record React DevTools Profiler commits manually in a distinct 580-row run). Use `performance.now()` in one clock domain. Report warm-up separately and 5 measured repetitions per scenario, median and worst, no timeouts discarded. Use 30 lightweight GET probes for p95. Store summaries only.
-- [ ] GREEN: rerun node tests, then `node web/performance/measure.mjs --phase baseline`. Expect a complete matrix including recorded failures, zero unrecognized requests and cleanup. Write measured results, commit SHA and commands in evidence. A failed baseline is allowed, an incomplete measurement is not.
-**Implementation reference**
-
-```js
-// B/measure.mjs — calculate from samples including every timed-out probe.
-function p95(samples) {
-  const values = [...samples].sort((a,b) => a-b)
-  return values.length ? values[Math.ceil(values.length * .95)-1] : null
-}
-const counts = [19,200,580,1000,10000]
-const topology = [[1,false],[4,false],[4,true],[6,true],[10,true]]
-// Run transcript sizes on one page. Run topology at 580 rows separately.
-// A timed-out probe contributes 8000 ms AND increments the failure count.
-```
-
+- [ ] Write `node:test` cases for the seed (unique IDs, ascending ordinals, no real text) and for cleanup (every child process and page closed in `finally`).
+- [ ] RED from root: `node --test web/performance/measure.test.mjs` fails before the seed exists.
+- [ ] Measure, five repetitions each, median and worst, timeouts kept as failures: entries bytes and requests per route; Chrome queue wait for a projects GET with 1, 4 and 6 visible tabs and with hidden tabs after 35 s; first visible entry; long tasks; DOM rows; JS heap after settling; bytes fetched during a 100-append turn.
+- [ ] GREEN: run the matrix with `node web/performance/measure.mjs --phase baseline`. Write the numbers, commit SHA and commands to the evidence. A failed baseline is allowed, an incomplete one is not.
 - [ ] Commit `git commit -m "Capture repeatable conversation and multi-tab performance baselines"`.
 
 ### P1 · Reject an unowned executor before adapter work
@@ -200,11 +184,15 @@ if let Some(executor) = self.executor_for_open(thread, kind)? {
 | POST /api/extensions/native/{cli}/changes/{command_id}/reconcile | Finish(130) | 135 s |
 | POST /api/threads/{id}/session and PUT /api/threads/{id}/session/{model,effort,mode} (three literal paths) | Finish(60), proposed two 20 s setup windows plus 20 s for probe/teardown | 65 s |
 | POST /api/projects/{id}/code/refresh | Finish(130) | 135 s |
+| POST /api/threads/{id}/turns, /api/threads/{id}/queue/{qid}/send-now, /api/groups/{id}/messages | Finish(60): sending opens a closed session first (`core-turns` `open_for_images`) | 65 s |
+| POST /api/projects/{id}/threads/{parent}/design-sessions | Finish(60): opens the designer's session | 65 s |
+| POST /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts | Finish(60): opens the executor's session | 65 s |
 | remaining GET /api operations | Read(30) except any side-effectful read uncovered by the cancellation test, which uses Finish(30) | 35 s |
 | remaining POST/PUT/PATCH/DELETE /api operations | Finish(30) | 35 s |
 
+- [ ] Before locking the table, list every handler that reaches `Sessions::open` or `open_for_images` (today: session open, the three session settings, sending, send-now, group messages, design sessions, attempts) and give each the session bound; a test fails when a new caller of either method has no row.
 - [ ] Keep ordinary code status/list endpoints ordinary. A 120 s LSP wait on an MCP tool is no evidence that every code-related HTTP GET starts a server. Verify against `R/code.rs`. For native changes validate whether execution and verification can run sequentially past 100 s. A longer owner budget requires amending this table and its request before landing, never truncating owner cleanup.
-- [ ] Export `x-shadows-timeout-ms` on each bounded OpenAPI operation from the same table with the **client** value. Expose Retry-After with cors.expose_headers. Add 504 ErrorBody to bounded operations and 503 ErrorBody for saturated Finish operations. Use a distinct `RequestBusy` code for the latter. In Failure use HTTP 504, code REQUEST_TIMEOUT and text `The request timed out.` with no internal cause or payload exposed. Do not introduce a wildcard enum match to bypass exhaustive mappings.
+- [ ] Export `x-shadows-timeout-ms` on each bounded OpenAPI operation from the same table with the **client** value. Expose Retry-After with cors.expose_headers. Add 504 ErrorBody to bounded operations. In Failure use HTTP 504, code REQUEST_TIMEOUT and text `The request timed out.` with no internal cause or payload exposed. Do not introduce a wildcard enum match to bypass exhaustive mappings.
 - [ ] GREEN: repeat tests, Wire and Rust gates. Confirm no change to unbounded operation schemas except the shared ErrorCode enum.
 **Implementation reference**
 
@@ -226,37 +214,18 @@ impl Deadline {
 
 ### P2b · Enforce timeouts without losing cleanup
 
-**Why:** Abandoning the HTTP wait can cancel cleanup in the middle of a grant, process or mutation. Admission limits and completion ownership bound the cost of letting already-started work finish.
+**Why:** Abandoning the HTTP wait must not cancel a change halfway: a grant, a process or a write that started has to finish under its owner.
 
-**Files:** Modify `R/deadline.rs`, `R/deadline_tests.rs`, `R/lib.rs`, `R/failure/mod.rs`, `I/core_harness.rs`, `I/native_changes.rs`, `crates/shadows/src/cli/mod.rs`, MAP-B. Create `I/request_deadlines.rs`. Read `R/guard.rs`, `R/failure/mod.rs` and `R/external_wait.rs`. Use Tokio and axum already in Cargo.toml.
+**Files:** Modify `R/deadline.rs`, `R/deadline_tests.rs`, `R/lib.rs`, `R/failure/mod.rs`, MAP-B. Create `I/request_deadlines.rs`. Read `R/guard.rs`, `R/external_wait.rs`.
 
-**Interfaces:** `async fn enforce(State(default_pool): State<DeadlinePool>, supplied: Option<Extension<DeadlinePool>>, request: Request<Body>, next: Next) -> Response` in deadline.rs, private `run_with_deadline` takes the policy plus a future and an injected short test duration. Use `axum::middleware::from_fn_with_state`.
+**Interfaces:** `async fn enforce(request: Request<Body>, next: Next) -> Response` in deadline.rs through `axum::middleware::from_fn`, with a private `run_with_deadline` that takes the policy, the future and an injectable test duration.
 
-- [ ] Write `timeout_has_cors_and_trace_status`, `external_wait_and_stream_survive_ordinary_bound`, `lost_response_does_not_duplicate_a_write`. Assert status 504, JSON code, allowed origin header, no foreign bypass, unchanged preflight and MCP response. Inject a 20 ms bound against a barrier-controlled 100 ms future. A read drops, a finish-required job reaches its explicit cleanup barrier once even after the response is gone. Replay the same command and assert one durable result.
-- [ ] RED: `cargo test -p shadows --test request_deadlines` and `cargo test -p shadows-http --lib deadline`. Expect sleeping stub to finish normally before the middleware is present.
-- [ ] Apply to API routes after extractor response normalization and **before** `.merge(mcp)`. Keep guard, CORS and trace outside. Budget starts when the matched API handler begins. Bound the wait for response headers, do not claim to time an SSE body. Test the actual method and template visible inside the layer.
-- [ ] For Read use tokio timeout on the handler. For Finish move the handler into a tracked task and time the wait on its handle, never abort that task at the HTTP cutoff. Track completion/panic after disconnect, cap outstanding work at 64 per router via semaphore, reserve Stop and permission-answer capacity independently (8 additional slots), refuse overflow with a documented 503 before starting work. Carry the permit inside the task to its end. Use router-local tracking, no global registry. Re-export DeadlinePool from R/lib.rs with new(), close_admission() and async drain(timeout: Duration) -> bool. Implement `DeadlinePool` in R/deadline.rs as a cloneable handle to two Arc<Semaphore> values and an admission flag. Pass it as a router Extension supplied by serve in crates/shadows/src/cli/mod.rs, with one router-local default for existing test callers. Extract the optional Extension ahead of Next and prefer it over the middleware State default. On Ctrl+C close admission, preserve core.shut_down and the second signal, and drain both permit sets with a bounded 10 s wait before serve returns. Track failure to drain explicitly in shutdown logs. Never log request bodies. For Finish requests, before spawning use axum::body::to_bytes with a 2 MiB limit (MAX_IMAGE_BYTES + 65536 on attachment POST) and the remaining request budget. Preserve any stricter existing extractor limits. Reconstruct the request with its original parts. Test 413 and slow upload. Only spawn with a completed body and remaining budget.
-- [ ] Assert a timed-out native change can still be reconciled via its receipt. A timed-out session must finish its normal release path without orphan processes or grants. Throttle test recipients and verify the permits return. Distinguish pending outcome from a confirmed refusal.
-- [ ] GREEN: repeat RED plus `cargo test -p shadows --test core_harness --test native_changes --test stream_frames --test grants` and Rust gate. Confirm P2a’s 503 contract matches the rejection.
-**Implementation reference**
-
-```rust
-// R/deadline.rs — Finish branch once admission and body validation succeeded.
-// The permit stays with the handler even if the HTTP caller disappears.
-let work = tokio::spawn(async move {
-    let _permit = permit;
-    next.run(request).await
-});
-match tokio::time::timeout_at(deadline, work).await {
-    Ok(Ok(response)) => response,
-    Ok(Err(_)) => Failure::handler_failed().into_response(),
-    Err(_) => Failure::request_timeout().into_response(),
-}
-// Add Failure::handler_failed() in R/failure/mod.rs: existing safe internal
-// HTTP 500 mapping. The response never exposes a panic or path.
-```
-
-- [ ] Commit `git commit -m "Bound API response waits while preserving command cleanup"`.
+- [ ] Write `timeout_has_cors_and_trace_status`, `external_wait_and_stream_survive_ordinary_bound`, `finish_work_completes_after_timeout`. Assert 504 with the JSON code and the allowed-origin header, unchanged preflight and MCP, and that a Finish job past a 20 ms bound still reaches its end once, and a replayed command gives one durable result.
+- [ ] RED: `cargo test -p shadows --test request_deadlines` and `cargo test -p shadows-http --lib deadline`.
+- [ ] Apply to API routes after extractor normalization and **before** `.merge(mcp)`; guard, CORS and trace stay outside. Bound only the wait for response headers, never an SSE body.
+- [ ] Read: `tokio::time::timeout` on the handler. Finish: move the request into `tokio::spawn` and time the wait on its handle; never abort the task at the cutoff, so the handler finishes as it would have. A panic maps to the existing safe 500. No admission pool and no body buffering in this delivery: the request moves into the task whole, under the existing body limits.
+- [ ] GREEN: repeat RED plus `cargo test -p shadows --test core_harness --test native_changes --test stream_frames` and the Rust gate.
+- [ ] Commit `git commit -m "Bound API response waits while letting started changes finish"`.
 
 ### P3a · Request deadlines, cancellation and retry classification
 
@@ -326,70 +295,9 @@ export function RequestWait({pending,requestKey}: {pending:boolean; requestKey:s
 
 - [ ] Commit `git commit -m "Show delayed request feedback and reconcile uncertain changes"`.
 
-### P4a · Shared transport engine with late-join recovery
+### P4 · Dropped
 
-**Why:** A shared cursor cannot reconstruct a newly opened tab’s reducer. A replay barrier and explicit recovery distinguish a late subscriber from a transport reconnect.
-
-**Files:** Modify `S/frames.ts`, `S/index.ts`, `C/use-conversation.ts`, `C/conversation.tsx`, `C/use-conversation.test.tsx`, `S/use-thread-stream.ts`. Create `S/holder.ts`, `S/holder-protocol.ts`, `S/holder.test.ts`. Modify `S/thread-registry.ts`, `S/thread-registry.test.tsx`, `S/thread-stream.ts`, `S/refresh.ts`, `S/refresh.test.tsx`, MAP-F. Read `S/thread-stream.ts`, `S/frames.ts`, `S/tab-id.ts`, `S/refresh.ts`, `W/test/fake-event-source.ts`. Keep the initial engine injectable and exercise it through the registry before enabling browser sharing.
-
-**Interfaces:** `Key = {kind:'thread'|'project'|'recheck'; id:string}`. `Holder.attach(port:PortLike):()=>void` receives a protocol version, configured daemon origin and tab load ID. `Transport.open(key:Key, after:number, generation:number, emit:(event:string,data:string)=>void, broken:()=>void):()=>void` initially opens existing SSE URLs. `createHolderSource(key, after, port): EventSourceLike` is the tab adapter. Preserve registry's WeakMap per QueryClient, the ThreadStream frame parsers and the onDurable/live contract.
-
-- [ ] Write `joins during reply after a cut`, `reconciles an older cursor`, `isolates same key on two daemons`, `late release cannot close replacement`. Use fake ports, real ThreadStream and FakeSource. Assert `expect(openCount).toBe(1)` for two listeners, one live classification after caught-up, no duplicate durable or old reply prefix, no missed concurrent append, no plan-show on a different tab, and one close after the final release.
-- [ ] RED: `npx vitest run src/stream/holder.test.ts src/stream/thread-registry.test.tsx`.
-- [ ] Implement versioned messages. Tab → holder: hello, acquire(key,lease,after), release(lease), visibility, ack(batch), heartbeat, bye. Holder → tab: ready, batch(lease,generation,batch,frames), reset(lease,reason), failed. Use monotonic leases unique within a port. Use a Map per daemon origin and JSON tuple [kind,id]. Refcount active leases, ignore duplicate release and old generations. Reject different daemon/protocol on a connected port. Do not send query cache instances, functions, raw configuration or credentials between contexts.
-- [ ] Keep a bounded replay ring per key of durable records with the cursor immediately preceding the oldest retained record. Store current **uncommitted suffix only** per operation, latest tool/subagent/todo/task facts, choices and commands. Trim suffix at the same agent-entry cut as useConversation. Move the cut predicate into `S/frames.ts`, export through `S/index.ts`, consume it from `C/use-conversation.ts` without changing the existing agentOrdinal export or actor-kind set. Add C contract to this packet. Never retain or replay plan-show. Pass it live only to the matching tab and keep the existing targetTab check.
-- [ ] Serialize attachment at a cursor barrier. For a covered cursor deliver retained durable > after in order as replay, caught-up at the barrier, then current transient suffix and replacement facts, then buffered live frames. For an uncovered cursor do **not** invent a replay or copy the holder cursor into an empty reducer. Send reset, clear stale stream-derived state, run the existing catch-up invalidations for entries, operations, project views and permissions, recover the current baseline from authoritative reads, and resume with the suffix and subsequent events. Add `resyncing:boolean` to the binding state (default false). Set it on reset, mark `known` false in useConversation and withhold live callbacks until the registered baseline promise resolves. Keep this reset acknowledgement separate from normal `caught-up`. Abort obsolete baseline reads on an epoch change. A join during initial replay waits for the real caught-up. Test the same sequence with a stale snapshot and a new durable event in between. On reconnect ignore seq ≤ last applied, never discard fresh events because another tab advanced.
-- [ ] Bound replay to 512 durable frames or 1 MiB per key and transient snapshots to 1 MiB per key. A missing/truncated suffix is unavailable, never pretend a clipped prefix is a complete reply. Recover through durable reads. Use at most 32 unacknowledged batches or 1 MiB per port. Coalesce only contiguous deltas of the same operation before the next ordering barrier. One slow port gets a single reset and must ack before more batches. Never drop durable frames silently or stall another port.
-- [ ] GREEN: rerun RED plus `npx vitest run src/stream/thread-stream.test.ts src/stream/use-thread-stream.test.tsx src/app/conversation/streamed-reply.test.tsx` and Web gate.
-**Implementation reference**
-
-```ts
-// S/holder-protocol.ts — structured clone data only.
-type Key = {kind:'thread'|'project'|'recheck'; id:string}
-type Frame = {event:string; data:string}
-type ToHolder =
-  | {type:'hello'; version:1; daemon:string; tab:string}
-  | {type:'acquire'; lease:number; key:Key; after:number}
-  | {type:'release'; lease:number}
-  | {type:'visibility'; visible:boolean}
-  | {type:'ack'; batch:number}
-  | {type:'heartbeat'|'bye'}
-type FromHolder =
-  | {type:'ready'; version:1}
-  | {type:'batch'; lease:number; generation:number; batch:number; frames:Frame[]}
-  | {type:'reset'|'failed'; lease:number; reason:string}
-  | {type:'reconnecting'; lease:number}
-```
-
-- [ ] Commit `git commit -m "Share resumable stream leases with bounded late-join recovery"`.
-
-### P4b · Browser worker and fallback
-
-**Why:** One tab can vanish without a release message. Leases and visibility rules keep other tabs alive and prevent background windows from retaining transports indefinitely.
-
-**Files:** Create `S/stream-worker.ts`, `S/worker-client.ts`, `S/worker-client.test.ts`. Modify `S/holder.ts`, `S/thread-registry.ts`, `S/thread-stream.ts`, `S/thread-stream.test.ts`, `S/recheck-output.ts`, `S/recheck-output.test.tsx`, `A/daemon-origin.ts`, MAP-F. Read `W/main.tsx`, `A/threads.ts`, `A/projects.ts`, `A/runs.ts`, `web/vite.config.ts`.
-
-**Interfaces:** `connectShared(key: Key, after: number, legacy: () => EventSourceLike): EventSourceLike`. Use module worker via `new SharedWorker(new URL('./stream-worker.ts', import.meta.url), {type:'module', name: workerName})`. Pass the already validated effective daemon origin in hello, including the native-origin override. Name by protocol version and daemon origin. Keep the stream → api dependency direction. Initialize worker-local origin before dynamically importing any API consumers: add `initializeWorkerOrigin(origin:string)` accepting only the compiled daemon origin or the existing validated loopback override. Do not read window/document in the worker.
-
-- [ ] Test `one hidden tab cannot disconnect its visible peer`, `missing worker, constructor throw and hello timeout fall back once`, `dead port expires`, `recheck last consumer closes once`. Verify with fake timers at 29,999 and 30,000 ms and a duplicated page with a new tab ID. Verify a worker crash leaves no second transport.
-- [ ] RED: `npx vitest run src/stream/worker-client.test.ts src/stream/thread-stream.test.ts src/stream/recheck-output.test.tsx`.
-- [ ] Add a key-aware optional source factory to ThreadStream's existing options receiving the numeric resume cursor. Direct EventSource remains for tests and unsupported environments. Subscribe only at first mount. Keep tab-specific visibility grace at 30 s, immediate pagehide release, pageshow reacquire, heartbeat every 15 s, expire dead ports after 75 s, hello timeout 2 s. When hidden, suppress work after grace except a still-mounted recheck that explicitly needs terminal output. Never close another tab's source. In the worker set no document visibility assumptions. Last lease closes that key, last key closes network and timers.
-- [ ] Preserve the existing ten-attempt 500 ms exponential backoff capped at 10 s and explicit Retry on failure. Only the network owner reconnects. A worker status update is not an EventSource transport error triggering independent per-tab reconnects. Clear transient data on a genuine break, reissue desired leases after a worker crash, and use direct fallback only after handshake failure. Share the existing recheck stream per batch ID and preserve started/chunk/finished/lagged/end, batch reset, invalidateRecheck and terminal close. Never invent journal seq for rechecks.
-- [ ] GREEN: rerun RED and Web gate plus `npm run build -- --mode desktop`. Check the emitted module worker URL in web and actual desktop packaging. P0 four-tab same-key case should hold one thread and one project stream before P6. Record direct fallback count separately. It cannot guarantee the shared-worker connection count.
-**Implementation reference**
-
-```ts
-// S/worker-client.ts — executed lazily at subscription time.
-const workerName = JSON.stringify(['shadows-events', 1, daemonOrigin()])
-const worker = new SharedWorker(new URL('./stream-worker.ts', import.meta.url),
-  { type:'module', name:workerName })
-worker.port.start()
-worker.port.postMessage({type:'hello', version:1, daemon:daemonOrigin(), tab:tabId()})
-// Wrap construction and handshake in the same failure path. Close this port
-// before falling back. Never put this worker in the module initialization path.
-```
-
-- [ ] Commit `git commit -m "Share stream transports across supported tabs with isolated fallback"`.
+A `SharedWorker` holding streams for every tab (late-join replay ring, leases, acknowledgements, a copy of the reply-cut rule) is not built. Hidden tabs already release their streams after 30 s, so one multiplexed connection per visible tab (P5, P6) is enough. The registry keeps sharing one stream per key inside a tab, as today.
 
 ### P5a · Events owns multiplex subscription sets
 
@@ -457,34 +365,20 @@ if revision == current.revision { return Ok(revision); }
 
 - [ ] Commit `git commit -m "Serve multiplexed event streams alongside legacy SSE routes"`.
 
-### P6 · Replace the worker per-key sources with one connection
+### P6 · One multiplexed connection per tab
 
-**Why:** Opening a second SSE while reconnecting can recreate starvation. A single writer for desired subscriptions avoids races between tabs and delayed HTTP acknowledgements.
+**Why:** Each tab today opens one stream per project, conversation, dock thread and running check. One connection per tab carrying all of them keeps the browser's six-connection budget for ordinary calls.
 
-**Files:** Modify `S/recheck-output.ts`, `S/recheck-output.test.tsx`. Create `A/streams.ts`, `A/streams.test.ts`, `S/multiplex-source.ts`, `S/multiplex-source.test.ts`. Modify `S/stream-worker.ts`, `S/worker-client.ts`, `S/holder.ts`, `S/holder.test.ts`, `S/worker-client.test.ts`, `A/schema.d.ts`, `A/transport/deadlines.generated.ts`, `B/daemon.mjs`, MAP-F.
+**Files:** Create `A/streams.ts`, `A/streams.test.ts`, `S/multiplex-source.ts`, `S/multiplex-source.test.ts`. Modify `S/thread-registry.ts`, `S/thread-registry.test.tsx`, `S/thread-stream.ts`, `S/recheck-output.ts`, `S/recheck-output.test.tsx`, `A/schema.d.ts`, `A/transport/deadlines.generated.ts`, MAP-F.
 
-**Interfaces:** `streamsUrl(): string`, `replaceSubscriptions(body: components['schemas']['StreamSubscriptions'], signal: AbortSignal): Promise<{revision:number}>` via the single generated client. Name the P5b DTO StreamSubscriptions. `MultiplexSource` implements P4a Transport. Keep the legacy factories for fallback.
+**Interfaces:** `streamsUrl(): string`, `replaceSubscriptions(body: components['schemas']['StreamSubscriptions'], signal: AbortSignal): Promise<{revision:number}>` through the generated client. `MultiplexSource` gives each key an `EventSourceLike`, so `ThreadStream`'s parsers and the registry's per-key sharing stay as they are.
 
-- [ ] Test `six distinct threads share one socket`, `lost control answer repeats the same desired set`, `late frames after generation change are ignored`, `worker restart resumes keys independently`, `one malformed key cannot corrupt another`. Assert `expect(activeSse).toBe(1)`, independent thread/project cursors, tab-targeted show, check ended releases key and no duplicate chunks after reconnect.
-- [ ] RED: regenerate API then `npx vitest run src/api/streams.test.ts src/stream/multiplex-source.test.ts src/stream/holder.test.ts`.
-- [ ] Open once on first lease. Validate version and ready within 5 s. Batch synchronous add/remove in one microtask. Send one PUT at a time, keeping a dirty flag for churn. Compare ACK revision and connection epoch. Retry a lost **transport control** once with identical body, then reopen. This idempotent replacement has no user side effect. Never retry a product mutation. Ignore late responses, close EventSource before custom backoff, discard old handles and publish the full current set with fresh cursors on the next ready.
-- [ ] Parse envelope once, validate kind/id/generation and dispatch the original string to the proper listener. A connection-level malformed envelope reconnects safely. A typed per-key failure affects only that key. Track last durable actually accepted by holder, preserve the replay ring for lagging tabs. Do not use global Last-Event-ID. Detect no heartbeat/data for 45 s while active. Retry on resume without treating system sleep as 10 consecutive failures.
-- [ ] Unsupported SharedWorker uses a tab-local holder with one multiplex stream per tab. Old daemon or unsupported multiplex protocol falls back to legacy per-key routes after capability failure. Distinguish unsupported version/404 from ordinary transport failures using a single cached GET /api/openapi.json per daemon origin via A/streams.ts, checking both new paths before opening the multiplex source, never open both transports concurrently. Keep recheck terminal recovery and page-specific plan-show. Close when the last lease leaves.
-- [ ] GREEN: repeat tests, `npx vitest run src/stream`, Web gate, desktop build and the 4/6/10-tab P0 probes. One physical SSE on a shared origin with a supported worker even for different keys, plus short-lived control requests. No promise of a single socket across isolated profiles or webviews.
-**Implementation reference**
-
-```ts
-// S/multiplex-source.ts — dispatch gate, after validating the envelope.
-if (epoch !== this.epoch) return
-const key = JSON.stringify([frame.kind,frame.id])
-const lease = this.active.get(key)
-if (!lease || lease.generation !== frame.generation) return
-lease.emit(frame.event,frame.data)
-// Keep numeric seq processing in the existing durable parser. A stale ACK
-// cannot clear the dirty flag for a newer desired set.
-```
-
-- [ ] Commit `git commit -m "Route browser subscriptions through one resumable event connection"`.
+- [ ] Test `one tab, many keys, one socket`, `lost control answer repeats the same desired set`, `late frames after a generation change are ignored`, `one malformed key leaves the others`, `no shared stream version uses the per-key routes`. Assert one EventSource for a project, a conversation, two dock threads and a check; tab-targeted plan-show unchanged; a finished check releases its key.
+- [ ] RED: regenerate API, then `npx vitest run src/api/streams.test.ts src/stream/multiplex-source.test.ts src/stream/thread-registry.test.tsx`.
+- [ ] Open the stream on the first key, validate `ready` and its version within 5 s, batch key changes in one microtask, send one PUT at a time with a dirty flag, retry a lost control PUT once with the same body (no product side effect), then reopen. Keep the existing backoff (ten attempts, 500 ms to 10 s) and the 30 s hidden-tab release for the whole connection. Parse each envelope once and pass the original string to its key's listeners.
+- [ ] When `GET /api/version` shares no `streams` version, keep today's per-key routes. Never open both transports for one key.
+- [ ] GREEN: `npx vitest run src/stream`, Web gate, desktop build and the P0 tab probes: one stream per visible tab, none per hidden tab after 30 s.
+- [ ] Commit `git commit -m "Route each tab's subscriptions through one resumable event connection"`.
 
 ### P7 · Add bounded ordinal reads without changing the array route
 
@@ -536,15 +430,14 @@ if !(1..=200).contains(&limit)
 **Interfaces:** Export via the API domain entry `A/threads.ts`. `type EntryPage = components['schemas']['EntryPage']`, `type WindowRequest = {limit?:number;before?:number;after?:number;around?:number}`. `readEntryPage(threadId:string, window:WindowRequest, signal:AbortSignal):Promise<EntryPage>`, `readProjectedEntry(threadId:string,id:string,signal:AbortSignal):Promise<ThreadEntry>`. `historyQuery(threadId:string)` returns queryOptions for History. `loadWindow(client:QueryClient,threadId:string,window:WindowRequest):Promise<void>`, `syncHead(client:QueryClient,threadId:string,target?:number):Promise<void>`, `refreshProjected(client:QueryClient,threadId:string,ids:readonly string[]):Promise<void>`.
 
 ```ts
-type Segment = { items: readonly ThreadEntry[], hasOlder: boolean, hasNewer: boolean }
 type History = {
-  head: Segment                     // contiguous suffix loaded from the latest page
-  pinned: readonly ThreadEntry[]    // active cuts and unresolved cards, never displayed twice
-  focus: Segment | null             // disjoint range around an old link
-  through: number | null            // last actually merged head ordinal
-  headReadStartedAt: number         // start of most recent successful head reconciliation
-  completedReadGeneration: number   // latest completed head-check generation
-  revision: number                  // local write version, scoped to this thread
+  items: readonly ThreadEntry[]     // one contiguous ascending range, ending at the head unless an old link replaced it
+  hasOlder: boolean
+  hasNewer: boolean                 // true only while an old link's window is shown
+  through: number | null            // last merged ordinal
+  headReadStartedAt: number         // start of the most recent successful head read
+  completedReadGeneration: number
+  revision: number
 }
 const historyKey = (id: string) => ['threads', id, 'history-v1'] as const
 ```
@@ -554,7 +447,7 @@ const historyKey = (id: string) => ['threads', id, 'history-v1'] as const
 - [ ] Use generated client.GET with params and signal. Initial useQuery reads the newest 200 once. Set staleTime Infinity, refetchOnWindowFocus false, gcTime 5 minutes. Store normalized merged results in the single History cache. No infinite-query invalidation. Use queryClient.fetchQuery for each short-lived window keyed by thread and selector, with gcTime 0, staleTime 0. Maintain a WeakMap keyed by QueryClient of active per-thread flights, not a second cache of messages. Release flights on settlement and on final unmount. If a sync arrives during initial load await that query and drain the pending target after it.
 - [ ] Serialize head sync per thread. Coalesce append hints in a 50 ms window, track highest announced ordinal. Skip covered hints. Read after=through in ascending pages until has_newer=false or the captured target is covered. If another hint arrived while fetching, drain again. For unknown target (end/catch-up) perform an authoritative head check even when no new rows exist. Empty history uses latest. Empty page with has_newer or a non-advancing cursor fails once with a visible retry, never busy-loops. Skip silent retries on a stale aborted generation. Retain prior history on error.
 - [ ] Merge via a functional setQueryData update against the **current** object. Deduplicate by stable entry ID. Sort ascending by ordinal. Do not replace projected fields with a slower response issued before a targeted read. A conflict at an existing ordinal triggers a fresh latest snapshot and invalidates incompatible segments. Track requests by epoch so an old thread or discarded window cannot overwrite a new mount. Keep stable references for unchanged rows. A cursor response establishes contiguity only along the requested direction, not merely because two arbitrary windows are present.
-- [ ] When around is disjoint keep focus separate and leave live head intact. Fill the missing interval with after(lastFocus) on downward navigation, prepend using before(firstFocus) on upward navigation. Merge at overlap, or on proven adjacency via the same range read. Never draw unrelated segments as consecutive. Jump restores head immediately. Bound retained history to five 200-entry historical pages plus active head and a focused window. Evict farthest unpinned pages, retaining visible anchor, active cuts, unresolved permission and head. Mark evicted boundaries loadable. Keep evicted intervals explicit. When a middle anchor would be cut off, promote its 200-row window to focus, trim the head to the latest 200 and mark the gap. Keep separately pinned facts in `History.pinned: readonly ThreadEntry[]` until their operation settles. A middle reader may retain focus while the tail advances independently.
+- [ ] Keep one contiguous range. `before` prepends; `after` appends. An old link outside the range replaces it with the `around` window (`hasNewer` true); `loadNewer` walks forward until it reaches the head, and Latest replaces the range with the newest page at once. Appends while an old window is shown only advance `through` bookkeeping on the next head read. No eviction in this delivery: virtualization bounds the DOM, and memory is measured in P10 before any trimming is designed.
 - [ ] GREEN: repeat RED and Web gate. Assert the legacy key `['threads',id,'entries']` is unchanged. Record network counts and absence of historical refetch on append.
 **Implementation reference**
 
@@ -593,7 +486,7 @@ client.setQueryData<History>(historyKey(threadId), current => {
 - [ ] Extend the existing fake route table so a test providing only GET /entries can serve page requests via a deterministic slice of the same fixture. Record the **actual** requested URL and preserve explicit page overrides. Do not synthesize production fallback on arbitrary 404. Update legacy cache assertions only where a reader migrated. In P0's daemon serve both routes and mutable card projection.
 - [ ] In classifyRefresh add `{kind:'entry-appended',threadId,ordinal}` for a valid live ThreadEntryAppended. At dispatch call syncHead with its ordinal, route malformed hints to a safe head check. Keep operation refresh and thread-list invalidation. During replay coalesce to one head reconciliation per thread at caught-up. On a terminal operation force an immediate after check, even for an empty response. Preserve project-only and plansOnly filtering. Maintain legacy invalidateEntries for genuine older consumers, without making history a descendant of the old key. Centralize explicit question/handoff invalidations through the same sync path.
 - [ ] Remove unconditional entries-key invalidation in refreshDesignScope for a paged reader. Handle DesignTargetSuggestionResolved and DesignTargetsChanged through current project and thread listeners. Refresh the addressed loaded entry by ID when present. If no target ID or after reconnect, re-read only loaded unresolved suggestion cards by ID in batches of four. Also update pending question cards through their existing owner queries and permission status through waitingPermissionsQuery. No full-history polling. Check an unresolved visible card after a late response. A settled approval must never become actionable through a recycled old row.
-- [ ] Preserve useConversation's streaming reducer and per-tab plan-show targeting. Build the durable ordinal set from the retained active head/cuts, memoized on data identity. Replace entries.dataUpdatedAt with headReadStartedAt, recorded only for a successful head read **started after** the end event. Increment a local request generation at head-read start and capture its current value on terminal observation. A completion counts only if completedReadGeneration exceeds that captured generation. A forced terminal sync arriving during a pending read sets a dirty flag and starts another check after it resolves. Historical, projected and around reads cannot settle a live reply. Keep the existing covered-cuts shortcut. During a focus window hide detached head-only text, live lists and composer-tail activity from that segment. Keep the active state available for the jump button. Return to head without duplicating text.
+- [ ] Preserve useConversation's streaming reducer and per-tab plan-show targeting. Build the durable ordinal set from the retained active head/cuts, memoized on data identity. Replace entries.dataUpdatedAt with headReadStartedAt, recorded only for a successful head read **started after** the end event. Increment a local request generation at head-read start and capture its current value on terminal observation. A completion counts only if completedReadGeneration exceeds that captured generation. A forced terminal sync arriving during a pending read sets a dirty flag and starts another check after it resolves. Historical, projected and around reads cannot settle a live reply. Keep the existing covered-cuts shortcut. While an old link's window is shown, hide detached head-only text, live lists and composer-tail activity from that segment. Keep the active state available for the jump button. Return to head without duplicating text.
 - [ ] Feed useActivityVisual the active head and retained pending entries, not the virtual viewport. Memoize asked/busy inputs on entry, running-ID and tool identity so each text delta does not scan all history. Keep pending approval query independent of whether the card is mounted. Provide a visible path back to a live pending card beyond the first page. Preserve operationsQuery and turnReducer seq precedence. Shared RunTab and deleted view receive paging controls without a composer or write actions. Disable fork and latest-only actions on detached ranges. Until P9 expose functional Load older / Load newer / Latest controls.
 - [ ] GREEN: repeat RED plus `npx vitest run src/app/conversation src/stream src/api/entry-history.test.ts` and Web gate. Recheck designer handoff, deep links, first send and queued messages. Synthetic 100 spaced appends transfer only new entries plus targeted changes and small metadata.
 **Implementation reference**
@@ -626,7 +519,7 @@ if (event.kind === 'ThreadEntryAppended' && event.threadId !== null) {
 - [ ] RED: `npx vitest run src/app/conversation/transcript-items.test.ts src/app/conversation/transcript-window.test.tsx src/app/conversation/use-message-follow.test.tsx`. Missing adapter or unbounded DOM fails.
 - [ ] From web run `npm install --save-exact @tanstack/react-virtual@3.15.0` and `npm ls @tanstack/react-virtual @tanstack/virtual-core`. Expect 3.15.0 / 3.21.0. No unrelated lockfile refresh. Add a compile-time use of anchorTo, followOnAppend, scrollEndThreshold, scrollToEnd and cancelScroll. The public declarations were checked during planning. [Virtualizer reference](https://tanstack.com/virtual/latest/docs/api/virtualizer).
 - [ ] Preserve the current sequence: filter silent/handed-over entries → activityRows with reply cuts → withLiveSteps → turnBlocks for Planner or flat AYLUL rows → live reply/todos/subagents/NYLRA/operational label. Group after merging contiguous pages. Keep tool grouping in one owner. A run crossing a boundary joins with its neighbor after prepend. No fabricated rows for unloaded entries. Use entry.id, durable callId or live call ID, and operation identity + kind for transient rows. When a group's previous first row moves, reconcile expansion by surviving child IDs, never by ordinal position alone. Keep each box's covered ordinal set for hash lookup.
-- [ ] Lift TurnBox chosen state, ToolGroup open state and StepLine's expanded detail ID to a per-thread map in TranscriptWindow. Retain the default open-while-live behavior until an explicit choice. Preserve the existing detail queries, load only expanded completed calls. For expanded large runs flatten visible step rows under one group header with one shared expansion model so that a single giant box cannot mount 350 detail components. Keep standalone ToolGroup behavior for other screens. Use a rangeExtractor to retain currently focused actionable rows and in-flight permission controls, avoiding remount of a pending answer. Prune obsolete keys on eviction and thread change.
+- [ ] Lift TurnBox chosen state, ToolGroup open state and StepLine's expanded detail ID to a per-thread map in TranscriptWindow. Retain the default open-while-live behavior until an explicit choice. Preserve the existing detail queries, load only expanded completed calls. For expanded large runs flatten visible step rows under one group header with one shared expansion model so that a single giant box cannot mount 350 detail components. Keep standalone ToolGroup behavior for other screens. Use a rangeExtractor to retain currently focused actionable rows and in-flight permission controls, avoiding remount of a pending answer. Prune obsolete keys when the range is replaced and on thread change.
 - [ ] Configure the virtualizer in use-message-follow.ts. Use the existing flex scroll container and a relative ol of getTotalSize(), top-level measured li elements with data-index, a stable ref to measureElement and absolute block positioning. Separate translateY from Motion entrance transforms. Do not retain recycled rows through AnimatePresence or replay their entrance on every scroll. Include spacing in measured geometry, avoid double-counting old gap-6 and py-8. Provide a small semantic list fallback when no layout is measurable in tests, and test the actual measured path independently.
 
 ```ts
@@ -643,7 +536,7 @@ const virtualizer = useVirtualizer({
 ```
 
 - [ ] Move existing pinned/followed/hash effects out of Messages. Own the strict `scrollHeight - scrollTop - clientHeight < 48` rule in the hook (47 pinned, 48 detached). Keep followOnAppend false because the hook explicitly controls appended rows, including hash and manual interruption. Use the virtualizer's end anchoring for growth of the last measured item, test exact boundary behavior. Avoid any independent ResizeObserver that also writes scrollTop. On an unlinked initial head place the viewport at the end after first measurement. During prepend retain the first visible stable key and fractional offset, correct residual drift only if the library failed to preserve it. Composer height, dock changes and late images must respect detachment.
-- [ ] Trigger one loadOlder within 160 px of the top on user scroll, guard same cursor and in-flight call. At the end of a detached focus segment loadNewer until it joins the current range. On failure retain the anchor with an inline retry. Never repeatedly fetch on initial zero-height layout. For #entry-N resolve index by covered ordinal before DOM lookup, await seek(N) when missing, open the exact turn/tool, scrollToIndex centered, then correct once after measurement. Record success only after the actual element is visible. Cancel stale hash work on navigation/incoming user scroll. Show `Message unavailable` for missing target, no request loop.
+- [ ] Trigger one loadOlder within 160 px of the top on user scroll, guard same cursor and in-flight call. At the end of an old link's window loadNewer until it reaches the head. On failure retain the anchor with an inline retry. Never repeatedly fetch on initial zero-height layout. For #entry-N resolve index by covered ordinal before DOM lookup, await seek(N) when missing, open the exact turn/tool, scrollToIndex centered, then correct once after measurement. Record success only after the actual element is visible. Cancel stale hash work on navigation/incoming user scroll. Show `Message unavailable` for missing target, no request loop.
 - [ ] GREEN: repeat RED and `npx vitest run src/app/conversation/turn-blocks.test.ts src/app/conversation/turn-box.test.tsx src/app/conversation/tool-group.test.tsx src/app/conversation/conversation.test.tsx`, Web gate, then real prepend/resize/hash cases from P10. Ensure native selection and keyboard focus survive routine scrolling.
 - [ ] Commit `git commit -m "Virtualize measured conversation blocks and retain their reading position" -m "Use TanStack Virtual as layout infrastructure for dynamically measured rows."`.
 
@@ -657,7 +550,7 @@ const virtualizer = useVirtualizer({
 
 - [ ] Write `jump yields to the reader`, `reactivates follow after streaming growth`, `uses the current activity until settled`. A 1000 px document in a 500 px viewport at 453 is pinned and 452 is detached. Simulate growth to 1260 while jumping, require final offset 760. Assert `expect(button.getAttribute('aria-label')).toBe('Jump to latest message')`, no automatic activation on hover, one activation for Enter/Space/touch, no button in read-only or pinned views.
 - [ ] RED: `npx vitest run src/app/conversation/jump-to-latest.test.tsx src/app/conversation/use-message-follow.test.tsx src/app/conversation/conversation.test.tsx`.
-- [ ] Place a 44×44 native type=button in the relative transcript wrapper, centered horizontally 12 px above its lower edge, outside the ol and above the composer. Only render for detached readable chat history or a focus range separated from the head. Show 33 px ActivityMark at the integrated 1.25× while activity.showTail, otherwise ArrowDown. Hover/focus-visible swaps mark → arrow in 140 ms, restore on leave/blur. Coarse pointer has a permanent arrow cue. Reduced motion swaps immediately. One accessible name, decorative SVGs. Never intercept wheel events outside the hit target.
+- [ ] Place a 44×44 native type=button in the relative transcript wrapper, centered horizontally 12 px above its lower edge, outside the ol and above the composer. Only render for detached readable chat history or an old link's window that has not reached the head. Show 33 px ActivityMark at the integrated 1.25× while activity.showTail, otherwise ArrowDown. Hover/focus-visible swaps mark → arrow in 140 ms, restore on leave/blur. Coarse pointer has a permanent arrow cue. Reduced motion swaps immediately. One accessible name, decorative SVGs. Never intercept wheel events outside the hit target.
 - [ ] On click cancel pending seek, returnToHead if necessary, await its measured rows, then start the single hook-owned jump. Adapt the original 260 ms ease-out to variable height by computing `start + (maxNow - start) * (1 - (1 - p) ** 3)` once per animation frame and using virtualizer.scrollToOffset with instant behavior. At the end call scrollToEnd with instant behavior and onSettled. Re-pin only when reached and still the active jump. Reduced motion skips the animated portion. During this operation suppress own scroll events, never suppress wheel, touch drag, scrollbar pointer input, PageUp/Down, arrows, Home/End or a new hash. Those cancel the frame and virtualizer.cancelScroll, invalidate callbacks by generation and let the reader win. Cleanup on thread switch/unmount.
 - [ ] GREEN: repeat RED and Web gate. Browser-check the overlay in a narrow dock and Arabic text. Confirm only one animated mark is visible for the same output position, and the composer stays usable.
 **Implementation reference**
@@ -695,8 +588,8 @@ virtualizer.scrollToEnd({behavior:'instant', onSettled: reached => {
 
 | Scenario | Required outcome |
 |---|---|
-| 4 same, 6 distinct, 10 mixed pages with active recheck | Supported worker + mux: 1 physical SSE per origin/daemon after settlement. No stuck GET. 30 probes, p95 under 1 s on the same local setup. Count control PUTs separately. |
-| No worker, old daemon, crashed worker, one silent tab | Measured fallback counts documented. Visible clients recover or show Retry. No hidden unlimited reconnect loop. |
+| 4 same, 6 distinct pages, some hidden, with an active check | One SSE per visible tab, none per tab hidden past 30 s. No stuck GET. 30 probes, p95 under 1 s on the same local setup. Control PUTs counted separately. |
+| No shared `streams` version, daemon restart, one silent tab | Measured fallback counts documented. Visible clients recover or show Retry. No hidden unlimited reconnect loop. |
 | Disconnect during replay, stale revision, operation end before refetch | Ordered unique durable seq per subscription, no duplicate reply, no old ending animation, no permission action from a stale row. |
 | 580 / 1k / 10k entries | First page ≤200, bounded mounted rows ≤60 for the regular-height fixture, no whole transcript GET. Compare first-visible and heap against baseline. Highlight regressions >10% and rerun before accepting. |
 | 100 appends, 201 while offline, old resolution | Only after pages and specifically addressed cards fetched. Zero automatic refetch of all loaded history. Final head and visible rows equal control fixture. |
@@ -716,8 +609,8 @@ assert.equal(candidate.duplicateEntries,0)
 assert.equal(candidate.openAfterCleanup,0)
 assert.ok(candidate.anchorDriftPx <= 2)
 assert.equal(candidate.fullEntryReadsAfterMount,0)
-if (candidate.mode === 'shared-mux') assert.equal(candidate.settledSse,1)
-if (candidate.mode === 'shared-mux') assert.equal(candidate.probeTimeouts,0)
+assert.equal(candidate.ssePerVisibleTab,1)
+assert.equal(candidate.probeTimeouts,0)
 ```
 
 - [ ] Commit `git commit -m "Record performance comparisons and browser recovery acceptance"`.
@@ -727,9 +620,9 @@ if (candidate.mode === 'shared-mux') assert.equal(candidate.probeTimeouts,0)
 | Original concern | Packet / evidence |
 |---|---|
 | Executor refusal, deadline exceptions, uncertain writes | P1, P2a–b, P3a–b |
-| Shared tabs, independent cursor replay, pressure, rechecks | P4a–b, P5a–b, P6 |
+| Tabs, independent cursor replay, pressure, rechecks | P5a–b, P6 |
 | Page reads, incremental updates, late card changes | P7, P8a–b |
 | Long conversation layout, hash, jump, NYLRA | P9a–b |
 | Reproduction, baseline, acceptance | P0, P10 |
 
-Use [the SSE connection limit](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) and [SharedWorker origin rules](https://developer.mozilla.org/en-US/docs/Web/API/SharedWorker) to interpret the multi-tab cases. [Tokio timeout](https://docs.rs/tokio/latest/tokio/time/fn.timeout.html) explains cancellation of the awaited future. [AbortSignal.timeout](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static) describes the client exception. [Query retries](https://tanstack.com/query/latest/docs/framework/react/guides/query-retries) and [Infinite Query refetch behavior](https://tanstack.com/query/latest/docs/framework/react/guides/infinite-queries) constrain P3 and P8. Do not copy documentation examples over existing ownership boundaries.
+Use [the SSE connection limit](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) to interpret the multi-tab cases. [Tokio timeout](https://docs.rs/tokio/latest/tokio/time/fn.timeout.html) explains cancellation of the awaited future. [AbortSignal.timeout](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static) describes the client exception. [Query retries](https://tanstack.com/query/latest/docs/framework/react/guides/query-retries) and [Infinite Query refetch behavior](https://tanstack.com/query/latest/docs/framework/react/guides/infinite-queries) constrain P3 and P8. Do not copy documentation examples over existing ownership boundaries.
