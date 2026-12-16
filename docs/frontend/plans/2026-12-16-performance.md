@@ -49,7 +49,10 @@ the cause: `an executor thread opens only for its attempt`. Every Retry or reloa
    adapter (`node`), so each attempt starts and kills a process. The kind check belongs before
    the spawn.
 
-Both are medium changes and can go straight to stages once approved.
+**Decided (Mohammed, 2026-12-16):** no link in the client leads to an executor thread on the
+conversation page (sidebar, design cards, vision, map and handoff all name Planner or designer
+threads); only a typed or remembered URL reaches it. The web change is dropped. The Core change
+stays as a small, low-priority task: check the thread's kind before spawning.
 
 ### 1.3 Long conversations load and draw everything
 
@@ -121,7 +124,7 @@ scrolls, pins to the bottom and follows a hash link, and overlaps the jump-to-la
 ## 3. Proposed order
 
 1. **1.1 One stream connection per browser** (web, medium). Fixes the freeze.
-2. **1.2 Executor conversation** (web and Core, medium each). Stops the error and the wasted
+2. **1.2 Executor thread kind checked before the spawn** (Core, small, low priority). Stops the wasted
    processes.
 3. **Timeouts** (Core and web, small).
 4. **1.3 Long conversations** (own plan, large), together with the jump-to-latest plan.
@@ -130,9 +133,12 @@ scrolls, pins to the bottom and follows a hash link, and overlaps the jump-to-la
 ## 4. Open questions for Mohammed
 
 - **OPEN:** 1.1 option A, B or C? Recommended A. Closes when Mohammed picks one.
-- **OPEN:** 1.2 web: show the executor's conversation read-only in place, or send the person to
-  the task's Run tab? Closes when Mohammed picks one.
-- **OPEN:** 1.3: how long must a conversation get before it is paged (for example the newest 200
-  entries first)? Closes when the plan for 1.3 is written.
-- **OPEN:** timeouts: how long may an ordinary request take before it is an error (for example 30
-  seconds)? Closes when Mohammed picks a number.
+- **Decided (2026-12-16):** 1.3 loads a conversation's newest 200 entries, then 200 older ones
+  each time the person reaches the top, never splitting a turn's tool box; only entries near the
+  screen are drawn. Measured on the dev database: 159 conversations, median 19 entries, 90% under
+  58, the longest 580 entries (365 KB) served whole in 0.05 s, so drawing, not loading, is the cost.
+  Only the open conversation is loaded; the sidebar keeps reading titles only.
+- **Decided (2026-12-16):** an ordinary request times out in the daemon after 30 seconds with a
+  clear error; streams and routes with their own longer bound (the marketplace read, 120 s) are
+  excluded by name. The client shows "still waiting" after 10 seconds and an error with Retry at
+  30 seconds.
