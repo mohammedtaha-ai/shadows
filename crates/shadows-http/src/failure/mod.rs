@@ -67,6 +67,15 @@ pub struct ErrorBody {
 }
 
 impl Failure {
+    pub(super) fn invalid_window() -> Self {
+        Self {
+            status: StatusCode::BAD_REQUEST,
+            code: ErrorCode::InvalidCommand,
+            message: "Invalid entry window.".into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
     pub(super) fn stream_control(error: shadows_core::StreamControlError) -> Self {
         use shadows_core::StreamControlError::*;
         let (status, code, message) = match error {

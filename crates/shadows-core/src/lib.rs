@@ -162,7 +162,7 @@ pub use codebase::{
     InventoryState, LspAnswer, LspOperation, LspQuestion, ServerState, ServerStatus,
 };
 
-pub use core_threads::ThreadsError;
+pub use core_threads::{EntryPage, EntryWindow, ThreadsError};
 
 pub use core_design::DesignError;
 

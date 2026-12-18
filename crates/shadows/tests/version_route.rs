@@ -18,7 +18,13 @@ async fn the_version_route_answers_without_a_desktop_runtime() {
     assert_eq!(version["core"], env!("CARGO_PKG_VERSION"));
     assert_eq!(
         version["protocols"],
-        json!({ "api": [1], "events": [1],"streams":[1], "external_wait": [1] })
+        json!({
+            "api": [1],
+            "events": [1],
+            "streams": [1],
+            "entry_pages": [1],
+            "external_wait": [1],
+        })
     );
     let (runtime, _) = call(&app, "GET", "/api/runtime", None).await;
     assert_eq!(
@@ -34,7 +40,7 @@ async fn the_openapi_document_names_the_routes_protocols() {
     let (_, version) = call(&app, "GET", "/api/version", None).await;
     let document: Value = serde_json::from_str(&shadows_http::openapi_document()).unwrap();
     let announced = &document["info"]["x-shadows-protocols"];
-    for name in ["api", "events", "streams", "external_wait"] {
+    for name in ["api", "events", "streams", "entry_pages", "external_wait"] {
         assert_eq!(announced[name], version["protocols"][name][0], "{name}");
     }
     app::shut_down_app(app).await;

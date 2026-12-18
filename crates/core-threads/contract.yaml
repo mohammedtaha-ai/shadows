@@ -52,6 +52,10 @@
 # the harness before and after, not by the request.
 
 name: threads
+history_reads: >
+  entry_page reads one snapshot of up to 200 entries using one optional cursor.
+  projected_entry resolves one card by thread and id. Retained history stays readable
+  after removal. All reads use the same resolution join and attachment decoding.
 # Turns owns removal composition, grant revocation, stop and session close.
 version: 1
 status: current
@@ -68,6 +72,8 @@ modules:
   store/mod.rs: private ThreadsStore handle
   store/thread.rs: planning thread records
   store/entry.rs: ordinal entry persistence
+  page.rs: validation of history windows
+  store/page.rs: bounded ordinal projection reads
   store/design_session.rs: linked design conversation persistence through the shared thread-row insertion method
   # design_offer_in and designer_offer_in resolve the immutable Screen scope.
   # record_design_offer_in and create_design_child_in persist one child per offer.

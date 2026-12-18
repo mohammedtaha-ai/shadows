@@ -260,6 +260,15 @@ A request that names a version Core does not serve (today: a task-wait body's `p
 400 `PROTOCOL_UNSUPPORTED` with the versions it does serve in `supported`; an absent
 `protocol` is version 1.
 
+## Bounded history
+
+Protocol `entry_pages` 1 adds GET /api/threads/{id}/entries/page with limit 1–200
+(default 200) and one optional exclusive before or after cursor or inclusive around
+target. Items are ascending. The two edge flags and nullable head_ordinal refer to the
+same read snapshot. Invalid windows return 400. Missing targets return 404.
+GET /api/threads/{id}/entries/{entry_id} returns the same projection scoped to that thread.
+The original array route remains complete, including retained history after removal.
+
 ## Multiplexed subscriptions
 
 Protocol `streams` 1 is additive. GET /api/streams returns a ready event with version

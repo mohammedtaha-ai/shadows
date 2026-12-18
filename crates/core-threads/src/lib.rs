@@ -13,6 +13,8 @@
 mod attachment;
 mod error;
 mod model;
+mod page;
+pub use model::{EntryPage, EntryWindow};
 mod store;
 #[cfg(feature = "test-support")]
 mod testing;

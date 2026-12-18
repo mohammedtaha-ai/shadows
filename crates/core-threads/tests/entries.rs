@@ -25,6 +25,239 @@ fn ctx_kind(command_id: &str, kind: &str, params: &serde_json::Value) -> Command
     }
 }
 
+#[tokio::test]
+async fn bounded_entry_windows_have_exact_edges() {
+    use core_threads::EntryWindow;
+    let tmp = tempfile::tempdir().unwrap();
+    let storage = std::sync::Arc::new(Storage::open(&tmp.path().join("s.sqlite3")).await.unwrap());
+    let params = serde_json::json!({ "slug": "demo", "name": "Demo" });
+    let project = Projects::new(storage.clone())
+        .create_for_test(
+            &ctx("cmd-p", &params),
+            "demo",
+            "Demo",
+            &dir(),
+            &shadows_agent::policy::default_modes(),
+        )
+        .await
+        .unwrap();
+    let thread = Threads::create_planning_thread_for_test(
+        &storage,
+        &ctx_kind("cmd-t", "thread.create", &params),
+        &project.id,
+        "T",
+        "claude-code",
+        None,
+    )
+    .await
+    .unwrap();
+
+    let owner = Threads::new(storage.clone(), Projects::new(storage.clone()));
+    let empty = owner
+        .entry_page(&thread.id, EntryWindow::default())
+        .await
+        .unwrap();
+    assert!(
+        empty.items.is_empty()
+            && !empty.has_older
+            && !empty.has_newer
+            && empty.head_ordinal.is_none()
+    );
+    for i in 0..580 {
+        Threads::append_thread_entry_for_test(
+            &storage,
+            &thread.id,
+            NewThreadEntry {
+                kind: if i < 350 {
+                    ThreadEntryKind::ToolCall
+                } else {
+                    ThreadEntryKind::UserMessage
+                },
+                author: Actor::user("local"),
+                body: "entry",
+                refs: &[],
+                card: None,
+                operation_id: None,
+            },
+        )
+        .await
+        .unwrap();
+    }
+    let mut before = None;
+    for (n, older) in [(200, true), (200, true), (180, false)] {
+        let page = owner
+            .entry_page(
+                &thread.id,
+                EntryWindow {
+                    before,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(page.items.len(), n);
+        assert_eq!(page.has_newer, before.is_some());
+        assert_eq!(page.has_older, older);
+        assert_eq!(page.head_ordinal, Some(580));
+        before = Some(page.items[0].ordinal);
+    }
+    let mut after = 0;
+    loop {
+        let page = owner
+            .entry_page(
+                &thread.id,
+                EntryWindow {
+                    after: Some(after),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        for entry in page.items {
+            after += 1;
+            assert_eq!(entry.ordinal, after);
+        }
+        if !page.has_newer {
+            break;
+        }
+    }
+    assert_eq!(after, 580);
+    for (cursor, n) in [(379, 200), (579, 1), (580, 0)] {
+        let page = owner
+            .entry_page(
+                &thread.id,
+                EntryWindow {
+                    after: Some(cursor),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(page.items.len(), n);
+        assert!(page.has_older);
+    }
+    for limit in [1, 2, 200] {
+        for ordinal in [1, 310, 580] {
+            let page = owner
+                .entry_page(
+                    &thread.id,
+                    EntryWindow {
+                        around: Some(ordinal),
+                        limit: Some(limit),
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(page.items.len(), usize::from(limit));
+            assert!(page.items.iter().any(|item| item.ordinal == ordinal));
+            assert!(page.items.windows(2).all(|w| w[0].ordinal < w[1].ordinal));
+        }
+    }
+    for invalid in [
+        EntryWindow {
+            before: Some(1),
+            after: Some(1),
+            ..Default::default()
+        },
+        EntryWindow {
+            after: Some(-1),
+            ..Default::default()
+        },
+        EntryWindow {
+            around: Some(581),
+            ..Default::default()
+        },
+        EntryWindow {
+            limit: Some(0),
+            ..Default::default()
+        },
+        EntryWindow {
+            limit: Some(201),
+            ..Default::default()
+        },
+    ] {
+        assert!(owner.entry_page(&thread.id, invalid).await.is_err());
+    }
+
+    // A page carries exactly what the whole array carries for the same rows.
+    let all = owner.entries(&thread.id).await.unwrap();
+    let latest = owner
+        .entry_page(&thread.id, EntryWindow::default())
+        .await
+        .unwrap();
+    let ids = |rows: &[core_threads::ThreadEntry]| {
+        rows.iter()
+            .map(|e| e.id.as_str().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ids(&latest.items), ids(&all[380..]));
+    let one = owner.projected_entry(&thread.id, &all[0].id).await.unwrap();
+    assert_eq!(one.id, all[0].id);
+    assert_eq!(one.ordinal, 1);
+
+    let other = Threads::create_planning_thread_for_test(
+        &storage,
+        &ctx_kind("cmd-t2", "thread.create", &params),
+        &project.id,
+        "Other",
+        "claude-code",
+        None,
+    )
+    .await
+    .unwrap();
+    // An id of another thread, an unknown thread and a gone target are all missing.
+    assert!(owner.projected_entry(&other.id, &all[0].id).await.is_err());
+    let missing: core_threads::ThreadId = serde_json::from_value("missing".into()).unwrap();
+    assert!(
+        owner
+            .entry_page(&missing, EntryWindow::default())
+            .await
+            .is_err()
+    );
+    let empty_after = owner
+        .entry_page(
+            &other.id,
+            EntryWindow {
+                after: Some(0),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(empty_after.items.is_empty() && !empty_after.has_older && !empty_after.has_newer);
+    let gone = EntryWindow {
+        around: Some(1),
+        ..Default::default()
+    };
+    assert!(owner.entry_page(&other.id, gone).await.is_err());
+
+    // Both keyset directions walk the (thread_id, ordinal) index with no sort.
+    for sql in [
+        "EXPLAIN QUERY PLAN SELECT id FROM thread_entry
+           WHERE thread_id = ? AND ordinal < ? ORDER BY ordinal DESC LIMIT ?",
+        "EXPLAIN QUERY PLAN SELECT id FROM thread_entry
+           WHERE thread_id = ? AND ordinal > ? ORDER BY ordinal LIMIT ?",
+    ] {
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sql)
+            .bind(thread.id.as_str())
+            .bind(300)
+            .bind(200)
+            .fetch_all(storage.reader())
+            .await
+            .unwrap();
+        let text = plan
+            .iter()
+            .map(|r| r.3.as_str())
+            .collect::<Vec<_>>()
+            .join("; ");
+        assert!(
+            text.contains("INDEX") && !text.contains("TEMP B-TREE"),
+            "{text}"
+        );
+    }
+}
+
 /// Ordinals are allocated by UPDATE ... RETURNING in the same
 /// transaction, never MAX(ordinal)+1. Under concurrency the result must be a
 /// contiguous, gapless, duplicate-free run.

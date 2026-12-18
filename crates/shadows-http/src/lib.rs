@@ -36,6 +36,7 @@ mod conversation;
 mod deadline;
 pub use deadline::DeadlinePool;
 mod design;
+mod entry_pages;
 mod external_wait;
 mod failure;
 mod fs;

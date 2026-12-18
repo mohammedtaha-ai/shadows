@@ -3905,6 +3905,36 @@
         ],
         "type": "object"
       },
+      "EntryPage": {
+        "description": "One window of history in ascending ordinal. The flags and the head come\nfrom the same read snapshot as the items.",
+        "properties": {
+          "has_newer": {
+            "type": "boolean"
+          },
+          "has_older": {
+            "type": "boolean"
+          },
+          "head_ordinal": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_older",
+          "has_newer"
+        ],
+        "type": "object"
+      },
       "EntryRef": {
         "oneOf": [
           {
@@ -9257,6 +9287,14 @@
             },
             "type": "array"
           },
+          "entry_pages": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "events": {
             "items": {
               "format": "int32",
@@ -9286,6 +9324,7 @@
           "api",
           "events",
           "streams",
+          "entry_pages",
           "external_wait"
         ],
         "type": "object"
@@ -13847,6 +13886,7 @@
     "version": "0.1.0",
     "x-shadows-protocols": {
       "api": 1,
+      "entry_pages": 1,
       "events": 1,
       "external_wait": 1,
       "streams": 1
@@ -25888,6 +25928,195 @@
           }
         },
         "summary": "A thread's entries in ordinal order.",
+        "tags": [
+          "threads"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/threads/{id}/entries/page": {
+      "get": {
+        "operationId": "entry_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "around",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Up to `limit` entries in ascending ordinal, from one read snapshot.",
+        "tags": [
+          "threads"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/threads/{id}/entries/{entry_id}": {
+      "get": {
+        "operationId": "projected_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadEntryId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadEntry"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "One entry of this thread, projected as the array route projects it.",
         "tags": [
           "threads"
         ],

@@ -265,6 +265,8 @@ fn the_document_names_every_route() {
             "GET /api/threads/{id}/anchor",
             "GET /api/threads/{id}/attachments/{attachment_id}",
             "GET /api/threads/{id}/entries",
+            "GET /api/threads/{id}/entries/page",
+            "GET /api/threads/{id}/entries/{entry_id}",
             "GET /api/threads/{id}/operations",
             "GET /api/threads/{id}/queue",
             "GET /api/threads/{id}/tools/{call}",

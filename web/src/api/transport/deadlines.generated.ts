@@ -91,6 +91,8 @@ export const deadlines: [string,string,number|null][] = [
   ["GET","/api/threads/{id}/anchor",35000],
   ["GET","/api/threads/{id}/attachments/{attachment_id}",35000],
   ["GET","/api/threads/{id}/entries",35000],
+  ["GET","/api/threads/{id}/entries/page",35000],
+  ["GET","/api/threads/{id}/entries/{entry_id}",35000],
   ["GET","/api/threads/{id}/operations",35000],
   ["GET","/api/threads/{id}/queue",35000],
   ["GET","/api/threads/{id}/tools/{call}",35000],

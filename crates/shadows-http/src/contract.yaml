@@ -49,6 +49,7 @@ modules:
   planner_switches.rs: Planner switch HTTP translation
   transport.rs: shared HTTP request execution
   streams.rs: origin-bound connection controls and SSE envelopes
+  entry_pages.rs: GET projected history by cursor or entry id
   sse.rs: Events stream framing through private handlers
   routes/mod.rs: the order route groups mount in
   routes/core.rs: Core's route groups
@@ -239,7 +240,7 @@ streams: >
   or a full 128-event queue stalled for 10 s releases all subscriptions.
 versions:
   rule: >
-    Each protocol (`api`, `events`, `streams`, `external_wait`) is one constant in version.rs.
+    Each protocol (`api`, `events`, `streams`, `entry_pages`, `external_wait`) is one constant in version.rs.
     GET /api/version answers in every mode with product, core (the crate version) and each
     protocol's served versions, one each for now. The OpenAPI info carries the same numbers as
     x-shadows-protocols. A task-wait body naming a `protocol` other than EXTERNAL_WAIT is
