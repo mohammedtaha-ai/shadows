@@ -23,7 +23,7 @@ typed in the client.
 | streams, `POST /api/external/task-wait`, `/mcp` | — | no `x-shadows-timeout-ms`: their own protocols bound them |
 
 The server deadlines per route are the table in P2a: `Read(30)`, `Finish(30)`, `Finish(60)`
-for every route that opens a session, and the native-extension and code-refresh exceptions.
+for every route that opens a session (including `POST /api/threads/{id}/queue`), and the native-extension and code-refresh exceptions.
 
 ## Errors
 

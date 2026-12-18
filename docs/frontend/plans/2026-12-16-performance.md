@@ -187,7 +187,7 @@ if let Some(executor) = self.executor_for_open(thread, kind)? {
 | POST /api/extensions/native/{cli}/changes/{command_id}/reconcile | Finish(130) | 135 s |
 | POST /api/threads/{id}/session and PUT /api/threads/{id}/session/{model,effort,mode} (three literal paths) | Finish(60), proposed two 20 s setup windows plus 20 s for probe/teardown | 65 s |
 | POST /api/projects/{id}/code/refresh | Finish(130) | 135 s |
-| POST /api/threads/{id}/turns, /api/threads/{id}/queue/{qid}/send-now, /api/groups/{id}/messages | Finish(60): sending opens a closed session first (`core-turns` `open_for_images`) | 65 s |
+| POST /api/threads/{id}/turns, /api/threads/{id}/queue (added in B-299: it opens a session for images and starts the turn on an idle thread), /api/threads/{id}/queue/{qid}/send-now, /api/groups/{id}/messages | Finish(60): sending opens a closed session first (`core-turns` `open_for_images`) | 65 s |
 | POST /api/projects/{id}/threads/{parent}/design-sessions | Finish(60): opens the designer's session | 65 s |
 | POST /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts | Finish(60): opens the executor's session | 65 s |
 | remaining GET /api operations | Read(30) except any side-effectful read uncovered by the cancellation test, which uses Finish(30) | 35 s |
