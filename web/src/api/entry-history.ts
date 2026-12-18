@@ -25,6 +25,8 @@ export type History = {
   headReadStartedAt: number
   /** Generation of the most recent successful head read; a read started after an event counts only above it. */
   completedReadGeneration: number
+  /** Why the last head check failed, until a later check succeeds; the range stays as it was. */
+  syncError: string | null
   revision: number
 }
 
@@ -95,7 +97,8 @@ function fromPage(cur: History | undefined, page: EntryPage, headRead: { started
     knownHead: highest(cur?.knownHead, page.head_ordinal, rangeEnd),
     through: page.has_newer ? cur?.through ?? null : rangeEnd,
     headReadStartedAt: headRead?.startedAt ?? cur?.headReadStartedAt ?? 0,
-    completedReadGeneration: headRead?.generation ?? cur?.completedReadGeneration ?? 0,
+    completedReadGeneration: Math.max(headRead?.generation ?? 0, cur?.completedReadGeneration ?? 0),
+    syncError: null,
     revision: (cur?.revision ?? -1) + 1,
   }
 }
@@ -263,7 +266,14 @@ async function syncOnce(client: QueryClient, threadId: string, coord: Coordinato
     if (!force && target >= 0 && now.through !== null && now.through >= target) break
   }
   client.setQueryData<History>(key, now => now && coord.epoch === epoch
-    ? { ...now, headReadStartedAt: startedAt, completedReadGeneration: generation, revision: now.revision + 1 } : now)
+    ? { ...now, headReadStartedAt: startedAt, completedReadGeneration: Math.max(now.completedReadGeneration, generation),
+      revision: now.revision + 1 } : now)
+}
+
+function recordSyncError(client: QueryClient, threadId: string, error: unknown) {
+  const message = error instanceof Error ? error.message : 'The conversation could not be read.'
+  client.setQueryData<History>(historyKey(threadId), cur =>
+    cur && cur.syncError !== message ? { ...cur, syncError: message, revision: cur.revision + 1 } : cur)
 }
 
 async function runLoop(client: QueryClient, threadId: string, coord: Coordinator) {
@@ -272,7 +282,14 @@ async function runLoop(client: QueryClient, threadId: string, coord: Coordinator
     while (coord.pending) {
       const { target, force } = coord.pending
       coord.pending = null
-      await syncOnce(client, threadId, coord, target, force)
+      try {
+        await syncOnce(client, threadId, coord, target, force)
+      } catch (error) {
+        recordSyncError(client, threadId, error)
+        throw error
+      }
+      client.setQueryData<History>(historyKey(threadId), cur =>
+        cur?.syncError ? { ...cur, syncError: null, revision: cur.revision + 1 } : cur)
     }
   } finally {
     coord.loop = null
@@ -321,4 +338,46 @@ export async function refreshProjected(client: QueryClient, threadId: string, id
   })
   for (let at = 0; at < ids.length; at += PROJECTED_BATCH)
     await Promise.all(ids.slice(at, at + PROJECTED_BATCH).map(one))
+}
+
+/** Like `syncHead`, for a thread whose history is loaded or loading; a thread nobody reads
+ * is left alone. A failure is kept on the history for its retry control, never thrown. */
+export async function syncLoadedHead(client: QueryClient, threadId: string, target?: number): Promise<void> {
+  if (!client.getQueryCache().find({ queryKey: historyKey(threadId) })) return
+  try {
+    await syncHead(client, threadId, target)
+  } catch {
+    // recordSyncError has put it on the history.
+  }
+}
+
+/** The number of the newest head read begun. A read counts for a moment only when it
+ * completed with a higher number than the one current at that moment. */
+export function headReadGeneration(client: QueryClient, threadId: string): number {
+  return coordinatorOf(client, threadId).headGeneration
+}
+
+const holders = new WeakMap<QueryClient, Map<string, number>>()
+
+/** Counts a reader of a thread's history. The last reader to leave drops the reads still in
+ * the air: their answers would land on a transcript nobody shows. */
+export function holdHistory(client: QueryClient, threadId: string): () => void {
+  let byThread = holders.get(client)
+  if (!byThread) holders.set(client, byThread = new Map())
+  byThread.set(threadId, (byThread.get(threadId) ?? 0) + 1)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    const left = (byThread.get(threadId) ?? 1) - 1
+    if (left > 0) { byThread.set(threadId, left); return }
+    byThread.delete(threadId)
+    const coord = coordinators.get(client)?.get(threadId)
+    if (!coord) return
+    // The number of head reads stays, so a later reader compares against it.
+    coord.epoch++
+    coord.pending = null
+    coord.stamps.clear()
+    void cancelWindows(client, threadId)
+  }
 }

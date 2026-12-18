@@ -289,3 +289,48 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'GET /api/projects/p1/code/servers': [],
   }
 }
+
+/** A page of `rows` as the daemon cuts it: ascending, at most `limit` (200 by default), by
+ * `before`, `after` or `around` an ordinal, the newest when none is given. A fixture's array order
+ * is its order of ordinals. */
+export function entryPageOf(rows: readonly ThreadEntry[], params: URLSearchParams) {
+  const limit = Number(params.get('limit') ?? 200)
+  const before = params.get('before'), after = params.get('after'), around = params.get('around')
+  const first = (test: (ordinal: number) => boolean) => {
+    const found = rows.findIndex(row => test(row.ordinal))
+    return found === -1 ? rows.length : found
+  }
+  let start = Math.max(0, rows.length - limit)
+  let end = rows.length
+  if (before !== null) { end = first(ordinal => ordinal >= Number(before)); start = Math.max(0, end - limit) }
+  else if (after !== null) { start = first(ordinal => ordinal > Number(after)); end = Math.min(rows.length, start + limit) }
+  else if (around !== null) {
+    const at = Math.min(first(ordinal => ordinal >= Number(around)), rows.length - 1)
+    start = Math.max(0, Math.min(at - Math.floor(limit / 2), rows.length - limit))
+    end = Math.min(rows.length, start + limit)
+  }
+  return {
+    items: rows.slice(start, end),
+    has_older: start > 0 && end > start,
+    has_newer: end < rows.length && end > start,
+    head_ordinal: rows.at(-1)?.ordinal ?? null,
+  }
+}
+
+/** The paged and by-id entry reads, cut from the same thread's whole-array answer when a test
+ * gave only that: a thread's page route that a test does give is answered as given. Undefined
+ * for any other request. */
+export async function entryReadFallback(request: Request, table: Record<string, Answer>): Promise<Response | undefined> {
+  if (request.method !== 'GET') return undefined
+  const url = new URL(request.url)
+  const match = /^\/api\/threads\/([^/]+)\/entries\/([^/]+)$/.exec(url.pathname)
+  if (match === null) return undefined
+  const whole = table[`GET /api/threads/${match[1]}/entries`]
+  if (whole === undefined) return undefined
+  const rows = (typeof whole === 'function'
+    ? await (await (whole as (r: Request) => Response | Promise<Response>)(request)).json()
+    : whole) as ThreadEntry[]
+  if (match[2] === 'page') return Response.json(entryPageOf(rows, url.searchParams))
+  const found = rows.find(row => row.id === match[2])
+  return found === undefined ? new Response('no such entry', { status: 404 }) : Response.json(found)
+}

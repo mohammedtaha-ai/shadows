@@ -302,7 +302,7 @@ function Conversation({
         <RequestWait pending={c.entries.isPending || c.operationRead.isPending || session.state==='connecting'}
           requestKey={threadId} />
         {c.operationRead.isError && <ErrorLine error={c.operationRead.error} onRetry={c.operationRead.isFetching ? undefined : ()=>void c.operationRead.refetch()}/>}
-        {c.entries.isError && (
+        {c.entries.error !== null && (
           <div className="px-6 pt-3">
             <ErrorLine error={c.entries.error} onRetry={c.entries.isFetching ? undefined : ()=>void c.entries.refetch()} />
           </div>
@@ -329,6 +329,7 @@ function Conversation({
           <DesignerRunning.Provider value={!c.known || c.running !== null}>
           <Messages
             entries={c.entries.data}
+            history={c.entries}
             loading={!c.stream.caughtUp}
             reply={c.reply}
             running={c.running !== null}

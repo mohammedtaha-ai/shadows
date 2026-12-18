@@ -327,6 +327,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/turn-state.ts` | What the client knows of a thread's turn state | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/usage.ts` | Turns harness-reported context figures into readable figures | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-commands.ts` | Keeps each thread's slash-command list in the cache | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/use-entry-history.ts` | Read the open thread's transcript range | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/use-entry-history.test.tsx` | Check the transcript range's moves | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-conversation.ts` | Binds an open conversation to its stream, entries, turns | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-images.ts` | Own selected image uploads | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/pending-images.tsx` | Present selected image previews | `web/src/app/conversation/contract.yaml` |

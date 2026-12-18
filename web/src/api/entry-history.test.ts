@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { historyKey, historyQuery, loadWindow, refreshProjected, syncHead, type History } from './entry-history'
+import { headReadGeneration, historyKey, historyQuery, holdHistory, loadWindow, refreshProjected, syncHead, syncLoadedHead, type History } from './entry-history'
 import type { ThreadEntry } from './threads'
 
 const entry = (ordinal: number, extra: Partial<ThreadEntry> = {}) =>
@@ -170,4 +170,58 @@ it('fails once, not in a loop, when Core says more exist but returns none', asyn
 
 it('keeps the legacy entries key apart from history', () => {
   expect(historyKey('t')).toEqual(['threads', 't', 'history-v1'])
+})
+
+it('the last reader to leave drops the reads in the air and a middle one does not', async () => {
+  const client = await open()
+  const first = holdHistory(client, 't')
+  const second = holdHistory(client, 't')
+  let release!: () => void
+  hold = new Promise(resolve => { release = resolve })
+  const older = loadWindow(client, 't', { before: 801 })
+  await vi.waitFor(() => expect(requests).toHaveLength(1))
+  first()
+  release()
+  await older
+  expect(history(client).items).toHaveLength(400)
+  hold = new Promise(resolve => { release = resolve })
+  const again = loadWindow(client, 't', { before: 601 })
+  await vi.waitFor(() => expect(requests).toHaveLength(2))
+  second()
+  release()
+  await again
+  // The answer was dropped: the range is still what it was before the read.
+  expect(history(client).items).toHaveLength(400)
+  expect(client.isFetching({ queryKey: ['threads', 't', 'entry-window'] })).toBe(0)
+  // A new reader finds the thread usable.
+  const third = holdHistory(client, 't')
+  await loadWindow(client, 't', { before: 601 })
+  expect(history(client).items).toHaveLength(600)
+  third()
+})
+
+it('keeps counting head reads across a release, so an old read never counts for a later end', async () => {
+  const client = await open()
+  const before = headReadGeneration(client, 't')
+  holdHistory(client, 't')()
+  expect(headReadGeneration(client, 't')).toBe(before)
+  rows.push(entry(1001))
+  await syncHead(client, 't')
+  expect(headReadGeneration(client, 't')).toBe(before + 1)
+  expect(history(client).completedReadGeneration).toBe(before + 1)
+})
+
+it('syncs only a thread whose history is loaded, and keeps a failure for the reader', async () => {
+  const bare = new QueryClient()
+  await syncLoadedHead(bare, 't', 5)
+  expect(requests).toEqual([])
+  const client = await open()
+  rows.push(entry(1001))
+  vi.mocked(globalThis.fetch).mockResolvedValueOnce(Response.json({ code: 'INTERNAL', message: 'x' }, { status: 500 }))
+  await syncLoadedHead(client, 't', 1001)
+  expect(history(client).syncError).not.toBeNull()
+  expect(history(client).items).toHaveLength(200)
+  await syncLoadedHead(client, 't', 1001)
+  expect(history(client).syncError).toBeNull()
+  expect(history(client).rangeEnd).toBe(1001)
 })

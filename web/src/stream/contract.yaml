@@ -28,7 +28,7 @@ source: web/src/stream
 executor_choice_refresh: "TaskExecutorChosen refreshes task run queries. Replay batches refreshes at catch-up, and this invalidates the saved choice and Start readiness together."
 
 refresh_pinning:
-  conversation_order: "ThreadEntryAppended refreshes destination entries. AgentMessage and DesignHandoff entries also invalidate thread lists. Other background threads use the existing list polling."
+  conversation_order: "ThreadEntryAppended with an ordinal reads that delta into the loaded transcript (syncLoadedHead); a malformed one checks the head. AgentMessage and DesignHandoff entries also invalidate thread lists. Other background threads use the existing list polling."
   groups: "MessageAdded invalidates the affected group detail and log, plus the group list."
   group_members: "The group page holds the normal refresh for each member thread while open."
   project: "pins project refresh for %s covers all five plan event kinds: design, agreement versions, project maps/lists, plan versions, sibling versions and project neighbours."
@@ -282,8 +282,7 @@ agreements:
     holds: true
     why: >
       The dispatcher calls api/threads invalidation methods using those same key factories.
-    tested_by: "refetches entries at each caught-up, per live entry and live operation
-        event, never per replayed one"
+    tested_by: "refetches entries at each caught-up and live operation event, never per entry or per replayed event"
 
 
 # ── obligations ──────────────────────────────────────────────────────────────
@@ -427,11 +426,11 @@ obligations:
     tested_by: "hands every durable event to its caller once, saying whether it was live"
 
   - rule: >
-      Entries are refetched at each caught-up, per live ThreadEntryAppended and per live
-      Operation* event, and never per replayed one. Operations are refetched at caught-up and
+      The whole-array entries key is invalidated at each caught-up and per live Operation* event,
+      and never per replayed one; a live ThreadEntryAppended reads only its delta into the
+      transcript cache, and a replayed burst is one head check at caught-up. Operations are refetched at caught-up and
       per live Operation* event. The client keeps no list of which operation events end a turn.
-    tested_by: "refetches entries at each caught-up, per live entry and live operation event,
-        never per replayed one"
+    tested_by: "refetches entries at each caught-up and live operation event, never per entry or per replayed event"
 
   - rule: >
       On a project stream ThreadRetitled, ThreadRemoved and every Operation kind refresh the thread lists.
@@ -684,12 +683,17 @@ tests:
     checks: >
       After t1 fails, showing t2 leaves only a t2 source open, and the old timer does not fire.
 
-  - name: "refetches entries at each caught-up, per live entry and live operation event,
-      never per replayed one"
+  - name: "refetches entries at each caught-up and live operation event, never per entry or per replayed event"
     checks: >
       Entry and operation invalidations count 0 during replay, 1 each at caught-up, then one per
-      live ThreadEntryAppended and per live Operation* event, with a single refetch at the next
-      caught-up. Invalidate is called eleven times in total.
+      live Operation* event (none per live entry), with a single refetch at the next
+      caught-up. Invalidate is called fourteen times in total.
+  - name: "reconciles once on caught-up, however many appends were replayed"
+    checks: "Five replayed appends read nothing before caught-up and one page after it."
+  - name: "a live burst of appends is one read, and an unrelated project event reads nothing"
+    checks: "Ten appends within 50 ms are one after-read; a project event reads no entries."
+  - name: "resolves a suggestion outside the head by its id and leaves the rest"
+    checks: "DesignTargetSuggestionResolved re-reads only the named card by id."
 
   - name: hands every durable event to its caller once, saying whether it was live
     checks: >
@@ -779,7 +783,7 @@ refresh_policy:
   dispatcher: "dispatchRefresh maps targets to API owners' invalidation methods, without building query keys."
   union: "All five plan kinds refresh all workflows plus the source project's design and agreement versions, on every path."
   scope: "Project subscriptions supply their project id; writer subscriptions use the plan's project_id and conversations supply the route project id. Payload project_id is a fallback."
-  replay: "Plan targets are deduplicated until caught-up. Project design/agreement notices still refresh during replay. Thread caught-up refreshes entries, operations and workflows; writer caught-up refreshes workflows."
+  replay: "Plan targets are deduplicated until caught-up. Project design/agreement notices still refresh during replay. Replayed appends collapse to one head check per thread at caught-up. Thread caught-up refreshes entries, operations and workflows; writer caught-up refreshes workflows."
   sharing: "Holders of one thread or project share one refresh per QueryClient (holdThreadRefresh, holdProjectRefresh): each event and caught-up dispatches once however many views hold it. Thread scope is the union of holders: writer-only while every holder is a writer, the first supplied project id. A holder joining a live stream dispatches only the baseline targets it adds."
   project_state:
     kinds: "STATE_EVENTS: the five plan kinds, DesignElementChanged, CodeRecordChanged, TaskProgressChanged, ProjectDesignChanged, MapProposed, RoadmapProposed and RoadmapApproved refresh the project's state and elements reads."

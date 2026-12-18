@@ -51,6 +51,13 @@ entry_history: >
   that one contiguous range against the current cache object, so an append reads only after the loaded
   end. A read issued before a targeted read of the same entry cannot overwrite it, and replacing the
   range drops answers still in flight. The legacy entries key and array route are unchanged.
+  holdHistory counts a thread's readers, and the last one to leave drops the reads in the air
+  (epoch, pending hints, windows) while the head-read count stays. syncLoadedHead syncs only a
+  thread whose history is loaded and keeps a failure as History.syncError for the reader's retry;
+  headReadGeneration is the newest head read begun, which a turn's end captures so that only a
+  read begun after it, completing after it, settles the streamed reply. invalidateEntries (the
+  question and handoff paths) also asks for the head, and refreshDesignScope re-reads the named
+  suggestion card, or the loaded pending ones, by id instead of invalidating the thread.
 planning_context:
   planningKeys: Query keys for a thread's anchor and an operation's carried record.
   anchorQuery: Read the selected anchor for a Planner thread.

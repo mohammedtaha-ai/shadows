@@ -33,10 +33,10 @@ const textOf = (shown: ShownReply | null) =>
   shown === null
     ? undefined
     : [...shown.cuts.map((cut) => cut.text), shown.tail].filter((part) => part !== '').join('\n\n')
-const durable = (ordinals: number[], fetchedAt = 0, endedAt: number | null = null) => ({
+const durable = (ordinals: number[], completedGeneration = 0, endedGeneration: number | null = null) => ({
   ordinals: new Set(ordinals),
-  fetchedAt,
-  endedAt,
+  completedGeneration,
+  endedGeneration,
 })
 
 describe('the streamed reply', () => {
@@ -73,10 +73,16 @@ describe('the streamed reply', () => {
     expect(textOf(shownReply(state, durable([1])))).toBe('First.\n\nSecond')
   })
 
-  it('a turn stopped mid-sentence stays until entries are fetched after it ended', () => {
+  it('a turn stopped mid-sentence stays until a head read begun after it ended has completed', () => {
     const state = run(stream('Partial'), stream(undefined, null))
     expect(textOf(shownReply(state, durable([1], 9, 10)))).toBe('Partial')
     expect(shownReply(state, durable([1], 11, 10))).toBeNull()
+  })
+
+  it('a head read that began before the end does not let the reply go, even when it completes after it', () => {
+    const state = run(stream('Partial'), stream(undefined, null))
+    expect(textOf(shownReply(state, durable([1], 10, 10)))).toBe('Partial')
+    expect(textOf(shownReply(state, durable([1], 3, null)))).toBe('Partial')
   })
 
   it('a new turn replaces what the last one left', () => {

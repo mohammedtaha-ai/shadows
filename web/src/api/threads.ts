@@ -2,12 +2,13 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { writeSaved } from './saved-answer'
 import type { components } from './schema'
 import type { TurnSettings } from './sessions'
+import { syncLoadedHead } from './entry-history'
 import { client, DAEMON_URL, unwrap, unwrapEmpty } from './transport'
 
 export type ToolCallRead = components['schemas']['ToolCallRead']
 export { readEntryPage, readProjectedEntry } from './entry-pages'
 export type { EntryPage, WindowRequest } from './entry-pages'
-export { historyQuery, loadWindow, syncHead, refreshProjected } from './entry-history'
+export { headReadGeneration, historyQuery, historyKey, holdHistory, loadWindow, refreshProjected, syncHead, syncLoadedHead } from './entry-history'
 export type { History } from './entry-history'
 
 export const threadKeys = {
@@ -88,8 +89,11 @@ export async function saveRemovedThreadAnswer(client: QueryClient, thread: Plann
     threads?.filter(value => value.id !== thread.id))
 }
 
+/** Marks the whole-array read stale and asks for the paged transcript's head, which a thread
+ * whose history is not loaded does not have. */
 export function invalidateEntries(client: QueryClient, threadId: string): void {
   void client.invalidateQueries({ queryKey: threadKeys.entries(threadId) })
+  void syncLoadedHead(client, threadId)
 }
 
 export function invalidateOperations(client: QueryClient, threadId: string): void {

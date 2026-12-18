@@ -3,7 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, act, useEffect } from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { threadEntriesKey, threadOperationsKey } from '@/api/threads'
+import { historyKey, threadOperationsKey, type History, type ThreadEntry } from '@/api/threads'
+import { entryPageOf } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
 import { entryOfKind } from '@/test/contract-fixtures'
 import { waitingPermissionsQuery } from '@/api/permissions'
@@ -71,7 +72,9 @@ describe('useConversation', () => {
   // A long reply must not trigger nested renders per delta and exceed React's update depth.
   it('streams a long reply without exceeding the update depth', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
-    client.setQueryData(threadEntriesKey('t1'), [])
+    const empty: History = { items: [], hasOlder: false, hasNewer: false, rangeEnd: null, knownHead: null, through: null,
+      headReadStartedAt: 0, completedReadGeneration: 0, syncError: null, revision: 0 }
+    client.setQueryData(historyKey('t1'), empty)
     client.setQueryData(threadOperationsKey('t1'), [
       { id: 'op1', status_kind: 'Running', cancel_requested_at: null, seq: 1 },
     ])
@@ -126,7 +129,9 @@ describe('useActivityVisual', () => {
       '/api/aylul/permissions': () => waitingNow,
     }
     vi.stubGlobal('fetch', async (input: Request | string) => {
-      const path = new URL(input instanceof Request ? input.url : String(input), 'http://localhost').pathname
+      const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost')
+      const path = url.pathname
+      if (path === '/api/threads/t1/entries/page') return Response.json(entryPageOf(entries as ThreadEntry[], url.searchParams))
       const answer = answers[path]
       return answer === undefined ? new Promise<Response>(() => {}) : Response.json(answer())
     })
@@ -169,6 +174,19 @@ describe('useActivityVisual', () => {
     await settle()
     act(() => source.emit('tool', JSON.stringify({ op: 'old', id: 'c0', kind: 'execute', title: 'Run', status: 'in_progress', started_at: '2026-11-01T12:00:00Z' })))
     expect(visual?.state).toBe('thinking')
+  })
+
+  it('waits for a request of this thread whose card no loaded entry holds, and not for another thread', async () => {
+    const other = start([op('Running')], [], [{ ...request, thread_id: 't2' }])
+    act(() => other.source.caughtUp(1))
+    await settle()
+    expect(visual?.state).toBe('thinking')
+    act(() => root?.unmount())
+    sources = []
+    const mine = start([op('Running')], [], [request])
+    act(() => mine.source.caughtUp(1))
+    await settle()
+    expect(visual?.state).toBe('waiting')
   })
 
   it('celebrates a result seen live once, and never an initial terminal snapshot', async () => {

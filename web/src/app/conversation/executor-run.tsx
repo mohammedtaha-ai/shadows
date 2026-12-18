@@ -21,8 +21,8 @@ export function RunTab({ attempt, projectId }: { attempt: ExecutorThread | null;
 function RunThread({ attempt, projectId }: { attempt: ExecutorThread; projectId: string }) {
   const run = useConversation(attempt.thread_id, undefined, projectId)
   return <>
-    {run.entries.isError && <div className="px-6 py-4"><ErrorLine error={run.entries.error} /></div>}
-    <Messages entries={run.entries.data} loading={!run.stream.caughtUp && !run.entries.isError}
+    {run.entries.error !== null && <div className="px-6 py-4"><ErrorLine error={run.entries.error} /></div>}
+    <Messages entries={run.entries.data} history={run.entries} loading={!run.stream.caughtUp && !run.entries.isError}
       reply={run.reply} running={run.running !== null} thinking={run.thinking} label={run.label}
       operations={run.operations} models={[]} harness={attempt.harness} forkFrom={null} projectId={projectId} toolSource={{ kind: 'attempt', id: attempt.id }}
       readOnly emptyText="No executor messages yet." onPointAt={() => {}} subagents={[]} tools={run.stream.tools}

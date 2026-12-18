@@ -24,6 +24,10 @@
 # subagent entry is never hidden: the reply is cut at each one, and `Messages` draws each cut
 # before its entry, so a finished call stays between the paragraphs it ran between.
 #
+# Trap: an old link's window (`hasNewer`) is not the head. `Messages` then draws no streamed reply,
+# live tool rows, task lists, subagent cards, NYLRA tail or fork, and does not follow the bottom; it
+# draws Load older, Load newer and Latest, and says when a request waits in the latest messages.
+#
 # Trap: a CommandId is the replay key. A retry reuses its id only while the request is
 # unchanged; changing a setting or the text makes a new command. Two paths build the
 # same first-send command (the draft and the thread page) and must agree.
@@ -94,7 +98,7 @@ refresh_pinning:
 activity_visual:
   owner: activity-visual.ts, use-activity-visual.ts
   state: "One state per open conversation, computed once: a live approval of the running turn outranks a pending tool call, which outranks the running turn's own streaming reply, which outranks thinking. A stopped, disconnected or ended turn claims nothing live. With no running turn the newest Completed turn reads completed, Failed reads error, anything else idle; Core's status is read, never derived."
-  proof: "A tool frame counts only for the running operation and only while pending or in progress; writing needs the reply of the running operation, still live, with text. A waiting request must match thread and request in the live waiting list and not name another operation (matchingPermission, also used by the permission card)."
+  proof: "A tool frame counts only for the running operation and only while pending or in progress; writing needs the reply of the running operation, still live, with text. A waiting request is any entry of the waiting list for this thread, whether or not its card is loaded, unless a loaded card names another operation (the list is read whenever the conversation is open, so the state never depends on which entries are loaded; matchingPermission is the permission card's)."
   surfaces: "conversation.tsx calls useActivityVisual once and passes the result to Messages (one stable live tail, 33 px, replacing the Thinking pill; a hidden polite status names each change), to the header badge and to AgentBoard's badge (a 16 px still mark in place of the generic spinner or dot). Callers without an activity (executor Run tab, deleted conversation) keep the earlier Thinking pill and badge."
   presence: "conversation.tsx publishes the state (primitive values, keyed by project and thread) to the shell-level bridge; its entry is removed when the conversation closes, and a cleanup from an earlier publisher cannot clear a newer one."
   ending: "A result shows in the transcript for one interval (4400 ms completed, 4000 ms error) only when the turn was seen running on a live, caught-up stream; an initial terminal snapshot shows the static result. A new operation, a disconnect or unmount clears it."
@@ -164,10 +168,10 @@ shapes:
     # The messages this text stands in for (cuts with `message`); the list does not draw them.
     hidden: "Set<number>"
   Durable:
-    # What the fetched entries list holds, and when it was fetched.
+    # What the loaded entries hold, and which head reads completed after the turn ended.
     ordinals: "Set<number>"
-    fetchedAt: number
-    endedAt: "number | null"
+    completedGeneration: number
+    endedGeneration: "number | null"
   ContextFigures:
     # Either may be missing; a figure not reported is null, never estimated.
     contextUsed: "number | null"
@@ -352,7 +356,7 @@ components:
       string) => void; tools: Readonly<Record<string, ToolFrame>>; todos: Readonly<Record<string,
       readonly TodoItem[]>>; operations: readonly Operation[] | undefined; models: readonly Choice[];
       harness: string; forkFrom: { projectId: string; threadId: string } | null; toolSource?:
-      ToolSource; loading: boolean;
+      ToolSource; history?: EntryHistoryView; loading: boolean;
       reply: ShownReply | null; running: boolean; thinking: boolean; label: string | undefined }) =>
       JSX.Element"
     # Entries in order with the reply's cuts before the entries they were cut at, the running
@@ -502,6 +506,13 @@ hooks:
     # Mount once per thread. Folds the stream into the turn and reply reducers, the
     # entries, the operations snapshot, usage, commands and plan refetches. `onShowHere`
     # hears only a live plan-show naming this tab and this thread.
+  useEntryHistory:
+    signature: "(threadId: string) => EntryHistoryView"
+    # The cached range of a thread's transcript (data, hasOlder, hasNewer, knownHead,
+    # headReadStartedAt, completedReadGeneration) and the moves of that range: loadOlder (one read
+    # per cursor), loadNewer, seek (an old link reads the window around it), returnToHead; a failed
+    # move or head check is rangeError with refetch as its retry. The last reader to unmount drops
+    # the reads still in the air. useConversation keeps `entries` as this view.
   useSession:
     signature: "(threadId: string) => SessionView"
     # One POST /session, held as a query: never on a timer or on focus.
@@ -535,8 +546,8 @@ pure:
     # stream stood when the entry was announced, and records whether it is a message.
   shownReply:
     signature: "(state: ReplyState, durable: Durable) => ShownReply | null"
-    # Shown until the entries hold every cut's ordinal, or until a fetch after the
-    # turn ended. Null while no cut and no tail holds text.
+    # Shown until the entries hold every cut's ordinal, or until a head read begun after the
+    # turn ended has completed. Null while no cut and no tail holds text.
   agentOrdinal:
     signature: "(payload: unknown) => number | null"
     # Exported from use-conversation.ts. AgentMessage, ToolCall and Subagent only.
@@ -734,9 +745,12 @@ obligations:
       - "puts streamed text before the entry it was cut at, splitting the group there"
 
   - rule: >
-      A turn stopped mid-sentence keeps its partial reply until the entries are fetched
-      after the turn ended. Entries fetched before then do not end it.
-    tested_by: "a turn stopped mid-sentence stays until entries are fetched after it ended"
+      A turn stopped mid-sentence keeps its partial reply until a head read that began after
+      the turn ended has completed. A read begun before then, however late it completes, does not
+      end it.
+    tested_by:
+      - "a turn stopped mid-sentence stays until a head read begun after it ended has completed"
+      - "a late page cannot settle an unfinished handoff"
 
   - rule: >
       While a turn still streams, an announced agent entry does not hand the reply over.
@@ -1220,8 +1234,9 @@ not_the_caller's:
       Send `/model` or `/effort` to the harness as text. Use the pickers; `sessionCommand` is the
       only path that reads them.
   - >
-      Decide whether a reply is shown from the entries list alone. Pass the entries' ordinals and
-      fetch time to `shownReply` along with the reply state.
+      Decide whether a reply is shown from the entries list alone. Pass the entries' ordinals,
+      the newest completed head read and the head-read number at the turn's end to `shownReply`
+      along with the reply state; never a fetch time.
   - >
       Treat `useCommands` as a fetch. It has no query function; only the stream fills it.
 
@@ -1355,8 +1370,8 @@ tests:
     checks: "A live reply keeps its cut, its tail and cursor even when entry 2 is in the list."
   - name: "splits messages where the stream stood when the entry was announced, not at the last render"
     checks: "Cut at the announced stream text: 'First.' then 'Second' joined by a blank line."
-  - name: "a turn stopped mid-sentence stays until entries are fetched after it ended"
-    checks: "Stopped reply shown until a fetch at or after endedAt, then null."
+  - name: "a turn stopped mid-sentence stays until a head read begun after it ended has completed"
+    checks: "Stopped reply shown until a read completes with a number above the one current at the end, then null."
   - name: "a new turn replaces what the last one left"
     checks: "A second op's stream replaces the first's text and goes live."
   - name: "cuts the text at a tool call and hides only the messages it stands in for"

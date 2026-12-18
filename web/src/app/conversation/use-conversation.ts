@@ -2,8 +2,8 @@
 // entries, its turns — as the state its screen draws.
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useReducer, useState } from 'react'
-import { entriesQuery, operationsQuery } from '@/api/threads'
+import { useEffect, useMemo, useReducer, useState } from 'react'
+import { headReadGeneration, operationsQuery } from '@/api/threads'
 import { replaceChoices, replaceCommands } from '@/api/sessions'
 import { invalidateQueue } from '@/api/threads'
 import type { Limits, PlanShowFrame, UsageFrame } from '@/stream'
@@ -13,6 +13,7 @@ import { initialReply, replyReducer, shownReply } from './reply'
 import { initialTurnState, latestTurn, runningTurn, turnReducer } from './turn-state'
 import { type ContextFigures, latestContext } from './usage'
 import { useCommands } from './use-commands'
+import { useEntryHistory } from './use-entry-history'
 
 const QUEUE_EVENTS = new Set(['MessageQueued', 'QueuedMessageRemoved', 'QueuedMessageSent', 'QueuedMessageFailed'])
 
@@ -78,7 +79,7 @@ export function useConversation(threadId: string, onShowHere?: (show: PlanShowFr
   }, [live, queryClient, threadId])
 
   const commands = useCommands(threadId)
-  const entries = useQuery(entriesQuery(threadId))
+  const entries = useEntryHistory(threadId)
   const operations = useQuery(operationsQuery(threadId))
   useEffect(() => {
     if (operations.data !== undefined) {
@@ -98,10 +99,18 @@ export function useConversation(threadId: string, onShowHere?: (show: PlanShowFr
   }
 
   const replyTurn = turns.find((turn) => turn.id === reply.op)
+  // The head read that was newest when the turn was learned to have ended. A read begun
+  // before then may miss the turn's last entries, so only a later one lets the reply go.
+  // Taken during render, as the reply state's follow-ups are.
+  const [ended, setEnded] = useState<{ op: string; generation: number } | null>(null)
+  if (replyTurn?.endedAt != null && ended?.op !== replyTurn.id) {
+    setEnded({ op: replyTurn.id, generation: headReadGeneration(queryClient, threadId) })
+  }
+  const ordinals = useMemo(() => new Set(entries.data?.map((entry) => entry.ordinal)), [entries.data])
   const shown = shownReply(reply, {
-    ordinals: new Set(entries.data?.map((entry) => entry.ordinal)),
-    fetchedAt: entries.dataUpdatedAt,
-    endedAt: replyTurn?.endedAt ?? null,
+    ordinals,
+    completedGeneration: entries.completedReadGeneration,
+    endedGeneration: ended?.op === reply.op ? ended.generation : null,
   })
 
   return {

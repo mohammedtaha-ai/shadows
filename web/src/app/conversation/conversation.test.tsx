@@ -292,3 +292,47 @@ describe('the NYLRA activity tail', () => {
     expect(stopped.a.text()).toContain('Stopped')
   })
 })
+
+describe('an old link', () => {
+  const long = (count: number): ThreadEntry[] =>
+    Array.from({ length: count }, (_, index) => ({ ...userEntry(`m${index + 1}`, `message ${index + 1}`), ordinal: index + 1 }))
+  const openAt = async (hash: string, extra: Record<string, unknown> = {}) => {
+    const list = long(250)
+    const a = app = await startApp(`/projects/p1/threads/t1${hash}`, { ...answers({ entries: list }), ...extra } as never)
+    await until(() => a.container.querySelector('#entry-5') !== null)
+    await until(() => a.sources.some((source) => source.param('thread_id') === 't1'))
+    const stream = a.sources.find((source) => source.param('thread_id') === 't1')!
+    return { a, stream, list }
+  }
+  afterEach(() => { app?.unmount(); app = null })
+
+  it('plus a live append leaves the reader anchored and Latest returns to the head', async () => {
+    const { a, stream, list } = await openAt('#entry-5')
+    await act(async () => stream.caughtUp(0))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 80)))
+    expect(a.button('Latest')).toBeDefined()
+    expect(a.button('Load newer messages')).toBeDefined()
+    a.urls.length = 0
+    list.push({ ...userEntry('m251', 'message 251'), ordinal: 251 })
+    await act(async () => stream.durable(1, 'ThreadEntryAppended', null, { ordinal: 251, kind: 'UserMessage' }))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 120)))
+    // Only the announced head moved: nothing was read and the anchor stayed.
+    expect(a.urls.filter((url) => url.includes('/entries/page'))).toEqual([])
+    expect(a.container.querySelector('#entry-5')).not.toBeNull()
+    expect(a.container.querySelector('#entry-251')).toBeNull()
+    await act(async () => a.button('Latest')!.click())
+    await until(() => a.container.querySelector('#entry-251') !== null)
+    expect(a.button('Latest')).toBeUndefined()
+  })
+
+  it('shows the way back to a request waiting beyond the shown range', async () => {
+    const waiting = { request_id: 'r9', thread_id: 't1', agent: 'work', title: 'Run it', options: [], asked_at: '2026-11-01T12:00:00Z' }
+    const { a, stream } = await openAt('#entry-5', {
+      'GET /api/threads/t1/operations': [runningOperation()],
+      'GET /api/aylul/permissions': [waiting],
+    })
+    await act(async () => stream.caughtUp(1))
+    await until(() => a.text().includes('A request is waiting for you in the latest messages.'))
+    expect(a.button('Latest')).toBeDefined()
+  })
+})

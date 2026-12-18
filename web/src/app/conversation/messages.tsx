@@ -4,7 +4,10 @@
 import { cn } from 'cn'
 import { AnimatePresence, motion } from 'motion/react'
 import { Sparkles } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { ErrorLine } from '../error-line'
+import type { EntryHistoryView } from './use-entry-history'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation } from '@tanstack/react-router'
@@ -43,7 +46,7 @@ const appear = {
 export function Messages({
   entries,
   loading,
-  reply,
+  reply: replyProp,
   running,
   thinking,
   activity,
@@ -51,7 +54,8 @@ export function Messages({
   operations,
   models,
   harness,
-  forkFrom,
+  forkFrom: forkFromProp,
+  history,
   projectId,
   emptyText,
   readOnly = false,
@@ -88,6 +92,8 @@ export function Messages({
   /** Where a fork from the last message goes; `null` unless the thread is
    * known to be idle. */
   forkFrom: { projectId: string; threadId: string } | null
+  /** The transcript's paging; given, it adds the controls that move the shown range. */
+  history?: EntryHistoryView
   /** Where a tool row reads its input and output; none, and its rows do not open. */
   toolSource?: ToolSource
   /** The stream has not caught up yet: history is still arriving. */
@@ -104,12 +110,18 @@ export function Messages({
   const pinned = useRef(true)
   const location = useLocation()
   const followed = useRef<string | null>(null)
+  const sought = useRef<string | null>(null)
+  // An old link's window shows no live output and no fork: they belong to the head, which lies beyond it.
+  const detached = history?.hasNewer === true
+  const reply = detached ? null : replyProp
+  const forkFrom = detached ? null : forkFromProp
+  const seek = history?.seek
 
   // Follow the bottom while the reader is there; leave them be once they
   // scroll up to read.
   useEffect(() => {
     const el = scroller.current
-    if (el !== null && pinned.current) el.scrollTop = el.scrollHeight
+    if (el !== null && pinned.current && !detached) el.scrollTop = el.scrollHeight
   })
 
   useEffect(() => {
@@ -122,8 +134,15 @@ export function Messages({
       pinned.current = false
       target.scrollIntoView({ block: 'center' })
       followed.current = key
+      return
     }
-  }, [entries, location.hash, location.pathname])
+    // A link to an entry outside the shown range reads the window around it.
+    const ordinal = /^entry-(\d+)$/.exec(hash)?.[1]
+    if (target === null && ordinal !== undefined && seek !== undefined && entries !== undefined && sought.current !== key) {
+      sought.current = key
+      void seek(Number(ordinal))
+    }
+  }, [entries, location.hash, location.pathname, seek])
 
   // An entry that takes over from the streamed reply is already on screen as
   // that reply's text: it must not fade in again. Recorded while the reply
@@ -151,20 +170,20 @@ export function Messages({
   const frames = useMemo(() => Object.values(tools), [tools])
   const turnOp = frames.at(-1)?.op
   const live = useMemo(
-    () => (turnOp === undefined ? [] : liveSteps(frames, entries ?? NO_ENTRIES, turnOp, !running)),
-    [frames, entries, turnOp, running],
+    () => (turnOp === undefined || detached ? [] : liveSteps(frames, entries ?? NO_ENTRIES, turnOp, !running)),
+    [frames, entries, turnOp, running, detached],
   )
   // The turn's unwritten calls join the written rows.
   const rows = useMemo(() => withLiveSteps(written, live, shown, turnOp), [written, live, shown, turnOp])
   // A list the entries already hold draws as that entry, never twice.
-  const liveLists = Object.entries(todos).filter(
+  const liveLists = detached ? [] : Object.entries(todos).filter(
     ([op]) => !(entries ?? NO_ENTRIES).some((e) => e.kind === 'TodoList' && e.operation_id === op),
   )
-  const operational = label === undefined ? null : describeLabel(label)
+  const operational = label === undefined || detached ? null : describeLabel(label)
   const answered = answeredNotes(shown, operations ?? [], models)
   const forkAt = forkAnchor(entries ?? [], shown)
   const policy = policyOf(useQuery(harnessesQuery).data, harness)
-  const turnCards = runningCards(entries ?? [], subagents)
+  const turnCards = detached ? [] : runningCards(entries ?? [], subagents)
   const operationsById = useMemo(() => new Map(operations?.map(op => [op.id, op])), [operations])
   const invocationOf = (entry: ThreadEntry) =>
     entry.operation_id == null ? undefined : operationsById.get(entry.operation_id)?.invocation
@@ -228,6 +247,14 @@ export function Messages({
       className="min-h-0 flex-1 overflow-y-auto"
     >
       <ol className="mx-auto flex max-w-4xl flex-col gap-6 px-6 py-8">
+        {history?.hasOlder === true && (
+          <li className="flex justify-center">
+            <Button type="button" size="sm" variant="ghost" disabled={history.loadingOlder}
+              onClick={() => void history.loadOlder()}>
+              {history.loadingOlder ? 'Loading older messages…' : 'Load older messages'}
+            </Button>
+          </li>
+        )}
         {loading && (
           <li>
             <SkeletonContent label="Loading history" layout={shown.length === 0 ? 'conversation' : 'rows'} />
@@ -268,19 +295,19 @@ export function Messages({
               <SubagentCardView card={card} onOpen={onOpenSubagent} />
             </motion.li>
           ))}
-          {activity === undefined && thinking && (
+          {activity === undefined && thinking && !detached && (
             <motion.li key="waiting" {...appear} className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent-line/30 bg-accent/10 px-3.5 py-1.5">
               <span className="size-2 animate-pulse rounded-full bg-accent-line motion-reduce:animate-none" />
               <span className="text-xs font-medium text-accent-foreground">Thinking</span>
             </motion.li>
           )}
-          {activity?.showTail === true && (
+          {activity?.showTail === true && !detached && (
             <motion.li key="activity" {...appear} data-activity-tail className="flex h-[33px] items-center">
               <ActivityMark key={`${activity.operationId}:${activity.state}`} state={activity.state} size={33} />
               <span className="sr-only" role="status">{ACTIVITY_TEXT[activity.state]}</span>
             </motion.li>
           )}
-          {running && operational !== null && (
+          {running && !detached && operational !== null && (
             <motion.li
               key="label"
               {...appear}
@@ -291,6 +318,18 @@ export function Messages({
             </motion.li>
           )}
         </AnimatePresence>
+        {history?.hasNewer === true && (
+          <li className="flex flex-wrap items-center justify-center gap-2">
+            {activity?.state === 'waiting' && (
+              <span role="status" className="text-xs text-accent-foreground">A request is waiting for you in the latest messages.</span>
+            )}
+            <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>Load newer messages</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => { pinned.current = true; void history.returnToHead() }}>Latest</Button>
+          </li>
+        )}
+        {history?.rangeError != null && (
+          <li><ErrorLine error={history.rangeError} onRetry={() => void history.refetch()} /></li>
+        )}
       </ol>
     </div>
   )

@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import { expect, vi } from 'vitest'
+import { entryReadFallback } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -30,6 +31,8 @@ export interface TestApp {
   readonly queryClient: QueryClient
   /** Every request, as `METHOD /path`, in order. */
   readonly calls: string[]
+  /** Every request as it was asked, query string included, in order. */
+  readonly urls: string[]
   /** The JSON body of each request that had one, in order. */
   readonly bodies: unknown[]
   readonly sources: FakeSource[]
@@ -78,6 +81,7 @@ export async function choose(app: TestApp, trigger: string, item: string): Promi
  * `answers` answered as given and any other request answered 404. */
 export async function startApp(url: string, answers: Record<string, Answer>): Promise<TestApp> {
   const calls: string[] = []
+  const urls: string[] = []
   const bodies: unknown[] = []
   const sources: FakeSource[] = []
   vi.stubGlobal(
@@ -90,12 +94,16 @@ export async function startApp(url: string, answers: Record<string, Answer>): Pr
     },
   )
   vi.stubGlobal('fetch', async (request: Request) => {
-    const key = `${request.method} ${new URL(request.url).pathname}`
+    const asked = new URL(request.url)
+    const key = `${request.method} ${asked.pathname}`
     calls.push(key)
+    urls.push(`${request.method} ${asked.pathname}${asked.search}`)
     const text = await request.clone().text()
     if (text !== '') bodies.push(JSON.parse(text))
     const answer = answers[key]
-    if (answer === undefined) return new Response('no such route in this test', { status: 404 })
+    if (answer === undefined) {
+      return await entryReadFallback(request, answers) ?? new Response('no such route in this test', { status: 404 })
+    }
     return typeof answer === 'function' ? answer(request) : Response.json(answer)
   })
   window.history.replaceState(null, '', url)
@@ -140,6 +148,7 @@ export async function startApp(url: string, answers: Record<string, Answer>): Pr
     container,
     queryClient,
     calls,
+    urls,
     bodies,
     sources,
     button: (name) => buttonsNamed(name)[0],
