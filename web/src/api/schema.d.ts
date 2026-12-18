@@ -1988,6 +1988,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/streams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Streams v1 starts with ready {version,connection_id}. Replace the subscription set
+         *     with PUT. Each frame carries StreamFrame, preserving the original string data.
+         *     A ping arrives every 15 seconds. Reopening always starts an empty connection.
+         */
+        get: operations["openStreams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/streams/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["replaceSubscriptions"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/subscribe": {
         parameters: {
             query?: never;
@@ -4050,6 +4087,19 @@ export interface components {
             id: string;
             name: string;
         };
+        Key: {
+            id: components["schemas"]["ThreadId"];
+            /** @enum {string} */
+            kind: "thread";
+        } | {
+            id: components["schemas"]["ProjectId"];
+            /** @enum {string} */
+            kind: "project";
+        } | {
+            id: string;
+            /** @enum {string} */
+            kind: "recheck";
+        };
         KeyCommand: {
             command_id: string;
             value: string;
@@ -5100,6 +5150,7 @@ export interface components {
             api: number[];
             events: number[];
             external_wait: number[];
+            streams: number[];
         };
         Provider: {
             base_url: string;
@@ -5621,6 +5672,22 @@ export interface components {
             /** Format: int32 */
             unchecked: number;
         };
+        StreamAck: {
+            /** Format: int64 */
+            revision: number;
+        };
+        StreamFrame: components["schemas"]["Key"] & {
+            data: string;
+            event: string;
+            /** Format: int64 */
+            generation: number;
+        };
+        StreamSubscriptions: {
+            connection_id: string;
+            /** Format: int64 */
+            revision: number;
+            subscriptions: components["schemas"]["Target"][];
+        };
         SymbolEntry: {
             /** @description The state recorded when its task was marked done. */
             at_done: components["schemas"]["SymbolState"];
@@ -5696,6 +5763,12 @@ export interface components {
             columns: components["schemas"]["TableColumn"][];
             name: string;
             purpose: string;
+        };
+        Target: components["schemas"]["Key"] & {
+            /** Format: int64 */
+            after: number;
+            /** Format: int64 */
+            generation: number;
         };
         /** @description A program with arguments that proves acceptance items without a shell. */
         TaskCheck: {
@@ -14391,6 +14464,90 @@ export interface operations {
             };
             /** @description RUNTIME_NOT_CONFIGURED */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    openStreams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+        };
+    };
+    replaceSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StreamSubscriptions"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamAck"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

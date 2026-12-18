@@ -42,7 +42,7 @@ shared request are done.
 - F-188 · P9a Measure logical blocks and preserve row state
 - F-189 · P9b Return to current output with NYLRA
 - F-190 · P10 Compare the baseline and prove recovery
-- F-191 · R4 The web reads the versions (after B-307)
+- F-191 · R4 The web reads the versions (after B-307) (done)
 
 ### F-177 through F-182 · NYLRA activity motion
 

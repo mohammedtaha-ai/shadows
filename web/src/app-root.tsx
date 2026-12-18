@@ -3,6 +3,7 @@ import { RouterProvider } from '@tanstack/react-router'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { requestDefaults } from './api/error'
+import {VersionGate} from './app/version-gate'
 import { router } from './router'
 
 
@@ -13,7 +14,7 @@ export function mountApplication(root:HTMLElement):void {
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <VersionGate><RouterProvider router={router} /></VersionGate>
     </QueryClientProvider>
   </StrictMode>,
 )

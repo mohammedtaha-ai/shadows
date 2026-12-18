@@ -25,6 +25,7 @@
 # exposes its operations, query identities and generated schema aliases together.
 
 name: web-api
+versions: Read /api/version before mounting the router. A missing route permits only legacy capabilities. Compare announced versions with generated values.
 native_access: Read a scoped snapshot independently of catalog discovery. Write a revision-checked delta and refresh the original project after acknowledgement.
 native_changes: The person submits one reviewed native change. Status reads use its ID. Reconciliation has its own command ID.
 conversation_roles:

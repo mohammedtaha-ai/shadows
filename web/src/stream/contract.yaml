@@ -1,3 +1,4 @@
+# Notify onReconnected once when a recovering channel returns to live to recheck protocol support.
 # Refresh design scope from thread events or project evidence changes and reconnect.
 # Owns the client half of spec §2.10 for the two event streams: one thread's
 # (`/api/subscribe`) and one project's plan and design notifications

@@ -11,6 +11,12 @@ export interface StreamSubscriber {
   onState?: (state: StreamState) => void
 }
 
+const reconnected=new Set<()=>void>()
+export function onReconnected(listener:()=>void){
+  reconnected.add(listener)
+  return ()=>{reconnected.delete(listener)}
+}
+
 interface Channel {
   stream: ThreadStream
   subscribers: Set<StreamSubscriber>
@@ -37,7 +43,14 @@ function subscribe(
       onNotice: notice => { for (const listener of subscribers) listener.onNotice?.(notice) },
       onCaughtUp: () => { for (const listener of subscribers) listener.onCaughtUp?.() },
     })
+    let recovering=false
     stream.subscribe(() => {
+      const {connection}=stream.getState()
+      if(connection==='reconnecting'||connection==='failed')recovering=true
+      if(connection==='live' && recovering){
+        recovering=false
+        for(const listener of reconnected)listener()
+      }
       for (const listener of subscribers) listener.onState?.(stream.getState())
     })
     channel = { stream, subscribers }
