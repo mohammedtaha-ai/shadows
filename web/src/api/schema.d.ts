@@ -1996,7 +1996,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Streams v1 starts with ready {version,connection_id}. Replace the subscription set
+         * Streams v2 starts with ready {version,connection_id}. Replace the subscription set
          *     with PUT. Each frame carries StreamFrame, preserving the original string data.
          *     A ping arrives every 15 seconds. Reopening always starts an empty connection.
          */
@@ -5727,6 +5727,8 @@ export interface components {
             event: string;
             /** Format: int64 */
             generation: number;
+            /** Format: int64 */
+            view: number;
         };
         StreamSubscriptions: {
             connection_id: string;
@@ -5815,6 +5817,8 @@ export interface components {
             after: number;
             /** Format: int64 */
             generation: number;
+            /** Format: int64 */
+            view: number;
         };
         /** @description A program with arguments that proves acceptance items without a shell. */
         TaskCheck: {

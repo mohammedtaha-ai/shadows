@@ -17,6 +17,7 @@ pub enum StreamPayload {
 pub struct StreamItem {
     epoch: u64,
     pub key: StreamKey,
+    pub view: u64,
     pub generation: u64,
     pub payload: StreamPayload,
 }
@@ -31,7 +32,7 @@ struct Connection {
 
 #[derive(Clone)]
 pub(super) struct Slot {
-    target: StreamTarget,
+    pub(super) target: StreamTarget,
     // Even if watch coalesces removal and re-addition, never reuse that queue.
     pub(super) epoch: u64,
 }
@@ -103,9 +104,10 @@ impl Registry {
     ) -> Result<u64, Error> {
         const MAX: u64 = 9_007_199_254_740_991;
         if !(1..=MAX).contains(&revision)
-            || desired.len() > 64
+            || desired.len() > 256
             || desired.iter().any(|d| {
                 !(1..=MAX).contains(&d.generation)
+                    || d.view > MAX
                     || !(0..=MAX as i64).contains(&d.after)
                     || d.key.sort_key().1.trim().is_empty()
                     || matches!(d.key, StreamKey::Recheck(_)) && d.after != 0
@@ -113,8 +115,11 @@ impl Registry {
         {
             return Err(Error::Invalid);
         }
-        desired.sort_by(|a, b| a.key.sort_key().cmp(&b.key.sort_key()));
-        if desired.windows(2).any(|a| a[0].key == a[1].key) {
+        desired.sort_by(|a, b| (a.key.sort_key(), a.view).cmp(&(b.key.sort_key(), b.view)));
+        if desired
+            .windows(2)
+            .any(|a| a[0].key == a[1].key && a[0].view == a[1].view)
+        {
             return Err(Error::Invalid);
         }
         let mut map = self.0.lock().unwrap();
@@ -137,7 +142,9 @@ impl Registry {
                 .into_iter()
                 .map(|target| {
                     let previous = old.iter().find(|s| {
-                        s.target.key == target.key && s.target.generation == target.generation
+                        s.target.key == target.key
+                            && s.target.view == target.view
+                            && s.target.generation == target.generation
                     });
                     // Cursor changes apply only to a fresh reader. Keep exact input
                     // for idempotent retries.
@@ -180,7 +187,9 @@ impl StreamLease {
     fn refresh(&mut self) -> Option<()> {
         let events = self.events.upgrade()?;
         let desired = self.desired.borrow_and_update();
-        let retained = |q: &Queue, s: &Slot| q.target.key == s.target.key && q.epoch == s.epoch;
+        let retained = |q: &Queue, s: &Slot| {
+            q.target.key == s.target.key && q.target.view == s.target.view && q.epoch == s.epoch
+        };
         self.queues
             .retain(|q| desired.iter().any(|s| retained(q, s)));
         for slot in desired.iter() {
@@ -215,7 +224,11 @@ impl StreamLease {
                         let live = self
                             .queues
                             .iter()
-                            .any(|q| q.target.key == item.key && q.epoch == item.epoch);
+                            .any(|q| {
+                                q.target.key == item.key
+                                    && q.target.view == item.view
+                                    && q.epoch == item.epoch
+                            });
                         if !live {
                             continue;
                         }
@@ -239,6 +252,7 @@ pub(super) async fn receive(queues: &mut VecDeque<Queue>) -> StreamItem {
                 Poll::Ready(Some(payload)) => Some(StreamItem {
                     epoch: queue.epoch,
                     key: target.key.clone(),
+                    view: target.view,
                     generation: target.generation,
                     payload,
                 }),

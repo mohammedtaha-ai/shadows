@@ -32,7 +32,7 @@ async function setup({ streams = true, loseFirstAnswer = false } = {}) {
     return Response.json({ revision: body.revision })
   })
   const ready = async (i = 0) => {
-    sockets[i].emit('ready', JSON.stringify({ connection_id: `id${i}`, version: 1 }))
+    sockets[i].emit('ready', JSON.stringify({ connection_id: `id${i}`, version: 2 }))
     await vi.advanceTimersByTimeAsync(5)
   }
   return { cache, sockets, requests, ready }
@@ -61,11 +61,13 @@ it('core restart resubscribes every key from its cursor and ignores stale frames
   const seq: number[] = []
   const close = subscribeThreadStream(cache, 'a', { onDurable: e => seq.push(e.seq) })
   await ready()
-  const emit = (i: number, generation: number, n: number) => sockets[i].emit('frame', JSON.stringify({
-    kind: 'thread', id: 'a', generation, event: 'durable',
+  const emit = (i: number, generation: number, n: number, view = 0) => sockets[i].emit('frame', JSON.stringify({
+    kind: 'thread', id: 'a', view, generation, event: 'durable',
     data: JSON.stringify({ seq: n, kind: 'ThreadEntryAppended', operation_id: null, thread_id: 'a', payload: { ordinal: n } }),
   }))
   const gen = requests[0].subscriptions[0].generation
+  expect(requests[0].subscriptions[0].view).toBe(0)
+  emit(0, gen, 4, 1)
   emit(0, gen, 5)
   sockets[0].fail()
   await vi.advanceTimersByTimeAsync(501)

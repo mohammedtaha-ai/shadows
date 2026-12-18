@@ -14,6 +14,8 @@ pub enum StreamKey {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StreamTarget {
     pub key: StreamKey,
+    /// Chosen by the client, so one connection can follow a key from two positions.
+    pub view: u64,
     pub generation: u64,
     pub after: i64,
 }

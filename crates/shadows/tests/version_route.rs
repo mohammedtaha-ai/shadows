@@ -21,7 +21,7 @@ async fn the_version_route_answers_without_a_desktop_runtime() {
         json!({
             "api": [1],
             "events": [1],
-            "streams": [1],
+            "streams": [2],
             "entry_pages": [1],
             "external_wait": [1],
         })

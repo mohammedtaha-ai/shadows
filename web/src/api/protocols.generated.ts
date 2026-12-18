@@ -4,5 +4,5 @@ export const BUILT_FOR = {
   "entry_pages": 1,
   "events": 1,
   "external_wait": 1,
-  "streams": 1
+  "streams": 2
 } as const

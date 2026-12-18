@@ -53,7 +53,8 @@ class MultiplexSource {
         return viewOf(listener, () => {})
       }
       // A fresh generation per subscription, so frames of an earlier one are dropped.
-      slot = { target: { kind, id, generation: ++this.generation, after }, listeners: new Set() }
+      // This tab is the connection's only reader, so every key is view 0.
+      slot = { target: { kind, id, view: 0, generation: ++this.generation, after }, listeners: new Set() }
       this.slots.set(key, slot)
       if (!this.socket) this.open()
       this.schedule()
@@ -114,7 +115,7 @@ class MultiplexSource {
       arm(SILENCE_MS)
       let frame: StreamFrame
       try { frame = JSON.parse(event.data) } catch { return fail() }
-      if (!frame || typeof frame.id !== 'string' || !Number.isSafeInteger(frame.generation)) return
+      if (!frame || typeof frame.id !== 'string' || !Number.isSafeInteger(frame.generation) || frame.view !== 0) return
       const slot = this.slots.get(keyOf(frame.kind, frame.id))
       if (!slot || slot.target.generation !== frame.generation) return
       // The envelope is parsed once; each key's listeners get Core's original string.

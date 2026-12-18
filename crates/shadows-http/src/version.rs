@@ -7,7 +7,7 @@
 pub(crate) const API: u32 = 1;
 /// The per-key streams and their frames.
 pub(crate) const EVENTS: u32 = 1;
-pub(crate) const STREAMS: u32 = 1;
+pub(crate) const STREAMS: u32 = 2;
 /// `GET /api/threads/{id}/entries/page` and the single projected entry.
 pub(crate) const ENTRY_PAGES: u32 = 1;
 /// `POST /api/external/task-wait`: its body, its waits and its answers.

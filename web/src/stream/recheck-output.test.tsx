@@ -104,7 +104,7 @@ it('a_finished_check_releases_its_key_on_the_shared_connection', async () => {
     const host = document.createElement('div')
     await act(async () => createRoot(host).render(<QueryClientProvider client={client}><Probe /></QueryClientProvider>))
     expect(sockets).toHaveLength(1)
-    await act(async () => { sockets[0].emit('ready', JSON.stringify({ connection_id: 'c1', version: 1 })) })
+    await act(async () => { sockets[0].emit('ready', JSON.stringify({ connection_id: 'c1', version: 2 })) })
     const check = requests.at(-1)!.subscriptions.find(s => s.kind === 'recheck')!
     expect(check).toMatchObject({ id: 'r1', after: 0 })
     await act(async () => { sockets[0].emit('frame', JSON.stringify({ ...check, event: 'end', data: '{}' })) })

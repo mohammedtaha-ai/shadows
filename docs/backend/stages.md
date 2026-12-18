@@ -57,7 +57,7 @@ scheduling order. Their shared requests (plan §4) are accepted:
 [Approved plan](../frontend/plans/2026-12-18-one-stream-per-browser.md) (Mohammed, 2026-12-18) ·
 packet P11a there. F-192 starts after it.
 
-- B-309 · P11a A view number in the stream key, 256 subscriptions per connection, `streams` 2
+- B-309 · P11a A view number in the stream key, 256 subscriptions per connection, `streams` 2 (done)
 
 ### B-304 through B-308 · Versions, protocols and releases
 

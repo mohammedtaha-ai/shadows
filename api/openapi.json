@@ -11337,9 +11337,15 @@
                 "format": "int64",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "view": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
+              "view",
               "generation",
               "event",
               "data"
@@ -11628,9 +11634,15 @@
                 "format": "int64",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "view": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
+              "view",
               "generation",
               "after"
             ],
@@ -13889,7 +13901,7 @@
       "entry_pages": 1,
       "events": 1,
       "external_wait": 1,
-      "streams": 1
+      "streams": 2
     }
   },
   "openapi": "3.1.0",
@@ -24973,7 +24985,7 @@
             "description": ""
           }
         },
-        "summary": "Streams v1 starts with ready {version,connection_id}. Replace the subscription set\nwith PUT. Each frame carries StreamFrame, preserving the original string data.\nA ping arrives every 15 seconds. Reopening always starts an empty connection.",
+        "summary": "Streams v2 starts with ready {version,connection_id}. Replace the subscription set\nwith PUT. Each frame carries StreamFrame, preserving the original string data.\nA ping arrives every 15 seconds. Reopening always starts an empty connection.",
         "tags": [
           "stream"
         ]

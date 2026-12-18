@@ -6,6 +6,7 @@ use tokio::sync::mpsc;
 fn target(id: &str, generation: u64) -> StreamTarget {
     StreamTarget {
         key: StreamKey::Recheck(id.into()),
+        view: 0,
         generation,
         after: 0,
     }
@@ -23,7 +24,17 @@ async fn replacement_is_atomic_and_idempotent() {
     assert_eq!(put(1, vec![]), Err(Error::Conflict));
     assert_eq!(put(2, vec![a.clone(), a.clone()]), Err(Error::Invalid));
     assert_eq!(
-        put(2, (0..65).map(|i| target(&i.to_string(), 1)).collect()),
+        put(2, (0..257).map(|i| target(&i.to_string(), 1)).collect()),
+        Err(Error::Invalid)
+    );
+    assert_eq!(
+        put(
+            2,
+            vec![StreamTarget {
+                view: 1 << 53,
+                ..a.clone()
+            }]
+        ),
         Err(Error::Invalid)
     );
     assert_eq!(put(1, vec![a, b]), Ok(1));
@@ -74,4 +85,25 @@ async fn overflow_does_not_starve_another_key() {
             StreamKey::Recheck(id.into())
         );
     }
+}
+
+#[tokio::test]
+async fn removing_one_view_leaves_the_other_reader() {
+    let r = Arc::new(Registry::default());
+    let lease = r.open(Weak::new(), None);
+    let id = lease.id();
+    let view = |view, after| StreamTarget {
+        view,
+        after,
+        ..target("a", 1)
+    };
+    let all: Vec<_> = (0..256).map(|v| view(v, 0)).collect();
+    assert_eq!(r.replace(None, id, 1, all), Ok(1));
+    assert_eq!(r.replace(None, id, 2, vec![view(1, 0), view(2, 0)]), Ok(2));
+    assert_eq!(r.replace(None, id, 3, vec![view(2, 0)]), Ok(3));
+    let desired = lease.desired.borrow();
+    assert_eq!(desired.len(), 1);
+    assert_eq!(desired[0].target.view, 2);
+    // The epoch of the first set: view 2's reader was never restarted.
+    assert_eq!(desired[0].epoch, 1);
 }

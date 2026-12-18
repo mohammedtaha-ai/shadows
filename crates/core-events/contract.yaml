@@ -33,13 +33,14 @@ modules:
   lib.rs: subscription entry points
   model.rs: durable event values
   multiplex.rs: connection-scoped fair subscription delivery
-  multiplex_tests.rs: atomic replacement tests
+  multiplex_tests.rs: atomic replacement and view independence tests
   store.rs: private journal replay persistence
   store_tests.rs: terminal turn replay tests
   subscription.rs: replay handoff delivery
 multiplex: >
   open_stream allocates a random lease. replace_stream validates an origin-bound revision
-  and up to 64 unique keys atomically. Each generation owns one reader with 64 queued items.
+  and up to 256 unique (key, view) subscriptions atomically; view is a client number
+  0..=2^53-1 and two views of one key are independent readers. Each generation owns one reader with 64 queued items.
   Round-robin delivery preserves the existing subscription handoff. Dropping a lease cancels
   only its readers. Runs supplies live check output.
 dependencies:

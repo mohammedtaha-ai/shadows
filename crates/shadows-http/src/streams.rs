@@ -21,6 +21,7 @@ pub(super) struct StreamSubscriptions {
 struct Target {
     #[serde(flatten)]
     key: Key,
+    view: u64,
     generation: u64,
     after: i64,
 }
@@ -41,6 +42,7 @@ pub(super) struct StreamAck {
 pub(super) struct StreamFrame {
     #[serde(flatten)]
     key: Key,
+    view: u64,
     generation: u64,
     event: &'static str,
     data: String,
@@ -61,6 +63,7 @@ fn envelope(item: StreamItem) -> StreamFrame {
     };
     StreamFrame {
         key,
+        view: item.view,
         generation: item.generation,
         event: wire.event,
         data: wire.data,
@@ -99,6 +102,7 @@ pub(super) async fn replace(
                 Key::Project(id) => StreamKey::Project(id),
                 Key::Recheck(id) => StreamKey::Recheck(id),
             },
+            view: t.view,
             generation: t.generation,
             after: t.after,
         })
@@ -116,7 +120,7 @@ pub(super) async fn replace(
     Ok(Json(StreamAck { revision }))
 }
 
-/// Streams v1 starts with ready {version,connection_id}. Replace the subscription set
+/// Streams v2 starts with ready {version,connection_id}. Replace the subscription set
 /// with PUT. Each frame carries StreamFrame, preserving the original string data.
 /// A ping arrives every 15 seconds. Reopening always starts an empty connection.
 #[utoipa::path(

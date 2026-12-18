@@ -271,15 +271,17 @@ The original array route remains complete, including retained history after remo
 
 ## Multiplexed subscriptions
 
-Protocol `streams` 1 is additive. GET /api/streams returns a ready event with version
+Protocol `streams` 2 requires `view`; 1 had none. GET /api/streams returns a ready event with version
 and connection_id. PUT /api/streams/subscriptions supplies connection_id, revision
-and subscriptions (kind, id, generation, after). Exact retries return the same revision.
+and subscriptions (kind, id, view, generation, after). Exact retries return the same revision.
 Unknown connections return 404, invalid sets 400 and revision conflicts 409. Frames
-carry kind, id, generation, event and the legacy data string. Ping every 15 seconds.
+carry kind, id, view, generation, event and the legacy data string. Ping every 15 seconds.
 The output queue holds 128 events. A blocked send releases the lease after 10 seconds.
 
 Events owns a random, origin-bound lease per client connection. Revisioned replacement
-validates up to 64 unique thread, project or recheck keys before changing the set.
+validates up to 256 subscriptions, each a unique (key, view) of a thread, project or
+recheck, before changing the set. `view` is a client-chosen safe integer
+(0..=2^53-1), so one connection can follow one key from two positions.
 Readers retain their original cursor until their generation changes. Each buffers at
 most 64 deliveries and gets one turn per round. Disconnect releases readers only.
 The original durable replay and caught-up contract applies separately to each key.
