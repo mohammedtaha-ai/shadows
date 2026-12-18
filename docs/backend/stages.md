@@ -40,8 +40,8 @@ at `627a0e94`.
 
 [Approved plan](../frontend/plans/2026-12-16-performance.md) (Mohammed, 2026-12-18) · each task is
 one packet there: its files, interfaces, RED/GREEN commands and commit subject. Run in the plan's
-scheduling order. Before B-299, B-301 and B-303 start, the controller drafts that packet's shared
-request (plan §4) at status asked; the web packet that consumes it waits for the answer.
+scheduling order. Their shared requests (plan §4) are accepted:
+`docs/shared/requests/2026-12-16-performance-{deadlines,streams,pages}.md`.
 
 - B-297 · P0 Capture a reproducible baseline (seed through Threads, real daemon, Chrome matrix)
   (done: [evidence](../evidence/2026-12-16-performance-baseline.md))
