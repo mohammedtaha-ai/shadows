@@ -5,6 +5,19 @@
 )]
 pub struct EventCursor(pub i64);
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum StreamKey {
+    Thread(core_threads::ThreadId),
+    Project(core_projects::ProjectId),
+    Recheck(String),
+}
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StreamTarget {
+    pub key: StreamKey,
+    pub generation: u64,
+    pub after: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EndedTurn {
     pub seq: i64,

@@ -32,10 +32,18 @@ modules:
   error.rs: event subscription failures
   lib.rs: subscription entry points
   model.rs: durable event values
+  multiplex.rs: connection-scoped fair subscription delivery
+  multiplex_tests.rs: atomic replacement tests
   store.rs: private journal replay persistence
   store_tests.rs: terminal turn replay tests
   subscription.rs: replay handoff delivery
+multiplex: >
+  open_stream allocates a random lease. replace_stream validates an origin-bound revision
+  and up to 64 unique keys atomically. Each generation owns one reader with 64 queued items.
+  Round-robin delivery preserves the existing subscription handoff. Dropping a lease cancels
+  only its readers. Runs supplies live check output.
 dependencies:
+  runs: crates/core-runs/contract.yaml
   operations: crates/core-operations/contract.yaml
   threads: crates/core-threads/contract.yaml
   plans: crates/core-plans/contract.yaml

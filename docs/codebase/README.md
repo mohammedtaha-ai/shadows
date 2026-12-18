@@ -421,6 +421,8 @@ pattern to follow, not merely an example.
 | `crates/project-state/src/next.rs` | the agent's available project steps | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/state.rs` | composing the project's state from its owners' reads | `crates/project-state/contract.yaml` |
 | `crates/core-events/src/` | what clients watch live | `crates/core-events/src/lib.rs` |
+| `crates/core-events/src/multiplex.rs` | Connection subscription lifecycle | `crates/core-events/contract.yaml` |
+| `crates/core-events/src/multiplex_tests.rs` | Fair subscription delivery checks | `crates/core-events/contract.yaml` |
 | `crates/core-events/src/model.rs` | journal replay cursor | `crates/core-events/src/model.rs` |
 | `crates/core-events/src/subscription.rs` | one subscriber's replay-then-live stream | `crates/core-events/src/subscription.rs` |
 | `crates/shadows-agent/src/lib.rs` | the managed harness connections | `crates/shadows-agent/contract.yaml` |

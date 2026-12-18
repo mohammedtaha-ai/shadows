@@ -11,6 +11,12 @@
 //! `subscription` is the replay-then-live loop.
 
 mod model;
+mod multiplex;
+#[cfg(test)]
+mod multiplex_tests;
+pub use error::StreamControlError;
+pub use model::{StreamKey, StreamTarget};
+pub use multiplex::{StreamItem, StreamLease, StreamPayload};
 mod store;
 mod subscription;
 
@@ -39,6 +45,8 @@ pub struct Events {
     projects: Projects,
     turns: Turns,
     ui: broadcast::Sender<UiSignal>,
+    registry: Arc<multiplex::Registry>,
+    runs: core_runs::Runs,
 }
 
 impl Events {
@@ -56,6 +64,7 @@ impl Events {
         projects: Projects,
         turns: Turns,
         ui: broadcast::Sender<UiSignal>,
+        runs: core_runs::Runs,
     ) -> Self {
         Self {
             store: store::EventsStore::with_storage(storage.clone()),
@@ -64,6 +73,8 @@ impl Events {
             projects,
             turns,
             ui,
+            runs,
+            registry: Arc::default(),
         }
     }
 

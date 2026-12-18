@@ -68,7 +68,10 @@ pub use core_design::{
 };
 pub use core_design::{ProposalStatus, VisionAction, VisionProposal, VisionPropose};
 pub use core_design::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
-pub use core_events::{Delivery, Events, StoredEvent, Subscription};
+pub use core_events::{
+    Delivery, Events, StoredEvent, StreamControlError, StreamItem, StreamKey, StreamLease,
+    StreamPayload, StreamTarget, Subscription,
+};
 pub use core_extensions::{
     AgentExtensions, AgentItem, AgentTools, DesignerExtensions, ExtensionKind, ExtensionLibrary,
     Extensions, ExtensionsError, Item, McpInput, McpItem, McpTool, ToolRule, ToolRuleEntry,

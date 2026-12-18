@@ -260,6 +260,14 @@ A request that names a version Core does not serve (today: a task-wait body's `p
 400 `PROTOCOL_UNSUPPORTED` with the versions it does serve in `supported`; an absent
 `protocol` is version 1.
 
+## Multiplexed subscriptions
+
+Events owns a random, origin-bound lease per client connection. Revisioned replacement
+validates up to 64 unique thread, project or recheck keys before changing the set.
+Readers retain their original cursor until their generation changes. Each buffers at
+most 64 deliveries and gets one turn per round. Disconnect releases readers only.
+The original durable replay and caught-up contract applies separately to each key.
+
 ## 5.9 Request deadlines
 
 Every `/api` request has a deadline, set once per route by method and matched template in
