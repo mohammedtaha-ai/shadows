@@ -45,12 +45,12 @@ function ownedHandle(surface){const handle=Number(shell(native+`[PrefWin]::Find(
 const alive=()=>shell(`$p=Get-Process -Id ${pid} -ErrorAction SilentlyContinue;if($p){'yes'}else{'no'}`)==='yes';
 async function exited(){for(let i=0;i<40&&alive();i++)await sleep(100);assert.ok(!alive(),'application must exit including its companion');}
 function menu(item){shell(native+`
-$icon=Find-NylraTrayIcon
+$icon=Find-ShadowsTrayIcon
 if(!$icon){
  $c=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,'Show Hidden Icons')
  $overflow=[Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Descendants,$c)
  if(!$overflow){throw 'Tray overflow unavailable'}
- $r=$overflow.Current.BoundingRectangle;Click-N0 ([int]($r.Left+$r.Width/2)) ([int]($r.Top+$r.Height/2));$icon=Find-NylraTrayIcon
+ $r=$overflow.Current.BoundingRectangle;Click-N0 ([int]($r.Left+$r.Width/2)) ([int]($r.Top+$r.Height/2));$icon=Find-ShadowsTrayIcon
 }
 if(!$icon){throw 'Owned tray icon unavailable'}
 $r=$icon.Current.BoundingRectangle;[N0Win]::SetCursorPos([int]($r.Left+$r.Width/2),[int]($r.Top+$r.Height/2))|Out-Null
@@ -94,14 +94,14 @@ try {
  // The unbound refresh also exercises N-6 through the real command/ACL/publication path.
  assert.deepEqual(await invoke(main,'refresh_companion_appearance'),{ok:true});
  pass('N-6 startup unbound refresh acknowledges native publication');
- menu('Quit NYLRA');await exited();
+ menu('Quit Shadows');await exited();
  [main,companion]=await restart();
  assert.equal((await invoke(main,'desktop_preferences')).closeToTray,true);
  const mainHandle=ownedHandle('main');
  shell(native+`[PrefWin]::PostMessageW([IntPtr]${mainHandle},0x10,[IntPtr]::Zero,[IntPtr]::Zero)|Out-Null`);
  await sleep(300);assert.ok(alive());
  assert.equal(shell(native+`[PrefWin]::IsWindowVisible([IntPtr]${mainHandle})`),'False');
- menu('Open NYLRA');
+ menu('Open Shadows');
  assert.equal(shell(native+`[PrefWin]::IsWindowVisible([IntPtr]${mainHandle})`),'True');
  pass('close to tray survives restart');
  await invoke(main,'set_companion_visible',{visible:true});
@@ -112,7 +112,7 @@ try {
  [main,companion]=await restart();
  assert.equal((await invoke(main,'desktop_preferences')).closeToTray,false);
  assert.equal((await invoke(main,'desktop_preferences')).launchAtLogin,initial.launchAtLogin);
- menu('Quit NYLRA');await exited();pass('tray Quit ignores close preference');
+ menu('Quit Shadows');await exited();pass('tray Quit ignores close preference');
  console.log(JSON.stringify({passed:results.length,results,loginItem:'unmodified; registration and sign-in reserved for Mohammed'}));
 } finally {
  if(alive()) {

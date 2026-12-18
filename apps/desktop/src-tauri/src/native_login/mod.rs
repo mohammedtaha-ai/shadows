@@ -1,4 +1,4 @@
-//! NYLRA-owned Windows login primitives only. No backend HTTP adapter, identity rules or IPC.
+//! Shadows-owned Windows login primitives only. No backend HTTP adapter, identity rules or IPC.
 mod browser;
 mod loopback;
 mod protected_store;

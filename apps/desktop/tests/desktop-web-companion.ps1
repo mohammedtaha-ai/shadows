@@ -2,15 +2,15 @@ param([switch]$VerifyOnly)
 $ErrorActionPreference = 'Stop'
 # Readiness for the actual installed profile. This script never copies a DB or sends a turn.
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
-$desktopExe = Join-Path $repo 'apps/desktop/src-tauri/target/debug/nylra-desktop.exe'
-$configPath = Join-Path $env:APPDATA 'app.nylra.desktop/desktop-core.json'
+$desktopExe = Join-Path $repo 'apps/desktop/src-tauri/target/debug/shadows-desktop.exe'
+$configPath = Join-Path $env:APPDATA 'app.shadows.desktop/desktop-core.json'
 if (!(Test-Path -LiteralPath $desktopExe)) { throw 'Build the actual debug desktop first' }
 if (!(Test-Path -LiteralPath $configPath)) { throw 'Save the existing Core connection in desktop Settings first' }
 $config = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json
 function PlainPath([string]$value) { [IO.Path]::GetFullPath($value.Replace('\\?\', '')) }
 $database = PlainPath $config.db
 if (!(Test-Path -LiteralPath $database -PathType Leaf)) { throw 'Configured existing database is missing' }
-$desktop = @(Get-Process nylra-desktop -ErrorAction SilentlyContinue |
+$desktop = @(Get-Process shadows-desktop -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -eq $desktopExe })
 if ($desktop.Count -gt 1) { throw 'Multiple actual desktop processes require explicit inspection' }
 if (!$desktop.Count) {

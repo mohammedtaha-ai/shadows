@@ -55,7 +55,7 @@ test('packaged native main starts Core, sends once and restores its hash route',
  let browser,companionBrowser,app;
  const errors=[],violations=[],requests=[];
  try{
-  app=spawn(path.join(desktop,'src-tauri/target/debug/nylra-desktop.exe'),['--acceptance-root',root,'--acceptance-debug-port',String(debugPort)],{
+  app=spawn(path.join(desktop,'src-tauri/target/debug/shadows-desktop.exe'),['--acceptance-root',root,'--acceptance-debug-port',String(debugPort)],{
    windowsHide:true,stdio:'ignore',env:{...process.env},
   });
   for(let i=0;i<100;i++){
@@ -76,6 +76,12 @@ test('packaged native main starts Core, sends once and restores its hash route',
   }));
   await main.waitForFunction(()=>document.querySelector('aside')||document.body.textContent.includes('No projects'),{timeout:30000});
   assert.equal((await invoke(main,'desktop_connection')).state,'ready');
+  // The tray icon's accessible name is its tooltip.
+  const support=path.join(desktop,'tests/windows-support.ps1').replaceAll("'","''");
+  const tray=execFileSync('pwsh',['-NoProfile','-Command',
+   "Add-Type -AssemblyName UIAutomationClient;Add-Type -AssemblyName UIAutomationTypes;. '"+support+"';$icon=$null;foreach($i in 1..40){$icon=Find-ShadowsTrayIcon;if($icon){break};foreach($n in @('Show Hidden Icons','Show hidden icons','Hidden icon menu')){$c=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$n);$o=[Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Descendants,$c);if($o){$r=$o.Current.BoundingRectangle;Click-N0 ([int]($r.Left+$r.Width/2)) ([int]($r.Top+$r.Height/2));$icon=Find-ShadowsTrayIcon;[N0Win]::keybd_event(27,0,0,[UIntPtr]::Zero);[N0Win]::keybd_event(27,0,2,[UIntPtr]::Zero);break}};if($icon){break};Start-Sleep -Milliseconds 250};if($icon){$icon.Current.Name}"
+  ],{windowsHide:true,encoding:'utf8',timeout:60000}).trim();
+  assert.equal(tray,'Shadows','the tray tooltip names the app');
   for(const command of ['desktop_connection','desktop_connection_config','save_desktop_connection','retry_desktop_connection','open_external']){
    await assert.rejects(invoke(companion,command,{}),command+' must reject companion');
   }

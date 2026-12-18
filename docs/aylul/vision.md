@@ -361,7 +361,7 @@ The [shared architecture sections 2-4](https://github.com/mohammedtaha-ai/shadow
 own the selected languages and connection topology. Desktop can reach local
 Shadows for navigation and presentation, and the cloud for NYLRA dialogue.
 Mobile reaches the cloud. Shadows maintains its own outbound connection even
-when the NYLRA desktop interface is closed.
+when the Shadows desktop interface is closed.
 
 NYLRA's reasoning orchestration, personal memory, and topic conversations are
 cloud-hosted. Native desktop functions belong to Tauri's Rust side; the mobile

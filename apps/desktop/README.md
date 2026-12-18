@@ -9,7 +9,7 @@ Run these commands from `E:/Globalprojects/shadows`:
 ```powershell
 npm --prefix apps/desktop run build:desktop
 cargo build --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
-& apps/desktop/src-tauri/target/debug/nylra-desktop.exe
+& apps/desktop/src-tauri/target/debug/shadows-desktop.exe
 ```
 
 Build assets before Rust: the debug executable embeds the assembled `dist/`.
@@ -68,7 +68,7 @@ to open its exact chat. Dragging consumes the click. Hiding or pausing stays in
 effect across replies; no microphone or voice feature is active.
 
 Closing a window hides it. The tray, left tray click and Ctrl+Alt+Shift+F12 retain
-main restoration; Quit NYLRA exits desktop. Companion failure remains separate
+main restoration; Quit Shadows exits desktop. Companion failure remains separate
 from the main window, account, sidecar and Core runtime.
 
 ## Checks and acceptance

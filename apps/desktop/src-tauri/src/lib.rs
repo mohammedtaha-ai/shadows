@@ -67,7 +67,7 @@ pub fn run() {
             desktop.setup_windows(app)
         })
         .build(tauri::generate_context!())
-        .expect("NYLRA native runtime failed")
+        .expect("Shadows native runtime failed")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;

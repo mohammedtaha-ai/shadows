@@ -10,7 +10,7 @@ fn assistant_local_backend_uses_protected_account_without_exposing_handle() {
         std::env::var("NYLRA_ASSISTANT_ACCEPTANCE_GRANT").expect("explicit acceptance grant");
     let grant: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let home = std::env::temp_dir().join(format!(
-        "nylra-assistant-acceptance-{}.dpapi",
+        "shadows-assistant-acceptance-{}.dpapi",
         std::process::id()
     ));
     let service = AuthService::from_environment(home.clone()).unwrap();
@@ -51,7 +51,7 @@ fn fixture(statuses: Vec<u16>) -> (AuthService, std::thread::JoinHandle<()>, Pat
     ))
     .unwrap();
     let path = std::env::temp_dir().join(format!(
-        "nylra-auth-policy-{}.dpapi",
+        "shadows-auth-policy-{}.dpapi",
         listener.local_addr().unwrap().port()
     ));
     let store = Store::new(path.clone(), base.origin().ascii_serialization());

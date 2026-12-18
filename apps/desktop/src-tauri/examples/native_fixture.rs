@@ -1,6 +1,6 @@
 //! Synthetic Windows plumbing only, NOT the backend login contract or OIDC.
 //! Run each store operation in a fresh process to prove process restart.
-use nylra_desktop::native_login::{self, ReturnBinding};
+use shadows_desktop::native_login::{self, ReturnBinding};
 use std::{io, path::PathBuf, time::Duration};
 fn main() -> io::Result<()> {
     let args: Vec<_> = std::env::args().collect();

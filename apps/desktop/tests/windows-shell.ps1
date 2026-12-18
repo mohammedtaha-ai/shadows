@@ -18,11 +18,11 @@ public class NylraShell {
 }
 '@
 function Find-OwnedButton([string]$Name) {
- if($Name -eq 'NYLRA'){return Find-NylraTrayIcon}
+ if($Name -eq 'Shadows'){return Find-ShadowsTrayIcon}
  $nameCondition=New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::NameProperty),$Name
  $typeCondition=New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty),([Windows.Automation.ControlType]::Button)
  $condition=New-Object Windows.Automation.AndCondition $nameCondition,$typeCondition
- if($Name -eq 'NYLRA'){$id=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'NotifyItemIcon');$condition=[Windows.Automation.AndCondition]::new($condition,$id)}
+ if($Name -eq 'Shadows'){$id=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'NotifyItemIcon');$condition=[Windows.Automation.AndCondition]::new($condition,$id)}
  [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Descendants,$condition)
 }
 function Shortcut {
@@ -30,11 +30,11 @@ function Shortcut {
  foreach($key in @(0x7B,0x10,0x12,0x11)){[N0Win]::keybd_event($key,0,2,[UIntPtr]::Zero)}
  Start-Sleep -Milliseconds 700
 }
-$exe=Join-Path (Get-NylraTarget) 'debug/nylra-desktop.exe'
+$exe=Join-Path (Get-NylraTarget) 'debug/shadows-desktop.exe'
 $p=Start-Process $exe -PassThru -WindowStyle Hidden
 $results=[Collections.Generic.List[object]]::new()
 try {
- Start-Sleep -Seconds 4;$w=Get-N0Rect 'NYLRA';$h=[IntPtr]$w.Handle
+ Start-Sleep -Seconds 4;$w=Get-N0Rect 'Shadows';$h=[IntPtr]$w.Handle
  # Verify main controls with the optional companion independently hidden.
  $character=[N0Win]::FindWindow([IntPtr]::Zero,'AYLUL');if($character -ne [IntPtr]::Zero){[NylraShell]::PostMessageW($character,0x10,[IntPtr]::Zero,[IntPtr]::Zero)|Out-Null;Start-Sleep -Milliseconds 300}
  $monitor=New-Object NylraShell+MonitorInfo;$monitor.Size=[Runtime.InteropServices.Marshal]::SizeOf($monitor)
@@ -43,11 +43,11 @@ try {
  $results.Add([pscustomobject]@{Scenario='window-fits-native-work-area';Passed=$fits;Window=$w;WorkArea=$monitor.Work})
  if(!$fits){throw 'Main window extends outside native work area'}
  $results.Add([pscustomobject]@{Scenario='native-startup';Window=$w;Visible=[NylraShell]::IsWindowVisible($h);SHA256=(Get-FileHash $exe).Hash})
- Save-N0Window 'NYLRA' (Join-Path $out 'shell-main.png')|Out-Null
+ Save-N0Window 'Shadows' (Join-Path $out 'shell-main.png')|Out-Null
  [NylraShell]::PostMessageW($h,0x10,[IntPtr]::Zero,[IntPtr]::Zero)|Out-Null;Start-Sleep -Milliseconds 700
  if([NylraShell]::IsWindowVisible($h)){throw 'Native close did not hide to tray'}
- $icon=Find-OwnedButton 'NYLRA';$overflowOpened=$false
- if(!$icon){foreach($name in @('Show Hidden Icons','Show hidden icons','Hidden icon menu')){$overflow=Find-OwnedButton $name;if($overflow){$r=$overflow.Current.BoundingRectangle;Click-N0 ([int]($r.Left+$r.Width/2)) ([int]($r.Top+$r.Height/2));$overflowOpened=$true;break}};$icon=Find-OwnedButton 'NYLRA'}
+ $icon=Find-OwnedButton 'Shadows';$overflowOpened=$false
+ if(!$icon){foreach($name in @('Show Hidden Icons','Show hidden icons','Hidden icon menu')){$overflow=Find-OwnedButton $name;if($overflow){$r=$overflow.Current.BoundingRectangle;Click-N0 ([int]($r.Left+$r.Width/2)) ([int]($r.Top+$r.Height/2));$overflowOpened=$true;break}};$icon=Find-OwnedButton 'Shadows'}
  if(!$icon){$results.Add([pscustomobject]@{Scenario='actual-tray-left-click';Passed=$false;Reason='Owned notification-area Button not exposed'});Shortcut}
  else {
   $r=$icon.Current.BoundingRectangle;$x=[int]($r.Left+$r.Width/2);$y=[int]($r.Top+$r.Height/2)

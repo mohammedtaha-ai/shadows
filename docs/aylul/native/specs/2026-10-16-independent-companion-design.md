@@ -59,7 +59,7 @@ Show the companion after its local presentation has mounted successfully.
 Closing main hides it while `closeToTray` is on (the default on a fresh install);
 with it off, closing main quits the desktop. The setting is native's, stored on
 this machine, not in Core (2026-10-21). Closing the companion hides that surface
-only. The tray provides Open NYLRA, a Show AYLUL toggle and Quit NYLRA; Quit always
+only. The tray provides Open Shadows, a Show AYLUL toggle and Quit Shadows; Quit always
 quits. Main offers the same
 explicit Show/Hide AYLUL control and motion pause control. Tray Show restores
 AYLUL without activating main or changing the foreground application. Quit exits

@@ -2,7 +2,7 @@
 fn main() {
     let result = (|| {
         let path = std::env::args_os().nth(1).ok_or("path_required")?;
-        let service = nylra_desktop::auth::service::AuthService::from_environment(path.into())?;
+        let service = shadows_desktop::auth::service::AuthService::from_environment(path.into())?;
         let view = service.status()?;
         Ok::<_, &'static str>(
             serde_json::json!({"state":view.state,"hasEnrollment":view.has_enrollment,
