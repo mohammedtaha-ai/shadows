@@ -26,6 +26,24 @@ flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d6
 Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
 `npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
 
+### F-183 through F-191 · Performance and versions, the web packets
+
+[Performance plan](plans/2026-12-16-performance.md) and
+[versions plan](../backend/plans/2026-12-16-versions-and-releases.md) (both approved by Mohammed,
+2026-12-18) · each task is one packet there: files, interfaces, RED/GREEN commands and commit
+subject. A packet that consumes a backend wire change starts after that backend task and its
+shared request are done.
+
+- F-183 · P3a Request deadlines, cancellation and retry classification (after B-299)
+- F-184 · P3b Visible slow requests and safe recovery
+- F-185 · P6 One multiplexed connection per tab (after B-302 and F-191)
+- F-186 · P8a Page transport and a race-safe transcript cache (after B-303)
+- F-187 · P8b Connect refresh, streamed reply and editable cards (after F-185)
+- F-188 · P9a Measure logical blocks and preserve row state
+- F-189 · P9b Return to current output with NYLRA
+- F-190 · P10 Compare the baseline and prove recovery
+- F-191 · R4 The web reads the versions (after B-307)
+
 ### F-177 through F-182 · NYLRA activity motion
 
 [Approved plan](plans/2026-12-16-nylra-activity-motion.md) · run in order, each with the plan's

@@ -36,6 +36,34 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
+### B-297 through B-303 · Performance, the backend packets
+
+[Approved plan](../frontend/plans/2026-12-16-performance.md) (Mohammed, 2026-12-18) · each task is
+one packet there: its files, interfaces, RED/GREEN commands and commit subject. Run in the plan's
+scheduling order. Before B-299, B-301 and B-303 start, the controller drafts that packet's shared
+request (plan §4) at status asked; the web packet that consumes it waits for the answer.
+
+- B-297 · P0 Capture a reproducible baseline (seed through Threads, real daemon, Chrome matrix)
+- B-298 · P1 Reject an unowned executor before adapter work
+- B-299 · P2a Classify route deadlines once
+- B-300 · P2b Enforce timeouts without losing cleanup (`DeadlinePool`, semaphores 32 and 8)
+- B-301 · P5a Events owns multiplex subscription sets (after B-307)
+- B-302 · P5b Serve and describe the multiplexed SSE
+- B-303 · P7 Bounded ordinal reads beside the array route (after B-307)
+
+### B-304 through B-308 · Versions, protocols and releases
+
+[Approved plan](plans/2026-12-16-versions-and-releases.md) (Mohammed, 2026-12-18) · each task is
+one packet there. B-305 and B-307 also touch the desktop workspaces and run the plan's Desktop
+checks. B-307 lands before B-301 and B-303.
+
+- B-304 · R0 Prove release-please on this repository (blocked: needs the private scratch
+  repository `shadows-release-trial`, which Mohammed creates)
+- B-305 · R1 Rename the desktop app to Shadows
+- B-306 · R2 Release tooling computes every part's version (after B-304)
+- B-307 · R3 Protocol versions announced and checked
+- B-308 · R5 Record what waits (docs)
+
 ### B-296 · Read a tool call's input and output from the CLI's transcript
 
 Status: done. Live check 2026-12-16 on the Rasid threads in the dev database: a Claude Bash call and a Codex command return their command and output, a Claude ToolSearch and a Codex `workflow_get` return their arguments (ToolSearch has no text output), and an unknown call answers `available: false`.

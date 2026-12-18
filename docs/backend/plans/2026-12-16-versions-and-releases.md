@@ -1,6 +1,6 @@
 # Versions, Protocols and Releases
 
-**Status:** draft for Mohammed's approval, 2026-12-16, amended after two reviews the same day and written to execution detail (files, interfaces, RED/GREEN, commit subjects). Decided in discussion the same day:
+**Status:** approved by Mohammed, 2026-12-18, after two reviews and written to execution detail (files, interfaces, RED/GREEN, commit subjects). Stages: R0 B-304, R1 B-305, R2 B-306, R3 B-307, R5 B-308 (`docs/backend/stages.md`); R4 F-191 (`docs/frontend/stages.md`).
 the desktop app is named **Shadows**, with AYLUL inside it; every part carries its own version;
 no version is typed by hand; what exists today is version 1 of every protocol.
 

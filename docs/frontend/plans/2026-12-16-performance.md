@@ -10,7 +10,7 @@
 
 **Spec:** [Core API and replay](../../core/specs/2026-09-21-persistence-api-and-migrations-design.md), [harness](../../core/specs/2026-09-24-harness-controls-design.md), [visual direction](../specs/2026-11-01-visual-direction.md), [NYLRA](2026-12-16-nylra-activity-motion.md), [jump behavior](2026-12-16-jump-to-latest.md), and the proposed wire contracts in §4 below. Read these with the owner contracts named per task.
 
-**Status:** Revised draft, 2026-12-16, amended after the controller's review against the code (deadline gaps, protocol versions, a per-tab stream instead of a shared worker, one contiguous history range, measurement on a real daemon). Supersedes the task breakdown at `960279bb`. Reviewed against the web integration through `e3d3ae64` (F-182). NYLRA has landed through the Studio integration. Rebase the task's line references on the integrated branch by symbol before execution. Preserve that work. No implementation approval or stage allocation is implied.
+**Status:** Revised draft, 2026-12-16, amended after the controller's review against the code (deadline gaps, protocol versions, a per-tab stream instead of a shared worker, one contiguous history range, measurement on a real daemon). Supersedes the task breakdown at `960279bb`. Reviewed against the web integration through `e3d3ae64` (F-182). NYLRA has landed through the Studio integration. Rebase the task's line references on the integrated branch by symbol before execution. Preserve that work. **Approved by Mohammed, 2026-12-18.** Stages: P0 B-297, P1 B-298, P2a B-299, P2b B-300, P5a B-301, P5b B-302, P7 B-303 (`docs/backend/stages.md`); P3a F-183, P3b F-184, P6 F-185, P8a F-186, P8b F-187, P9a F-188, P9b F-189, P10 F-190 (`docs/frontend/stages.md`).
 
 ## Global Constraints
 
