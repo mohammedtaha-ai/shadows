@@ -504,17 +504,21 @@ impl Live {
     /// Subscribes as a client that has already applied every event up to
     /// `after`, as one reconnecting does.
     async fn open_after(&self, thread_id: &ThreadId, after: i64) -> Stream {
-        let response = shadows_http::router(self.state.clone(), axum::Router::new())
-            .oneshot(
-                axum::http::Request::builder()
-                    .uri(format!(
-                        "/api/subscribe?thread_id={thread_id}&after={after}"
-                    ))
-                    .body(axum::body::Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        let response = shadows_http::router(
+            self.state.clone(),
+            axum::Router::new(),
+            shadows_http::DeadlinePool::new(),
+        )
+        .oneshot(
+            axum::http::Request::builder()
+                .uri(format!(
+                    "/api/subscribe?thread_id={thread_id}&after={after}"
+                ))
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
         assert_eq!(response.status(), axum::http::StatusCode::OK);
         Stream {
             body: response.into_body().into_data_stream(),

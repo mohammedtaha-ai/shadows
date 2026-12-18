@@ -71,8 +71,19 @@ fn origin(h: &HeaderMap) -> Option<&str> {
     h.get(header::ORIGIN).and_then(|o| o.to_str().ok())
 }
 
-#[utoipa::path(put,path="/api/streams/subscriptions",tag="stream",operation_id="replaceSubscriptions",
-request_body=StreamSubscriptions,responses((status=200,body=StreamAck),(status=400,body=ErrorBody),(status=404,body=ErrorBody),(status=409,body=ErrorBody)))]
+#[utoipa::path(
+    put,
+    path = "/api/streams/subscriptions",
+    tag = "stream",
+    operation_id = "replaceSubscriptions",
+    request_body = StreamSubscriptions,
+    responses(
+        (status = 200, body = StreamAck),
+        (status = 400, body = ErrorBody),
+        (status = 404, body = ErrorBody),
+        (status = 409, body = ErrorBody),
+    )
+)]
 pub(super) async fn replace(
     State(s): State<AppState>,
     headers: HeaderMap,
@@ -108,7 +119,13 @@ pub(super) async fn replace(
 /// Streams v1 starts with ready {version,connection_id}. Replace the subscription set
 /// with PUT. Each frame carries StreamFrame, preserving the original string data.
 /// A ping arrives every 15 seconds. Reopening always starts an empty connection.
-#[utoipa::path(get,path="/api/streams",tag="stream",operation_id="openStreams",responses((status=200,content_type="text/event-stream",body=String)))]
+#[utoipa::path(
+    get,
+    path = "/api/streams",
+    tag = "stream",
+    operation_id = "openStreams",
+    responses((status = 200, content_type = "text/event-stream", body = String))
+)]
 pub(super) async fn open(
     State(s): State<AppState>,
     headers: HeaderMap,

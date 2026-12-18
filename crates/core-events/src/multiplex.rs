@@ -139,7 +139,8 @@ impl Registry {
                     let previous = old.iter().find(|s| {
                         s.target.key == target.key && s.target.generation == target.generation
                     });
-                    // Cursor changes apply only to a fresh reader. Keep exact input for idempotent retries.
+                    // Cursor changes apply only to a fresh reader. Keep exact input
+                    // for idempotent retries.
                     Slot {
                         target,
                         epoch: previous.map_or(revision, |s| s.epoch),
@@ -211,7 +212,11 @@ impl StreamLease {
                     // Replacement can race the wakeup, even in a biased select.
                     if self.desired.has_changed().ok()? {
                         self.refresh()?;
-                        if !self.queues.iter().any(|q| q.target.key == item.key && q.epoch == item.epoch) {
+                        let live = self
+                            .queues
+                            .iter()
+                            .any(|q| q.target.key == item.key && q.epoch == item.epoch);
+                        if !live {
                             continue;
                         }
                     }
