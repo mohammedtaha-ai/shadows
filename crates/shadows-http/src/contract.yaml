@@ -251,8 +251,11 @@ deadlines:
     Read(30) for GET and Finish(30) for every other method. The OpenAPI document gives each
     bounded operation x-shadows-timeout-ms (server deadline + 5 s) and a 504 ErrorBody
     (REQUEST_TIMEOUT, "The request timed out."); a Finish operation also a 503 ErrorBody
-    (REQUEST_BUSY). CORS exposes Retry-After. The deadline is not enforced yet (B-300).
-  tested_by: [all_deadline_exceptions_are_real_operations,
+    (REQUEST_BUSY). CORS exposes Retry-After. Only response headers are timed. Reads are dropped on expiry.
+    Started changes finish under 32 permits with 8 reserved separately for Stop and permission
+    answers. Busy responses give Retry-After 2. Shutdown closes admission and drains for 10 s.
+  tested_by: [timeout_has_cors_and_trace_status, late_work_is_bounded_and_drained_on_shutdown,
+    finish_work_completes_after_timeout, external_wait_and_stream_survive_ordinary_bound, all_deadline_exceptions_are_real_operations,
     every_session_opener_has_the_session_bound, a_client_waits_five_seconds_past_the_server,
     a_timeout_answers_its_code_and_nothing_else,
     bounded_operations_carry_their_client_deadline_and_timeout]

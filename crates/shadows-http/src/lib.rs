@@ -34,6 +34,7 @@ mod code;
 mod code_record;
 mod conversation;
 mod deadline;
+pub use deadline::DeadlinePool;
 mod design;
 mod external_wait;
 mod failure;
@@ -100,7 +101,7 @@ pub struct AppState {
 /// `mcp` is `/mcp` (`shadows_mcp::service`), passed in so this crate does not
 /// depend on the MCP adapter. It is mounted outside
 /// `rejections_as_error_bodies` and inside the guard.
-pub fn router(state: AppState, mcp: Router) -> Router {
+pub fn router(state: AppState, mcp: Router, pool: DeadlinePool) -> Router {
     let cors = cors(&state.allowed_origins);
     let guard = axum::middleware::from_fn_with_state(state.clone(), guard::refuse_foreign_pages);
     let (routes, _document) = routes().split_for_parts();
@@ -111,6 +112,7 @@ pub fn router(state: AppState, mcp: Router) -> Router {
         .layer(axum::middleware::map_response(
             failure::rejections_as_error_bodies,
         ))
+        .layer(axum::middleware::from_fn_with_state(pool,deadline::enforce))
         // `/mcp` is MCP's own transport: its refusals are not
         // `ErrorBody`s, so it joins after that layer and before the guard.
         .merge(mcp)

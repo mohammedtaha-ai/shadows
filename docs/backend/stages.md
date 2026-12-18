@@ -47,7 +47,7 @@ scheduling order. Their shared requests (plan §4) are accepted:
   (done: [evidence](../evidence/2026-12-16-performance-baseline.md))
 - B-298 · P1 Reject an unowned executor before adapter work (done)
 - B-299 · P2a Classify route deadlines once (done)
-- B-300 · P2b Enforce timeouts without losing cleanup (`DeadlinePool`, semaphores 32 and 8)
+- B-300 · P2b Enforce timeouts without losing cleanup (`DeadlinePool`, semaphores 32 and 8) (done)
 - B-301 · P5a Events owns multiplex subscription sets (after B-307)
 - B-302 · P5b Serve and describe the multiplexed SSE
 - B-303 · P7 Bounded ordinal reads beside the array route (after B-307)

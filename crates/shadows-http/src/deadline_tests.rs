@@ -2,6 +2,115 @@ use axum::http::Method;
 
 use super::Deadline::{self, Finish, Managed, Read};
 use super::EXCEPTIONS;
+use super::{DeadlinePool, run_with_deadline};
+use axum::response::IntoResponse;
+use std::time::Duration;
+
+#[tokio::test]
+async fn finish_work_completes_after_timeout() {
+    let pool = DeadlinePool::new();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let result = run_with_deadline(
+        &pool,
+        Finish(30),
+        "/api/projects",
+        Duration::from_millis(20),
+        async move {
+            tokio::time::sleep(Duration::from_millis(60)).await;
+            tx.send(()).unwrap();
+            ().into_response()
+        },
+    )
+    .await;
+    assert_eq!(result.status(), 504);
+    rx.await.unwrap();
+}
+
+#[tokio::test]
+async fn late_work_is_bounded_and_drained_on_shutdown() {
+    let pool = DeadlinePool::new();
+    let (tx, rx) = tokio::sync::watch::channel(false);
+    let mut jobs = tokio::task::JoinSet::new();
+    for _ in 0..100 {
+        let pool = pool.clone();
+        let mut rx = rx.clone();
+        jobs.spawn(async move {
+            run_with_deadline(
+                &pool,
+                Finish(30),
+                "/api/projects",
+                Duration::from_millis(20),
+                async move {
+                    rx.changed().await.unwrap();
+                    ().into_response()
+                },
+            )
+            .await
+        });
+    }
+    let mut refused = 0;
+    while let Some(job) = jobs.join_next().await {
+        let res = job.unwrap();
+        if res.status() == 503 {
+            assert_eq!(res.headers()["retry-after"], "2");
+            refused += 1;
+        } else {
+            assert_eq!(res.status(), 504);
+        }
+    }
+    assert_eq!(refused, 68);
+    let stop = || async { ().into_response() };
+    assert_eq!(
+        run_with_deadline(
+            &pool,
+            Finish(30),
+            "/api/operations/{id}/stop",
+            Duration::from_secs(1),
+            stop()
+        )
+        .await
+        .status(),
+        200
+    );
+    pool.close_admission();
+    assert_eq!(
+        run_with_deadline(
+            &pool,
+            Finish(30),
+            "/api/operations/{id}/stop",
+            Duration::from_secs(1),
+            stop()
+        )
+        .await
+        .status(),
+        503
+    );
+    assert!(!pool.drain(Duration::from_millis(5)).await);
+    tx.send(true).unwrap();
+    assert!(pool.drain(Duration::from_secs(1)).await);
+}
+
+#[tokio::test]
+async fn external_wait_and_stream_survive_ordinary_bound() {
+    for (method, path) in [
+        (Method::POST, "/api/external/task-wait"),
+        (Method::GET, "/api/subscribe"),
+        (Method::POST, "/mcp"),
+    ] {
+        let res = run_with_deadline(
+            &DeadlinePool::new(),
+            policy(method, path),
+            path,
+            Duration::ZERO,
+            async {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+                ().into_response()
+            },
+        )
+        .await;
+        assert_eq!(res.status(), 200);
+    }
+}
 
 fn policy(method: Method, template: &str) -> Deadline {
     Deadline::for_route(&method, template)

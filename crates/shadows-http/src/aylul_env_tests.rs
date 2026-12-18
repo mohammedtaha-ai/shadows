@@ -48,6 +48,7 @@ pub(crate) async fn world(configured: bool, key: bool) -> World {
             shutdown: tokio::sync::watch::channel(false).1,
         },
         axum::Router::new(),
+        crate::DeadlinePool::new(),
     );
     World {
         _tmp: tmp,

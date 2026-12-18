@@ -5,7 +5,154 @@
 //! the server its deadline and the API document each operation's client
 //! deadline, so the two cannot drift.
 
+use crate::Failure;
+use axum::extract::{MatchedPath, Request, State};
 use axum::http::Method;
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Response};
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use std::time::{Duration, Instant};
+use tokio::sync::Semaphore;
+use tokio::time::timeout;
+use tracing::Instrument;
+
+const NORMAL: u32 = 32;
+const URGENT: u32 = 8;
+
+#[derive(Clone)]
+pub struct DeadlinePool {
+    normal: Arc<Semaphore>,
+    urgent: Arc<Semaphore>,
+    closed: Arc<AtomicBool>,
+}
+
+impl Default for DeadlinePool {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DeadlinePool {
+    pub fn new() -> Self {
+        Self {
+            normal: Arc::new(Semaphore::new(NORMAL as usize)),
+            urgent: Arc::new(Semaphore::new(URGENT as usize)),
+            closed: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    pub fn close_admission(&self) {
+        self.closed.store(true, Ordering::Release);
+    }
+
+    pub async fn drain(&self, bound: Duration) -> bool {
+        // Hold all permits together so a successful drain observes both queues idle.
+        let drained = timeout(bound, async {
+            let _normal = self.normal.acquire_many(NORMAL).await;
+            let _urgent = self.urgent.acquire_many(URGENT).await;
+        })
+        .await
+        .is_ok();
+        if !drained {
+            tracing::warn!(
+                remaining = (NORMAL + URGENT) as usize
+                    - self.normal.available_permits()
+                    - self.urgent.available_permits(),
+                "http.drain_timeout"
+            );
+        }
+        drained
+    }
+
+    fn slots(&self, path: &str) -> Arc<Semaphore> {
+        match path {
+            "/api/operations/{id}/stop"
+            | "/api/attempts/{id}/stop"
+            | "/api/threads/{id}/session/tasks/{task_id}/stop"
+            | "/api/threads/{id}/session/permissions/{request_id}" => self.urgent.clone(),
+            _ => self.normal.clone(),
+        }
+    }
+}
+
+pub(super) async fn enforce(
+    State(pool): State<DeadlinePool>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let Some(path) = request.extensions().get::<MatchedPath>().cloned() else {
+        return next.run(request).await;
+    };
+    let policy = Deadline::for_route(request.method(), path.as_str());
+    let seconds = match policy {
+        Deadline::Managed => return next.run(request).await,
+        Deadline::Read(n) | Deadline::Finish(n) => n,
+    };
+    run_with_deadline(
+        &pool,
+        policy,
+        path.as_str(),
+        Duration::from_secs(seconds),
+        next.run(request),
+    )
+    .await
+}
+
+async fn run_with_deadline(
+    pool: &DeadlinePool,
+    policy: Deadline,
+    path: &str,
+    bound: Duration,
+    work: impl Future<Output = Response> + Send + 'static,
+) -> Response {
+    match policy {
+        Deadline::Managed => work.await,
+        Deadline::Read(_) => timeout(bound, work)
+            .await
+            .unwrap_or_else(|_| Failure::request_timeout().into_response()),
+        Deadline::Finish(_) => {
+            let Ok(permit) = pool.slots(path).try_acquire_owned() else {
+                return Failure::request_busy().into_response();
+            };
+            if pool.closed.load(Ordering::Acquire) {
+                return Failure::runtime_stopping().into_response();
+            }
+            let start = Instant::now();
+            let mut job = tokio::spawn(
+                async move {
+                    let _permit = permit;
+                    work.await
+                }
+                .in_current_span(),
+            );
+            match timeout(bound, &mut job).await {
+                Ok(Ok(answer)) => answer,
+                Ok(Err(_)) => Failure::handler_failed().into_response(),
+                Err(_) => {
+                    tracing::warn!(
+                        route = path,
+                        elapsed_ms = start.elapsed().as_millis(),
+                        "http.deadline"
+                    );
+                    let route = path.to_owned();
+                    tokio::spawn(async move {
+                        let result = job.await;
+                        tracing::info!(
+                            route,
+                            elapsed_ms = start.elapsed().as_millis(),
+                            success = result.is_ok(),
+                            "http.late_finished"
+                        );
+                    });
+                    Failure::request_timeout().into_response()
+                }
+            }
+        }
+    }
+}
 
 /// How long one route's request may run, in seconds.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

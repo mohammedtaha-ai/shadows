@@ -67,6 +67,15 @@ pub struct ErrorBody {
 }
 
 impl Failure {
+    pub(super) fn handler_failed() -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            code: ErrorCode::StorageUnavailable,
+            message: "The request could not be completed.".into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
     pub(super) fn invalid_env_json() -> Self {
         Self {
             status: StatusCode::BAD_REQUEST,
@@ -278,7 +287,8 @@ impl axum::response::IntoResponse for Failure {
                 "http.failure"
             );
         }
-        (
+        let busy = matches!(self.code, ErrorCode::RequestBusy);
+        let mut response = (
             self.status,
             Json(ErrorBody {
                 code: self.code,
@@ -289,7 +299,14 @@ impl axum::response::IntoResponse for Failure {
                 supported: self.detail.supported.map(|list| list.to_vec()),
             }),
         )
-            .into_response()
+            .into_response();
+        if busy {
+            response.headers_mut().insert(
+                axum::http::header::RETRY_AFTER,
+                axum::http::HeaderValue::from_static("2"),
+            );
+        }
+        response
     }
 }
 
