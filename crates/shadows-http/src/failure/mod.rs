@@ -38,7 +38,9 @@ pub struct Failure {
 struct Detail {
     field: Option<String>,
     current_revision: Option<i64>,
-    problems: Option<Vec<String>>,
+    problems: Option<Box<[String]>>,
+    /// One version at a time is served, so one number; a fixed array keeps `Failure` small.
+    supported: Option<&'static [u32; 1]>,
 }
 
 /// The body of every error this API answers: the stable code a client
@@ -59,6 +61,9 @@ pub struct ErrorBody {
     /// `message` joins.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub problems: Option<Vec<String>>,
+    /// `PROTOCOL_UNSUPPORTED` only: the protocol versions this Core serves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub supported: Option<Vec<u32>>,
 }
 
 impl Failure {
@@ -187,6 +192,20 @@ impl Failure {
         }
     }
 
+    /// The request names a protocol version this Core does not serve.
+    pub(super) fn protocol_unsupported(supported: &'static [u32; 1]) -> Self {
+        Failure {
+            status: StatusCode::BAD_REQUEST,
+            code: ErrorCode::ProtocolUnsupported,
+            message: "this protocol version is not served; update the client or Shadows".into(),
+            cause: None,
+            detail: Detail {
+                supported: Some(supported),
+                ..Detail::default()
+            },
+        }
+    }
+
     /// The desktop runtime identity extension is absent. The identity route
     /// returns 404 because this daemon has no desktop runtime identity configured.
     pub(super) fn runtime_not_configured() -> Self {
@@ -242,7 +261,8 @@ impl axum::response::IntoResponse for Failure {
                 message: self.message,
                 field: self.detail.field,
                 current_revision: self.detail.current_revision,
-                problems: self.detail.problems,
+                problems: self.detail.problems.map(Vec::from),
+                supported: self.detail.supported.map(|list| list.to_vec()),
             }),
         )
             .into_response()
@@ -288,6 +308,7 @@ pub(super) async fn rejections_as_error_bodies(
             field: None,
             current_revision: None,
             problems: None,
+            supported: None,
         }),
     ))
 }

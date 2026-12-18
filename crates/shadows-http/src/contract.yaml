@@ -28,6 +28,7 @@ modules:
   native_extensions.rs: Guarded person-facing native catalog and item detail translation.
   grants.rs: External connection HTTP translation for issue, list, project edits and revoke
   external_wait.rs: An external connection hook waiting for its reports with the connection bearer
+  version.rs: the protocol versions this adapter speaks and the route announcing them
   planning_context.rs: Planning context HTTP translation
   harness.rs: Harness session HTTP translation
   design.rs: Design service HTTP translation, including the project waiting queue
@@ -228,6 +229,17 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 question_answer: 'POST /api/threads/{id}/questions/{question}/answer { command_id, option } calls Turns::answer and answers 202 Queued; a second answer is 409 COMMAND_CONFLICT, a question of another thread or an option out of range 422 INVALID_COMMAND.'
 queued_notices: 'QUEUED_NOTICE_KEPT is 409: DELETE of a waiting executor notice removes nothing. QueuedMessage.notice and the Notice and AttemptNotice schemas (the latter listed in openapi.rs, as the card a notice entry carries) describe it.'
 
+versions:
+  rule: >
+    Each protocol (`api`, `events`, `external_wait`) is one constant in version.rs.
+    GET /api/version answers in every mode with product, core (the crate version) and each
+    protocol's served versions, one each for now. The OpenAPI info carries the same numbers as
+    x-shadows-protocols. A task-wait body naming a `protocol` other than EXTERNAL_WAIT is
+    400 PROTOCOL_UNSUPPORTED with `supported`, before the bearer check; an absent one is 1.
+  tested_by: [the_version_route_answers_without_a_desktop_runtime,
+    the_openapi_document_names_the_routes_protocols,
+    a_task_wait_with_an_unknown_protocol_is_refused,
+    a_task_wait_without_a_protocol_or_with_protocol_1_waits_as_before]
 route_table:
   rule: >
     `routes()` builds the table one group function at a time, in the same route order, so

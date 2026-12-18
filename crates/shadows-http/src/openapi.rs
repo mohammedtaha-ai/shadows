@@ -58,8 +58,13 @@ use utoipa::OpenApi;
 struct ApiDoc;
 
 /// The document-level part, onto which the route table adds its paths.
+/// The protocol numbers ride in `info`, from the same constants as `/api/version`,
+/// so a generated client reads them without a second copy.
 pub(super) fn base() -> utoipa::openapi::OpenApi {
-    ApiDoc::openapi()
+    let mut doc = ApiDoc::openapi();
+    let protocols = [("x-shadows-protocols", super::version::announced())];
+    doc.info.extensions = Some(protocols.into_iter().collect());
+    doc
 }
 
 /// The document, rendered: pretty-printed with every object's keys in sorted

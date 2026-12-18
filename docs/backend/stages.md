@@ -61,7 +61,7 @@ checks. B-307 lands before B-301 and B-303.
 - B-304 · R0 Prove release-please on this repository (done 2026-12-18, `ae972ac4`, by the controller)
 - B-305 · R1 Rename the desktop app to Shadows
 - B-306 · R2 Release tooling computes every part's version (after B-304)
-- B-307 · R3 Protocol versions announced and checked
+- B-307 · R3 Protocol versions announced and checked (done)
 - B-308 · R5 Record what waits (docs)
 
 ### B-296 · Read a tool call's input and output from the CLI's transcript

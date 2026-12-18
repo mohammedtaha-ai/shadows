@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { connect } from 'node:net';
 import { randomBytes } from 'node:crypto';
-import { startHookServer, type Route } from './server.ts';
+import { HOOK_PROTOCOL, startHookServer, type Route } from './server.ts';
 
 const pipeName = () => String.raw`\\.\pipe\aylul-test-` + randomBytes(8).toString('hex');
 const token = 'a'.repeat(64);
@@ -95,5 +95,16 @@ test('the route learns when the hook hangs up before the answer', async () => {
     });
     assert.ok(aborted);
     await aborted;
+  } finally { server.close(); }
+});
+
+test('a hook line of another protocol gets no decision and never reaches the route', async () => {
+  const pipe = pipeName();
+  let called = false;
+  const server = await startHookServer(pipe, token, async () => { called = true; return { output: { ok: true } }; });
+  try {
+    const reply = await call(pipe, JSON.stringify({ v: HOOK_PROTOCOL + 1, token, event }) + '\n');
+    assert.deepEqual(JSON.parse(reply), {});
+    assert.equal(called, false);
   } finally { server.close(); }
 });

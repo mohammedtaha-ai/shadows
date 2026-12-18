@@ -61,6 +61,7 @@ pub use runtime::RuntimeIdentity;
 mod sse;
 mod thread;
 mod tool_calls;
+mod version;
 mod workflow;
 
 pub use failure::Failure;

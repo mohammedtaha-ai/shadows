@@ -217,6 +217,49 @@ documents that it reads current state and may drift.
 
 The Context Compiler derives role-specific `AgentContext` from durable truth under token/scope/budget constraints.
 
+## 5.8 Versions
+
+A protocol is the contract between two parts. Its version is a whole number that rises only
+when the contract breaks; an addition old readers ignore keeps the number. Core serves `api`
+(every `/api/…` route, its bodies and errors), `events` (the per-key streams and their frames)
+and `external_wait` (`POST /api/external/task-wait`); the multiplexed stream (`streams`) and
+paged conversation reads (`entry_pages`) join when built. The hook ↔ sidecar (`hook`, the
+line's `v`) and desktop ↔ sidecar (`sidecar`, the `hello` method) protocols are checked by
+their own pairs, not announced by Core. MCP, the database's migrations and the CLIs'
+transcripts are not ours to number. (Mohammed, 2026-12-16; plan
+`docs/backend/plans/2026-12-16-versions-and-releases.md`.)
+
+1. Each protocol's number is one constant in its owner's code; Core's live in `shadows-http`
+   (`version.rs`). The web never types them: its `gen:api` writes the numbers it was built
+   against from `api/openapi.json` `info.x-shadows-protocols`.
+2. Core announces them at `GET /api/version`, in every mode:
+   `{"product":"shadows","core":"<version>","protocols":{"api":[1],"events":[1],"external_wait":[1]}}`.
+3. One version at a time, for now: each list holds only the current version. A part keeps
+   serving the previous one only once parts update separately; a list then holds two numbers
+   and the tests run both. A number is never announced without code that serves it.
+4. A client reads `GET /api/version` once per daemon origin and again whenever its
+   connection to Core comes back:
+
+   | What it finds | What it does |
+   |---|---|
+   | `/api/version` answers 404 (a Core from before versions) | treats it as `api` 1 and `events` 1, without streams or pages |
+   | `api` shared | starts normally |
+   | `streams` not shared | uses the per-key streams |
+   | `entry_pages` not shared | reads the whole conversation as today |
+   | `api` not shared | says plainly that the service is older or newer than this window, and to update or restart; makes no other call |
+   | Core unreachable | the existing reconnect, then reads the versions again |
+
+5. A breaking change cannot slip by: CI compares the generated `api/openapi.json` with `main`
+   with `oasdiff`; a breaking diff without a raised `api` number fails the build. Frame
+   fixtures in `stream_frames` hold `events` the same way. The checker finds breaks; only
+   tests prove a version is served.
+6. The multiplexed stream's first `ready` frame repeats its version, so a client confirms the
+   protocol on the connection it uses.
+
+A request that names a version Core does not serve (today: a task-wait body's `protocol`) is
+400 `PROTOCOL_UNSUPPORTED` with the versions it does serve in `supported`; an absent
+`protocol` is version 1.
+
 ---
 
 # Section 7 — Migrations

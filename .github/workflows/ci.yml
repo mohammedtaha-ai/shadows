@@ -123,6 +123,24 @@ jobs:
       - name: Quarantine — the flaky tests alone, reported as a warning
         shell: bash
         run: .github/scripts/cargo-test.sh quarantine
+      - name: API breaks — a breaking change raises the api protocol version
+        # The Test step proved `api/openapi.json` matches the routes. oasdiff (a library for
+        # infrastructure) compares it with main's; a break passes only when
+        # `crates/shadows-http/src/version.rs` raised `API` in the same change.
+        shell: bash
+        run: |
+          git fetch --depth=1 origin main
+          git show origin/main:api/openapi.json > "$RUNNER_TEMP/base.json"
+          if ! docker run --rm -v "$PWD:/w" -v "$RUNNER_TEMP:/b" tufin/oasdiff \
+              breaking /b/base.json /w/api/openapi.json --fail-on ERR; then
+            api() { grep -oE 'const API: u32 = [0-9]+' | grep -oE '[0-9]+$'; }
+            before=$(git show origin/main:crates/shadows-http/src/version.rs 2>/dev/null | api || echo 0)
+            after=$(api < crates/shadows-http/src/version.rs)
+            if [ "${after:-0}" -le "${before:-0}" ]; then
+              echo "::error::a breaking API change needs a new api protocol version"
+              exit 1
+            fi
+          fi
 
   web:
     name: Required — Web

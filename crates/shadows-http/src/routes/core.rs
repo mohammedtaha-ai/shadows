@@ -210,4 +210,5 @@ pub(super) fn code(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::sse::subscribe_project))
         .routes(routes!(crate::fs::list_dirs, crate::fs::create_dir))
         .routes(routes!(crate::openapi::serve))
+        .routes(routes!(crate::version::version))
 }

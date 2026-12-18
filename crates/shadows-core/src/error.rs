@@ -104,6 +104,9 @@ pub enum ErrorCode {
     /// An MCP grant unknown, or revoked while its call was in flight.
     /// MCP tool results only: no HTTP route answers it.
     GrantInvalid,
+    /// A request names a protocol version this Core does not serve; 400, with the
+    /// versions it does.
+    ProtocolUnsupported,
 }
 
 /// The one failure a service returns, in words no adapter owns.

@@ -4015,6 +4015,18 @@
               "array",
               "null"
             ]
+          },
+          "supported": {
+            "description": "`PROTOCOL_UNSUPPORTED` only: the protocol versions this Core serves.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4084,7 +4096,8 @@
           "REVISION_CONFLICT",
           "PROJECT_HAS_THREADS",
           "GRANT_SCOPE",
-          "GRANT_INVALID"
+          "GRANT_INVALID",
+          "PROTOCOL_UNSUPPORTED"
         ],
         "type": "string"
       },
@@ -9173,6 +9186,41 @@
         ],
         "type": "object"
       },
+      "Protocols": {
+        "description": "The versions served of each protocol; one each until parts update separately.",
+        "properties": {
+          "api": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "external_wait": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "api",
+          "events",
+          "external_wait"
+        ],
+        "type": "object"
+      },
       "Provider": {
         "properties": {
           "base_url": {
@@ -12223,6 +12271,15 @@
           "project_id": {
             "$ref": "#/components/schemas/ProjectId"
           },
+          "protocol": {
+            "description": "The `external_wait` protocol version the caller speaks; 1 when absent.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "seconds": {
             "description": "How long to wait; 300 when absent, at most 540.",
             "format": "int32",
@@ -13007,6 +13064,26 @@
           }
         ]
       },
+      "Version": {
+        "properties": {
+          "core": {
+            "description": "This Core's own version.",
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "protocols": {
+            "$ref": "#/components/schemas/Protocols"
+          }
+        },
+        "required": [
+          "product",
+          "core",
+          "protocols"
+        ],
+        "type": "object"
+      },
       "VersionLine": {
         "properties": {
           "change_reason": {
@@ -13607,7 +13684,12 @@
       "name": ""
     },
     "title": "shadows",
-    "version": "0.1.0"
+    "version": "0.1.0",
+    "x-shadows-protocols": {
+      "api": 1,
+      "events": 1,
+      "external_wait": 1
+    }
   },
   "openapi": "3.1.0",
   "paths": {
@@ -16677,6 +16759,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthorWait"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             },
@@ -24478,6 +24570,27 @@
         "summary": "Starts a Planner turn. The turn runs in the thread's project directory and\ncontinues the thread's harness session; neither is the client's to name.",
         "tags": [
           "turns"
+        ]
+      }
+    },
+    "/api/version": {
+      "get": {
+        "operationId": "version",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            },
+            "description": "Core's version and the protocol versions it serves"
+          }
+        },
+        "summary": "Answers in every mode, with or without a desktop runtime.",
+        "tags": [
+          "meta"
         ]
       }
     },

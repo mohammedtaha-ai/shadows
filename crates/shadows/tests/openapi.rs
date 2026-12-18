@@ -267,6 +267,7 @@ fn the_document_names_every_route() {
             "GET /api/threads/{id}/operations",
             "GET /api/threads/{id}/queue",
             "GET /api/threads/{id}/tools/{call}",
+            "GET /api/version",
             "GET /api/workflows/{id}",
             "GET /api/workflows/{workflow}/recheck",
             "GET /api/workflows/{workflow}/versions/{version}/progress",

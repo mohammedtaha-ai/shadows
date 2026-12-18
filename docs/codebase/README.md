@@ -198,6 +198,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/routes/aylul.rs` | AYLUL's route groups | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/fs.rs` | choosing a project directory on this machine | `crates/shadows-http/src/fs.rs` |
 | `crates/shadows-http/src/openapi.rs` | the OpenAPI document describing this API | `crates/shadows-http/src/openapi.rs` |
+| `crates/shadows-http/src/version.rs` | the protocol versions this API speaks | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/failure/` | the transport mapping of a failure | `crates/shadows-http/src/failure/mod.rs` |
 | `crates/shadows-http/src/failure/storage.rs` | how a storage failure becomes a status | `crates/shadows-http/src/failure/storage.rs` |
 | `crates/shadows-http/src/failure/runs.rs` | how a run's failure becomes a status | `crates/shadows-http/src/contract.yaml` |
