@@ -59,7 +59,7 @@ one packet there. B-305 and B-307 also touch the desktop workspaces and run the 
 checks. B-307 lands before B-301 and B-303.
 
 - B-304 · R0 Prove release-please on this repository (done 2026-12-18, `ae972ac4`, by the controller)
-- B-305 · R1 Rename the desktop app to Shadows
+- B-305 · R1 Rename the desktop app to Shadows (done 2026-12-18, `234f961b`; the native bootstrap check passes the tray step and then fails at its older `POST /api/aylul/providers` fixture, whose body no longer matches Core's route: not this task's)
 - B-306 · R2 Release tooling computes every part's version (after B-304)
 - B-307 · R3 Protocol versions announced and checked (done)
 - B-308 · R5 Record what waits (docs) (done 2026-12-18, by the controller)
