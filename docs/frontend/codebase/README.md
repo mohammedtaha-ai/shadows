@@ -173,6 +173,10 @@ it is that folder's `contract.yaml`.
 | `web/src/api/design.test.ts` | Waiting queue API contract tests | `web/src/api/contract.yaml` |
 | `web/src/api/planning-context.ts` | Planning context API | `web/src/api/contract.yaml` |
 | `web/src/api/planning-context.test.ts` | Planning context API checks | `web/src/api/contract.yaml` |
+| `web/src/api/transport/deadline.ts` | Match URL paths to request budgets | `web/src/api/contract.yaml` |
+| `web/src/api/transport/deadlines.generated.ts` | Generated operation budgets | `web/src/api/contract.yaml` |
+| `web/src/api/transport/deadline.test.ts` | Deadline coverage tests | `web/src/api/contract.yaml` |
+| `web/src/api/error.test.ts` | Read retry tests | `web/src/api/contract.yaml` |
 | `web/src/api/transport/index.ts` | Shared generated HTTP transport | `web/src/api/contract.yaml` |
 | `web/src/api/error.ts` | Public daemon failure types | `web/src/api/contract.yaml` |
 | `web/src/api/agreements.ts` | Agreement server state | `web/src/api/contract.yaml` |

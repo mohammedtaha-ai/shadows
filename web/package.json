@@ -9,7 +9,7 @@
     "typecheck": "tsc -b",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
-    "gen:api": "openapi-typescript ../api/openapi.json -o src/api/schema.d.ts",
+    "gen:api": "openapi-typescript ../api/openapi.json -o src/api/schema.d.ts && node scripts/request-deadlines.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

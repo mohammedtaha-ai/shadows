@@ -1,6 +1,6 @@
 import createClient from 'openapi-fetch'
-import { describe, expect, it } from 'vitest'
-import { ApiError, unwrap } from './index'
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError, unwrap, client as daemon } from './index'
 import type { paths } from '../schema'
 
 /** A client whose every request gets `answer` — through openapi-fetch's own
@@ -92,13 +92,13 @@ describe('unwrap', () => {
   })
 
   it('maps no answer at all to unreachable', async () => {
-    const client = clientAnswering(async () => {
-      throw new TypeError('Failed to fetch')
-    })
-
-    const error = await failureOf(unwrap(client.GET('/api/projects')))
-
-    expect(error.problem).toEqual({ kind: 'unreachable' })
+    const fetch=vi.spyOn(globalThis,'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+    try {
+      const error=await failureOf(unwrap(daemon.GET('/api/projects')))
+      expect(error.problem).toEqual({kind:'unreachable'})
+      const bug = new TypeError('parser bug')
+      await expect(unwrap(Promise.reject(bug))).rejects.toBe(bug)
+    } finally {fetch.mockRestore()}
   })
 
   it('returns the body of a success', async () => {

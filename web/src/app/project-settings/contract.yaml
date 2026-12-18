@@ -1,3 +1,4 @@
+# Unconfirmed access changes retain their retry key on a client timeout.
 # Owns the project settings page, organized in four sections: Agents (a Planner / UI/UX Designer
 # chooser with a CLI choice, each role's instructions and access), General (project removal), allowed modes and code links.
 # Each mounted section is keyed by project. Search keys: section, agent_role, cli, panel, setup (see navigation).

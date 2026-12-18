@@ -30,13 +30,13 @@ it('the_state_read_names_one_selector_and_keeps_each_selection_under_its_own_key
   expect(projectStateQuery('p1', undefined, 'o1').queryKey).toEqual([...root, null, 'o1'])
 })
 
-it('the_reads_retry_only_a_lost_call', () => {
+it('the_reads_retry_a_lost_get_once', () => {
   expect(projectStateQuery('p1').retry).toBe(retryLost)
   expect(elementsQuery('p1').retry).toBe(retryLost)
   expect(elementRevisionsQuery('p1', 'E1').retry).toBe(retryLost)
   const refused = new ApiError({ kind: 'daemon', status: 422, code: 'INVALID_COMMAND' }, 'no part')
-  const lost = new ApiError({ kind: 'unreachable' }, 'lost')
+  const lost = new ApiError({ kind: 'unreachable' }, 'lost', {method:'GET'})
   expect(retryLost(0, refused)).toBe(false)
-  expect(retryLost(2, lost)).toBe(true)
-  expect(retryLost(3, lost)).toBe(false)
+  expect(retryLost(0, lost)).toBe(true)
+  expect(retryLost(1, lost)).toBe(false)
 })

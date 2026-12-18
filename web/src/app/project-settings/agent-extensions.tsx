@@ -52,7 +52,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
           fresh.data.revision !== ack.revision) setMessage('Access changed. Review the latest settings.')
       else setMessage('Access saved.')
     } catch (error) {
-      if (error instanceof ApiError && error.problem.kind !== 'unreachable' && error.problem.status < 500) {
+      if (error instanceof ApiError && 'status' in error.problem && error.problem.status !== undefined && error.problem.status < 500) {
         setRetry(undefined)
         setMessage(error.message)
         await access.refetch()
