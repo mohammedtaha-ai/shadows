@@ -45,6 +45,12 @@ part_layers: 'PartContent carries folder and layers through the existing design 
 version: 1
 status: current
 source: web/src/api
+entry_history: >
+  historyQuery reads the newest 200 entries once under ['threads', id, 'history-v1'] and never
+  refetches on focus. loadWindow, syncHead and refreshProjected merge pages and targeted reads into
+  that one contiguous range against the current cache object, so an append reads only after the loaded
+  end. A read issued before a targeted read of the same entry cannot overwrite it, and replacing the
+  range drops answers still in flight. The legacy entries key and array route are unchanged.
 planning_context:
   planningKeys: Query keys for a thread's anchor and an operation's carried record.
   anchorQuery: Read the selected anchor for a Planner thread.

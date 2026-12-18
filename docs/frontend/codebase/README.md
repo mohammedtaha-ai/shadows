@@ -199,6 +199,10 @@ it is that folder's `contract.yaml`.
 | `web/src/api/external-connections.ts` | External connection server state | `web/src/api/contract.yaml` |
 | `web/src/api/sessions.ts` | Harness session server state | `web/src/api/contract.yaml` |
 | `web/src/api/threads.ts` | Thread server state | `web/src/api/contract.yaml` |
+| `web/src/api/entry-pages.ts` | Read one window or one entry of a thread | `web/src/api/contract.yaml` |
+| `web/src/api/entry-pages.test.ts` | Check the page request shape | `web/src/api/contract.yaml` |
+| `web/src/api/entry-history.ts` | One merged range of a thread's entries | `web/src/api/contract.yaml` |
+| `web/src/api/entry-history.test.ts` | Check the merged range under races | `web/src/api/contract.yaml` |
 | `web/src/app/project-state/design-handoff.test.tsx` | Check approved handoff retry behavior | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/design-handoff.tsx` | Deliver one approved design revision to a Planner | `web/src/app/project-state/contract.yaml` |
 | `web/src/app/conversation/design-scope.ts` | Manage designer scope write state | `web/src/app/conversation/contract.yaml` |

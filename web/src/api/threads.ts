@@ -5,6 +5,10 @@ import type { TurnSettings } from './sessions'
 import { client, DAEMON_URL, unwrap, unwrapEmpty } from './transport'
 
 export type ToolCallRead = components['schemas']['ToolCallRead']
+export { readEntryPage, readProjectedEntry } from './entry-pages'
+export type { EntryPage, WindowRequest } from './entry-pages'
+export { historyQuery, loadWindow, syncHead, refreshProjected } from './entry-history'
+export type { History } from './entry-history'
 
 export const threadKeys = {
   list: (projectId: string) => ['projects', projectId, 'threads'],
