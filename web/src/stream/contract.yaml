@@ -44,10 +44,25 @@ connection_registry:
     - shares writer watchers with a sibling conversation stream until the last watcher leaves
     - a repeated departure never closes a channel opened after it
 
+shared_connection:
+  owner: shared-connection.ts, shared-connection.worker.ts
+  choice: "connectKey gives a tab the SharedWorker when the browser has one, so every tab holds one /api/streams connection between them. Where SharedWorker is missing or its script fails to start, the tab keeps its own connection (multiplex_source) and its keys reconnect onto it once. One key never uses both."
+  worker: "Holds the open connection and a map from each view to its tab's port and key; views are numbered from 1 and never reused. It routes frames by view, forwards Core's ping as alive and keeps no history: Core replays every subscription from its own cursor. The daemon origin travels in the worker's name (shadows-events|origin). It imports no React, query cache or DOM module; a test walks its import graph."
+  liveness: "A tab posts alive every 10 s and bye on pagehide. The worker drops a tab silent for 30 s and its views. A tab that hears nothing from the worker for 45 s reports error to its keys, which reconnect from their own cursors."
+  limits: "Core allows 256 views per connection; one tab holds at most 64 keys."
+  tested_by:
+    - two tabs, one EventSource
+    - the same thread in two tabs gets two views with their own cursors
+    - a tab that leaves releases only its views, and the last view closes the connection
+    - a broken connection sends error to every key of every tab, each reconnects from its own cursor
+    - a tab silent for 30 s is dropped
+    - frames of a stale generation or unknown view are ignored
+    - a tab sees Core's ping as alive and a silent worker as error after 45 s
+
 multiplex_source:
   owner: multiplex-source.ts
-  choice: "connectKey gives a key the tab's shared connection when GET /api/version announces streams, otherwise the key's own route. Never both for one key."
-  connection: "One EventSource per QueryClient on /api/streams, opened with the first key and closed with the last. ready must name streams version BUILT_FOR.streams and a connection_id within 5 s; 45 s without a ping or frame drops it."
+  choice: "connectKey gives a key the shared or the tab's own connection when GET /api/version announces streams, otherwise the key's own route. Never both for one key."
+  connection: "Without the worker, one EventSource per QueryClient on /api/streams, opened with the first key and closed with the last. ready must name streams version BUILT_FOR.streams and a connection_id within 5 s; 45 s without a ping or frame drops it."
   control: "Key changes in one microtask become one PUT of the whole desired set, one PUT in flight at a time. A lost answer is sent again once with the same body; a 409 resends with the next revision; any other failure drops the connection."
   keys: "Each subscription gets a fresh generation and its key's own after cursor. A frame of another generation or an unknown key is ignored. The envelope is parsed once and its key's listeners get Core's original data string. subscription-error fails that key's view only. More than 64 keys answer that view with fatal."
   recovery: "A dropped connection reports error to every key; ThreadStream and the recheck hook reconnect each from its own cursor with their existing backoff, on a new connection_id."
@@ -58,6 +73,8 @@ multiplex_source:
     - a tab-targeted plan-show reaches its thread unchanged
     - no shared stream version uses the per-key routes
     - hidden for 5 s releases the connection
+    - no SharedWorker uses the tab's own connection
+    - a worker that fails to start falls back once and never uses both for one key
 
 
 # ── shapes ───────────────────────────────────────────────────────────────────

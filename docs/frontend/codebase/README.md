@@ -182,7 +182,10 @@ it is that folder's `contract.yaml`.
 | `web/src/api/version.test.ts` | Service compatibility checks | `web/src/api/contract.yaml` |
 | `web/src/api/streams.ts` | Subscription control transport | `web/src/api/contract.yaml` |
 | `web/src/api/streams.test.ts` | Control wire checks | `web/src/api/contract.yaml` |
-| `web/src/stream/multiplex-source.ts` | Per-tab subscription multiplexing | `web/src/stream/contract.yaml` |
+| `web/src/stream/multiplex-source.ts` | Choose the shared or the tab's own connection | `web/src/stream/contract.yaml` |
+| `web/src/stream/shared-connection.ts` | Read one multiplexed stream for a worker or a tab | `web/src/stream/contract.yaml` |
+| `web/src/stream/shared-connection.worker.ts` | Route one connection's frames to each tab's port | `web/src/stream/contract.yaml` |
+| `web/src/stream/shared-connection.test.ts` | Check the shared connection through real ports | `web/src/stream/contract.yaml` |
 | `web/src/stream/multiplex-source.test.ts` | Connection lifecycle checks | `web/src/stream/contract.yaml` |
 | `web/src/api/transport/index.ts` | Shared generated HTTP transport | `web/src/api/contract.yaml` |
 | `web/src/api/error.ts` | Public daemon failure types | `web/src/api/contract.yaml` |

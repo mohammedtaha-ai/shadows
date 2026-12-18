@@ -43,7 +43,7 @@ shared request are done.
 - F-189 · P9b Return to current output with NYLRA
 - F-190 · P10 Compare the baseline and prove recovery (after F-192)
 - F-191 · R4 The web reads the versions (after B-307) (done)
-- F-192 · P11b Every tab shares one event connection through a worker (after B-309; packet P11b of the [approved plan](plans/2026-12-18-one-stream-per-browser.md), Mohammed, 2026-12-18)
+- F-192 · P11b Every tab shares one event connection through a worker (after B-309; packet P11b of the [approved plan](plans/2026-12-18-one-stream-per-browser.md), Mohammed, 2026-12-18) (done)
 
 ### F-177 through F-182 · NYLRA activity motion
 

@@ -26,7 +26,7 @@ const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 
 export const SIZES = [19, 200, 580, 1000, 10000]
 /** The web's hidden-page grace (`web/src/stream/thread-stream.ts`). */
-export const HIDDEN_GRACE_MS = 30_000
+export const HIDDEN_GRACE_MS = 5_000
 const CASE_TIMEOUT_MS = 60_000
 const QUEUE_TIMEOUT_MS = 30_000
 

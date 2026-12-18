@@ -80,3 +80,26 @@ Limits of these numbers:
 The runner writes `web/performance/results/baseline-<time>.json`, with every run's routes, and
 a `.md` table. `results/` is ignored by git; the numbers above were copied from
 `baseline-2026-12-18T18-37-42-598Z`.
+
+## After P11 (2026-12-19)
+
+Every tab shares one event connection through a SharedWorker (F-192). Chrome headless, a
+disposable daemon behind a counting proxy (the worker's requests do not appear in a page's
+network log, so the proxy counts `GET /api/streams`), 3 repetitions per case, each in a fresh
+context. The proxy script was kept outside the repository.
+
+| Case | Runs passing | Stream requests (all tabs) | Open streams at most | Slowest `GET /api/projects` |
+|---|---|---|---|---|
+| 1 window | 3 of 3 | 1 | 1 | 5 ms |
+| 6 windows | 3 of 3 | 1 | 1 | 4 ms |
+| 10 tabs opened within 2 s | 3 of 3 | 1 | 1 | 31 ms |
+| 6 windows, 5 made hidden | 3 of 3 | 1 | 1 | 9 ms |
+
+Limits of these numbers:
+
+- Headless Chrome kept every minimized window `visible` (the same reason the baseline's hidden
+  case failed 5 of 5), so the hidden tabs were made hidden by the page's own
+  `visibilitychange` path: the page's `visibilityState` was overridden and the event
+  dispatched. With 5 tabs hidden for 8 s, 1 stream stayed open for the visible tab; closing it
+  left 0 open, so the 5 hidden tabs had released their keys.
+- The matrix runner (`measure.mjs`) was not rerun in full: it asserts none of these counts.

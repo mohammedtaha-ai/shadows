@@ -137,3 +137,43 @@ it('hidden for 5 s releases the connection', async () => {
     close()
   }
 })
+
+it('no SharedWorker uses the tab\'s own connection', async () => {
+  const { cache, sockets, requests, ready } = await setup()
+  expect(typeof SharedWorker).toBe('undefined')
+  const close = subscribeThreadStream(cache, 'a', {})
+  expect(sockets).toHaveLength(1)
+  await ready()
+  expect(requests[0].subscriptions[0].view).toBe(0)
+  close()
+})
+
+it('a worker that fails to start falls back once and never uses both for one key', async () => {
+  const { cache, sockets, requests, ready } = await setup()
+  const workers: (EventTarget & { port: MessagePort })[] = []
+  const posted: unknown[] = []
+  vi.stubGlobal('SharedWorker', class extends EventTarget {
+    port = { postMessage: (message: unknown) => posted.push(message), onmessage: null } as unknown as MessagePort
+    constructor() {
+      super()
+      workers.push(this)
+    }
+  })
+  const errors: string[] = []
+  const reconnect = () => {
+    const source = connectKey(cache, 'thread', 'a', 0, 'legacy')
+    source.addEventListener('error', () => { errors.push('error'); source.close(); reconnect() })
+  }
+  reconnect()
+  expect(sockets).toHaveLength(0)
+  expect(posted).toHaveLength(1)
+  workers[0].dispatchEvent(new Event('error'))
+  await vi.advanceTimersByTimeAsync(5)
+  expect(errors).toEqual(['error'])
+  expect(sockets).toHaveLength(1)
+  await ready()
+  expect(requests[0].subscriptions).toHaveLength(1)
+  expect(posted.filter(message => (message as { type: string }).type === 'subscribe')).toHaveLength(1)
+  workers[0].dispatchEvent(new Event('error'))
+  expect(sockets).toHaveLength(1)
+})
