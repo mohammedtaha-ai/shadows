@@ -21,7 +21,10 @@ const SIZES: [usize; 5] = [19, 200, 580, 1_000, 10_000];
 /// The folded run of tool calls, in every conversation large enough to hold it.
 const TOOL_RUN: usize = 350;
 /// A one-pixel PNG.
-const PIXEL: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+const PIXEL: &str = concat!(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA",
+    "DUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+);
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
