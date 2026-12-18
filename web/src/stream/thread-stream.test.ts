@@ -340,12 +340,12 @@ describe('ThreadStream', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
-  it('lets go after 30 seconds hidden by default', () => {
+  it('lets go after 5 seconds hidden by default', () => {
     const page = fakePage()
     const { stream, sources } = harness({ page })
     stream.start()
     page.show('hidden')
-    vi.advanceTimersByTime(29_999)
+    vi.advanceTimersByTime(4_999)
     expect(sources[0]?.closed).toBe(false)
     vi.advanceTimersByTime(1)
     expect(sources[0]?.closed).toBe(true)

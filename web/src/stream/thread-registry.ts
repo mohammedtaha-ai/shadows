@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { projectEventsUrl } from '@/api/projects'
 import { subscribeUrl } from '@/api/threads'
+import { connectKey } from './multiplex-source'
 import type { DurableEvent } from './frames'
 import { ThreadStream, type Notice, type StreamState } from './thread-stream'
 
@@ -26,16 +27,22 @@ interface Channel {
 const channels = new WeakMap<QueryClient, Map<string, Channel>>()
 
 function subscribe(
-  client: QueryClient, key: string, url: (after: number) => string, subscriber: StreamSubscriber,
+  client: QueryClient, kind: 'thread' | 'project', id: string, route: (after: number) => string,
+  subscriber: StreamSubscriber,
 ): () => void {
+  const key = `${kind}:${id}`
   let scope = channels.get(client)
   if (!scope) { scope = new Map(); channels.set(client, scope) }
   let channel = scope.get(key)
   const first = channel === undefined
   if (!channel) {
     const subscribers = new Set<StreamSubscriber>()
+    // ThreadStream builds the URL from its cursor just before connecting; the shared
+    // connection needs that same cursor for this key's subscription.
+    let after = 0
     const stream = new ThreadStream({
-      url,
+      url: cursor => { after = cursor; return route(cursor) },
+      connect: legacy => connectKey(client, kind, id, after, legacy),
       onDurable: event => {
         const state = stream.getState()
         for (const listener of subscribers) listener.onDurable?.(event, state.connection === 'live', state)
@@ -73,11 +80,11 @@ function subscribe(
 }
 
 export function subscribeThreadStream(client: QueryClient, threadId: string, subscriber: StreamSubscriber): () => void {
-  return subscribe(client, `thread:${threadId}`, after => subscribeUrl(threadId, after), subscriber)
+  return subscribe(client, 'thread', threadId, after => subscribeUrl(threadId, after), subscriber)
 }
 
 export function subscribeProjectStream(client: QueryClient, projectId: string, subscriber: StreamSubscriber): () => void {
-  return subscribe(client, `project:${projectId}`, after => projectEventsUrl(projectId, after), subscriber)
+  return subscribe(client, 'project', projectId, after => projectEventsUrl(projectId, after), subscriber)
 }
 
 /** A render can be abandoned: only subscribing acquires a connection. */

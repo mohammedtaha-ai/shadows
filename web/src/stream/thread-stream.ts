@@ -149,7 +149,7 @@ export class ThreadStream {
       maxDelayMs: 10_000,
       maxFailures: 10,
       page: typeof document === 'undefined' ? null : document,
-      hiddenGraceMs: 30_000,
+      hiddenGraceMs: 5_000,
       ...options,
     }
     this.#state = {
@@ -324,6 +324,8 @@ export class ThreadStream {
       this.#set(CLEARED)
       this.#open('reconnecting')
     })
+    // Core could not follow this key on the shared connection; its other keys keep streaming.
+    on('subscription-error', () => this.#fail('Could not subscribe to this view.'))
     // The daemon could not read its journal and is ending the stream.
     on('fatal', (data) => this.#lost(`the daemon ended the stream: ${data}`))
     source.addEventListener('error', () => {

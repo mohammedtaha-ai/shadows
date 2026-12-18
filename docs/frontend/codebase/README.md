@@ -180,6 +180,10 @@ it is that folder's `contract.yaml`.
 | `web/src/api/protocols.generated.ts` | Generated protocol versions | `web/src/api/contract.yaml` |
 | `web/src/api/version.ts` | Service compatibility queries | `web/src/api/contract.yaml` |
 | `web/src/api/version.test.ts` | Service compatibility checks | `web/src/api/contract.yaml` |
+| `web/src/api/streams.ts` | Subscription control transport | `web/src/api/contract.yaml` |
+| `web/src/api/streams.test.ts` | Control wire checks | `web/src/api/contract.yaml` |
+| `web/src/stream/multiplex-source.ts` | Per-tab subscription multiplexing | `web/src/stream/contract.yaml` |
+| `web/src/stream/multiplex-source.test.ts` | Connection lifecycle checks | `web/src/stream/contract.yaml` |
 | `web/src/api/transport/index.ts` | Shared generated HTTP transport | `web/src/api/contract.yaml` |
 | `web/src/api/error.ts` | Public daemon failure types | `web/src/api/contract.yaml` |
 | `web/src/api/agreements.ts` | Agreement server state | `web/src/api/contract.yaml` |

@@ -36,13 +36,28 @@ refresh_pinning:
 
 connection_registry:
   owner: thread-registry.ts
-  scope: "One connection per QueryClient/thread or QueryClient/project; construction happens only here."
+  scope: "One logical channel per QueryClient/thread or QueryClient/project; construction happens only here. Its transport is the key's route or its slot on the tab's shared connection (multiplex_source), chosen by connectKey with the cursor ThreadStream reconnects from."
   lifetime: "Subscribing acquires a reference; the last subscriber leaving closes the transport and cancels reconnect. A repeated departure is ignored and never closes a channel opened after it. Rendering alone opens nothing."
   delivery: "All durable, notice and state listeners share the transport cursor; reconnect resumes after its last applied sequence. A late subscriber reconciles immediately if already live."
   tested_by:
     - shares a thread across sibling subscribers, delivers to both, resumes and closes at the last departure
     - shares writer watchers with a sibling conversation stream until the last watcher leaves
     - a repeated departure never closes a channel opened after it
+
+multiplex_source:
+  owner: multiplex-source.ts
+  choice: "connectKey gives a key the tab's shared connection when GET /api/version announces streams, otherwise the key's own route. Never both for one key."
+  connection: "One EventSource per QueryClient on /api/streams, opened with the first key and closed with the last. ready must name streams version BUILT_FOR.streams and a connection_id within 5 s; 45 s without a ping or frame drops it."
+  control: "Key changes in one microtask become one PUT of the whole desired set, one PUT in flight at a time. A lost answer is sent again once with the same body; a 409 resends with the next revision; any other failure drops the connection."
+  keys: "Each subscription gets a fresh generation and its key's own after cursor. A frame of another generation or an unknown key is ignored. The envelope is parsed once and its key's listeners get Core's original data string. subscription-error fails that key's view only. More than 64 keys answer that view with fatal."
+  recovery: "A dropped connection reports error to every key; ThreadStream and the recheck hook reconnect each from its own cursor with their existing backoff, on a new connection_id."
+  tested_by:
+    - one tab, many keys, one socket; lost control answer repeats the same desired set
+    - core restart resubscribes every key from its cursor and ignores stale frames
+    - one malformed key leaves the others live
+    - a tab-targeted plan-show reaches its thread unchanged
+    - no shared stream version uses the per-key routes
+    - hidden for 5 s releases the connection
 
 
 # ── shapes ───────────────────────────────────────────────────────────────────
@@ -183,6 +198,7 @@ thread_stream:
   start: "() -> void; opens, or waits while hidden; calling again after close() resumes"
   close: "() -> void; closes the connection and cancels a pending reconnect and hidden grace"
   retry: "() -> void; the only way out of `failed`; resets the failure budget; cancels a hidden grace"
+  subscription_error: "A subscription-error from the shared connection fails this stream only, with its own error line."
   getState: "() -> StreamState"
   subscribe: "(listener: () => void) -> () => void"
   private_methods:
@@ -373,9 +389,9 @@ obligations:
     tested_by: "keeps its connection when the page is shown again within the grace"
 
   - rule: >
-      close() during the grace cancels it; the grace defaults to 30 seconds.
+      close() during the grace cancels it; the grace defaults to 5 seconds.
     tested_by: "close() during the grace cancels it"
-    note: "The default is held by 'lets go after 30 seconds hidden by default'."
+    note: "The default is held by 'lets go after 5 seconds hidden by default'."
 
   - rule: >
       A stream started on a hidden page opens nothing until the page is shown.
@@ -634,9 +650,9 @@ tests:
     checks: >
       close() while hidden closes the source and leaves no timer pending and no notice.
 
-  - name: lets go after 30 seconds hidden by default
+  - name: lets go after 5 seconds hidden by default
     checks: >
-      Without hiddenGraceMs the source stays open at 29 999 ms hidden and closes at 30 000 ms.
+      Without hiddenGraceMs the source stays open at 4 999 ms hidden and closes at 5 000 ms.
 
   - name: opens nothing while started on a hidden page
     checks: >
@@ -775,13 +791,14 @@ agent_reply_cards: readAgentNotice exposes generated AgentReplyNotice beside the
 
 recheck_output:
   owner: recheck-output.ts
-  rule: "useRecheckOutput holds one EventSource on a project recheck batch's output while mounted and folds started, chunk, finished, lagged and end frames into the text each row has printed (keyed by rowKey: task, attempt id, check id). A reconnect's started restarts that row's text, because Core resends the output so far. The newest-batch read has no interval: RecheckStarted and RecheckFinished {workflow_id, recheck_id} on the project stream refresh that workflow's recheck key and that batch's rows key (target recheck). A finished row and the end invalidate only that workflow's recheck key and that batch's rows key (invalidateRecheck), so the stored rows and counts follow; other runs queries stay fresh. useRecheckOutput takes (recheckId, workflowId, connect). The end closes the source, so EventSource does not reconnect to a finished batch."
+  rule: "useRecheckOutput holds one EventSource on a project recheck batch's output while mounted and folds started, chunk, finished, lagged and end frames into the text each row has printed (keyed by rowKey: task, attempt id, check id). A reconnect's started restarts that row's text, because Core resends the output so far. The newest-batch read has no interval: RecheckStarted and RecheckFinished {workflow_id, recheck_id} on the project stream refresh that workflow's recheck key and that batch's rows key (target recheck). A finished row and the end invalidate only that workflow's recheck key and that batch's rows key (invalidateRecheck), so the stored rows and counts follow; other runs queries stay fresh. useRecheckOutput takes (recheckId, workflowId, connect?); without connect it follows the batch through connectKey (kind recheck, after 0). The end releases the source, which frees its key on the shared connection and stops reconnects. A page hidden for 5 s releases it and showing the page reopens it. An error reconnects with ThreadStream's backoff (ten attempts, 500 ms to 10 s); giving up or a subscription-error keeps the text so far and marks it lagged."
   tested_by:
     - chunks_append_to_the_started_row_and_a_new_start_restarts_it
     - finished_clears_the_running_row_and_end_closes_the_batch
     - the_hook_reads_frames_and_closes_on_end
     - a_finished_frame_refreshes_only_that_batch_and_workflow
     - unmounting_the_hook_closes_the_source
+    - a_finished_check_releases_its_key_on_the_shared_connection
 # ProjectDesignChanged also refreshes the workflows family, so a plan read shows a saved
 # outcome or part link (a_design_change_refetches_the_plan_reads_that_name_its_links).
 # VisionProposalDeclined, MapProposalDeclined, RoadmapProposalDeclined and DecisionDeclined
