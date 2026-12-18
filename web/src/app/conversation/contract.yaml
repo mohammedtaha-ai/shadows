@@ -513,6 +513,23 @@ hooks:
     # per cursor), loadNewer, seek (an old link reads the window around it), returnToHead; a failed
     # move or head check is rangeError with refetch as its retry. The last reader to unmount drops
     # the reads still in the air. useConversation keeps `entries` as this view.
+  transcriptItems:
+    signature: "(blocks: readonly Block[], extras: readonly TranscriptItem[], options?: { isOpen?: (block: TurnBlock) => boolean; lead?: readonly TranscriptItem[] }) => TranscriptItem[]"
+    # One item per block, then the extras (reply tail, live lists, controls). A box with more than
+    # LARGE_RUN (40) steps that is open becomes its header and its rows, a run longer than CHUNK (25)
+    # in parts, so one box never mounts hundreds of rows. A key is an entry id or a row key; a box's
+    # choices are kept under its rows' keys, so a prepend that moves its first row keeps them.
+  TranscriptWindow:
+    signature: "(props: { items; renderItem; history; threadId; state; overlay?; unavailable?; quiet? }) => JSX.Element"
+    # Draws the items in one scroller. Once the scroller has had a size it mounts only the items near
+    # the viewport (absolute rows measured by the virtualizer); before that every item is drawn. The
+    # reader's open boxes, groups and tool details live in the thread's TranscriptState, not in the rows.
+  useMessageFollow:
+    signature: "(threadId: string, history: EntryHistoryView | undefined, items: readonly TranscriptItem[], state: TranscriptState) => Follow"
+    # Alone chooses scroll targets: pinned within 47 px of the end, detached from 48; follows an appended
+    # row only while pinned; holds the first visible row across a prepend; loads older or newer within
+    # 160 px of an edge (never from a layout with no size); lands a #entry-N link on its row, opening
+    # the folded box that holds it and reading the window around it when it is not loaded.
   useSession:
     signature: "(threadId: string) => SessionView"
     # One POST /session, held as a query: never on a timer or on focus.

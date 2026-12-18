@@ -39,7 +39,7 @@ shared request are done.
 - F-185 · P6 One multiplexed connection per tab (done 2026-12-18; the decision point held: 4 windows pass, 6 windows and 10 tabs still starve, so F-192 follows)
 - F-186 · P8a Page transport and a race-safe transcript cache (after B-303) (done)
 - F-187 · P8b Connect refresh, streamed reply and editable cards (after F-185); it also releases a thread's flights on final unmount, which F-186 left with no caller yet (done)
-- F-188 · P9a Measure logical blocks and preserve row state
+- F-188 · P9a Measure logical blocks and preserve row state (done)
 - F-189 · P9b Return to current output with NYLRA
 - F-190 · P10 Compare the baseline and prove recovery (after F-192)
 - F-191 · R4 The web reads the versions (after B-307) (done)

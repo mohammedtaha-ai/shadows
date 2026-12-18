@@ -6,7 +6,7 @@ import { cn } from 'cn'
 import { useLocation } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Ban, CheckCircle2, ChevronRight, LoaderCircle, Terminal, X } from 'lucide-react'
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { attemptToolCallQuery } from '@/api/runs'
 import { threadToolCallQuery } from '@/api/threads'
 import type { ToolStep } from './activity-rows'
@@ -14,6 +14,7 @@ import { groupSummary, stepLine } from './activity-text'
 import { MessageActions } from './message-actions'
 import { duration } from './subagent-text'
 import { ToolDiff } from './tool-diff'
+import { useDetailShown, useOpenChoice } from './transcript-window'
 
 const running = (step: ToolStep) => step.status === 'pending' || step.status === 'in_progress'
 
@@ -160,7 +161,8 @@ function StepLine({
 }) {
   const line = stepLine(step)
   const time = stepTime(step, now)
-  const [shown, setShown] = useState(false)
+  // The reader's choice outlives this row: it is kept under the step's own key.
+  const [shown, setShown] = useDetailShown(step.key)
   const drawable =
     step.kind === 'edit' &&
     ((step.diff?.length ?? 0) > 0 || step.added !== null || step.removed !== null)
@@ -239,6 +241,7 @@ export const ToolGroup = memo(function ToolGroup({
   forkEntryId,
   source,
   inTurn = false,
+  copy,
 }: {
   steps: readonly ToolStep[]
   /** The members' ordinals joined: a stable key for a link and for memo. */
@@ -250,20 +253,18 @@ export const ToolGroup = memo(function ToolGroup({
   source?: ToolSource
   /** Inside a turn box, whose header already opens and sums the run: the rows alone. */
   inTurn?: boolean
+  /** The steps Copy puts on the clipboard when this holds only a part of a run; `null`: no actions here. */
+  copy?: readonly ToolStep[] | null
 }) {
   const busy = steps.some(running)
   const now = useElapsed(busy)
-  const [chosen, setChosen] = useState<boolean | null>(null)
-  const open = chosen ?? busy
+  // Chosen by the reader, kept under the steps' keys: a prepend that moves the first step keeps it.
+  const [open, choose] = useOpenChoice(useMemo(() => steps.map((step) => step.key), [steps]), busy)
   const hash = useLocation().hash.replace(/^#/, '')
 
   // A link to a member's entry opens its group and lands on that step.
   const linked = ordinals.split(',').some((ordinal) => hash === `entry-${ordinal}`)
-  const [seen, setSeen] = useState(false)
-  if (linked !== seen) {
-    setSeen(linked)
-    if (linked) setChosen(true)
-  }
+  useEffect(() => { if (linked) choose(true) }, [linked, choose])
   useEffect(() => {
     if (!linked || steps.length < 2) return
     const frame = requestAnimationFrame(() =>
@@ -307,7 +308,7 @@ export const ToolGroup = memo(function ToolGroup({
           <button
             type="button"
             aria-expanded={open}
-            onClick={() => setChosen(!open)}
+            onClick={() => choose(!open)}
             className="flex w-full items-center gap-2.5 text-start text-xs font-medium text-secondary-foreground transition-colors hover:text-foreground"
           >
             <ChevronRight
@@ -337,9 +338,9 @@ export const ToolGroup = memo(function ToolGroup({
           {open && <div className="mt-2.5">{rows}</div>}
         </div>
       )}
-      {!busy && (
+      {!busy && copy !== null && (
         <div>
-          <MessageActions text={copyOf(steps)} forkPoint={forkPoint} />
+          <MessageActions text={copyOf(copy ?? steps)} forkPoint={forkPoint} />
         </div>
       )}
     </>

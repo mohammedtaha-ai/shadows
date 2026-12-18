@@ -327,6 +327,12 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/turn-state.ts` | What the client knows of a thread's turn state | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/usage.ts` | Turns harness-reported context figures into readable figures | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-commands.ts` | Keeps each thread's slash-command list in the cache | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/transcript-items.ts` | List the transcript's measured items | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/transcript-items.test.ts` | Check how items are listed | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/transcript-window.tsx` | Mount the items near the viewport | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/transcript-window.test.tsx` | Check the window's mounted rows over a faked layout | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/use-message-follow.ts` | Choose the transcript's scroll position | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/use-message-follow.test.tsx` | Check the scroll position over a faked layout | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-entry-history.ts` | Read the open thread's transcript range | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-entry-history.test.tsx` | Check the transcript range's moves | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-conversation.ts` | Binds an open conversation to its stream, entries, turns | `web/src/app/conversation/contract.yaml` |

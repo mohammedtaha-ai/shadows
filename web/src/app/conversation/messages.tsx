@@ -2,15 +2,13 @@
 // whatever the running turn is saying.
 
 import { cn } from 'cn'
-import { AnimatePresence, motion } from 'motion/react'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import type { EntryHistoryView } from './use-entry-history'
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { type HTMLAttributes, type ReactNode, memo, useMemo, useState, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useLocation } from '@tanstack/react-router'
 import type { Plan, PlanTask } from '@/api/workflows'
 import type { MockupSelection } from '@/api/mockups'
 import type { Choice } from '@/api/sessions'
@@ -25,10 +23,12 @@ import { MessageActions } from './message-actions'
 import { describeLabel } from './operational-label'
 import type { SubagentCard, TodoItem, ToolFrame } from '@/stream'
 import { TodoCard } from './todo-card'
-import { type Row, activityRows, liveSteps, withLiveSteps } from './activity-rows'
+import { type Row, type ToolStep, activityRows, liveSteps, withLiveSteps } from './activity-rows'
 import { ToolGroup, type ToolSource } from './tool-group'
 import { type Block, turnBlocks } from './turn-blocks'
-import { TurnBox } from './turn-box'
+import { TurnBox, TurnHead, useBoxOpen } from './turn-box'
+import { boxKeys, type TranscriptItem, transcriptItems, type TurnBlock } from './transcript-items'
+import { TranscriptWindow, useTranscriptState } from './transcript-window'
 import type { Cut, ShownReply } from './reply'
 import { SubagentCardView } from './subagent-card'
 import { copyText, noticeOf, silent, subagentOf } from './tool-text'
@@ -36,12 +36,6 @@ import { labelOf } from './turn-settings'
 
 const NO_ENTRIES: readonly ThreadEntry[] = []
 const NO_CUTS: readonly Cut[] = []
-
-const appear = {
-  initial: { opacity: 0, y: 6 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.18, ease: 'easeOut' },
-} as const
 
 export function Messages({
   entries,
@@ -106,43 +100,15 @@ export function Messages({
   activity?: ActivityVisual
   label: string | undefined
 }) {
-  const scroller = useRef<HTMLDivElement>(null)
-  const pinned = useRef(true)
-  const location = useLocation()
-  const followed = useRef<string | null>(null)
-  const sought = useRef<string | null>(null)
   // An old link's window shows no live output and no fork: they belong to the head, which lies beyond it.
   const detached = history?.hasNewer === true
   const reply = detached ? null : replyProp
   const forkFrom = detached ? null : forkFromProp
-  const seek = history?.seek
-
-  // Follow the bottom while the reader is there; leave them be once they
-  // scroll up to read.
-  useEffect(() => {
-    const el = scroller.current
-    if (el !== null && pinned.current && !detached) el.scrollTop = el.scrollHeight
-  })
-
-  useEffect(() => {
-    const hash = location.hash.replace(/^#/, '')
-    if (!hash) { followed.current = null; return }
-    const key = `${location.pathname}#${hash}`
-    if (followed.current === key) return
-    const target = document.getElementById(hash)
-    if (target && scroller.current?.contains(target)) {
-      pinned.current = false
-      target.scrollIntoView({ block: 'center' })
-      followed.current = key
-      return
-    }
-    // A link to an entry outside the shown range reads the window around it.
-    const ordinal = /^entry-(\d+)$/.exec(hash)?.[1]
-    if (target === null && ordinal !== undefined && seek !== undefined && entries !== undefined && sought.current !== key) {
-      sought.current = key
-      void seek(Number(ordinal))
-    }
-  }, [entries, location.hash, location.pathname, seek])
+  const stateId = toolSource?.id ?? 'transcript'
+  const transcript = useTranscriptState(stateId)
+  // The reader opening or folding a box changes which items there are.
+  useSyncExternalStore(transcript.subscribe, transcript.version)
+  const [unavailable, setUnavailable] = useState(false)
 
   // An entry that takes over from the streamed reply is already on screen as
   // that reply's text: it must not fade in again. Recorded while the reply
@@ -203,24 +169,28 @@ export function Messages({
     () => (sourceKind === undefined || sourceId === undefined ? undefined : { kind: sourceKind, id: sourceId }),
     [sourceKind, sourceId],
   )
-  const drawRow = (row: Row, inTurn = false) => row.kind === 'text' ? (
-    <motion.li key={row.key} {...appear}>
+  const forkOf = (id: string) => forkFrom !== null && forkAt !== null && id === forkAt.shownId
+    ? { forkProjectId: forkFrom.projectId, forkThreadId: forkFrom.threadId, forkEntryId: forkAt.entryId }
+    : {}
+  const drawRow = (row: Row, inTurn = false, steps: readonly ToolStep[] | null = null, closesRun = true) => row.kind === 'text' ? (
+    <Wrap inTurn={inTurn} key={row.key}>
       <ReplyText text={row.text} />
-    </motion.li>
+    </Wrap>
   ) : row.kind === 'tools' ? (
     <ToolRow
-      key={row.key}
-      row={row}
+      key={steps === null ? row.key : `${row.key}#${steps[0]?.key}`}
+      row={steps === null ? row : { ...row, steps: [...steps] }}
       answered={answered.get(row.steps.at(-1)?.key ?? row.key)}
       toolSource={source}
       inTurn={inTurn}
-      {...forkProps(row, forkFrom, forkAt)}
+      copy={closesRun ? (steps === null ? undefined : row.steps) : null}
+      {...(closesRun ? forkProps(row, forkFrom, forkAt) : {})}
     />
   ) : (
     <EntryRow
       key={row.entry.id}
       entry={row.entry}
-      handedOver={handedOver.has(row.entry.ordinal)}
+      inTurn={inTurn}
       policy={policy}
       requestedMode={invocationOf(row.entry)?.requested_mode ?? null}
       planningContext={harness === AYLUL_HARNESS ? null : invocationOf(row.entry)?.planning_context ?? null}
@@ -231,108 +201,135 @@ export function Messages({
       onOpenContext={onOpenContext}
       onOpenMockup={onOpenMockup}
       answered={answered.get(row.entry.id)}
-      {...(forkFrom !== null && forkAt !== null && row.entry.id === forkAt.shownId
-        ? { forkProjectId: forkFrom.projectId, forkThreadId: forkFrom.threadId, forkEntryId: forkAt.entryId }
-        : {})}
+      {...forkOf(row.entry.id)}
     />
   )
 
+  const extra = (key: string, node: ReactNode): TranscriptItem => ({ key, type: 'extra', ordinals: [], node })
+  const lead: TranscriptItem[] = []
+  if (history?.hasOlder === true) {
+    lead.push(extra('older', (
+      <div className="flex justify-center">
+        <Button type="button" size="sm" variant="ghost" disabled={history.loadingOlder}
+          onClick={() => void history.loadOlder()}>
+          {history.loadingOlder ? 'Loading older messages…' : 'Load older messages'}
+        </Button>
+      </div>
+    )))
+  }
+  if (loading) {
+    lead.push(extra('loading', <SkeletonContent label="Loading history" layout={shown.length === 0 ? 'conversation' : 'rows'} />))
+  }
+  if (!loading && shown.length === 0 && reply === null && !running) {
+    lead.push(extra('empty', (
+      <div className="surface-panel my-12 flex flex-col items-center justify-center gap-3 rounded-2xl px-6 py-14 text-center">
+        <div className="flex size-12 items-center justify-center rounded-2xl border border-accent-line/35 bg-accent/15">
+          <Sparkles aria-hidden className="size-5 text-accent-line" />
+        </div>
+        <p className="text-sm font-medium text-muted-foreground">
+          {emptyText ?? (harness === AYLUL_HARNESS
+            ? 'Ask AYLUL anything.'
+            : 'Ask the Planner something about this project.')}
+        </p>
+      </div>
+    )))
+  }
+  const extras: TranscriptItem[] = []
+  if (reply !== null && reply.tail !== '') extras.push(extra('reply', <ReplyText text={reply.tail} live={reply.live} />))
+  for (const [op, items] of liveLists) extras.push(extra(`todos-${op}`, <div data-entry-kind="todos"><TodoCard items={items} /></div>))
+  for (const card of turnCards) {
+    extras.push(extra(`subagent-${card.id}`, <div data-entry-kind="subagent"><SubagentCardView card={card} onOpen={onOpenSubagent} /></div>))
+  }
+  if (activity === undefined && thinking && !detached) {
+    extras.push(extra('waiting', (
+      <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent-line/30 bg-accent/10 px-3.5 py-1.5">
+        <span className="size-2 animate-pulse rounded-full bg-accent-line motion-reduce:animate-none" />
+        <span className="text-xs font-medium text-accent-foreground">Thinking</span>
+      </div>
+    )))
+  }
+  if (activity?.showTail === true && !detached) {
+    extras.push(extra('activity', (
+      <div data-activity-tail className="flex h-[33px] items-center">
+        <ActivityMark key={`${activity.operationId}:${activity.state}`} state={activity.state} size={33} />
+        <span className="sr-only" role="status">{ACTIVITY_TEXT[activity.state]}</span>
+      </div>
+    )))
+  }
+  if (running && !detached && operational !== null) {
+    extras.push(extra('label', (
+      <div className="inline-flex w-fit items-center gap-2 rounded-full border border-accent-line/20 bg-card px-3 py-1 text-xs text-accent-foreground">
+        <operational.icon className="size-3.5 text-accent-line" />
+        {operational.text}
+      </div>
+    )))
+  }
+  if (history?.hasNewer === true) {
+    extras.push(extra('newer', (
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {activity?.state === 'waiting' && (
+          <span role="status" className="text-xs text-accent-foreground">A request is waiting for you in the latest messages.</span>
+        )}
+        <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>Load newer messages</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => void history.returnToHead()}>Latest</Button>
+      </div>
+    )))
+  }
+  if (history?.rangeError != null) {
+    extras.push(extra('range-error', <ErrorLine error={history.rangeError} onRetry={() => void history.refetch()} />))
+  }
+  if (unavailable) extras.push(extra('unavailable', <p role="status" className="text-sm text-muted-foreground">Message unavailable</p>))
+
+  const isOpen = (block: TurnBlock) => transcript.choice(boxKeys(block)) ?? block.live
+  const items = transcriptItems(blocks, extras, { isOpen, lead })
+
+  const renderItem = (item: TranscriptItem): ReactNode => {
+    switch (item.type) {
+      case 'extra': return item.node
+      case 'row': return drawRow(item.row)
+      case 'turn': return (
+        <div data-entry-kind="turn">
+          <TurnBox summary={item.block.summary} live={item.block.live} ordinals={item.block.ordinals} stateKeys={boxKeys(item.block)}>
+            {item.block.inside.map((row) => drawRow(row, true))}
+          </TurnBox>
+        </div>
+      )
+      case 'turn-head': return <BoxHead block={item.block} />
+      case 'turn-member': return (
+        <div className={cn('surface-panel border-y-0 px-3 py-2', item.last ? 'rounded-b-xl border-b pb-3' : 'rounded-none')}>
+          <ol>{drawRow(item.row, true, item.steps, item.closesRun)}</ol>
+        </div>
+      )
+    }
+  }
+
   return (
-    <div
-      ref={scroller}
-      onScroll={(e) => {
-        const el = e.currentTarget
-        pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
-      }}
-      className="min-h-0 flex-1 overflow-y-auto"
-    >
-      <ol className="mx-auto flex max-w-4xl flex-col gap-6 px-6 py-8">
-        {history?.hasOlder === true && (
-          <li className="flex justify-center">
-            <Button type="button" size="sm" variant="ghost" disabled={history.loadingOlder}
-              onClick={() => void history.loadOlder()}>
-              {history.loadingOlder ? 'Loading older messages…' : 'Load older messages'}
-            </Button>
-          </li>
-        )}
-        {loading && (
-          <li>
-            <SkeletonContent label="Loading history" layout={shown.length === 0 ? 'conversation' : 'rows'} />
-          </li>
-        )}
-        {!loading && shown.length === 0 && reply === null && !running && (
-          <li className="surface-panel my-12 flex flex-col items-center justify-center gap-3 rounded-2xl px-6 py-14 text-center">
-            <div className="flex size-12 items-center justify-center rounded-2xl border border-accent-line/35 bg-accent/15">
-              <Sparkles aria-hidden className="size-5 text-accent-line" />
-            </div>
-            <p className="text-sm font-medium text-muted-foreground">
-              {emptyText ?? (harness === AYLUL_HARNESS
-                ? 'Ask AYLUL anything.'
-                : 'Ask the Planner something about this project.')}
-            </p>
-          </li>
-        )}
-        <AnimatePresence initial={false}>
-          {blocks.map((block) => block.kind === 'turn' ? (
-            <motion.li key={block.key} {...appear} data-entry-kind="turn">
-              <TurnBox summary={block.summary} live={block.live} ordinals={block.ordinals}>
-                {block.inside.map((row) => drawRow(row, true))}
-              </TurnBox>
-            </motion.li>
-          ) : drawRow(block.row))}
-          {reply !== null && reply.tail !== '' && (
-            <motion.li key="reply" {...appear}>
-              <ReplyText text={reply.tail} live={reply.live} />
-            </motion.li>
-          )}
-          {liveLists.map(([op, items]) => (
-            <motion.li key={`todos-${op}`} {...appear} data-entry-kind='todos'>
-              <TodoCard items={items} />
-            </motion.li>
-          ))}
-          {turnCards.map((card) => (
-            <motion.li key={`subagent-${card.id}`} {...appear} data-entry-kind="subagent">
-              <SubagentCardView card={card} onOpen={onOpenSubagent} />
-            </motion.li>
-          ))}
-          {activity === undefined && thinking && !detached && (
-            <motion.li key="waiting" {...appear} className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent-line/30 bg-accent/10 px-3.5 py-1.5">
-              <span className="size-2 animate-pulse rounded-full bg-accent-line motion-reduce:animate-none" />
-              <span className="text-xs font-medium text-accent-foreground">Thinking</span>
-            </motion.li>
-          )}
-          {activity?.showTail === true && !detached && (
-            <motion.li key="activity" {...appear} data-activity-tail className="flex h-[33px] items-center">
-              <ActivityMark key={`${activity.operationId}:${activity.state}`} state={activity.state} size={33} />
-              <span className="sr-only" role="status">{ACTIVITY_TEXT[activity.state]}</span>
-            </motion.li>
-          )}
-          {running && !detached && operational !== null && (
-            <motion.li
-              key="label"
-              {...appear}
-              className="inline-flex w-fit items-center gap-2 rounded-full border border-accent-line/20 bg-card px-3 py-1 text-xs text-accent-foreground"
-            >
-              <operational.icon className="size-3.5 text-accent-line" />
-              {operational.text}
-            </motion.li>
-          )}
-        </AnimatePresence>
-        {history?.hasNewer === true && (
-          <li className="flex flex-wrap items-center justify-center gap-2">
-            {activity?.state === 'waiting' && (
-              <span role="status" className="text-xs text-accent-foreground">A request is waiting for you in the latest messages.</span>
-            )}
-            <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>Load newer messages</Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => { pinned.current = true; void history.returnToHead() }}>Latest</Button>
-          </li>
-        )}
-        {history?.rangeError != null && (
-          <li><ErrorLine error={history.rangeError} onRetry={() => void history.refetch()} /></li>
-        )}
-      </ol>
+    <TranscriptWindow
+      items={items}
+      renderItem={renderItem}
+      history={history}
+      threadId={stateId}
+      state={transcript}
+      unavailable={setUnavailable}
+      // An entry that takes over from the streamed text is already on screen: it does not fade in.
+      quiet={(item) => item.type === 'row' && item.row.kind === 'entry' && handedOver.has(item.row.entry.ordinal)}
+    />
+  )
+}
+
+/** The header of a large open box, whose rows are items of their own. */
+function BoxHead({ block }: { block: TurnBlock }) {
+  const [open, toggle] = useBoxOpen(boxKeys(block), block.live, block.ordinals)
+  return (
+    <div data-entry-kind="turn" className="surface-panel rounded-t-xl border-b-0 p-3">
+      <TurnHead summary={block.summary} live={block.live} open={open} onToggle={toggle} />
     </div>
   )
+}
+
+/** One row of the transcript, or of a box's list. */
+function Wrap({ inTurn, children, ...rest }: { inTurn: boolean; children: ReactNode } & HTMLAttributes<HTMLElement>) {
+  return inTurn ? <li {...rest}>{children}</li> : <div {...rest}>{children}</div>
 }
 
 /** A run of tool calls with its note. */
@@ -341,6 +338,7 @@ function ToolRow({
   answered,
   toolSource,
   inTurn,
+  copy,
   forkProjectId,
   forkThreadId,
   forkEntryId,
@@ -350,14 +348,17 @@ function ToolRow({
   toolSource: ToolSource | undefined
   /** Drawn inside a turn box: the rows without their own summary. */
   inTurn: boolean
+  /** Copy's steps when this holds a part of a run; `null` when the run's last part carries the actions. */
+  copy: readonly ToolStep[] | null | undefined
   forkProjectId?: string
   forkThreadId?: string
   forkEntryId?: string
 }) {
   return (
-    <motion.li {...appear} data-entry-kind='tool' className='group space-y-1.5'>
+    <Wrap inTurn={inTurn} data-entry-kind='tool' className='group space-y-1.5'>
       <ToolGroup
         steps={row.steps}
+        {...(copy === undefined ? {} : { copy })}
         {...(toolSource === undefined ? {} : { source: toolSource })}
         inTurn={inTurn}
         ordinals={row.steps.flatMap((step) => (step.ordinal === null ? [] : [step.ordinal])).join(',')}
@@ -366,7 +367,7 @@ function ToolRow({
           : {})}
       />
       {answered !== undefined && <p className='text-xs text-faint-foreground'>{answered}</p>}
-    </motion.li>
+    </Wrap>
   )
 }
 
@@ -386,7 +387,7 @@ function forkProps(
  * must not be drawn again for each one. */
 const EntryRow = memo(function EntryRow({
   entry,
-  handedOver,
+  inTurn,
   policy,
   requestedMode,
   planningContext,
@@ -402,8 +403,8 @@ const EntryRow = memo(function EntryRow({
   forkEntryId,
 }: {
   entry: ThreadEntry
-  /** Already on screen as the streamed reply: it does not fade in again. */
-  handedOver: boolean
+  /** Drawn in a box's list: a list item rather than a block. */
+  inTurn: boolean
   policy: HarnessPolicy
   requestedMode: string | null
   planningContext: PlanningContextState | null
@@ -427,13 +428,7 @@ const EntryRow = memo(function EntryRow({
   const operationId = entry.operation_id
   const fromPerson = entry.kind === 'UserMessage' && noticeOf(entry) === null
   return (
-    <motion.li
-      id={`entry-${entry.ordinal}`}
-      {...appear}
-      initial={handedOver ? false : appear.initial}
-      data-entry-kind={entry.kind}
-      className="group space-y-1.5"
-    >
+    <Wrap inTurn={inTurn} id={`entry-${entry.ordinal}`} data-entry-kind={entry.kind} className="group space-y-1.5">
       <Entry
         entry={entry}
         policy={policy}
@@ -450,7 +445,7 @@ const EntryRow = memo(function EntryRow({
           <ContextMark state={planningContext} onOpen={() => onOpenContext(operationId)} />}
         <MessageActions text={copyText(entry)} forkPoint={forkPoint} />
       </div>
-    </motion.li>
+    </Wrap>
   )
 })
 
