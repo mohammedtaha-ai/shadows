@@ -61,6 +61,12 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Versions — every manifest of a part agrees
+        # release-please alone writes part versions (release-please-config.json);
+        # a version edited by hand in any manifest or lockfile fails here.
+        run: |
+          node .github/scripts/versions-match.mjs
+          node --test .github/scripts/versions-match.test.mjs .github/scripts/product-manifest.test.mjs
       - name: Format
         run: cargo fmt --all --check
       - name: Line length — what makes rustfmt skip a block

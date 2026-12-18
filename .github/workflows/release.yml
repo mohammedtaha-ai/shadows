@@ -1,0 +1,81 @@
+name: Release
+
+# release-please reads the Conventional Commits on main, attributes each one to
+# a part by the paths it touched (release-please-config.json), and keeps one
+# release pull request that raises the parts' versions and changelogs. Merging
+# that pull request tags each released part `<part>-v<version>`; this job then
+# writes the product manifest and tags the product `shadows-v<version>`.
+# No installer is built and nothing is signed here.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - uses: actions/checkout@v4
+        if: ${{ steps.release.outputs.releases_created == 'true' || steps.release.outputs.prs_created == 'true' }}
+        with:
+          ref: ${{ steps.release.outputs.prs_created == 'true' && fromJSON(steps.release.outputs.pr).headBranchName || github.sha }}
+
+      # release-please raises the crates' versions in Cargo.toml but leaves both
+      # workspace lockfiles at the old ones (docs/evidence/2026-12-18-release-please-trial.md,
+      # finding 3), so the release branch would fail `cargo build --locked`.
+      - uses: dtolnay/rust-toolchain@stable
+        if: ${{ steps.release.outputs.prs_created == 'true' }}
+      - name: Refresh the lockfiles on the release branch
+        if: ${{ steps.release.outputs.prs_created == 'true' }}
+        run: |
+          cargo update --workspace
+          cargo update --manifest-path apps/desktop/src-tauri/Cargo.toml --workspace
+          if ! git diff --quiet -- Cargo.lock apps/desktop/src-tauri/Cargo.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -- Cargo.lock apps/desktop/src-tauri/Cargo.lock
+            git commit -m "chore: refresh lockfiles for the release"
+            git push origin HEAD:${{ fromJSON(steps.release.outputs.pr).headBranchName }}
+          fi
+      - name: Versions — every manifest of a part agrees
+        if: ${{ steps.release.outputs.prs_created == 'true' }}
+        run: node .github/scripts/versions-match.mjs
+
+      - name: Product manifest
+        id: product
+        if: ${{ steps.release.outputs.releases_created == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/previous"
+          previous=$(gh release list --limit 100 --json tagName --jq '[.[] | select(.tagName | startswith("shadows-v"))][0].tagName // ""')
+          if [ -n "$previous" ]; then
+            gh release download "$previous" --pattern shadows.json --dir "$RUNNER_TEMP/previous"
+          fi
+          version=$(node .github/scripts/product-manifest.mjs "$RUNNER_TEMP/previous/shadows.json" .release-please-manifest.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+      - name: Product release
+        if: ${{ steps.release.outputs.releases_created == 'true' && steps.product.outputs.previous != format('shadows-v{0}', steps.product.outputs.version) }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "shadows-v${{ steps.product.outputs.version }}" release/shadows.json \
+            --target "$GITHUB_SHA" \
+            --title "Shadows ${{ steps.product.outputs.version }}" \
+            --notes "The versions of every part are in shadows.json."

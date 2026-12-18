@@ -44,3 +44,28 @@ daemon; `npm run dev` in `web/` starts the client.
   `fix(core-threads): keep a thread's title when it is moved`.
 - A change to a module updates its `contract.yaml` in the same commit.
 - Keep pull requests short-lived: one change, merged, branch deleted.
+
+## Versions
+
+Shadows is released in parts, each with its own version, changelog and tag
+`<part>-v<version>`. Nobody types a version: release-please reads the commits
+on `main` and raises each part whose files changed (`release-please-config.json`).
+
+| Scope in the commit | Part | Its files |
+|---|---|---|
+| `core` (or a crate's name) | `core` | `crates/`, the root `Cargo.toml` and everything else outside the folders below |
+| `web` | `web` | `web/`, including `web/src/desktop/` and `web/src/app/desktop/` |
+| `desktop` | `desktop` | `apps/desktop/` without the two folders below |
+| `aylul` | `aylul` | `apps/desktop/sidecar/` |
+| `hook` | `hook` | `apps/desktop/hook/` |
+
+- **The files a commit touches choose the part, not its scope.** A
+  `fix(desktop)` that changes only `web/src/desktop/` raises `web`: that code
+  ships in the web bundle.
+- `feat` raises the minor version, `fix` the patch. `!` after the type
+  (`feat(web)!:`) or a `BREAKING CHANGE:` footer marks a break, which raises the
+  major (the minor while a part is below 1.0). `docs`, `test`, `ci` and `chore`
+  raise nothing.
+- **Never edit a version by hand**, in any manifest or lockfile. CI compares
+  every manifest of a part with `.release-please-manifest.json` and fails on a
+  difference.
