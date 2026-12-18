@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { type SessionChoices, type TurnSettings, changeEffort, changeModel, changeMode, saveSessionAnswer } from '@/api/sessions'
 import { type Attempt, attemptFor } from '@/api/command-id'
-import { ApiError } from '@/api/error'
+import { sessionQuery } from '@/api/sessions'
+import { ApiError, uncertain } from '@/api/error'
 import { afterOptions, initialSettings, withModel } from './turn-settings'
 
 export function useSessionSettings(
@@ -19,6 +20,12 @@ export function useSessionSettings(
 
   // A lost answer may already have saved the mode. Keep its replay key until
   // Core answers, or the person chooses a different request.
+  const recover = async (error:Error,id:string) => {
+    if (!uncertain(error)) return null
+    const query=sessionQuery(id)
+    await queryClient.cancelQueries({queryKey:query.queryKey,exact:true})
+    return queryClient.fetchQuery({...query,staleTime:0}).catch(()=>null)
+  }
   const modeAttempt = useRef<Attempt | null>(null)
   const switchMode = useMutation({
     mutationFn: ({ threadId, commandId, mode }: { threadId: string; commandId: string; mode: string }) =>
@@ -28,7 +35,7 @@ export function useSessionSettings(
       await saveSessionAnswer(queryClient, threadId, answer)
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.problem.kind === 'daemon') modeAttempt.current = null
+      if (error instanceof ApiError && error.problem.kind === 'daemon' && !uncertain(error)) modeAttempt.current = null
     },
   })
   const choose = (next: TurnSettings) => {
@@ -57,7 +64,11 @@ export function useSessionSettings(
       // a report streamed during the move may still carry the previous one.
       else keepEffort(answer)
     },
-    onError: (error) => refuse(error.message),
+    onError: async (error,{threadId}) => {
+      const current=await recover(error,threadId)
+      refuse(current ? 'Checked the current session.' : error.message,current ?? undefined)
+      if(current)keepEffort(current)
+    },
   })
   const wanted = settings?.model
   const held = choices?.current.model
@@ -77,7 +88,7 @@ export function useSessionSettings(
       await saveSessionAnswer(queryClient, threadId, answer)
       if (answer.current.effort !== id) keepEffort(answer)
     },
-    onError: () => keepEffort(),
+    onError: async (error,{threadId}) => keepEffort((await recover(error,threadId)) ?? undefined),
   })
   const wantedEffort = settings?.effort ?? null
   const heldEffort = choices?.current.effort ?? null

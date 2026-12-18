@@ -122,6 +122,7 @@ export function useConversation(threadId: string, onShowHere?: (show: PlanShowFr
     started: (id: string) => dispatchTurn({ type: 'started', id }),
     /** Each turn as the operations route last answered it, newest first. */
     operations: operations.data,
+    operationRead: operations,
     /** Context as last reported: live, else as the newest turn ended with it. */
     context: reported.context ?? latestContext(operations.data ?? []),
     /** Account limits reported live on this conversation's stream, if any. */

@@ -1,3 +1,4 @@
+import { RequestWait } from '../request-wait'
 import { DesignerRunning } from './design-scope'
 import { DesignTargets } from './design-targets'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -73,7 +74,7 @@ export function ConversationRoute() {
   // A deleted thread must never mount the component that opens its session.
   if (thread === undefined) {
     const error = list.error ?? historical.error
-    return <div className="p-6">{error !== null ? <ErrorLine error={error} /> : <SkeletonContent label="Loading conversation…" layout="conversation" />}</div>
+    return <div className="p-6">{error !== null ? <ErrorLine error={error} /> : <><SkeletonContent label="Loading conversation…" layout="conversation" /><RequestWait pending requestKey={threadId}/></>}</div>
   }
   if (thread.removed_at != null) {
     return <DeletedConversation key={threadId} thread={thread} projectId={projectId} />
@@ -298,9 +299,12 @@ function Conversation({
           problem={c.stream.problem}
           retry={c.stream.retry}
         />
+        <RequestWait pending={c.entries.isPending || c.operationRead.isPending || session.state==='connecting'}
+          requestKey={threadId} />
+        {c.operationRead.isError && <ErrorLine error={c.operationRead.error} onRetry={c.operationRead.isFetching ? undefined : ()=>void c.operationRead.refetch()}/>}
         {c.entries.isError && (
           <div className="px-6 pt-3">
-            <ErrorLine error={c.entries.error} />
+            <ErrorLine error={c.entries.error} onRetry={c.entries.isFetching ? undefined : ()=>void c.entries.refetch()} />
           </div>
         )}
         {view === 'agent' ? (

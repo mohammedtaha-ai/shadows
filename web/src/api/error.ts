@@ -1,6 +1,11 @@
 import { ApiError } from './transport'
 export { ApiError }
 
+export function uncertain(error:unknown):boolean {
+  return error instanceof ApiError && (error.problem.kind==='unreachable'||error.problem.kind==='timeout'||
+    (error.problem.status!==undefined && [502,504].includes(error.problem.status)))
+}
+
 export function retryLost(failures: number, error: Error): boolean {
   if (failures !== 0 || !(error instanceof ApiError) || error.method !== 'GET') return false
   const p = error.problem

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { attemptFor } from '@/api/command-id'
-import { ApiError } from '@/api/error'
+import { RequestWait } from '../request-wait'
+import { ApiError, uncertain } from '@/api/error'
 import { changeNative, nativeReceipt, providerKey, reconcileNative, type NativeChange } from '@/api/native-changes'
 import type { NativeCli, NativeDetail } from '@/api/native-extensions'
 import { Download } from 'lucide-react'
@@ -46,7 +47,11 @@ export function ChangeReview({ cli, item, detail }: Props) {
     try {
       const receipt = operation === 'check' ? await nativeReceipt(cli, body.command_id)
         : operation === 'reconcile' ? await reconcileNative(cli, body.command_id, crypto.randomUUID())
-        : await changeNative(cli, body)
+        : await changeNative(cli, body).catch(error=>{
+          if(!uncertain(error)) throw error
+          setMessage('The result is not confirmed. Checking its status…')
+          return nativeReceipt(cli,body.command_id)
+        })
       if (receipt.command_id !== body.command_id || receipt.action !== body.action ||
           receipt.cli !== cli || receipt.item_key !== item) throw new Error('Unexpected receipt')
       const state = receipt.state
@@ -79,6 +84,7 @@ export function ChangeReview({ cli, item, detail }: Props) {
   }
   if (!pending && !message && !canReview && !review) return null
   return <section aria-label="Package change" className="space-y-3 text-sm">
+    <RequestWait pending={busy} requestKey={pending?.command_id ?? item}/>
     {message && <p role="status">{message}</p>}
     {temporary && pending && <p role="alert">Recovery is limited to this page. Keep it open.</p>}
     {pending ? <div className="flex flex-wrap items-center gap-2">

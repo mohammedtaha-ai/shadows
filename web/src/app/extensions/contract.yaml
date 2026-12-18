@@ -1,3 +1,4 @@
+# Read a lost change's receipt before manual reconciliation, never resend automatically.
 # Access changes preserve their retry key after a client timeout.
 # Owns the Extensions page: the catalog of one command line's marketplace and installed
 # extensions, as Core lists them. It shows Core's answer and never runs a command line.

@@ -1,3 +1,4 @@
+# Wait ten seconds before a pending hint. Retry only failed reads. Check current choices after lost setting writes.
 # Draft Send waits for the person to confirm or cancel the open target editor.
 # Handoff cards link to immutable approved revisions. Only the original destination can retry the saved question.
 # Design deep links resolve against server evidence. Partial references and changed revisions block first Send. Multi-screen tasks require selection.

@@ -284,6 +284,7 @@ design:
       Promise<DesignChange>"
 
 errors:
+  uncertain: Lost transport or gateway timeout can leave a write in progress.
   # transport/index.ts
   toApiError: "(response: Response, body: unknown) -> ApiError"
   unwrap: "<T>(pending: Promise<Answer<T>>) -> Promise<T>"

@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { PendingImage } from './upload-images'
 import type { Attempt } from '@/api/command-id'
-import { ApiError } from '@/api/error'
+import { ApiError, uncertain } from '@/api/error'
 import type { ThreadPlanningAnchor } from '@/api/planning-context'
 
 export interface PendingAnchor {
@@ -18,10 +18,9 @@ export type AnchorRecovery =
 
 export const anchorWriteKey = (threadId: string | null) => ['thread-anchor-write', threadId] as const
 
-/** The daemon answers only once its detached command has finished, so its own error
- * means nothing was saved. Any other failure may leave the write still landing. */
+/** A timeout can arrive while the detached write is still landing. */
 export function anchorWriteRefused(error: unknown): boolean {
-  return error instanceof ApiError && error.problem.kind === 'daemon'
+  return error instanceof ApiError && error.problem.kind === 'daemon' && !uncertain(error)
 }
 
 export interface CarriedSend {

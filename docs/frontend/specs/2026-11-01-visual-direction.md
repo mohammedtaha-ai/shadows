@@ -18,6 +18,8 @@ state.
 - Type: Plus Jakarta Sans for text and JetBrains Mono for code; Geist (variable) is loaded as the fallback.
 - Surfaces: the design's panel, glow, active-pill and grid-backdrop treatments, built on
   the palette tokens so they hold in light mode.
+- After ten seconds of waiting, show a polite “Still waiting…” near the pending action.
+  Keep existing content during refresh. Offer Retry for safe reads and check uncertain changes first.
 - Motion: bounded. A live activity indicator repeats only while its activity is true; nothing else
   animates continuously. Reduced motion is respected.
 - Identity: the Shadows workspace menu shows NYLRA, a four-piece violet-to-pink leaf, as static

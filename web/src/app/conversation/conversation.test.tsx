@@ -47,6 +47,16 @@ const DAEMON = {
 }
 
 let app: TestApp | null = null
+it('retry reads failed entries once without reopening the session',async()=>{
+  let reads=0
+  app=await startApp('/projects/p1/threads/t1',{...answers(),
+    'GET /api/threads/t1/entries':()=>++reads===1?Response.json({code:'REQUEST_TIMEOUT',message:'timeout'},{status:504}):Response.json(DAEMON['GET /api/threads/t1/entries'])})
+  await until(()=>!!app?.button('Retry'))
+  act(()=>app?.button('Retry')?.click())
+  await until(()=>!!app?.text().includes('Plan the thing'))
+  expect(reads).toBe(2)
+  expect(app.calls.filter(c=>c==='POST /api/threads/t1/session')).toHaveLength(1)
+})
 afterEach(() => {
   app?.unmount()
   app = null

@@ -35,7 +35,7 @@ subject. A packet that consumes a backend wire change starts after that backend 
 shared request are done.
 
 - F-183 · P3a Request deadlines, cancellation and retry classification (after B-299) (done)
-- F-184 · P3b Visible slow requests and safe recovery
+- F-184 · P3b Visible slow requests and safe recovery (done)
 - F-185 · P6 One multiplexed connection per tab (after B-302 and F-191)
 - F-186 · P8a Page transport and a race-safe transcript cache (after B-303)
 - F-187 · P8b Connect refresh, streamed reply and editable cards (after F-185)
