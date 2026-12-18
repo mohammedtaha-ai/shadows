@@ -90,7 +90,7 @@ test('packaged native main starts Core, sends once and restores its hash route',
    assert.ok(response.ok,method+' '+route+' '+await response.clone().text());
    return response.status===204?null:response.json();
   };
-  const provider=await call('POST','/api/aylul/providers',{name:'Desktop fixture',base_url:'http://127.0.0.1:1',models:['fake-large','fake-small'],context_window:100000});
+  const provider=await call('POST','/api/aylul/providers',{name:'Desktop fixture',base_url:'http://127.0.0.1:1',models:[{id:'fake-large',context_window:100000},{id:'fake-small',context_window:100000}]});
   await call('PUT','/api/aylul/providers/'+provider.slug+'/key',{value:'synthetic-fixture-key'});
   const agent=await call('POST','/api/aylul/agents',{name:'Native fixture agent',provider:provider.slug,default_model:'fake-large'});
   await main.evaluate(slug=>{location.hash='/aylul/agents/'+slug+'/new'},agent.slug);
@@ -123,7 +123,9 @@ test('packaged native main starts Core, sends once and restores its hash route',
   const modules=JSON.parse(await readFile(path.join(desktop,'dist/desktop-modules.json'),'utf8'));
   assert.ok(modules.some(file=>file.endsWith('/web/src/main.tsx')));
   assert.ok(!modules.some(file=>file.includes('/apps/desktop/src/app/main.tsx')));
-  await writeFile(path.join(repo,'.superpowers/sdd/2026-10-20-aylul-desktop-web-companion/task-4-native-acceptance.json'),
+  const record=path.join(repo,'.superpowers/sdd/2026-10-20-aylul-desktop-web-companion');
+  await mkdir(record,{recursive:true});
+  await writeFile(path.join(record,'task-4-native-acceptance.json'),
    JSON.stringify({passed:true,syntheticAdapter:true,route,requests:requests.length,violations,errors,runtime:before},null,2));
  }catch(error){
   console.error(error);
