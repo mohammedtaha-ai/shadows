@@ -45,7 +45,7 @@ request (plan §4) at status asked; the web packet that consumes it waits for th
 
 - B-297 · P0 Capture a reproducible baseline (seed through Threads, real daemon, Chrome matrix)
   (done: [evidence](../evidence/2026-12-16-performance-baseline.md))
-- B-298 · P1 Reject an unowned executor before adapter work
+- B-298 · P1 Reject an unowned executor before adapter work (doing)
 - B-299 · P2a Classify route deadlines once
 - B-300 · P2b Enforce timeouts without losing cleanup (`DeadlinePool`, semaphores 32 and 8)
 - B-301 · P5a Events owns multiplex subscription sets (after B-307)
@@ -62,7 +62,7 @@ checks. B-307 lands before B-301 and B-303.
 - B-305 · R1 Rename the desktop app to Shadows
 - B-306 · R2 Release tooling computes every part's version (after B-304)
 - B-307 · R3 Protocol versions announced and checked (done)
-- B-308 · R5 Record what waits (docs)
+- B-308 · R5 Record what waits (docs) (done 2026-12-18, by the controller)
 
 ### B-296 · Read a tool call's input and output from the CLI's transcript
 
