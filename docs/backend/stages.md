@@ -44,6 +44,7 @@ scheduling order. Before B-299, B-301 and B-303 start, the controller drafts tha
 request (plan §4) at status asked; the web packet that consumes it waits for the answer.
 
 - B-297 · P0 Capture a reproducible baseline (seed through Threads, real daemon, Chrome matrix)
+  (done: [evidence](../evidence/2026-12-16-performance-baseline.md))
 - B-298 · P1 Reject an unowned executor before adapter work
 - B-299 · P2a Classify route deadlines once
 - B-300 · P2b Enforce timeouts without losing cleanup (`DeadlinePool`, semaphores 32 and 8)

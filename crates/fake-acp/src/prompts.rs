@@ -6,7 +6,9 @@
 //! `ignore-cancel` (never), `exit` (code 3), `ask-permission` (reject),
 //! `usage` (two context updates), `refuse` (max_tokens), `title <text>` (names
 //! the session `<text>` in a `session_info_update` after answering), and
-//! `mcp <tool> <json>` (calls the session's MCP server). `report` also
+//! `mcp <tool> <json>` (calls the session's MCP server), and `perf-burst-100`
+//! / `perf-spaced-100` (100 completed tool calls, back to back or 100 ms
+//! apart, for the performance measurement). `report` also
 //! shows what the session opened with, the client capabilities' `_meta` that
 //! `initialize` carried, and the prompt's blocks. Models:
 //! `fake-large` (efforts, `auto`), `fake-small` (efforts, no `auto`),
@@ -79,6 +81,36 @@ fn compaction(
     }
     let done: ToolCallUpdate = serde_json::from_value(done).unwrap();
     update(cx, id, SessionUpdate::ToolCallUpdate(done))
+}
+
+/// The performance measurement's live appends: 100 tool calls, each started
+/// and completed, `gap` apart. Ids are unique within the process, so a
+/// repeated turn on one thread appends 100 new entries rather than updating
+/// the earlier cards.
+async fn perf_calls(
+    cx: &ConnectionTo<Client>,
+    id: &str,
+    gap: Duration,
+) -> agent_client_protocol::Result<()> {
+    static TURNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let turn = TURNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    for i in 0..100 {
+        if i > 0 && !gap.is_zero() {
+            tokio::time::sleep(gap).await;
+        }
+        let call_id = format!("perf-{}-{turn}-{i}", std::process::id());
+        let call: ToolCall = serde_json::from_value(json!({
+            "toolCallId": call_id, "title": format!("Read synthetic-{i}.txt"),
+            "kind": "read", "status": "in_progress",
+            "locations": [{"path": format!("synthetic-{i}.txt")}]
+        }))
+        .unwrap();
+        update(cx, id, SessionUpdate::ToolCall(call))?;
+        let done: ToolCallUpdate =
+            serde_json::from_value(json!({"toolCallId": call_id, "status": "completed"})).unwrap();
+        update(cx, id, SessionUpdate::ToolCallUpdate(done))?;
+    }
+    Ok(())
 }
 
 /// What one prompt is answered with.
@@ -214,6 +246,8 @@ pub(crate) async fn answer(
             .unwrap();
             update(cx, id, SessionUpdate::ToolCall(open))?;
         }
+        "perf-burst-100" => perf_calls(cx, id, Duration::ZERO).await?,
+        "perf-spaced-100" => perf_calls(cx, id, Duration::from_millis(100)).await?,
         "check-env-one" | "check-env-two" => {
             let expected = if prompt == "check-env-one" {
                 "synthetic-stored-one"
