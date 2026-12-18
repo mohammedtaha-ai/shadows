@@ -301,7 +301,7 @@ export function RequestWait({pending,requestKey}: {pending:boolean; requestKey:s
 
 ### P4 · Dropped
 
-A `SharedWorker` holding streams for every tab (late-join replay ring, leases, acknowledgements, a copy of the reply-cut rule) is not built. Hidden tabs already release their streams after 30 s, so one multiplexed connection per visible tab (P5, P6) is enough. The registry keeps sharing one stream per key inside a tab, as today.
+A `SharedWorker` holding streams for every tab (late-join replay ring, leases, acknowledgements, a copy of the reply-cut rule) is not built. (2026-12-18: P6's decision point showed six visible windows still starve; [one connection per browser](2026-12-18-one-stream-per-browser.md) proposes a worker that only routes, with Core replaying each view.) Hidden tabs already release their streams after 30 s, so one multiplexed connection per visible tab (P5, P6) is enough. The registry keeps sharing one stream per key inside a tab, as today.
 
 ### P5a · Events owns multiplex subscription sets
 

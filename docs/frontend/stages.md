@@ -36,7 +36,7 @@ shared request are done.
 
 - F-183 · P3a Request deadlines, cancellation and retry classification (after B-299) (done)
 - F-184 · P3b Visible slow requests and safe recovery (done)
-- F-185 · P6 One multiplexed connection per tab (after B-302 and F-191)
+- F-185 · P6 One multiplexed connection per tab (done 2026-12-18; the decision point held: 4 windows pass, 6 windows and 10 tabs still starve, so [one connection per browser](plans/2026-12-18-one-stream-per-browser.md) awaits approval)
 - F-186 · P8a Page transport and a race-safe transcript cache (after B-303)
 - F-187 · P8b Connect refresh, streamed reply and editable cards (after F-185)
 - F-188 · P9a Measure logical blocks and preserve row state
