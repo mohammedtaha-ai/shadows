@@ -123,7 +123,7 @@ test('packaged native main starts Core, sends once and restores its hash route',
   const modules=JSON.parse(await readFile(path.join(desktop,'dist/desktop-modules.json'),'utf8'));
   assert.ok(modules.some(file=>file.endsWith('/web/src/main.tsx')));
   assert.ok(!modules.some(file=>file.includes('/apps/desktop/src/app/main.tsx')));
-  const record=path.join(repo,'.superpowers/sdd/2026-10-20-aylul-desktop-web-companion');
+  const record=path.join(repo,'target/tmp/desktop-bootstrap');
   await mkdir(record,{recursive:true});
   await writeFile(path.join(record,'task-4-native-acceptance.json'),
    JSON.stringify({passed:true,syntheticAdapter:true,route,requests:requests.length,violations,errors,runtime:before},null,2));
