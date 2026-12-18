@@ -123,6 +123,9 @@ pub(super) struct Sessions {
     pub(super) generations: AtomicU64,
     pub(super) setups: Setups,
     pub(super) codex_check: super::codex_check::CodexCheck,
+    /// Adapter processes this Sessions has spawned, counted just before each spawn.
+    #[cfg(feature = "test-support")]
+    pub(super) spawned: std::sync::atomic::AtomicUsize,
 }
 
 impl Sessions {
@@ -161,6 +164,8 @@ impl Sessions {
             tasks: Arc::new(super::tasks::Tasks::new()),
             generations: AtomicU64::new(0),
             codex_check: super::codex_check::CodexCheck::default(),
+            #[cfg(feature = "test-support")]
+            spawned: std::sync::atomic::AtomicUsize::new(0),
         });
         let reaper = Arc::downgrade(&sessions);
         tokio::spawn(async move {
@@ -374,6 +379,11 @@ impl Sessions {
     }
 
     #[cfg(feature = "test-support")]
+    pub fn spawn_count(&self) -> usize {
+        self.spawned.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    #[cfg(feature = "test-support")]
     pub async fn live_count(&self) -> usize {
         let mut count = 0;
         for (_, slot) in self.slots().await {
@@ -431,4 +441,13 @@ impl Sessions {
 fn same_adapter<'a>(live: &'a mut Option<Live>, opened: &OpenSession) -> Option<&'a mut Live> {
     live.as_mut()
         .filter(|item| item.opened.generation == opened.generation)
+}
+
+#[cfg(feature = "test-support")]
+impl super::Harness {
+    /// Adapter processes spawned since this Harness was built; a test reads it to prove an
+    /// opening started none, not even one it stopped again.
+    pub fn spawn_count(&self) -> usize {
+        self.sessions.spawn_count()
+    }
 }

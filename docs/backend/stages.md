@@ -45,7 +45,7 @@ scheduling order. Their shared requests (plan §4) are accepted:
 
 - B-297 · P0 Capture a reproducible baseline (seed through Threads, real daemon, Chrome matrix)
   (done: [evidence](../evidence/2026-12-16-performance-baseline.md))
-- B-298 · P1 Reject an unowned executor before adapter work (doing)
+- B-298 · P1 Reject an unowned executor before adapter work (done)
 - B-299 · P2a Classify route deadlines once
 - B-300 · P2b Enforce timeouts without losing cleanup (`DeadlinePool`, semaphores 32 and 8)
 - B-301 · P5a Events owns multiplex subscription sets (after B-307)

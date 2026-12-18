@@ -91,7 +91,11 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # A value the session does not offer refuses the opening. Runs checks the reported commit.
 # `release_executor` forgets the thread's executor setup and closes the session (revoking its grant).
 # An executor-kind thread opens only while its setup is held: any other opening is refused, never
-# built as a Planner's (a_released_executor_thread_does_not_open_again). An executor thread's turns
+# built as a Planner's (a_released_executor_thread_does_not_open_again). The refusal comes from
+# `Setups::executor_for_open`, asked twice: in `open_selected` before a cached reuse, a
+# replacement or any spawn, and again in `for_opening` for an attempt withdrawn meanwhile; an
+# opening refused there starts no process and issues no grant
+# (executor_open_without_attempt_spawns_nothing). An executor thread's turns
 # compare nothing against Planner instructions or standards; the thread's kind decides it
 # (an_executors_first_turn_hears_no_planner_instructions, and its live twin).
 # Permission answers are recorded before settling the adapter request; cancellation

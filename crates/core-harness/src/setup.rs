@@ -147,6 +147,27 @@ impl Setups {
             .insert(thread.clone(), session);
     }
 
+    /// The executor session `thread` opens for, `None` for a planning thread, or the
+    /// refusal of an executor thread whose attempt is gone. It only looks: it forgets
+    /// nothing, issues no grant and starts nothing, so an opening asks it before any
+    /// adapter work.
+    pub(crate) fn executor_for_open(
+        &self,
+        thread: &ThreadId,
+        kind: ThreadKind,
+    ) -> Result<Option<ExecutorSession>, String> {
+        if matches!(kind, ThreadKind::Planning) {
+            return Ok(None);
+        }
+        self.executors
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(thread)
+            .cloned()
+            .map(Some)
+            .ok_or_else(|| "an executor thread opens only for its attempt".into())
+    }
+
     /// Issues the thread's grant (revoking any previous one) and builds the
     /// setup. With no MCP URL (tests that need no MCP) it issues none. On an
     /// error nothing it issued is left live. An executor thread opens only for
@@ -161,20 +182,9 @@ impl Setups {
         cwd: &Path,
     ) -> Result<SessionSetup, String> {
         self.forget(thread).await;
-        let executor = self
-            .executors
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .get(thread)
-            .cloned();
-        match (kind, executor) {
-            (ThreadKind::Executor, Some(executor)) => {
-                return self.for_executor(thread, project, executor, harness).await;
-            }
-            (ThreadKind::Executor, None) => {
-                return Err("an executor thread opens only for its attempt".into());
-            }
-            (ThreadKind::Planning, _) => {}
+        // Checked again here: the attempt may have been withdrawn since the opening began.
+        if let Some(executor) = self.executor_for_open(thread, kind)? {
+            return self.for_executor(thread, project, executor, harness).await;
         }
         if let Some(offer) = design_offer {
             return self.for_designer(thread, project, harness, offer).await;

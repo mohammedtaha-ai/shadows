@@ -74,6 +74,11 @@ impl Sessions {
         )
         .await?;
         self.check_context(&context).await?;
+        // Before a cached reuse, a replacement or any process: an executor thread
+        // whose attempt is gone must not start an adapter only to be refused later.
+        self.setups
+            .executor_for_open(thread, context.kind)
+            .map_err(OpenError::Start)?;
         let mut fallback = None;
         loop {
             let replacement = fallback
@@ -207,6 +212,9 @@ impl Sessions {
                     }
                 }
             };
+            #[cfg(feature = "test-support")]
+            self.spawned
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let mut handle = match process::spawn(spec) {
                 Ok(handle) => handle,
                 Err(error) => {

@@ -155,3 +155,62 @@ async fn harness_calls_record_no_command() {
         .await
         .unwrap();
 }
+
+async fn grant_rows(app: &App) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM mcp_grant")
+        .fetch_one(app.storage.reader())
+        .await
+        .unwrap()
+}
+
+/// An executor thread whose attempt is gone is refused before any adapter
+/// starts: no process is spawned (not even one started and then killed), no
+/// session is live and no grant is issued. A planner's opening still spawns
+/// once, and its cached session is reused without another spawn.
+#[tokio::test]
+async fn executor_open_without_attempt_spawns_nothing() {
+    let app = test_app().await;
+    let t = create_thread(
+        &app,
+        json!({ "command_id": "executor-gone", "title": "ended attempt" }),
+    )
+    .await;
+    let executor = t["id"].as_str().unwrap().to_string();
+    sqlx::query("UPDATE planning_thread SET kind = 'executor' WHERE id = ?")
+        .bind(&executor)
+        .execute(app.storage.reader())
+        .await
+        .unwrap();
+    let (spawned, live, grants) = (
+        app.sessions.spawn_count(),
+        app.sessions.live_count().await,
+        grant_rows(&app).await,
+    );
+    let (s, body) = post(&app, &format!("/api/threads/{executor}/session"), json!({})).await;
+    assert_eq!(s, 502, "{body}");
+    assert_eq!(body["code"], "HARNESS_START_FAILED");
+    assert_eq!(
+        app.sessions.spawn_count(),
+        spawned,
+        "no adapter was spawned"
+    );
+    assert_eq!(app.sessions.live_count().await, live);
+    assert_eq!(grant_rows(&app).await, grants, "no grant was issued");
+
+    let planner = app.thread.as_str();
+    let (s, body) = post(&app, &format!("/api/threads/{planner}/session"), json!({})).await;
+    assert_eq!(s, 200, "{body}");
+    assert_eq!(app.sessions.spawn_count(), spawned + 1, "the planner opens");
+    let (s, body) = post(&app, &format!("/api/threads/{planner}/session"), json!({})).await;
+    assert_eq!(s, 200, "{body}");
+    assert_eq!(
+        app.sessions.spawn_count(),
+        spawned + 1,
+        "the cached session is reused"
+    );
+
+    app.core
+        .shut_down(Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}

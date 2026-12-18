@@ -366,6 +366,11 @@ as the other project role. Keep the role fixed after creation. A permitted CLI c
 before the first turn must still support the selected role. Existing AYLUL profiles
 and task-bound executors keep their own entry paths.
 
+A task-bound executor thread opens only for its attempt. That ownership is checked before
+any adapter work (a cached reuse, a replacement, a CLI probe or a spawn), and again when
+the grant is built, so a thread whose attempt has ended is refused with
+`HARNESS_START_FAILED` without starting a process or issuing a grant.
+
 Core defines each role once. The definition refers to the owners of its settings
 and permissions so each can evolve independently.
 
