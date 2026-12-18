@@ -4,7 +4,7 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useLocation } from '@tanstack/react-router'
-import { type UIEvent, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { type UIEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { boxKeys, itemCovering, LARGE_RUN, type TranscriptItem } from './transcript-items'
 import type { TranscriptState } from './transcript-window'
 import type { EntryHistoryView } from './use-entry-history'
@@ -13,6 +13,10 @@ const PINNED_GAP = 48
 const EDGE = 160
 const ESTIMATE_TOOL = 56
 const ESTIMATE_ROW = 112
+/** How long the return to the live end takes, and the ease it follows. */
+const JUMP_MS = 260
+const easeOut = (p: number) => 1 - (1 - p) ** 3
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
 const gapOf = (element: HTMLElement | null) =>
   element === null ? Infinity : Math.max(0, element.scrollHeight - element.scrollTop - element.clientHeight)
@@ -32,6 +36,9 @@ export function useMessageFollow(
   const anchor = useRef<{ key: string; offset: number } | null>(null)
   const landed = useRef<string | null>(null)
   const sought = useRef<string | null>(null)
+  // A return to the end is one gesture: a newer one, the reader's own input or leaving ends it.
+  const jumpGeneration = useRef(0)
+  const jumping = useRef(false)
 
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLLIElement>({
     count: items.length,
@@ -93,7 +100,28 @@ export function useMessageFollow(
     if (element !== null && first !== undefined) anchor.current = { key: String(first.key), offset: element.scrollTop - first.start }
   }, [virtualizer])
 
+  const cancelJump = useCallback(() => {
+    jumpGeneration.current += 1
+    if (!jumping.current) return
+    jumping.current = false
+    virtualizer.cancelScroll()
+  }, [virtualizer])
+
+  // The reader's own input wins over a return to the end in flight; the scroller's own scroll events do not.
+  useEffect(() => {
+    const element = scroller.current
+    if (element === null) return
+    const yieldToReader = () => { if (jumping.current) cancelJump() }
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    for (const name of events) element.addEventListener(name, yieldToReader, { passive: true })
+    return () => {
+      for (const name of events) element.removeEventListener(name, yieldToReader)
+      cancelJump()
+    }
+  }, [cancelJump])
+
   const onScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
+    if (jumping.current) return
     const element = event.currentTarget
     const gap = gapOf(element)
     setDetached(gap >= PINNED_GAP)
@@ -116,6 +144,7 @@ export function useMessageFollow(
     const key = `${pathname}#${hash}`
     if (ordinal === undefined) { landed.current = null; sought.current = null; setMissing(false); return }
     if (landed.current === key || !loaded) return
+    cancelJump()
     const index = itemCovering(items, Number(ordinal))
     const item = items[index]
     if (item === undefined) {
@@ -145,12 +174,45 @@ export function useMessageFollow(
         document.getElementById(hash)?.scrollIntoView({ block: 'center' })
       } })
     }
-  }, [items, loaded, pathname, hash, ordinal, seek, state, measurable, virtualizer])
+  }, [items, loaded, pathname, hash, ordinal, seek, state, measurable, virtualizer, cancelJump])
 
   const jump = useCallback(async () => {
+    const generation = ++jumpGeneration.current
+    // A link still being looked for is given up: the reader asked for the end.
+    landed.current = `${pathname}#${hash}`
+    sought.current = landed.current
+    jumping.current = true
     if (history?.hasNewer === true) await history.returnToHead()
-    setDetached(false)
-  }, [history])
+    // The rows of the newest range are measured before anything scrolls to them.
+    await nextFrame()
+    const element = scroller.current
+    if (generation !== jumpGeneration.current || element === null) return
+    if (!measurable) {
+      // Nothing can be laid out: the plain list is at its end when its scroll height is.
+      element.scrollTop = element.scrollHeight
+      jumping.current = false
+      setDetached(false)
+      return
+    }
+    const finish = () => virtualizer.scrollToEnd({ behavior: 'instant', onSettled: (reached) => {
+      if (generation !== jumpGeneration.current) return
+      jumping.current = false
+      setDetached(!reached || gapOf(scroller.current) >= PINNED_GAP)
+    } })
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true) { finish(); return }
+    const start = element.scrollTop
+    const began = performance.now()
+    const frame = (now: number) => {
+      if (generation !== jumpGeneration.current) return
+      const progress = Math.min(1, (now - began) / JUMP_MS)
+      // The end keeps moving while rows are measured and the reply grows: aim at where it is now.
+      const maxNow = element.scrollHeight - element.clientHeight
+      virtualizer.scrollToOffset(start + (maxNow - start) * easeOut(progress), { behavior: 'instant' })
+      if (progress < 1) requestAnimationFrame(frame)
+      else finish()
+    }
+    requestAnimationFrame(frame)
+  }, [history, hash, pathname, virtualizer, measurable])
 
   return { scroller, virtualizer, measurable, detached, seeking, missing, onScroll, jump, threadId }
 }

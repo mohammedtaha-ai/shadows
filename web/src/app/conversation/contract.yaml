@@ -26,7 +26,7 @@
 #
 # Trap: an old link's window (`hasNewer`) is not the head. `Messages` then draws no streamed reply,
 # live tool rows, task lists, subagent cards, NYLRA tail or fork, and does not follow the bottom; it
-# draws Load older, Load newer and Latest, and says when a request waits in the latest messages.
+# draws Load older and Load newer, and says when a request waits in the latest messages; the way back is the Jump to latest message button.
 #
 # Trap: a CommandId is the replay key. A retry reuses its id only while the request is
 # unchanged; changing a setting or the text makes a new command. Two paths build the
@@ -529,7 +529,18 @@ hooks:
     # Alone chooses scroll targets: pinned within 47 px of the end, detached from 48; follows an appended
     # row only while pinned; holds the first visible row across a prepend; loads older or newer within
     # 160 px of an edge (never from a layout with no size); lands a #entry-N link on its row, opening
-    # the folded box that holds it and reading the window around it when it is not loaded.
+    # the folded box that holds it and reading the window around it when it is not loaded. `jump`
+    # returns to the head (reading it first from an old window) and animates 260 ms with
+    # 1-(1-p)^3 toward the end as it is on each frame; wheel, touch, pointer on the scroller or a key
+    # in it, a new link, another jump or leaving end it, and the reader's position then stays.
+  JumpToLatest:
+    signature: "(props: { state: ActivityState; onJump: () => void }) => JSX.Element"
+    # One native 44 px button, named "Jump to latest message", centred 12 px above the scroller's lower
+    # edge and outside the list. Messages shows it only while the reader is away from the end (or an old
+    # link's window has not reached the head) of a conversation that may be written in. It wears the
+    # 33 px mark while the conversation works (waiting included), else an arrow; mouse hover and
+    # focus-visible swap mark and arrow in 140 ms (at once for reduced motion); a coarse pointer
+    # always sees an arrow cue. Hovering never activates it.
   useSession:
     signature: "(threadId: string) => SessionView"
     # One POST /session, held as a query: never on a timer or on focus.

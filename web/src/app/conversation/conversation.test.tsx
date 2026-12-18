@@ -310,7 +310,7 @@ describe('an old link', () => {
     const { a, stream, list } = await openAt('#entry-5')
     await act(async () => stream.caughtUp(0))
     await act(async () => new Promise((resolve) => setTimeout(resolve, 80)))
-    expect(a.button('Latest')).toBeDefined()
+    expect(a.button('Jump to latest message')).toBeDefined()
     expect(a.button('Load newer messages')).toBeDefined()
     a.urls.length = 0
     list.push({ ...userEntry('m251', 'message 251'), ordinal: 251 })
@@ -320,9 +320,9 @@ describe('an old link', () => {
     expect(a.urls.filter((url) => url.includes('/entries/page'))).toEqual([])
     expect(a.container.querySelector('#entry-5')).not.toBeNull()
     expect(a.container.querySelector('#entry-251')).toBeNull()
-    await act(async () => a.button('Latest')!.click())
+    await act(async () => a.button('Jump to latest message')!.click())
     await until(() => a.container.querySelector('#entry-251') !== null)
-    expect(a.button('Latest')).toBeUndefined()
+    await until(() => a.button('Jump to latest message') === undefined)
   })
 
   it('shows the way back to a request waiting beyond the shown range', async () => {
@@ -333,6 +333,13 @@ describe('an old link', () => {
     })
     await act(async () => stream.caughtUp(1))
     await until(() => a.text().includes('A request is waiting for you in the latest messages.'))
-    expect(a.button('Latest')).toBeDefined()
+    // The way back wears the conversation's current activity: the request that waits.
+    expect(a.button('Jump to latest message')?.querySelector('svg[data-activity="waiting"]')).not.toBeNull()
+  })
+
+  it('a conversation read at its end has no way back to offer', async () => {
+    const a = app = await startApp('/projects/p1/threads/t1', answers({ entries: long(30) }))
+    await until(() => a.text().includes('message 30'))
+    expect(a.button('Jump to latest message')).toBeUndefined()
   })
 })

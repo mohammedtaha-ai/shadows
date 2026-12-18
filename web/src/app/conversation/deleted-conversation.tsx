@@ -37,7 +37,7 @@ export function DeletedConversation({ thread, projectId }: { thread: PlanningThr
           entries={entries.data} history={entries} loading={entries.isPending}
           reply={null} running={false} thinking={false} label={undefined}
           operations={operations.data} models={[]} harness={thread.harness}
-          forkFrom={null} projectId={projectId} onPointAt={() => {}}
+          forkFrom={null} projectId={projectId} jumpable={false} onPointAt={() => {}}
           subagents={[]} tools={{}} todos={{}} onOpenSubagent={openSubagent}
           onOpenContext={openContext}
         />

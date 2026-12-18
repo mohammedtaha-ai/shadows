@@ -53,9 +53,10 @@ const bigBox = (): TurnBlock => {
 interface Setup { blocks?: TurnBlock[]; extras: () => TranscriptItem[]; history?: EntryHistoryView; onMissing?: (missing: boolean) => void }
 let push: ((extras: TranscriptItem[]) => void) | null = null
 let seenDetached = false
+let jumpNow: (() => void) | null = null
 
-function Detached({ detached }: { detached: boolean }) {
-  useEffect(() => { seenDetached = detached })
+function Detached({ detached, jump }: { detached: boolean; jump: () => void }) {
+  useEffect(() => { seenDetached = detached; jumpNow = jump })
   return <i data-detached={String(detached)} />
 }
 
@@ -70,7 +71,7 @@ function Probe({ setup }: { setup: Setup }) {
   return <TranscriptWindow items={items} renderItem={(item) => (item.type === 'extra' ? item.node
     : item.type === 'turn-member' ? <span data-ordinals={item.ordinals.join(',')}>{item.key}</span> : <span>{item.key}</span>)}
     history={setup.history} threadId="t1" state={state} unavailable={setup.onMissing}
-    overlay={({ detached }) => <Detached detached={detached} />} />
+    overlay={({ detached, jump }) => <Detached detached={detached} jump={jump} />} />
 }
 
 async function show(setup: Setup, hash = '') {
@@ -95,9 +96,11 @@ const list = (count: number, prefix = 'row') => Array.from({ length: count }, (_
 
 beforeEach(() => {
   seenDetached = false
+  jumpNow = null
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 })
 afterEach(() => {
+  vi.useRealTimers()
   act(() => rootNode?.unmount())
   host?.remove()
   rootNode = null
@@ -174,5 +177,64 @@ describe('useMessageFollow', () => {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)) })
     expect(seek).toHaveBeenCalledTimes(1)
     expect(onMissing).toHaveBeenLastCalledWith(true)
+  })
+
+  describe('a return to the live end', () => {
+    // A browser says a scroll happened after each one; happy-dom does not.
+    const frames = (ms: number) => act(async () => {
+      for (let at = 0; at < ms; at += 16) {
+        await vi.advanceTimersByTimeAsync(16)
+        host?.querySelector('.overflow-y-auto')?.dispatchEvent(new Event('scroll'))
+      }
+    })
+    const start = async () => {
+      layout()
+      await show({ extras: () => list(200) })
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+      await scrollTo(2000)
+      expect(seenDetached).toBe(true)
+    }
+
+    it('reactivates follow after the end moved while it ran', async () => {
+      await start()
+      act(() => { jumpNow?.() })
+      await frames(100)
+      await act(async () => push?.(list(230)))
+      await frames(400)
+      expect(scroller().scrollTop).toBe(scroller().scrollHeight - VIEW)
+      expect(seenDetached).toBe(false)
+      // Following again: a row that arrives is followed.
+      await act(async () => push?.(list(231)))
+      await frames(50)
+      expect(scroller().scrollTop).toBe(scroller().scrollHeight - VIEW)
+    })
+
+    it('yields to the reader who scrolls, touches or types during it', async () => {
+      for (const name of ['wheel', 'touchstart', 'keydown']) {
+        await start()
+        act(() => { jumpNow?.() })
+        await frames(80)
+        const moved = scroller().scrollTop
+        expect(moved).toBeGreaterThan(2000)
+        await act(async () => { scroller().dispatchEvent(new Event(name)) })
+        await frames(400)
+        expect(scroller().scrollTop).toBe(moved)
+        expect(seenDetached).toBe(true)
+        act(() => rootNode?.unmount())
+        host?.remove()
+        restore.splice(0).forEach((undo) => undo())
+        vi.useRealTimers()
+      }
+    })
+
+    it('does not move a thread the reader left behind', async () => {
+      await start()
+      act(() => { jumpNow?.() })
+      await frames(40)
+      act(() => rootNode?.unmount())
+      // Nothing is left to scroll, and no frame of the jump runs against a thread that is gone.
+      await frames(400)
+      expect(host?.querySelector('.overflow-y-auto')).toBeNull()
+    })
   })
 })

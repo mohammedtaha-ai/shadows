@@ -327,6 +327,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/turn-state.ts` | What the client knows of a thread's turn state | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/usage.ts` | Turns harness-reported context figures into readable figures | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/use-commands.ts` | Keeps each thread's slash-command list in the cache | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/jump-to-latest.tsx` | Offer the way back to the live end | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/jump-to-latest.test.tsx` | Check the way back's states | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/transcript-items.ts` | List the transcript's measured items | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/transcript-items.test.ts` | Check how items are listed | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/transcript-window.tsx` | Mount the items near the viewport | `web/src/app/conversation/contract.yaml` |

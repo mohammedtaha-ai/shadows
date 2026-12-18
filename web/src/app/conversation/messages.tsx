@@ -29,6 +29,7 @@ import { type Block, turnBlocks } from './turn-blocks'
 import { TurnBox, TurnHead, useBoxOpen } from './turn-box'
 import { boxKeys, type TranscriptItem, transcriptItems, type TurnBlock } from './transcript-items'
 import { TranscriptWindow, useTranscriptState } from './transcript-window'
+import { JumpToLatest } from './jump-to-latest'
 import type { Cut, ShownReply } from './reply'
 import { SubagentCardView } from './subagent-card'
 import { copyText, noticeOf, silent, subagentOf } from './tool-text'
@@ -53,6 +54,7 @@ export function Messages({
   projectId,
   emptyText,
   readOnly = false,
+  jumpable = !readOnly,
   onPointAt,
   subagents,
   onOpenSubagent,
@@ -66,6 +68,8 @@ export function Messages({
   projectId: string
   emptyText?: string
   readOnly?: boolean
+  /** Offers the way back to the live end when the reader is away from it; none for a read-only surface. */
+  jumpable?: boolean
   /** A task was clicked in a plan card. */
   onPointAt: (plan: Plan, task: PlanTask) => void
   /** The running turns' subagent cards as the stream last sent them. */
@@ -271,7 +275,6 @@ export function Messages({
           <span role="status" className="text-xs text-accent-foreground">A request is waiting for you in the latest messages.</span>
         )}
         <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>Load newer messages</Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => void history.returnToHead()}>Latest</Button>
       </div>
     )))
   }
@@ -311,6 +314,9 @@ export function Messages({
       threadId={stateId}
       state={transcript}
       unavailable={setUnavailable}
+      // Away from the live end of a conversation the person can write in: a way back to it.
+      overlay={({ detached: away, jump }) => (away || history?.hasNewer === true) && jumpable && items.length > 0
+        ? <JumpToLatest state={activity?.showTail === true ? activity.state : 'idle'} onJump={jump} /> : null}
       // An entry that takes over from the streamed text is already on screen: it does not fade in.
       quiet={(item) => item.type === 'row' && item.row.kind === 'entry' && handedOver.has(item.row.entry.ordinal)}
     />
