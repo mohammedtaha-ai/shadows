@@ -18,8 +18,8 @@ its owner. Tasks enter the stages of their owner after approval.
 | Part | What it is | Manifests that carry its version | Today |
 |---|---|---|---|
 | `core` | `shadows.exe`: the services, the HTTP API and MCP | root `Cargo.toml` (`[workspace.package] version`) | 0.1.0 |
-| `web` | the client a person opens in a browser: everything under `web/` except `web/src/desktop/` | `web/package.json` | 0.0.0 |
-| `desktop` | what only the desktop has: its Rust (`apps/desktop/src-tauri/`), its own UI (`apps/desktop/src/`: companion, studio) and the desktop-only parts of the main window (`web/src/desktop/` and `web/src/app/desktop/`, and later the built-in browser) | `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml`, `apps/desktop/src-tauri/tauri.conf.json` | 0.1.0 in three places, by hand |
+| `web` | the client bundle: everything under `web/`, including its desktop-mode code (`web/src/desktop/`, `web/src/app/desktop/`), which ships inside this bundle | `web/package.json` | 0.0.0 |
+| `desktop` | what only the desktop has: its Rust (`apps/desktop/src-tauri/`), its own UI (`apps/desktop/src/`: companion, studio), and later the built-in browser | `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml`, `apps/desktop/src-tauri/tauri.conf.json` | 0.1.0 in three places, by hand |
 | `aylul` | AYLUL's Node sidecar inside Shadows | `apps/desktop/sidecar/package.json` | 0.1.0 |
 | `hook` | AYLUL's hook binary, which agents run and which talks to the sidecar over a named pipe | `apps/desktop/hook/Cargo.toml` | 0.1.0 |
 | `runtime` | our agent runtime, later | its own workspace | not built |
@@ -33,7 +33,8 @@ name.
 |---|---|---|
 | Core only (a service, a route) | `core` | rises; a later updater replaces only the daemon |
 | The browser client (shared screens in `web/`) | `web` | rises; the desktop package carries the new build |
-| Something only the desktop has (its Rust, companion, studio, `web/src/desktop/`, `web/src/app/desktop/`, the built-in browser) | `desktop` | rises |
+| Something only the desktop has (its Rust, companion, studio, the built-in browser) | `desktop` | rises |
+| The main window's desktop-mode code (`web/src/desktop/`, `web/src/app/desktop/`) | `web` | rises: it ships in the web bundle, so a partial update replaces that bundle, not the desktop binary |
 | AYLUL's sidecar or the hook | `aylul` or `hook` | rises |
 | Docs, tests or CI only | none | does not rise |
 
@@ -64,9 +65,10 @@ through its package.
   - The desktop's three manifests move together through `extra-files` (`tauri.conf.json` by
     JSONPath `$.version`).
   - `aylul` and `hook` live under `apps/desktop/`, so the `desktop` part excludes their paths.
-  - `web/src/desktop/` belongs to `desktop`, not `web`. release-please roots a part at one folder,
-    so R0 proves how a commit there reaches `desktop` (a second path for the part, or our own
-    small attribution step); `web` excludes that folder either way.
+  - `web/src/desktop/` and `web/src/app/desktop/` belong to `web`: they are built into the web
+    bundle. release-please roots a part at one folder and cannot give a second folder to
+    `desktop` (R0, `docs/evidence/2026-12-18-release-please-trial.md`); Mohammed chose this
+    over our own attribution step (2026-12-18).
   - Core's crates share the workspace version; the `core` part covers `crates/` and the root
     manifests.
 - A check refuses a version edited by hand: CI compares every manifest of a part against
@@ -199,10 +201,11 @@ A changed module updates its `contract.yaml` in the same commit (R, D, DS, DH an
 
 - [ ] On the all-rows branch in the scratch repository, run the same command without `--dry-run`, check out the release branch it opens, then: `cargo metadata --format-version 1 --no-deps` reports the new Core version for every crate; `cargo build --locked` passes or reports `Cargo.lock` must change; the three `package-lock.json` (`web/`, `apps/desktop/`, `apps/desktop/sidecar/`) carry the new versions; `apps/desktop/src-tauri/Cargo.lock` and `apps/desktop/hook/Cargo.lock` carry the new desktop and hook versions; each part builds.
 - [ ] Write the evidence: the table with actual results per row and combined, the lockfile findings, the release-please version used. Delete the local trial branches; Mohammed deletes the scratch repository.
+- [x] Done 2026-12-18 by the controller in `mohammedtaha-ai/shadows-release-trial`; evidence `docs/evidence/2026-12-18-release-please-trial.md` (`ae972ac4`). Rows 6 and 7 raised nothing; the two `Cargo.lock` files stayed stale; both fixes below are now in R2.
 - [ ] **Stop and report** instead of continuing to R2 if any row differs from Expected. The known risks and their decided fixes, to be confirmed by the evidence and written into R2 only by the controller:
   - `exclude-paths` not honoured for the root `core` package → `core` gets the path `crates` and the root `Cargo.toml` is an `extra-files` entry.
-  - `web/src/desktop/` cannot reach `desktop` → a commit there must use the scope `desktop`, and a small step of ours in `release.yml` re-labels it (designed then).
-  - `Cargo.lock` not updated → `release.yml` runs `cargo update --workspace --offline` on the release branch and commits the lockfile to the release pull request.
+  - `web/src/desktop/` cannot reach `desktop` → confirmed; that code counts as `web` (decided 2026-12-18).
+  - `Cargo.lock` not updated → confirmed for the root and `apps/desktop/src-tauri/` lockfiles; R2's `release.yml` refreshes them on the release branch.
 - [ ] Commit (on the work branch, the evidence only) `git commit -m "docs: release-please trial evidence"`.
 
 ### R1 · Rename the desktop app to Shadows (desktop, medium)
@@ -242,7 +245,7 @@ OPEN: the account backend (`nylra-v1.d.ts`, `NYLRA_BACKEND_URL`, `NYLRA_DEV_CA`)
 
 **Interfaces:** `versions-match.mjs` exits 1 and prints each mismatch when any manifest of a part differs from `.release-please-manifest.json`. `product-manifest.mjs <previous release/shadows.json> <.release-please-manifest.json>` writes `release/shadows.json` and prints the product version.
 
-- [ ] Write `versions-match.test.mjs` (node:test, fixtures in a temp folder): equal manifests pass; `apps/desktop/src-tauri/tauri.conf.json` at a different version fails naming that file; `web/package.json` at 0.0.0 against 0.1.0 fails. Write `product-manifest.test.mjs`: with no previous `release/shadows.json` the product is `0.1.0`; `{web 0.1.0→0.2.0}` raises the product minor; `{core 0.1.0→0.1.1}` alone raises the patch; `{core patch, web minor, desktop patch}` raises the product **once**, by a minor; running it again with the same part versions as the previous manifest changes nothing (a re-run workflow never rises twice); the output lists all five parts and the commit SHA (`GITHUB_SHA`, or `git rev-parse HEAD` locally).
+- [ ] Write `versions-match.test.mjs` (node:test, fixtures in a temp folder): equal manifests pass; `apps/desktop/src-tauri/tauri.conf.json` at a different version fails naming that file; `web/package.json` at 0.0.0 against 0.1.0 fails. A root `Cargo.lock` whose `shadows-core` entry is behind the `core` part fails naming `Cargo.lock`. Write `product-manifest.test.mjs`: with no previous `release/shadows.json` the product is `0.1.0`; `{web 0.1.0→0.2.0}` raises the product minor; `{core 0.1.0→0.1.1}` alone raises the patch; `{core patch, web minor, desktop patch}` raises the product **once**, by a minor; running it again with the same part versions as the previous manifest changes nothing (a re-run workflow never rises twice); the output lists all five parts and the commit SHA (`GITHUB_SHA`, or `git rev-parse HEAD` locally).
 - [ ] RED: `node --test .github/scripts/versions-match.test.mjs .github/scripts/product-manifest.test.mjs`.
 - [ ] Set `web/package.json` `"version": "0.1.0"` and refresh its lockfile with `npm --prefix web install --package-lock-only`.
 - [ ] Write the configuration (adjusted only by R0's evidence):
@@ -261,7 +264,7 @@ OPEN: the account backend (`nylra-v1.d.ts`, `NYLRA_BACKEND_URL`, `NYLRA_DEV_CA`)
       "exclude-paths": ["web", "apps", "docs", ".github", "runtime", "code-intelligence"],
       "extra-files": [{ "type": "toml", "path": "/Cargo.toml", "jsonpath": "$.workspace.package.version" }]
     },
-    "web": { "component": "web", "release-type": "node", "exclude-paths": ["web/src/desktop", "web/src/app/desktop"] },
+    "web": { "component": "web", "release-type": "node" },
     "apps/desktop": {
       "component": "desktop", "release-type": "node",
       "exclude-paths": ["apps/desktop/sidecar", "apps/desktop/hook"],
@@ -278,9 +281,9 @@ OPEN: the account backend (`nylra-v1.d.ts`, `NYLRA_BACKEND_URL`, `NYLRA_DEV_CA`)
 { ".": "0.1.0", "web": "0.1.0", "apps/desktop": "0.1.0", "apps/desktop/sidecar": "0.1.0", "apps/desktop/hook": "0.1.0" }
 ```
 
-- [ ] `CI/release.yml`: on push to `main` only, `googleapis/release-please-action@v4` with the two files, `permissions: contents: write, pull-requests: write`; when it reports releases created, run `node .github/scripts/product-manifest.mjs` and attach `release/shadows.json` to a GitHub release tagged `shadows-v<product version>`. No installer, no signing. When the action opens or updates its pull request, the same job runs `versions-match.mjs` on that branch.
+- [ ] `CI/release.yml`: on push to `main` only, `googleapis/release-please-action@v5` (id `release`) with the two files, `permissions: contents: write, pull-requests: write`; when it reports releases created, run `node .github/scripts/product-manifest.mjs` and attach `release/shadows.json` to a GitHub release tagged `shadows-v<product version>`. No installer, no signing. When `steps.release.outputs.prs_created` is `true`, the same job checks out `fromJSON(steps.release.outputs.pr).headBranchName`, runs `cargo update --workspace` at the root and `cargo update --manifest-path apps/desktop/src-tauri/Cargo.toml --workspace` (release-please leaves both lockfiles at the old crate versions, R0 finding 3), commits any change as `chore: refresh lockfiles for the release` and pushes it to that branch, then runs `versions-match.mjs` there. `versions-match.mjs` also compares the root `Cargo.lock`'s `shadows-core` and the desktop `Cargo.lock`'s own package against their part's version.
 - [ ] `CI/ci.yml` Required — Linux: a step `Versions — every manifest of a part agrees` running `node .github/scripts/versions-match.mjs` and the two node tests.
-- [ ] `CONTRIBUTING.md`: a table of commit scopes → part (`core`, `web`, `desktop`, `aylul`, `hook`), the rule that `web/src/desktop/` uses `desktop`, that `!` marks a break, and that versions are never edited by hand.
+- [ ] `CONTRIBUTING.md`: a table of commit scopes → part (`core`, `web`, `desktop`, `aylul`, `hook`), the rule that a part is chosen by the files a commit touches, not by its scope (so `web/src/desktop/` is `web`), that `!` marks a break, and that versions are never edited by hand.
 - [ ] GREEN: the RED tests; `node .github/scripts/versions-match.mjs` on the branch exits 0; `npx release-please@16 release-pr --dry-run --trace ...` lists the five parts at 0.1.0 with no proposed release for unchanged parts.
 - [ ] Commit `git commit -m "ci: release-please computes every part's version and the product manifest"`.
 
