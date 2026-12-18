@@ -52,6 +52,13 @@ scheduling order. Their shared requests (plan §4) are accepted:
 - B-302 · P5b Serve and describe the multiplexed SSE (done)
 - B-303 · P7 Bounded ordinal reads beside the array route (after B-307) (done)
 
+### B-309 · One connection carries a subscription per view
+
+[Approved plan](../frontend/plans/2026-12-18-one-stream-per-browser.md) (Mohammed, 2026-12-18) ·
+packet P11a there. F-192 starts after it.
+
+- B-309 · P11a A view number in the stream key, 256 subscriptions per connection, `streams` 2
+
 ### B-304 through B-308 · Versions, protocols and releases
 
 [Approved plan](plans/2026-12-16-versions-and-releases.md) (Mohammed, 2026-12-18) · each task is

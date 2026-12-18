@@ -12,7 +12,7 @@
 
 **Spec:** [Core API and replay](../../core/specs/2026-09-21-persistence-api-and-migrations-design.md) (the multiplexed stream section), [performance plan §4](2026-12-16-performance.md).
 
-**Status:** Draft, 2026-12-18, for Mohammed's approval. On approval, P11a enters `docs/backend/stages.md` as B-309 and P11b enters `docs/frontend/stages.md` as F-192 (after B-309).
+**Status:** Approved by Mohammed, 2026-12-18. P11a is B-309 in `docs/backend/stages.md`; P11b is F-192 in `docs/frontend/stages.md` (after B-309).
 
 ## Decisions
 
