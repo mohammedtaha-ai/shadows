@@ -33,6 +33,7 @@ mod aylul_usage;
 mod code;
 mod code_record;
 mod conversation;
+mod deadline;
 mod design;
 mod external_wait;
 mod failure;
@@ -187,6 +188,8 @@ fn cors(origins: &[String]) -> CorsLayer {
             header::CONTENT_TYPE,
             header::HeaderName::from_static("last-event-id"),
         ])
+        // A busy answer tells the client when to retry.
+        .expose_headers([header::RETRY_AFTER])
         .max_age(Duration::from_secs(600))
 }
 

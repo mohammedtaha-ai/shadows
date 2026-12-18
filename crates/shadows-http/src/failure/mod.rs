@@ -206,6 +206,30 @@ impl Failure {
         }
     }
 
+    /// The request ran past its route's deadline. Nothing of the work
+    /// it waited on is told: its owner may still finish it.
+    pub fn request_timeout() -> Self {
+        Failure {
+            status: StatusCode::GATEWAY_TIMEOUT,
+            code: ErrorCode::RequestTimeout,
+            message: "The request timed out.".into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
+
+    /// No slot was free to run the request in; the same request may
+    /// succeed after `Retry-After`.
+    pub fn request_busy() -> Self {
+        Failure {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            code: ErrorCode::RequestBusy,
+            message: "Shadows is busy; try again shortly.".into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
+
     /// The desktop runtime identity extension is absent. The identity route
     /// returns 404 because this daemon has no desktop runtime identity configured.
     pub(super) fn runtime_not_configured() -> Self {

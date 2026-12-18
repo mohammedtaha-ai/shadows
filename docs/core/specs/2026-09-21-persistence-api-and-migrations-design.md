@@ -260,6 +260,21 @@ A request that names a version Core does not serve (today: a task-wait body's `p
 400 `PROTOCOL_UNSUPPORTED` with the versions it does serve in `supported`; an absent
 `protocol` is version 1.
 
+## 5.9 Request deadlines
+
+Every `/api` request has a deadline, set once per route by method and matched template in
+`shadows-http` (`deadline.rs`). The streams, `POST /api/external/task-wait` and `/mcp` are
+bounded by their own protocols. A `Read` may be dropped at its deadline; a `Finish` keeps its
+work under its owner and only gives up the answer. Defaults are `Read(30)` for `GET` and
+`Finish(30)` otherwise; every route that may open a session is `Finish(60)`; the native
+extension reads `Read(130)`, native changes `Finish(100)`, native reconcile and code refresh
+`Finish(130)`. The OpenAPI document gives each bounded operation `x-shadows-timeout-ms`, the
+client's deadline (server deadline + 5 s), and a 504 `ErrorBody` (`REQUEST_TIMEOUT`, "The
+request timed out."); a `Finish` operation also a 503 `ErrorBody` (`REQUEST_BUSY`) with
+`Retry-After`, which CORS exposes. (Request:
+`docs/shared/requests/2026-12-16-performance-deadlines.md`; plan
+`docs/frontend/plans/2026-12-16-performance.md`, P2a and P2b.)
+
 ---
 
 # Section 7 — Migrations

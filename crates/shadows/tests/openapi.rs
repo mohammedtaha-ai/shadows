@@ -384,7 +384,9 @@ fn ids_errors_and_the_stream_are_described_as_clients_rely_on() {
         for (method, op) in item.as_object().unwrap() {
             for (status, response) in op["responses"].as_object().unwrap() {
                 if status.starts_with('4') || status.starts_with('5') {
-                    if path.ends_with("/revisions/{revision}/preview") {
+                    if path.ends_with("/revisions/{revision}/preview")
+                        && response["content"].get("text/html").is_some()
+                    {
                         assert_eq!(response["content"]["text/html"]["schema"]["type"], "string");
                         continue;
                     }
@@ -528,4 +530,52 @@ fn person_patch_fields_are_optional_with_explicit_nullability() {
     let theme = &patch["properties"]["theme"];
     assert_eq!(theme["$ref"], "#/components/schemas/Theme");
     assert!(theme.get("oneOf").is_none());
+}
+
+#[test]
+fn bounded_operations_carry_their_client_deadline_and_timeout() {
+    let doc = document();
+    let op = |method: &str, path: &str| doc["paths"][path][method].clone();
+    let timeout = |method: &str, path: &str| op(method, path)["x-shadows-timeout-ms"].as_u64();
+    assert_eq!(timeout("get", "/api/projects"), Some(35_000));
+    assert_eq!(timeout("get", "/api/version"), Some(35_000));
+    assert_eq!(timeout("post", "/api/threads/{id}/turns"), Some(65_000));
+    assert_eq!(
+        timeout("post", "/api/projects/{id}/code/refresh"),
+        Some(135_000)
+    );
+    assert_eq!(timeout("post", "/api/external/task-wait"), None);
+    assert_eq!(timeout("get", "/api/subscribe"), None);
+    assert_eq!(timeout("get", "/api/projects/{id}/events"), None);
+
+    let error_body = "#/components/schemas/ErrorBody";
+    let schema = |method: &str, path: &str, status: &str| {
+        op(method, path)["responses"][status]["content"]["application/json"]["schema"]["$ref"]
+            .as_str()
+            .map(str::to_owned)
+    };
+    assert_eq!(
+        schema("get", "/api/projects", "504").as_deref(),
+        Some(error_body)
+    );
+    assert_eq!(
+        schema("post", "/api/projects", "504").as_deref(),
+        Some(error_body)
+    );
+    assert_eq!(
+        schema("post", "/api/projects", "503").as_deref(),
+        Some(error_body)
+    );
+    assert_eq!(schema("get", "/api/projects", "503"), None);
+    assert_eq!(schema("post", "/api/external/task-wait", "504"), None);
+
+    let codes = &doc["components"]["schemas"]["ErrorCode"]["enum"];
+    let codes: Vec<&str> = codes
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(codes.contains(&"REQUEST_TIMEOUT"));
+    assert!(codes.contains(&"REQUEST_BUSY"));
 }
