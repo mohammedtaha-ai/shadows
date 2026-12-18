@@ -262,6 +262,13 @@ A request that names a version Core does not serve (today: a task-wait body's `p
 
 ## Multiplexed subscriptions
 
+Protocol `streams` 1 is additive. GET /api/streams returns a ready event with version
+and connection_id. PUT /api/streams/subscriptions supplies connection_id, revision
+and subscriptions (kind, id, generation, after). Exact retries return the same revision.
+Unknown connections return 404, invalid sets 400 and revision conflicts 409. Frames
+carry kind, id, generation, event and the legacy data string. Ping every 15 seconds.
+The output queue holds 128 events. A blocked send releases the lease after 10 seconds.
+
 Events owns a random, origin-bound lease per client connection. Revisioned replacement
 validates up to 64 unique thread, project or recheck keys before changing the set.
 Readers retain their original cursor until their generation changes. Each buffers at

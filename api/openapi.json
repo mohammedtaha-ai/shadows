@@ -5068,6 +5068,64 @@
         ],
         "type": "object"
       },
+      "Key": {
+        "oneOf": [
+          {
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ThreadId"
+              },
+              "kind": {
+                "enum": [
+                  "thread"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "kind": {
+                "enum": [
+                  "project"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "recheck"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "KeyCommand": {
         "properties": {
           "command_id": {
@@ -9214,11 +9272,20 @@
               "type": "integer"
             },
             "type": "array"
+          },
+          "streams": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "required": [
           "api",
           "events",
+          "streams",
           "external_wait"
         ],
         "type": "object"
@@ -11201,6 +11268,72 @@
         ],
         "type": "object"
       },
+      "StreamAck": {
+        "properties": {
+          "revision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "type": "object"
+      },
+      "StreamFrame": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Key"
+          },
+          {
+            "properties": {
+              "data": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "generation": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "generation",
+              "event",
+              "data"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "StreamSubscriptions": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "subscriptions": {
+            "items": {
+              "$ref": "#/components/schemas/Target"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "connection_id",
+          "revision",
+          "subscriptions"
+        ],
+        "type": "object"
+      },
       "SymbolEntry": {
         "properties": {
           "at_done": {
@@ -11440,6 +11573,31 @@
           "columns"
         ],
         "type": "object"
+      },
+      "Target": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Key"
+          },
+          {
+            "properties": {
+              "after": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "generation": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "generation",
+              "after"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "TaskCheck": {
         "additionalProperties": false,
@@ -13690,7 +13848,8 @@
     "x-shadows-protocols": {
       "api": 1,
       "events": 1,
-      "external_wait": 1
+      "external_wait": 1,
+      "streams": 1
     }
   },
   "openapi": "3.1.0",
@@ -24755,6 +24914,108 @@
         },
         "tags": [
           "meta"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/streams": {
+      "get": {
+        "operationId": "openStreams",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Streams v1 starts with ready {version,connection_id}. Replace the subscription set\nwith PUT. Each frame carries StreamFrame, preserving the original string data.\nA ping arrives every 15 seconds. Reopening always starts an empty connection.",
+        "tags": [
+          "stream"
+        ]
+      }
+    },
+    "/api/streams/subscriptions": {
+      "put": {
+        "operationId": "replaceSubscriptions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StreamSubscriptions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamAck"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "stream"
         ],
         "x-shadows-timeout-ms": 35000
       }

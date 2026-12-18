@@ -407,49 +407,52 @@ pub(super) async fn recheck_output(
                 output = watch.next() => output,
             };
             let Some(output) = output else { return };
-            let frame = match output {
-                RecheckOutput::Started {
-                    task,
-                    attempt_id,
-                    check_id,
-                } => Event::default().event("started").data(
-                    serde_json::json!({
-                        "task": task, "attempt_id": attempt_id, "check_id": check_id
-                    })
-                    .to_string(),
-                ),
-                RecheckOutput::Chunk {
-                    task,
-                    attempt_id,
-                    check_id,
-                    text,
-                } => Event::default().event("chunk").data(
-                    serde_json::json!({
-                        "task": task, "attempt_id": attempt_id, "check_id": check_id, "text": text
-                    })
-                    .to_string(),
-                ),
-                RecheckOutput::Finished {
-                    task,
-                    attempt_id,
-                    check_id,
-                    outcome,
-                } => Event::default().event("finished").data(
-                    serde_json::json!({
-                        "task": task, "attempt_id": attempt_id, "check_id": check_id,
-                        "outcome": outcome
-                    })
-                    .to_string(),
-                ),
-                RecheckOutput::Lagged => Event::default().event("lagged").data(""),
-                RecheckOutput::End => Event::default().event("end").data("{}"),
-            };
-            if tx.send(Ok(frame)).await.is_err() {
+            if tx.send(Ok(check_frame(output).legacy())).await.is_err() {
                 return;
             }
         }
     });
     Ok(Sse::new(ReceiverStream::new(rx)))
+}
+
+pub(super) fn check_frame(output: RecheckOutput) -> crate::sse::WireFrame {
+    match output {
+        RecheckOutput::Started {
+            task,
+            attempt_id,
+            check_id,
+        } => crate::sse::WireFrame::default().event("started").data(
+            serde_json::json!({
+                "task": task, "attempt_id": attempt_id, "check_id": check_id
+            })
+            .to_string(),
+        ),
+        RecheckOutput::Chunk {
+            task,
+            attempt_id,
+            check_id,
+            text,
+        } => crate::sse::WireFrame::default().event("chunk").data(
+            serde_json::json!({
+                "task": task, "attempt_id": attempt_id, "check_id": check_id, "text": text
+            })
+            .to_string(),
+        ),
+        RecheckOutput::Finished {
+            task,
+            attempt_id,
+            check_id,
+            outcome,
+        } => crate::sse::WireFrame::default().event("finished").data(
+            serde_json::json!({
+                "task": task, "attempt_id": attempt_id, "check_id": check_id,
+                "outcome": outcome
+            })
+            .to_string(),
+        ),
+        RecheckOutput::Lagged => crate::sse::WireFrame::default().event("lagged").data(""),
+        RecheckOutput::End => crate::sse::WireFrame::default().event("end").data("{}"),
+    }
 }
 
 /// Stops the attempt and answers once its turn's end is confirmed. An

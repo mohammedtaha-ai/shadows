@@ -67,6 +67,29 @@ pub struct ErrorBody {
 }
 
 impl Failure {
+    pub(super) fn stream_control(error: shadows_core::StreamControlError) -> Self {
+        use shadows_core::StreamControlError::*;
+        let (status, code, message) = match error {
+            Invalid => (
+                StatusCode::BAD_REQUEST,
+                ErrorCode::InvalidCommand,
+                "invalid subscription set",
+            ),
+            Unknown => return shadows_core::StorageError::NotFound("stream").into(),
+            Conflict => (
+                StatusCode::CONFLICT,
+                ErrorCode::CommandConflict,
+                "subscription revision conflict",
+            ),
+        };
+        Self {
+            status,
+            code,
+            message: message.into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
     pub(super) fn handler_failed() -> Self {
         Self {
             status: StatusCode::INTERNAL_SERVER_ERROR,

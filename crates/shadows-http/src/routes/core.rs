@@ -206,6 +206,8 @@ pub(super) fn code(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::code::post_server))
         .routes(routes!(crate::code::put_server_off))
         .routes(routes!(crate::code::remove_server))
+        .routes(routes!(crate::streams::open))
+        .routes(routes!(crate::streams::replace))
         .routes(routes!(crate::sse::subscribe))
         .routes(routes!(crate::sse::subscribe_project))
         .routes(routes!(crate::fs::list_dirs, crate::fs::create_dir))

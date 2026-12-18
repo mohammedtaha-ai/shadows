@@ -48,6 +48,7 @@ modules:
   aylul_extensions.rs: Extensions library HTTP translation
   planner_switches.rs: Planner switch HTTP translation
   transport.rs: shared HTTP request execution
+  streams.rs: origin-bound connection controls and SSE envelopes
   sse.rs: Events stream framing through private handlers
   routes/mod.rs: the order route groups mount in
   routes/core.rs: Core's route groups
@@ -230,9 +231,15 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 question_answer: 'POST /api/threads/{id}/questions/{question}/answer { command_id, option } calls Turns::answer and answers 202 Queued; a second answer is 409 COMMAND_CONFLICT, a question of another thread or an option out of range 422 INVALID_COMMAND.'
 queued_notices: 'QUEUED_NOTICE_KEPT is 409: DELETE of a waiting executor notice removes nothing. QueuedMessage.notice and the Notice and AttemptNotice schemas (the latter listed in openapi.rs, as the card a notice entry carries) describe it.'
 
+streams: >
+  GET /api/streams opens an empty Events lease. A ready event carries version and connection_id.
+  PUT /api/streams/subscriptions replaces its set at a revision from the opening origin.
+  Responses are 400 for invalid targets, 409 for stale revision and 404 for unknown leases.
+  Each frame wraps the original string payload. Idle ping every 15 s. Disconnect, shutdown
+  or a full 128-event queue stalled for 10 s releases all subscriptions.
 versions:
   rule: >
-    Each protocol (`api`, `events`, `external_wait`) is one constant in version.rs.
+    Each protocol (`api`, `events`, `streams`, `external_wait`) is one constant in version.rs.
     GET /api/version answers in every mode with product, core (the crate version) and each
     protocol's served versions, one each for now. The OpenAPI info carries the same numbers as
     x-shadows-protocols. A task-wait body naming a `protocol` other than EXTERNAL_WAIT is

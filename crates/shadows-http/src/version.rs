@@ -7,6 +7,7 @@
 pub(crate) const API: u32 = 1;
 /// The per-key streams and their frames.
 pub(crate) const EVENTS: u32 = 1;
+pub(crate) const STREAMS: u32 = 1;
 /// `POST /api/external/task-wait`: its body, its waits and its answers.
 pub(crate) const EXTERNAL_WAIT: u32 = 1;
 
@@ -15,6 +16,7 @@ pub(crate) const EXTERNAL_WAIT: u32 = 1;
 pub(crate) struct Protocols {
     pub api: Vec<u32>,
     pub events: Vec<u32>,
+    pub streams: Vec<u32>,
     pub external_wait: Vec<u32>,
 }
 
@@ -28,7 +30,7 @@ pub(crate) struct Version {
 
 /// The same numbers as the route, for the OpenAPI document's `info`.
 pub(crate) fn announced() -> serde_json::Value {
-    serde_json::json!({ "api": API, "events": EVENTS, "external_wait": EXTERNAL_WAIT })
+    serde_json::json!({ "api": API, "events": EVENTS,"streams":STREAMS, "external_wait": EXTERNAL_WAIT })
 }
 
 /// Answers in every mode, with or without a desktop runtime.
@@ -48,6 +50,7 @@ pub(super) async fn version() -> axum::Json<Version> {
         protocols: Protocols {
             api: vec![API],
             events: vec![EVENTS],
+            streams: vec![STREAMS],
             external_wait: vec![EXTERNAL_WAIT],
         },
     })

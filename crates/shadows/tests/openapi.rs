@@ -259,6 +259,7 @@ fn the_document_names_every_route() {
             "GET /api/rechecks/{recheck}",
             "GET /api/rechecks/{recheck}/output",
             "GET /api/runtime",
+            "GET /api/streams",
             "GET /api/subscribe",
             "GET /api/threads/{id}",
             "GET /api/threads/{id}/anchor",
@@ -346,6 +347,7 @@ fn the_document_names_every_route() {
             "PUT /api/projects/{id}/planner-extensions/{kind}/{item}",
             "PUT /api/projects/{id}/planner-instructions",
             "PUT /api/projects/{id}/standards/additions",
+            "PUT /api/streams/subscriptions",
             "PUT /api/threads/{id}/anchor",
             "PUT /api/threads/{id}/design-targets",
             "PUT /api/threads/{id}/session/effort",
@@ -545,6 +547,8 @@ fn bounded_operations_carry_their_client_deadline_and_timeout() {
         Some(135_000)
     );
     assert_eq!(timeout("post", "/api/external/task-wait"), None);
+    assert_eq!(timeout("get", "/api/streams"), None);
+    assert_eq!(timeout("put", "/api/streams/subscriptions"), Some(35_000));
     assert_eq!(timeout("get", "/api/subscribe"), None);
     assert_eq!(timeout("get", "/api/projects/{id}/events"), None);
 

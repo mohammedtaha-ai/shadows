@@ -23,6 +23,7 @@ use utoipa::OpenApi;
                        plain text."
     ),
     components(schemas(
+        crate::streams::StreamFrame,
         shadows_core::NativeTab, shadows_core::NativeOrder,
         shadows_core::ToolCallCard, shadows_core::DiffHunk, shadows_core::DiffLine,
         shadows_core::DiffOp, shadows_core::CallKind, shadows_core::CallStatus,

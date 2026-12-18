@@ -142,6 +142,7 @@ fn all_deadline_exceptions_are_real_operations() {
     assert_eq!(policy(Method::DELETE, "/api/threads/{id}"), Finish(30));
     assert_eq!(policy(Method::GET, "/api/version"), Read(30));
     assert_eq!(policy(Method::POST, "/api/external/task-wait"), Managed);
+    assert_eq!(policy(Method::GET, "/api/streams"), Managed);
     assert_eq!(policy(Method::GET, "/api/subscribe"), Managed);
     assert_eq!(policy(Method::GET, "/api/projects/{id}/events"), Managed);
     assert_eq!(

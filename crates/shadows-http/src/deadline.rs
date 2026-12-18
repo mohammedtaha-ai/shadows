@@ -169,6 +169,7 @@ pub(crate) enum Deadline {
 /// The routes whose deadline is not the default for their method, in the
 /// order they are matched. Each names a real operation; a test holds that.
 const EXCEPTIONS: &[(&str, &str, Deadline)] = &[
+    ("GET", "/api/streams", Deadline::Managed),
     ("GET", "/api/subscribe", Deadline::Managed),
     ("GET", "/api/projects/{id}/events", Deadline::Managed),
     ("GET", "/api/rechecks/{recheck}/output", Deadline::Managed),
