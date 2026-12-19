@@ -26,7 +26,7 @@
 
 name: web-api
 streams: The ready handle stays in the body of a revisioned PUT. Only the generated client sends controls.
-versions: Read /api/version before mounting the router. A missing route permits only legacy capabilities. Compare announced versions with generated values.
+versions: Read /api/version before mounting the router. Compare announced versions with generated values. A missing route, or no shared api or entry_pages version, is a mismatch (older when Core is behind); without a shared streams version the per-key routes are used (version.test.ts; app/version-gate.test.tsx).
 native_access: Read a scoped snapshot independently of catalog discovery. Write a revision-checked delta and refresh the original project after acknowledgement.
 native_changes: The person submits one reviewed native change. Status reads use its ID. Reconciliation has its own command ID.
 conversation_roles:

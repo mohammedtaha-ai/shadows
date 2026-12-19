@@ -1,11 +1,14 @@
 import {expect,it} from 'vitest'
 import {compatibility} from './version'
 
-const answer={product:'shadows',core:'0.1',protocols:{api:[1],events:[1],external_wait:[1]}}
-it('an absent endpoint keeps legacy reads',()=>expect(compatibility('missing')).toEqual({kind:'older-core'}))
-it('an older protocol set can run without either optional feature',()=>{
-  expect(compatibility(answer)).toEqual({kind:'ok',streams:false,entryPages:false})
+const answer={product:'shadows',core:'0.1',protocols:{api:[1],entry_pages:[1],events:[1],external_wait:[1]}}
+it('an absent endpoint is an older Core',()=>expect(compatibility('missing')).toEqual({kind:'mismatch',core:null,older:true}))
+it('a Core without streams runs on the per-key routes',()=>{
+  expect(compatibility(answer)).toEqual({kind:'ok',streams:false})
+})
+it('a Core without entry_pages is refused as older',()=>{
+  expect(compatibility({...answer,protocols:{...answer.protocols,entry_pages:undefined}})).toEqual({kind:'mismatch',core:'0.1',older:true})
 })
 it('an incompatible API stops the window',()=>{
-  expect(compatibility({...answer,protocols:{...answer.protocols,api:[2]}})).toEqual({kind:'mismatch',core:'0.1'})
+  expect(compatibility({...answer,protocols:{...answer.protocols,api:[2]}})).toEqual({kind:'mismatch',core:'0.1',older:false})
 })

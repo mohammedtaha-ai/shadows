@@ -84,7 +84,7 @@ it('unmounting_the_hook_closes_the_source', async () => {
 
 it('a_finished_check_releases_its_key_on_the_shared_connection', async () => {
   const client = new QueryClient()
-  await client.fetchQuery({ ...versionQuery, queryFn: async () => ({ kind: 'ok' as const, streams: true, entryPages: false }) })
+  await client.fetchQuery({ ...versionQuery, queryFn: async () => ({ kind: 'ok' as const, streams: true }) })
   const sockets: FakeSource[] = []
   const requests: Subscriptions[] = []
   vi.stubGlobal('EventSource', class extends FakeSource {

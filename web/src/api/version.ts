@@ -5,15 +5,23 @@ import type {components} from './schema'
 
 type Version=components['schemas']['Version']
 type Answer=Pick<Version,'core'> & {protocols:Partial<Version['protocols']>}
-export type Compatibility={kind:'ok';streams:boolean;entryPages:boolean}|{kind:'older-core'}|{kind:'mismatch';core:string}
+/** `core` is null when Core answers no version at all; `older` says Core is behind this web. */
+export type Compatibility={kind:'ok';streams:boolean}|{kind:'mismatch';core:string|null;older:boolean}
+
+// The web reads through these, so a Core without one cannot serve this window.
+const REQUIRED=['api','entry_pages'] as const
 
 export function compatibility(answer:Answer|'missing'):Compatibility {
-  if(answer==='missing')return {kind:'older-core'}
+  if(answer==='missing')return {kind:'mismatch',core:null,older:true}
   const supported:Record<string,number>=BUILT_FOR
   const served:Record<string,number[]|undefined>=answer.protocols
   const shares=(name:string)=>Array.isArray(served[name]) && served[name]?.includes(supported[name])===true
-  if(!shares('api'))return {kind:'mismatch',core:answer.core}
-  return {kind:'ok',streams:shares('streams'),entryPages:shares('entry_pages')}
+  const missing=REQUIRED.find(name=>!shares(name))
+  if(missing!==undefined){
+    const versions=served[missing] ?? []
+    return {kind:'mismatch',core:answer.core,older:versions.every(v=>v<supported[missing])}
+  }
+  return {kind:'ok',streams:shares('streams')}
 }
 
 export const versionQuery=queryOptions({

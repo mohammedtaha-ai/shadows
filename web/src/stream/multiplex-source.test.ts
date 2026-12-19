@@ -15,7 +15,7 @@ afterEach(() => {
 
 async function setup({ streams = true, loseFirstAnswer = false } = {}) {
   const cache = new QueryClient()
-  await cache.fetchQuery({ ...versionQuery, queryFn: async () => ({ kind: 'ok' as const, streams, entryPages: false }) })
+  await cache.fetchQuery({ ...versionQuery, queryFn: async () => ({ kind: 'ok' as const, streams }) })
   vi.useFakeTimers()
   const sockets: FakeSource[] = []
   const requests: Subscriptions[] = []

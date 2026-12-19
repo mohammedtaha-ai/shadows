@@ -16,7 +16,7 @@ export function VersionGate({children}:{children:ReactNode}){
   if(error)return <DaemonProblem error={error} retry={()=>void refetch()} retrying={isFetching}/>
   if(!data)return <PagePending/>
   if(data.kind==='mismatch')return <p role="alert" className="p-6">
-    Shadows' service (core {data.core}) does not match this window. Update or restart Shadows.
+    Shadows' service{data.core===null ? '' : ` (core ${data.core})`} {data.older ? 'is older than' : 'does not match'} this window. Update or restart Shadows.
   </p>
   return <Fragment key={JSON.stringify(data)}>{children}</Fragment>
 }

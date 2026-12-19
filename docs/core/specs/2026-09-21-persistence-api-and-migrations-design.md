@@ -242,10 +242,10 @@ transcripts are not ours to number. (Mohammed, 2026-12-16; plan
 
    | What it finds | What it does |
    |---|---|
-   | `/api/version` answers 404 (a Core from before versions) | treats it as `api` 1 and `events` 1, without streams or pages |
-   | `api` shared | starts normally |
+   | `/api/version` answers 404 (a Core from before versions) | says plainly that the service is older than this window, and to update or restart; makes no other call |
+   | `api` and `entry_pages` shared | starts normally |
    | `streams` not shared | uses the per-key streams |
-   | `entry_pages` not shared | reads the whole conversation through the array route |
+   | `entry_pages` not shared | says plainly that the service is older than this window, and to update or restart; makes no other call (the web reads every conversation in pages and keeps no array-route fallback: web and Core ship together. Mohammed, 2026-12-19) |
    | `api` not shared | says plainly that the service is older or newer than this window, and to update or restart; makes no other call |
    | Core unreachable | the existing reconnect, then reads the versions again |
 

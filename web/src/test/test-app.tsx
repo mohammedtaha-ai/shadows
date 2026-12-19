@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import { expect, vi } from 'vitest'
+import { BUILT_FOR } from '@/api/protocols.generated'
 import { entryReadFallback } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
 
@@ -77,8 +78,17 @@ export async function choose(app: TestApp, trigger: string, item: string): Promi
   act(() => menuItem(item)?.click())
 }
 
+/** The version answer of a Core built with this web: every protocol at the number the web
+ * was built for. A test that gives `GET /api/version` itself runs against another Core. */
+const matchingCore = {
+  product: 'shadows',
+  core: 'test',
+  protocols: Object.fromEntries(Object.entries(BUILT_FOR).map(([name, version]) => [name, [version]])),
+}
+
 /** Starts the app's real router at `url`, with each `METHOD /path` in
- * `answers` answered as given and any other request answered 404. */
+ * `answers` answered as given, `GET /api/version` as a matching Core unless given,
+ * and any other request answered 404. */
 export async function startApp(url: string, answers: Record<string, Answer>): Promise<TestApp> {
   const calls: string[] = []
   const urls: string[] = []
@@ -100,7 +110,8 @@ export async function startApp(url: string, answers: Record<string, Answer>): Pr
     urls.push(`${request.method} ${asked.pathname}${asked.search}`)
     const text = await request.clone().text()
     if (text !== '') bodies.push(JSON.parse(text))
-    const answer = answers[key]
+    // A `null` answer is a JSON body, so only an absent key falls back.
+    const answer = key in answers ? answers[key] : key === 'GET /api/version' ? matchingCore : undefined
     if (answer === undefined) {
       return await entryReadFallback(request, answers) ?? new Response('no such route in this test', { status: 404 })
     }

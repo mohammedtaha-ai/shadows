@@ -116,10 +116,10 @@ migrations; Claude and Codex transcripts are read defensively.
 
    | What it finds | What it does |
    |---|---|
-   | `/api/version` answers 404 (a Core from before this plan) | treats it as `api` 1 and `events` 1, without streams or pages |
-   | `api` shared | starts normally |
+   | `/api/version` answers 404 (a Core from before this plan) | says plainly that the service is older than this window, and to update or restart (amended 2026-12-19) |
+   | `api` and `entry_pages` shared | starts normally |
    | `streams` not shared | uses the per-key streams |
-   | `entry_pages` not shared | reads the whole conversation as today |
+   | `entry_pages` not shared | says plainly that the service is older than this window, and to update or restart: the web reads conversations only in pages (amended 2026-12-19) |
    | `api` not shared | says plainly that the service is older or newer than this window, and to update or restart; makes no other call |
    | Core unreachable | the existing reconnect, then reads the versions again |
 5. A breaking change cannot slip by: CI compares the generated `api/openapi.json` with `main`
@@ -339,15 +339,17 @@ The OpenAPI document's `info` gains `x-shadows-protocols: {"api":1,"events":1,"e
 
   ```text
   checking     → the existing PagePending skeleton; the router is not mounted
-  ok           → children
-  older-core   → children, without streams or pages
-  mismatch     → the plain message only; no other call
+  ok           → children (per-key streams when `streams` is not shared)
+  mismatch     → the plain message only; no other call. A 404 version answer, or no
+                 shared `api` or `entry_pages` version, is a mismatch; the message says
+                 "is older than" when Core is behind this web (amended 2026-12-19:
+                 `older-core` and `entryPages` are gone, no array-route fallback)
   unreachable  → the existing DaemonProblem with Retry; Retry refetches the version
   ```
 
   `S/thread-registry.ts` exports `onReconnected(listener: () => void): () => void`, called when any stream of the client goes from `reconnecting` or `failed` to `live`; `VersionGate` subscribes and refetches `versionQuery` then, which covers a Core restarted on the same port. With no project open, the gate's own Retry and the `unreachable` → reachable transition refetch it.
 
-- [ ] Tests in `A/version.test.ts`, one per row: a 404 answer gives `older-core` (and the app runs, without streams or pages); `api:[1]` gives `ok`; `streams` absent gives `streams:false`; `entry_pages` absent gives `entryPages:false`; `api:[2]` gives `mismatch`. In `W/app/version-gate.test.tsx`: `mismatch` shows "Shadows' service (core <version>) does not match this window. Update or restart Shadows." and makes no other API call; while `checking` the router is not mounted and no other request is made; `reconnecting` → `live` and `failed` → `live` each refetch `versionQuery` once; `unreachable` shows Retry and recovers without a reload.
+- [ ] Tests in `A/version.test.ts`, one per row: a 404 answer gives an older `mismatch` (amended 2026-12-19, was `older-core`); `api:[1]` with `entry_pages:[1]` gives `ok`; `streams` absent gives `streams:false`; `entry_pages` absent gives an older `mismatch`; `api:[2]` gives `mismatch`. In `W/app/version-gate.test.tsx`: `mismatch` shows "Shadows' service (core <version>) does not match this window. Update or restart Shadows." and makes no other API call; while `checking` the router is not mounted and no other request is made; `reconnecting` → `live` and `failed` → `live` each refetch `versionQuery` once; `unreachable` shows Retry and recovers without a reload.
 - [ ] RED: `npx vitest run src/api/version.test.ts src/app/version-gate.test.tsx`.
 - [ ] Append `&& node scripts/protocols.mjs` to `gen:api`; run it; commit both generated files. In `W/app-root.tsx` wrap `RouterProvider` in `VersionGate`. Add `onReconnected` to the registry and test it in `S/thread-registry.test.tsx`. Export `useCompatibility()` from `A/version.ts` for the performance plan's P6 and P8.
 - [ ] GREEN: the RED tests and the Web checks; CI's "API types match" step also covers `protocols.generated.ts`.
