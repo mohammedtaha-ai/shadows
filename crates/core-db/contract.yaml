@@ -1,3 +1,4 @@
+# 0101 creates the thread_entry_projected view, owned by Threads: an entry with its design target resolution status in its card.
 # 0100 lets a context_forget row record reason session_expired (Harness renews a session the harness no longer holds).
 # 0099 records the skills turned off inside a plugin granted to a role, owned by Extensions.
 # 0098 records project native access revisions, enabled decisions and package generations, all owned by Extensions.

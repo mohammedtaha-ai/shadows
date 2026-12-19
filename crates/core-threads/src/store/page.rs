@@ -1,9 +1,7 @@
 //! Keyset scans over one read snapshot. The index on (thread_id, ordinal)
-//! supports either direction without counting skipped rows.
-use super::{
-    ThreadsStore,
-    entry::{EntryRow, entry_projection},
-};
+//! supports either direction without counting skipped rows. Every read goes
+//! through the `thread_entry_projected` view, which holds the one projection.
+use super::{ThreadsStore, entry::EntryRow};
 use crate::{EntryPage, EntryWindow, ThreadEntry, ThreadEntryId, ThreadId};
 use core_db::StorageError;
 
@@ -13,12 +11,16 @@ impl ThreadsStore {
         thread: &ThreadId,
         entry: &ThreadEntryId,
     ) -> Result<ThreadEntry, StorageError> {
-        let row: EntryRow = sqlx::query_as(entry_projection!("AND thread_entry.id = ?"))
-            .bind(thread.as_str())
-            .bind(entry.as_str())
-            .fetch_optional(self.storage.reader())
-            .await?
-            .ok_or(StorageError::NotFound("thread_entry"))?;
+        let row: EntryRow = sqlx::query_as(
+            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                    created_at, operation_id, card_json, attachments_json
+               FROM thread_entry_projected WHERE thread_id = ? AND id = ?",
+        )
+        .bind(thread.as_str())
+        .bind(entry.as_str())
+        .fetch_optional(self.storage.reader())
+        .await?
+        .ok_or(StorageError::NotFound("thread_entry"))?;
         Self::into_entry(row)
     }
     pub(in super::super) async fn page(
@@ -42,9 +44,12 @@ impl ThreadsStore {
         .ok_or(StorageError::NotFound("planning_thread"))?;
         let rows: Vec<EntryRow> = if let Some(target) = window.around {
             // Scan right first, including the target. The left side fills any unused space.
-            let mut right: Vec<EntryRow> = sqlx::query_as(entry_projection!(
-                "AND ordinal >= ? ORDER BY ordinal LIMIT ?"
-            ))
+            let mut right: Vec<EntryRow> = sqlx::query_as(
+                "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                        created_at, operation_id, card_json, attachments_json
+                   FROM thread_entry_projected WHERE thread_id = ? AND ordinal >= ?
+                  ORDER BY ordinal LIMIT ?",
+            )
             .bind(id)
             .bind(target)
             .bind(limit)
@@ -53,9 +58,12 @@ impl ThreadsStore {
             if right.first().map(|r| r.2) != Some(target) {
                 return Err(StorageError::NotFound("thread_entry"));
             }
-            let mut left: Vec<EntryRow> = sqlx::query_as(entry_projection!(
-                "AND ordinal < ? ORDER BY ordinal DESC LIMIT ?"
-            ))
+            let mut left: Vec<EntryRow> = sqlx::query_as(
+                "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                        created_at, operation_id, card_json, attachments_json
+                   FROM thread_entry_projected WHERE thread_id = ? AND ordinal < ?
+                  ORDER BY ordinal DESC LIMIT ?",
+            )
             .bind(id)
             .bind(target)
             .bind((limit / 2).max(limit - right.len() as i64))
@@ -66,9 +74,12 @@ impl ThreadsStore {
             left.append(&mut right);
             left
         } else if let Some(after) = window.after {
-            sqlx::query_as(entry_projection!(
-                "AND ordinal > ? ORDER BY ordinal LIMIT ?"
-            ))
+            sqlx::query_as(
+                "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                        created_at, operation_id, card_json, attachments_json
+                   FROM thread_entry_projected WHERE thread_id = ? AND ordinal > ?
+                  ORDER BY ordinal LIMIT ?",
+            )
             .bind(id)
             .bind(after)
             .bind(limit)
@@ -76,20 +87,28 @@ impl ThreadsStore {
             .await?
         } else {
             let mut rows = if let Some(before) = window.before {
-                sqlx::query_as(entry_projection!(
-                    "AND ordinal < ? ORDER BY ordinal DESC LIMIT ?"
-                ))
+                sqlx::query_as(
+                    "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body,
+                            refs_json, created_at, operation_id, card_json, attachments_json
+                       FROM thread_entry_projected WHERE thread_id = ? AND ordinal < ?
+                      ORDER BY ordinal DESC LIMIT ?",
+                )
                 .bind(id)
                 .bind(before)
                 .bind(limit)
                 .fetch_all(&mut *tx)
                 .await?
             } else {
-                sqlx::query_as(entry_projection!("ORDER BY ordinal DESC LIMIT ?"))
-                    .bind(id)
-                    .bind(limit)
-                    .fetch_all(&mut *tx)
-                    .await?
+                sqlx::query_as(
+                    "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body,
+                            refs_json, created_at, operation_id, card_json, attachments_json
+                       FROM thread_entry_projected WHERE thread_id = ?
+                      ORDER BY ordinal DESC LIMIT ?",
+                )
+                .bind(id)
+                .bind(limit)
+                .fetch_all(&mut *tx)
+                .await?
             };
             rows.reverse();
             rows

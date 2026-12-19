@@ -232,11 +232,12 @@ async fn bounded_entry_windows_have_exact_edges() {
     };
     assert!(owner.entry_page(&other.id, gone).await.is_err());
 
-    // Both keyset directions walk the (thread_id, ordinal) index with no sort.
+    // Both keyset directions over the projection view walk the
+    // (thread_id, ordinal) index with no sort.
     for sql in [
-        "EXPLAIN QUERY PLAN SELECT id FROM thread_entry
+        "EXPLAIN QUERY PLAN SELECT id, card_json FROM thread_entry_projected
            WHERE thread_id = ? AND ordinal < ? ORDER BY ordinal DESC LIMIT ?",
-        "EXPLAIN QUERY PLAN SELECT id FROM thread_entry
+        "EXPLAIN QUERY PLAN SELECT id, card_json FROM thread_entry_projected
            WHERE thread_id = ? AND ordinal > ? ORDER BY ordinal LIMIT ?",
     ] {
         let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(sql)
@@ -255,6 +256,57 @@ async fn bounded_entry_windows_have_exact_edges() {
             text.contains("INDEX") && !text.contains("TEMP B-TREE"),
             "{text}"
         );
+    }
+
+    // A resolved design target's status reaches its card through every read.
+    let card = serde_json::json!({ "screen": "home" });
+    let suggestion = Threads::append_thread_entry_for_test(
+        &storage,
+        &thread.id,
+        NewThreadEntry {
+            kind: ThreadEntryKind::DesignTargetSuggestion,
+            author: Actor::user("local"),
+            body: "suggested",
+            refs: &[],
+            card: Some(&card),
+            operation_id: None,
+        },
+    )
+    .await
+    .unwrap();
+    let (resolved_thread, resolved_entry) = (thread.id.clone(), suggestion.id.as_str().to_owned());
+    storage
+        .write_txn(move |tx| {
+            Box::pin(async move {
+                Threads::resolve_suggestion_in(
+                    tx,
+                    &resolved_thread,
+                    &resolved_entry,
+                    "confirmed",
+                    &Storage::now(),
+                )
+                .await
+            })
+        })
+        .await
+        .unwrap();
+    let status = |entry: &core_threads::ThreadEntry| {
+        assert_eq!(entry.id, suggestion.id);
+        let card = entry.card.as_ref().expect("a suggestion keeps its card");
+        assert_eq!(card["screen"], "home");
+        card["status"].as_str().map(str::to_owned)
+    };
+    let page = owner
+        .entry_page(&thread.id, EntryWindow::default())
+        .await
+        .unwrap();
+    let whole = owner.entries(&thread.id).await.unwrap();
+    let one = owner
+        .projected_entry(&thread.id, &suggestion.id)
+        .await
+        .unwrap();
+    for entry in [page.items.last().unwrap(), whole.last().unwrap(), &one] {
+        assert_eq!(status(entry).as_deref(), Some("confirmed"));
     }
 }
 

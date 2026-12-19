@@ -8,22 +8,6 @@ use crate::model::{
 };
 use core_db::{Actor, JournalEntry, StorageError};
 
-// The status join must be identical on the legacy array, a page and a single card.
-macro_rules! entry_projection {
-    ($suffix:literal) => {
-        concat!(
-            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
-  created_at, operation_id,
-  CASE WHEN r.status IS NOT NULL THEN json_set(card_json,'$.status',r.status)
-       ELSE card_json END, attachments_json
-  FROM thread_entry LEFT JOIN design_target_resolution r ON r.entry_id=thread_entry.id
-  WHERE thread_id = ? ",
-            $suffix
-        )
-    };
-}
-pub(super) use entry_projection;
-
 /// Appends one entry inside the caller's transaction: allocates its ordinal,
 /// inserts it, and journals `ThreadEntryAppended`. The turn command
 /// writes its user entry with the operation it creates, so this cannot own a
@@ -112,9 +96,10 @@ impl crate::Threads {
     }
 }
 
-/// A row of `thread_entry` as `SELECT id, thread_id, ordinal, kind,
-/// author_kind, author_id, body, refs_json, created_at, operation_id,
-/// card_json` reads it; `ThreadsStore::into_entry` maps it.
+/// A row of the `thread_entry_projected` view as `SELECT id, thread_id,
+/// ordinal, kind, author_kind, author_id, body, refs_json, created_at,
+/// operation_id, card_json, attachments_json` reads it;
+/// `ThreadsStore::into_entry` maps it.
 pub(super) type EntryRow = (
     String,
     String,
@@ -193,10 +178,15 @@ impl super::ThreadsStore {
         &self,
         thread_id: &ThreadId,
     ) -> Result<Vec<ThreadEntry>, StorageError> {
-        let rows: Vec<EntryRow> = sqlx::query_as(entry_projection!("ORDER BY ordinal"))
-            .bind(thread_id.as_str())
-            .fetch_all(self.storage.reader())
-            .await?;
+        // The view holds the one projection a page and a single card also read.
+        let rows: Vec<EntryRow> = sqlx::query_as(
+            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                    created_at, operation_id, card_json, attachments_json
+               FROM thread_entry_projected WHERE thread_id = ? ORDER BY ordinal",
+        )
+        .bind(thread_id.as_str())
+        .fetch_all(self.storage.reader())
+        .await?;
         rows.into_iter().map(Self::into_entry).collect()
     }
 }
