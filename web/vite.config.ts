@@ -1,8 +1,8 @@
-/// <reference types="vitest/config" />
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { configDefaults } from 'vitest/config'
 
 // https://vite.dev/config/
 export default defineConfig(({mode})=>({
@@ -15,7 +15,8 @@ export default defineConfig(({mode})=>({
   }],
   // A test waits with `until` (10 s); under a busy CPU the default 5 s per test
   // cut tests short that would have passed.
-  test: { testTimeout: 30_000 },
+  // `performance/` holds node:test files run with `node --test`, not vitest suites.
+  test: { testTimeout: 30_000, exclude: [...configDefaults.exclude, 'performance/**'] },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
