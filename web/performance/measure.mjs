@@ -5,8 +5,13 @@
 // daemon (4318), dev web (5173) or database.
 //
 // node web/performance/measure.mjs --phase baseline [--reps 5]
+// node web/performance/measure.mjs --phase candidate --baseline <results/baseline-….json>
+//
+// PERF_BIN_DIR names a folder holding copies of shadows, fake-acp and seed_performance; the
+// binaries are then not built, and a running daemon of the person's own cannot block the link.
 import { spawn, execFileSync } from 'node:child_process'
-import { createWriteStream, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
+import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,10 +22,11 @@ import { chromium } from 'playwright'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..', '..')
 const EXE = process.platform === 'win32' ? '.exe' : ''
+const COPIES = process.env.PERF_BIN_DIR
 const BIN = {
-  shadows: join(ROOT, 'target', 'debug', `shadows${EXE}`),
-  fakeAcp: join(ROOT, 'target', 'debug', `fake-acp${EXE}`),
-  seed: join(ROOT, 'target', 'debug', 'examples', `seed_performance${EXE}`),
+  shadows: join(COPIES ?? join(ROOT, 'target', 'debug'), `shadows${EXE}`),
+  fakeAcp: join(COPIES ?? join(ROOT, 'target', 'debug'), `fake-acp${EXE}`),
+  seed: join(COPIES ?? join(ROOT, 'target', 'debug', 'examples'), `seed_performance${EXE}`),
 }
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
 
@@ -59,6 +65,7 @@ function run(cmd, args, opts = {}) {
 /** The seed and fake-acp first, the daemon last: the example builds the
  * binary's crate with test hooks, and the daemon measured must not carry them. */
 export async function buildBinaries() {
+  if (COPIES) return
   await run('cargo', ['build', '-p', 'shadows', '--example', 'seed_performance'])
   await run('cargo', ['build', '-p', 'fake-acp', '--features', 'test-support'])
   await run('cargo', ['build', '-p', 'shadows', '--bin', 'shadows'])
@@ -100,6 +107,64 @@ function withTimeout(promise, ms, what) {
   ]).finally(() => clearTimeout(timer))
 }
 
+/** A pass-through in front of the daemon that counts the event connection. The worker that
+ * shares one connection among the tabs makes its requests outside any page's network log, so
+ * the count is taken where every request arrives. */
+export class CountingProxy {
+  streams = 0
+  open = 0
+  maxOpen = 0
+  controls = 0
+  #server = null
+
+  /** Forgets what was counted; the connections open now stay counted as open. */
+  reset() {
+    this.streams = 0
+    this.controls = 0
+    this.maxOpen = this.open
+  }
+
+  snapshot() {
+    return { streams: this.streams, open: this.open, maxOpen: this.maxOpen, controls: this.controls }
+  }
+
+  listen(upstreamPort) {
+    this.#server = http.createServer((req, res) => {
+      const path = (req.url ?? '').split('?')[0]
+      const stream = req.method === 'GET' && path === '/api/streams'
+      if (stream) {
+        this.streams++
+        this.open++
+        this.maxOpen = Math.max(this.maxOpen, this.open)
+      }
+      if (req.method === 'PUT' && path === '/api/streams/subscriptions') this.controls++
+      const up = http.request(
+        { host: '127.0.0.1', port: upstreamPort, path: req.url, method: req.method, headers: { ...req.headers, host: `127.0.0.1:${upstreamPort}` } },
+        (answer) => {
+          res.writeHead(answer.statusCode ?? 502, answer.headers)
+          answer.pipe(res)
+        },
+      )
+      up.on('error', () => res.destroy())
+      let closed = false
+      res.on('close', () => {
+        up.destroy()
+        if (stream && !closed) { closed = true; this.open-- }
+      })
+      req.pipe(up)
+    })
+    return new Promise((ok, fail) => {
+      this.#server.on('error', fail)
+      this.#server.listen(0, '127.0.0.1', () => ok(this.#server.address().port))
+    })
+  }
+
+  close() {
+    this.#server?.closeAllConnections?.()
+    return new Promise((ok) => (this.#server ? this.#server.close(() => ok()) : ok()))
+  }
+}
+
 /** One disposable daemon, web server and browser. `stop` closes all of them,
  * whatever failed before it. */
 export class Session {
@@ -107,9 +172,13 @@ export class Session {
   #browser = null
   #contexts = []
   dataDir = null
+  /** The address pages and probes use: the counting proxy in front of the daemon. */
   daemon = null
+  upstream = null
   web = null
   seeded = null
+  proxy = new CountingProxy()
+  #daemonArgs = null
 
   async start({ web }) {
     this.dataDir = join(ROOT, 'target', 'tmp', `perf-${Date.now()}-${randomUUID().slice(0, 8)}`)
@@ -119,14 +188,16 @@ export class Session {
     this.seeded = JSON.parse(await run(BIN.seed, [db, projectDir]))
     const port = await freePort()
     const webPort = await freePort()
-    this.daemon = `http://127.0.0.1:${port}`
+    this.upstream = `http://127.0.0.1:${port}`
     this.web = `http://127.0.0.1:${webPort}`
-    this.#spawn('daemon', BIN.shadows, [
+    this.daemon = `http://127.0.0.1:${await this.proxy.listen(port)}`
+    this.#daemonArgs = [
       'serve', '--db', db, '--bind', `127.0.0.1:${port}`,
       '--harness', BIN.fakeAcp, '--node', BIN.fakeAcp, '--adapter', BIN.fakeAcp,
       '--allow-origin', this.web,
-    ])
-    await waitHttp(`${this.daemon}/api/projects`, 60_000)
+    ]
+    this.#spawn('daemon', BIN.shadows, this.#daemonArgs)
+    await waitHttp(`${this.upstream}/api/projects`, 60_000)
     if (web) {
       const out = join(this.dataDir, 'web')
       const vite = join(ROOT, 'web', 'node_modules', 'vite', 'bin', 'vite.js')
@@ -142,12 +213,27 @@ export class Session {
     return this.seeded
   }
 
-  #spawn(name, cmd, args, opts = {}) {
-    const log = createWriteStream(join(this.dataDir, `${name}.log`))
+  #spawn(name, cmd, args, { append = false, ...opts } = {}) {
+    const log = createWriteStream(join(this.dataDir, `${name}.log`), { flags: append ? 'a' : 'w' })
     const child = spawn(cmd, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], ...opts })
     child.stdout.pipe(log)
     child.stderr.pipe(log)
     this.#children.push(child)
+  }
+
+  /** Stops the daemon and starts it again on the same database and port. */
+  async restartDaemon() {
+    const [daemon] = this.#children
+    await new Promise((ok) => {
+      daemon.once('exit', ok)
+      if (process.platform === 'win32') {
+        try { execFileSync('taskkill', ['/pid', String(daemon.pid), '/T', '/F'], { stdio: 'ignore' }) } catch { daemon.kill('SIGKILL') }
+      } else daemon.kill('SIGKILL')
+    })
+    this.#children.shift()
+    this.#spawn('daemon', BIN.shadows, this.#daemonArgs, { append: true })
+    this.#children.unshift(this.#children.pop())
+    await waitHttp(`${this.upstream}/api/projects`, 60_000)
   }
 
   pids() {
@@ -199,6 +285,7 @@ export class Session {
         await withTimeout(exited, 10_000, 'process exit').catch(() => {})
       }
     }
+    await this.proxy.close()
     if (this.dataDir && !process.env.PERF_KEEP) {
       // SQLite's files can stay locked for a moment after the daemon exits.
       for (let i = 0; i < 10; i++) {
@@ -424,18 +511,52 @@ async function projectsQueue(s, page, net) {
   return { queueMs: net.last(url)?.queueMs ?? null, totalMs }
 }
 
+export const PROBES = 30
+
+/** The first probe as the baseline took it, then the rest of ${PROBES}: the 95th percentile of their
+ * total times, and how many did not answer in time. */
+async function probed(s, page, net) {
+  const first = await projectsQueue(s, page, net)
+  const totals = [first.totalMs]
+  let timeouts = 0
+  for (let i = 1; i < PROBES; i++) {
+    try {
+      totals.push((await projectsQueue(s, page, net)).totalMs)
+    } catch {
+      timeouts++
+    }
+  }
+  totals.sort((x, y) => x - y)
+  return { ...first, probeP95Ms: totals[Math.max(0, Math.ceil(totals.length * 0.95) - 1)], probeTimeouts: timeouts }
+}
+
+/** What the counting proxy saw since `reset`, as case metrics. */
+const streamsSeen = (s) => {
+  const { streams, maxOpen, open, controls } = s.proxy.snapshot()
+  return { streamRequests: streams, maxOpenStreams: maxOpen, openStreams: open, controlPuts: controls }
+}
+
+function exactlyOne(name, seen) {
+  if (seen.streamRequests !== 1) throw new Error(`${name}: ${seen.streamRequests} GET /api/streams requests across all tabs, not 1`)
+}
+
 async function windowsCase(s, n) {
   const context = await s.context()
   const thread = s.seeded.threads[0].id
+  s.proxy.reset()
   const pages = []
   for (let i = 0; i < n; i++) pages.push(await openThread(s, context, thread))
   await pages[0].net.settle()
-  return projectsQueue(s, pages[0].page, pages[0].net)
+  const probe = await probed(s, pages[0].page, pages[0].net)
+  const seen = streamsSeen(s)
+  if (n >= 6) exactlyOne(`${n} windows`, seen)
+  return { ...probe, ...seen }
 }
 
 async function tabsBurstCase(s) {
   const context = await s.context()
   const thread = s.seeded.threads[0].id
+  s.proxy.reset()
   const opened = []
   const started = Date.now()
   for (let i = 0; i < 10; i++) {
@@ -447,24 +568,94 @@ async function tabsBurstCase(s) {
   const openedMs = Date.now() - started
   const last = opened.at(-1)
   await withTimeout(last.load, CASE_TIMEOUT_MS, 'the tenth tab loads')
-  return { openedMs, ...(await projectsQueue(s, last.page, last.net)) }
+  const probe = await probed(s, last.page, last.net)
+  const seen = streamsSeen(s)
+  exactlyOne('10 tabs', seen)
+  return { openedMs, ...probe, ...seen }
+}
+
+/** A page's own visibility handling, driven the way the browser drives it. Headless Chrome keeps a
+ * minimized window visible, so `hidden` is set on the page and `visibilitychange` dispatched. */
+function hidePage(page) {
+  return page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
 }
 
 async function hiddenCase(s) {
   const context = await s.context()
   const thread = s.seeded.threads[0].id
+  s.proxy.reset()
   const pages = []
   for (let i = 0; i < 6; i++) pages.push(await openThread(s, context, thread))
-  for (const { page } of pages.slice(1)) {
-    const cdp = await context.newCDPSession(page)
-    const { windowId } = await cdp.send('Browser.getWindowForTarget')
-    await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'minimized' } })
-  }
+  for (const { page } of pages.slice(1)) await hidePage(page)
   const hidden = []
   for (const { page } of pages.slice(1)) hidden.push((await pageState(page)).visibility)
   if (!hidden.every((v) => v === 'hidden')) throw new Error(`tabs not hidden: ${hidden.join(',')}`)
   await sleep(HIDDEN_GRACE_MS + 5_000)
-  return projectsQueue(s, pages[0].page, pages[0].net)
+  const probe = await probed(s, pages[0].page, pages[0].net)
+  const seen = streamsSeen(s)
+  // One visible tab still holds the one connection; the five hidden ones have released their keys.
+  if (seen.openStreams !== 1) throw new Error(`${seen.openStreams} event connections open after the grace, not 1`)
+  return { ...probe, ...seen }
+}
+
+/** An older conversation read from its end upward: the first visible entry's place in the view the
+ * moment the reader reaches the top, and again once the page above has arrived. */
+async function anchorCase(s, { size, id }) {
+  const context = await s.context()
+  const { page, net } = await openThread(s, context, id)
+  await net.settle()
+  net.reset()
+  // Scrolled to near the top in one step, the row then at the top of the view is noted once its
+  // rows are drawn, as close to the scroll event that asks for the page above as a page can be read.
+  const before = await page.evaluate(async () => {
+    const scroller = document.querySelector('li[data-index]').closest('.overflow-y-auto')
+    scroller.scrollTop = 120
+    // The rows for this place are mounted two frames on.
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const top = scroller.getBoundingClientRect().top
+    const row = [...scroller.querySelectorAll('li[data-index]')].find((el) => el.getBoundingClientRect().bottom > top + 1)
+    // A row is told by the number in its seeded heading: its key is not in the page, and its text
+    // changes once its markdown is drawn.
+    return row ? { text: /heading (\d+)/.exec(row.textContent)?.[0] ?? null, offset: row.getBoundingClientRect().top - top } : null
+  })
+  if (before === null || before.text === null) throw new Error('no seeded entry was visible')
+  await net.settle(1000)
+  await sleep(500)
+  const after = await page.evaluate((text) => {
+    const scroller = document.querySelector('li[data-index]').closest('.overflow-y-auto')
+    const el = [...scroller.querySelectorAll('li[data-index]')].find((li) => li.textContent.includes(text))
+    return el ? el.getBoundingClientRect().top - scroller.getBoundingClientRect().top : null
+  }, before.text)
+  const older = Object.entries(net.byRoute()).filter(([route]) => route.includes('/entries/page')).reduce((n, [, row]) => n + row.requests, 0)
+  return { size, olderPageReads: older, anchorDriftPx: after === null ? Infinity : Math.abs(after - before.offset) }
+}
+
+/** The daemon restarted under open tabs: they reconnect, once each, without a loop. */
+async function recoveryCase(s) {
+  const context = await s.context()
+  const thread = s.seeded.threads[0].id
+  const pages = []
+  for (let i = 0; i < 3; i++) pages.push(await openThread(s, context, thread))
+  await pages[0].net.settle()
+  s.proxy.reset()
+  await s.restartDaemon()
+  await sleep(15_000)
+  const seen = streamsSeen(s)
+  if (seen.openStreams !== 1) throw new Error(`${seen.openStreams} event connections open after the restart, not 1`)
+  if (seen.streamRequests > 5) throw new Error(`${seen.streamRequests} reconnects in 15 s: a loop`)
+  const probe = await projectsQueue(s, pages[0].page, pages[0].net)
+  return { ...probe, ...seen }
+}
+
+/** Closes every page and counts what stays open at the daemon. */
+async function leftOpen(s) {
+  await s.closeContexts()
+  await sleep(2_000)
+  return s.proxy.snapshot().open
 }
 
 async function liveCase(s, prompt) {
@@ -473,17 +664,30 @@ async function liveCase(s, prompt) {
   await net.settle()
   const before = await pageState(page)
   net.reset()
+  // Every entry the page was sent while the turn ran, by ordinal.
+  const received = []
+  const read = []
+  page.on('response', (res) => {
+    if (!res.url().includes('/entries/page')) return
+    read.push(res.json().then((body) => { for (const entry of body.items) received.push(entry.ordinal) }).catch(() => {}))
+  })
   const started = Date.now()
   const appended = await runTurn(s.daemon, s.seeded.live, prompt)
   const tools = appended.filter((e) => e.kind === 'ToolCall').length
   if (tools !== 100) throw new Error(`${prompt} appended ${tools} tool calls, not 100`)
   await net.settle()
+  await Promise.all(read)
   const after = await pageState(page)
+  const got = new Set(received)
+  const routes = net.byRoute()
   return {
     turnMs: Date.now() - started,
     appended: appended.length,
     bytes: net.totalBytes(),
-    routes: net.byRoute(),
+    routes,
+    missingDurables: appended.filter((entry) => !got.has(entry.ordinal)).length,
+    duplicateEntries: received.length - got.size,
+    fullEntryReadsAfterMount: routes['GET /api/threads/{id}/entries']?.requests ?? 0,
     longTasks: after.longTasks - before.longTasks,
     longTaskMs: after.longTaskMs - before.longTaskMs,
     domRows: after.rows,
@@ -532,42 +736,152 @@ function table(results) {
 
 const round = (x) => (Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10)
 
+// ---------------------------------------------------------------- the comparison
+
+/** What a baseline taken before the fixture was recorded is read as. */
+export const FIXTURE = { seed: 'perf-v1', viewport: '1280x900', buildMode: 'debug' }
+
+/** What a candidate must show, whatever the speed. */
+export const REQUIRED = {
+  missingDurables: (v) => v === 0,
+  duplicateEntries: (v) => v === 0,
+  openAfterCleanup: (v) => v === 0,
+  anchorDriftPx: (v) => v <= 2,
+  fullEntryReadsAfterMount: (v) => v === 0,
+  ssePerBrowser: (v) => v === 1,
+  probeTimeouts: (v) => v === 0,
+  probeP95Ms: (v) => v < 1000,
+}
+
+const SLOWER = ['firstEntryMs', 'longTaskMs', 'heapBytes', 'bytes']
+const major = (version) => String(version).split('.')[0]
+
+/** Whether `candidate` may be accepted against `baseline`: the same fixture, every baseline
+ * scenario present and passing, and every required outcome met. A scenario or a figure that is
+ * not there is named as missing, never read as zero. Slower figures are listed, not failed. */
+export function compare(baseline, candidate) {
+  const failures = []
+  const regressions = []
+  const b = { ...FIXTURE, ...(baseline.fixture ?? {}) }
+  const c = { ...FIXTURE, ...(candidate.fixture ?? {}) }
+  for (const key of Object.keys(FIXTURE)) {
+    if (b[key] !== c[key]) failures.push(`not comparable: ${key} is ${b[key]} in the baseline and ${c[key]} in the candidate`)
+  }
+  if (major(baseline.browserVersion) !== major(candidate.browserVersion)) {
+    failures.push(`not comparable: browser ${baseline.browserVersion} in the baseline, ${candidate.browserVersion} in the candidate`)
+  }
+  if (failures.length) return { passed: false, failures, regressions }
+  const now = new Map(candidate.results.map((r) => [r.name, r]))
+  for (const base of baseline.results) {
+    const found = now.get(base.name)
+    if (found === undefined) { failures.push(`missing scenario: ${base.name}`); continue }
+    if (found.runs.length === 0) failures.push(`missing runs: ${base.name}`)
+    if (found.failures > 0) failures.push(`failed: ${base.name} (${found.failures} of ${found.runs.length} runs)`)
+    for (const metric of SLOWER) {
+      const was = base.summary[metric]?.median
+      const is = found.summary[metric]?.median
+      if (typeof was === 'number' && typeof is === 'number' && was > 0 && is > was * 1.1) {
+        regressions.push(`${base.name} ${metric}: ${Math.round(was)} to ${Math.round(is)}`)
+      }
+    }
+  }
+  for (const result of candidate.results) {
+    if (!baseline.results.some((r) => r.name === result.name) && result.failures > 0) {
+      failures.push(`failed: ${result.name} (${result.failures} of ${result.runs.length} runs)`)
+    }
+  }
+  for (const [name, holds] of Object.entries(REQUIRED)) {
+    const value = candidate.acceptance?.[name]
+    if (typeof value !== 'number') failures.push(`missing: ${name}`)
+    else if (!holds(value)) failures.push(`${name} is ${value}`)
+  }
+  return { passed: failures.length === 0, failures, regressions }
+}
+
+/** The worst of a figure over the cases that carry it; undefined when none does. */
+function worst(results, metric, only = () => true) {
+  const values = results.filter(only).map((r) => r.summary[metric]?.worst).filter((v) => typeof v === 'number')
+  return values.length ? Math.max(...values) : undefined
+}
+
+export function acceptanceOf(results, openAfterCleanup) {
+  const probes = (r) => r.name.startsWith('projects GET')
+  const shared = (r) => r.name === 'projects GET, 6 visible' || r.name === 'projects GET, 10 tabs in 2 s'
+  return {
+    missingDurables: worst(results, 'missingDurables'),
+    duplicateEntries: worst(results, 'duplicateEntries'),
+    openAfterCleanup,
+    anchorDriftPx: worst(results, 'anchorDriftPx'),
+    fullEntryReadsAfterMount: worst(results, 'fullEntryReadsAfterMount'),
+    // One connection for the whole browser, whatever the number of tabs.
+    ssePerBrowser: worst(results, 'streamRequests', shared),
+    probeTimeouts: worst(results, 'probeTimeouts', probes),
+    probeP95Ms: worst(results, 'probeP95Ms', probes),
+  }
+}
+
+// ---------------------------------------------------------------- main
+
 async function main() {
   const args = process.argv.slice(2)
-  const phase = args[args.indexOf('--phase') + 1]
-  if (!args.includes('--phase') || !phase) throw new Error('usage: measure.mjs --phase <name> [--reps 5]')
-  const reps = args.includes('--reps') ? Number(args[args.indexOf('--reps') + 1]) : 5
+  const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined)
+  const phase = value('--phase')
+  if (!phase) throw new Error('usage: measure.mjs --phase <name> [--reps 5] [--baseline <json>]')
+  const reps = args.includes('--reps') ? Number(value('--reps')) : 5
+  const baselinePath = value('--baseline')
+  if (phase === 'candidate' && baselinePath === undefined) throw new Error('a candidate is compared to a baseline: --baseline <json>')
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT }).toString().trim()
   await buildBinaries()
   const s = new Session()
   const results = []
   let browserVersion = null
+  let openAfterCleanup
   try {
     await s.start({ web: true })
     browserVersion = (await s.browser()).version()
     for (const thread of s.seeded.threads) {
       results.push(await repeat(s, `history ${thread.size}`, reps, () => historyCase(s, thread)))
     }
+    for (const thread of s.seeded.threads.filter((t) => t.size >= 580)) {
+      results.push(await repeat(s, `anchor ${thread.size}`, reps, () => anchorCase(s, thread)))
+    }
     for (const n of [1, 4, 6]) {
       results.push(await repeat(s, `projects GET, ${n} visible`, reps, () => windowsCase(s, n)))
     }
     results.push(await repeat(s, 'projects GET, 10 tabs in 2 s', reps, () => tabsBurstCase(s)))
     results.push(await repeat(s, 'projects GET, 5 hidden after grace', reps, () => hiddenCase(s)))
+    results.push(await repeat(s, 'daemon restart under 3 tabs', reps, () => recoveryCase(s)))
     results.push(await repeat(s, 'live turn, burst of 100', reps, () => liveCase(s, 'perf-burst-100')))
     results.push(await repeat(s, 'live turn, 100 spaced', reps, () => liveCase(s, 'perf-spaced-100')))
+    openAfterCleanup = await leftOpen(s)
   } finally {
     await s.stop()
   }
   const out = join(HERE, 'results')
   mkdirSync(out, { recursive: true })
   const stamp = new Date().toISOString().replace(/[:.]/g, '-')
-  const record = { phase, sha, reps, browserVersion, platform: process.platform, at: new Date().toISOString(), results }
+  const record = {
+    phase, sha, reps, browserVersion, platform: process.platform, at: new Date().toISOString(),
+    fixture: FIXTURE, acceptance: acceptanceOf(results, openAfterCleanup), results,
+  }
+  let verdict = ''
+  let passed = true
+  if (baselinePath !== undefined) {
+    const answer = compare(JSON.parse(readFileSync(baselinePath, 'utf8')), record)
+    passed = answer.passed
+    verdict = [
+      `\n**${passed ? 'Accepted' : 'Refused'}** against ${baselinePath}.\n`,
+      ...answer.failures.map((f) => `- ${f}`),
+      ...(answer.regressions.length ? ['\nSlower than 110% of the baseline (rerun before accepting):', ...answer.regressions.map((r) => `- ${r}`)] : []),
+    ].join('\n')
+  }
   writeFileSync(join(out, `${phase}-${stamp}.json`), JSON.stringify(record, null, 2))
-  const md = `# ${phase} at ${sha}\n\nBrowser ${browserVersion}, ${reps} repetitions.\n\n${table(results)}\n`
+  const md = `# ${phase} at ${sha}\n\nBrowser ${browserVersion}, ${reps} repetitions.\n\n${table(results)}\n${verdict}\n`
   writeFileSync(join(out, `${phase}-${stamp}.md`), md)
   process.stdout.write(md)
   const incomplete = results.filter((r) => r.runs.length !== reps)
   if (incomplete.length) throw new Error(`incomplete: ${incomplete.map((r) => r.name).join(', ')}`)
+  if (!passed) process.exitCode = 1
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

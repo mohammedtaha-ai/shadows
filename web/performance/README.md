@@ -29,9 +29,16 @@ then removed. Set `PERF_KEEP=1` to keep it, with the daemon's and web's logs.
 From the repository root, after `npm ci --prefix web/performance`:
 
 ```sh
-node --test web/performance/measure.test.mjs            # the fixture and cleanup
+node --test web/performance/measure.test.mjs            # the fixture, the cleanup and the comparison
 node web/performance/measure.mjs --phase baseline       # the matrix, 5 repetitions
+node web/performance/measure.mjs --phase candidate \
+  --baseline web/performance/results/baseline-<time>.json   # the matrix, then the verdict
+node web/performance/acceptance.mjs <candidate.json> <baseline.json>   # the verdict alone
 ```
+
+`PERF_BIN_DIR` names a folder holding copies of `shadows`, `fake-acp` and
+`seed_performance`: the binaries are then used as they are and not built, so a daemon
+running from `target/debug` cannot block the link.
 
 The matrix writes `results/<phase>-<time>.json` (every run) and `.md` (median and
 worst per metric) here, and prints the table. A case that times out is kept as a
@@ -42,8 +49,31 @@ failure. A failed baseline is allowed; an incomplete one exits non-zero.
 - Opening each conversation cold: first visible entry, bytes and requests per route,
   long tasks, DOM rows (`[data-entry-kind]`), and the JS heap after settling.
 - The time a `GET /api/projects` waits in Chrome's queue, from Chrome's network
-  timing. It is measured with 1, 4 and 6 windows open on a conversation, with 10
-  tabs opened within 2 s, and with 5 of 6 windows minimized past the 30 s
-  hidden-page grace.
+  timing (the first probe), then 30 probes in all: their 95th percentile and how many
+  did not answer in time. It is measured with 1, 4 and 6 windows open on a
+  conversation, with 10 tabs opened within 2 s, and with 5 of 6 windows hidden past the
+  hidden-page grace. Headless Chrome keeps a minimized window visible, so the case sets
+  `hidden` on the page and dispatches `visibilitychange`, which is what the page's own
+  handling reads.
+- The event connection, counted by a pass-through in front of the daemon (the shared
+  worker's requests are not in a page's network log): `GET /api/streams` requests across
+  all tabs, the most open at once, the connections open at the end, and the control
+  `PUT`s apart. The 6-window and 10-tab cases fail unless there is exactly one request.
+- Reading an older conversation upward: the first visible entry's place before and after
+  the page above arrives (`anchorDriftPx`), for the 580, 1,000 and 10,000 conversations.
+- The daemon restarted under 3 open tabs: they reconnect without a loop, one connection
+  open at the end.
 - One live turn with a burst of 100 tool calls, and one with 100 calls 100 ms
   apart. For each: bytes and requests fetched during the turn, and its long tasks.
+
+## The verdict
+
+`compare(baseline, candidate)` in `measure.mjs` refuses a candidate from another
+fixture seed, viewport, build mode or browser major (a baseline written before the
+fixture was recorded is read as seed `perf-v1`, 1280x900, debug), a baseline scenario
+that is missing or failed, and any of these: a durable entry the page never received or
+received twice, a connection left open after every page closed, an anchor drift over 2 px,
+a whole-array entries read after mount, more than one event connection for the browser, a
+probe that did not answer, a probe p95 of 1 s or more. A figure that was not measured is
+missing, never zero. A median more than 10% above the baseline is listed for a rerun, not
+refused. The candidate's `acceptance` figures are the worst over every run.

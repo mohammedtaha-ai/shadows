@@ -41,7 +41,7 @@ shared request are done.
 - F-187 · P8b Connect refresh, streamed reply and editable cards (after F-185); it also releases a thread's flights on final unmount, which F-186 left with no caller yet (done)
 - F-188 · P9a Measure logical blocks and preserve row state (done)
 - F-189 · P9b Return to current output with NYLRA (done)
-- F-190 · P10 Compare the baseline and prove recovery (after F-192)
+- F-190 · P10 Compare the baseline and prove recovery (after F-192) (done)
 - F-191 · R4 The web reads the versions (after B-307) (done)
 - F-192 · P11b Every tab shares one event connection through a worker (after B-309; packet P11b of the [approved plan](plans/2026-12-18-one-stream-per-browser.md), Mohammed, 2026-12-18) (done)
 
