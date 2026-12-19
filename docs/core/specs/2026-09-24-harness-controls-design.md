@@ -105,6 +105,19 @@ and Claude's (§12.7).
 5. **Restart.** Adapters do not outlive the daemon. Recovery (§8.6) is
    unchanged: a turn a previous runtime left non-terminal becomes `Interrupted`,
    and the conversation continues by resuming its harness session.
+6. **An expired session.** Claude Code deletes a session's transcript after
+   `cleanupPeriodDays` (30 by default), and the adapter then answers
+   `session/resume` with `-32002` "Resource not found" (found on testing4's
+   threads, 2026-12-19). The opening does not fail: it sends `session/new` on the
+   same connection, records the new session as the thread's in place of the
+   expired one at once (the one exception to "recorded when its first turn
+   ends"), and forgets what the thread's session heard as a compaction does
+   (`PlannerContextForgotten`, reason `session_expired`; the planner context
+   spec §4.3), so the next turn carries the planning context and every
+   instructions and standards change since the new session opened. The old
+   conversation's messages are not replayed to the harness; the thread's entries
+   stay. Any other resume failure is still `HARNESS_START_FAILED`. Codex's
+   `thread/resume` failures are not classified this way.
 
 What `session/new` is given in this milestone: the project directory, no MCP
 servers, and no `_meta.claudeCode.options`. Milestone 0 ran Claude with its

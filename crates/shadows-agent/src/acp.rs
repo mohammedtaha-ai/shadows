@@ -24,6 +24,9 @@ pub enum AcpError {
     Closed,
     #[error("ACP request failed: {0}")]
     Rpc(String),
+    /// The adapter holds no session under the id this resume named.
+    #[error("ACP session {0} does not exist")]
+    SessionNotFound(String),
 }
 
 #[derive(Clone)]

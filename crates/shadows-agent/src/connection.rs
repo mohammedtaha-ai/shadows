@@ -17,6 +17,10 @@ pub enum ConnectionError {
     Rpc(String),
     #[error("invalid harness protocol: {0}")]
     Protocol(&'static str),
+    /// A resume named a session the harness does not hold; the caller may
+    /// open a new one on the same connection.
+    #[error("harness session {0} does not exist")]
+    SessionNotFound(String),
 }
 
 impl From<crate::acp::AcpError> for ConnectionError {
@@ -24,6 +28,7 @@ impl From<crate::acp::AcpError> for ConnectionError {
         match error {
             crate::acp::AcpError::Closed => Self::Closed,
             crate::acp::AcpError::Rpc(message) => Self::Rpc(message),
+            crate::acp::AcpError::SessionNotFound(session) => Self::SessionNotFound(session),
         }
     }
 }

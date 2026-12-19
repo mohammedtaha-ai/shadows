@@ -1,3 +1,4 @@
+# 0100 lets a context_forget row record reason session_expired (Harness renews a session the harness no longer holds).
 # 0099 records the skills turned off inside a plugin granted to a role, owned by Extensions.
 # 0098 records project native access revisions, enabled decisions and package generations, all owned by Extensions.
 # 0097 records native provider claims and observed outcomes owned by Extensions.

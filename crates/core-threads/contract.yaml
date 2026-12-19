@@ -329,6 +329,7 @@ functions:
     set_card_in: "(conn, thread, entry, card) -> Result<(), StorageError>; NotFound(thread_entry) when the entry is not the thread's"
     user_operations_in: "(conn, thread) -> Result<Vec<String>, StorageError>; UserMessage operation ids by descending ordinal"
     record_harness_session_in: "(conn, thread, session) -> Result<bool, StorageError>; first write wins"
+    replace_harness_session_in: "(conn, thread, expired, session) -> Result<bool, StorageError>; only while expired is the recorded session; no command or event"
 
 enums:
   ThreadsError:
@@ -385,6 +386,7 @@ shared_in_transaction:
   set_card_in: Turns records a question's chosen option in its card, in the answer transaction.
   user_operations_in: Turns reads user-entry operation ids in descending ordinal order.
   record_harness_session_in: Turns records the first completed session without replacing it.
+  replace_harness_session_in: Harness records the session an opening started in place of one the harness no longer holds, in the forget write that journals it.
   title_from_harness_in: Harness writes generated titles in dispatch order in its own transaction.
   profile_in: Turns reads the immutable profile to remember agent-scoped settings.
   append_entry_in: "Design's vision proposal write (design/store/proposals.rs propose_vision_in), Turns' start (turns/store/turn.rs start_turn), Plans' approval (plans/store/edit.rs approve_plan) and plan_show (plans/store/view.rs show_plan): each writes its entry in the write that records its command, so the entry and the command commit together"
@@ -397,6 +399,7 @@ called_by_other_services:
   turn_context_in: "Harness (mod.rs, live.rs, setup.rs), Turns::send_with, Design::planner_approver and Plans::approve_as_planner read thread facts before session or turn work; NotFound for an unknown or removed thread"
   append_entry_in: "Turns (turns/turn.rs persist): a turn's watcher appends the agent's entries as they arrive, each in its own write"
   record_harness_session_in: "Turns (turns/turn.rs watch_turn): the watcher records the session id the harness answered, once, while it is NULL"
+  replace_harness_session_in: "Harness (store/context_record.rs forget_context, Forget::SessionExpired): an opening whose resume the harness answered session-not-found records its new session at once (planner_live::live_an_expired_claude_session_is_replaced_by_a_new_one)"
   title_from_harness_in: "Harness (harness/titles.rs keep_titles): the title a session's harness sends (§12.3), written in the order it sent them, outside any turn: the adapter sends it after the turn has answered"
 
 

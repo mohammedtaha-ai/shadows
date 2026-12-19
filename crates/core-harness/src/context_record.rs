@@ -44,19 +44,7 @@ impl Harness {
         thread: &ThreadId,
         forget: Forget,
     ) -> Result<(), HarnessError> {
-        match self.store.forget_context(thread, &forget).await? {
-            Forgot::Aylul => match forget {
-                Forget::Compaction { .. } => Ok(()),
-                Forget::Request { .. } => Err(HarnessError::InvalidCommand(
-                    "an AYLUL thread has no planning context".into(),
-                )),
-            },
-            Forgot::Replayed => Ok(()),
-            Forgot::Written { parent_prompt } => {
-                self.sessions.setups.reset(thread, parent_prompt);
-                Ok(())
-            }
-        }
+        self.sessions.forget_heard(thread, forget).await
     }
 
     pub async fn context_record(
@@ -64,5 +52,30 @@ impl Harness {
         op: &OperationId,
     ) -> Result<Option<(CarriedContext, bool)>, StorageError> {
         self.store.context_record(op).await
+    }
+}
+
+impl super::sessions::Sessions {
+    /// `Harness::forget_context`'s rule, here so an opening that renews an
+    /// expired session applies it while it holds the thread's slot.
+    pub(crate) async fn forget_heard(
+        &self,
+        thread: &ThreadId,
+        forget: Forget,
+    ) -> Result<(), HarnessError> {
+        let store = super::store::HarnessStore::with_storage(self.storage.clone());
+        match store.forget_context(thread, &forget).await? {
+            Forgot::Aylul => match forget {
+                Forget::Compaction { .. } | Forget::SessionExpired { .. } => Ok(()),
+                Forget::Request { .. } => Err(HarnessError::InvalidCommand(
+                    "an AYLUL thread has no planning context".into(),
+                )),
+            },
+            Forgot::Replayed => Ok(()),
+            Forgot::Written { parent_prompt } => {
+                self.setups.reset(thread, parent_prompt);
+                Ok(())
+            }
+        }
     }
 }

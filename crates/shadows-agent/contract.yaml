@@ -34,7 +34,7 @@ modules:
 
 functions:
   Connection::open: Initializes ACP v1 over the managed process pipes.
-  Connection::start_session: Sends new, resume, or fork followed by resume, in the cwd it is given; the setup's permission rules travel in settings.permissions.allow.
+  Connection::start_session: Sends new, resume, or fork followed by resume, in the cwd it is given; the setup's permission rules travel in settings.permissions.allow. A resume the adapter answers with -32002 (Resource not found) is AcpError::SessionNotFound(id), ConnectionError::SessionNotFound through ManagedConnection; every other failure keeps from_rpc's Rpc or Closed. Held live by planner_live::live_an_expired_claude_session_is_replaced_by_a_new_one.
   Connection::prompt_blocks: Sends ordered content and reports completion with optional usage.
   Connection::steer_blocks: Sends the adapter steering extension without starting an idle prompt.
   Connection::stop_task: Requests the adapter to stop one background task.

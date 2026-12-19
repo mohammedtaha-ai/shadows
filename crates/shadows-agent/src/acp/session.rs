@@ -140,7 +140,7 @@ impl Connection {
                     .send_request(resume(id.clone()))
                     .block_task()
                     .await
-                    .map_err(AcpError::from_rpc)?;
+                    .map_err(|error| AcpError::from_resume(error, &id))?;
                 (id, r.config_options)
             }
             SessionStart::Fork(src) => {

@@ -140,6 +140,11 @@ impl HarnessStore {
             .write_txn(move |conn| {
                 Box::pin(async move {
                     let context = Threads::turn_context_in(conn, &thread).await?;
+                    // Every harness continues in the session that replaced the expired one.
+                    if let Forget::SessionExpired { expired, session } = &forget {
+                        Threads::replace_harness_session_in(conn, &thread, expired, session)
+                            .await?;
+                    }
                     if context.harness == policy::AYLUL {
                         return Ok(Forgot::Aylul);
                     }
@@ -161,6 +166,7 @@ impl HarnessStore {
                             }
                             ("request", None, None, Some(ctx))
                         }
+                        Forget::SessionExpired { .. } => ("session_expired", None, None, None),
                     };
                     let actor = match &ctx {
                         Some(ctx) => Actor::user(&ctx.principal_id),
@@ -198,11 +204,14 @@ impl HarnessStore {
                         )
                         .await?;
                     }
+                    // A renewed session opened with its own prompt, never a fork's parent's.
+                    let renewed = matches!(forget, Forget::SessionExpired { .. });
                     Ok(Forgot::Written {
-                        parent_prompt: crate::Harness::keeps_parent_prompt(
-                            &context.harness,
-                            context.fork_session_id.is_some(),
-                        ),
+                        parent_prompt: !renewed
+                            && crate::Harness::keeps_parent_prompt(
+                                &context.harness,
+                                context.fork_session_id.is_some(),
+                            ),
                     })
                 })
             })
