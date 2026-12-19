@@ -227,7 +227,7 @@ when the contract breaks; an addition old readers ignore keeps the number. Core 
 line's `v`) and desktop ↔ sidecar (`sidecar`, the `hello` method) protocols are checked by
 their own pairs, not announced by Core. MCP, the database's migrations and the CLIs'
 transcripts are not ours to number. (Mohammed, 2026-12-16; plan
-`docs/backend/plans/2026-12-16-versions-and-releases.md`.)
+`docs/backend/plans/2026-12-16-versions-and-releases.md` at `1e566ff`.)
 
 1. Each protocol's number is one constant in its owner's code; Core's live in `shadows-http`
    (`version.rs`). The web never types them: its `gen:api` writes the numbers it was built
@@ -298,8 +298,8 @@ extension reads `Read(130)`, native changes `Finish(100)`, native reconcile and 
 client's deadline (server deadline + 5 s), and a 504 `ErrorBody` (`REQUEST_TIMEOUT`, "The
 request timed out."); a `Finish` operation also a 503 `ErrorBody` (`REQUEST_BUSY`) with
 `Retry-After`, which CORS exposes. (Request:
-`docs/shared/requests/2026-12-16-performance-deadlines.md`; plan
-`docs/frontend/plans/2026-12-16-performance.md`, P2a and P2b.)
+`docs/shared/requests/2026-12-16-performance-deadlines.md` at `1e566ff`; plan
+`docs/frontend/plans/2026-12-16-performance.md` at `1e566ff`, P2a and P2b.)
 
 ---
 
