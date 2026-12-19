@@ -77,7 +77,7 @@ impl Failure {
         }
     }
     pub(super) fn stream_control(error: shadows_core::StreamControlError) -> Self {
-        use shadows_core::StreamControlError::*;
+        use shadows_core::StreamControlError::{Conflict, Invalid, Unknown};
         let (status, code, message) = match error {
             Invalid => (
                 StatusCode::BAD_REQUEST,

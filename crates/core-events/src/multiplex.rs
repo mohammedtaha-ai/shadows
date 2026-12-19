@@ -217,7 +217,7 @@ impl StreamLease {
                     changed.ok()?;
                     self.refresh()?;
                 }
-                item = receive(&mut self.queues) => {
+                item = Queue::receive(&mut self.queues) => {
                     // Replacement can race the wakeup, even in a biased select.
                     if self.desired.has_changed().ok()? {
                         self.refresh()?;
@@ -240,32 +240,34 @@ impl StreamLease {
     }
 }
 
-// Every receiver registers the same waker. Rotation gives one turn per ready
-// key, without a second notification buffer that can contain obsolete keys.
-pub(super) async fn receive(queues: &mut VecDeque<Queue>) -> StreamItem {
-    std::future::poll_fn(|cx| {
-        for _ in 0..queues.len() {
-            let queue = queues.front_mut().unwrap();
-            let polled = queue.rx.poll_recv(cx);
-            let target = &queue.target;
-            let item = match polled {
-                Poll::Ready(Some(payload)) => Some(StreamItem {
-                    epoch: queue.epoch,
-                    key: target.key.clone(),
-                    view: target.view,
-                    generation: target.generation,
-                    payload,
-                }),
-                _ => None,
-            };
-            queues.rotate_left(1);
-            if let Some(item) = item {
-                return Poll::Ready(item);
+impl Queue {
+    // Every receiver registers the same waker. Rotation gives one turn per ready
+    // key, without a second notification buffer that can contain obsolete keys.
+    pub(super) async fn receive(queues: &mut VecDeque<Queue>) -> StreamItem {
+        std::future::poll_fn(|cx| {
+            for _ in 0..queues.len() {
+                let queue = queues.front_mut().unwrap();
+                let polled = queue.rx.poll_recv(cx);
+                let target = &queue.target;
+                let item = match polled {
+                    Poll::Ready(Some(payload)) => Some(StreamItem {
+                        epoch: queue.epoch,
+                        key: target.key.clone(),
+                        view: target.view,
+                        generation: target.generation,
+                        payload,
+                    }),
+                    _ => None,
+                };
+                queues.rotate_left(1);
+                if let Some(item) = item {
+                    return Poll::Ready(item);
+                }
             }
-        }
-        Poll::Pending
-    })
-    .await
+            Poll::Pending
+        })
+        .await
+    }
 }
 
 async fn forward(events: Arc<Events>, target: StreamTarget, tx: mpsc::Sender<StreamPayload>) {

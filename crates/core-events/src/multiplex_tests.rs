@@ -1,4 +1,4 @@
-use super::multiplex::{Queue, Registry, receive};
+use super::multiplex::{Queue, Registry};
 use super::{StreamControlError as Error, StreamKey, StreamTarget};
 use std::sync::{Arc, Weak};
 use tokio::sync::mpsc;
@@ -81,7 +81,7 @@ async fn overflow_does_not_starve_another_key() {
     }
     for id in ["hot", "cold", "hot", "cold"] {
         assert_eq!(
-            receive(&mut queues).await.key,
+            Queue::receive(&mut queues).await.key,
             StreamKey::Recheck(id.into())
         );
     }
