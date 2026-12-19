@@ -683,8 +683,10 @@ describe('the task page', () => {
     const retry = taskRunQuery('w1', 1, 1).retry
     expect(typeof retry).toBe('function')
     const shouldRetry = retry as (failures: number, error: Error) => boolean
-    expect(shouldRetry(0, new ApiError({ kind: 'daemon', status: 404, code: 'INVALID_COMMAND' }, 'not found'))).toBe(false)
-    expect(shouldRetry(0, new ApiError({ kind: 'unreachable' }, 'The daemon is not reachable'))).toBe(true)
+    // The transport tags each error with its request's method; only a GET is eligible to retry.
+    const read = { method: 'GET' }
+    expect(shouldRetry(0, new ApiError({ kind: 'daemon', status: 404, code: 'INVALID_COMMAND' }, 'not found', read))).toBe(false)
+    expect(shouldRetry(0, new ApiError({ kind: 'unreachable' }, 'The daemon is not reachable', read))).toBe(true)
   })
 
   it('the_run_keeps_reading_after_the_commit_until_the_turn_ends', async () => {
