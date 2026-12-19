@@ -37,13 +37,13 @@ export type TranscriptItem =
 
 const rowKey = (row: Row): string => (row.kind === 'entry' ? row.entry.id : row.key)
 
-export const ordinalsOfRow = (row: Row): number[] =>
+const ordinalsOfRow =(row: Row): number[] =>
   row.kind === 'entry' ? [row.entry.ordinal]
     : row.kind === 'tools' ? row.steps.flatMap((step) => (step.ordinal === null ? [] : [step.ordinal]))
       : []
 
 /** The steps of a box, to tell a large one. */
-export const stepsOf = (block: TurnBlock): number => block.summary.tools
+const stepsOf =(block: TurnBlock): number => block.summary.tools
 
 /** Every key whose choice a box keeps: its rows' keys, so a prepend that moves the first row keeps
  * the box as the reader left it. */

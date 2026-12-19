@@ -249,8 +249,10 @@ fn durable_frame(ev: &StoredEvent) -> Result<WireFrame, WireFrame> {
         .data(frame.to_string()))
 }
 
-/// The frame of a transient delivery: `delta`, `subagent`, `tool`, `todos`, `turn-end`, `usage`,
-/// `options`, `commands`, `plan-show` or `lagged`.
+/// The frame of one delivery, the same on the per-key stream and inside a multiplexed
+/// envelope: `durable` (or `fatal` for a damaged payload), `caught-up`, `fatal`, and the
+/// transient `delta`, `subagent`, `tool`, `todos`, `turn-end`, `usage`, `options`,
+/// `commands`, `plan-show` or `lagged`.
 pub(super) fn frame(delivery: Delivery) -> WireFrame {
     match delivery {
         Delivery::Delta { op, text } => WireFrame::default()

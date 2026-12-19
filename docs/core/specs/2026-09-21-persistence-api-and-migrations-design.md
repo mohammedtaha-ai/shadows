@@ -221,9 +221,9 @@ The Context Compiler derives role-specific `AgentContext` from durable truth und
 
 A protocol is the contract between two parts. Its version is a whole number that rises only
 when the contract breaks; an addition old readers ignore keeps the number. Core serves `api`
-(every `/api/…` route, its bodies and errors), `events` (the per-key streams and their frames)
-and `external_wait` (`POST /api/external/task-wait`); the multiplexed stream (`streams`) and
-paged conversation reads (`entry_pages`) join when built. The hook ↔ sidecar (`hook`, the
+(every `/api/…` route, its bodies and errors), `events` (the per-key streams and their frames),
+`streams` (the multiplexed stream), `entry_pages` (paged conversation reads) and
+`external_wait` (`POST /api/external/task-wait`). The hook ↔ sidecar (`hook`, the
 line's `v`) and desktop ↔ sidecar (`sidecar`, the `hello` method) protocols are checked by
 their own pairs, not announced by Core. MCP, the database's migrations and the CLIs'
 transcripts are not ours to number. (Mohammed, 2026-12-16; plan
@@ -233,7 +233,7 @@ transcripts are not ours to number. (Mohammed, 2026-12-16; plan
    (`version.rs`). The web never types them: its `gen:api` writes the numbers it was built
    against from `api/openapi.json` `info.x-shadows-protocols`.
 2. Core announces them at `GET /api/version`, in every mode:
-   `{"product":"shadows","core":"<version>","protocols":{"api":[1],"events":[1],"external_wait":[1]}}`.
+   `{"product":"shadows","core":"<version>","protocols":{"api":[1],"events":[1],"streams":[2],"entry_pages":[1],"external_wait":[1]}}`.
 3. One version at a time, for now: each list holds only the current version. A part keeps
    serving the previous one only once parts update separately; a list then holds two numbers
    and the tests run both. A number is never announced without code that serves it.
@@ -245,7 +245,7 @@ transcripts are not ours to number. (Mohammed, 2026-12-16; plan
    | `/api/version` answers 404 (a Core from before versions) | treats it as `api` 1 and `events` 1, without streams or pages |
    | `api` shared | starts normally |
    | `streams` not shared | uses the per-key streams |
-   | `entry_pages` not shared | reads the whole conversation as today |
+   | `entry_pages` not shared | reads the whole conversation through the array route |
    | `api` not shared | says plainly that the service is older or newer than this window, and to update or restart; makes no other call |
    | Core unreachable | the existing reconnect, then reads the versions again |
 

@@ -6,9 +6,7 @@ import { syncLoadedHead } from './entry-history'
 import { client, DAEMON_URL, unwrap, unwrapEmpty } from './transport'
 
 export type ToolCallRead = components['schemas']['ToolCallRead']
-export { readEntryPage, readProjectedEntry } from './entry-pages'
-export type { EntryPage, WindowRequest } from './entry-pages'
-export { headReadGeneration, historyQuery, historyKey, holdHistory, loadWindow, refreshProjected, syncHead, syncLoadedHead } from './entry-history'
+export { headReadGeneration, historyQuery, historyKey, holdHistory, loadWindow, refreshProjected, syncLoadedHead } from './entry-history'
 export type { History } from './entry-history'
 
 export const threadKeys = {

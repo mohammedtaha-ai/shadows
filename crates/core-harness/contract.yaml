@@ -1045,7 +1045,7 @@ obligations:
       (reason session_expired) is journalled, and the next turn carries the planning
       context and every instructions and standards change since the new session
       opened. A failure of that write fails the opening and leaves no adapter. Any
-      other resume failure is HarnessStartFailed as before. Codex's thread/resume
+      other resume failure is HarnessStartFailed. Codex's thread/resume
       errors are not classified as SessionNotFound.
     tested_by: [live_an_expired_claude_session_is_replaced_by_a_new_one]
     note: >

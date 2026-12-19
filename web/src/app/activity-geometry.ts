@@ -26,7 +26,7 @@ const turn = (x: number, y: number, degrees: number): readonly [number, number] 
 const pieceOf = (source: readonly number[]): Piece => source as unknown as Piece
 
 /** The pen's lean, in degrees; the nib group is drawn in this rotated frame. */
-export const PEN_LEAN = 43
+const PEN_LEAN = 43
 
 /** Where the pen's tip sits once the pen is drawn at its lean. */
 export const penTip = turn(0, 64, PEN_LEAN)

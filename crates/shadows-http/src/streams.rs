@@ -1,4 +1,5 @@
-//! One SSE transport for the subscriptions of a single tab.
+//! One SSE transport for many subscriptions: a browser's tabs share one connection, each
+//! subscription told apart by its `view`.
 use super::{AppState, Failure, failure::ErrorBody, sse::WireFrame, version::STREAMS};
 use axum::{
     Json,

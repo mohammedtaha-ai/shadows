@@ -186,7 +186,7 @@ export type FromWorker =
   | { type: 'error'; key: string }
   | { type: 'alive' }
 
-export const ALIVE_MS = 10_000
+const ALIVE_MS = 10_000
 /** A tab silent this long is dropped by the worker. */
 export const TAB_SILENCE_MS = 30_000
 

@@ -1,4 +1,4 @@
-import {queryOptions,useQuery,type QueryClient} from '@tanstack/react-query'
+import {queryOptions,type QueryClient} from '@tanstack/react-query'
 import {BUILT_FOR} from './protocols.generated'
 import {ApiError,client,DAEMON_URL,unwrap} from './transport'
 import type {components} from './schema'
@@ -27,9 +27,6 @@ export const versionQuery=queryOptions({
     }
   },
 })
-export function useCompatibility(){
-  return useQuery({...versionQuery,enabled:false}).data
-}
 export function capabilities(cache:QueryClient){
   const answer=cache.getQueryData(versionQuery.queryKey)
   return answer?.kind==='ok' ? answer : undefined
