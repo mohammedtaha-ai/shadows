@@ -6,7 +6,7 @@ responsibility: Compose the sidecar and answer the window's calls over stdio.
 public_api:
   createActivityApp: app.ts, the only composition. Build Sessions, Approvals and AgentSettings with domain-private stores on one connection; default request/refusal holds of 580 s/120 s; close() closes the connection.
   serveRpc: One JSON line in, one out with the same id; unknown methods and unexpected errors become stable codes; ends with stdin.
-  makeHandlers: state, steps, request.answer, refusal.preview/approve/dismiss, hooks.preview/install; translate RPC calls into Sessions, Approvals and AgentSettings methods; receives no connection or store.
+  makeHandlers: hello (the window's SIDECAR_PROTOCOL, 1; another is protocol_unsupported), state, steps, request.answer, refusal.preview/approve/dismiss, hooks.preview/install; translate RPC calls into Sessions, Approvals and AgentSettings methods; receives no connection or store.
   main: The process entry, run unconditionally under any path spelling. Data under AYLUL_DATA_DIR, else %LOCALAPPDATA%\AYLUL; build createActivityApp with the 580 s/120 s holds; stop, remove hook.json and close the database when stdin ends.
 obligations:
   - rule: Persistence rows, schema, settings backups and RPC projections stay unchanged.
@@ -17,6 +17,8 @@ obligations:
     tested_by: unknown methods, stable errors and unexpected errors come back as codes
   - rule: Unexpected error details, which may contain local content, are not written to stderr.
     tested_by: unexpected error details are not written to stderr
+  - rule: hello answers {protocol 1} for the window's protocol and protocol_unsupported otherwise; hello has no main-window wrapper, being the native start's own call.
+    tested_by: hello agrees on the window protocol and refuses another
   - rule: Hook install needs the executable; parameters are checked.
     tested_by: without the hook executable, install is refused, missing or wrong parameters are bad_params
   - rule: Approval calls keep their answers, fields, error codes and check order; Approvals owns the admission they reach.

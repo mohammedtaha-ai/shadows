@@ -2,7 +2,7 @@
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { answers } from '@/test/fake-daemon'
-import { threadFixture } from '@/test/contract-fixtures'
+import { runningOperation, threadFixture } from '@/test/contract-fixtures'
 import { startApp, until, type TestApp } from '@/test/test-app'
 import { threadsQuery } from '@/api/threads'
 let app: TestApp | null = null
@@ -121,4 +121,40 @@ it('the agent list holds the AYLUL project’s stream', async () => {
     'GET /api/aylul/agents': { project_id: 'ay1', agents: [{ slug: 'work', name: 'Work' }] },
   })
   await until(() => app!.sources.some(source => source.url.includes('/projects/ay1/')))
+})
+it('shows a static NYLRA only in Shadows', async () => {
+  app = await startApp('/', { ...answers(), 'GET /api/aylul/providers': [{ slug: 'fixture', models: [] }],
+    'GET /api/aylul/agents': { project_id: 'ay1', agents: [{ slug: 'work', name: 'Work' }] } })
+  await until(() => button('Workspace') !== null)
+  const trigger = () => button('Workspace')!
+  const mark = () => trigger().querySelector('svg[data-activity="idle"]')
+  expect(mark()?.getAttribute('width')).toBe('20')
+  expect(trigger().querySelector('animate')).toBeNull()
+  const item = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(i => i.textContent?.includes(name))
+  act(() => trigger().click())
+  await until(() => item('AYLUL') !== undefined)
+  act(() => item('AYLUL')!.click())
+  await until(() => trigger().textContent?.includes('AYLUL') === true)
+  expect(mark()).toBeNull()
+  act(() => trigger().click())
+  await until(() => item('Shadows') !== undefined)
+})
+it('mirrors the open conversation’s activity beside its own row only', async () => {
+  const other = { ...threadFixture, id: 't2', title: 'Another conversation' }
+  const a = app = await startApp('/projects/p1/threads/t1', {
+    ...answers({ operations: [runningOperation()] }),
+    'GET /api/projects/p1/threads': [threadFixture, other],
+  })
+  const link = (id: string) => sidebar()?.querySelector(`a[href="/projects/p1/threads/${id}"]`)
+  await until(() => a.sources.some(source => source.param('thread_id') === 't1') && link('t2') != null)
+  const streams = a.sources.length
+  await act(async () => a.sources.find(source => source.param('thread_id') === 't1')!.caughtUp(0))
+  await until(() => link('t1')?.querySelector('[data-activity]') != null)
+  expect(link('t1')?.querySelectorAll('[data-activity]')).toHaveLength(1)
+  expect(link('t1')?.querySelector('svg[data-activity]')?.getAttribute('width')).toBe('14')
+  expect(link('t1')?.textContent).toContain(threadFixture.title)
+  expect(link('t1')?.getAttribute('aria-current')).toBe('page')
+  expect(link('t2')?.querySelector('[data-activity]')).toBeNull()
+  expect(a.sources.length).toBe(streams)
+  expect(a.calls.filter(call => call.includes('/threads/t2'))).toEqual([])
 })

@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import {remember} from './change-attempt'
+import type {NativeChange} from '@/api/native-changes'
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { answers } from '@/test/fake-daemon'
@@ -22,6 +24,22 @@ const open = async (action = 'install', availability = 'ready') => {
 }
 function click(label: string) { act(() => app.button(label)!.click()) }
 const lost = () => { throw new Error('lost') }
+
+it('reads the receipt before offering recovery after timeout',async()=>{
+  const table=await open()
+  table[post]=async (r:Request)=>{
+    const body=await r.json() as {command_id:string}
+    table['GET '+root+'/changes/'+body.command_id]={...body,cli:'codex',state:'unknown'}
+    return Response.json({code:'REQUEST_TIMEOUT',message:'timeout'},{status:504})
+  }
+  click('Review installation')
+  click('Install in Codex')
+  await until(()=>!!app.button('Reconcile'))
+  expect(app.calls.filter(c=>c===post)).toHaveLength(1)
+  const id=(app.bodies[0] as {command_id:string}).command_id
+  remember('codex',app.bodies[0] as NativeChange,true)
+  expect(app.calls).toContain('GET '+root+'/changes/'+id)
+})
 
 it('lost_install_and_reload_preserve_one_attempt', async () => {
   const table = await open()

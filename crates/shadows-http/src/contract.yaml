@@ -28,6 +28,8 @@ modules:
   native_extensions.rs: Guarded person-facing native catalog and item detail translation.
   grants.rs: External connection HTTP translation for issue, list, project edits and revoke
   external_wait.rs: An external connection hook waiting for its reports with the connection bearer
+  deadline.rs: how long each route may hold its request
+  version.rs: the protocol versions this adapter speaks and the route announcing them
   planning_context.rs: Planning context HTTP translation
   harness.rs: Harness session HTTP translation
   design.rs: Design service HTTP translation, including the project waiting queue
@@ -46,11 +48,14 @@ modules:
   aylul_extensions.rs: Extensions library HTTP translation
   planner_switches.rs: Planner switch HTTP translation
   transport.rs: shared HTTP request execution
+  streams.rs: origin-bound connection controls and SSE envelopes
+  entry_pages.rs: GET projected history by cursor or entry id
   sse.rs: Events stream framing through private handlers
   routes/mod.rs: the order route groups mount in
   routes/core.rs: Core's route groups
   routes/aylul.rs: AYLUL's route groups
   runs.rs: Runs service HTTP translation
+  tool_calls.rs: tool call detail HTTP translation
   failure/runs.rs: run failure status mapping
 decisions: >
   GET /api/projects/{id}/decisions calls Design::decisions; POST
@@ -179,6 +184,8 @@ runs:
     - 'GET /api/attempts/{id}/conflict -> Runs::conflict (TaskConflict, or null for an attempt with none; unknown attempt 404)'
     - 'GET /api/attempts/{id}/diff -> Runs::diff'
     - 'GET /api/attempts/{id}/files?path= -> Runs::file (AttemptFile; 409 outside_writes is a RunRefusal)'
+    - 'GET /api/attempts/{id}/tools/{call} -> Runs::tool_call (ToolCallRead; None is available false)'
+    - 'GET /api/threads/{id}/tools/{call} -> Harness::tool_call (ToolCallRead; None is available false)'
     - 'GET /api/rechecks/{recheck} -> Runs::recheck_rows ([RecheckRow]; unknown batch 404)'
     - 'GET /api/rechecks/{recheck}/output -> Runs::watch_recheck, SSE live only: started, chunk, finished, lagged and end frames, each one RecheckOutput; the stream ends after end or at shutdown; unknown batch 404'
   refusals: >
@@ -225,6 +232,42 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 question_answer: 'POST /api/threads/{id}/questions/{question}/answer { command_id, option } calls Turns::answer and answers 202 Queued; a second answer is 409 COMMAND_CONFLICT, a question of another thread or an option out of range 422 INVALID_COMMAND.'
 queued_notices: 'QUEUED_NOTICE_KEPT is 409: DELETE of a waiting executor notice removes nothing. QueuedMessage.notice and the Notice and AttemptNotice schemas (the latter listed in openapi.rs, as the card a notice entry carries) describe it.'
 
+streams: >
+  GET /api/streams opens an empty Events lease. A ready event carries version and connection_id.
+  PUT /api/streams/subscriptions replaces its set at a revision from the opening origin.
+  Streams 2: each target and frame carries a required view next to kind and id.
+  Responses are 400 for invalid targets, 409 for stale revision and 404 for unknown leases.
+  Each frame wraps the original string payload. Idle ping every 15 s. Disconnect, shutdown
+  or a full 128-event queue stalled for 10 s releases all subscriptions.
+versions:
+  rule: >
+    Each protocol (`api`, `events`, `streams`, `entry_pages`, `external_wait`) is one constant in version.rs.
+    GET /api/version answers in every mode with product, core (the crate version) and each
+    protocol's served versions, one each for now. The OpenAPI info carries the same numbers as
+    x-shadows-protocols. A task-wait body naming a `protocol` other than EXTERNAL_WAIT is
+    400 PROTOCOL_UNSUPPORTED with `supported`, before the bearer check; an absent one is 1.
+  tested_by: [the_version_route_answers_without_a_desktop_runtime,
+    the_openapi_document_names_the_routes_protocols,
+    a_task_wait_with_an_unknown_protocol_is_refused,
+    a_task_wait_without_a_protocol_or_with_protocol_1_waits_as_before]
+deadlines:
+  rule: >
+    deadline.rs owns one table keyed by method and matched route template: Managed for the
+    streams, POST /api/external/task-wait and everything outside /api (/mcp); Read(130) for the
+    native catalog and item reads; Finish(100) native changes; Finish(130) native reconcile and
+    code refresh; Finish(60) for every route that may open a session (session open, its three
+    settings, turns, queue, send-now, group messages, design sessions, attempts); otherwise
+    Read(30) for GET and Finish(30) for every other method. The OpenAPI document gives each
+    bounded operation x-shadows-timeout-ms (server deadline + 5 s) and a 504 ErrorBody
+    (REQUEST_TIMEOUT, "The request timed out."); a Finish operation also a 503 ErrorBody
+    (REQUEST_BUSY). CORS exposes Retry-After. Only response headers are timed. Reads are dropped on expiry.
+    Started changes finish under 32 permits with 8 reserved separately for Stop and permission
+    answers. Busy responses give Retry-After 2. Shutdown closes admission and drains for 10 s.
+  tested_by: [timeout_has_cors_and_trace_status, late_work_is_bounded_and_drained_on_shutdown,
+    finish_work_completes_after_timeout, external_wait_and_stream_survive_ordinary_bound, all_deadline_exceptions_are_real_operations,
+    every_session_opener_has_the_session_bound, a_client_waits_five_seconds_past_the_server,
+    a_timeout_answers_its_code_and_nothing_else,
+    bounded_operations_carry_their_client_deadline_and_timeout]
 route_table:
   rule: >
     `routes()` builds the table one group function at a time, in the same route order, so

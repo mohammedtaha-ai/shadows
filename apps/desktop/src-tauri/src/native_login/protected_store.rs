@@ -132,7 +132,7 @@ mod tests {
     #[test]
     fn restart_load_then_local_logout_clears_material() {
         let path =
-            std::env::temp_dir().join(format!("nylra-native-test-{}.bin", std::process::id()));
+            std::env::temp_dir().join(format!("shadows-native-test-{}.bin", std::process::id()));
         clear_session(&path).unwrap();
         save_session(&path, b"fixture-only-opaque-session").unwrap();
         assert_eq!(
@@ -145,7 +145,7 @@ mod tests {
     }
     #[test]
     fn protected_store_replaces_material_and_refuses_corruption() {
-        let dir = std::env::temp_dir().join(format!("nylra-replace-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("shadows-replace-test-{}", std::process::id()));
         let path = dir.join("session.bin");
         save_session(&path, b"fixture-first").unwrap();
         save_session(&path, b"fixture-second").unwrap();

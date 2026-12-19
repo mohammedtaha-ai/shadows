@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { serveRpc } from './rpc.ts';
-import { makeHandlers } from './handlers.ts';
+import { SIDECAR_PROTOCOL, makeHandlers } from './handlers.ts';
 import { createActivityApp } from './app.ts';
 import { settingsFor } from './agents/settings-file.ts';
 
@@ -175,4 +175,10 @@ test('hooks.install keeps the preview fingerprint and returns its exact settings
   assert.equal(readFileSync(installed.result.backupPath, 'utf8'), original);
   assert.equal(JSON.parse(readFileSync(path, 'utf8')).model, 'retained');
   assert.equal((await rpc(handlers, 'state', {})).result.hooksInstalled, true);
+});
+
+test('hello agrees on the window protocol and refuses another', async () => {
+  const { handlers } = setup();
+  assert.deepEqual(await rpc(handlers, 'hello', { protocol: SIDECAR_PROTOCOL }), { id: 15, result: { protocol: 1 } });
+  assert.deepEqual(await rpc(handlers, 'hello', { protocol: SIDECAR_PROTOCOL + 1 }), { id: 15, error: 'protocol_unsupported' });
 });

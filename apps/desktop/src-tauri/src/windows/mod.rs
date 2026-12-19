@@ -104,8 +104,8 @@ pub fn setup(
             }
         }
     });
-    let show = tauri::menu::MenuItem::with_id(app, "show", "Open NYLRA", true, None::<&str>)?;
-    let quit = tauri::menu::MenuItem::with_id(app, "quit", "Quit NYLRA", true, None::<&str>)?;
+    let show = tauri::menu::MenuItem::with_id(app, "show", "Open Shadows", true, None::<&str>)?;
+    let quit = tauri::menu::MenuItem::with_id(app, "quit", "Quit Shadows", true, None::<&str>)?;
     let toggle =
         tauri::menu::MenuItem::with_id(app, "companion-toggle", "Show AYLUL", true, None::<&str>)?;
     (actions.attach_toggle)(toggle.clone());
@@ -115,9 +115,9 @@ pub fn setup(
     for p in pixels.as_chunks_mut::<4>().0 {
         p.copy_from_slice(&[168, 116, 225, 255]);
     }
-    tauri::tray::TrayIconBuilder::with_id("nylra")
+    tauri::tray::TrayIconBuilder::with_id("shadows")
         .icon(tauri::image::Image::new_owned(pixels, 16, 16))
-        .tooltip("NYLRA")
+        .tooltip("Shadows")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {

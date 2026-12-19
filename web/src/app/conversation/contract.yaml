@@ -1,3 +1,4 @@
+# Wait ten seconds before a pending hint. Retry only failed reads. Check current choices after lost setting writes.
 # Draft Send waits for the person to confirm or cancel the open target editor.
 # Handoff cards link to immutable approved revisions. Only the original destination can retry the saved question.
 # Design deep links resolve against server evidence. Partial references and changed revisions block first Send. Multi-screen tasks require selection.
@@ -22,6 +23,10 @@
 # hides anything on its own, and a message must never be on screen twice. A tool call or a
 # subagent entry is never hidden: the reply is cut at each one, and `Messages` draws each cut
 # before its entry, so a finished call stays between the paragraphs it ran between.
+#
+# Trap: an old link's window (`hasNewer`) is not the head. `Messages` then draws no streamed reply,
+# live tool rows, task lists, subagent cards, NYLRA tail or fork, and does not follow the bottom; it
+# draws Load older and Load newer, and says when a request waits in the latest messages; the way back is the Jump to latest message button.
 #
 # Trap: a CommandId is the replay key. A retry reuses its id only while the request is
 # unchanged; changing a setting or the text makes a new command. Two paths build the
@@ -90,6 +95,15 @@ planning_anchor:
 refresh_pinning:
   conversation: "pins conversation refresh for %s covers all five plan kinds; all five kinds refresh the entire workflows family, the project design and agreement versions."
 
+activity_visual:
+  owner: activity-visual.ts, use-activity-visual.ts
+  state: "One state per open conversation, computed once: a live approval of the running turn outranks a pending tool call, which outranks the running turn's own streaming reply, which outranks thinking. A stopped, disconnected or ended turn claims nothing live. With no running turn the newest Completed turn reads completed, Failed reads error, anything else idle; Core's status is read, never derived."
+  proof: "A tool frame counts only for the running operation and only while pending or in progress; writing needs the reply of the running operation, still live, with text. A waiting request is any entry of the waiting list for this thread, whether or not its card is loaded, unless a loaded card names another operation (the list is read whenever the conversation is open, so the state never depends on which entries are loaded; matchingPermission is the permission card's)."
+  surfaces: "conversation.tsx calls useActivityVisual once and passes the result to Messages (one stable live tail, 33 px, replacing the Thinking pill; a hidden polite status names each change), to the header badge and to AgentBoard's badge (a 16 px still mark in place of the generic spinner or dot). Callers without an activity (executor Run tab, deleted conversation) keep the earlier Thinking pill and badge."
+  presence: "conversation.tsx publishes the state (primitive values, keyed by project and thread) to the shell-level bridge; its entry is removed when the conversation closes, and a cleanup from an earlier publisher cannot clear a newer one."
+  ending: "A result shows in the transcript for one interval (4400 ms completed, 4000 ms error) only when the turn was seen running on a live, caught-up stream; an initial terminal snapshot shows the static result. A new operation, a disconnect or unmount clears it."
+  tested_by: ["prioritizes live approval over tool over writing", "celebrates a result seen live once, and never an initial terminal snapshot"]
+
 permission_cards:
   presentation: "A glow surface and a text-labelled warning pill distinguish a live request; palette and surfaces remain in index.css."
   owner: permission-card.tsx
@@ -154,10 +168,10 @@ shapes:
     # The messages this text stands in for (cuts with `message`); the list does not draw them.
     hidden: "Set<number>"
   Durable:
-    # What the fetched entries list holds, and when it was fetched.
+    # What the loaded entries hold, and which head reads completed after the turn ended.
     ordinals: "Set<number>"
-    fetchedAt: number
-    endedAt: "number | null"
+    completedGeneration: number
+    endedGeneration: "number | null"
   ContextFigures:
     # Either may be missing; a figure not reported is null, never estimated.
     contextUsed: "number | null"
@@ -341,7 +355,8 @@ components:
       (plan: Plan, task: PlanTask) => void; subagents: readonly SubagentCard[]; onOpenSubagent: (id:
       string) => void; tools: Readonly<Record<string, ToolFrame>>; todos: Readonly<Record<string,
       readonly TodoItem[]>>; operations: readonly Operation[] | undefined; models: readonly Choice[];
-      harness: string; forkFrom: { projectId: string; threadId: string } | null; loading: boolean;
+      harness: string; forkFrom: { projectId: string; threadId: string } | null; toolSource?:
+      ToolSource; history?: EntryHistoryView; loading: boolean;
       reply: ShownReply | null; running: boolean; thinking: boolean; label: string | undefined }) =>
       JSX.Element"
     # Entries in order with the reply's cuts before the entries they were cut at, the running
@@ -359,14 +374,25 @@ components:
     # is not drawn here; `Messages` draws it as a `ToolGroup`.
   ToolGroup:
     signature: "(props: { steps: readonly ToolStep[]; ordinals: string; forkProjectId?: string;
-      forkThreadId?: string; forkEntryId?: string }) => JSX.Element"
+      forkThreadId?: string; forkEntryId?: string; source?: ToolSource; inTurn?: boolean }) =>
+      JSX.Element"
     # Memoised. One step is a line; two or more are a summary button (words, total time,
-    # '· N failed') that opens into numbered steps. Open while a step runs, unless the person
-    # chose; a link to a member's ordinal opens it. A failed step's `error` shows under its
+    # '· N failed') that opens into one framed list of rows, divided by thin lines and not numbered. Open while a step runs, unless the person
+    # chose; a link to a member's ordinal opens it. With `inTurn` (`Messages` sets it for a run
+    # inside a `TurnBox`) there is no summary and no inner box: the framed rows alone, under the
+    # box's one header. A row's line is one line cut with an ellipsis, its full text the hover
+    # `title`; an opened command's code block carries it whole. A failed step's `error` shows under its
     # line, clamped to six lines with Show all. Copy takes each step's line. An edit step with a diff
-    # (or counts without one) has its own chevron that opens `ToolDiff`; every numbered step keeps
-    # that chevron's column, so the numbers line up. A step that ended well shows a check where a
-    # running one shows a spinner.
+    # (or counts without one) opens `ToolDiff` in its row. A row of an ended call with a `callId`
+    # opens alone and reads the call once, only when opened, from `source` (the thread or the
+    # attempt; none, and the row does not open): the command in a code block above its output,
+    # a note when either was cut, "no text output" when the output is null, "Details are no
+    # longer available" when `available` is false, a skeleton while it loads. A running call has
+    # no detail. A step that ended well shows a check where a running one shows a spinner.
+    # The detail is held by tool-group.test.tsx, "a tool row's detail" and
+    # a_row_with_no_source_to_read_from_does_not_open_and_reads_nothing.
+    # `Messages` takes `toolSource` from its caller: the conversation its thread, the Run tab
+    # of an executor its attempt, the deleted conversation none.
   ToolDiff:
     signature: "(props: { diff: readonly DiffHunk[] | null }) => JSX.Element"
     # Lines with old and new numbers (none when a hunk has no start), added on green and removed on
@@ -480,6 +506,41 @@ hooks:
     # Mount once per thread. Folds the stream into the turn and reply reducers, the
     # entries, the operations snapshot, usage, commands and plan refetches. `onShowHere`
     # hears only a live plan-show naming this tab and this thread.
+  useEntryHistory:
+    signature: "(threadId: string) => EntryHistoryView"
+    # The cached range of a thread's transcript (data, hasOlder, hasNewer, knownHead,
+    # headReadStartedAt, completedReadGeneration) and the moves of that range: loadOlder (one read
+    # per cursor), loadNewer, seek (an old link reads the window around it), returnToHead; a failed
+    # move or head check is rangeError with refetch as its retry. The last reader to unmount drops
+    # the reads still in the air. useConversation keeps `entries` as this view.
+  transcriptItems:
+    signature: "(blocks: readonly Block[], extras: readonly TranscriptItem[], options?: { isOpen?: (block: TurnBlock) => boolean; lead?: readonly TranscriptItem[] }) => TranscriptItem[]"
+    # One item per block, then the extras (reply tail, live lists, controls). A box with more than
+    # LARGE_RUN (40) steps that is open becomes its header and its rows, a run longer than CHUNK (25)
+    # in parts, so one box never mounts hundreds of rows. A key is an entry id or a row key; a box's
+    # choices are kept under its rows' keys, so a prepend that moves its first row keeps them.
+  TranscriptWindow:
+    signature: "(props: { items; renderItem; history; threadId; state; overlay?; unavailable?; quiet? }) => JSX.Element"
+    # Draws the items in one scroller. Once the scroller has had a size it mounts only the items near
+    # the viewport (absolute rows measured by the virtualizer); before that every item is drawn. The
+    # reader's open boxes, groups and tool details live in the thread's TranscriptState, not in the rows.
+  useMessageFollow:
+    signature: "(threadId: string, history: EntryHistoryView | undefined, items: readonly TranscriptItem[], state: TranscriptState) => Follow"
+    # Alone chooses scroll targets: pinned within 47 px of the end, detached from 48; follows an appended
+    # row only while pinned; holds the first visible row across a prepend; loads older or newer within
+    # 160 px of an edge (never from a layout with no size); lands a #entry-N link on its row, opening
+    # the folded box that holds it and reading the window around it when it is not loaded. `jump`
+    # returns to the head (reading it first from an old window) and animates 260 ms with
+    # 1-(1-p)^3 toward the end as it is on each frame; wheel, touch, pointer on the scroller or a key
+    # in it, a new link, another jump or leaving end it, and the reader's position then stays.
+  JumpToLatest:
+    signature: "(props: { state: ActivityState; onJump: () => void }) => JSX.Element"
+    # One native 44 px button, named "Jump to latest message", centred 12 px above the scroller's lower
+    # edge and outside the list. Messages shows it only while the reader is away from the end (or an old
+    # link's window has not reached the head) of a conversation that may be written in. It wears the
+    # 33 px mark while the conversation works (waiting included), else an arrow; mouse hover and
+    # focus-visible swap mark and arrow in 140 ms (at once for reduced motion); a coarse pointer
+    # always sees an arrow cue. Hovering never activates it.
   useSession:
     signature: "(threadId: string) => SessionView"
     # One POST /session, held as a query: never on a timer or on focus.
@@ -513,8 +574,8 @@ pure:
     # stream stood when the entry was announced, and records whether it is a message.
   shownReply:
     signature: "(state: ReplyState, durable: Durable) => ShownReply | null"
-    # Shown until the entries hold every cut's ordinal, or until a fetch after the
-    # turn ended. Null while no cut and no tail holds text.
+    # Shown until the entries hold every cut's ordinal, or until a head read begun after the
+    # turn ended has completed. Null while no cut and no tail holds text.
   agentOrdinal:
     signature: "(payload: unknown) => number | null"
     # Exported from use-conversation.ts. AgentMessage, ToolCall and Subagent only.
@@ -712,9 +773,12 @@ obligations:
       - "puts streamed text before the entry it was cut at, splitting the group there"
 
   - rule: >
-      A turn stopped mid-sentence keeps its partial reply until the entries are fetched
-      after the turn ended. Entries fetched before then do not end it.
-    tested_by: "a turn stopped mid-sentence stays until entries are fetched after it ended"
+      A turn stopped mid-sentence keeps its partial reply until a head read that began after
+      the turn ended has completed. A read begun before then, however late it completes, does not
+      end it.
+    tested_by:
+      - "a turn stopped mid-sentence stays until a head read begun after it ended has completed"
+      - "a late page cannot settle an unfinished handoff"
 
   - rule: >
       While a turn still streams, an announced agent entry does not hand the reply over.
@@ -1198,8 +1262,9 @@ not_the_caller's:
       Send `/model` or `/effort` to the harness as text. Use the pickers; `sessionCommand` is the
       only path that reads them.
   - >
-      Decide whether a reply is shown from the entries list alone. Pass the entries' ordinals and
-      fetch time to `shownReply` along with the reply state.
+      Decide whether a reply is shown from the entries list alone. Pass the entries' ordinals,
+      the newest completed head read and the head-read number at the turn's end to `shownReply`
+      along with the reply state; never a fetch time.
   - >
       Treat `useCommands` as a fetch. It has no query function; only the stream fills it.
 
@@ -1333,8 +1398,8 @@ tests:
     checks: "A live reply keeps its cut, its tail and cursor even when entry 2 is in the list."
   - name: "splits messages where the stream stood when the entry was announced, not at the last render"
     checks: "Cut at the announced stream text: 'First.' then 'Second' joined by a blank line."
-  - name: "a turn stopped mid-sentence stays until entries are fetched after it ended"
-    checks: "Stopped reply shown until a fetch at or after endedAt, then null."
+  - name: "a turn stopped mid-sentence stays until a head read begun after it ended has completed"
+    checks: "Stopped reply shown until a read completes with a number above the one current at the end, then null."
   - name: "a new turn replaces what the last one left"
     checks: "A second op's stream replaces the first's text and goes live."
   - name: "cuts the text at a tool call and hides only the messages it stands in for"

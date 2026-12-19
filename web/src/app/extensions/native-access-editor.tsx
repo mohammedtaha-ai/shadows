@@ -89,7 +89,7 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
       setMessage('Access saved')
       onSaved?.()
     } catch (error) {
-      if (error instanceof ApiError && error.problem.kind !== 'unreachable' && error.problem.status < 500) {
+      if (error instanceof ApiError && 'status' in error.problem && error.problem.status !== undefined && error.problem.status < 500) {
         setConflict(true)
         setRetry(undefined)
         setMessage(error.message)

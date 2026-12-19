@@ -33,7 +33,10 @@ mod aylul_usage;
 mod code;
 mod code_record;
 mod conversation;
+mod deadline;
+pub use deadline::DeadlinePool;
 mod design;
+mod entry_pages;
 mod external_wait;
 mod failure;
 mod fs;
@@ -59,7 +62,10 @@ mod standards;
 mod transport;
 pub use runtime::RuntimeIdentity;
 mod sse;
+mod streams;
 mod thread;
+mod tool_calls;
+mod version;
 mod workflow;
 
 pub use failure::Failure;
@@ -97,7 +103,7 @@ pub struct AppState {
 /// `mcp` is `/mcp` (`shadows_mcp::service`), passed in so this crate does not
 /// depend on the MCP adapter. It is mounted outside
 /// `rejections_as_error_bodies` and inside the guard.
-pub fn router(state: AppState, mcp: Router) -> Router {
+pub fn router(state: AppState, mcp: Router, pool: DeadlinePool) -> Router {
     let cors = cors(&state.allowed_origins);
     let guard = axum::middleware::from_fn_with_state(state.clone(), guard::refuse_foreign_pages);
     let (routes, _document) = routes().split_for_parts();
@@ -108,6 +114,7 @@ pub fn router(state: AppState, mcp: Router) -> Router {
         .layer(axum::middleware::map_response(
             failure::rejections_as_error_bodies,
         ))
+        .layer(axum::middleware::from_fn_with_state(pool,deadline::enforce))
         // `/mcp` is MCP's own transport: its refusals are not
         // `ErrorBody`s, so it joins after that layer and before the guard.
         .merge(mcp)
@@ -185,6 +192,8 @@ fn cors(origins: &[String]) -> CorsLayer {
             header::CONTENT_TYPE,
             header::HeaderName::from_static("last-event-id"),
         ])
+        // A busy answer tells the client when to retry.
+        .expose_headers([header::RETRY_AFTER])
         .max_age(Duration::from_secs(600))
 }
 

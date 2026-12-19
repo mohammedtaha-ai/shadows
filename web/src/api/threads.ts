@@ -2,7 +2,12 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { writeSaved } from './saved-answer'
 import type { components } from './schema'
 import type { TurnSettings } from './sessions'
+import { syncLoadedHead } from './entry-history'
 import { client, DAEMON_URL, unwrap, unwrapEmpty } from './transport'
+
+export type ToolCallRead = components['schemas']['ToolCallRead']
+export { headReadGeneration, historyQuery, historyKey, holdHistory, loadWindow, refreshProjected, syncLoadedHead } from './entry-history'
+export type { History } from './entry-history'
 
 export const threadKeys = {
   list: (projectId: string) => ['projects', projectId, 'threads'],
@@ -42,6 +47,15 @@ export function entriesQuery(threadId: string) {
   return queryOptions({ queryKey: threadEntriesKey(threadId), queryFn: () => listEntries(threadId) })
 }
 
+/** What one tool call ran and returned, read from the CLI's transcript. Read once the call has ended: the answer does not change. */
+export function threadToolCallQuery(threadId: string, call: string) {
+  return queryOptions({
+    queryKey: [...threadKeys.detail(threadId), 'tool', call],
+    queryFn: () => unwrap(client.GET('/api/threads/{id}/tools/{call}', { params: { path: { id: threadId, call } } })),
+    staleTime: Infinity,
+  })
+}
+
 /** Queue events invalidate this query so waiting messages follow the stream. */
 export function queuedQuery(threadId: string) {
   return queryOptions({
@@ -73,8 +87,11 @@ export async function saveRemovedThreadAnswer(client: QueryClient, thread: Plann
     threads?.filter(value => value.id !== thread.id))
 }
 
+/** Marks the whole-array read stale and asks for the paged transcript's head, which a thread
+ * whose history is not loaded does not have. */
 export function invalidateEntries(client: QueryClient, threadId: string): void {
   void client.invalidateQueries({ queryKey: threadKeys.entries(threadId) })
+  void syncLoadedHead(client, threadId)
 }
 
 export function invalidateOperations(client: QueryClient, threadId: string): void {

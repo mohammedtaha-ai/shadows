@@ -3,6 +3,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { connectKey } from './multiplex-source'
 import { invalidateRecheck, recheckOutputUrl } from '@/api/runs'
 
 export interface RecheckOutput {
@@ -54,34 +55,83 @@ export interface OutputSource {
   close(): void
 }
 
-const open = (url: string): OutputSource => new EventSource(url)
+const HIDDEN_GRACE_MS = 5_000
+const MAX_FAILURES = 10
 
-/** Follows a batch's output while mounted. Each finished row and the end refetch what Core stores
- * for that workflow and batch only. */
+/** Follows a batch's output while mounted and shown. Each finished row and the end refetch what
+ * Core stores for that workflow and batch only. A page hidden for 5 s lets the source go, and
+ * showing it again reopens it: Core resends the output so far. */
 export function useRecheckOutput(
   recheckId: string | undefined,
   workflowId: string,
-  connect: (url: string) => OutputSource = open,
+  connect?: (url: string) => OutputSource,
 ): RecheckOutput {
   const queryClient = useQueryClient()
   // Keyed by batch, so a new batch starts empty without a reset inside the effect.
   const [held, setHeld] = useState<{ id: string | undefined; state: RecheckOutput }>({ id: recheckId, state: START })
   useEffect(() => {
     if (recheckId === undefined) return
-    const source = connect(recheckOutputUrl(recheckId))
-    for (const type of ['started', 'chunk', 'finished', 'lagged', 'end']) {
-      source.addEventListener(type, (event) => {
-        let data: Frame = {}
-        try { data = JSON.parse((event as MessageEvent<string>).data) as Frame } catch { /* an empty frame */ }
-        setHeld((previous) => ({
-          id: recheckId, state: foldFrame(previous.id === recheckId ? previous.state : START, type, data),
-        }))
-        if (type === 'finished' || type === 'end') invalidateRecheck(queryClient, workflowId, recheckId)
-        // An ended batch answers `end` once; closing keeps EventSource from reconnecting to it.
-        if (type === 'end') source.close()
-      })
+    const id = recheckId
+    let source: OutputSource | undefined
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let hidden: ReturnType<typeof setTimeout> | undefined
+    let failures = 0
+    let ended = false
+    // A lost source keeps the text printed so far and marks it incomplete.
+    const giveUp = () => setHeld((previous) => ({
+      id, state: { ...(previous.id === id ? previous.state : START), lagged: true },
+    }))
+    function release() {
+      clearTimeout(retry)
+      source?.close()
+      source = undefined
     }
-    return () => source.close()
+    function open() {
+      const url = recheckOutputUrl(id)
+      const active = source = connect ? connect(url) : connectKey(queryClient, 'recheck', id, 0, url)
+      active.addEventListener('error', () => {
+        if (active !== source) return
+        release()
+        failures += 1
+        if (failures <= MAX_FAILURES) retry = setTimeout(open, Math.min(10_000, 500 * 2 ** (failures - 1)))
+        else giveUp()
+      })
+      // Core could not follow this batch; other views on the connection keep streaming.
+      active.addEventListener('subscription-error', () => {
+        if (active !== source) return
+        release()
+        giveUp()
+      })
+      for (const type of ['started', 'chunk', 'finished', 'lagged', 'end']) {
+        active.addEventListener(type, (event) => {
+          if (active !== source) return
+          failures = 0
+          let data: Frame = {}
+          try { data = JSON.parse((event as MessageEvent<string>).data) as Frame } catch { /* an empty frame */ }
+          setHeld((previous) => ({
+            id, state: foldFrame(previous.id === id ? previous.state : START, type, data),
+          }))
+          if (type === 'finished' || type === 'end') invalidateRecheck(queryClient, workflowId, id)
+          // An ended batch answers `end` once; releasing it frees its key and stops reconnects.
+          if (type === 'end') {
+            ended = true
+            release()
+          }
+        })
+      }
+    }
+    function visibility() {
+      clearTimeout(hidden)
+      if (document.visibilityState === 'hidden') hidden = setTimeout(release, HIDDEN_GRACE_MS)
+      else if (!source && !ended) open()
+    }
+    document.addEventListener('visibilitychange', visibility)
+    visibility()
+    return () => {
+      document.removeEventListener('visibilitychange', visibility)
+      clearTimeout(hidden)
+      release()
+    }
   }, [recheckId, workflowId, queryClient, connect])
   return held.id === recheckId ? held.state : START
 }

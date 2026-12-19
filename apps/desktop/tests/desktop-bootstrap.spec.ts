@@ -55,7 +55,7 @@ test('packaged native main starts Core, sends once and restores its hash route',
  let browser,companionBrowser,app;
  const errors=[],violations=[],requests=[];
  try{
-  app=spawn(path.join(desktop,'src-tauri/target/debug/nylra-desktop.exe'),['--acceptance-root',root,'--acceptance-debug-port',String(debugPort)],{
+  app=spawn(path.join(desktop,'src-tauri/target/debug/shadows-desktop.exe'),['--acceptance-root',root,'--acceptance-debug-port',String(debugPort)],{
    windowsHide:true,stdio:'ignore',env:{...process.env},
   });
   for(let i=0;i<100;i++){
@@ -76,6 +76,12 @@ test('packaged native main starts Core, sends once and restores its hash route',
   }));
   await main.waitForFunction(()=>document.querySelector('aside')||document.body.textContent.includes('No projects'),{timeout:30000});
   assert.equal((await invoke(main,'desktop_connection')).state,'ready');
+  // The tray icon's accessible name is its tooltip.
+  const support=path.join(desktop,'tests/windows-support.ps1').replaceAll("'","''");
+  const tray=execFileSync('pwsh',['-NoProfile','-Command',
+   "Add-Type -AssemblyName UIAutomationClient;Add-Type -AssemblyName UIAutomationTypes;. '"+support+"';$icon=$null;foreach($i in 1..40){$icon=Find-ShadowsTrayIcon;if($icon){break};foreach($n in @('Show Hidden Icons','Show hidden icons','Hidden icon menu')){$c=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$n);$o=[Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Descendants,$c);if($o){$r=$o.Current.BoundingRectangle;Click-N0 ([int]($r.Left+$r.Width/2)) ([int]($r.Top+$r.Height/2));$icon=Find-ShadowsTrayIcon;[N0Win]::keybd_event(27,0,0,[UIntPtr]::Zero);[N0Win]::keybd_event(27,0,2,[UIntPtr]::Zero);break}};if($icon){break};Start-Sleep -Milliseconds 250};if($icon){$icon.Current.Name}"
+  ],{windowsHide:true,encoding:'utf8',timeout:60000}).trim();
+  assert.equal(tray,'Shadows','the tray tooltip names the app');
   for(const command of ['desktop_connection','desktop_connection_config','save_desktop_connection','retry_desktop_connection','open_external']){
    await assert.rejects(invoke(companion,command,{}),command+' must reject companion');
   }
@@ -84,7 +90,7 @@ test('packaged native main starts Core, sends once and restores its hash route',
    assert.ok(response.ok,method+' '+route+' '+await response.clone().text());
    return response.status===204?null:response.json();
   };
-  const provider=await call('POST','/api/aylul/providers',{name:'Desktop fixture',base_url:'http://127.0.0.1:1',models:['fake-large','fake-small'],context_window:100000});
+  const provider=await call('POST','/api/aylul/providers',{name:'Desktop fixture',base_url:'http://127.0.0.1:1',models:[{id:'fake-large',context_window:100000},{id:'fake-small',context_window:100000}]});
   await call('PUT','/api/aylul/providers/'+provider.slug+'/key',{value:'synthetic-fixture-key'});
   const agent=await call('POST','/api/aylul/agents',{name:'Native fixture agent',provider:provider.slug,default_model:'fake-large'});
   await main.evaluate(slug=>{location.hash='/aylul/agents/'+slug+'/new'},agent.slug);
@@ -117,7 +123,9 @@ test('packaged native main starts Core, sends once and restores its hash route',
   const modules=JSON.parse(await readFile(path.join(desktop,'dist/desktop-modules.json'),'utf8'));
   assert.ok(modules.some(file=>file.endsWith('/web/src/main.tsx')));
   assert.ok(!modules.some(file=>file.includes('/apps/desktop/src/app/main.tsx')));
-  await writeFile(path.join(repo,'.superpowers/sdd/2026-10-20-aylul-desktop-web-companion/task-4-native-acceptance.json'),
+  const record=path.join(repo,'target/tmp/desktop-bootstrap');
+  await mkdir(record,{recursive:true});
+  await writeFile(path.join(record,'task-4-native-acceptance.json'),
    JSON.stringify({passed:true,syntheticAdapter:true,route,requests:requests.length,violations,errors,runtime:before},null,2));
  }catch(error){
   console.error(error);

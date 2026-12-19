@@ -43,8 +43,8 @@ function Click-N0([int]$X,[int]$Y) {
 }
 # Explorer removes orphaned icons from forcibly stopped test runs when hovered.
 # Reacquire by observed notification-icon ID after that cleanup, never taskbar text.
-function Find-NylraTrayIcon {
- $name=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,'NYLRA')
+function Find-ShadowsTrayIcon {
+ $name=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,'Shadows')
  $id=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'NotifyItemIcon')
  $condition=[Windows.Automation.AndCondition]::new($name,$id)
  foreach($attempt in 1..20){

@@ -312,7 +312,10 @@ impl Sessions {
 fn refused(error: ConnectionError) -> SettingRefused {
     match error {
         ConnectionError::Rpc(message) => SettingRefused::Harness(message),
-        ConnectionError::Closed => SettingRefused::Lease(LeaseError::Closed),
+        // Only a resume answers it; a setting on a gone session is a closed one.
+        ConnectionError::Closed | ConnectionError::SessionNotFound(_) => {
+            SettingRefused::Lease(LeaseError::Closed)
+        }
         ConnectionError::Protocol(message) => SettingRefused::Harness(message.into()),
     }
 }

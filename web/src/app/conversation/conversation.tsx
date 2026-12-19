@@ -1,3 +1,4 @@
+import { RequestWait } from '../request-wait'
 import { DesignerRunning } from './design-scope'
 import { DesignTargets } from './design-targets'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -45,6 +46,8 @@ import { StageChip } from './stage-chip'
 import { StreamBanner } from './stream-banner'
 import { SubagentPanel } from './subagent-panel'
 import { subagentOf } from './tool-text'
+import { usePublishActivity } from '../activity-presence'
+import { useActivityVisual } from './use-activity-visual'
 import { useConversation } from './use-conversation'
 import { useSession } from './use-session'
 import { WaitingMessages } from './waiting-messages'
@@ -71,7 +74,7 @@ export function ConversationRoute() {
   // A deleted thread must never mount the component that opens its session.
   if (thread === undefined) {
     const error = list.error ?? historical.error
-    return <div className="p-6">{error !== null ? <ErrorLine error={error} /> : <SkeletonContent label="Loading conversation…" layout="conversation" />}</div>
+    return <div className="p-6">{error !== null ? <ErrorLine error={error} /> : <><SkeletonContent label="Loading conversation…" layout="conversation" /><RequestWait pending requestKey={threadId}/></>}</div>
   }
   if (thread.removed_at != null) {
     return <DeletedConversation key={threadId} thread={thread} projectId={projectId} />
@@ -170,6 +173,8 @@ function Conversation({
     [],
   )
   const c = useConversation(threadId, showHere, projectId)
+  const activity = useActivityVisual(threadId, c)
+  usePublishActivity(projectId, threadId, activity.state)
   // Open the session with the conversation so its menus are ready for the first message.
   const session = useSession(threadId)
   const carried = useCarriedSend(threadId)
@@ -238,7 +243,7 @@ function Conversation({
               <AnchorChip projectId={projectId} threadId={threadId} />
             </>}
         </>}
-        status={<StatusBadge running={c.running} latest={c.latest} />}
+        status={<StatusBadge running={c.running} latest={c.latest} activity={activity} />}
         controls={<>
             {(!projectWorkspace || SHOW_PLANNER_MODE_SWITCH) && <div
               role="group"
@@ -294,9 +299,12 @@ function Conversation({
           problem={c.stream.problem}
           retry={c.stream.retry}
         />
-        {c.entries.isError && (
+        <RequestWait pending={c.entries.isPending || c.operationRead.isPending || session.state==='connecting'}
+          requestKey={threadId} />
+        {c.operationRead.isError && <ErrorLine error={c.operationRead.error} onRetry={c.operationRead.isFetching ? undefined : ()=>void c.operationRead.refetch()}/>}
+        {c.entries.error !== null && (
           <div className="px-6 pt-3">
-            <ErrorLine error={c.entries.error} />
+            <ErrorLine error={c.entries.error} onRetry={c.entries.isFetching ? undefined : ()=>void c.entries.refetch()} />
           </div>
         )}
         {view === 'agent' ? (
@@ -312,6 +320,7 @@ function Conversation({
             running={c.running}
             latest={c.latest}
             thinking={c.thinking}
+            activity={activity}
             label={c.label}
             context={c.context}
             onOpenSubagent={openAgent}
@@ -320,14 +329,17 @@ function Conversation({
           <DesignerRunning.Provider value={!c.known || c.running !== null}>
           <Messages
             entries={c.entries.data}
+            history={c.entries}
             loading={!c.stream.caughtUp}
             reply={c.reply}
             running={c.running !== null}
             thinking={c.thinking}
+            activity={activity}
             label={c.label}
             operations={c.operations}
             models={session.state === 'ready' ? session.choices.models : []}
             harness={harness}
+            toolSource={{ kind: 'thread', id: threadId }}
             forkFrom={(roleId === 'planner' || !projectWorkspace) && c.known && c.running === null ? { projectId, threadId } : null}
             projectId={projectId}
             onPointAt={onPointAt}

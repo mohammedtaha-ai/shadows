@@ -221,6 +221,27 @@ pub struct NewThreadEntry<'a> {
     pub operation_id: Option<&'a str>,
 }
 
+/// Which part of a thread's history to read: at most one of an exclusive
+/// `before` or `after` ordinal or an inclusive `around` target, and up to
+/// `limit` entries (1 to 200, default 200). No cursor reads the newest.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct EntryWindow {
+    pub before: Option<i64>,
+    pub after: Option<i64>,
+    pub around: Option<i64>,
+    pub limit: Option<u16>,
+}
+
+/// One window of history in ascending ordinal. The flags and the head come
+/// from the same read snapshot as the items.
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct EntryPage {
+    pub items: Vec<ThreadEntry>,
+    pub has_older: bool,
+    pub has_newer: bool,
+    pub head_ordinal: Option<i64>,
+}
+
 /// What an entry is. The client branches on it.
 /// Each variant uses its name for storage and serialization.
 #[derive(

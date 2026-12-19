@@ -70,6 +70,23 @@ describe('AgentBoard', () => {
     expect(host.textContent).toContain('Tasks · 1 of 2 done')
   })
 
+  it('shows the activity as a still badge mark, with no animated tail and the counts unchanged', () => {
+    const running = { id: 'op1', status: 'Running', stopRequested: false, endedAt: null, seq: 1 } as const
+    const host = draw(
+      <AgentBoard
+        {...props} running={running} latest={running}
+        activity={{ state: 'tool', operationId: 'op1', showTail: true }}
+        entries={[userEntry('u1', 'Fix the bug'), toolCardEntry('c1', 'Read a.ts', toolCardFixture({ id: 'a', target: 'a.ts' }))]}
+      />,
+    )
+    const marks = host.querySelectorAll('svg[data-activity]')
+    expect(marks).toHaveLength(1)
+    expect(marks[0]?.getAttribute('width')).toBe('16')
+    expect(host.querySelector('[data-activity-tail]')).toBeNull()
+    expect(host.textContent).toContain('Running')
+    expect(host.textContent).toContain('1 of 1 steps done')
+  })
+
   it('with no steps shows an empty state and no percent', () => {
     const host = draw(<AgentBoard {...props} entries={[userEntry('u1', 'Hello')]} />)
     expect(host.textContent).toContain('No tool steps in this conversation yet')

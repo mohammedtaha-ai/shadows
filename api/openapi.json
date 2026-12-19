@@ -3905,6 +3905,36 @@
         ],
         "type": "object"
       },
+      "EntryPage": {
+        "description": "One window of history in ascending ordinal. The flags and the head come\nfrom the same read snapshot as the items.",
+        "properties": {
+          "has_newer": {
+            "type": "boolean"
+          },
+          "has_older": {
+            "type": "boolean"
+          },
+          "head_ordinal": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ThreadEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_older",
+          "has_newer"
+        ],
+        "type": "object"
+      },
       "EntryRef": {
         "oneOf": [
           {
@@ -4015,6 +4045,18 @@
               "array",
               "null"
             ]
+          },
+          "supported": {
+            "description": "`PROTOCOL_UNSUPPORTED` only: the protocol versions this Core serves.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4084,7 +4126,10 @@
           "REVISION_CONFLICT",
           "PROJECT_HAS_THREADS",
           "GRANT_SCOPE",
-          "GRANT_INVALID"
+          "GRANT_INVALID",
+          "PROTOCOL_UNSUPPORTED",
+          "REQUEST_TIMEOUT",
+          "REQUEST_BUSY"
         ],
         "type": "string"
       },
@@ -5052,6 +5097,64 @@
           "description"
         ],
         "type": "object"
+      },
+      "Key": {
+        "oneOf": [
+          {
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ThreadId"
+              },
+              "kind": {
+                "enum": [
+                  "thread"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "kind": {
+                "enum": [
+                  "project"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "recheck"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "KeyCommand": {
         "properties": {
@@ -9173,6 +9276,59 @@
         ],
         "type": "object"
       },
+      "Protocols": {
+        "description": "The versions served of each protocol; one each until parts update separately.",
+        "properties": {
+          "api": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "entry_pages": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "events": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "external_wait": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "streams": {
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "api",
+          "events",
+          "streams",
+          "entry_pages",
+          "external_wait"
+        ],
+        "type": "object"
+      },
       "Provider": {
         "properties": {
           "base_url": {
@@ -11151,6 +11307,78 @@
         ],
         "type": "object"
       },
+      "StreamAck": {
+        "properties": {
+          "revision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "type": "object"
+      },
+      "StreamFrame": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Key"
+          },
+          {
+            "properties": {
+              "data": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "generation": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "view": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "view",
+              "generation",
+              "event",
+              "data"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "StreamSubscriptions": {
+        "additionalProperties": false,
+        "properties": {
+          "connection_id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "subscriptions": {
+            "items": {
+              "$ref": "#/components/schemas/Target"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "connection_id",
+          "revision",
+          "subscriptions"
+        ],
+        "type": "object"
+      },
       "SymbolEntry": {
         "properties": {
           "at_done": {
@@ -11390,6 +11618,37 @@
           "columns"
         ],
         "type": "object"
+      },
+      "Target": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Key"
+          },
+          {
+            "properties": {
+              "after": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "generation": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "view": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "view",
+              "generation",
+              "after"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "TaskCheck": {
         "additionalProperties": false,
@@ -12223,6 +12482,15 @@
           "project_id": {
             "$ref": "#/components/schemas/ProjectId"
           },
+          "protocol": {
+            "description": "The `external_wait` protocol version the caller speaks; 1 when absent.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "seconds": {
             "description": "How long to wait; 300 when absent, at most 540.",
             "format": "int32",
@@ -12561,6 +12829,40 @@
           "status",
           "started_at",
           "finished_at"
+        ],
+        "type": "object"
+      },
+      "ToolCallRead": {
+        "description": "What the tool call ran and what it returned. `available` is false when the\nCLI's transcript, its session or the call cannot be found; the other fields\nare then null and false. A field longer than 256 KiB is cut and flagged.",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "input": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "input_truncated": {
+            "type": "boolean"
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output_truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available",
+          "input",
+          "output",
+          "input_truncated",
+          "output_truncated"
         ],
         "type": "object"
       },
@@ -12972,6 +13274,26 @@
             "type": "object"
           }
         ]
+      },
+      "Version": {
+        "properties": {
+          "core": {
+            "description": "This Core's own version.",
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "protocols": {
+            "$ref": "#/components/schemas/Protocols"
+          }
+        },
+        "required": [
+          "product",
+          "core",
+          "protocols"
+        ],
+        "type": "object"
       },
       "VersionLine": {
         "properties": {
@@ -13573,7 +13895,14 @@
       "name": ""
     },
     "title": "shadows",
-    "version": "0.1.0"
+    "version": "0.1.0",
+    "x-shadows-protocols": {
+      "api": 1,
+      "entry_pages": 1,
+      "events": 1,
+      "external_wait": 1,
+      "streams": 2
+    }
   },
   "openapi": "3.1.0",
   "paths": {
@@ -13631,12 +13960,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The brief the attempt was given: the attempt and the task context saved\nwhen it was admitted, unchanged by any later map or standards. An attempt\nbegun before briefs were saved is 409 `context_not_recorded`.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/attempts/{id}/checks": {
@@ -13683,12 +14023,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "One attempt's check rows and where Shadows' confirmation of it stands.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/attempts/{id}/conflict": {
@@ -13742,12 +14093,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The contract conflict the attempt's executor reported, with the attempt's\ncurrent state, whether it still holds its scope and whether the Planner's\nnotice was queued; null when it reported none.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/attempts/{id}/diff": {
@@ -13797,12 +14159,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Each file of the attempt's commit with its counts and patch; none before\nit commits. A patch longer than 2,000 lines is cut with a marker.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/attempts/{id}/files": {
@@ -13868,12 +14241,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "One file of the task as the attempt's commit holds it, changed by it or\nnot; text is null for a deleted or binary file, and cut is true when a\nlong file was shortened.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/attempts/{id}/stop": {
@@ -13920,12 +14304,105 @@
               }
             },
             "description": "the session could not be terminated"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Stops the attempt and answers once its turn's end is confirmed. An\nattempt that already ended keeps its state.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/attempts/{id}/tools/{call}": {
+      "get": {
+        "operationId": "attempt_tool_call",
+        "parameters": [
+          {
+            "description": "The attempt",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AttemptId"
+            }
+          },
+          {
+            "description": "The tool call card's id",
+            "in": "path",
+            "name": "call",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCallRead"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such attempt"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "An attempt's tool call, read from its executor's transcript.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agent-template": {
@@ -13941,11 +14418,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agents": {
@@ -13981,11 +14469,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "create_agent",
@@ -14049,11 +14548,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agents/{slug}": {
@@ -14110,11 +14630,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "update_agent",
@@ -14188,11 +14729,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agents/{slug}/env": {
@@ -14251,11 +14813,22 @@
               }
             },
             "description": "SECRETS_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agents/{slug}/env/{name}": {
@@ -14340,11 +14913,22 @@
               }
             },
             "description": "SECRETS_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "set",
@@ -14436,11 +15020,22 @@
               }
             },
             "description": "SECRETS_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agents/{slug}/extensions": {
@@ -14486,11 +15081,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agents/{slug}/extensions/mcp/{id}/tool-rules": {
@@ -14577,11 +15183,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agents/{slug}/extensions/mcp/{id}/tools": {
@@ -14635,11 +15262,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agents/{slug}/extensions/{kind}/{id}": {
@@ -14731,11 +15369,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/agents/{slug}/threads": {
@@ -14774,11 +15433,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/extensions": {
@@ -14804,11 +15474,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "import_extension",
@@ -14872,11 +15553,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/extensions/mcp": {
@@ -14932,11 +15634,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/extensions/mcp/{id}": {
@@ -15012,11 +15725,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/extensions/{kind}/{id}": {
@@ -15091,11 +15815,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/permissions": {
@@ -15114,12 +15859,23 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Live AYLUL permission requests, oldest first; empty without AYLUL configuration.",
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/provider-presets": {
@@ -15138,11 +15894,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/providers": {
@@ -15171,11 +15938,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "create_provider",
@@ -15229,11 +16007,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/providers/test": {
@@ -15269,11 +16068,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/providers/{slug}": {
@@ -15330,11 +16150,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "update_provider",
@@ -15408,11 +16249,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/providers/{slug}/key": {
@@ -15479,11 +16341,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "set_key",
@@ -15567,11 +16440,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/providers/{slug}/test": {
@@ -15657,11 +16541,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/aylul/usage": {
@@ -15715,11 +16610,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/code/servers": {
@@ -15775,12 +16681,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Adds a server beside the catalog, on the person's own responsibility.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/code/servers/{server}": {
@@ -15839,12 +16766,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Removes a server the person added.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/code/servers/{server}/off": {
@@ -15904,12 +16852,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Switches a server off, or back on. Shadows' code answers get worse without it.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/extensions/native/{cli}": {
@@ -16013,11 +16982,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-shadows-timeout-ms": 135000
       }
     },
     "/api/extensions/native/{cli}/changes": {
@@ -16083,11 +17063,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-shadows-timeout-ms": 105000
       }
     },
     "/api/extensions/native/{cli}/changes/{command_id}": {
@@ -16151,11 +17152,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/extensions/native/{cli}/changes/{command_id}/reconcile": {
@@ -16239,11 +17251,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-shadows-timeout-ms": 135000
       }
     },
     "/api/extensions/native/{cli}/items/{item}": {
@@ -16297,11 +17330,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-shadows-timeout-ms": 135000
       }
     },
     "/api/external-connections": {
@@ -16330,11 +17374,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "grants"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "issue_grant",
@@ -16398,11 +17453,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "grants"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/external-connections/{id}": {
@@ -16477,11 +17553,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "grants"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "patch": {
         "operationId": "update_grant_projects",
@@ -16556,11 +17653,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "grants"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/external/task-wait": {
@@ -16582,6 +17700,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AuthorWait"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
                 }
               }
             },
@@ -16688,12 +17816,23 @@
               }
             },
             "description": "PATH_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "A directory's immediate subdirectories, or the roots to start from.",
         "tags": [
           "filesystem"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "create_dir",
@@ -16767,12 +17906,33 @@
               }
             },
             "description": "PATH_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Creates one new directory to choose as a project's.",
         "tags": [
           "filesystem"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/groups": {
@@ -16801,11 +17961,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "create_group",
@@ -16879,11 +18050,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/groups/{id}": {
@@ -16929,11 +18121,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/groups/{id}/messages": {
@@ -16991,11 +18194,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "send_group_message",
@@ -17079,11 +18293,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
       }
     },
     "/api/harnesses": {
@@ -17112,12 +18347,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Every harness Shadows knows, runnable or not, with the model and effort\nlast used on it and the account limits it last reported.",
         "tags": [
           "harnesses"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/harnesses/{kind}/catalog": {
@@ -17164,11 +18410,22 @@
               }
             },
             "description": "HARNESS_START_FAILED"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "harnesses"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/me": {
@@ -17194,11 +18451,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "patch": {
         "operationId": "update_person",
@@ -17252,11 +18520,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "aylul"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/openapi.json": {
@@ -17268,12 +18557,23 @@
               "application/json": {}
             },
             "description": "This OpenAPI document"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "This document.",
         "tags": [
           "meta"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/operations/{id}/context": {
@@ -17309,11 +18609,22 @@
               }
             },
             "description": "CONTEXT_NOT_CARRIED"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/operations/{id}/stop": {
@@ -17371,12 +18682,33 @@
               }
             },
             "description": "PROCESS_TERMINATION_FAILED: the tree is still running, or STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Stops a turn: asks the harness to cancel it, and if the harness does not\nconfirm in time, terminates the adapter's process tree, confirms it is\ngone, and only then records it `Cancelled`. Answers\nwith the operation as it now stands — which may still be `Running` for a\nmoment when the turn had already ended on its own and its ending is being\nrecorded.",
         "tags": [
           "turns"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/plans/{id}": {
@@ -17423,12 +18755,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "One plan with every version, oldest first.",
         "tags": [
           "workflows"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/plans/{id}/archive": {
@@ -17495,12 +18838,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Archives a plan. An archived plan is read, never written.\nArchiving an already archived plan answers the plan unchanged.",
         "tags": [
           "workflows"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/plans/{id}/unarchive": {
@@ -17567,12 +18931,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Unarchives a plan, returning it to `Active`.\nUnarchiving an active plan answers the plan unchanged.",
         "tags": [
           "workflows"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects": {
@@ -17601,12 +18986,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Every project, oldest first.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "create_project",
@@ -17680,12 +19076,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE, PATH_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Creates a project owning an existing directory.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}": {
@@ -17761,12 +19178,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Removes a project that holds no planning thread: it is listed\nnowhere again, its code index, its links and its MCP grants go, and its\nslug stays taken. A replay answers the removed project.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "patch": {
         "operationId": "update_project",
@@ -17831,12 +19269,33 @@
               }
             },
             "description": "SETTING_NOT_OFFERED: a mode outside Shadows' policy"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Sets the modes this project allows, per harness. A turn's\nmode is checked against them when it starts. A replay answers the project\nas it now stands.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/agent-setup": {
@@ -17882,12 +19341,23 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Reports the Claude designer agent setup for this project.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "set_agent_setup",
@@ -17961,12 +19431,33 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Installs or skips the Claude designer agent with the person's consent.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/agreements": {
@@ -18015,11 +19506,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "agreements"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "agreement_start",
@@ -18093,11 +19595,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "agreements"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/agreements/{agreement}": {
@@ -18160,11 +19683,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "agreements"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "agreement_edit",
@@ -18246,11 +19780,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "agreements"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/agreements/{agreement}/agree": {
@@ -18334,11 +19889,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "agreements"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/agreements/{agreement}/review": {
@@ -18392,11 +19968,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "agreements"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/code-where": {
@@ -18462,11 +20049,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/code/files": {
@@ -18562,12 +20160,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "One page of the files the project's folder holds, in path order: files,\nfolders, and what is left out with its reason. A file's content is never\nread.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/code/links": {
@@ -18607,12 +20216,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The projects this project reads, by slug.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/code/links/{linked}": {
@@ -18690,12 +20310,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Removes the link, ending this project's access to `linked`'s index.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "put_link",
@@ -18779,12 +20420,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Lets the project read `linked`'s index, one way. Linking twice\nanswers the link.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/code/refresh": {
@@ -18831,12 +20493,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Lists the project's folder again now, and answers the first page.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 135000
       }
     },
     "/api/projects/{id}/code/servers": {
@@ -18886,12 +20569,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Every catalog and added server, as this project sees it: whether its files\nwant it, and its state. Asking does not make the project active.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/code/status": {
@@ -18938,12 +20632,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "How the project's index stands. Asking does not make it active.",
         "tags": [
           "code"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/codex-designer-extensions": {
@@ -18989,11 +20694,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/codex-designer-extensions/{kind}/{item}": {
@@ -19085,11 +20801,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/codex-designer-instructions": {
@@ -19125,11 +20862,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "save_designer_instructions",
@@ -19183,11 +20931,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/conversation-roles": {
@@ -19231,11 +21000,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/decisions": {
@@ -19285,11 +21065,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/decisions/{decision}/accept": {
@@ -19375,11 +21166,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/decisions/{decision}/decline": {
@@ -19463,11 +21275,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/design-targets": {
@@ -19555,11 +21388,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/design/edits": {
@@ -19636,11 +21480,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/design/outcomes": {
@@ -19713,11 +21578,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/design/outcomes/{outcome}": {
@@ -19773,11 +21649,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/design/parts": {
@@ -19850,11 +21737,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/design/parts/{part}": {
@@ -19910,11 +21808,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/design/vision": {
@@ -19961,11 +21870,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/elements": {
@@ -20015,11 +21935,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/elements/{element}/revisions": {
@@ -20078,11 +22009,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/events": {
@@ -20184,12 +22126,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The project's running and recently ended attempts.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/map-proposals": {
@@ -20238,11 +22191,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/map-proposals/{proposal_id}/approve": {
@@ -20326,11 +22290,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/map-proposals/{proposal_id}/decline": {
@@ -20414,11 +22399,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/mockups": {
@@ -20490,11 +22496,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}": {
@@ -20547,11 +22564,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/approve": {
@@ -20624,11 +22652,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/handoff": {
@@ -20711,11 +22760,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview": {
@@ -20786,11 +22856,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/native-access/{cli}": {
@@ -20844,11 +22925,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "set_project_native_access",
@@ -20930,11 +23022,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "extensions"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/plan-map": {
@@ -20981,11 +23094,22 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "workflows"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/planner-claude-md": {
@@ -21051,12 +23175,33 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Switches whether the project's Planner reads the project's CLAUDE.md.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/planner-extensions": {
@@ -21102,12 +23247,23 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The library's skills and MCP servers, each with whether this project's\nPlanner uses it. `plugins` is always empty.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/planner-extensions/{kind}/{item}": {
@@ -21199,12 +23355,33 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Switches one library skill or MCP server on or off for the project's Planner.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/planner-instructions": {
@@ -21248,12 +23425,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The project's current instructions — its highest-numbered version — or\n`null` before the first save.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "save_instructions",
@@ -21318,12 +23506,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Saves the project's instructions as its next version; nothing earlier is\noverwritten. A running Planner is told of the change before its next turn, never mid-turn.",
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/roadmap-proposals": {
@@ -21372,11 +23581,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/roadmap-proposals/{proposal_id}/approve": {
@@ -21460,11 +23680,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/roadmap-proposals/{proposal_id}/decline": {
@@ -21548,11 +23789,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/stage": {
@@ -21599,11 +23861,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/standards": {
@@ -21650,11 +23923,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/standards/additions": {
@@ -21731,11 +24015,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "projects"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/state": {
@@ -21810,11 +24115,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/threads": {
@@ -21854,12 +24170,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "A project's planning threads, oldest first. An unknown project has none.",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "create_thread",
@@ -21934,12 +24261,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Creates a planning thread in a project.",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/threads/{parent}/design-sessions": {
@@ -22023,11 +24371,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
       }
     },
     "/api/projects/{id}/vision-proposals": {
@@ -22077,11 +24446,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/vision-proposals/{proposal_id}/approve": {
@@ -22167,11 +24547,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/vision-proposals/{proposal_id}/decline": {
@@ -22255,11 +24656,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/waiting": {
@@ -22306,11 +24728,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "design"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/projects/{id}/workflows": {
@@ -22359,12 +24792,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The project's plans, each by its latest version, in the order\nthey were created. Active plans only, or archived ones too when `archived=true`.\nAn unknown project has none.",
         "tags": [
           "workflows"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/rechecks/{recheck}": {
@@ -22414,12 +24858,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "A recheck batch's rows in plan version, task and check order, each with its command,\noutcome, times and stored output (none until the row finishes).",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/rechecks/{recheck}/output": {
@@ -22497,11 +24952,124 @@
               }
             },
             "description": "RUNTIME_NOT_CONFIGURED"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "meta"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/streams": {
+      "get": {
+        "operationId": "openStreams",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "summary": "Streams v2 starts with ready {version,connection_id}. Replace the subscription set\nwith PUT. Each frame carries StreamFrame, preserving the original string data.\nA ping arrives every 15 seconds. Reopening always starts an empty connection.",
+        "tags": [
+          "stream"
         ]
+      }
+    },
+    "/api/streams/subscriptions": {
+      "put": {
+        "operationId": "replaceSubscriptions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StreamSubscriptions"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StreamAck"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "stream"
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/subscribe": {
@@ -22599,11 +25167,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "get": {
         "operationId": "get_thread",
@@ -22638,11 +25227,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "patch": {
         "operationId": "update_thread",
@@ -22707,12 +25307,33 @@
               }
             },
             "description": "SETTING_NOT_OFFERED: a harness Shadows does not know"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Changes the thread's CLI before its first turn. A replay\nanswers the thread as it now stands and changes nothing, even once the\nharness is locked; a new command after the first turn, or on a fork (its\nsession is a fork of its source's), is `HARNESS_LOCKED`. A change\ncloses the thread's adapter.",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/anchor": {
@@ -22748,11 +25369,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "put": {
         "operationId": "set_anchor",
@@ -22816,11 +25448,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/attachments": {
@@ -22896,11 +25549,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/attachments/{attachment_id}": {
@@ -22949,11 +25623,22 @@
               }
             },
             "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/context/resend": {
@@ -23019,11 +25704,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/design-target-suggestions/{entry_id}/dismiss": {
@@ -23075,11 +25781,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/design-targets": {
@@ -23135,11 +25862,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/entries": {
@@ -23179,12 +25927,212 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "A thread's entries in ordinal order.",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/threads/{id}/entries/page": {
+      "get": {
+        "operationId": "entry_page",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "around",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Up to `limit` entries in ascending ordinal, from one read snapshot.",
+        "tags": [
+          "threads"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/threads/{id}/entries/{entry_id}": {
+      "get": {
+        "operationId": "projected_entry",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadEntryId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadEntry"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "One entry of this thread, projected as the array route projects it.",
+        "tags": [
+          "threads"
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/fork": {
@@ -23251,12 +26199,33 @@
               }
             },
             "description": "FORK_POINT_NOT_SUPPORTED: fork from anything but the last completed entry"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Forks the thread from its last completed entry into a new thread on the\nsame project. The new thread holds copies of the entries up to\nand including `at_entry_id`; its next turn continues a fork of the\nsource's harness session. The source is unchanged. A replay answers the\nfork already made.",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/operations": {
@@ -23296,12 +26265,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "A thread's operations — its turns — newest first, each as it now stands.\nA client opening a thread reads this to learn whether a turn is running and\nwhich one (so it can offer Stop), then follows it on `/api/subscribe`,\nwhose durable frames name their `operation_id`.",
         "tags": [
           "turns"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/questions/{question}/answer": {
@@ -23407,12 +26387,23 @@
               }
             },
             "description": "RUNTIME_STOPPING"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The person's click on a question's option: their message to the Planner,\nsent at once on an idle thread, waiting while a turn runs.",
         "tags": [
           "turns"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/queue": {
@@ -23452,12 +26443,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The thread's waiting messages, oldest first.",
         "tags": [
           "turns"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "queue",
@@ -23552,12 +26554,23 @@
               }
             },
             "description": "RUNTIME_STOPPING"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Queues a message while a turn runs; on an idle thread starts it as a turn.",
         "tags": [
           "turns"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
       }
     },
     "/api/threads/{id}/queue/{qid}": {
@@ -23625,12 +26638,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Removes a waiting message.",
         "tags": [
           "turns"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/queue/{qid}/send-now": {
@@ -23736,12 +26770,23 @@
               }
             },
             "description": "RUNTIME_STOPPING"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Send now: into the running turn, or as a turn when none runs.",
         "tags": [
           "turns"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
       }
     },
     "/api/threads/{id}/session": {
@@ -23808,12 +26853,33 @@
               }
             },
             "description": "HARNESS_START_FAILED: the adapter did not start"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Opens the thread's harness session and answers what it\noffers. Idempotent: an open session answers what it holds. A client calls\nit when it shows the conversation, so the menus are ready before the\nfirst message. It carries no `command_id` and records no command, entry\nor operation. An opening that starts an adapter issues the thread's MCP\ngrant: an `mcp_grant` row and a durable `McpGrantIssued`\nevent, after revoking with `McpGrantRevoked` the grant of any closed\nadapter it replaces; an opening that fails revokes the grant it issued.\nA session already open writes nothing.",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
       }
     },
     "/api/threads/{id}/session/effort": {
@@ -23890,12 +26956,33 @@
               }
             },
             "description": "HARNESS_START_FAILED: the adapter did not start, or its session closed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Sets the thread's session to `effort` as soon as a person picks it, as `PUT .../session/model`\nsets a model: it opens the session\nfirst if it is not open, answers its choices exactly as `POST\n.../session` does, writes nothing durable and carries no `command_id`.\nThe remembered settings do not move.\nA running turn's session is not changed (`THREAD_BUSY`).",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
       }
     },
     "/api/threads/{id}/session/mode": {
@@ -23982,12 +27069,33 @@
               }
             },
             "description": "HARNESS_START_FAILED"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Remembers the conversation's mode. A running turn keeps its current mode.",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
       }
     },
     "/api/threads/{id}/session/model": {
@@ -24064,12 +27172,33 @@
               }
             },
             "description": "HARNESS_START_FAILED: the adapter did not start, or its session closed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Sets the thread's session to `model` as soon as a person picks it, opening the session first if\nit is not open, and answers its\nchoices exactly as `POST .../session` does — the efforts are now the new\nmodel's. The change itself writes nothing durable and no `command_id` is\ncarried: setting the same model twice is the same state, and a turn\nrecords its model in its own invocation. An opening it causes writes what\n`POST .../session` writes (the thread's MCP grant and its events). The\nremembered settings do not move; when the session moves to the\nmodel, it is set to that model's remembered effort if still offered.\nA running turn's session is not changed (`THREAD_BUSY`).",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
       }
     },
     "/api/threads/{id}/session/permissions/{request_id}": {
@@ -24155,12 +27284,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Records the person's offered-option answer before settling the adapter request.",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/session/tasks/{task_id}/stop": {
@@ -24214,12 +27364,95 @@
               }
             },
             "description": "Harness request failed"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Requests that the adapter stop one background task.",
         "tags": [
           "threads"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/threads/{id}/tools/{call}": {
+      "get": {
+        "operationId": "thread_tool_call",
+        "parameters": [
+          {
+            "description": "The thread",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThreadId"
+            }
+          },
+          {
+            "description": "The tool call card's id",
+            "in": "path",
+            "name": "call",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolCallRead"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such thread"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "A planning thread's tool call, read from its session's transcript.",
+        "tags": [
+          "threads"
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/threads/{id}/turns": {
@@ -24327,12 +27560,55 @@
               }
             },
             "description": "RUNTIME_STOPPING: the daemon is shutting down"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Starts a Planner turn. The turn runs in the thread's project directory and\ncontinues the thread's harness session; neither is the client's to name.",
         "tags": [
           "turns"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
+      }
+    },
+    "/api/version": {
+      "get": {
+        "operationId": "version",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            },
+            "description": "Core's version and the protocol versions it serves"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Answers in every mode, with or without a desktop runtime.",
+        "tags": [
+          "meta"
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/workflows/{id}": {
@@ -24379,12 +27655,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "One plan version: its tasks, links and revision, the versions before and\nafter it, what blocks its approval, and what the last edit changed.",
         "tags": [
           "workflows"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/workflows/{id}/approve": {
@@ -24461,12 +27748,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Approves a `Draft` version as the person saw it: it becomes `Frozen` and\nnever changes again. The client reads the plan again afterwards. A\nreplay of the same command answers what it answered first.",
         "tags": [
           "workflows"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/workflows/{id}/bindings": {
@@ -24542,11 +27850,32 @@
               }
             },
             "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "tags": [
           "agreements"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/workflows/{workflow}/recheck": {
@@ -24600,12 +27929,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The project's newest recheck batch: what began it, its times and its rows counted by\noutcome; null when the project has had no recheck.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "recheck",
@@ -24670,12 +28010,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Reruns the checks of the project's done tasks, in the background. The plan's Planner is\ntold of the checks that now fail.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/workflows/{workflow}/versions/{version}/progress": {
@@ -24735,12 +28096,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Every task of a plan version in task order: its done mark and the state\nof its latest attempt.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/workflows/{workflow}/versions/{version}/tasks/{task}": {
@@ -24808,12 +28180,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The task as its page reads it: whether it was marked done, its latest\nattempt, the tasks it needs, whether Start may run now and why not, and\nthe model to offer first.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts": {
@@ -24874,12 +28257,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "The task's attempts, newest first.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       },
       "post": {
         "operationId": "start",
@@ -24965,12 +28359,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Starts an attempt on the task's saved executor choice. An\nattempt whose session or first turn could not start is answered `failed`\nwith its reason. A replay of the same `command_id` and body answers the\nfirst attempt.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 65000
       }
     },
     "/api/workflows/{workflow}/versions/{version}/tasks/{task}/done": {
@@ -25058,12 +28473,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Marks the task done or not done; the tasks that need it wait for this.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/workflows/{workflow}/versions/{version}/tasks/{task}/executor": {
@@ -25148,12 +28584,33 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Saves the executor choice for this task on the newest version.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/workflows/{workflow}/versions/{version}/usage": {
@@ -25210,12 +28667,23 @@
               }
             },
             "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
           }
         },
         "summary": "Transcript usage for each attempt of this plan version.",
         "tags": [
           "runs"
-        ]
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     }
   },

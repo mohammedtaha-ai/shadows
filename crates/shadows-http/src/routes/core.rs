@@ -103,6 +103,8 @@ pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppS
         .routes(routes!(crate::planner_switches::designer_extensions))
         .routes(routes!(crate::planner_switches::set_designer_extension))
         .routes(routes!(crate::conversation::list_entries))
+        .routes(routes!(crate::entry_pages::entry_page))
+        .routes(routes!(crate::entry_pages::projected_entry))
         .routes(routes!(crate::conversation::list_operations))
         .routes(routes!(crate::conversation::start_turn))
         .routes(routes!(crate::conversation::stop_turn))
@@ -134,6 +136,7 @@ pub(super) fn session(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(routes!(crate::thread::set_design_targets))
         .routes(routes!(crate::thread::dismiss_suggestion))
         .routes(routes!(crate::thread::answer_question))
+        .routes(routes!(crate::tool_calls::thread_tool_call))
         .routes(routes!(
             crate::planning_context::get_anchor,
             crate::planning_context::set_anchor
@@ -173,6 +176,7 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::runs::conflict))
         .routes(routes!(crate::runs::checks))
         .routes(routes!(crate::runs::file))
+        .routes(routes!(crate::tool_calls::attempt_tool_call))
         .routes(routes!(
             crate::grants::list_grants,
             crate::grants::issue_grant
@@ -204,8 +208,11 @@ pub(super) fn code(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::code::post_server))
         .routes(routes!(crate::code::put_server_off))
         .routes(routes!(crate::code::remove_server))
+        .routes(routes!(crate::streams::open))
+        .routes(routes!(crate::streams::replace))
         .routes(routes!(crate::sse::subscribe))
         .routes(routes!(crate::sse::subscribe_project))
         .routes(routes!(crate::fs::list_dirs, crate::fs::create_dir))
         .routes(routes!(crate::openapi::serve))
+        .routes(routes!(crate::version::version))
 }

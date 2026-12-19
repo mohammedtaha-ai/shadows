@@ -1,0 +1,13 @@
+{
+  "name": "shadows-web-performance",
+  "private": true,
+  "type": "module",
+  "description": "Isolated browser fixtures, runner and assertions for the conversation and multi-tab performance baselines.",
+  "scripts": {
+    "test": "node --test measure.test.mjs",
+    "baseline": "node measure.mjs --phase baseline"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1"
+  }
+}

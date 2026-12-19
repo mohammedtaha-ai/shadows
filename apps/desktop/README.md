@@ -9,7 +9,7 @@ Run these commands from `E:/Globalprojects/shadows`:
 ```powershell
 npm --prefix apps/desktop run build:desktop
 cargo build --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
-& apps/desktop/src-tauri/target/debug/nylra-desktop.exe
+& apps/desktop/src-tauri/target/debug/shadows-desktop.exe
 ```
 
 Build assets before Rust: the debug executable embeds the assembled `dist/`.
@@ -68,7 +68,7 @@ to open its exact chat. Dragging consumes the click. Hiding or pausing stays in
 effect across replies; no microphone or voice feature is active.
 
 Closing a window hides it. The tray, left tray click and Ctrl+Alt+Shift+F12 retain
-main restoration; Quit NYLRA exits desktop. Companion failure remains separate
+main restoration; Quit Shadows exits desktop. Companion failure remains separate
 from the main window, account, sidecar and Core runtime.
 
 ## Checks and acceptance
@@ -86,7 +86,17 @@ cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
 
 Browser checks use installed Chrome with synthetic IPC; they do not establish
 native focus, tray behavior or a real provider response. The development server
-exposes `studio.html` separately; production excludes the studio.
+exposes `studio.html` separately; production excludes the studio. The studio page links
+(an ordinary new-tab link, nothing loaded) to the web client's NYLRA motion preview, which
+needs the web dev server the project already runs:
+
+```sh
+npx --prefix web vite web
+npx --prefix apps/desktop vite apps/desktop --host 127.0.0.1 --port 5174 --strictPort
+```
+
+Open `http://127.0.0.1:5174/studio.html`, follow "Activity motion" to
+`http://localhost:5173/activity-studio.html`. The browser checks use their own port, 4173.
 
 The explicit automated native regression
 `AYLUL_RUN_NATIVE=1 node --test apps/desktop/tests/desktop-bootstrap.spec.ts`

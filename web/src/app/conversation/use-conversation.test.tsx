@@ -3,8 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, act, useEffect } from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { threadEntriesKey, threadOperationsKey } from '@/api/threads'
+import { historyKey, threadOperationsKey, type History, type ThreadEntry } from '@/api/threads'
+import { entryPageOf } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
+import { entryOfKind } from '@/test/contract-fixtures'
+import { waitingPermissionsQuery } from '@/api/permissions'
+import type { ActivityVisual } from './activity-visual'
+import { useActivityVisual } from './use-activity-visual'
 import { useConversation } from './use-conversation'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -67,7 +72,9 @@ describe('useConversation', () => {
   // A long reply must not trigger nested renders per delta and exceed React's update depth.
   it('streams a long reply without exceeding the update depth', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
-    client.setQueryData(threadEntriesKey('t1'), [])
+    const empty: History = { items: [], hasOlder: false, hasNewer: false, rangeEnd: null, knownHead: null, through: null,
+      headReadStartedAt: 0, completedReadGeneration: 0, syncError: null, revision: 0 }
+    client.setQueryData(historyKey('t1'), empty)
     client.setQueryData(threadOperationsKey('t1'), [
       { id: 'op1', status_kind: 'Running', cancel_requested_at: null, seq: 1 },
     ])
@@ -99,5 +106,118 @@ describe('useConversation', () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     expect(errors).toEqual([])
     expect(shown).toBe('x'.repeat(120))
+  })
+})
+
+describe('useActivityVisual', () => {
+  const op = (status: string) => ({ id: 'op1', status_kind: status, cancel_requested_at: null, seq: 1 })
+  const request = { request_id: 'r1', thread_id: 't1', agent: 'work', title: 'Run it', options: [], asked_at: '2026-11-01T12:00:00Z' }
+  const asked = { ...entryOfKind('p1', 'PermissionAsked', 'Run it'), card: { request_id: 'r1' } }
+  let visual: ActivityVisual | undefined
+  function Activity() {
+    const c = useConversation('t1')
+    const value = useActivityVisual('t1', c)
+    useEffect(() => { visual = value })
+    return null
+  }
+  let waitingNow: (typeof request)[] = []
+  function start(operations: unknown[], entries: unknown[] = [], waiting: (typeof request)[] = []) {
+    waitingNow = waiting
+    const answers: Record<string, () => unknown> = {
+      '/api/threads/t1/entries': () => entries,
+      '/api/threads/t1/operations': () => operations,
+      '/api/aylul/permissions': () => waitingNow,
+    }
+    vi.stubGlobal('fetch', async (input: Request | string) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'http://localhost')
+      const path = url.pathname
+      if (path === '/api/threads/t1/entries/page') return Response.json(entryPageOf(entries as ThreadEntry[], url.searchParams))
+      const answer = answers[path]
+      return answer === undefined ? new Promise<Response>(() => {}) : Response.json(answer())
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+    root = createRoot(document.createElement('div'))
+    const target = root
+    act(() => target.render(<QueryClientProvider client={client}><Activity /></QueryClientProvider>))
+    const source = sources.find((s) => !s.closed)!
+    return { client, source }
+  }
+  const settle = async () => { for (let i = 0; i < 4; i += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) }) }
+  const operationEvent = (source: FakeSource, seq: number, status: string) =>
+    act(() => source.durable(seq, 'OperationStatusChanged', 'op1', { status_kind: status, cancel_requested: false }))
+  const toolFrame = (status: string) => JSON.stringify({ op: 'op1', id: 'c1', kind: 'execute', title: 'Run', status, started_at: '2026-11-01T12:00:00Z' })
+
+  afterEach(() => { vi.useRealTimers(); visual = undefined })
+
+  it('follows approval, tool and writing from the running turn only', async () => {
+    const { client, source } = start([op('Running')], [asked], [request])
+    act(() => source.caughtUp(1))
+    await settle()
+    expect(visual?.state).toBe('waiting')
+    waitingNow = []
+    await act(async () => { await client.invalidateQueries({ queryKey: waitingPermissionsQuery.queryKey }) })
+    await settle()
+    expect(visual?.state).toBe('thinking')
+    act(() => source.emit('tool', toolFrame('in_progress')))
+    expect(visual?.state).toBe('tool')
+    act(() => source.emit('tool', toolFrame('completed')))
+    await act(async () => { source.emit('delta', JSON.stringify({ op: 'op1', text: 'hello' })); await new Promise((resolve) => setTimeout(resolve, 60)) })
+    expect(visual?.state).toBe('writing')
+    await act(async () => { source.emit('delta', JSON.stringify({ op: 'other', text: 'x' })); await new Promise((resolve) => setTimeout(resolve, 60)) })
+    expect(visual?.state).toBe('writing')
+  })
+
+  it('ignores a stale tool frame of an earlier operation and a request of another turn', async () => {
+    const old = { ...asked, operation_id: 'old' }
+    const { source } = start([op('Running')], [old], [request])
+    act(() => source.caughtUp(1))
+    await settle()
+    act(() => source.emit('tool', JSON.stringify({ op: 'old', id: 'c0', kind: 'execute', title: 'Run', status: 'in_progress', started_at: '2026-11-01T12:00:00Z' })))
+    expect(visual?.state).toBe('thinking')
+  })
+
+  it('waits for a request of this thread whose card no loaded entry holds, and not for another thread', async () => {
+    const other = start([op('Running')], [], [{ ...request, thread_id: 't2' }])
+    act(() => other.source.caughtUp(1))
+    await settle()
+    expect(visual?.state).toBe('thinking')
+    act(() => root?.unmount())
+    sources = []
+    const mine = start([op('Running')], [], [request])
+    act(() => mine.source.caughtUp(1))
+    await settle()
+    expect(visual?.state).toBe('waiting')
+  })
+
+  it('celebrates a result seen live once, and never an initial terminal snapshot', async () => {
+    const first = start([op('Completed')])
+    act(() => first.source.caughtUp(1))
+    await settle()
+    expect(visual).toMatchObject({ state: 'completed', showTail: false })
+    act(() => root?.unmount())
+    sources = []
+    const live = start([op('Running')])
+    act(() => live.source.caughtUp(1))
+    await settle()
+    vi.useFakeTimers()
+    expect(visual?.showTail).toBe(true)
+    operationEvent(live.source, 2, 'Completed')
+    expect(visual).toMatchObject({ state: 'completed', showTail: true })
+    operationEvent(live.source, 2, 'Completed')
+    act(() => { vi.advanceTimersByTime(4399) })
+    expect(visual?.showTail).toBe(true)
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(visual).toMatchObject({ state: 'completed', showTail: false })
+  })
+
+  it('shows a failure for its own interval', async () => {
+    const { source } = start([op('Running')])
+    act(() => source.caughtUp(1))
+    await settle()
+    vi.useFakeTimers()
+    operationEvent(source, 2, 'Failed')
+    expect(visual).toMatchObject({ state: 'error', showTail: true })
+    act(() => { vi.advanceTimersByTime(4000) })
+    expect(visual?.showTail).toBe(false)
   })
 })

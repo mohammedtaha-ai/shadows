@@ -12,6 +12,8 @@ doctest = false
 workspace = true
 
 [dependencies]
+core-runs = { path = "../core-runs" }
+uuid = { workspace = true }
 core-db = { path = "../core-db" }
 core-harness = { path = "../core-harness" }
 core-operations = { path = "../core-operations" }

@@ -159,6 +159,19 @@ impl AcpError {
             AcpError::Closed
         }
     }
+
+    /// A `session/resume` of `session` answered "Resource not found" (-32002):
+    /// the adapter has no stored conversation under that id any more (Claude
+    /// Code deletes old transcripts). Any other failure is `from_rpc`'s.
+    pub(super) fn from_resume(error: agent_client_protocol::Error, session: &str) -> AcpError {
+        const RESOURCE_NOT_FOUND: i64 = -32002;
+        let value = serde_json::to_value(&error).unwrap_or(Value::Null);
+        if value.get("code").and_then(Value::as_i64) == Some(RESOURCE_NOT_FOUND) {
+            AcpError::SessionNotFound(session.to_owned())
+        } else {
+            AcpError::from_rpc(error)
+        }
+    }
 }
 
 fn forward_stderr(stderr: ChildErr) {

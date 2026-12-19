@@ -55,7 +55,8 @@ impl From<CoreError> for Failure {
                 cause: None,
                 detail: Detail {
                     current_revision: None,
-                    problems: Some(problems),
+                    problems: Some(problems.into()),
+                    supported: None,
                     field: None,
                 },
             },

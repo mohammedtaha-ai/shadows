@@ -156,11 +156,13 @@ function wrapperMethods(tree: ts.SourceFile): string[] {
   });
   return [...names].sort();
 }
+// `hello` is the desktop's own start handshake with its sidecar; the web never calls it, so it has no web wrapper.
+const NO_WEB_WRAPPER = ['hello'];
 function parity(methods: string[], native: string[], wrappers: string[]) {
   const out: string[] = [];
   for (const method of new Set(native)) if (native.indexOf(method) !== native.lastIndexOf(method)) out.push(`rpc-native-duplicate:${method}`);
   for (const [label, inventory] of [['native', native], ['wrapper', wrappers]] as const) {
-    for (const method of methods) if (!inventory.includes(method)) out.push(`rpc-${label}-missing:${method}`);
+    for (const method of methods) if (!inventory.includes(method) && !(label === 'wrapper' && NO_WEB_WRAPPER.includes(method))) out.push(`rpc-${label}-missing:${method}`);
     for (const method of inventory) if (!methods.includes(method)) out.push(`rpc-${label}-extra:${method}`);
   }
   return out.sort();
@@ -203,6 +205,7 @@ test('adversarial TypeScript fixtures reject aliases, namespaces, store access a
     assert.deepEqual(missed, [], 'Every fixture must be judged as declared');
   });
   assert.deepEqual(parity(['state'], ['other'], []), ['rpc-native-extra:other', 'rpc-native-missing:state', 'rpc-wrapper-missing:state']);
+  assert.deepEqual(parity(['hello', 'state'], ['hello', 'state'], []), ['rpc-wrapper-missing:state']);
   assert.deepEqual(parity(['state'], ['state', 'state'], ['state']), ['rpc-native-duplicate:state']);
   parse({ 'handlers.ts': "export function makeHandlers() { return { state: () => { return { ok: 1 }; }, ...extra }; }" }, trees => {
     assert.deepEqual(handlerMethods(trees.get('handlers.ts')!), ['state', 'unreadable:...extra']);

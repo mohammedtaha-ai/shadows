@@ -2391,42 +2391,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nylra-desktop"
-version = "0.1.0"
-dependencies = [
- "axum",
- "base64 0.22.1",
- "dunce",
- "eventsource-stream",
- "futures-util",
- "proc-macro2",
- "pulldown-cmark",
- "quote",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha2",
- "shadows-process",
- "syn 2.0.119",
- "tauri",
- "tauri-build",
- "tauri-codegen",
- "tauri-macros",
- "tauri-plugin-autostart",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-single-instance",
- "tauri-runtime",
- "tauri-runtime-wry",
- "tauri-utils",
- "tempfile",
- "tokio",
- "toml 0.8.2",
- "url",
- "uuid",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "objc2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3617,6 +3581,42 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.2.17",
  "digest",
+]
+
+[[package]]
+name = "shadows-desktop"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "dunce",
+ "eventsource-stream",
+ "futures-util",
+ "proc-macro2",
+ "pulldown-cmark",
+ "quote",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2",
+ "shadows-process",
+ "syn 2.0.119",
+ "tauri",
+ "tauri-build",
+ "tauri-codegen",
+ "tauri-macros",
+ "tauri-plugin-autostart",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-single-instance",
+ "tauri-runtime",
+ "tauri-runtime-wry",
+ "tauri-utils",
+ "tempfile",
+ "tokio",
+ "toml 0.8.2",
+ "url",
+ "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

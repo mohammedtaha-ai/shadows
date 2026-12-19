@@ -181,6 +181,28 @@ impl crate::Threads {
         .rows_affected()
             == 1)
     }
+
+    /// The harness lacks `expired`: `session`, opened in its place,
+    /// becomes the session later turns resume. Only while `expired` is still
+    /// the recorded one, so a racing replacement is never overwritten.
+    pub async fn replace_harness_session_in(
+        conn: &mut SqliteConnection,
+        thread: &ThreadId,
+        expired: &str,
+        session: &str,
+    ) -> Result<bool, StorageError> {
+        Ok(sqlx::query(
+            "UPDATE planning_thread SET harness_session_id=?
+                       WHERE id=? AND harness_session_id=?",
+        )
+        .bind(session)
+        .bind(thread.as_str())
+        .bind(expired)
+        .execute(conn)
+        .await?
+        .rows_affected()
+            == 1)
+    }
 }
 
 impl Threads {

@@ -1,18 +1,25 @@
 // @vitest-environment happy-dom
 //
-// A run of tool calls as one line, opened into numbered steps.
+// A run of tool calls as one line, opened into framed rows, each opening alone to its command and
+// output, read once and only when opened.
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider, createMemoryHistory, createRootRoute, createRouter } from '@tanstack/react-router'
 import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   runningOperation,
+  threadFixture,
   toolCardEntry,
   toolCardFixture,
   userEntry,
 } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
-import { type TestApp, startApp, until } from '@/test/test-app'
-import type { ToolCallCard } from '@/api/threads'
+import { type Answer, type TestApp, startApp, until } from '@/test/test-app'
+import type { ToolCallCard, ToolCallRead } from '@/api/threads'
+import type { ToolStep } from './activity-rows'
+import { ToolGroup } from './tool-group'
 
 const drawn = vi.hoisted(() => ({ count: 0, hit() { this.count += 1 } }))
 
@@ -38,21 +45,29 @@ const card = (id: string, extra: Partial<ToolCallCard> = {}) =>
 const read = (id: string, extra: Partial<ToolCallCard> = {}) =>
   toolCardEntry(`e-${id}`, `Read ${id}.ts`, card(id, extra))
 
-async function open(entries: ReturnType<typeof read>[], url = '/projects/p1/threads/t1') {
-  const a = (app = await startApp(
-    url,
-    answers({ entries: [userEntry('u1', 'go'), ...entries], operations: [runningOperation()] }),
-  ))
+// AYLUL's turns fold into no turn box, so its runs keep their own summary line; a Planner's
+// runs are the rows of the turn box (turn-box.test.tsx).
+async function open(
+  entries: ReturnType<typeof read>[],
+  url = '/projects/p1/threads/t1',
+  extra: Record<string, Answer> = {},
+) {
+  const routes = answers({ entries: [userEntry('u1', 'go'), ...entries], operations: [runningOperation()] })
+  const aylul = { ...threadFixture, harness: 'aylul' }
+  routes['GET /api/threads/t1'] = aylul
+  routes['GET /api/projects/p1/threads'] = [aylul]
+  Object.assign(routes, extra)
+  const a = (app = await startApp(url, routes))
   await until(() => a.sources.length > 0)
   act(() => a.pushFrame('caught-up', { seq: 0 }))
   await until(() => a.container.querySelector('[data-entry-kind="tool"]') !== null)
   return a
 }
 
-const summary = () => document.querySelector<HTMLButtonElement>('[data-entry-kind="tool"] button[aria-expanded]')
+const summary = () => document.querySelector<HTMLButtonElement>('[data-entry-kind="tool"] button[aria-expanded]:not([aria-label])')
 
 describe('a tool group', () => {
-  it('a finished group is one closed line with its time, and opens into numbered steps', async () => {
+  it('a finished group is one closed line with its time, and opens into plain rows', async () => {
     const a = await open([
       read('a'),
       read('b', { started_at: '2026-10-31T10:00:01Z', finished_at: '2026-10-31T10:00:04Z' }),
@@ -60,12 +75,26 @@ describe('a tool group', () => {
     expect(summary()?.textContent).toContain('Read 2 files')
     expect(summary()?.textContent).toContain('4s')
     expect(summary()?.getAttribute('aria-expanded')).toBe('false')
-    expect(a.text()).not.toContain('1.')
+    expect(a.text()).not.toContain('Read a.ts')
     await act(async () => summary()?.click())
     expect(summary()?.getAttribute('aria-expanded')).toBe('true')
-    expect(a.text()).toContain('1.')
+    expect(a.text()).toContain('Read a.ts')
     expect(a.text()).toContain('Read b.ts')
-    expect(a.text()).toContain('2.')
+    expect(a.text()).not.toMatch(/\b1\.\s/)
+  })
+
+  it('a long command keeps its row to one cut line, with the whole of it on hover', async () => {
+    const command = 'Run cd /work; git status --short; ' + 'echo "step"; '.repeat(40)
+    const a = await open([
+      read('a'),
+      toolCardEntry('e-b', command, card('b', { tool: 'Bash', kind: 'execute', target: null })),
+    ])
+    await act(async () => summary()?.click())
+    const line = [...a.container.querySelectorAll<HTMLElement>('span[title]')].find((el) =>
+      el.title.startsWith('Run cd /work'),
+    )
+    expect(line?.className).toContain('truncate')
+    expect(line?.title).toBe(line?.textContent)
   })
 
   it('a running group is open, spins, and counts its seconds', async () => {
@@ -165,5 +194,117 @@ describe('a tool group', () => {
     }
     expect(drawn.count).toBe(before)
   })
+})
+
+const ran = (extra: Partial<ToolCallRead> = {}): ToolCallRead => ({
+  available: true,
+  input: 'git status --short',
+  input_truncated: false,
+  output: ' M src/a.ts',
+  output_truncated: false,
+  ...extra,
+})
+const fetches = (a: TestApp, call: string) =>
+  a.calls.filter((key) => key === `GET /api/threads/t1/tools/${call}`).length
+const details = (a: TestApp, text: string) =>
+  a.container.querySelector<HTMLButtonElement>(`button[aria-label$="details: ${text}"]`)
+
+/** Opens the group of `a` and `b` and then `a`'s row, answering `a`'s detail with `detail`. */
+async function openRow(detail: ToolCallRead) {
+  const a = await open([read('a'), read('b')], undefined, {
+    'GET /api/threads/t1/tools/a': detail,
+    'GET /api/threads/t1/tools/b': ran(),
+  })
+  await act(async () => summary()?.click())
+  await act(async () => details(a, 'Read a.ts')?.click())
+  return a
+}
+
+describe("a tool row's detail", () => {
+  it('a row opens and closes alone and reads its call once', async () => {
+    const a = await openRow(ran())
+    await until(() => a.container.querySelector('pre[aria-label="Output"]') !== null)
+    expect(details(a, 'Read a.ts')?.getAttribute('aria-expanded')).toBe('true')
+    expect(details(a, 'Read b.ts')?.getAttribute('aria-expanded')).toBe('false')
+    expect(a.container.querySelectorAll('pre[aria-label="Output"]')).toHaveLength(1)
+    await act(async () => details(a, 'Read a.ts')?.click())
+    expect(a.container.querySelector('pre[aria-label="Output"]')).toBeNull()
+    await act(async () => details(a, 'Read a.ts')?.click())
+    await until(() => a.container.querySelector('pre[aria-label="Output"]') !== null)
+    expect(fetches(a, 'a')).toBe(1)
+    expect(fetches(a, 'b')).toBe(0)
+  })
+
+  it('the command shows in a code block above its output', async () => {
+    const a = await openRow(ran())
+    await until(() => a.container.querySelector('pre[aria-label="Output"]') !== null)
+    const command = a.container.querySelector('pre[aria-label="Command"]')
+    const output = a.container.querySelector('pre[aria-label="Output"]')
+    expect(command?.textContent).toBe('git status --short')
+    expect(output?.textContent).toBe(' M src/a.ts')
+    expect(command !== null && output !== null && command.compareDocumentPosition(output) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('a cut output says so', async () => {
+    const a = await openRow(ran({ output_truncated: true }))
+    await until(() => a.text().includes('Output cut; showing its start.'))
+    expect(a.text()).not.toContain('Command cut')
+  })
+
+  it('a call whose transcript is gone says its details are no longer available', async () => {
+    const a = await openRow(ran({ available: false, input: null, output: null }))
+    await until(() => a.text().includes('Details are no longer available'))
+    expect(a.container.querySelector('pre[aria-label="Output"]')).toBeNull()
+  })
+
+  it('a call with no text output says so under its command', async () => {
+    const a = await openRow(ran({ output: null }))
+    await until(() => a.text().includes('This call has no text output.'))
+    expect(a.container.querySelector('pre[aria-label="Command"]')).not.toBeNull()
+    expect(a.container.querySelector('pre[aria-label="Output"]')).toBeNull()
+  })
+
+  it('reads nothing for a row never opened or still running', async () => {
+    const started = new Date().toISOString()
+    const a = await open([read('a'), read('b', { status: 'in_progress', started_at: started, finished_at: started })])
+    await until(() => summary()?.getAttribute('aria-expanded') === 'true')
+    expect(details(a, 'Read a.ts')).not.toBeNull()
+    expect(details(a, 'Read b.ts')).toBeNull()
+    expect(a.calls.some((key) => key.includes('/tools/'))).toBe(false)
+  })
+})
+
+it('a row with no source to read from does not open and reads nothing', async () => {
+  const step = (key: string): ToolStep => ({
+    key, callId: key, ordinal: null, tool: 'Read', kind: 'read', title: `Read ${key}.ts`, sentence: null,
+    target: `${key}.ts`, lines: null, status: 'completed', added: null, removed: null, diff: null, error: null,
+    startedAt: null, finishedAt: null,
+  })
+  const asked: string[] = []
+  vi.stubGlobal('fetch', async (request: Request) => {
+    asked.push(request.url)
+    return new Response('no route', { status: 404 })
+  })
+  const Root = () => (
+    <QueryClientProvider client={new QueryClient()}>
+      <ToolGroup steps={[step('a'), step('b')]} ordinals="" />
+    </QueryClientProvider>
+  )
+  const router = createRouter({
+    routeTree: createRootRoute({ component: Root }),
+    history: createMemoryHistory({ initialEntries: ['/'] }),
+  })
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root = createRoot(host)
+  await act(async () => { root.render(<RouterProvider router={router} />) })
+  await until(() => host.querySelector('button[aria-expanded]') !== null)
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-expanded]')?.click())
+  expect(host.textContent).toContain('Read a.ts')
+  expect(host.querySelector('button[aria-label*="details"]')).toBeNull()
+  expect(asked).toEqual([])
+  act(() => root.unmount())
+  host.remove()
+  vi.unstubAllGlobals()
 })
 

@@ -6,7 +6,7 @@ responsibility: Carry one Claude Code hook event to AYLUL's sidecar and print it
 public_api:
   run: Parse the event, take the endpoint, exchange one line each way within the event's deadline; None on any failure.
   run_within: run with an explicit deadline (tests).
-  exchange: Write {"v":1,"token","project_dir"?,"event"} and a newline; read one line; return its object `output`.
+  exchange: Write {"v":PROTOCOL (1),"token","project_dir"?,"event"} and a newline; read one line; return its object `output`.
   connect_retrying: Retry opening while the pipe is busy (231); any other error returns at once.
   deadline: 590 s PermissionRequest, 125 s PermissionDenied, 3 s otherwise.
   read_endpoint: Read {"pipe","token"} from hook.json; None when missing or malformed.

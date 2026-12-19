@@ -5,9 +5,9 @@
 // the turn's durable ending returns it to Send.
 
 import { act } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ThreadEntry } from '@/api/threads'
-import { agentEntry, runningOperation, threadFixture, toolCardEntry, toolCardFixture, userEntry } from '@/test/contract-fixtures'
+import { agentEntry, entryOfKind, runningOperation, threadFixture, toolCardEntry, toolCardFixture, userEntry } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, until } from '@/test/test-app'
 
@@ -47,6 +47,16 @@ const DAEMON = {
 }
 
 let app: TestApp | null = null
+it('retry reads failed entries once without reopening the session',async()=>{
+  let reads=0
+  app=await startApp('/projects/p1/threads/t1',{...answers(),
+    'GET /api/threads/t1/entries':()=>++reads===1?Response.json({code:'REQUEST_TIMEOUT',message:'timeout'},{status:504}):Response.json(DAEMON['GET /api/threads/t1/entries'])})
+  await until(()=>!!app?.button('Retry'))
+  act(()=>app?.button('Retry')?.click())
+  await until(()=>!!app?.text().includes('Plan the thing'))
+  expect(reads).toBe(2)
+  expect(app.calls.filter(c=>c==='POST /api/threads/t1/session')).toHaveLength(1)
+})
 afterEach(() => {
   app?.unmount()
   app = null
@@ -198,5 +208,138 @@ describe('Codex replies', () => {
     expect(count('Reading the plan.')).toBe(1)
     expect(a.container.querySelectorAll('[data-entry-kind="tool"]')).toHaveLength(1)
     expect(count('workspace_get')).toBe(1)
+  })
+})
+
+describe('the NYLRA activity tail', () => {
+  const tail = (a: TestApp) => a.container.querySelector('[data-activity-tail]')
+  const header = (a: TestApp) => a.container.querySelector('[aria-live="polite"] svg[data-activity]')
+  const open = async (extra: Record<string, unknown> = {}, operations = [runningOperation()]) => {
+    const a = app = await startApp('/projects/p1/threads/t1', { ...answers({ operations }), ...extra } as never)
+    await until(() => a.sources.some((s) => s.param('thread_id') === 't1'))
+    const stream = a.sources.find((s) => s.param('thread_id') === 't1')!
+    await act(async () => stream.caughtUp(0))
+    return { a, stream }
+  }
+  const tool = (status: string) => JSON.stringify({
+    op: 'op1', id: 'c', tool: 'Bash', kind: 'execute', title: 'Run tests', target: null,
+    lines: null, status, started_at: '2026-10-31T10:00:00Z',
+  })
+
+  it('shows one live tail through thinking, tools and writing, with the same state in the header', async () => {
+    const { a, stream } = await open()
+    await until(() => tail(a)?.querySelector('svg[data-activity="thinking"]') != null)
+    expect(tail(a)?.querySelectorAll('svg[data-activity]')).toHaveLength(1)
+    expect(tail(a)?.querySelector('svg')?.getAttribute('width')).toBe('33')
+    expect(a.container.textContent).not.toContain('Thinking…')
+    await act(async () => stream.emit('tool', tool('in_progress')))
+    await until(() => tail(a)?.querySelector('svg')?.getAttribute('data-activity') === 'tool')
+    expect(header(a)?.getAttribute('data-activity')).toBe('tool')
+    await act(async () => stream.emit('tool', tool('completed')))
+    await act(async () => stream.emit('delta', JSON.stringify({ op: 'op1', text: 'Reading the plan.' })))
+    await until(() => tail(a)?.querySelector('svg')?.getAttribute('data-activity') === 'writing')
+    expect(tail(a)?.querySelectorAll('svg[data-activity]')).toHaveLength(1)
+    expect((a.container.textContent?.split('Reading the plan.').length ?? 1) - 1).toBe(1)
+  })
+
+  it('keeps the approval actions and warning beside the waiting hourglass', async () => {
+    const options = [{ option_id: 'allow', name: 'Allow once', kind: 'allow_once' }]
+    const asked = { ...entryOfKind('permission1', 'PermissionAsked', 'Run a command'), card: { request_id: 'r1', options } }
+    const request = { request_id: 'r1', thread_id: 't1', agent: 'work', title: 'Run a command', options, asked_at: '2026-11-01T12:00:00Z' }
+    const { a } = await open({
+      'GET /api/threads/t1/entries': [userEntry('u1', 'go'), asked],
+      'GET /api/aylul/permissions': [request],
+    })
+    await until(() => tail(a)?.querySelector('svg')?.getAttribute('data-activity') === 'waiting')
+    expect(a.button('Allow once')).toBeDefined()
+    expect(a.text()).toContain('Run a command')
+    expect(tail(a)?.querySelectorAll('svg[data-activity]')).toHaveLength(1)
+  })
+
+  it('does not celebrate old history', async () => {
+    const done = await open({}, [{ ...runningOperation(), status_kind: 'Completed' }])
+    expect(tail(done.a)).toBeNull()
+    expect(done.a.text()).toContain('Completed')
+    app?.unmount()
+    const { a, stream } = await open()
+    await until(() => tail(a) !== null)
+    vi.useFakeTimers()
+    try {
+      await act(async () => { stream.durable(9, 'OperationCompleted', 'op1', { status_kind: 'Completed', cancel_requested: false }) })
+      expect(tail(a)?.querySelector('svg')?.getAttribute('data-activity')).toBe('completed')
+      await act(async () => { await vi.advanceTimersByTimeAsync(4400) })
+      expect(tail(a)).toBeNull()
+      expect(a.text()).toContain('Completed')
+    } finally { vi.useRealTimers() }
+  })
+
+  it('removes a failure after its interval and never shows a stopped turn as a success', async () => {
+    const { a, stream } = await open()
+    await until(() => tail(a) !== null)
+    vi.useFakeTimers()
+    try {
+      await act(async () => { stream.durable(9, 'OperationFailed', 'op1', { status_kind: 'Failed', cancel_requested: false }) })
+      expect(tail(a)?.querySelector('svg')?.getAttribute('data-activity')).toBe('error')
+      await act(async () => { await vi.advanceTimersByTimeAsync(4000) })
+      expect(tail(a)).toBeNull()
+    } finally { vi.useRealTimers() }
+    app?.unmount()
+    const stopped = await open()
+    await until(() => tail(stopped.a) !== null)
+    await act(async () => { stopped.stream.durable(9, 'OperationCancelled', 'op1', { status_kind: 'Cancelled', cancel_requested: true }) })
+    await until(() => tail(stopped.a) === null)
+    expect(stopped.a.container.querySelector('svg[data-activity="completed"]')).toBeNull()
+    expect(stopped.a.text()).toContain('Stopped')
+  })
+})
+
+describe('an old link', () => {
+  const long = (count: number): ThreadEntry[] =>
+    Array.from({ length: count }, (_, index) => ({ ...userEntry(`m${index + 1}`, `message ${index + 1}`), ordinal: index + 1 }))
+  const openAt = async (hash: string, extra: Record<string, unknown> = {}) => {
+    const list = long(250)
+    const a = app = await startApp(`/projects/p1/threads/t1${hash}`, { ...answers({ entries: list }), ...extra } as never)
+    await until(() => a.container.querySelector('#entry-5') !== null)
+    await until(() => a.sources.some((source) => source.param('thread_id') === 't1'))
+    const stream = a.sources.find((source) => source.param('thread_id') === 't1')!
+    return { a, stream, list }
+  }
+  afterEach(() => { app?.unmount(); app = null })
+
+  it('plus a live append leaves the reader anchored and Latest returns to the head', async () => {
+    const { a, stream, list } = await openAt('#entry-5')
+    await act(async () => stream.caughtUp(0))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 80)))
+    expect(a.button('Jump to latest message')).toBeDefined()
+    expect(a.button('Load newer messages')).toBeDefined()
+    a.urls.length = 0
+    list.push({ ...userEntry('m251', 'message 251'), ordinal: 251 })
+    await act(async () => stream.durable(1, 'ThreadEntryAppended', null, { ordinal: 251, kind: 'UserMessage' }))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 120)))
+    // Only the announced head moved: nothing was read and the anchor stayed.
+    expect(a.urls.filter((url) => url.includes('/entries/page'))).toEqual([])
+    expect(a.container.querySelector('#entry-5')).not.toBeNull()
+    expect(a.container.querySelector('#entry-251')).toBeNull()
+    await act(async () => a.button('Jump to latest message')!.click())
+    await until(() => a.container.querySelector('#entry-251') !== null)
+    await until(() => a.button('Jump to latest message') === undefined)
+  })
+
+  it('shows the way back to a request waiting beyond the shown range', async () => {
+    const waiting = { request_id: 'r9', thread_id: 't1', agent: 'work', title: 'Run it', options: [], asked_at: '2026-11-01T12:00:00Z' }
+    const { a, stream } = await openAt('#entry-5', {
+      'GET /api/threads/t1/operations': [runningOperation()],
+      'GET /api/aylul/permissions': [waiting],
+    })
+    await act(async () => stream.caughtUp(1))
+    await until(() => a.text().includes('A request is waiting for you in the latest messages.'))
+    // The way back wears the conversation's current activity: the request that waits.
+    expect(a.button('Jump to latest message')?.querySelector('svg[data-activity="waiting"]')).not.toBeNull()
+  })
+
+  it('a conversation read at its end has no way back to offer', async () => {
+    const a = app = await startApp('/projects/p1/threads/t1', answers({ entries: long(30) }))
+    await until(() => a.text().includes('message 30'))
+    expect(a.button('Jump to latest message')).toBeUndefined()
   })
 })

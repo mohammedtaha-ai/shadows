@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { classifyRefresh, dispatchRefresh } from './refresh'
 import { groupKeys } from '@/api/groups'
 import { FakeSource } from '@/test/fake-event-source'
@@ -10,7 +10,9 @@ import { usePlanEvents } from './use-plan-events'
 import { useProjectEvents } from './use-project-events'
 import { useThreadStream } from './use-thread-stream'
 import { waitingPermissionsQuery } from '@/api/permissions'
-import { threadKeys } from '@/api/threads'
+import { historyKey, historyQuery, loadWindow, threadKeys, type History, type ThreadEntry } from '@/api/threads'
+import { entryPageOf } from '@/test/fake-daemon'
+import { agentEntry, userEntry } from '@/test/contract-fixtures'
 import { designKeys } from '@/api/design'
 import { attemptChecksQuery, attemptConflictQuery, attemptsQuery, lastRecheckQuery, planUsageQuery, recheckRowsQuery, taskRunQuery } from '@/api/runs'
 import { planProgressQuery, workflowKeys } from '@/api/workflows'
@@ -56,7 +58,7 @@ it('refreshes thread lists and the destination entries after a design handoff', 
   expect(classifyRefresh({
     kind: 'ThreadEntryAppended', seq: 1, threadId: 't1', operationId: null,
     payload: { ordinal: 1, kind: 'DesignHandoff' },
-  })).toEqual([{ kind: 'entries', threadId: 't1' }, { kind: 'thread-lists' }])
+  })).toEqual([{ kind: 'entry-appended', threadId: 't1', ordinal: 1 }, { kind: 'thread-lists' }])
 })
 
 it.each(['DecisionProposed', 'DecisionAccepted'])('decision_events_refetch_the_decisions: %s', kind => {
@@ -393,4 +395,95 @@ it('a_design_change_refetches_the_plan_reads_that_name_its_links', () => {
   }))
   expect(client.getQueryState(key)?.isInvalidated).toBe(true)
   client.clear()
+})
+
+describe('the transcript follows the stream', () => {
+  const row = (ordinal: number, extra: Partial<ThreadEntry> = {}): ThreadEntry =>
+    ({ ...(ordinal % 2 ? userEntry : agentEntry)(`e${ordinal}`, `b${ordinal}`), ordinal, ...extra })
+  let rows: ThreadEntry[]
+  let urls: string[]
+  const sources: FakeSource[] = []
+  beforeEach(() => {
+    rows = Array.from({ length: 300 }, (_, index) => row(index + 1))
+    urls = []
+    sources.length = 0
+    vi.stubGlobal('EventSource', class extends FakeSource { constructor(url: string) { super(url); sources.push(this) } })
+    vi.stubGlobal('fetch', async (request: Request) => {
+      const url = new URL(request.url)
+      urls.push(url.pathname.replace('/api/threads/t1/', '') + url.search)
+      const single = /\/entries\/([^/]+)$/.exec(url.pathname)
+      if (single && single[1] !== 'page') return Response.json(rows.find(entry => entry.id === single[1]))
+      return Response.json(entryPageOf(rows, url.searchParams))
+    })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const pause = (ms = 90) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
+
+  it('reconciles once on caught-up, however many appends were replayed', async () => {
+    const client = new QueryClient()
+    await client.fetchQuery(historyQuery('t1'))
+    urls.length = 0
+    const root = createRoot(document.createElement('div'))
+    function View() { useThreadStream('t1', undefined, undefined, 'p1'); return null }
+    try {
+      act(() => root.render(<QueryClientProvider client={client}><View /></QueryClientProvider>))
+      const thread = sources.find(source => source.param('thread_id') === 't1')!
+      for (let ordinal = 301; ordinal <= 305; ordinal++) rows.push(row(ordinal))
+      act(() => { for (let seq = 1; seq <= 5; seq++) thread.durable(seq, 'ThreadEntryAppended', null, { ordinal: 300 + seq, kind: 'UserMessage' }) })
+      await pause()
+      expect(urls.filter(url => url.startsWith('entries/page'))).toEqual([])
+      act(() => thread.caughtUp(5))
+      await pause()
+      expect(urls.filter(url => url.startsWith('entries/page'))).toEqual(['entries/page?limit=200&after=300'])
+      expect(client.getQueryData<History>(historyKey('t1'))?.rangeEnd).toBe(305)
+    } finally { act(() => root.unmount()); client.clear() }
+  })
+
+  it('a live burst of appends is one read, and an unrelated project event reads nothing', async () => {
+    const client = new QueryClient()
+    await client.fetchQuery(historyQuery('t1'))
+    urls.length = 0
+    const root = createRoot(document.createElement('div'))
+    function View() { useThreadStream('t1', undefined, undefined, 'p1'); useProjectEvents('p1'); return null }
+    try {
+      act(() => root.render(<QueryClientProvider client={client}><View /></QueryClientProvider>))
+      const thread = sources.find(source => source.param('thread_id') === 't1')!
+      const project = sources.find(source => source.url.includes('/projects/'))!
+      act(() => { thread.caughtUp(0); project.caughtUp(0) })
+      await pause()
+      urls.length = 0
+      act(() => project.durable(1, 'ProjectDesignChanged', null, { project_id: 'p1' }))
+      await pause()
+      expect(urls.filter(url => url.startsWith('entries'))).toEqual([])
+      for (let ordinal = 301; ordinal <= 310; ordinal++) rows.push(row(ordinal))
+      act(() => { for (let ordinal = 301; ordinal <= 310; ordinal++) thread.durable(ordinal, 'ThreadEntryAppended', null, { ordinal, kind: 'UserMessage' }) })
+      await pause()
+      expect(urls.filter(url => url.startsWith('entries'))).toEqual(['entries/page?limit=200&after=300'])
+    } finally { act(() => root.unmount()); client.clear() }
+  })
+
+  it('resolves a suggestion outside the head by its id and leaves the rest', async () => {
+    const client = new QueryClient()
+    rows[4] = row(5, { id: 'sugg', kind: 'DesignTargetSuggestion', card: { status: 'pending' } })
+    await client.fetchQuery(historyQuery('t1'))
+    await loadWindow(client, 't1', { around: 5 })
+    expect(client.getQueryData<History>(historyKey('t1'))?.items.find(entry => entry.id === 'sugg')?.card?.status).toBe('pending')
+    rows[4] = row(5, { id: 'sugg', kind: 'DesignTargetSuggestion', card: { status: 'confirmed' } })
+    urls.length = 0
+    dispatchRefresh(client, classifyRefresh({
+      kind: 'DesignTargetSuggestionResolved', seq: 1, threadId: 't1', operationId: null, projectId: 'p1',
+      payload: { thread_id: 't1', project_id: 'p1', entry_id: 'sugg', status: 'confirmed' },
+    }))
+    await pause()
+    expect(urls.filter(url => url.startsWith('entries'))).toEqual(['entries/sugg'])
+    expect(client.getQueryData<History>(historyKey('t1'))?.items.find(entry => entry.id === 'sugg')?.card?.status).toBe('confirmed')
+    // Without a named entry, only the loaded cards still pending are read again.
+    urls.length = 0
+    dispatchRefresh(client, classifyRefresh({
+      kind: 'DesignTargetsChanged', seq: 2, threadId: 't1', operationId: null, projectId: 'p1', payload: { project_id: 'p1', thread_id: 't1' },
+    }))
+    await pause()
+    expect(urls.filter(url => url.startsWith('entries'))).toEqual([])
+    client.clear()
+  })
 })

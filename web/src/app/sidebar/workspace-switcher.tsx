@@ -6,6 +6,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { ActivityMark } from '../activity-mark'
 import type { Workspace } from './workspace'
 
 const WORKSPACES: { id: Workspace; label: string; description: string }[] = [
@@ -56,7 +57,7 @@ export function WorkspaceSwitcher({ workspace, onSwitch }: {
         className="group -mx-1.5 flex items-center gap-2.5 rounded-xl border border-transparent px-2 py-1.5 outline-none transition-all hover:border-border/70 hover:bg-sidebar-accent/80 focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:border-border/80 data-[popup-open]:bg-sidebar-accent"
       >
         <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-accent-line/40 bg-gradient-to-br from-accent/35 via-accent-softer to-background text-accent-foreground">
-          <LeafMark className="size-4" />
+          {workspace === 'shadows' ? <ActivityMark state="idle" size={20} /> : <LeafMark className="size-4" />}
         </span>
         {/* The wordmark labels the current workspace. */}
         <span className="bg-gradient-to-r from-foreground via-foreground to-accent-line bg-clip-text text-sm font-bold tracking-wider text-transparent">

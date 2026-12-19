@@ -42,6 +42,7 @@ impl Failure {
                     detail: Detail {
                         current_revision: Some(*current),
                         problems: None,
+                        supported: None,
                         field: None,
                     },
                 };

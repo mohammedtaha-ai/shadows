@@ -5,6 +5,7 @@ import { groupSummary, stepLine } from './activity-text'
 
 const step = (kind: CallKind | null, extra: Partial<ToolStep> = {}): ToolStep => ({
   key: 'k',
+  callId: null,
   ordinal: 1,
   tool: null,
   kind,

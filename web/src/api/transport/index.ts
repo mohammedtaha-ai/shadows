@@ -1,6 +1,7 @@
 // The one transport to the daemon: the generated client, the origin it is
 // bound to, and how a failed call becomes one typed error. Domain modules own
 // the operations; nothing outside `api/` imports this module.
+import {deadlineFor,retryAfter} from './deadline'
 import createClient from 'openapi-fetch'
 import { daemonOrigin } from '../daemon-origin'
 import type { components, paths } from '../schema'
@@ -11,7 +12,7 @@ export const DAEMON_URL = daemonOrigin()
 // `fetch` is looked up on each call rather than captured once here (what
 // openapi-fetch does by default), so a test that stubs it is heard however
 // early this module was imported.
-export const client = createClient<paths>({ baseUrl: DAEMON_URL, fetch: (request) => fetch(request) })
+export const client = createClient<paths>({ baseUrl: DAEMON_URL, fetch: requestWithDeadline })
 
 type ErrorCode = components['schemas']['ErrorCode']
 type ErrorBody = components['schemas']['ErrorBody']
@@ -22,6 +23,7 @@ type Problem =
    * the answer because this page's origin is not in `--allow-origin`. A
    * browser reports both identically, so the client cannot tell them apart. */
   | { kind: 'unreachable' }
+  | { kind: 'timeout'; status?: never }
   /** The daemon answered with its own `ErrorBody`. Match on `code`.
    * `currentRevision` and `problems` are present only for the codes that
    * carry them (`REVISION_CONFLICT`, `WORKFLOW_VALIDATION_FAILED`). */
@@ -41,16 +43,44 @@ type Problem =
 export class ApiError extends Error {
   readonly problem: Problem
 
-  constructor(problem: Problem, message: string, options?: { cause?: unknown }) {
+  readonly method?:string
+  readonly retryAfterMs?:number
+  constructor(problem: Problem, message: string, options?: { cause?: unknown; method?:string;retryAfterMs?:number }) {
     super(message, options)
     this.name = 'ApiError'
     this.problem = problem
+    this.method=options?.method
+    this.retryAfterMs=options?.retryAfterMs
+  }
+}
+
+const methods = new WeakMap<Response,string>()
+
+async function requestWithDeadline(request:Request) {
+  const {method, signal:caller}=request
+  caller.throwIfAborted()
+  const ms=deadlineFor(method,new URL(request.url).pathname)
+  const timer=ms===null ? null : AbortSignal.timeout(ms)
+  const signal=timer ? AbortSignal.any([caller,timer]) : caller
+  const outbound=new Request(request,{signal})
+  try {
+    const response=await fetch(outbound)
+    methods.set(response,method)
+    return response
+  } catch(cause) {
+    if (signal.aborted && signal.reason===caller.reason) throw caller.reason
+    if (timer?.aborted || (cause instanceof DOMException && cause.name==='TimeoutError'))
+      throw new ApiError({kind:'timeout'},'The request timed out.',{cause,method})
+    if(cause instanceof TypeError)
+      throw new ApiError({kind:'unreachable'},'The daemon is not reachable',{cause,method})
+    throw cause
   }
 }
 
 /** The failure a non-2xx answer stands for. `body` is what openapi-fetch
  * parsed: JSON when it could, the raw text otherwise, `undefined` when empty. */
 function toApiError(response: Response, body: unknown): ApiError {
+  const meta={method:methods.get(response),retryAfterMs:retryAfter(response.headers.get('Retry-After'))}
   if (isErrorBody(body)) {
     return new ApiError(
       {
@@ -61,13 +91,13 @@ function toApiError(response: Response, body: unknown): ApiError {
         ...(body.current_revision != null && { currentRevision: body.current_revision }),
         ...(body.problems != null && { problems: body.problems }),
       },
-      body.message,
+      body.message,meta,
     )
   }
   const text = typeof body === 'string' ? body : body === undefined ? '' : JSON.stringify(body)
   return new ApiError(
     { kind: 'http', status: response.status, body: text },
-    text === '' ? `HTTP ${response.status}` : `HTTP ${response.status}: ${text}`,
+    text === '' ? `HTTP ${response.status}` : `HTTP ${response.status}: ${text}`,meta,
   )
 }
 
@@ -97,11 +127,8 @@ async function answered<T>(pending: Promise<Answer<T>>): Promise<Answer<T>> {
   try {
     answer = await pending
   } catch (cause) {
-    // `fetch` rejects with a TypeError, and only a TypeError, when no HTTP
-    // answer arrived. Anything else thrown here is a bug and stays loud.
-    if (cause instanceof TypeError) {
-      throw new ApiError({ kind: 'unreachable' }, 'The daemon is not reachable', { cause })
-    }
+    if (cause instanceof DOMException && cause.name==='TimeoutError')
+      throw new ApiError({kind:'timeout'},'The request timed out.',{cause})
     throw cause
   }
   // Read `ok`, not `error`: openapi-fetch leaves `error` undefined for a

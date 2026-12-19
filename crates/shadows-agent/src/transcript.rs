@@ -1,4 +1,6 @@
-//! Usage recorded by a CLI in its local session transcript.
+//! Reading a CLI's local session transcript.
+mod tool_call;
+
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, DirEntry, File};
 use std::io::{BufRead, BufReader};
@@ -11,6 +13,7 @@ use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use utoipa::ToSchema;
 
 use crate::codex::{CodexTally, Counts};
+pub use tool_call::ToolCallDetail;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, ToSchema)]
 pub struct Spent {

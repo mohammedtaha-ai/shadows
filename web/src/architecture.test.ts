@@ -20,6 +20,7 @@ const web = path.dirname(src)
 const map = readFileSync(path.resolve(web, '../docs/frontend/codebase/README.md'), 'utf8')
 const config = ts.readConfigFile(path.join(web, 'tsconfig.app.json'), ts.sys.readFile)
 const options = ts.parseJsonConfigFileContent(config.config, ts.sys, web).options
+const externalFiles = new Map<string, ts.SourceFile | undefined>()
 
 function moduleTable(text: string): Owner[] {
   const section = text.split('## Architecture modules\n')[1]?.split('\n## ')[0] ?? ''
@@ -60,11 +61,31 @@ function scan(sources: Sources, owners: Owner[]): string[] {
   const files = new Map(Object.entries(sources).map(([file, text]) => [absolute(file), text]))
   const host = ts.createCompilerHost(options)
   const diskRead = host.readFile.bind(host)
+  const diskSourceFile = host.getSourceFile.bind(host)
   const localSource = (file: string) => file.replaceAll('\\', '/').startsWith(`${src}/`)
   host.readFile = file => localSource(file) ? files.get(file.replaceAll('\\', '/')) : diskRead(file)
   host.fileExists = file => localSource(file) ? files.has(file.replaceAll('\\', '/')) : ts.sys.fileExists(file)
   // Virtual directories must participate in TypeScript's alias/relative resolution.
-  host.directoryExists = dir => localSource(`${dir}/`) ? [...files.keys()].some(file => file.startsWith(`${dir.replaceAll('\\', '/')}/`)) : ts.sys.directoryExists(dir)
+  const directories = new Set([...files.keys()].flatMap(file => {
+    const parents: string[] = []
+    for (let dir = path.posix.dirname(file); dir.startsWith(`${src}/`); dir = path.posix.dirname(dir)) parents.push(dir)
+    return [src, ...parents]
+  }))
+  host.directoryExists = dir => localSource(`${dir}/`) ? directories.has(dir.replaceAll('\\', '/')) : ts.sys.directoryExists(dir)
+  // Library and package declarations never change between scans, so each is parsed once.
+  host.getSourceFile = (file, version, ...rest) => {
+    if (localSource(file)) return diskSourceFile(file, version, ...rest)
+    const key = `${JSON.stringify(version)} ${file}`
+    if (!externalFiles.has(key)) externalFiles.set(key, diskSourceFile(file, version, ...rest))
+    return externalFiles.get(key)
+  }
+  const resolutionCache = ts.createModuleResolutionCache(host.getCurrentDirectory(), name => host.getCanonicalFileName(name), options)
+  const resolutions = new Map<string, ts.ResolvedModuleFull | undefined>()
+  const resolve = (specifier: string, file: string) => {
+    const key = `${file}\n${specifier}`
+    if (!resolutions.has(key)) resolutions.set(key, ts.resolveModuleName(specifier, absolute(file), options, host, resolutionCache).resolvedModule)
+    return resolutions.get(key)
+  }
   const sourceNames = Object.keys(sources).filter(file => /\.tsx?$/.test(file)).sort()
   const program = ts.createProgram(sourceNames.map(absolute), options, host)
   const checker = program.getTypeChecker()
@@ -234,7 +255,7 @@ function scan(sources: Sources, owners: Owner[]): string[] {
     const tree = program.getSourceFile(absolute(file))!
     const edge = (literal: ts.StringLiteralLike, runtime: boolean, isStatic = true) => {
       const specifier = literal.text
-      const resolved = ts.resolveModuleName(specifier, absolute(file), options, host).resolvedModule
+      const resolved = resolve(specifier, file)
       if (!resolved) {
         if (/^(\.|@\/)/.test(specifier) && !/\.(css|json)$/.test(specifier)) add('map', file, `unresolved ${specifier}`)
         return
@@ -252,7 +273,7 @@ function scan(sources: Sources, owners: Owner[]): string[] {
     }
     const platformRestricted = !file.startsWith('desktop/') && !/\.test\.tsx?$/.test(file)
     const desktopImport = (literal: ts.StringLiteralLike) => {
-      const resolved = ts.resolveModuleName(literal.text, absolute(file), options, host).resolvedModule
+      const resolved = resolve(literal.text, file)
       return /^@\/desktop(?:\/|$)/.test(literal.text) ||
         (resolved !== undefined && relative(resolved.resolvedFileName).startsWith('desktop/'))
     }

@@ -41,6 +41,17 @@ const turnStarts = (app: TestApp) =>
   app.calls.filter((c) => c === 'POST /api/threads/t1/turns').length
 
 describe('session settings', () => {
+  it('reads current choices before reapplying a model after timeout',async()=>{
+    let reads=0
+    const app=await start('/projects/p1/threads/t1',answers({
+      session:()=>Response.json(++reads===1?fakeChoices:{...fakeChoices,current:{...fakeChoices.current,model:'fake-small'}}),
+      model:()=>Response.json({code:'REQUEST_TIMEOUT',message:'timeout'},{status:504}),
+    }))
+    await until(ready(app))
+    await choose(app,'fake-large','fake-small')
+    await until(()=>reads===2 && !!app.button('fake-small'))
+    expect(app.calls.filter(c=>c==='PUT /api/threads/t1/session/model')).toHaveLength(1)
+  })
   it('choosing Auto saves at once and shows only Core’s answer', async () => {
     let release!: () => void
     const app = await start('/projects/p1/threads/t1', {

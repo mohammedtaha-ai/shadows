@@ -143,37 +143,36 @@ async fn stream(
             _ = shutdown.wait_for(|stopping| *stopping) => return "shutdown",
             d = sub.next() => d,
         };
-        let frame = match delivery {
-            Err(why) => return why,
-            Ok(Delivery::CaughtUp { seq }) => {
-                // The handoff: tell the client where the durable replay ended.
-                tracing::debug!(last_seq = seq, "sse.caught_up");
-                let _ = tx
-                    .send(Ok(Event::default()
-                        .event("caught-up")
-                        .data(serde_json::json!({ "seq": seq }).to_string())))
-                    .await;
-                continue;
-            }
-            Ok(Delivery::Fatal(message)) => {
-                // The subscription is over: the next `next` answers why.
-                let _ = tx
-                    .send(Ok(Event::default().event("fatal").data(message)))
-                    .await;
-                continue;
-            }
-            Ok(Delivery::Durable(ev)) => match durable_frame(&ev) {
-                Ok(frame) => frame,
-                Err(fatal) => {
-                    let _ = tx.send(Ok(fatal)).await;
-                    return "error: journal payload invalid";
-                }
-            },
-            Ok(delivery) => frame(delivery),
+        let Ok(delivery) = delivery else {
+            return delivery.unwrap_err();
         };
-        if tx.send(Ok(frame)).await.is_err() {
+        let wire = frame(delivery);
+        let fatal = wire.event == "fatal";
+        if tx.send(Ok(wire.legacy())).await.is_err() {
             return CLIENT_GONE;
         }
+        if fatal {
+            return "fatal";
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct WireFrame {
+    pub event: &'static str,
+    pub data: String,
+}
+impl WireFrame {
+    pub fn event(mut self, event: &'static str) -> Self {
+        self.event = event;
+        self
+    }
+    pub fn data(mut self, data: impl Into<String>) -> Self {
+        self.data = data.into();
+        self
+    }
+    pub fn legacy(self) -> Event {
+        Event::default().event(self.event).data(self.data)
     }
 }
 
@@ -228,12 +227,12 @@ turn's `InvocationView`.";
 /// `serde_json` in the transaction that recorded its state change; one that no
 /// longer parses is a damaged journal, and `Err` is the `fatal` frame that ends
 /// the stream like a failed read.
-fn durable_frame(ev: &StoredEvent) -> Result<Event, Event> {
+fn durable_frame(ev: &StoredEvent) -> Result<WireFrame, WireFrame> {
     let payload: serde_json::Value = match serde_json::from_str(&ev.payload_json) {
         Ok(p) => p,
         Err(e) => {
             tracing::error!(seq = ev.seq, error = %e, "sse.payload_invalid");
-            return Err(Event::default()
+            return Err(WireFrame::default()
                 .event("fatal")
                 .data(format!("event {} has an invalid payload", ev.seq)));
         }
@@ -245,32 +244,36 @@ fn durable_frame(ev: &StoredEvent) -> Result<Event, Event> {
         "thread_id": ev.thread_id,
         "payload": payload,
     });
-    Ok(Event::default().event("durable").data(frame.to_string()))
+    Ok(WireFrame::default()
+        .event("durable")
+        .data(frame.to_string()))
 }
 
-/// The frame of a transient delivery: `delta`, `subagent`, `tool`, `todos`, `turn-end`, `usage`,
-/// `options`, `commands`, `plan-show` or `lagged`.
-fn frame(delivery: Delivery) -> Event {
+/// The frame of one delivery, the same on the per-key stream and inside a multiplexed
+/// envelope: `durable` (or `fatal` for a damaged payload), `caught-up`, `fatal`, and the
+/// transient `delta`, `subagent`, `tool`, `todos`, `turn-end`, `usage`, `options`,
+/// `commands`, `plan-show` or `lagged`.
+pub(super) fn frame(delivery: Delivery) -> WireFrame {
     match delivery {
-        Delivery::Delta { op, text } => Event::default()
+        Delivery::Delta { op, text } => WireFrame::default()
             .event("delta")
             .data(serde_json::json!({ "op": op, "text": text }).to_string()),
-        Delivery::Subagent { op, card } => Event::default()
+        Delivery::Subagent { op, card } => WireFrame::default()
             .event("subagent")
             .data(serde_json::json!({ "op": op, "card": card }).to_string()),
         Delivery::Tool { op, call } => {
             let mut body = serde_json::json!(call);
             body["op"] = serde_json::json!(op);
-            Event::default().event("tool").data(body.to_string())
+            WireFrame::default().event("tool").data(body.to_string())
         }
-        Delivery::Todos { op, entries } => Event::default()
+        Delivery::Todos { op, entries } => WireFrame::default()
             .event("todos")
             .data(serde_json::json!({ "op": op, "entries": entries }).to_string()),
         Delivery::TurnEnd {
             op,
             subtype,
             stop_reason,
-        } => Event::default().event("turn-end").data(
+        } => WireFrame::default().event("turn-end").data(
             serde_json::json!({ "op": op, "subtype": subtype, "stop_reason": stop_reason })
                 .to_string(),
         ),
@@ -282,7 +285,7 @@ fn frame(delivery: Delivery) -> Event {
             used,
             size,
             limits,
-        } => Event::default().event("usage").data(
+        } => WireFrame::default().event("usage").data(
             serde_json::json!({
                 "thread_id": thread,
                 "context_used": used,
@@ -292,23 +295,25 @@ fn frame(delivery: Delivery) -> Event {
             .to_string(),
         ),
         // The thread's new offer as a client sees it.
-        Delivery::Options { thread, choices } => Event::default()
+        Delivery::Options { thread, choices } => WireFrame::default()
             .event("options")
             .data(serde_json::json!({ "thread_id": thread, "choices": choices }).to_string()),
         // The open session's background tasks, whole.
-        Delivery::Tasks { op, tasks } => Event::default()
+        Delivery::Tasks { op, tasks } => WireFrame::default()
             .event("tasks")
             .data(serde_json::json!({ "op": op, "tasks": tasks }).to_string()),
         // The harness's `/` list.
-        Delivery::Commands { thread, commands } => Event::default()
+        Delivery::Commands { thread, commands } => WireFrame::default()
             .event("commands")
             .data(serde_json::json!({ "thread_id": thread, "commands": commands }).to_string()),
-        Delivery::PlanShow(signal) => Event::default()
+        Delivery::PlanShow(signal) => WireFrame::default()
             .event("plan-show")
             .data(serde_json::json!(signal).to_string()),
-        Delivery::Lagged => Event::default().event("lagged").data(""),
-        Delivery::Durable(_) | Delivery::CaughtUp { .. } | Delivery::Fatal(_) => {
-            unreachable!("`stream` frames these itself")
-        }
+        Delivery::Lagged => WireFrame::default().event("lagged").data(""),
+        Delivery::Durable(ev) => durable_frame(&ev).unwrap_or_else(|fatal| fatal),
+        Delivery::CaughtUp { seq } => WireFrame::default()
+            .event("caught-up")
+            .data(serde_json::json!({"seq":seq}).to_string()),
+        Delivery::Fatal(message) => WireFrame::default().event("fatal").data(message),
     }
 }

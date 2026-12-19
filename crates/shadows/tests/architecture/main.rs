@@ -245,6 +245,7 @@ const DEPENDENCY_POLICY: &[(&str, &[&str])] = &[
             "core-operations",
             "core-plans",
             "core-projects",
+            "core-runs",
             "core-runtime",
             "core-threads",
             "core-turns",

@@ -18,7 +18,23 @@ state.
 - Type: Plus Jakarta Sans for text and JetBrains Mono for code; Geist (variable) is loaded as the fallback.
 - Surfaces: the design's panel, glow, active-pill and grid-backdrop treatments, built on
   the palette tokens so they hold in light mode.
-- Motion: bounded; no continuous decorative animation. Reduced motion is respected.
+- After ten seconds of waiting, show a polite “Still waiting…” near the pending action.
+  Keep existing content during refresh. Offer Retry for safe reads and check uncertain changes first.
+- Motion: bounded. A live activity indicator repeats only while its activity is true; nothing else
+  animates continuously. Reduced motion is respected.
+- Identity: the Shadows workspace menu shows NYLRA, a four-piece violet-to-pink leaf, as static
+  inline SVG (20 px in the menu, 33 px in a transcript row, 16 px in the header, 14 px in the
+  sidebar). Its stops are the `--nylra-*` tokens in both themes. The AYLUL workspace keeps its
+  leaf. The mark is decorative: text names every state.
+- Poses: thinking, tool, writing, waiting, completed, error and idle, at 1.25x (3.2, 4.8, 7.84,
+  5.6, 4.4, 4.0 s). Completed and error play once and hold; the rest repeat only while visible.
+  A paused, reduced-motion or 20 px or smaller mark shows a still pose (the middle of the
+  interval; a plain silhouette at 20 px or smaller) that is still recognizable.
+- Conversation surfaces: one 33 px live tail under the transcript replaces the Thinking pill, and
+  the header badge shows a 16 px still mark of the same state. Operational labels, tool rows,
+  the approval card and the streamed cursor stay; a result plays once for a turn seen running.
+- Sidebar: the selected conversation's row shows a 14 px still mark of its state, beside the role
+  icon and apart from the disclosure arrow. Rows of other conversations show none.
 
 ## Project role icons
 

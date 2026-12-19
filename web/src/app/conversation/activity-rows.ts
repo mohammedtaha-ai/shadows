@@ -12,6 +12,8 @@ export type ToolStatus = CallStatus
 export interface ToolStep {
   /** The entry's id, or `live-<call id>` for a call that has no entry yet. */
   key: string
+  /** The tool call card's id, which the detail routes read a call by; `null` for an entry with no card. */
+  callId: string | null
   /** The entry's ordinal; `null` for a live step. */
   ordinal: number | null
   tool: string | null
@@ -53,6 +55,7 @@ function durableStep(entry: ThreadEntry): ToolStep {
   if (card === null) {
     return {
       key: entry.id,
+      callId: null,
       ordinal: entry.ordinal,
       tool: null,
       kind: null,
@@ -71,6 +74,7 @@ function durableStep(entry: ThreadEntry): ToolStep {
   }
   return {
     key: entry.id,
+    callId: card.id,
     ordinal: entry.ordinal,
     tool: card.tool ?? null,
     kind: card.kind,
@@ -148,6 +152,7 @@ export function liveSteps(
     .filter((frame) => frame.op === op && !written.has(frame.id))
     .map((frame) => ({
       key: `live-${frame.id}`,
+      callId: frame.id,
       ordinal: null,
       tool: frame.tool,
       kind: frame.kind,

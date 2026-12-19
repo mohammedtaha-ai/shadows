@@ -26,6 +26,69 @@ flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d6
 Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
 `npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
 
+### F-183 through F-192 · Performance and versions, the web packets
+
+[Performance plan](plans/2026-12-16-performance.md) and
+[versions plan](../backend/plans/2026-12-16-versions-and-releases.md) (both approved by Mohammed,
+2026-12-18) · each task is one packet there: files, interfaces, RED/GREEN commands and commit
+subject. A packet that consumes a backend wire change starts after that backend task and its
+shared request are done.
+
+- F-183 · P3a Request deadlines, cancellation and retry classification (after B-299) (done)
+- F-184 · P3b Visible slow requests and safe recovery (done)
+- F-185 · P6 One multiplexed connection per tab (done 2026-12-18; the decision point held: 4 windows pass, 6 windows and 10 tabs still starve, so F-192 follows)
+- F-186 · P8a Page transport and a race-safe transcript cache (after B-303) (done)
+- F-187 · P8b Connect refresh, streamed reply and editable cards (after F-185); it also releases a thread's flights on final unmount, which F-186 left with no caller yet (done)
+- F-188 · P9a Measure logical blocks and preserve row state (done)
+- F-189 · P9b Return to current output with NYLRA (done)
+- F-190 · P10 Compare the baseline and prove recovery (after F-192) (done)
+- F-191 · R4 The web reads the versions (after B-307) (done)
+- F-192 · P11b Every tab shares one event connection through a worker (after B-309; packet P11b of the [approved plan](plans/2026-12-18-one-stream-per-browser.md), Mohammed, 2026-12-18) (done)
+
+### F-177 through F-182 · NYLRA activity motion
+
+[Approved plan](plans/2026-12-16-nylra-activity-motion.md) · run in order, each with the plan's
+files, RED/GREEN commands and web gates. References: `assets/nylra/`.
+
+- F-177 · T1 Static NYLRA artwork in the workspace menu (done)
+- F-178 · T2 Seven deterministic poses and animation (amends the LOOK motion line) (done)
+- F-179 · T3 One activity projection for the open conversation (done)
+- F-180 · T4 Show the same state in Chat Mode, Agent Mode and the header (done)
+- F-181 · T5 Mirror activity beside the selected sidebar conversation (done)
+- F-182 · T6 Development motion preview from Companion Studio (web on 5173, studio on 5174) (done)
+
+### F-176 · Tool calls as separate rows that open to their command and result
+
+
+Mohammed (2026-12-16), with a screenshot of Claude's desktop app: the "Ran N tools" box is one
+header with a chevron, then one row per tool call, rows divided by a thin line inside one
+framed list, no numbering and no inner "Used 10 tools, searched 2 times" box. Each row opens on
+its own and fetches the call's detail from B-296's routes only when opened (thread or attempt,
+by the row's call id): its input (a command in a code block) and below it its output, with a
+note when either was cut. While it loads the row shows a skeleton; `available: false` says
+"Details are no longer available" (the CLI's transcript was removed). A live row has no detail
+until it ends. Diffs keep their current view inside the row. Depends on B-296.
+
+- Where a row finds its detail: `ToolStep` gains `callId` (the card's `id`, or the live
+  frame's `id`) in `activity-rows.ts`. `Messages` gains an optional `toolSource:
+  {kind: 'thread' | 'attempt', id: string}` and passes it to `ToolGroup`: the open conversation
+  (`conversation.tsx`) passes its thread, the executor's Run tab (`executor-run.tsx`) passes the
+  attempt (add `id` to its `ExecutorThread` pick), and the deleted conversation passes none, so
+  its rows do not open. Thread query in `web/src/api/threads.ts`, attempt query in
+  `web/src/api/runs.ts`.
+- Files: `web/src/app/conversation/turn-box.tsx`, `tool-group.tsx` and their tests,
+  `activity-rows.ts` and its test, `messages.tsx`, `conversation.tsx`, `executor-run.tsx`,
+  a query for the detail in `web/src/api/` beside the threads and runs queries,
+  `web/src/api/schema.d.ts` regenerated (`npm run gen:api`), the conversation `contract.yaml`
+  and the frontend code map if a file is added.
+- Keep: live rows (no input/output yet) and their spinner, status icons, durations, hash links
+  opening the box, and the Agent board's counts.
+- Tests: a row opens and closes alone and fetches once; a command shows in a code block above
+  its output; a cut output says so; `available: false` shows its line; no fetch for a row
+  never opened or still live.
+
+Status: done in `02e8c607`, `520b49d6` (one header, one-line rows) and `44166940` (detail tests). Checked in the browser 2026-12-16 on a Rasid executor thread: rows open alone to the command and its real output.
+
 ### F-173 through F-175 · Linked conversations, previews and task references
 
 - [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `a77873d4`, `ec2b5338`, `fe5b0aac`.

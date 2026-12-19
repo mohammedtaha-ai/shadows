@@ -12,6 +12,8 @@ modules:
   handlers/session.rs: Fake session creation, resume, fork and configuration.
   handlers/prompt.rs: Scripted prompt dispatch and settlement.
   session.rs: In-process session state and offered options.
+  # perf-burst-100 and perf-spaced-100 drive web/performance's live-append cases: 100 tool calls
+  # with process-unique ids, started and completed, back to back or 100 ms apart.
   prompts.rs: Scripted prompt results and session update sequences.
   steer.rs: Test steering injection.
   mcp.rs: Calls to the configured test MCP server.
@@ -27,6 +29,9 @@ obligations:
     tested_by: [opening_twice_reuses_one_adapter_and_starts_in_auto]
   - rule: The report fixture exposes MCP configuration without printing header values.
     tested_by: [report_mcp_records_hashes_and_finds_shadows]
+  - rule: perf-burst-100 and perf-spaced-100 each append exactly 100 tool-call entries per turn.
+    tested_by: none # measured through GET /entries by web/performance/measure.mjs, not a test
+
 
 boundaries:
   - This binary is test apparatus; provider calls and adapter behavior need separate live evidence.

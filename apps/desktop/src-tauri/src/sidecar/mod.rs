@@ -10,8 +10,12 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
+/// The stdio protocol this window speaks to the sidecar; it rises only when a method breaks.
+const SIDECAR_PROTOCOL: u32 = 1;
+
 /// The only methods the window may call (sidecar `makeHandlers`).
 pub const METHODS: &[&str] = &[
+    "hello",
     "state",
     "steps",
     "request.answer",
@@ -33,6 +37,8 @@ pub struct Sidecar {
 }
 
 impl Sidecar {
+    /// Starts the sidecar and agrees on the protocol first: a sidecar that does not speak
+    /// this window's version fails start with its error code.
     pub fn start(node: &Path, script: &Path, hook_exe: &Path) -> std::io::Result<Self> {
         let mut command = Command::new(node);
         command
@@ -64,12 +70,17 @@ impl Sidecar {
                 }
             }
         });
-        Ok(Self {
+        let sidecar = Self {
             child: Mutex::new(child),
             stdin: Mutex::new(Some(stdin)),
             waiting,
             next: AtomicU64::new(1),
-        })
+        };
+        let agreed = sidecar.call("hello", json!({ "protocol": SIDECAR_PROTOCOL }));
+        if agreed.is_err() {
+            sidecar.stop();
+        }
+        agreed.map(|_| sidecar).map_err(std::io::Error::other)
     }
 
     pub fn call(&self, method: &str, params: Value) -> Result<Value, String> {
@@ -167,8 +178,13 @@ mod tests {
     use std::path::Path;
 
     fn echo() -> Sidecar {
+        echo_on("unused.exe").expect("node on PATH")
+    }
+
+    /// The fixture speaks another protocol when started with `other-protocol.exe`.
+    fn echo_on(hook: &str) -> std::io::Result<Sidecar> {
         let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/sidecar/echo-fixture.mjs");
-        Sidecar::start(Path::new("node"), &script, Path::new("unused.exe")).expect("node on PATH")
+        Sidecar::start(Path::new("node"), &script, Path::new(hook))
     }
 
     #[test]
@@ -218,6 +234,13 @@ mod tests {
             sidecar.call("state", json!({})),
             Err("sidecar_unavailable".to_string())
         );
+    }
+
+    #[test]
+    fn a_sidecar_of_another_protocol_fails_start() {
+        let refused = echo_on("other-protocol.exe");
+        let error = refused.err().expect("start refused");
+        assert_eq!(error.to_string(), "protocol_unsupported");
     }
 
     #[test]

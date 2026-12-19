@@ -552,6 +552,7 @@ impl AppCore {
             projects.clone(),
             turns.clone(),
             ui,
+            runs.clone(),
         ));
         let project_lifecycle =
             ProjectLifecycle::new(storage.clone(), projects.clone(), code.clone());
@@ -662,7 +663,7 @@ impl AppCore {
         &self.instructions
     }
 
-    pub fn events(&self) -> &Events {
+    pub fn events(&self) -> &Arc<Events> {
         &self.events
     }
 

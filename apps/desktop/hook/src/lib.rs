@@ -34,6 +34,8 @@ pub fn deadline(event: &Value) -> Duration {
 }
 
 /// Windows `ERROR_PIPE_BUSY`: every instance of the pipe is serving another hook.
+/// The line protocol the sidecar reads; it rises only when the line breaks.
+const PROTOCOL: u32 = 1;
 const ERROR_PIPE_BUSY: i32 = 231;
 
 /// Opens the pipe, retrying while it is busy. Any other error returns at once.
@@ -61,7 +63,7 @@ pub fn exchange<S: Read + Write>(
     project_dir: Option<&str>,
     event: Value,
 ) -> Option<String> {
-    let mut request = json!({ "v": 1, "token": token, "event": event });
+    let mut request = json!({ "v": PROTOCOL, "token": token, "event": event });
     if let Some(dir) = project_dir {
         request["project_dir"] = Value::from(dir);
     }
@@ -209,7 +211,7 @@ mod tests {
         let line = String::from_utf8(sent.lock().unwrap().clone()).unwrap();
         assert!(line.ends_with('\n'));
         let request: Value = serde_json::from_str(line.trim()).unwrap();
-        assert_eq!(request["v"], 1);
+        assert_eq!(request["v"], PROTOCOL);
         assert_eq!(request["token"], "t0k");
         assert_eq!(request["project_dir"], r"C:\work\proj");
         assert_eq!(request["event"]["hook_event_name"], "Stop");

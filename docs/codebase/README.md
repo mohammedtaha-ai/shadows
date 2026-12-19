@@ -179,6 +179,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/queue.rs` | the routes of a conversation's waiting messages | `crates/shadows-http/src/queue.rs` |
 | `crates/shadows-http/src/harness.rs` | the routes over harnesses, their sessions included | `crates/shadows-http/src/harness.rs` |
 | `crates/shadows-http/src/thread.rs` | the routes that change a planning thread itself | `crates/shadows-http/src/thread.rs` |
+| `crates/shadows-http/src/tool_calls.rs` | the routes that read one tool call from its CLI transcript | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/workflow.rs` | the routes over plan versions | `crates/shadows-http/src/workflow.rs` |
 | `crates/shadows-http/src/runs.rs` | routes over executor runs | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/grants.rs` | the routes over external agents' MCP grants | `crates/shadows-http/src/grants.rs` |
@@ -190,6 +191,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/roadmap.rs` | the routes over roadmap proposals | `crates/shadows-http/src/roadmap.rs` |
 | `crates/shadows-http/src/agreements.rs` | the routes over shared API agreements | `crates/shadows-http/src/agreements.rs` |
 | `crates/shadows-http/src/code.rs` | the routes over the code index | `crates/shadows-http/src/code.rs` |
+| `crates/shadows-http/src/streams.rs` | Multiplexed SSE transport | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/sse.rs` | the replay-then-live stream's SSE framing | `crates/shadows-http/src/sse.rs` |
 | `crates/shadows-http/src/routes/` | the route table | `crates/shadows-http/src/routes/mod.rs` |
 | `crates/shadows-http/src/routes/mod.rs` | the order route groups mount in | `crates/shadows-http/src/contract.yaml` |
@@ -197,6 +199,9 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/routes/aylul.rs` | AYLUL's route groups | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/fs.rs` | choosing a project directory on this machine | `crates/shadows-http/src/fs.rs` |
 | `crates/shadows-http/src/openapi.rs` | the OpenAPI document describing this API | `crates/shadows-http/src/openapi.rs` |
+| `crates/shadows-http/src/deadline.rs` | enforcement of per-route response bounds | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-http/src/deadline_tests.rs` | deadline policy acceptance | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-http/src/version.rs` | the protocol versions this API speaks | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/failure/` | the transport mapping of a failure | `crates/shadows-http/src/failure/mod.rs` |
 | `crates/shadows-http/src/failure/storage.rs` | how a storage failure becomes a status | `crates/shadows-http/src/failure/storage.rs` |
 | `crates/shadows-http/src/failure/runs.rs` | how a run's failure becomes a status | `crates/shadows-http/src/contract.yaml` |
@@ -255,6 +260,7 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/recover.rs` | settling attempts at startup | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/checks.rs` | confirming an attempt's task checks | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/usage.rs` | measuring an attempt's own executor turn | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/transcript.rs` | reading an attempt's executor transcript | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/checks.rs` | check results SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/message.rs` | plain questions to a task's executor | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/executor_choice.rs` | validation of task executor choices | `crates/core-runs/contract.yaml` |
@@ -275,6 +281,9 @@ pattern to follow, not merely an example.
 | `crates/core-threads/src/error.rs` | stable thread refusals | `crates/core-threads/contract.yaml` |
 | `crates/core-threads/src/testing.rs` | test-only thread command contexts | `crates/core-threads/contract.yaml` |
 | `crates/core-threads/src/store/records.rs` | snapshot-local thread facts | `crates/core-threads/contract.yaml` |
+| `crates/core-threads/src/page.rs` | Thread window validation | `crates/core-threads/contract.yaml` |
+| `crates/core-threads/src/store/page.rs` | Indexed history reads | `crates/core-threads/contract.yaml` |
+| `crates/shadows-http/src/entry_pages.rs` | Thread window endpoints | `crates/shadows-http/src/contract.yaml` |
 | `crates/core-threads/src/model.rs` | the planning thread types callers meet | `crates/core-threads/src/model.rs` |
 | `crates/core-threads/src/title.rs` | the text a title taken from a conversation may read | `crates/core-threads/src/title.rs` |
 | `crates/core-threads/src/store/` | private ThreadsStore persistence | `crates/core-threads/src/store/thread.rs` |
@@ -318,6 +327,7 @@ pattern to follow, not merely an example.
 | `crates/core-harness/src/standards.rs` | Planner standards rendering | `crates/core-harness/src/standards.rs` |
 | `crates/core-harness/src/offers.rs` | the latest choices each open session offers | `crates/core-harness/src/offers.rs` |
 | `crates/core-harness/src/commands.rs` | the latest `/` list each open session sent | `crates/core-harness/src/commands.rs` |
+| `crates/core-harness/src/transcript.rs` | reading a thread session's CLI transcript | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/titles.rs` | handing the titles a harness sends to its thread | `crates/core-harness/src/titles.rs` |
 | `crates/core-plans/src/` | project plans under the rules of §16 | `crates/core-plans/src/lib.rs` |
 | `crates/core-plans/src/model.rs` | the plan types callers meet | `crates/core-plans/src/model.rs` |
@@ -415,6 +425,8 @@ pattern to follow, not merely an example.
 | `crates/project-state/src/next.rs` | the agent's available project steps | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/state.rs` | composing the project's state from its owners' reads | `crates/project-state/contract.yaml` |
 | `crates/core-events/src/` | what clients watch live | `crates/core-events/src/lib.rs` |
+| `crates/core-events/src/multiplex.rs` | Connection subscription lifecycle | `crates/core-events/contract.yaml` |
+| `crates/core-events/src/multiplex_tests.rs` | Fair subscription delivery checks | `crates/core-events/contract.yaml` |
 | `crates/core-events/src/model.rs` | journal replay cursor | `crates/core-events/src/model.rs` |
 | `crates/core-events/src/subscription.rs` | one subscriber's replay-then-live stream | `crates/core-events/src/subscription.rs` |
 | `crates/shadows-agent/src/lib.rs` | the managed harness connections | `crates/shadows-agent/contract.yaml` |
@@ -438,6 +450,8 @@ pattern to follow, not merely an example.
 | `crates/shadows-agent/src/events/` | harness report definitions | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/usage.rs` | session cost accounting | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/transcript.rs` | reading usage from CLI session files | `crates/shadows-agent/contract.yaml` |
+| `crates/shadows-agent/src/transcript/` | private transcript readers | `crates/shadows-agent/contract.yaml` |
+| `crates/shadows-agent/src/transcript/tool_call.rs` | reading one tool call from CLI session files | `crates/shadows-agent/contract.yaml` |
 | `crates/shadows-agent/src/acp_tests.rs` | ACP boundary tests | `crates/shadows-agent/src/acp.rs` |
 | `crates/shadows-agent/src/acp.rs` | the ACP client connection to one adapter process | `crates/shadows-agent/src/acp.rs` |
 | `crates/shadows-agent/src/events.rs` |

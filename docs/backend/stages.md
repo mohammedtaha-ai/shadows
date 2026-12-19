@@ -36,6 +36,75 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
+### B-297 through B-303 · Performance, the backend packets
+
+[Approved plan](../frontend/plans/2026-12-16-performance.md) (Mohammed, 2026-12-18) · each task is
+one packet there: its files, interfaces, RED/GREEN commands and commit subject. Run in the plan's
+scheduling order. Their shared requests (plan §4) are accepted:
+`docs/shared/requests/2026-12-16-performance-{deadlines,streams,pages}.md`.
+
+- B-297 · P0 Capture a reproducible baseline (seed through Threads, real daemon, Chrome matrix)
+  (done: [evidence](../evidence/2026-12-16-performance-baseline.md))
+- B-298 · P1 Reject an unowned executor before adapter work (done)
+- B-299 · P2a Classify route deadlines once (done)
+- B-300 · P2b Enforce timeouts without losing cleanup (`DeadlinePool`, semaphores 32 and 8) (done)
+- B-301 · P5a Events owns multiplex subscription sets (after B-307) (done)
+- B-302 · P5b Serve and describe the multiplexed SSE (done)
+- B-303 · P7 Bounded ordinal reads beside the array route (after B-307) (done)
+
+### B-309 · One connection carries a subscription per view
+
+[Approved plan](../frontend/plans/2026-12-18-one-stream-per-browser.md) (Mohammed, 2026-12-18) ·
+packet P11a there. F-192 starts after it.
+
+- B-309 · P11a A view number in the stream key, 256 subscriptions per connection, `streams` 2 (done)
+
+### B-304 through B-308 · Versions, protocols and releases
+
+[Approved plan](plans/2026-12-16-versions-and-releases.md) (Mohammed, 2026-12-18) · each task is
+one packet there. B-305 and B-307 also touch the desktop workspaces and run the plan's Desktop
+checks. B-307 lands before B-301 and B-303.
+
+- B-304 · R0 Prove release-please on this repository (done 2026-12-18, `ae972ac4`, by the controller)
+- B-305 · R1 Rename the desktop app to Shadows (done 2026-12-18, `234f961b`; the native bootstrap check passes the tray step and then fails at its older `POST /api/aylul/providers` fixture, whose body no longer matches Core's route: not this task's)
+- B-306 · R2 Release tooling computes every part's version (done 2026-12-18, `fddb4219`; release-please itself runs only on GitHub)
+- B-307 · R3 Protocol versions announced and checked (done)
+- B-308 · R5 Record what waits (docs) (done 2026-12-18, by the controller)
+
+### B-296 · Read a tool call's input and output from the CLI's transcript
+
+Status: done. Live check 2026-12-16 on the Rasid threads in the dev database: a Claude Bash call and a Codex command return their command and output, a Claude ToolSearch and a Codex `workflow_get` return their arguments (ToolSearch has no text output), and an unknown call answers `available: false`.
+
+Mohammed (2026-12-16): opening one tool call in a conversation shows the command or arguments it
+ran and the result it returned, as Claude's desktop app does. Shadows stores none of it: the CLI
+already keeps it, so Shadows reads it from the CLI's transcript when the person opens the row.
+Medium change, no plan.
+
+- Probe (2026-12-16, Rasid): a card's `id` is the transcript's own id on both harnesses.
+  Claude: `~/.claude/projects/<cwd>/<session>.jsonl` has the `tool_use` block with that `id`
+  (its `input`) and the `tool_result` with that `tool_use_id` (its `content`, a string or text
+  blocks); lines repeat, so take the first of each. Codex: the session's rollout under the
+  managed Codex home has `event_msg` / `item_completed` with `item.id` equal to the card id:
+  `CommandExecution` carries `command` (the shell wrapper's argv; show `parsed_cmd[0].cmd` when
+  present) and `aggregated_output`; `McpToolCall` carries `arguments` and `result.content` texts.
+- `shadows-agent`: `Transcript::tool_call(&self, id) -> Option<ToolCallDetail>` with
+  `ToolCallDetail { input: Option<String>, output: Option<String>, input_truncated: bool,
+  output_truncated: bool }`. A command is its text; other input is pretty JSON; output text is
+  joined. Each field is capped at 256 KiB on a character boundary, flagging the cut. A missing
+  file, a missing id or an unreadable line is `None`, never an error. Reads go on a blocking
+  worker, bounded as `Runs::plan_usage` bounds its transcript scans.
+- Two readers, one parser: a planning thread's call through the service that owns its open
+  session and `harness_session_id` (`Harness::transcript`), and an attempt's call through
+  `core-runs` as `attempt_usage` finds the executor's transcript. Start at `AppCore`; if the
+  owner of either is unclear, stop and report. HTTP: `GET /api/threads/{thread}/tools/{call}` and
+  `GET /api/attempts/{attempt}/tools/{call}`, answering the detail or `available: false`.
+  Update the contracts and `api/openapi.json`. `ToolCallCard` and the database are unchanged.
+- Tests: parser tests on small Claude and Codex fixture files (command, MCP call, repeated
+  lines, missing id, a 300 KiB output cut with its flag); a route test for each reader with a
+  fixture transcript; a thread with no session answers `available: false`. Live check before
+  the commit: open one Claude and one Codex conversation in a test project, run a shell command
+  and a Shadows tool, and read both details through the routes.
+
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
 - [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `8f1a57f0`, `4b579287`, `fed51823`.

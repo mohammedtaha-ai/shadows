@@ -39,22 +39,22 @@ $out=New-NylraRunDir $RunName
 if(Test-Path (Join-Path $out 'native.json')){throw 'Use a fresh RunName'}
 $observations=[Collections.Generic.List[object]]::new()
 function FindOwnedElement([string]$name,[Windows.Automation.ControlType]$type){
- if($name -eq 'NYLRA' -and $type -eq [Windows.Automation.ControlType]::Button){return Find-NylraTrayIcon}
+ if($name -eq 'Shadows' -and $type -eq [Windows.Automation.ControlType]::Button){return Find-ShadowsTrayIcon}
  $a=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$name)
  $b=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,$type)
  $condition=[Windows.Automation.AndCondition]::new($a,$b)
- if($name -eq 'NYLRA' -and $type -eq [Windows.Automation.ControlType]::Button){$condition=[Windows.Automation.AndCondition]::new($condition,[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'NotifyItemIcon'))}
+ if($name -eq 'Shadows' -and $type -eq [Windows.Automation.ControlType]::Button){$condition=[Windows.Automation.AndCondition]::new($condition,[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'NotifyItemIcon'))}
  [Windows.Automation.AutomationElement]::RootElement.FindFirst([Windows.Automation.TreeScope]::Descendants,$condition)
 }
 function TrayItem([string]$name){
  foreach($menuAttempt in 1..5){
  [N0Win]::keybd_event(27,0,0,[UIntPtr]::Zero);[N0Win]::keybd_event(27,0,2,[UIntPtr]::Zero)
- $icon=FindOwnedElement 'NYLRA' ([Windows.Automation.ControlType]::Button)
- if(!$icon){$overflow=FindOwnedElement 'Show Hidden Icons' ([Windows.Automation.ControlType]::Button);if(!$overflow){throw 'Owned tray overflow unavailable'};$r=$overflow.Current.BoundingRectangle;Click-N0 ([int]($r.Left+$r.Width/2)) ([int]($r.Top+$r.Height/2));$icon=FindOwnedElement 'NYLRA' ([Windows.Automation.ControlType]::Button)}
+ $icon=FindOwnedElement 'Shadows' ([Windows.Automation.ControlType]::Button)
+ if(!$icon){$overflow=FindOwnedElement 'Show Hidden Icons' ([Windows.Automation.ControlType]::Button);if(!$overflow){throw 'Owned tray overflow unavailable'};$r=$overflow.Current.BoundingRectangle;Click-N0 ([int]($r.Left+$r.Width/2)) ([int]($r.Top+$r.Height/2));$icon=FindOwnedElement 'Shadows' ([Windows.Automation.ControlType]::Button)}
  if(!$icon){throw 'Owned NYLRA icon unavailable'}
  $r=$icon.Current.BoundingRectangle;[N0Win]::SetCursorPos([int]($r.Left+$r.Width/2),[int]($r.Top+$r.Height/2))|Out-Null
  Start-Sleep -Milliseconds 500
- $icon=FindOwnedElement 'NYLRA' ([Windows.Automation.ControlType]::Button)
+ $icon=FindOwnedElement 'Shadows' ([Windows.Automation.ControlType]::Button)
  if(!$icon){continue}
  $r=$icon.Current.BoundingRectangle;[N0Win]::SetCursorPos([int]($r.Left+$r.Width/2),[int]($r.Top+$r.Height/2))|Out-Null
  [N0Win]::mouse_event(8,0,0,0,[UIntPtr]::Zero);[N0Win]::mouse_event(16,0,0,0,[UIntPtr]::Zero);Start-Sleep -Milliseconds 300
@@ -69,7 +69,7 @@ function TrayItem([string]$name){
 $oldArgs=$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
 $listener=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0);$listener.Start();$port=$listener.LocalEndpoint.Port;$listener.Stop()
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=$port"
-$exe=Join-Path (Get-NylraTarget) 'debug/nylra-desktop.exe'
+$exe=Join-Path (Get-NylraTarget) 'debug/shadows-desktop.exe'
 $process=Start-Process $exe -PassThru -WindowStyle Hidden
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=$oldArgs
 $form=$null
@@ -124,7 +124,7 @@ try {
  while(!$nodeChild.HasExited){[Windows.Forms.Application]::DoEvents();Start-Sleep -Milliseconds 50}
  if($nodeChild.ExitCode -ne 0){throw 'Native WebView checks failed; inspect native.json'}
  $observations.Add(@{Scenario='native-webview-state-recovery';Passed=$true;FocusCyclesRequested=$FocusCycles})
- TrayItem 'Quit NYLRA';if(!$process.WaitForExit(5000)){throw 'Quit did not exit owned application'}
+ TrayItem 'Quit Shadows';if(!$process.WaitForExit(5000)){throw 'Quit did not exit owned application'}
  $observations.Add(@{Scenario='actual-tray-quit';Passed=$true})
 }finally{
  $observations|ConvertTo-Json -Depth 7|Set-Content (Join-Path $out 'windows.json')

@@ -151,6 +151,15 @@ export function attemptChecksQuery(id: string, projectId: string) {
   })
 }
 
+/** What one tool call of the attempt ran and returned, read from its executor's transcript. */
+export function attemptToolCallQuery(attemptId: string, call: string) {
+  return queryOptions({
+    queryKey: [...runKeys.all(), 'tool', attemptId, call],
+    queryFn: () => unwrap(client.GET('/api/attempts/{id}/tools/{call}', { params: { path: { id: attemptId, call } } })),
+    staleTime: Infinity,
+  })
+}
+
 export function attemptFileQuery(attemptId: string, path: string) {
   return queryOptions({ queryKey: runKeys.file(attemptId, path), queryFn: () => getAttemptFile(attemptId, path) })
 }

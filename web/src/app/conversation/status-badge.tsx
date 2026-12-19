@@ -4,6 +4,8 @@
 import { cn } from 'cn'
 import { LoaderCircle } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
+import { ActivityMark } from '../activity-mark'
+import type { ActivityVisual } from './activity-visual'
 import type { Turn } from './turn-state'
 
 interface Look {
@@ -53,8 +55,15 @@ function look(running: Turn | null, latest: Turn | null): Look | null {
   }
 }
 
-export function StatusBadge({ running, latest }: { running: Turn | null; latest: Turn | null }) {
+/** The badge's own wording and colours stay; with an activity, its generic spinner or dot
+ * gives way to the 16 px NYLRA silhouette of what the conversation is doing. */
+export function StatusBadge({ running, latest, activity }: {
+  running: Turn | null
+  latest: Turn | null
+  activity?: ActivityVisual
+}) {
   const shown = look(running, latest)
+  const mark = activity !== undefined && activity.state !== 'idle' ? activity.state : null
   return (
     <AnimatePresence mode="wait" initial={false}>
       {shown !== null && (
@@ -70,10 +79,11 @@ export function StatusBadge({ running, latest }: { running: Turn | null; latest:
             shown.className,
           )}
         >
-          {shown.dot && !shown.spinning && (
+          {mark !== null && <ActivityMark state={mark} size={16} mode="still" />}
+          {mark === null && shown.dot && !shown.spinning && (
             <span aria-hidden className={cn('size-1.5 rounded-full', shown.dot)} />
           )}
-          {shown.spinning && (
+          {mark === null && shown.spinning && (
             <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" />
           )}
           {shown.text}

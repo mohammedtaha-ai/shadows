@@ -37,6 +37,12 @@ obligations:
   - rule: Export failures are visible rather than a false successful download.
     tested_by: apps/desktop/tests/companion/studio.spec.ts
     test: export failure shows error
+  - rule: studio.html links to the web client's development-only NYLRA motion preview (http://localhost:5173/activity-studio.html) in a new tab, from outside the Studio React root; the link loads nothing and production companion output contains neither the link nor the preview module.
+    tested_by: apps/desktop/tests/companion/studio.spec.ts
+    test: character studio offers the local motion preview
+  - rule: Production companion output excludes the web activity preview and its URL.
+    tested_by: apps/desktop/tests/companion/production.test.ts
+    test: production includes companion and excludes studio modules and remote assets
 gaps:
   - at: downloadCharacterPNG
     gap: Chromium download evidence does not establish native WebView2 download behavior.

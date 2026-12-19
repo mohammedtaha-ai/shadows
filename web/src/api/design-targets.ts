@@ -1,7 +1,7 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import type { components, paths } from './schema'
 import { client, unwrap } from './transport'
-import { threadKeys } from './threads'
+import { historyKey, refreshProjected, threadKeys, type History } from './threads'
 
 export type ScreenScope = components['schemas']['ScreenScope']
 export type Target = components['schemas']['DesignTarget']
@@ -25,12 +25,27 @@ export function setDesignTargets(threadId: string, commandId: string, expectedSc
   }))
 }
 
-export async function refreshDesignScope(cache: QueryClient, project: string, thread?: string) {
+/** A thread's suggestion cards whose status Core may have changed: the one named, else every
+ * loaded card still pending. A thread read as one array is invalidated whole instead. */
+async function refreshSuggestions(cache: QueryClient, thread: string, entryId?: string) {
+  const held = cache.getQueryData<History>(historyKey(thread))
+  if (held === undefined) return cache.invalidateQueries({ queryKey: threadKeys.entries(thread) })
+  const ids = entryId !== undefined
+    ? held.items.filter(entry => entry.id === entryId).map(entry => entry.id)
+    : held.items.filter(entry => entry.kind === 'DesignTargetSuggestion' && entry.card?.status === 'pending').map(entry => entry.id)
+  // A read that fails leaves the card as it was; the next event or reconnect reads it again.
+  await refreshProjected(cache, thread, ids).catch(() => {})
+}
+
+export async function refreshDesignScope(cache: QueryClient, project: string, thread?: string, entryId?: string) {
   const keys: readonly (readonly unknown[])[] = [
     ['design-targets', project], ['projects', project, 'conversation-roles'],
-    ...(thread ? [threadKeys.list(project), threadKeys.detail(thread), threadKeys.entries(thread)] : []),
+    ...(thread ? [threadKeys.list(project), threadKeys.detail(thread)] : []),
   ]
-  await Promise.all(keys.map(queryKey => cache.invalidateQueries({ queryKey })))
+  await Promise.all([
+    ...keys.map(queryKey => cache.invalidateQueries({ queryKey })),
+    ...(thread ? [refreshSuggestions(cache, thread, entryId)] : []),
+  ])
 }
 
 export function dismissSuggestion(threadId: string, entryId: string, commandId: string) {

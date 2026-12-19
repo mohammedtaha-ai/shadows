@@ -38,7 +38,9 @@ pub struct Failure {
 struct Detail {
     field: Option<String>,
     current_revision: Option<i64>,
-    problems: Option<Vec<String>>,
+    problems: Option<Box<[String]>>,
+    /// One version at a time is served, so one number; a fixed array keeps `Failure` small.
+    supported: Option<&'static [u32; 1]>,
 }
 
 /// The body of every error this API answers: the stable code a client
@@ -59,9 +61,53 @@ pub struct ErrorBody {
     /// `message` joins.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub problems: Option<Vec<String>>,
+    /// `PROTOCOL_UNSUPPORTED` only: the protocol versions this Core serves.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub supported: Option<Vec<u32>>,
 }
 
 impl Failure {
+    pub(super) fn invalid_window() -> Self {
+        Self {
+            status: StatusCode::BAD_REQUEST,
+            code: ErrorCode::InvalidCommand,
+            message: "Invalid entry window.".into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
+    pub(super) fn stream_control(error: shadows_core::StreamControlError) -> Self {
+        use shadows_core::StreamControlError::{Conflict, Invalid, Unknown};
+        let (status, code, message) = match error {
+            Invalid => (
+                StatusCode::BAD_REQUEST,
+                ErrorCode::InvalidCommand,
+                "invalid subscription set",
+            ),
+            Unknown => return shadows_core::StorageError::NotFound("stream").into(),
+            Conflict => (
+                StatusCode::CONFLICT,
+                ErrorCode::CommandConflict,
+                "subscription revision conflict",
+            ),
+        };
+        Self {
+            status,
+            code,
+            message: message.into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
+    pub(super) fn handler_failed() -> Self {
+        Self {
+            status: StatusCode::INTERNAL_SERVER_ERROR,
+            code: ErrorCode::StorageUnavailable,
+            message: "The request could not be completed.".into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
     pub(super) fn invalid_env_json() -> Self {
         Self {
             status: StatusCode::BAD_REQUEST,
@@ -187,6 +233,44 @@ impl Failure {
         }
     }
 
+    /// The request names a protocol version this Core does not serve.
+    pub(super) fn protocol_unsupported(supported: &'static [u32; 1]) -> Self {
+        Failure {
+            status: StatusCode::BAD_REQUEST,
+            code: ErrorCode::ProtocolUnsupported,
+            message: "this protocol version is not served; update the client or Shadows".into(),
+            cause: None,
+            detail: Detail {
+                supported: Some(supported),
+                ..Detail::default()
+            },
+        }
+    }
+
+    /// The request ran past its route's deadline. Nothing of the work
+    /// it waited on is told: its owner may still finish it.
+    pub fn request_timeout() -> Self {
+        Failure {
+            status: StatusCode::GATEWAY_TIMEOUT,
+            code: ErrorCode::RequestTimeout,
+            message: "The request timed out.".into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
+
+    /// No slot was free to run the request in; the same request may
+    /// succeed after `Retry-After`.
+    pub fn request_busy() -> Self {
+        Failure {
+            status: StatusCode::SERVICE_UNAVAILABLE,
+            code: ErrorCode::RequestBusy,
+            message: "Shadows is busy; try again shortly.".into(),
+            cause: None,
+            detail: Detail::default(),
+        }
+    }
+
     /// The desktop runtime identity extension is absent. The identity route
     /// returns 404 because this daemon has no desktop runtime identity configured.
     pub(super) fn runtime_not_configured() -> Self {
@@ -235,17 +319,26 @@ impl axum::response::IntoResponse for Failure {
                 "http.failure"
             );
         }
-        (
+        let busy = matches!(self.code, ErrorCode::RequestBusy);
+        let mut response = (
             self.status,
             Json(ErrorBody {
                 code: self.code,
                 message: self.message,
                 field: self.detail.field,
                 current_revision: self.detail.current_revision,
-                problems: self.detail.problems,
+                problems: self.detail.problems.map(Vec::from),
+                supported: self.detail.supported.map(|list| list.to_vec()),
             }),
         )
-            .into_response()
+            .into_response();
+        if busy {
+            response.headers_mut().insert(
+                axum::http::header::RETRY_AFTER,
+                axum::http::HeaderValue::from_static("2"),
+            );
+        }
+        response
     }
 }
 
@@ -288,6 +381,7 @@ pub(super) async fn rejections_as_error_bodies(
             field: None,
             current_revision: None,
             problems: None,
+            supported: None,
         }),
     ))
 }

@@ -4,6 +4,7 @@ import { Outlet, useParams } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { useProjectEvents } from '@/stream'
+import { ActivityPresenceProvider } from '@/app/activity-presence'
 import { NewProjectProvider } from '@/app/new-project'
 import { Sidebar, SidebarToggle, useSidebarState } from '@/app/sidebar'
 import { SettingsDialog } from '@/app/settings'
@@ -24,6 +25,7 @@ export function Shell() {
     // every movement.
     <MotionConfig reducedMotion="user">
       <NewProjectProvider>
+        <ActivityPresenceProvider>
         <PersonTheme />
         <div className="flex h-dvh overflow-hidden">
           <AnimatePresence initial={false}>{sidebar.shown && <Sidebar key="sidebar" narrow={sidebar.narrow} onToggle={sidebar.toggle} onHide={sidebar.hide} />}</AnimatePresence>
@@ -33,6 +35,7 @@ export function Shell() {
           </main>
         </div>
         <SettingsDialog />
+        </ActivityPresenceProvider>
       </NewProjectProvider>
     </MotionConfig>
   )

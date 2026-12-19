@@ -32,7 +32,7 @@ its inventory are in `docs/aylul/native/plans/2026-10-25-desktop-architecture.md
   separately.
 - **Behaviour and stored identity do not change with structure:** captured retries, newer
   binding precedence, watcher replacement, publication acknowledgement, foreground restoration,
-  `app.nylra.desktop`, the DPAPI location and sidecar storage.
+  `app.shadows.desktop`, the DPAPI location and sidecar storage.
 
 ## Owners
 
@@ -107,7 +107,7 @@ races and provider acceptance stay with their own tests and acceptance.
 > `docs/aylul/character/stages.md` holds the companion part. Closes when each is accepted on a
 > real machine.
 
-> **OPEN: stored installation identity.** Consolidating `app.nylra.desktop`, the DPAPI location,
+> **OPEN: stored installation identity.** Consolidating `app.shadows.desktop`, the DPAPI location,
 > Core DB references, sidecar storage and profile homes, or renaming the installation, is a
 > migration decision. Closes when Mohammed asks for that migration.
 

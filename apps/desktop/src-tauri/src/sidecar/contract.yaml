@@ -4,7 +4,7 @@ status: current
 source: apps/desktop/src-tauri/src/sidecar
 responsibility: Start the Node sidecar, relay allowed calls over stdio, stop it on exit.
 public_api:
-  Sidecar::start: Spawn node with the script, AYLUL_HOOK_EXE set, no console window; one reader thread routes replies by id.
+  Sidecar::start: Spawn node with the script, AYLUL_HOOK_EXE set, no console window; one reader thread routes replies by id; calls hello with SIDECAR_PROTOCOL (1) first and fails start with the sidecar's code (protocol_unsupported) when refused.
   Sidecar::call: Listed METHODS only; 10 s reply limit; the sidecar's error code is returned as the error.
   Sidecar::stop: Close stdin so the sidecar removes hook.json and exits; kill only after 3 s.
   SidecarState: None when start failed; every call then answers sidecar_unavailable.
@@ -12,6 +12,8 @@ public_api:
 obligations:
   - rule: A call round-trips; sidecar error codes come back as errors.
     tested_by: a_call_reaches_the_sidecar_and_returns_its_result, a_sidecar_error_code_comes_back_as_the_error
+  - rule: A sidecar that does not speak this window's protocol fails start.
+    tested_by: a_sidecar_of_another_protocol_fails_start
   - rule: An unlisted method never reaches the sidecar.
     tested_by: an_unlisted_method_is_refused_before_it_reaches_the_sidecar
   - rule: A failed start leaves the app running and calls unavailable.

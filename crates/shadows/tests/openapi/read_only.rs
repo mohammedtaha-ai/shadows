@@ -171,6 +171,10 @@ async fn no_get_route_changes_state() {
         .await
         .unwrap();
     a.core.turns().stop(&op).await.unwrap();
+    // The turn wrote the thread's first entry, for the single-entry read.
+    let entry = a.core.threads().entries(&a.thread).await.unwrap()[0]
+        .id
+        .clone();
     let image_bytes = include_bytes!("../fixtures/red.png");
     let attachment = a
         .core
@@ -258,7 +262,9 @@ async fn no_get_route_changes_state() {
                 "outcome" => outcome.to_string(),
                 "element" => "E1".into(),
                 "recheck" => "read-recheck".into(),
+                "call" => "read-call".into(),
                 "mockup_id" => "missing-mockup".into(),
+                "entry_id" => entry.to_string(),
                 "revision" if template.contains("/mockups/") => "1".into(),
                 _ => panic!("unseeded path parameter {name} in {template}"),
             };

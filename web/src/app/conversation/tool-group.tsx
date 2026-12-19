@@ -1,15 +1,20 @@
-// One job: a run of tool calls drawn as one line that opens into numbered
-// steps; a lone call is drawn as its own line.
+// One job: a run of tool calls drawn as one line that opens into a framed list of
+// rows, each opening alone to its command and result; a lone call is its own row,
+// and inside a turn box the run is the framed rows alone.
 
 import { cn } from 'cn'
 import { useLocation } from '@tanstack/react-router'
+import { useQuery } from '@tanstack/react-query'
 import { Ban, CheckCircle2, ChevronRight, LoaderCircle, Terminal, X } from 'lucide-react'
-import { memo, useEffect, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
+import { attemptToolCallQuery } from '@/api/runs'
+import { threadToolCallQuery } from '@/api/threads'
 import type { ToolStep } from './activity-rows'
 import { groupSummary, stepLine } from './activity-text'
 import { MessageActions } from './message-actions'
 import { duration } from './subagent-text'
 import { ToolDiff } from './tool-diff'
+import { useDetailShown, useOpenChoice } from './transcript-window'
 
 const running = (step: ToolStep) => step.status === 'pending' || step.status === 'in_progress'
 
@@ -96,74 +101,131 @@ function StatusMark({ step }: { step: ToolStep }) {
   return <CheckCircle2 aria-hidden className="mt-px size-3.5 shrink-0 text-success/90" />
 }
 
+/** Where a call's input and output are read from: its thread or its attempt. */
+export type ToolSource = { kind: 'thread' | 'attempt'; id: string }
+
+const CODE =
+  'max-h-60 overflow-auto rounded-md bg-muted/40 p-3 font-mono text-xs break-words whitespace-pre-wrap'
+
+/** One call's command and its output, read when the row opens. */
+function ToolDetail({ source, call, indent }: { source: ToolSource; call: string; indent: string }) {
+  const detail = useQuery(
+    source.kind === 'thread' ? threadToolCallQuery(source.id, call) : attemptToolCallQuery(source.id, call),
+  )
+  const body = (() => {
+    if (detail.isPending) {
+      return (
+        <div role="status" aria-label="Loading details" className="space-y-2">
+          <div className="h-10 animate-pulse rounded-md bg-muted/50 motion-reduce:animate-none" />
+          <div className="h-16 animate-pulse rounded-md bg-muted/40 motion-reduce:animate-none" />
+        </div>
+      )
+    }
+    if (detail.isError) return <p className="text-xs text-destructive">Could not read the details.</p>
+    const read = detail.data
+    if (!read.available) {
+      return <p className="text-xs text-muted-foreground">Details are no longer available</p>
+    }
+    return (
+      <>
+        {read.input !== null && (
+          <div>
+            <pre aria-label="Command" dir="auto" className={CODE}>{read.input}</pre>
+            {read.input_truncated && <p className="mt-1 text-xs text-warning">Command cut; showing its start.</p>}
+          </div>
+        )}
+        {read.output === null ? (
+          <p className="text-xs text-muted-foreground">This call has no text output.</p>
+        ) : (
+          <div>
+            <pre aria-label="Output" dir="auto" className={cn(CODE, 'max-h-80')}>
+              {read.output || '(empty output)'}
+            </pre>
+            {read.output_truncated && <p className="mt-1 text-xs text-warning">Output cut; showing its start.</p>}
+          </div>
+        )}
+      </>
+    )
+  })()
+  return <div className={cn('mt-2 space-y-2', indent)}>{body}</div>
+}
+
 function StepLine({
   step,
-  number,
   now,
+  source,
 }: {
   step: ToolStep
-  number: number | null
   now: number
+  source: ToolSource | undefined
 }) {
   const line = stepLine(step)
   const time = stepTime(step, now)
-  const [shown, setShown] = useState(false)
+  // The reader's choice outlives this row: it is kept under the step's own key.
+  const [shown, setShown] = useDetailShown(step.key)
   const drawable =
     step.kind === 'edit' &&
     ((step.diff?.length ?? 0) > 0 || step.added !== null || step.removed !== null)
   const isBusy = running(step)
+  // A live call has no transcript entry until it ends.
+  const readable = source !== undefined && step.callId !== null && !isBusy
+  const openable = drawable || readable
+  const head = (
+    <>
+      {openable ? (
+        <ChevronRight
+          className={cn('size-3.5 shrink-0 text-accent-line transition-transform', shown && 'rotate-90')}
+        />
+      ) : (
+        <span aria-hidden className="size-3.5 shrink-0" />
+      )}
+      <StatusMark step={step} />
+      {/* One line, cut with an ellipsis: the full text is the hover title and, opened, the code block. */}
+      <span dir="auto" title={line.text} className="min-w-0 truncate text-foreground/90">
+        {line.text}
+      </span>
+      {line.counts !== null && (
+        <span className="shrink-0 rounded-md border border-accent-line/30 bg-accent-softer/90 px-1.5 py-0.5 font-mono text-2xs font-medium text-accent-line tabular-nums">
+          {line.counts}
+        </span>
+      )}
+      {step.status === 'failed' && <span className="shrink-0 font-medium text-destructive">failed</span>}
+      {time !== null && (
+        <span className="ms-auto shrink-0 ps-2 font-mono text-2xs text-faint-foreground tabular-nums">
+          {time}
+        </span>
+      )}
+    </>
+  )
+  const headClass = 'flex w-full min-w-0 items-center gap-2 text-start text-xs text-muted-foreground'
   return (
     <div
-      id={step.ordinal === null || number === null ? undefined : `entry-${step.ordinal}`}
+      id={step.ordinal === null ? undefined : `entry-${step.ordinal}`}
       className={cn(
-        'rounded-lg px-2 py-1 transition-colors',
-        isBusy ? 'border border-accent-line/35 bg-accent/15' : 'hover:bg-muted/40',
+        'px-3 py-1.5 transition-colors',
+        isBusy ? 'bg-accent/15' : openable && 'hover:bg-muted/40',
       )}
     >
-      <p className="flex items-start gap-2 text-xs text-muted-foreground">
-        {/* Every numbered step keeps the chevron's column, so the numbers line up. */}
-        {!drawable && number !== null && <span aria-hidden className="size-3.5 shrink-0" />}
-        {drawable && (
-          <button
-            type="button"
-            aria-expanded={shown}
-            aria-label="Show diff"
-            onClick={() => setShown(!shown)}
-            className="shrink-0 rounded text-accent-line transition-colors hover:bg-accent/25 hover:text-foreground"
-          >
-            <ChevronRight className={cn('size-3.5 transition-transform', shown && 'rotate-90')} />
-          </button>
-        )}
-        {number !== null && (
-          <span className="w-4 shrink-0 font-mono text-end text-faint-foreground tabular-nums">
-            {number}.
-          </span>
-        )}
-        <StatusMark step={step} />
-        <span dir="auto" className="min-w-0 break-words text-foreground/90">
-          {line.text}
-          {line.counts !== null && (
-            <span className="ms-2 rounded-md border border-accent-line/30 bg-accent-softer/90 px-1.5 py-0.5 font-mono text-2xs font-medium text-accent-line tabular-nums">
-              {line.counts}
-            </span>
-          )}
-          {step.status === 'failed' && (
-            <span className="ms-1.5 font-medium text-destructive">failed</span>
-          )}
-        </span>
-        {time !== null && (
-          <span className="ms-auto shrink-0 font-mono text-2xs text-faint-foreground tabular-nums">
-            {time}
-          </span>
-        )}
-      </p>
-      {step.status === 'failed' && step.error !== null && step.error !== '' && (
-        <ErrorText
-          text={step.error}
-          indent={number !== null ? 'ps-16' : drawable ? 'ps-11' : 'ps-6'}
-        />
+      {openable ? (
+        <button
+          type="button"
+          aria-expanded={shown}
+          aria-label={drawable ? 'Show diff' : `${shown ? 'Hide' : 'Show'} details: ${line.text}`}
+          onClick={() => setShown(!shown)}
+          className={cn(headClass, 'cursor-pointer')}
+        >
+          {head}
+        </button>
+      ) : (
+        <p className={headClass}>{head}</p>
       )}
-      {drawable && shown && <ToolDiff diff={step.diff} />}
+      {step.status === 'failed' && step.error !== null && step.error !== '' && (
+        <ErrorText text={step.error} indent="ps-[22px]" />
+      )}
+      {shown && drawable && <ToolDiff diff={step.diff} />}
+      {shown && !drawable && readable && step.callId !== null && (
+        <ToolDetail source={source} call={step.callId} indent="ps-[22px]" />
+      )}
     </div>
   )
 }
@@ -177,6 +239,9 @@ export const ToolGroup = memo(function ToolGroup({
   forkProjectId,
   forkThreadId,
   forkEntryId,
+  source,
+  inTurn = false,
+  copy,
 }: {
   steps: readonly ToolStep[]
   /** The members' ordinals joined: a stable key for a link and for memo. */
@@ -184,20 +249,22 @@ export const ToolGroup = memo(function ToolGroup({
   forkProjectId?: string
   forkThreadId?: string
   forkEntryId?: string
+  /** Where an ended call's input and output are read; none, and its rows do not open for them. */
+  source?: ToolSource
+  /** Inside a turn box, whose header already opens and sums the run: the rows alone. */
+  inTurn?: boolean
+  /** The steps Copy puts on the clipboard when this holds only a part of a run; `null`: no actions here. */
+  copy?: readonly ToolStep[] | null
 }) {
   const busy = steps.some(running)
   const now = useElapsed(busy)
-  const [chosen, setChosen] = useState<boolean | null>(null)
-  const open = chosen ?? busy
+  // Chosen by the reader, kept under the steps' keys: a prepend that moves the first step keeps it.
+  const [open, choose] = useOpenChoice(useMemo(() => steps.map((step) => step.key), [steps]), busy)
   const hash = useLocation().hash.replace(/^#/, '')
 
   // A link to a member's entry opens its group and lands on that step.
   const linked = ordinals.split(',').some((ordinal) => hash === `entry-${ordinal}`)
-  const [seen, setSeen] = useState(false)
-  if (linked !== seen) {
-    setSeen(linked)
-    if (linked) setChosen(true)
-  }
+  useEffect(() => { if (linked) choose(true) }, [linked, choose])
   useEffect(() => {
     if (!linked || steps.length < 2) return
     const frame = requestAnimationFrame(() =>
@@ -215,21 +282,33 @@ export const ToolGroup = memo(function ToolGroup({
   const failed = steps.filter((step) => step.status === 'failed').length
   const time = groupTime(steps, busy, now)
 
+  const rows = (
+    <ol className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
+      {steps.map((step) => (
+        <li key={step.key}>
+          <StepLine step={step} now={now} source={source} />
+        </li>
+      ))}
+    </ol>
+  )
+
   return (
     <>
-      {only !== undefined ? (
+      {inTurn ? (
+        rows
+      ) : only !== undefined ? (
         <div
           id={only.ordinal === null ? undefined : `entry-${only.ordinal}`}
           className="surface-panel rounded-xl px-3 py-2"
         >
-          <StepLine step={{ ...only, ordinal: null }} number={null} now={now} />
+          <StepLine step={{ ...only, ordinal: null }} now={now} source={source} />
         </div>
       ) : (
         <div className="surface-panel rounded-xl p-3">
           <button
             type="button"
             aria-expanded={open}
-            onClick={() => setChosen(!open)}
+            onClick={() => choose(!open)}
             className="flex w-full items-center gap-2.5 text-start text-xs font-medium text-secondary-foreground transition-colors hover:text-foreground"
           >
             <ChevronRight
@@ -256,20 +335,12 @@ export const ToolGroup = memo(function ToolGroup({
               </span>
             )}
           </button>
-          {open && (
-            <ol className="mt-2.5 space-y-1 border-t border-border/60 pt-2.5">
-              {steps.map((step, index) => (
-                <li key={step.key}>
-                  <StepLine step={step} number={index + 1} now={now} />
-                </li>
-              ))}
-            </ol>
-          )}
+          {open && <div className="mt-2.5">{rows}</div>}
         </div>
       )}
-      {!busy && (
+      {!busy && copy !== null && (
         <div>
-          <MessageActions text={copyOf(steps)} forkPoint={forkPoint} />
+          <MessageActions text={copyOf(copy ?? steps)} forkPoint={forkPoint} />
         </div>
       )}
     </>

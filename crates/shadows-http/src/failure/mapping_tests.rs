@@ -12,8 +12,8 @@ fn every_core_error_keeps_its_http_mapping() {
         assert_eq!(failure.message, case.http, "{name}");
         if case.code == ErrorCode::WorkflowValidationFailed {
             assert_eq!(
-                failure.detail.problems,
-                Some(vec!["first".into(), "second".into()])
+                failure.detail.problems.as_deref(),
+                Some(&["first".to_string(), "second".to_string()][..])
             );
         }
         if case.code == ErrorCode::RevisionConflict {

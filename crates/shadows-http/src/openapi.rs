@@ -23,6 +23,7 @@ use utoipa::OpenApi;
                        plain text."
     ),
     components(schemas(
+        crate::streams::StreamFrame,
         shadows_core::NativeTab, shadows_core::NativeOrder,
         shadows_core::ToolCallCard, shadows_core::DiffHunk, shadows_core::DiffLine,
         shadows_core::DiffOp, shadows_core::CallKind, shadows_core::CallStatus,
@@ -58,8 +59,13 @@ use utoipa::OpenApi;
 struct ApiDoc;
 
 /// The document-level part, onto which the route table adds its paths.
+/// The protocol numbers ride in `info`, from the same constants as `/api/version`,
+/// so a generated client reads them without a second copy.
 pub(super) fn base() -> utoipa::openapi::OpenApi {
-    ApiDoc::openapi()
+    let mut doc = ApiDoc::openapi();
+    let protocols = [("x-shadows-protocols", super::version::announced())];
+    doc.info.extensions = Some(protocols.into_iter().collect());
+    doc
 }
 
 /// The document, rendered: pretty-printed with every object's keys in sorted
@@ -67,12 +73,63 @@ pub(super) fn base() -> utoipa::openapi::OpenApi {
 /// in is not a contract, and a checked-in file that reorders itself would
 /// fail its drift test on a dependency bump that changed nothing.
 pub fn document() -> String {
-    let value = serde_json::to_value(super::routes().into_openapi())
+    let mut value = serde_json::to_value(super::routes().into_openapi())
         .expect("an OpenAPI document is plain data and always serializes");
+    with_deadlines(&mut value);
     let mut text =
         serde_json::to_string_pretty(&sorted(value)).expect("a JSON value always serializes");
     text.push('\n');
     text
+}
+
+/// Each bounded operation carries its client deadline (`x-shadows-timeout-ms`)
+/// and the 504 it may answer; a `Finish` operation also the 503 of a full
+/// work pool. A response an operation already documents is kept.
+fn with_deadlines(doc: &mut serde_json::Value) {
+    use super::deadline::Deadline;
+    let Some(paths) = doc.get_mut("paths").and_then(|p| p.as_object_mut()) else {
+        return;
+    };
+    for (path, item) in paths {
+        let Some(item) = item.as_object_mut() else {
+            continue;
+        };
+        for (method, operation) in item {
+            let Ok(parsed) = axum::http::Method::from_bytes(method.to_uppercase().as_bytes())
+            else {
+                continue;
+            };
+            let deadline = Deadline::for_route(&parsed, path);
+            let Some(ms) = deadline.client_ms() else {
+                continue;
+            };
+            let Some(operation) = operation.as_object_mut() else {
+                continue;
+            };
+            operation.insert("x-shadows-timeout-ms".into(), ms.into());
+            let responses = operation
+                .entry("responses")
+                .or_insert_with(|| serde_json::json!({}));
+            let Some(responses) = responses.as_object_mut() else {
+                continue;
+            };
+            responses
+                .entry("504")
+                .or_insert_with(|| error_response("The request ran past its deadline"));
+            if matches!(deadline, Deadline::Finish(_)) {
+                responses
+                    .entry("503")
+                    .or_insert_with(|| error_response("Shadows is busy; retry after Retry-After"));
+            }
+        }
+    }
+}
+
+fn error_response(description: &str) -> serde_json::Value {
+    serde_json::json!({
+        "description": description,
+        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorBody"}}}
+    })
 }
 
 /// `serde_json`'s map is ordered by key unless its `preserve_order` feature is

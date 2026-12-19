@@ -13,6 +13,7 @@ use axum::response::{IntoResponse, Response};
 use shadows_core::{AuthorWait, ErrorCode, Grants, GrantsError, ProjectId, RunsError};
 
 use super::failure::{ErrorBody, RunFailure};
+use super::version::EXTERNAL_WAIT;
 use super::{AppState, Failure};
 
 /// Without `seconds` a call waits five minutes.
@@ -28,6 +29,8 @@ pub(super) struct TaskWait {
     /// The report ids an earlier call handed to its session.
     #[serde(default)]
     ack: Vec<String>,
+    /// The `external_wait` protocol version the caller speaks; 1 when absent.
+    protocol: Option<u32>,
 }
 
 #[utoipa::path(
@@ -37,6 +40,7 @@ pub(super) struct TaskWait {
     request_body = TaskWait,
     responses(
         (status = 200, body = AuthorWait),
+        (status = 400, body = ErrorBody),
         (status = 401, body = ErrorBody),
         (status = 404, body = ErrorBody),
         (status = 500, body = ErrorBody),
@@ -47,6 +51,9 @@ pub(super) async fn task_wait(
     headers: HeaderMap,
     Json(body): Json<TaskWait>,
 ) -> Response {
+    if body.protocol.unwrap_or(1) != EXTERNAL_WAIT {
+        return Failure::protocol_unsupported(&[EXTERNAL_WAIT]).into_response();
+    }
     let authorization = headers
         .get(header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok());
@@ -90,6 +97,7 @@ fn unauthorized() -> Response {
         field: None,
         current_revision: None,
         problems: None,
+        supported: None,
     };
     (StatusCode::UNAUTHORIZED, Json(body)).into_response()
 }

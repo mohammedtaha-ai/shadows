@@ -25,6 +25,8 @@
 # exposes its operations, query identities and generated schema aliases together.
 
 name: web-api
+streams: The ready handle stays in the body of a revisioned PUT. Only the generated client sends controls.
+versions: Read /api/version before mounting the router. Compare announced versions with generated values. A missing route, or no shared api or entry_pages version, is a mismatch (older when Core is behind); without a shared streams version the per-key routes are used (version.test.ts; app/version-gate.test.tsx).
 native_access: Read a scoped snapshot independently of catalog discovery. Write a revision-checked delta and refresh the original project after acknowledgement.
 native_changes: The person submits one reviewed native change. Status reads use its ID. Reconciliation has its own command ID.
 conversation_roles:
@@ -43,6 +45,19 @@ part_layers: 'PartContent carries folder and layers through the existing design 
 version: 1
 status: current
 source: web/src/api
+entry_history: >
+  historyQuery reads the newest 200 entries once under ['threads', id, 'history-v1'] and never
+  refetches on focus. loadWindow, syncHead and refreshProjected merge pages and targeted reads into
+  that one contiguous range against the current cache object, so an append reads only after the loaded
+  end. A read issued before a targeted read of the same entry cannot overwrite it, and replacing the
+  range drops answers still in flight. The legacy entries key and array route are unchanged.
+  holdHistory counts a thread's readers, and the last one to leave drops the reads in the air
+  (epoch, pending hints, windows) while the head-read count stays. syncLoadedHead syncs only a
+  thread whose history is loaded and keeps a failure as History.syncError for the reader's retry;
+  headReadGeneration is the newest head read begun, which a turn's end captures so that only a
+  read begun after it, completing after it, settles the streamed reply. invalidateEntries (the
+  question and handoff paths) also asks for the head, and refreshDesignScope re-reads the named
+  suggestion card, or the loaded pending ones, by id instead of invalidating the thread.
 planning_context:
   planningKeys: Query keys for a thread's anchor and an operation's carried record.
   anchorQuery: Read the selected anchor for a Planner thread.
@@ -64,7 +79,7 @@ project_state:
   elementRevisionsQuery: GET /api/projects/{id}/elements/{element}/revisions; key projectStateKeys.revisions(projectId, elementId), outside `reads` because revisions change only with DesignElementChanged.
   invalidateProjectState: Invalidates projectStateKeys.reads, which holds the state with and without a part and the elements.
   invalidateElementRevisions: Invalidates one element's revisions.
-  retry: Every query retries with retryLost, which lives in error.ts and retries only a lost call, never Core's answer (the runs queries import it from there).
+  retry: retryLost permits one transient GET retry after at least 2 s. A 429 needs Retry-After within 30 s. Session opens and mutations never retry automatically.
   aliases: PlanProgress is the generated name of a plan's progress line; PlanState is Active/Archived.
 code_record:
   codeWhereQuery: GET /api/projects/{id}/code-where with query topic exactly as typed (never trimmed); key codeRecordKeys.where(projectId, topic); retry with retryLost; staleTime Infinity, so it is asked again only by the person's Ask again, never by the stream.
@@ -72,8 +87,8 @@ code_record:
 runs:
   stoppedOnAdditionCap: True when the latest attempt is committed, carries a non-null addition, the task is not done and Core allows Start; the only place the web reads the cap, without counting additions.
   awaitingJudgment: True when the task's latest attempt is committed, the task is not done and Core refuses Start with task_busy (a task stopped on the cap may be started, so it does not wait); the only place the web reads it.
-  taskRunQuery: Read a task's run state; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); retry only a lost call (up to 3), never Core's answer.
-  attemptsQuery: Read a task's attempts, newest first; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); retry only a lost call (up to 3), never Core's answer.
+  taskRunQuery: Read a task's run state; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
+  attemptsQuery: Read a task's attempts, newest first; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
   projectExecutionsQuery: Reads one project's executions from GET /api/projects/{id}/executions. TaskProgressChanged and the project catch-up invalidate the exact project-executions key. The query has no interval.
   startAttempt: Start an attempt on Core's saved choice using only the caller's command id; a refusal's ApiError message is Core's reason.
   setTaskExecutor: Save the chosen CLI, model and effort with a caller-provided command id; a refusal retains Core's reason.
@@ -96,6 +111,7 @@ mcp_tool_rules:
 
 shapes:
   Problem:
+    timeout: "Client deadline expired, distinct from daemon REQUEST_TIMEOUT"
     unreachable: "{ kind: 'unreachable' }; no HTTP answer arrived at all"
     daemon: "{ kind: 'daemon', status, code, currentRevision?, problems?, field? }"
     http: "{ kind: 'http', status, body: string }; a failure that is not an ErrorBody"
@@ -283,6 +299,7 @@ design:
       Promise<DesignChange>"
 
 errors:
+  uncertain: Lost transport or gateway timeout can leave a write in progress.
   # transport/index.ts
   toApiError: "(response: Response, body: unknown) -> ApiError"
   unwrap: "<T>(pending: Promise<Answer<T>>) -> Promise<T>"
@@ -543,15 +560,7 @@ gaps:
       problem (`HTTP 204: a success with no body`). Nothing checks the choice against
       the OpenAPI document, and no test covers that branch.
 
-  - at: answered
-    gap: >
-      Every TypeError thrown by `pending` is reported as `unreachable` ("The daemon is not
-      reachable"), not only the TypeError that fetch raises when no answer arrived. A
-      TypeError from a bug in openapi-fetch, in the middleware, or in the injected
-      `fetch: (request) => fetch(request)` is labelled a connectivity failure, and the
-      original error survives only as `cause`. The comment at the catch says that anything
-      else "stays loud", but a TypeError is not kept apart from a network failure.
-    # tested_by of the classification is "maps no answer at all to unreachable".
+deadlines: Generated from x-shadows-timeout-ms. Only fetch TypeErrors become unreachable. Preserve caller cancellation. Fail closed for retries when the request method is unknown.
 
 
 # ── open_questions ───────────────────────────────────────────────────────────

@@ -2,15 +2,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import type { PlanningThread } from '@/api/threads'
-import { entriesQuery, operationsQuery } from '@/api/threads'
+import { operationsQuery } from '@/api/threads'
 import { ErrorLine } from '../error-line'
 import { ContextRecordPanel } from './context-record-panel'
 import { Messages } from './messages'
 import { SubagentPanel } from './subagent-panel'
+import { useEntryHistory } from './use-entry-history'
 import { subagentOf } from './tool-text'
 
 export function DeletedConversation({ thread, projectId }: { thread: PlanningThread; projectId: string }) {
-  const entries = useQuery(entriesQuery(thread.id))
+  const entries = useEntryHistory(thread.id)
   const operations = useQuery(operationsQuery(thread.id))
   const error = entries.error ?? operations.error
   const [panel, setPanel] = useState<{ kind: 'subagent' | 'context'; id: string } | null>(null)
@@ -33,10 +34,10 @@ export function DeletedConversation({ thread, projectId }: { thread: PlanningThr
         </p>
         {error !== null && <div className="px-6 pt-3"><ErrorLine error={error} /></div>}
         <Messages
-          entries={entries.data} loading={entries.isPending}
+          entries={entries.data} history={entries} loading={entries.isPending}
           reply={null} running={false} thinking={false} label={undefined}
           operations={operations.data} models={[]} harness={thread.harness}
-          forkFrom={null} projectId={projectId} onPointAt={() => {}}
+          forkFrom={null} projectId={projectId} jumpable={false} onPointAt={() => {}}
           subagents={[]} tools={{}} todos={{}} onOpenSubagent={openSubagent}
           onOpenContext={openContext}
         />

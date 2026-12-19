@@ -40,6 +40,9 @@ pub enum Forget {
     },
     /// The person asked for the context again.
     Request { command_id: String },
+    /// The harness did not hold the recorded session `expired`, so the
+    /// opening started `session` in its place, which heard nothing yet.
+    SessionExpired { expired: String, session: String },
 }
 
 /// A mode Shadows allows on a harness, with the words a client shows for it.

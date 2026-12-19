@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use crate::config::Config;
 use shadows_core::{AppCore, KeySource, StartConfig};
-use shadows_http::AppState;
+use shadows_http::{AppState, DeadlinePool};
 
 /// Binds, prints exactly one address, and serves. It never opens a
 /// browser. The user chooses which browser to use.
@@ -57,15 +57,17 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
         println!("shadows serve debug log: {}", path.display());
     }
 
-    // Shutdown reuses the cancellation path. There is no drain mode.
+    // Shutdown reuses the cancellation path.
     // The listener keeps accepting until this future returns — axum stops
     // accepting only then — so a turn requested meanwhile is refused by the
     // closed registry, not by the socket.
-    let mut routes = router(state);
+    let pool = DeadlinePool::new();
+    let mut routes = with_deadlines(state, pool.clone());
     if let Some(desktop) = &desktop {
         desktop.publish(addr, &config.db_path)?;
         routes = routes.layer(axum::Extension(desktop.identity()));
     }
+    let admission = pool.clone();
     axum::serve(listener, routes)
         .with_graceful_shutdown(async move {
             if let Err(error) = tokio::signal::ctrl_c().await {
@@ -76,6 +78,7 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
                 std::future::pending::<()>().await;
             }
             tracing::info!("stop signal received; cancelling this runtime's operations");
+            admission.close_admission();
             let second_signal = async {
                 // An error here means no second signal can ever arrive, which
                 // is the same as one that has not arrived yet.
@@ -94,6 +97,7 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
             stopping.send_replace(true);
         })
         .await?;
+    pool.drain(Duration::from_secs(10)).await;
     Ok(())
 }
 
@@ -102,8 +106,11 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
 /// both are built from the `AppState`'s one `AppCore`. `serve` serves it, and
 /// the tests drive it, so both run one wiring.
 pub fn router(state: AppState) -> axum::Router {
+    with_deadlines(state, DeadlinePool::new())
+}
+fn with_deadlines(state: AppState, pool: DeadlinePool) -> axum::Router {
     let mcp = shadows_mcp::service(Arc::clone(&state.core));
-    shadows_http::router(state, mcp)
+    shadows_http::router(state, mcp, pool)
 }
 
 /// How long shutdown waits for every owned operation to be confirmed terminal

@@ -11,9 +11,16 @@ const text = (params: Record<string, unknown>, key: string): string => {
   return value;
 };
 
+/** The stdio protocol this sidecar speaks to the window; it rises only when a method breaks. */
+export const SIDECAR_PROTOCOL = 1;
+
 /** The calls AYLUL's window can make. Each reads its parameters and calls one owner. */
 export function makeHandlers(d: HandlerDeps): Handlers {
   return {
+    hello: p => {
+      if (p.protocol !== SIDECAR_PROTOCOL) throw new Error('protocol_unsupported');
+      return { protocol: SIDECAR_PROTOCOL };
+    },
     state: () => ({
       sessions: d.sessions.list(),
       pending: d.approvals.pending(),

@@ -1,6 +1,7 @@
-//! The Planner on the real Claude adapter, against MiniMax, reaching Shadows'
-//! `/mcp` on a real port. CI skips these; run one with `API_KEY_MINIMAX` set
-//! and `-- --ignored --test-threads=1`.
+//! The Planner on the real Claude adapter, against MiniMax or the person's
+//! signed-in Claude Code subscription, reaching Shadows' `/mcp` on a real port.
+//! CI skips these; run one with `API_KEY_MINIMAX` set (or signed in, for a
+//! `subscription` test) and `-- --ignored --test-threads=1`.
 
 use shadows_core::ThreadEntryKind;
 use shadows_core::testing::acp;
@@ -46,6 +47,55 @@ async fn live_the_planner_lists_the_real_files() {
     println!("live files reply: {reply}");
     assert!(reply.contains("app/Models/Customer.php"), "{reply}");
     assert!(reply.contains("routes/web.php"), "{reply}");
+}
+
+/// A conversation whose recorded Claude session Claude Code does not hold
+/// (it deletes old transcripts) opens a new session in its place instead of
+/// failing, records it as the thread's session, journals the forget, and its
+/// next turn completes on the new session with the planning context heard.
+#[tokio::test]
+#[ignore = "live: needs the signed-in Claude Code subscription"]
+async fn live_an_expired_claude_session_is_replaced_by_a_new_one() {
+    let live = live::subscription_adapter();
+    let tmp = tempfile::tempdir().unwrap();
+    let l = listening::listening_on(tmp.path(), live.adapter.clone()).await;
+    let app = &l.app;
+    // A well-formed id no Claude Code install has a transcript for.
+    let gone = "5c0e8f2a-9d41-4b7e-8a63-0d2f1e7b9c44";
+    shadows_core::Threads::record_harness_session_for_test(&app.storage, &app.thread, gone)
+        .await
+        .unwrap();
+    let recorded = || async {
+        shadows_core::Threads::turn_context_for_test(&app.storage, &app.thread)
+            .await
+            .unwrap()
+            .harness_session_id
+            .unwrap()
+    };
+    app.core.harness().open_session(&app.thread).await.unwrap();
+    let renewed = recorded().await;
+    assert_ne!(renewed, gone);
+    let done = live::planner_turn_on(
+        app,
+        "live-renewed",
+        "Answer with the single word: ready.",
+        live::SUBSCRIPTION_MODEL,
+    )
+    .await;
+    assert_eq!(done.status_kind, "Completed", "{done:?}");
+    assert_eq!(recorded().await, renewed);
+    let listed = serde_json::to_value(&done).unwrap();
+    assert_eq!(
+        listed["invocation"]["planning_context"], "heard",
+        "{listed}"
+    );
+    let mut sub = app::subscribe_from(app, &app.thread, 0).await;
+    let frames = app::frames_until(&mut sub, |event, _| event == "caught-up").await;
+    let forgot = format!("{frames:?}");
+    assert!(
+        forgot.contains("PlannerContextForgotten") && forgot.contains("session_expired"),
+        "{forgot}"
+    );
 }
 
 /// The Planner writes a task's contract with plan_edit: the file, the

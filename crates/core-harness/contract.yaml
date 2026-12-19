@@ -91,7 +91,11 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # A value the session does not offer refuses the opening. Runs checks the reported commit.
 # `release_executor` forgets the thread's executor setup and closes the session (revoking its grant).
 # An executor-kind thread opens only while its setup is held: any other opening is refused, never
-# built as a Planner's (a_released_executor_thread_does_not_open_again). An executor thread's turns
+# built as a Planner's (a_released_executor_thread_does_not_open_again). The refusal comes from
+# `Setups::executor_for_open`, asked twice: in `open_selected` before a cached reuse, a
+# replacement or any spawn, and again in `for_opening` for an attempt withdrawn meanwhile; an
+# opening refused there starts no process and issues no grant
+# (executor_open_without_attempt_spawns_nothing). An executor thread's turns
 # compare nothing against Planner instructions or standards; the thread's kind decides it
 # (an_executors_first_turn_hears_no_planner_instructions, and its live twin).
 # Permission answers are recorded before settling the adapter request; cancellation
@@ -171,6 +175,7 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # executor::tests::the_executor_reports_commands_and_leaves_its_writes_clean.
 version: 1
 modules:
+  transcript.rs: reading a thread session's CLI transcript
   context_record.rs: Planning context record boundary
   store/context_record.rs: Planning context record persistence
   permissions.rs: live permission commands
@@ -365,10 +370,16 @@ shapes:
 
 functions:
   transcript: >
-    Resolves an executor transcript from its own trusted thread session id and project cwd.
+    Resolves a session's transcript from its own trusted thread session id and project cwd.
     Claude uses the effective launch spec's CLAUDE_CONFIG_DIR when present, otherwise
     the platform user home's .claude. Codex resolves under its configured CodexProgram home.
     Other harnesses answer none. Callers do lookup and reading on a blocking worker.
+  tool_call: >
+    Reads one planning thread tool call from its CLI transcript (Transcript::tool_call): the
+    thread's turn context gives the harness, project directory and recorded session, else
+    the live session id. No session, directory, transcript or call is None; an unknown or
+    removed thread is NotFound. The read runs on a blocking worker, two at a time.
+    Tested by shadows-http tool_call_routes.
   live_session_id: >
     Answers the usable open session's id from the existing slot, without opening a
     session or allocating a slot. Used while the first turn has yet to record its id.
@@ -378,7 +389,7 @@ functions:
     mark_context_heard: "Acknowledges a recorded context through a serialized write."
     mark_context_heard_in: "Acknowledges context in Turns' successful terminal transaction."
     heard_context_digest: "Reads the newest acknowledged digest in one native session by captured operation sequence."
-    forget_context: "The one rule for a session that lost what it heard: appends a PlannerContextForgotten journal entry and a context_forget row, then resets the thread's held instructions baseline to what its session opened with. The thread is read in the same write transaction: a missing or removed thread is StorageError::NotFound; on an AYLUL thread a Request is InvalidCommand and a Compaction writes nothing and answers Ok; a Request replayed with its command_id writes nothing."
+    forget_context: "The one rule for a session that lost what it heard (held in Sessions::forget_heard, which Harness::forget_context delegates to): appends a PlannerContextForgotten journal entry and a context_forget row, then resets the thread's held instructions baseline to what its session opened with. The thread is read in the same write transaction: a missing or removed thread is StorageError::NotFound; on an AYLUL thread a Request is InvalidCommand and a Compaction writes nothing and answers Ok; a Request replayed with its command_id writes nothing. Forget::SessionExpired { expired, session } (reason session_expired, system actor, no command) first records session in place of expired through Threads::replace_harness_session_in, on every harness, and resets to the new session's own opening, never a fork parent's prompt."
     context_record: "Reads the prepared context and acknowledgement flag, or None when no row exists."
     answer_permission:
       signature: "(&self, command_id: String, thread: &ThreadId, request: &str, option: &str) -> Result<PermissionAnswer, HarnessError>"
@@ -463,7 +474,8 @@ functions:
     open_session:
       signature: "(&self, thread: &ThreadId) -> Result<SessionChoices, HarnessError>"
       # turn_context (NotFound → 404 INVALID_COMMAND) → harness_available
-      # (HarnessUnavailable) → Sessions::open (OpenError through
+      # (HarnessUnavailable) → Sessions::open (an expired recorded session is
+      # renewed, see obligations; OpenError through
       # `From<OpenError>`: HarnessStartFailed, ProjectDirectoryUnusable,
       # Storage, typed Env errors) → the offer, or HarnessStartFailed "the session closed as it
       # opened" → `choices`.
@@ -703,7 +715,7 @@ enums:
 called_by_other_services:
   heard_context_digest: "Turns (spawn.rs, before compose): the planning context goes into the prompt only when its digest differs from the session's newest heard one."
   prepare_context: "Turns (spawn.rs, after compose): a turn that carried planning context records it unheard; a failed write logs planner.context_record_failed and the context stays owed."
-  forget_context: "Turns (turn.rs accept, a completed compaction) and shadows-http (POST /api/threads/{id}/context/resend, with a command)."
+  forget_context: "Turns (turn.rs accept, a completed compaction) and shadows-http (POST /api/threads/{id}/context/resend, with a command). Harness's own opening (live.rs open_selected) applies the same rule, Forget::SessionExpired, after renewing an expired session."
   record_limits: "Turns (turns/turn.rs accept): a turn's watcher records the account limits the harness reports, before it publishes the usage that `limits_of` answers (§12.8)"
   catalog: "Runs (executor_choice.rs save_executor): a saved choice's model and effort are checked against it; its failure is Runs' catalog_unavailable. shadows-http (GET /api/harnesses/{kind}/catalog)."
   executor_catalogs: "shadows-mcp (executor_catalog): the native executor catalogs available to this daemon."
@@ -1023,6 +1035,24 @@ obligations:
       that a slow resume opens under it.
 
   - rule: >
+      An expired session is renewed, not refused. When the harness answers a resume of
+      the thread's recorded session with ConnectionError::SessionNotFound (Claude's
+      adapter answers -32002 "Resource not found" once Claude Code has deleted the
+      transcript, after cleanupPeriodDays), the opening starts `session/new` on the
+      same connection (`how` "new"), logs sessions.resume_not_found, and before
+      answering applies forget_context's rule with Forget::SessionExpired: the new
+      session replaces the expired id on the thread, PlannerContextForgotten
+      (reason session_expired) is journalled, and the next turn carries the planning
+      context and every instructions and standards change since the new session
+      opened. A failure of that write fails the opening and leaves no adapter. Any
+      other resume failure is HarnessStartFailed. Codex's thread/resume
+      errors are not classified as SessionNotFound.
+    tested_by: [live_an_expired_claude_session_is_replaced_by_a_new_one]
+    note: >
+      Live only (crates/shadows/tests/planner_live.rs, #[ignore], the signed-in
+      Claude Code subscription): fake-acp resumes any id.
+
+  - rule: >
       A thread's opening, close or stop holds only that thread's slot; the
       map's lock is never held across a process wait (§16.6). An action on
       the same thread still waits for its own opening: `setup_wait` plus the
@@ -1328,6 +1358,12 @@ tests:
     checks: >
       Turns' side: with a Pending operation, a turn start is 409 THREAD_BUSY
       and no session is live.
+  - name: live_an_expired_claude_session_is_replaced_by_a_new_one
+    checks: >
+      crates/shadows/tests/planner_live.rs, ignored, on the signed-in subscription: a
+      thread recorded with a session id Claude Code has no transcript for opens, records
+      a different session, completes a turn on it with planning_context heard, and its
+      stream carries PlannerContextForgotten with session_expired.
   - name: a_sessions_grant_reaches_a_subscriber_live
     checks: >
       With `mcp_url` set, a subscriber taken before POST session reads the

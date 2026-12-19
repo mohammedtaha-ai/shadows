@@ -7,7 +7,7 @@ public_api:
   makeRoute: Call Sessions to persist each event, notify Approvals and AgentSettings of a step, then hand PermissionRequest and PermissionDenied to Approvals; {} otherwise. Receives service objects only.
   createEndpoint: New random pipe name and 32-byte token, written to hook.json under the given directory.
   removeEndpoint: Delete hook.json.
-  startHookServer: Listen on the pipe; first line must carry v 1 and the token; set event.project_dir from the line's project_dir; reply one line with the route's answer.
+  startHookServer: Listen on the pipe; first line must carry the token, and v equal to HOOK_PROTOCOL (1) or it is answered {} and hook_protocol_unsupported is written to stderr once per process; set event.project_dir from the line's project_dir; reply one line with the route's answer.
 obligations:
   - rule: Steps are stored trimmed; a covered call becomes a grant use; a step after a terminal answer marks it allowed.
     tested_by: a PostToolUse event saves the session and a trimmed step, and answers at once, a call covered by a recorded rule is noted as a grant use, a step after a terminal answer marks it allowed
@@ -15,6 +15,8 @@ obligations:
     tested_by: a request without the right token is dropped unanswered, a malformed line is dropped unanswered
   - rule: Only the request's top-level project_dir (from CLAUDE_PROJECT_DIR) sets event.project_dir.
     tested_by: the project root from aylul-hook reaches the route; one sent inside the event does not
+  - rule: A line of another hook protocol gets {} (never blocks the agent) and never reaches the route.
+    tested_by: a hook line of another protocol gets no decision and never reaches the route
   - rule: A failing route answers {} (no decision).
     tested_by: a failing route answers with no decision
   - rule: The route's signal aborts when the hook hangs up first.

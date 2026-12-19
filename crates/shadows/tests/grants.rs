@@ -662,6 +662,33 @@ async fn the_http_wait_refuses_a_connection_revoked_while_it_waits() {
 }
 
 #[tokio::test]
+async fn a_task_wait_with_an_unknown_protocol_is_refused() {
+    let app = test_app().await;
+    // No bearer is checked first: the protocol is refused before anything else.
+    let body = json!({ "project_id": app.project, "seconds": 1, "protocol": 2 });
+    let (status, refusal) = http_wait(&app, "no-such-token", body).await;
+    assert_eq!(status, 400, "{refusal}");
+    assert_eq!(refusal["code"], "PROTOCOL_UNSUPPORTED");
+    assert_eq!(refusal["supported"], json!([1]), "{refusal}");
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn a_task_wait_without_a_protocol_or_with_protocol_1_waits_as_before() {
+    let app = test_app().await;
+    let (token, grant) = connection(&app, "wait-protocol").await;
+    keep_report(&app, &grant, None).await;
+    let body = json!({ "project_id": app.project, "seconds": 1 });
+    let (status, wait) = http_wait(&app, &token, body).await;
+    assert_eq!(status, 200, "{wait}");
+    assert_eq!(wait["reports"][0]["report_id"], "report-1");
+    let body = json!({ "project_id": app.project, "seconds": 1, "protocol": 1 });
+    let (status, wait) = http_wait(&app, &token, body).await;
+    assert_eq!(status, 200, "{wait}");
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
 async fn the_http_wait_refuses_an_unselected_project() {
     let app = test_app().await;
     let (other, _) = other_project(&app).await;

@@ -7,8 +7,8 @@
 // later, so dropping the reply at turn-end would hide it until the refetch
 // lands. The streamed text therefore stays until the entries list
 // holds every agent entry it was cut at, or, when it was cut at none
-// (a turn stopped mid-sentence), until the entries were fetched after the turn
-// ended. While it is shown, the messages it stands in for are hidden, so a
+// (a turn stopped mid-sentence), until a head read that began after the turn
+// ended has completed. While it is shown, the messages it stands in for are hidden, so a
 // message is never on screen twice. A tool call or a subagent is never hidden:
 // the text is cut where each was announced, so the list draws it between the
 // paragraphs it ran between, as it will once the turn has ended.
@@ -87,10 +87,11 @@ export function replyReducer(state: ReplyState, action: ReplyAction): ReplyState
 interface Durable {
   /** Ordinals in the fetched entries list. */
   readonly ordinals: ReadonlySet<number>
-  /** When that list was fetched (ms). */
-  readonly fetchedAt: number
-  /** When the reply's turn was learned to have ended (ms), if it has. */
-  readonly endedAt: number | null
+  /** The newest head read that completed, by the number it was given when it began. */
+  readonly completedGeneration: number
+  /** The newest head read's number when the reply's turn was learned to have ended, if it has:
+   * a read that began before then may not hold the turn's last entries. */
+  readonly endedGeneration: number | null
 }
 
 export interface ShownReply {
@@ -110,7 +111,7 @@ export function shownReply(state: ReplyState, durable: Durable): ShownReply | nu
   if (!state.live) {
     const covered =
       state.cuts.length > 0 && state.cuts.every((cut) => durable.ordinals.has(cut.ordinal))
-    const refetchedAfterEnd = durable.endedAt !== null && durable.fetchedAt >= durable.endedAt
+    const refetchedAfterEnd = durable.endedGeneration !== null && durable.completedGeneration > durable.endedGeneration
     if (covered || refetchedAfterEnd) return null
   }
   if (state.tail === '' && state.cuts.every((cut) => cut.text === '')) return null

@@ -151,6 +151,11 @@ Three layers, in this order:
 - **On request:** a "send the context again" action in the conversation, for anything the
   compaction rule misses. (Claude's call.) It is a command on the thread (`thread.context_resend`)
   and has the same effect as a completed compaction.
+- **After an expired session:** when the harness no longer holds the thread's recorded session,
+  the opening starts a new one in its place, which has heard nothing; it forgets as a completed
+  compaction does (reason `session_expired`). The opening's side is
+  [harness controls](../../core/specs/2026-09-24-harness-controls-design.md) §12.2, "An
+  expired session".
 - **What a compaction or a request forgets** (Mohammed, 2026-11-04): both the planning context
   and the instructions and standards changes. The session's system prompt keeps what it opened
   with, but every change it heard later was a conversation message, which a compaction may drop.

@@ -4,6 +4,7 @@ mod attachment;
 mod design_session;
 mod entry;
 mod fork;
+mod page;
 mod records;
 mod remove;
 mod thread;

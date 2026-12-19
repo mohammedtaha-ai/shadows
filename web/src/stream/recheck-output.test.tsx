@@ -2,8 +2,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import type { Subscriptions } from '@/api/streams'
+import { versionQuery } from '@/api/version'
+import { FakeSource } from '@/test/fake-event-source'
 import { foldFrame, rowKey, useRecheckOutput, type OutputSource, type RecheckOutput } from './recheck-output'
+import { subscribeProjectStream } from './thread-registry'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -76,4 +80,39 @@ it('unmounting_the_hook_closes_the_source', async () => {
   await act(async () => root.render(<QueryClientProvider client={client}><Probe /></QueryClientProvider>))
   await act(async () => root.unmount())
   expect(closed).toBe(1)
+})
+
+it('a_finished_check_releases_its_key_on_the_shared_connection', async () => {
+  const client = new QueryClient()
+  await client.fetchQuery({ ...versionQuery, queryFn: async () => ({ kind: 'ok' as const, streams: true }) })
+  const sockets: FakeSource[] = []
+  const requests: Subscriptions[] = []
+  vi.stubGlobal('EventSource', class extends FakeSource {
+    constructor(url: string) {
+      super(url)
+      sockets.push(this)
+    }
+  })
+  vi.stubGlobal('fetch', async (request: Request) => {
+    const body = await request.json() as Subscriptions
+    requests.push(body)
+    return Response.json({ revision: body.revision })
+  })
+  try {
+    const project = subscribeProjectStream(client, 'p1', {})
+    function Probe() { return <p>{JSON.stringify(useRecheckOutput('r1', 'w1'))}</p> }
+    const host = document.createElement('div')
+    await act(async () => createRoot(host).render(<QueryClientProvider client={client}><Probe /></QueryClientProvider>))
+    expect(sockets).toHaveLength(1)
+    await act(async () => { sockets[0].emit('ready', JSON.stringify({ connection_id: 'c1', version: 2 })) })
+    const check = requests.at(-1)!.subscriptions.find(s => s.kind === 'recheck')!
+    expect(check).toMatchObject({ id: 'r1', after: 0 })
+    await act(async () => { sockets[0].emit('frame', JSON.stringify({ ...check, event: 'end', data: '{}' })) })
+    expect(host.textContent).toContain('"ended":true')
+    expect(requests.at(-1)!.subscriptions.map(s => s.kind)).toEqual(['project'])
+    expect(sockets[0].closed).toBe(false)
+    project()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

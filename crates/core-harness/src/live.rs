@@ -3,10 +3,11 @@ use super::assistant::Opening;
 use super::commands::Commands;
 use super::offers::Offers;
 use super::sessions::{OpenError, OpenSession, Sessions};
+use crate::Forget;
 use core_threads::ThreadId;
 use shadows_agent::events::HarnessEvent;
 use shadows_agent::{
-    connection::{ManagedConnection, SessionStart},
+    connection::{ConnectionError, ManagedConnection, SessionStart},
     policy,
 };
 use shadows_process::{self as process, ProcessHandle};
@@ -74,6 +75,11 @@ impl Sessions {
         )
         .await?;
         self.check_context(&context).await?;
+        // Before a cached reuse, a replacement or any process: an executor thread
+        // whose attempt is gone must not start an adapter only to be refused later.
+        self.setups
+            .executor_for_open(thread, context.kind)
+            .map_err(OpenError::Start)?;
         let mut fallback = None;
         loop {
             let replacement = fallback
@@ -207,6 +213,9 @@ impl Sessions {
                     }
                 }
             };
+            #[cfg(feature = "test-support")]
+            self.spawned
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let mut handle = match process::spawn(spec) {
                 Ok(handle) => handle,
                 Err(error) => {
@@ -220,6 +229,7 @@ impl Sessions {
             let events = Commands::keep_commands(self.commands.clone(), thread.clone(), events);
             let events = super::tasks::Tasks::intercept(self.tasks.clone(), thread.clone(), events);
             let mut image_refusal = None;
+            let mut expired: Option<String> = None;
             let deadline = Instant::now() + self.config.setup_wait;
             let setup = async {
                 let connection = tokio::time::timeout_at(
@@ -278,26 +288,36 @@ impl Sessions {
                 // A request still waiting at the deadline answers nothing; what the
                 // harness last logged is then the only reason there is.
                 let said = connection.clone();
+                let tools = match context.design_origin {
+                    Some(origin) => core_grants::Grants::designer_tools(origin),
+                    None => core_grants::Grants::tools_for(
+                        if context.kind == core_threads::ThreadKind::Executor {
+                            core_grants::GrantKind::Executor
+                        } else {
+                            core_grants::GrantKind::Thread
+                        },
+                    ),
+                };
                 // Grant issuance must finish before a timeout can revoke its held grant.
-                tokio::time::timeout_at(deadline, async {
-                    let session = connection
-                        .start_session(
-                            &cwd,
-                            start,
-                            &setup,
-                            match context.design_origin {
-                                Some(origin) => core_grants::Grants::designer_tools(origin),
-                                None => core_grants::Grants::tools_for(
-                                    if context.kind == core_threads::ThreadKind::Executor {
-                                        core_grants::GrantKind::Executor
-                                    } else {
-                                        core_grants::GrantKind::Thread
-                                    },
-                                ),
-                            },
-                        )
-                        .await
-                        .map_err(|e| e.to_string())?;
+                let opened = tokio::time::timeout_at(deadline, async {
+                    let (how, session) =
+                        match connection.start_session(&cwd, start, &setup, tools).await {
+                            // The harness deleted the stored conversation (Claude Code
+                            // removes old transcripts): the thread goes on in a new
+                            // session on this connection, and its next turn carries
+                            // the context again (`forget_heard`, below).
+                            Err(ConnectionError::SessionNotFound(gone)) => {
+                                tracing::warn!(thread_id = %thread, session_id = %gone,
+                                    "sessions.resume_not_found");
+                                let session = connection
+                                    .start_session(&cwd, SessionStart::New, &setup, tools)
+                                    .await
+                                    .map_err(|e| e.to_string())?;
+                                expired = Some(gone);
+                                ("new", session)
+                            }
+                            other => (how, other.map_err(|e| e.to_string())?),
+                        };
                     let opened = OpenSession {
                         session_id: session.session_id,
                         aylul_usage,
@@ -339,7 +359,14 @@ impl Sessions {
                         }
                         None => "harness setup timed out".into(),
                     })
-                })
+                })?;
+                if let Some(expired) = expired.take() {
+                    let session = opened.session_id.clone();
+                    self.forget_heard(thread, Forget::SessionExpired { expired, session })
+                        .await
+                        .map_err(|e| e.to_string())?;
+                }
+                Ok(opened)
             }
             .await;
             let opened = match setup {

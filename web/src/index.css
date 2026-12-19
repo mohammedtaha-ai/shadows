@@ -56,6 +56,12 @@
   --palette-accent-softer: #191233;
   --palette-accent-text: #e9d5ff;
   --palette-warning: #ffd384;
+  /* NYLRA's violet-to-pink gradient, top to bottom. */
+  --nylra-hi: #e065e6;
+  --nylra-mid: #b259dd;
+  --nylra-lo: #8651ec;
+  --nylra-nib: #6a3fa0;
+  --nylra-spark: #ffeaff;
 
   --palette-danger: #ef4444;
   --palette-danger-border: #7f1d1d;
@@ -85,6 +91,11 @@ html[data-theme="light"] {
   --palette-accent-softer: #f3f0ff;
   --palette-accent-text: #4c1d95;
   --palette-warning: #845000;
+  --nylra-hi: #c43fd2;
+  --nylra-mid: #a044cf;
+  --nylra-lo: #7440de;
+  --nylra-nib: #422265;
+  --nylra-spark: #ffffff;
   --palette-danger: #dc2626;
   --palette-danger-border: #fecaca;
   --palette-danger-text: #991b1b;

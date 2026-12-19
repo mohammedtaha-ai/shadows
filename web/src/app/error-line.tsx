@@ -1,14 +1,26 @@
 // One job: one line saying why a call to the daemon failed, inline where it
 // was made.
 
+import {useEffect, useState} from 'react'
 import { CircleAlert } from 'lucide-react'
 import { ApiError } from '@/api/error'
 
-export function ErrorLine({ error }: { error: Error }) {
+export function ErrorLine({ error,onRetry }: { error: Error;onRetry?:()=>void }) {
+  const [ready,setReady]=useState<Error|null>(null)
+  const delay=error instanceof ApiError ? error.retryAfterMs : undefined
+  useEffect(()=>{
+    if(!delay) return
+    const timer=setTimeout(()=>setReady(error),delay)
+    return ()=>clearTimeout(timer)
+  },[error,delay])
+  if(error.name==='AbortError') return null
   const code =
     error instanceof ApiError && error.problem.kind === 'daemon' ? error.problem.code : null
-  const message =
-    error instanceof ApiError && error.problem.kind === 'unreachable'
+  const timed=error instanceof ApiError && (error.problem.kind==='timeout'||code==='REQUEST_TIMEOUT')
+  const message = timed && error instanceof ApiError
+    ? error.method==='GET' ? 'The request timed out. Try again.' : 'Result unknown. Check the current state before retrying.'
+    : code==='REQUEST_BUSY' ? 'Shadows is busy.'
+    : error instanceof ApiError && error.problem.kind === 'unreachable'
       ? 'The daemon is not reachable.'
       : error.message
   return (
@@ -18,6 +30,7 @@ export function ErrorLine({ error }: { error: Error }) {
         {code !== null && <code className="mr-1.5 font-mono">{code}</code>}
         {message}
       </span>
+      {onRetry && <button type="button" disabled={!!delay && ready!==error} className="underline" onClick={onRetry}>Retry</button>}
     </p>
   )
 }

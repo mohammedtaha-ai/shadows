@@ -4,10 +4,32 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { FakeSource } from '@/test/fake-event-source'
-import { subscribeThreadStream } from './thread-registry'
+import { onReconnected,threadBinding,subscribeThreadStream } from './thread-registry'
 import { useThreadStream } from './use-thread-stream'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+
+it('notifies once on reconnect and once after retrying a failed key',()=>{
+  vi.useFakeTimers()
+  const sources:FakeSource[]=[]
+  vi.stubGlobal('EventSource',class extends FakeSource{constructor(url:string){super(url);sources.push(this)}})
+  const notify=vi.fn()
+  const off=onReconnected(notify)
+  const binding=threadBinding(new QueryClient(),'t')
+  const close=binding.subscribe(()=>{})
+  try{
+    sources[0].caughtUp(1)
+    expect(notify).not.toHaveBeenCalled()
+    sources[0].fail()
+    vi.advanceTimersByTime(1000)
+    sources[1].caughtUp(2)
+    expect(notify).toHaveBeenCalledOnce()
+    sources[1].emit('fatal','error')
+    binding.retry()
+    sources[2].caughtUp(2)
+    expect(notify).toHaveBeenCalledTimes(2)
+  }finally{close();off();vi.useRealTimers();vi.unstubAllGlobals()}
+})
 
 it('shares a thread across sibling subscribers, delivers to both, resumes and closes at the last departure', () => {
   vi.useFakeTimers()
