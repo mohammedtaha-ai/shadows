@@ -41,7 +41,7 @@ Built, and removed from the stages files (their Shipped table row names this mer
 
 ## 3 · Large fixes (decided by Mohammed 2026-12-21; each gets its own plan before stages)
 
-### L1 · Wake the Planner less (F2, F9, F15, F29, F32)
+### L1 · Wake the Planner less (F2, F9, F15, F29, F32, F46)
 
 The Opus Planner thread was about 92% of the run's cache-read tokens (28.0M of 30.4M). Its
 context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
@@ -53,8 +53,14 @@ context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
    it once (`Turns`, with `Runs` notices).
 3. `vision_propose` takes a list, so one field's cards are one call (`Design`, MCP).
 4. The plan page's spend line adds the Planner's wakes and cache-read tokens for that plan.
+5. **Continue after a usage limit** (F46; added by Mohammed on 2026-12-21). When the provider's limit
+   cut a turn, the conversation and the task it cut show a "Continue" button, enabled once the
+   limit has reset. One press resumes the work: the Planner's turn, or a new attempt at the task,
+   which gets its saved files back (L4). Shadows never resumes by itself, because that spends the
+   person's limit without asking. L1's plan settles how the reset time is known: the live run saw
+   it only in the provider's message ("resets 10:10pm (UTC)").
 
-**Decided (2026-12-21):** as proposed. An approval does not wake the Planner by itself; it
+**Decided (2026-12-21):** as proposed, with item 5 added the same day. An approval does not wake the Planner by itself; it
 rides the next wake. The person can still wake it now from the card. **Done when:** the same Setup + Accounts brief costs at least 40% fewer Planner
 cache-read tokens, with the same corrections found.
 
