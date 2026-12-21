@@ -144,7 +144,7 @@ two workspace lints.
   --ignored --test-threads=1`. It uses the signed-in Claude Code subscription.
 
 #### B-325 · An attempt's files, by path
-- Status: todo
+- Status: done
 - Plan: the same file, section B-325
 - Read:
   - `diff.rs`: `file`, `diff`; `git.rs`: `changed`, `changes`, `hash`; `store/mod.rs`: `get`, `writes`;

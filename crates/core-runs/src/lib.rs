@@ -20,6 +20,7 @@
 mod amend;
 mod author;
 mod brief;
+mod changes;
 mod checks;
 mod conflict;
 mod diff;
@@ -52,7 +53,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 pub use brief::AttemptBrief;
+pub use changes::{AttemptChanges, ChangeSource, ChangedPath};
 pub use error::RunsError;
+pub use model::FileChange;
 pub use model::{
     AgentMessage, AgentMessageId, AgentMessageState, AgentReplyNotice, Attempt, AttemptFile,
     AttemptId, AttemptNotice, AttemptOrigin, AttemptState, CheckOutcome, CheckResult,

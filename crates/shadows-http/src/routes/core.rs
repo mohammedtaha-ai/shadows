@@ -171,6 +171,7 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::runs::recheck_rows))
         .routes(routes!(crate::runs::recheck_output))
         .routes(routes!(crate::runs::stop))
+        .routes(routes!(crate::runs::changes))
         .routes(routes!(crate::runs::diff))
         .routes(routes!(crate::runs::brief))
         .routes(routes!(crate::runs::conflict))

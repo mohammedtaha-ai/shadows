@@ -18,8 +18,8 @@ use super::AppState;
 use super::failure::{ErrorBody, RunFailure, RunRefusal};
 use super::transport::Transport;
 use shadows_core::{
-    Attempt, AttemptBrief, AttemptFile, AttemptId, FileDiff, PlanUsage, ProjectExecution,
-    ProjectId, RecheckOutput, TaskConflict, TaskProgress, TaskRun, WorkflowId,
+    Attempt, AttemptBrief, AttemptChanges, AttemptFile, AttemptId, FileDiff, PlanUsage,
+    ProjectExecution, ProjectId, RecheckOutput, TaskConflict, TaskProgress, TaskRun, WorkflowId,
 };
 
 /// A task of a plan version: `/api/workflows/{workflow}/versions/{version}/tasks/{task}`.
@@ -584,4 +584,23 @@ pub(super) async fn conflict(
     Path(attempt): Path<AttemptId>,
 ) -> Result<Json<Option<TaskConflict>>, RunFailure> {
     Ok(Json(s.core.runs().conflict(&attempt).await?))
+}
+
+/// Files of one attempt, including its declared work and the source of each change.
+#[utoipa::path(
+    get,
+    path = "/api/attempts/{id}/changes",
+    tag = "runs",
+    params(("id" = AttemptId, Path, description = "The attempt")),
+    responses(
+        (status = 200, body = AttemptChanges),
+        (status = 404, description = "no such attempt", body = ErrorBody),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn changes(
+    State(s): State<AppState>,
+    Path(attempt): Path<AttemptId>,
+) -> Result<Json<AttemptChanges>, RunFailure> {
+    Ok(Json(s.core.runs().changes(&attempt).await?))
 }

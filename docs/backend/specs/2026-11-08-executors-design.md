@@ -166,6 +166,9 @@ scope is freed, so the folder is clean for the next task and its checks.
   file. A file changed after the copy is left as it is, and the attempt's record says so.
 - Files outside `writes`, the person's staged files and stashes, the branch and HEAD are never
   touched. A committed attempt saves nothing.
+- The file list reads the captured contract, writes and up to 500 changes in path order with
+  their source. A folder observation shows scope only. A leftover that differs in the folder
+  or in the index has an unknown source.
 - The Planner and the external author hear how many files were set aside for the next Start.
   The notice card lists these separately from paths left in the folder.
 - Stop does not wait for a running check: the scope stays held until the check ends, then the

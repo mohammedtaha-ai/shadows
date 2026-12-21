@@ -81,6 +81,7 @@ modules:
   stop.rs: stopping an attempt
   saved.rs: the files an attempt left when it ended without a commit, from their copy to their return
   report.rs: accepting an attempt's reported commit
+  changes.rs: attempt file list by source
   diff.rs: reading an attempt's commit
   watch.rs: settling an attempt when its turn ends
   notify.rs: telling a plan's Planner how an attempt ended
@@ -263,6 +264,7 @@ functions:
   record_lesson: "private: (plan, stopped) puts the task's TaskLesson in run_lessons keyed by the stopped attempt: the chain from the newest attempt down to the one a Start began, oldest first, the execute calls from Threads::entries of its thread in ordinal order, the task's title, both Planner fields null; a failure is logged runs.lesson_failed and never changes the cap's answer, success logs runs.lesson_recorded"
   write_lesson: "(grant, workflow, task, stopped_by, plan_should_have_said) -> TaskLesson; a Planner or external project grant checked as start_for; both trimmed and non-empty, else EmptyLesson; the task's latest record (by created_at, then attempt_id), else NoLesson; sets the two fields and stores it; writing again replaces them. No read method, route or tool lists the records: the main session reads run_lessons.record_json"
   ready_group: "private: (plan) -> Vec<ReadyTask>; tasks in number order; skipped: one whose writes Scope::may_overlap with a task already chosen, one with a done mark, one with any attempt (never retried automatically), one start_answer refuses (waiting, a held scope, invalid inputs, the version's state or a missing executor choice). No reservation, batch start, queue or range lock: every Start checks admission again"
+  changes: "(attempt) -> AttemptChanges; frozen writes and declared files, observed paths from the commit, recorded copy, failed save or live scope, sorted by path, capped at 500 plus more. Folder evidence does not identify the writer. Pending paths compare both hashes."
   diff: "(attempt) -> Vec<FileDiff>; each file of the attempt's commit, nothing before it commits; each @@ -a[,b] +c[,d] @@ starts a hunk with old_start a and new_start c, lines led by space, + or - are Context, Add, Remove without that character, no-newline markers skipped"
   file: "(attempt, path) -> AttemptFile; unknown attempt or no commit is NotFound; trim path and normalize backslashes, then Scope::admits_under with Git::prefix and the attempt's writes, else OutsideWrites before reading a blob. Git::blob reads the commit, never the working tree; NUL in the first 8,000 bytes or invalid UTF-8 gives text null. No blob gives text null only for a path Git::changes lists (deleted), else NotFound. MAX_LINES 2,000 and MAX_BYTES 200,000 cut on a line and char boundary with cut true and no marker"
   planner_commit: "private: (grant, workflow, task) -> AttemptId; planner_plan checks a Thread or Project grant of the plan's project, then attempts newest first at plan.version: first with a commit, whatever its state; none is NotFound"

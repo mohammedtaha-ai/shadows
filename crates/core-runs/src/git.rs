@@ -44,6 +44,7 @@ pub(crate) struct Change {
     pub(crate) path: String,
     /// Git found the file binary and the commit adds or modifies it.
     pub(crate) binary: bool,
+    pub(crate) action: crate::FileChange,
 }
 
 impl Git {
@@ -241,13 +242,24 @@ impl Git {
             Some(parent) => vec![parent.as_str(), commit],
             None => vec!["--root", commit],
         };
-        let deleted = {
+        let statuses = {
             let mut argv = args.clone();
-            argv.extend(["--name-only", "--diff-filter=D"]);
+            argv.push("--name-status");
             argv.extend(&trees);
             self.run(&argv).await?
         };
-        let deleted: Vec<&[u8]> = deleted.split(|b| *b == 0).collect();
+        let mut fields = statuses.split(|b| *b == 0);
+        let mut actions = HashMap::new();
+        while let (Some(kind), Some(path)) = (fields.next(), fields.next()) {
+            actions.insert(
+                path,
+                match kind {
+                    b"A" => crate::FileChange::Added,
+                    b"D" => crate::FileChange::Deleted,
+                    _ => crate::FileChange::Modified,
+                },
+            );
+        }
         args.push("--numstat");
         args.extend(&trees);
         let out = self.run(&args).await?;
@@ -260,10 +272,15 @@ impl Git {
             };
             // numstat counts no lines of a binary file; a deleted one is no
             // binary the commit brings.
-            let binary = added == "-" && !deleted.contains(&path.as_bytes());
+            let action = actions
+                .get(path.as_bytes())
+                .copied()
+                .unwrap_or(crate::FileChange::Modified);
+            let binary = added == "-" && action != crate::FileChange::Deleted;
             changes.push(Change {
                 path: path.to_string(),
                 binary,
+                action,
             });
         }
         Ok(changes)

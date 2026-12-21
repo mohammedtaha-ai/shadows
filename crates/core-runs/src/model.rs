@@ -295,7 +295,9 @@ pub enum ClashReason {
 }
 
 /// What an attempt did to a file, against the commit it worked on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum FileChange {
     Modified,

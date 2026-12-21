@@ -641,3 +641,18 @@ async fn an_attempt_starting_and_ending_reaches_the_project_stream_and_the_state
     assert_eq!(line["done"], false);
     assert_eq!(line["attempt"], "failed");
 }
+
+#[tokio::test]
+async fn an_attempt_lists_its_changes() {
+    let (app, v1) = runs_app().await;
+    let (_, attempt) = start(&app, &v1, 1, "s1").await;
+    let id = attempt["id"].as_str().unwrap();
+    let url = format!("/api/attempts/{id}/changes");
+    let (status, list) = call(&app, "GET", &url, None).await;
+    assert_eq!(status, 200, "{list}");
+    assert!(list["writes"].is_array());
+    assert_eq!(list["files"], json!([]));
+    assert_eq!(list["more"], 0);
+    let (status, _) = call(&app, "GET", "/api/attempts/nope/changes", None).await;
+    assert_eq!(status, 404);
+}
