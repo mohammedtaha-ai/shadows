@@ -65,7 +65,7 @@ cache-read tokens, with the same corrections found.
 the Planner's pending cards and decisions too (grouped by thread, linking back to the card), or
 rename the page to what it is.
 
-**Decided (2026-12-21):** list them. The page shows everything waiting on the person, the
+**Decided (2026-12-21):** list them ([its plan](2026-12-21-l2-waiting-for-you.md), proposed). The page shows everything waiting on the person, the
 Planner's pending cards and decisions included. It also takes what B-312 left: a Planner tool
 to withdraw its own card, and F5 (a pending map proposal stays valid when an approved vision
 change touches no goal it serves).
