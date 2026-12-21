@@ -11,7 +11,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 task's Touch, Needs and tests are there.
 
 - F-195 · "Waiting for you" shows who proposed each item and links to it (done)
-- F-196 · An assistant line is drawn once (todo)
+- F-196 · An assistant line is drawn once (open: Core stores each line once, so the cause is the live reply; the suspected sequence is in the plan, not yet reproduced in a test)
 - F-197 · Mockup labels say one revision (done)
 - F-198 · The mockup preview fills its pane; the state bar rule is B-320 (done; live check pending)
 - F-199 · The designer's model is chosen in its conversation (done)

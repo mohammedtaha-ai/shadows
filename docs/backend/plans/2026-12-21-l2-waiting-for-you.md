@@ -463,6 +463,21 @@ during the run. (F3 is not this defect: there the closing text was off-screen, n
       and items are keyed by entry id. Check them last.
 - Fix it at its source. **No de-duplication in the view:** two real equal lines must both stay.
 
+**Investigated (2026-12-21), not yet reproduced:**
+- Reload side settled: the live-run database stores each doubled line once (Planner thread
+  ordinal 270, designer thread ordinal 14; the only repeated AgentMessage bodies are the two
+  provider limit notices, which were two real messages). So the cause is the web's live reply.
+- Both lines share one shape: the ToolCall entries before them (268, 269; 11 to 13) carry the
+  same `created_at` as each other and land a few milliseconds before the AgentMessage, so Core
+  appended the tools and the message in one flush, the message numbered after the tools while
+  its text streamed before them. `reply.ts` cuts the streamed text at the first announced entry
+  (a ToolCall, `message: false`), so the text sits in a cut that hides nothing.
+- If the AgentMessage's own announcement then reaches `replyReducer` while `live` is false (a
+  `stream` action with no text clears `live`, and `agent-entry` is ignored then), the message is
+  never cut and never hidden: the cut's text and the durable entry both show until the cut's
+  ordinals are covered. A test of that sequence is the next step; the fix then belongs in the
+  reducer (the cut a message follows within one flush), never in the view.
+
 **Touch:** `web/src/app/conversation/reply.ts`, `reply.test.ts`, `use-conversation.ts`,
 `use-conversation.test.tsx`, `streamed-reply.test.tsx`, `contract.yaml`. Another file only after
 the cause is named and the task is widened.
