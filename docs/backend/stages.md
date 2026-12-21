@@ -43,7 +43,7 @@ interfaces, tests and live check are there. Evidence:
 [`docs/evidence/2026-12-21-nabd-live-run.md`](../evidence/2026-12-21-nabd-live-run.md). The web
 parts are F-193 (with B-312) and F-194 (with B-314) in `docs/frontend/stages.md`.
 
-- B-315 · A recheck runs each distinct check command once (todo)
+- B-315 · A recheck runs each distinct check command once (done)
 - B-310 · Planner change notes ignore writes that changed nothing (todo)
 - B-311 · Done marks carry over to a new plan version for unchanged tasks (todo)
 - B-313 · The designer receives the project's decisions and its approved mockups (todo)

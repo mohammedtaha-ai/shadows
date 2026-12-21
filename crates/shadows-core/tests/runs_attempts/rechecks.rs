@@ -851,3 +851,52 @@ async fn a_completing_mark_starts_a_recheck_on_the_project_stream() {
     finished(&f).await;
     f.finish().await;
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_command_two_checks_share_runs_once_per_recheck() {
+    let counter = tempfile::NamedTempFile::new().unwrap();
+    let path = counter.path().display().to_string();
+    let run = vec![
+        "sh".to_string(),
+        "-c".to_string(),
+        format!("echo ran >> '{path}'"),
+    ];
+    let (f, id, _, _) = super::checks::candidate(vec![run.clone(), run]).await;
+    sqlx::query("UPDATE run_attempts SET notice_sent_at=? WHERE id=?")
+        .bind("2026-11-16T00:00:00Z")
+        .bind(id.as_str())
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    f.core
+        .runs()
+        .mark_done(
+            "done-three".into(),
+            &f.workflow,
+            1,
+            3,
+            true,
+            Some("Verified by the person".into()),
+        )
+        .await
+        .unwrap();
+    let runs = || std::fs::read_to_string(&path).unwrap().lines().count();
+    let before = runs();
+    cause(&f).await;
+    finished(&f).await;
+    assert_eq!(runs() - before, 1, "the shared command ran once");
+    let outcomes: Vec<(String, String)> =
+        sqlx::query_as("SELECT check_id,outcome FROM run_recheck_results ORDER BY check_id")
+            .fetch_all(f.storage.reader())
+            .await
+            .unwrap();
+    assert_eq!(
+        outcomes,
+        vec![
+            ("c1".to_string(), "passed".to_string()),
+            ("c2".to_string(), "passed".to_string())
+        ]
+    );
+    f.finish().await;
+}

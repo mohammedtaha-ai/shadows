@@ -7,6 +7,7 @@ use core_projects::ProjectId;
 use core_threads::ThreadId;
 use sqlx::Row;
 
+#[derive(Clone)]
 pub(crate) struct Finished {
     pub outcome: CheckOutcome,
     pub exit_code: Option<i32>,

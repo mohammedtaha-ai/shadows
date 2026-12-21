@@ -373,6 +373,10 @@ the agent's word. This replaces the critic's evidence role (§5.1 already replac
   project brings its judged attempt's checks. A failing check is told to the Planner of the plan
   that caused the recheck once, with its plan's title and version; it is told again only after it
   has passed in a later recheck. Every check still runs and is recorded. Done marks stand.
+  A command that several tasks share (same program, arguments, folder and timeout) runs once per
+  batch while HEAD stands; its passed or failed result is recorded on every row that names it
+  (Mohammed, 2026-12-21: the Nabd recheck ran `go vet ./...` 8 times and tripped the project's
+  own rate limit; [evidence](../../evidence/2026-12-21-nabd-live-run.md), items 48 and 58).
 - **A project recheck runs when a plan is complete, or when asked** (Mohammed, 2026-11-23,
   replacing "after every done mark"). A done mark runs only its own task's checks. The recheck runs
   once when the mark completes its plan (every task done), and whenever the person or the Planner
