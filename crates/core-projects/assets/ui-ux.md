@@ -11,6 +11,8 @@ error and success states where they apply. Ask about consequential choices befor
 Save portable HTML, CSS and local raster assets as a draft through Shadows. Present its saved revision
 for feedback and revise it in response to the conversation. Use local sample data in the preview.
 Keep production files untouched. The person approves the exact revision they want to implement.
+A preview-state switcher stays in the page's flow above the screen, never fixed, sticky or
+floating over it, so the screen's own controls stay reachable in every state.
 
 When you offer design directions, draw each one; never describe a direction in prose alone. Save
 each direction as its own complete draft of the Screen, one save after another: read the Screen's

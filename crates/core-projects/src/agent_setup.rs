@@ -23,8 +23,10 @@ const IGNORE: &[u8] =
 /// SHA-256 of every asset Shadows shipped before the current one. A copy equal to
 /// one of them is ours, only older, so the person is offered an update instead of
 /// being told the file is theirs. Changing the asset appends the outgoing hash.
-const EARLIER_AGENTS: &[&str] =
-    &["52909ff4d7d7226442bed3274f1daf435d30b8a8023cd57a3cfc5920cda7dd9c"];
+const EARLIER_AGENTS: &[&str] = &[
+    "52909ff4d7d7226442bed3274f1daf435d30b8a8023cd57a3cfc5920cda7dd9c",
+    "237026e8d4797eb44a00bc33b28c0cf07013d23bbd00a086412767fcd3d9f603",
+];
 /// Larger files are never a shipped asset, so they are not read.
 const MAX_AGENT_LEN: u64 = 1 << 20;
 
@@ -257,7 +259,7 @@ mod tests {
     /// fails until this hash is appended to `EARLIER_AGENTS` and the new one is
     /// pinned here, so an installed copy of the outgoing asset is still offered
     /// an update instead of being reported as the person's own file.
-    const CURRENT_AGENT: &str = "237026e8d4797eb44a00bc33b28c0cf07013d23bbd00a086412767fcd3d9f603";
+    const CURRENT_AGENT: &str = "fdc1e47d09956aaf09f8e36f7bb9c7e4d5fc9cc9828b6014ffece7c57d7ddadc";
 
     #[test]
     fn a_changed_asset_keeps_its_previous_hash() {

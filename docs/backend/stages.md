@@ -46,7 +46,7 @@ and Masada): each task's owner, Touch, Needs, tests and docs are there. Web: F-1
 - B-318 · The Planner withdraws its own pending card (Core) (done)
 - B-318a · `proposal_withdraw` over MCP, and when the Planner uses it (done)
 - B-319 · Installing the designer leaves the project's `git status` clean (done)
-- B-320 · The designer keeps its preview-state switcher out of the screen (todo)
+- B-320 · The designer keeps its preview-state switcher out of the screen (done; live check with F-198)
 
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
