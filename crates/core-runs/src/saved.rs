@@ -115,6 +115,69 @@ impl Runs {
         });
     }
 
+    /// A startup pass owns only attempts captured by settle_running. Take the locks in
+    /// the same order as a deferred save, since Stop may also be trying to free this scope.
+    pub(crate) async fn recover_scope(&self, id: &AttemptId) -> Result<(), RunsError> {
+        let store = &self.inner.store;
+        let attempt = store.get(id).await?;
+        let checking = self.checking_lock(&attempt.project_id).await;
+        let _checking = checking.lock().await;
+        let lock = self.message_lock(&attempt.thread_id).await;
+        let _held = lock.lock().await;
+        if !store.holds_scope(id).await? {
+            return Ok(());
+        }
+        let folder = self.folder(&attempt.project_id).await;
+        let Ok(folder) = folder else {
+            return store.release_saved(id).await;
+        };
+        let git = Git::at(&folder);
+        if git.prefix().await.is_none() {
+            return store.release_saved(id).await;
+        }
+        if let Some(save) = store.restoring(id).await? {
+            let kept = self.undo_restore(&attempt, &save).await?;
+            if !kept.is_empty() {
+                tracing::warn!(%id, ?kept, "runs.undo_left_files");
+            }
+            return store.release_saved(id).await;
+        }
+        let Some(row) = store.recorded_save(id).await? else {
+            return self.save_and_free(&attempt).await;
+        };
+        if row.cleaned_at.is_some() {
+            return store.release_saved(id).await;
+        }
+        if row.commit_sha.is_none() {
+            let reference = format!("refs/shadows/saved/{id}");
+            let Some(copy) = git.commit(&reference).await else {
+                return self.save_and_free(&attempt).await;
+            };
+            store.save_copied(id, &copy).await?;
+        }
+        let mut files: Vec<SavedEntry> = serde_json::from_str(&row.files_json)?;
+        let paths: Vec<_> = files.iter().map(|file| file.path.clone()).collect();
+        let _claim = self.claim_writes(&attempt.project_id, &paths).await;
+        let head = git.head().await;
+        let read = async {
+            let base = git.entries_at(head.as_deref(), &paths).await?;
+            let folder = git.folder_is(head.as_deref(), &paths).await?;
+            let now = git.standing(&paths).await?;
+            Ok::<_, String>((base, folder, now))
+        };
+        let (base, folder, now) = read.await.map_err(RunsError::Unavailable)?;
+        for (i, file) in files.iter_mut().enumerate() {
+            if file.state == SavedState::Left
+                && folder[i]
+                && now[i].staged() == base.get(&file.path)
+            {
+                file.state = SavedState::Cleaned;
+            }
+        }
+        self.clean(&git, &attempt, files).await?;
+        store.release_saved(id).await
+    }
+
     async fn save_and_free(&self, attempt: &Attempt) -> Result<(), RunsError> {
         if self.save_leftovers(attempt).await {
             self.inner.store.release_saved(&attempt.id).await
@@ -236,6 +299,9 @@ impl Runs {
         order.sort_by_key(|at| files[*at].change != FileChange::Added);
         for at in order {
             let file = &mut files[at];
+            if file.state != SavedState::Left {
+                continue;
+            }
             let now = git.standing(std::slice::from_ref(&file.path)).await;
             let cleaned = match now {
                 Ok(now) if now.first() != Some(&file.standing) => {

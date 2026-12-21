@@ -113,7 +113,7 @@ two workspace lints.
   --test mcp_tools`
 
 #### B-323 · Recovery saves what a dead daemon's attempts left
-- Status: todo
+- Status: done
 - Plan: the same file, section B-323
 - Read:
   - whole: `recover.rs`, `store/recover.rs`, `runs_attempts/stops.rs`; `saved.rs` and `store/saved.rs`

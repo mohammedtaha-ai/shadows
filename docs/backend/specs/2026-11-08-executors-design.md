@@ -647,8 +647,9 @@ this spec; each is marked as the controller's, not his.
    Commits go to whatever branch the folder has checked out; Shadows never switches it.
 3. **Restart.** A running attempt found on startup becomes `Interrupted`: with no accepted
    report Shadows recorded no commit, and git is not searched (amended 2026-11-09, §7). Its
-   process is gone; its uncommitted changes stay in the folder: only an attempt that ends while
-   Shadows runs has them set aside (§5). An attempt whose session fails
+   process is gone. Before notices or checks, a background pass keeps the scope until it has
+   saved the leftovers (§5), finished cleaning any durable copy, or undone an incomplete return.
+   An absent folder releases the scope. Recovery preserves edits made since the copy. An attempt whose session fails
    to open, or whose turn ends without an accepted report, is `Failed` with that reason. Each attempt is bound to its turn's operation. It does not count toward the cap
    and does not climb the ladder. The Report tab shows it; Start begins a new attempt in a new
    session. Runs reconciles this on startup through Operations.

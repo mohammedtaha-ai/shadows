@@ -950,3 +950,189 @@ async fn a_restore_asks_no_planner_for_a_note() {
         .await
         .unwrap();
 }
+
+/// Leave the durable writes at the boundary where a daemon stopped.
+async fn interrupted_write(f: &Fixture, id: &AttemptId, sql: &'static str) {
+    let id = id.to_string();
+    f.storage
+        .write_txn(move |conn| {
+            Box::pin(async move {
+                sqlx::query(sql).bind(id).execute(&mut *conn).await?;
+                Ok(())
+            })
+        })
+        .await
+        .unwrap();
+}
+
+async fn recover_and_wait(f: &Fixture, id: &AttemptId) {
+    f.core.runs().recover().await.unwrap();
+    freed(f, id).await;
+}
+
+#[tokio::test]
+async fn recovery_saves_an_interrupted_attempts_files() {
+    let (f, id) = at_work().await;
+    f.put("web/a.txt", "unfinished\n");
+    recover_and_wait(&f, &id).await;
+    assert!(has_ref(&f, &id));
+    assert_eq!(saved_text(&f, &id, "", "web/a.txt"), "unfinished\n");
+    assert!(status(&f).is_empty());
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn recovery_finishes_a_save_the_last_daemon_did_not() {
+    let (f, id) = at_work().await;
+    f.put("web/a.txt", "unfinished\n");
+    interrupted_write(
+        &f,
+        &id,
+        "UPDATE run_attempts SET state='stopped',
+        ended_at=started_at WHERE id=?",
+    )
+    .await;
+    recover_and_wait(&f, &id).await;
+    assert!(has_ref(&f, &id));
+    assert!(status(&f).is_empty());
+    f.finish().await;
+}
+
+async fn unrelease(f: &Fixture, id: &AttemptId) {
+    interrupted_write(f, id, "UPDATE run_attempts SET released_at=NULL WHERE id=?").await;
+}
+
+#[tokio::test]
+async fn recovery_finishes_a_cleaning() {
+    let (f, id) = stopped_with(&[
+        ("web/a.txt", "a\n"),
+        ("web/b.txt", "b\n"),
+        ("web/c.txt", "c\n"),
+    ])
+    .await;
+    unrelease(&f, &id).await;
+    interrupted_write(
+        &f,
+        &id,
+        "UPDATE run_attempt_saved SET cleaned_at=NULL,
+        files_json=replace(files_json,'cleaned','left') WHERE attempt_id=?",
+    )
+    .await;
+    f.put("web/b.txt", "b\n");
+    f.put("web/c.txt", "mine\n");
+    recover_and_wait(&f, &id).await;
+    assert_eq!(
+        states(&f, &id).await,
+        named(&[
+            ("web/a.txt", SavedState::Cleaned),
+            ("web/b.txt", SavedState::Cleaned),
+            ("web/c.txt", SavedState::Kept)
+        ])
+    );
+    assert_eq!(read(&f, "web/b.txt"), "start\n");
+    assert_eq!(read(&f, "web/c.txt"), "mine\n");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn recovery_takes_up_a_copy_the_row_does_not_name() {
+    let (f, id) = at_work().await;
+    f.put("web/a.txt", "only staged\n");
+    f.git(&["add", "web/a.txt"]);
+    f.put("web/a.txt", "start\n");
+    f.core.runs().stop(&id).await.unwrap();
+    unrelease(&f, &id).await;
+    interrupted_write(
+        &f,
+        &id,
+        "UPDATE run_attempt_saved SET cleaned_at=NULL,commit_sha=NULL,
+        files_json=replace(files_json,'cleaned','left') WHERE attempt_id=?",
+    )
+    .await;
+    recover_and_wait(&f, &id).await;
+    f.hold();
+    f.start("again", 5).await.unwrap();
+    assert_eq!(f.git(&["show", ":web/a.txt"]), "only staged\n");
+    assert_eq!(read(&f, "web/a.txt"), "start\n");
+    f.finish().await;
+}
+
+async fn half_restore(person: bool) -> (Fixture, AttemptId) {
+    let (f, id) = stopped_with(&[
+        ("web/a.txt", "a\n"),
+        ("web/b.txt", "b\n"),
+        ("web/c.txt", "c\n"),
+    ])
+    .await;
+    let thread = f.executor_thread(5).await;
+    let next = f.chain_attempt(&thread, 5, 2, "running", None, false).await;
+    interrupted_write(
+        &f,
+        &next,
+        r#"UPDATE run_attempts SET commit_sha=NULL,
+        writes_json='["web/**"]' WHERE id=?"#,
+    )
+    .await;
+    interrupted_write(
+        &f,
+        &id,
+        "UPDATE run_attempt_saved SET restoring_by='chain-5-2'
+        WHERE attempt_id=?",
+    )
+    .await;
+    f.put("web/a.txt", "a\n");
+    f.put("web/b.txt", if person { "mine\n" } else { "b\n" });
+    recover_and_wait(&f, &next).await;
+    assert!(!restored(&f, &id).await);
+    assert!(f.core.runs().attempt(&next).await.unwrap().saved.is_none());
+    (f, id)
+}
+
+#[tokio::test]
+async fn recovery_undoes_half_a_restore() {
+    let (f, id) = half_restore(false).await;
+    assert!(status(&f).is_empty());
+    assert_eq!(states(&f, &id).await.len(), 3);
+    f.hold();
+    f.start("again", 5).await.unwrap();
+    assert_eq!(status(&f).len(), 3);
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn recovery_leaves_a_file_the_person_changed_during_a_restore() {
+    let (f, _) = half_restore(true).await;
+    assert_eq!(status(&f), [" M web/b.txt"]);
+    assert_eq!(read(&f, "web/b.txt"), "mine\n");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_start_during_recovery_waits_for_the_save() {
+    let (f, id) = at_work().await;
+    f.put("web/a.txt", "unfinished\n");
+    let (copied, go) = f.core.runs().gate_cleaning_for_tests();
+    f.core.runs().recover().await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), copied)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(matches!(f.start("busy", 5).await, Err(RunsError::TaskBusy)));
+    go.send(()).unwrap();
+    freed(&f, &id).await;
+    f.hold();
+    f.start("again", 5).await.unwrap();
+    assert_eq!(read(&f, "web/a.txt"), "unfinished\n");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_missing_folder_frees_the_scope() {
+    let (f, id) = at_work().await;
+    let moved = f.root.with_extension("elsewhere");
+    std::fs::rename(&f.root, &moved).unwrap();
+    recover_and_wait(&f, &id).await;
+    std::fs::rename(moved, &f.root).unwrap();
+    assert!(f.core.runs().attempt(&id).await.unwrap().saved.is_none());
+    f.finish().await;
+}

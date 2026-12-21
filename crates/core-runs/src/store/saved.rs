@@ -39,7 +39,23 @@ struct Row {
     skipped_by: Option<String>,
 }
 
+#[derive(sqlx::FromRow)]
+pub(crate) struct RecordedSave {
+    pub commit_sha: Option<String>,
+    pub cleaned_at: Option<String>,
+    pub files_json: String,
+}
+
 impl RunsStore {
+    pub async fn recorded_save(&self, id: &AttemptId) -> Result<Option<RecordedSave>, RunsError> {
+        Ok(sqlx::query_as(
+            "SELECT commit_sha, cleaned_at, files_json FROM run_attempt_saved WHERE attempt_id=?",
+        )
+        .bind(id.as_str())
+        .fetch_optional(self.storage.reader())
+        .await?)
+    }
+
     /// Whether the attempt still holds its scope.
     pub async fn holds_scope(&self, id: &AttemptId) -> Result<bool, RunsError> {
         Ok(sqlx::query_scalar(

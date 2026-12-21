@@ -1,6 +1,6 @@
 //! What startup does with attempts an earlier daemon left behind.
 use super::RunsStore;
-use crate::RunsError;
+use crate::{AttemptId, RunsError};
 use core_db::{Actor, Storage};
 use core_threads::ThreadId;
 
@@ -20,12 +20,9 @@ impl RunsStore {
     }
     /// Every `Running` attempt's grant is revoked and the attempt becomes
     /// `Interrupted`: an accepted report is the only way to `Committed`, and
-    /// none came. Every other attempt still holding its scope releases it,
-    /// because no session of an earlier daemon is left to write, except a
-    /// committed one: it keeps its scope while it waits for the Planner's
-    /// judgment. A contract conflict and its saved notice stay as they are.
-    /// Answers how many were interrupted.
-    pub async fn settle_running(&self) -> Result<u32, RunsError> {
+    /// none came. Capture only the scopes present in this write. A new Start after
+    /// startup must never be treated as an interrupted attempt.
+    pub async fn settle_running(&self) -> Result<(u32, Vec<AttemptId>), RunsError> {
         let ts = Storage::now();
         self.storage
             .write_txn_as(move |conn| {
@@ -59,12 +56,22 @@ impl RunsStore {
                     }
                     sqlx::query(
                         "UPDATE run_attempts SET released_at = ?
-                         WHERE released_at IS NULL AND state <> 'committed'",
+                         WHERE released_at IS NULL AND state <> 'committed'
+                           AND commit_sha IS NOT NULL",
                     )
                     .bind(&ts)
                     .execute(&mut *conn)
                     .await?;
-                    Ok(u32::try_from(running.len()).unwrap_or(u32::MAX))
+                    let pending: Vec<String> = sqlx::query_scalar(
+                        "SELECT id FROM run_attempts WHERE released_at IS NULL
+                         AND state <> 'committed' AND commit_sha IS NULL ORDER BY started_at, id",
+                    )
+                    .fetch_all(&mut *conn)
+                    .await?;
+                    Ok((
+                        u32::try_from(running.len()).unwrap_or(u32::MAX),
+                        pending.into_iter().map(AttemptId::from_recorded).collect(),
+                    ))
                 })
             })
             .await
