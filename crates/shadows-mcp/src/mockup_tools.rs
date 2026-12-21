@@ -171,7 +171,8 @@ impl Shadows {
 
     #[tool(
         description = "List saved mockup metadata for your project or offered Screens without \
-                       loading file contents."
+                       loading file contents. A designer also sees every approved mockup of the \
+                       project, to follow the style already approved."
     )]
     async fn mockup_list(
         &self,
@@ -188,7 +189,8 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Read one verified source file from the manifest of an exact mockup revision."
+        description = "Read one verified source file from the manifest of an exact mockup revision: \
+                       one of your offered Screens, or any approved mockup of the project."
     )]
     async fn mockup_file(
         &self,

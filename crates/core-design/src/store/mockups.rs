@@ -139,6 +139,7 @@ impl super::DesignStore {
         project: &ProjectId,
         query: MockupQuery,
         screens: Option<&[DesignScreenRef]>,
+        approved_anywhere: bool,
     ) -> Result<MockupPage, DesignError> {
         let mut conn = self.storage.reader().begin().await?;
         Projects::require_live_in(&mut conn, project).await?;
@@ -159,7 +160,8 @@ impl super::DesignStore {
              WHERE project_id=?1
                AND (?2 IS NULL OR screen_id=?2)
                AND (?3 IS NULL OR design_thread_id=?3)
-               AND (?4 IS NULL OR instr(?4, json_array(screen_id, screen_revision)) > 0)
+               AND (?4 IS NULL OR instr(?4, json_array(screen_id, screen_revision)) > 0
+                    OR (?7 AND approved_at IS NOT NULL))
              ORDER BY mockup_id, revision DESC LIMIT ?5 OFFSET ?6",
         )
         .bind(project.as_str())
@@ -168,6 +170,7 @@ impl super::DesignStore {
         .bind(allowed)
         .bind(limit + 1)
         .bind(offset as i64)
+        .bind(approved_anywhere)
         .fetch_all(&mut *conn)
         .await?;
         let next = (rows.len() > limit as usize).then_some(offset + u64::from(limit));

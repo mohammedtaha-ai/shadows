@@ -149,14 +149,14 @@ a server's manifest names the extensions of its language.
   - The designer guessed rules that accepted decisions D2 and D3 had fixed.
   - It couldn't open approved mockups outside its offered screens: `mockup_targets_for` reads
     only the session's screens.
-- **Interfaces:**
-  - `conversation_roles` returns the offer's real reason ("The plan changed after this offer.
-    Ask the Planner for a fresh offer.") with recovery `planner`. The Planner's thread gets a
-    Shadows notice that its offer went stale.
-  - `design_screen_context` adds the project's accepted decisions (id, title, text) and the list
-    of approved mockups for other screens.
-  - `Design::mockup_get(grant, screen, revision)`: read-only, any approved mockup in the
-    designer's project.
+- **Interfaces (as built):**
+  - `conversation_roles` gives a linked offer whose Draft moved on the reason "The plan changed
+    after this offer. Ask the Planner for a fresh offer." There is no Planner notice: the card
+    states the cause, and a read can't send one.
+  - `design_screen_context` adds `decisions` (the newest accepted revision of each) and
+    `approved_mockups` (the approved mockups of other screens).
+  - Instead of a new `mockup_get`, the existing `mockup_list` and `mockup_file` let a designer read
+    every approved mockup of the project. Unapproved drafts outside its offer stay hidden.
 - **Tests:** a plan edit after an offer gives the stale reason and one Planner notice; the
   context includes an accepted decision; the designer reads an approved mockup of a screen
   outside its offer, and can't save one.
