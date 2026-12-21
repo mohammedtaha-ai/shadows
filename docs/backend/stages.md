@@ -44,7 +44,7 @@ interfaces, tests and live check are there. Evidence:
 parts are F-193 (with B-312) and F-194 (with B-314) in `docs/frontend/stages.md`.
 
 - B-315 · A recheck runs each distinct check command once (done)
-- B-310 · Planner change notes ignore writes that changed nothing (todo)
+- B-310 · Planner change notes ignore writes that changed nothing (done)
 - B-311 · Done marks carry over to a new plan version for unchanged tasks (todo)
 - B-313 · The designer receives the project's decisions and its approved mockups (todo)
 - B-314 · An external agent links its plan to a roadmap outcome (todo)

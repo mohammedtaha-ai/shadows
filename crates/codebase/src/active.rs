@@ -141,6 +141,9 @@ pub struct ActiveHold {
     /// The keys of the files the project's listing held when the hold began:
     /// a path gone now is a change only when it was one of them.
     known: HashSet<String>,
+    /// For a hold that compares content (`hold_comparing`), each file's digest
+    /// when it began: a path whose content is the same at the end is no change.
+    before: Option<HashMap<String, super::content::Digest>>,
 }
 
 impl ActiveHold {
@@ -176,9 +179,22 @@ impl ActiveHold {
                     && tokio::fs::symlink_metadata(dir.join(&path))
                         .await
                         .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound));
-            if kept {
-                changed.push(path);
+            if !kept {
+                continue;
             }
+            if let Some(before) = &self.before
+                && let Some(was) = before.get(&path)
+            {
+                let full = dir.join(&path);
+                let now = tokio::task::spawn_blocking(move || Codebase::digest(&full))
+                    .await
+                    .ok()
+                    .flatten();
+                if now.as_ref() == Some(was) {
+                    continue;
+                }
+            }
+            changed.push(path);
         }
         changed
     }
@@ -217,6 +233,38 @@ impl Codebase {
         self.hold_with(project, Some(Arc::new(claim))).await
     }
 
+    /// `hold`, whose `changed` leaves out a file whose content at the end is
+    /// what it was when the hold began: a Planner's turn takes this one, so a
+    /// regenerator that rewrote identical bytes is not a change to explain.
+    /// Reads every file of the project once, then only those whose size or
+    /// modified time moved since its last snapshot.
+    pub async fn hold_comparing(&self, project: &ProjectId) -> ActiveHold {
+        let mut hold = self.hold_with(project, None).await;
+        let Some(dir) = self.folder(project).await else {
+            return hold;
+        };
+        let last = self
+            .inner
+            .snapshots
+            .lock()
+            .ok()
+            .and_then(|mut all| all.remove(project.as_str()))
+            .unwrap_or_default();
+        let snapshot = tokio::task::spawn_blocking(move || Codebase::snapshot(&dir, &last))
+            .await
+            .unwrap_or_default();
+        hold.before = Some(
+            snapshot
+                .iter()
+                .map(|(path, (_, _, digest))| (path.clone(), *digest))
+                .collect(),
+        );
+        if let Ok(mut all) = self.inner.snapshots.lock() {
+            all.insert(project.as_str().to_owned(), snapshot);
+        }
+        hold
+    }
+
     async fn hold_with(&self, project: &ProjectId, claim: Option<Claim>) -> ActiveHold {
         let seen = match self.inner.uses.lock() {
             Ok(mut uses) => {
@@ -241,6 +289,7 @@ impl Codebase {
             project: project.clone(),
             seen,
             known,
+            before: None,
         }
     }
 

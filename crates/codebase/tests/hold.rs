@@ -146,3 +146,27 @@ async fn a_claimed_path_goes_to_its_claiming_hold_only() {
     drop((planner, executor));
     code.shut_down_for_test().await;
 }
+
+#[tokio::test]
+async fn a_comparing_hold_leaves_out_a_file_rewritten_with_the_same_bytes() {
+    let (code, project, dir, _db) = listed_project().await;
+    let hold = code.hold_comparing(&project).await;
+    // Rewritten with what it held: a regenerator that changed nothing.
+    write(dir.path(), "report/kept.txt", "kept\n");
+    write(dir.path(), "tracked.txt", "two\n");
+    let changed = settled(&hold, &["tracked.txt"]).await;
+    assert_eq!(changed, ["tracked.txt"]);
+    drop(hold);
+    code.shut_down_for_test().await;
+}
+
+#[tokio::test]
+async fn a_plain_hold_still_reports_a_same_bytes_rewrite() {
+    let (code, project, dir, _db) = listed_project().await;
+    let hold = code.hold(&project).await;
+    write(dir.path(), "report/kept.txt", "kept\n");
+    let changed = settled(&hold, &["report/kept.txt"]).await;
+    assert_eq!(changed, ["report/kept.txt"]);
+    drop(hold);
+    code.shut_down_for_test().await;
+}

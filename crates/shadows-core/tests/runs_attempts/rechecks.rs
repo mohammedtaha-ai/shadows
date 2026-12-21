@@ -900,3 +900,53 @@ async fn a_command_two_checks_share_runs_once_per_recheck() {
     );
     f.finish().await;
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_checks_own_writes_are_not_the_planners_changes() {
+    // A regenerator: the check rewrites a committed file with the bytes it holds.
+    let run = vec![
+        "sh".to_string(),
+        "-c".to_string(),
+        "cat backend/app/a.php > .copy && cat .copy > backend/app/a.php && rm .copy".to_string(),
+    ];
+    let (f, id, _, _) = super::checks::candidate(vec![run]).await;
+    sqlx::query("UPDATE run_attempts SET notice_sent_at=? WHERE id=?")
+        .bind("2026-11-16T00:00:00Z")
+        .bind(id.as_str())
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    f.core
+        .runs()
+        .mark_done(
+            "done-three".into(),
+            &f.workflow,
+            1,
+            3,
+            true,
+            Some("Verified by the person".into()),
+        )
+        .await
+        .unwrap();
+    f.core
+        .codebase()
+        .start(shadows_core::CodebaseConfig::default())
+        .await
+        .unwrap();
+    // A Planner's turn holds the project meanwhile, as `Turns` does.
+    let planner = f.core.codebase().hold(&f.project).await;
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    cause(&f).await;
+    finished(&f).await;
+    // Past the watcher's pause and the check's claim.
+    tokio::time::sleep(Duration::from_secs(5)).await;
+    let outcome: String = sqlx::query_scalar("SELECT outcome FROM run_recheck_results")
+        .fetch_one(f.storage.reader())
+        .await
+        .unwrap();
+    assert_eq!(outcome, "passed");
+    assert_eq!(planner.changed().await, Vec::<String>::new());
+    drop(planner);
+    f.finish().await;
+}

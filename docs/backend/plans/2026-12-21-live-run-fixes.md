@@ -86,11 +86,13 @@ a server's manifest names the extensions of its language.
   turn. A regenerator that rewrites identical bytes (`npm run gen:api`), and Shadows' own
   re-check of a commit, both raised "You changed these project files without
   project_change_note", costing an Opus turn each time (×4 in the run).
-- **Interfaces:**
-  - `ActiveHold` stores a content digest (SHA-256, the same 1 MiB cap as the scan) of each path
-    on its first sight. `changed()` drops a path whose digest is unchanged at turn end.
-  - `Runs` opens its check runs under a `Codebase` "check hold" (`Codebase::hold_for_check`), and
-    `ActiveHold::changed()` drops paths written only while a check hold was open.
+- **Interfaces (as built):**
+  - `Codebase::hold_comparing(project)`: `Turns` takes it for each Planner turn. It snapshots each
+    file's content digest (SHA-256, ≤ 1 MiB, reused from the last snapshot when size and modified
+    time match). `changed()` then drops a path whose digest is the same at the end.
+  - `Runs` runs each check under `Codebase::hold_claiming(project, |_| true)`, kept 3 s past the
+    check, so what a check writes never reaches the Planner's hold. The existing claim mechanism
+    does this; no new `hold_for_check`.
 - **Tests:** identical rewrite during a turn → no notice; a check run's write during a turn → no
   notice; a real edit → the notice as today; a file deleted and recreated with the same bytes →
   no notice.
