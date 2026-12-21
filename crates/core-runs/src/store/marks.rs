@@ -12,14 +12,14 @@ use std::collections::BTreeMap;
 type ProgressRow = (i64, Option<bool>, Option<String>, Option<String>);
 
 /// A done mark an earlier version carries to an unchanged task (`carried_in`).
-pub(crate) struct Carried {
+pub(super) struct Carried {
     pub done_at: Option<String>,
     pub from_version: i64,
 }
 
 impl Carried {
     /// The reason a carried mark reads with.
-    pub(crate) fn reason(&self) -> String {
+    fn reason(&self) -> String {
         format!("carried from v{}", self.from_version)
     }
 }
