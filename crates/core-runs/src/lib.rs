@@ -65,8 +65,8 @@ pub use model::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait
 pub use model::{AttemptUsage, PlanUsage, TaskUsage};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
+pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
-pub use model::{SavedFile, SavedState, SavedWork};
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;
 
@@ -522,16 +522,31 @@ impl Runs {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(prompt.to_string());
     }
 
-    fn first_prompt(&self, task: u32, left: &[String], left_by: Option<u32>) -> String {
+    /// `left` are files in the task's writes that no save holds, left by attempt `left_by`;
+    /// `earlier` is what became of the saved ones.
+    fn first_prompt(
+        &self,
+        task: u32,
+        earlier: &saved::Earlier,
+        left: &[String],
+        left_by: Option<u32>,
+    ) -> String {
+        let (left_by, left) = match earlier {
+            saved::Earlier::Back { number, paths } => (Some(*number), [paths, left].concat()),
+            _ => (left_by, left.to_vec()),
+        };
         self.inner
             .prompt
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clone()
             .unwrap_or_else(|| {
-                let prompt = FIRST_PROMPT
+                let mut prompt = FIRST_PROMPT
                     .replace("{n}", &task.to_string())
                     .replace("{commit}", COMMIT);
+                if let saved::Earlier::Skipped(save) = earlier {
+                    prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));
+                }
                 match left_by.filter(|_| !left.is_empty()) {
                     Some(number) => format!(
                         "{prompt}\nAttempt {number} of this task ended without a commit and left \

@@ -177,7 +177,7 @@ runs:
     - 'GET /api/projects/{id}/executions -> Runs::project_executions ([ProjectExecution]; 404 for a missing project)'
     - 'PUT /api/workflows/{workflow}/versions/{version}/tasks/{task}/executor -> Runs::set_executor (ExecutorChoice)'
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts -> Runs::attempts'
-    - 'POST /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts -> Runs::start, 201, run detached'
+    - 'POST /api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts -> Runs::start, or Runs::start_without_saved for a body with without_saved true, 201, run detached'
     - 'PUT /api/workflows/{workflow}/versions/{version}/tasks/{task}/done -> Runs::mark_done'
     - 'POST /api/attempts/{id}/stop -> Runs::stop, run detached'
     - 'GET /api/attempts/{id}/brief -> Runs::brief (AttemptBrief with its version''s planned consumers; 409 context_not_recorded is a RunRefusal)'
@@ -190,7 +190,7 @@ runs:
     - 'GET /api/rechecks/{recheck}/output -> Runs::watch_recheck, SSE live only: started, chunk, finished, lagged and end frames, each one RecheckOutput; the stream ends after end or at shutdown; unknown batch 404'
   refusals: >
     A Runs refusal is 409 RunRefusal { code, reason } with Runs' own opaque code, the same
-    codes a task's start answer carries (missing_input and input_unavailable among them);
+    codes a task's start answer carries (missing_input, input_unavailable and saved_clash among them);
     NotFound is 404, Storage and Unavailable 5xx ErrorBody; Grants and Code carry their owner's
     error and answer its own translation (failure/runs.rs). No route asks a task question.
   paths: Plan versions are global ids, as /api/workflows/{id} already is; no project segment.

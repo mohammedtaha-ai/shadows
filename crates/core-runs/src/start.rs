@@ -14,7 +14,9 @@ use core_turns::SendTurn;
 pub(crate) struct Checked {
     pub(crate) plan: Plan,
     pub(crate) content: TaskContent,
+    /// Uncommitted files in the task's writes that no save holds.
     pub(crate) left: Vec<String>,
+    /// The number of the ended attempt `left` is carried on from.
     pub(crate) left_by: Option<u32>,
 }
 
@@ -30,6 +32,8 @@ impl Runs {
     /// attempt whose session or turn could not start is recorded, so it is
     /// answered `Failed` with its reason, not refused. The attempt's write
     /// saves the task context it receives, its brief; a replay saves none.
+    /// Files an earlier attempt of the task left are put back first; when they
+    /// cannot be, the Start is refused with `SavedClash`.
     pub async fn start(
         &self,
         command: String,
@@ -37,12 +41,40 @@ impl Runs {
         version: i64,
         task: u32,
     ) -> Result<Attempt, RunsError> {
-        let fingerprint = CommandContext::fingerprint(
-            "run.start",
-            &serde_json::json!({
-                "workflow": workflow, "version": version, "task": task,
-            }),
-        );
+        self.start_with(command, workflow, version, task, false)
+            .await
+    }
+
+    /// `start` on the folder as it is, by the person's choice: the files an
+    /// earlier attempt left stay in their copy, and no later start asks about
+    /// them again.
+    pub async fn start_without_saved(
+        &self,
+        command: String,
+        workflow: &WorkflowId,
+        version: i64,
+        task: u32,
+    ) -> Result<Attempt, RunsError> {
+        self.start_with(command, workflow, version, task, true)
+            .await
+    }
+
+    async fn start_with(
+        &self,
+        command: String,
+        workflow: &WorkflowId,
+        version: i64,
+        task: u32,
+        without_saved: bool,
+    ) -> Result<Attempt, RunsError> {
+        let mut input = serde_json::json!({
+            "workflow": workflow, "version": version, "task": task,
+        });
+        // Absent from an ordinary Start, so one recorded before the choice existed replays.
+        if without_saved {
+            input["without_saved"] = serde_json::json!(true);
+        }
+        let fingerprint = CommandContext::fingerprint("run.start", &input);
         if let Some(first) = self
             .inner
             .store
@@ -56,7 +88,7 @@ impl Runs {
             content,
             left,
             left_by,
-        } = self.checks(workflow, version, task).await?;
+        } = self.checks(workflow, version, task, without_saved).await?;
         // A reported commit already reachable from here is not this attempt's work.
         let start_head = Git::at(&self.folder(&plan.project_id).await?).head().await;
         let begun = self
@@ -76,8 +108,14 @@ impl Runs {
         if begun.replayed {
             return Ok(begun.attempt);
         }
-        self.run_turn(begun.attempt, self.first_prompt(task, &left, left_by))
-            .await
+        let attempt = begun.attempt;
+        let Some(earlier) = self.restore_saved(&attempt, without_saved).await? else {
+            let failed = self.inner.store.get(&attempt.id).await?;
+            self.after_abandon(&failed).await;
+            return Ok(failed);
+        };
+        let prompt = self.first_prompt(task, &earlier, &left, left_by);
+        self.run_turn(attempt, prompt).await
     }
 
     /// Opens the attempt's executor session, live, closed or gone after a
@@ -185,7 +223,9 @@ impl Runs {
     /// its `needs` marks), then no attempt holding a scope its writes may
     /// meet, then the folder: a git repository with nothing
     /// uncommitted inside the task's `writes`, holding every file the task
-    /// requires. Changes elsewhere in the folder are other tasks' business.
+    /// requires. Files an earlier attempt left must be free to go back, unless
+    /// the start goes on without them. This only reads: a task's page asks it
+    /// too. Changes elsewhere in the folder are other tasks' business.
     /// The folder is observed now and not locked; the attempt's write checks
     /// the durable part again.
     pub(crate) async fn checks(
@@ -193,6 +233,7 @@ impl Runs {
         workflow: &WorkflowId,
         version: i64,
         task: u32,
+        without_saved: bool,
     ) -> Result<Checked, RunsError> {
         let (plan, content) = self.inner.store.admission(workflow, version, task).await?;
         let matcher = Scope::new(&content.writes).map_err(RunsError::BadScope)?;
@@ -213,21 +254,21 @@ impl Runs {
                 start_head: None,
             })
             .await?;
-        let dirty = self.dirty(&git, &prefix, &matcher).await?;
+        let saved = self.inner.store.newest_save(workflow, task).await?;
+        if let Some(save) = saved.as_ref().filter(|_| !without_saved) {
+            let (_, files) = self.look_at(&git, save, &matcher).await?;
+            if !files.is_empty() {
+                return Err(RunsError::SavedClash { files });
+            }
+        }
+        let mut dirty = self.dirty(&git, &prefix, &matcher).await?;
+        // A saved path still in the folder is told with its save.
+        if let Some(save) = &saved {
+            dirty.retain(|path| !save.files.iter().any(|file| file.path == *path));
+        }
         let mut left_by = None;
         if !dirty.is_empty() {
-            let versions = self
-                .inner
-                .plans
-                .plan(&plan.plan_id)
-                .await
-                .map_err(RunsError::from_plans)?;
-            let workflows = versions
-                .versions
-                .into_iter()
-                .map(|v| v.workflow_id)
-                .collect::<Vec<_>>();
-            match self.inner.store.last_ended(&workflows, task).await? {
+            match self.inner.store.last_ended(workflow, task).await? {
                 Some(attempt) => left_by = Some(attempt.number),
                 None => return Err(RunsError::DirtyScope { paths: dirty }),
             }

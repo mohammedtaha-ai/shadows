@@ -1,14 +1,17 @@
-//! One job: setting aside the files an attempt left when it ended without a commit.
+//! One job: the files an attempt left when it ended without a commit, from their copy to their
+//! return for the task's next attempt.
 //!
 //! The copy is a commit under `refs/shadows/saved/<attempt id>`, in no branch and not in the
 //! person's stash list. Only the attempt's own files are touched: dirty paths its `writes`
 //! admit. Every step is recorded before the next one begins, and a file that changed after it
-//! was copied is left as it is.
+//! was copied is left as it is. A return is all or nothing: one that cannot finish is undone,
+//! and the copy stays whole.
 use crate::checks::CHECK_CLAIM_AFTER;
-use crate::git::Git;
-use crate::model::{Attempt, AttemptId, AttemptState, FileChange, SavedState};
+use crate::git::{Git, Standing};
+use crate::model::{Attempt, AttemptId, AttemptState, ClashReason, FileChange};
+use crate::model::{SavedClash, SavedState};
 use crate::scope::Scope;
-use crate::store::saved::SavedEntry;
+use crate::store::saved::{Save, SavedEntry};
 use crate::{Runs, RunsError};
 use core_projects::ProjectId;
 use core_threads::ThreadId;
@@ -23,6 +26,24 @@ pub(crate) enum Freed {
     Waiting,
 }
 
+impl Save {
+    fn paths(&self) -> Vec<String> {
+        self.files.iter().map(|file| file.path.clone()).collect()
+    }
+}
+
+/// What a started attempt gets of the files saved from an earlier one.
+pub(crate) enum Earlier {
+    Nothing,
+    /// They are in the folder, as attempt `number` left them.
+    Back {
+        number: u32,
+        paths: Vec<String>,
+    },
+    /// The person started without them.
+    Skipped(Save),
+}
+
 impl Runs {
     /// Frees the scope of an attempt whose session is closed, saving the files it left first.
     /// The caller holds the thread's message lock, so the project's checking lock is only tried
@@ -32,6 +53,15 @@ impl Runs {
             return Ok(Freed::Done);
         }
         let now = self.inner.store.get(attempt).await?;
+        // Half a return is not this attempt's work: it is taken out, never saved.
+        if let Some(save) = self.inner.store.restoring(attempt).await? {
+            let kept = self.undo_restore(&now, &save).await?;
+            if !kept.is_empty() {
+                tracing::warn!(%attempt, ?kept, "runs.undo_left_files");
+            }
+            self.inner.store.release(attempt).await?;
+            return Ok(Freed::Done);
+        }
         if self.left_by(&now).await.is_none() {
             self.inner.store.release(attempt).await?;
             return Ok(Freed::Done);
@@ -225,6 +255,246 @@ impl Runs {
             };
         }
         self.inner.store.save_cleaned(&attempt.id, &files).await
+    }
+
+    /// How the folder holds each file of `save` now, and which cannot go back: changed in the
+    /// folder, committed since, or outside `scope`. A file the cleaning could not move, and
+    /// nobody changed since, is in its place already. Reads only.
+    pub(crate) async fn look_at(
+        &self,
+        git: &Git,
+        save: &Save,
+        scope: &Scope,
+    ) -> Result<(Vec<Standing>, Vec<SavedClash>), RunsError> {
+        let paths = save.paths();
+        let read = async {
+            let standing = git.standing(&paths).await?;
+            let prefix = git.prefix().await.unwrap_or_default();
+            let dirty: HashSet<String> = git.changed(&prefix).await?.into_iter().collect();
+            let head = git.head().await;
+            let now = git.entries_at(head.as_deref(), &paths).await?;
+            let base = format!("{}^1", save.commit);
+            let then = git.entries_at(Some(&base), &paths).await?;
+            Ok::<_, String>((standing, dirty, now, then))
+        };
+        let (standing, dirty, now, then) = read.await.map_err(RunsError::Unavailable)?;
+        let mut clashes = Vec::new();
+        for (file, standing) in save.files.iter().zip(&standing) {
+            if Self::in_place(file, standing) {
+                continue;
+            }
+            let path = &file.path;
+            // Git's status is silent about an ignored file, which is somebody's all the same.
+            let unlisted = !now.contains_key(path) && standing.in_folder();
+            let why = if !scope.admits(path) {
+                ClashReason::OutsideWrites
+            } else if dirty.contains(path) || unlisted {
+                ClashReason::Changed
+            } else if now.get(path) != then.get(path) {
+                ClashReason::Committed
+            } else {
+                continue;
+            };
+            let path = path.clone();
+            clashes.push(SavedClash { path, why });
+        }
+        Ok((standing, clashes))
+    }
+
+    fn in_place(file: &SavedEntry, now: &Standing) -> bool {
+        file.state == SavedState::Failed && file.standing == *now
+    }
+
+    /// Puts the newest save of the attempt's task back in the folder, or records that the person
+    /// starts `without` it. The attempt holds its scope and has no session yet; the thread's
+    /// message lock keeps a Stop from settling the folder meanwhile. `None` when the files could
+    /// not go back: the attempt is ended `Failed` with the reason, and nothing it met in the
+    /// folder is saved as its work.
+    pub(crate) async fn restore_saved(
+        &self,
+        attempt: &Attempt,
+        without: bool,
+    ) -> Result<Option<Earlier>, RunsError> {
+        let store = &self.inner.store;
+        let lock = self.message_lock(&attempt.thread_id).await;
+        let _held = lock.lock().await;
+        // Stopped before this began: its scope may be another attempt's already.
+        if store.get(&attempt.id).await?.state != AttemptState::Running {
+            return Ok(Some(Earlier::Nothing));
+        }
+        let reason = match self.bring_back(attempt, without).await {
+            Ok(earlier) => return Ok(Some(earlier)),
+            Err(error) => error.to_string(),
+        };
+        tracing::warn!(attempt = %attempt.id, %reason, "runs.restore_failed");
+        store
+            .finish(&attempt.id, AttemptState::Failed, Some(reason))
+            .await?;
+        // A return that could not be undone keeps the scope: no task starts over half of it.
+        if store.restoring(&attempt.id).await?.is_none() {
+            store.release(&attempt.id).await?;
+        }
+        Ok(None)
+    }
+
+    async fn bring_back(&self, attempt: &Attempt, without: bool) -> Result<Earlier, RunsError> {
+        let store = &self.inner.store;
+        let newest = store.newest_save(&attempt.workflow_id, attempt.task);
+        let Some(mut save) = newest.await? else {
+            return Ok(Earlier::Nothing);
+        };
+        let taken = || RunsError::Unavailable("another attempt has taken the saved files".into());
+        if without {
+            if !store.skip_save(&save, &attempt.id).await? {
+                return Err(taken());
+            }
+            return Ok(Earlier::Skipped(save));
+        }
+        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let writes = store.writes(&attempt.id).await?;
+        let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
+        let (before, files) = self.look_at(&git, &save, &scope).await?;
+        if !files.is_empty() {
+            return Err(RunsError::SavedClash { files });
+        }
+        for (file, now) in save.files.iter_mut().zip(&before) {
+            // Somebody took it out of the folder since: it goes back with the rest.
+            if file.state == SavedState::Failed && !Self::in_place(file, now) {
+                file.state = SavedState::Cleaned;
+            }
+        }
+        let _claim = self.claim_writes(&attempt.project_id, &save.paths()).await;
+        if !store.begin_restore(&save, &attempt.id).await? {
+            return Err(taken());
+        }
+        let done = match Self::put_back(&git, &save, &before).await {
+            Ok(()) => store.restored(&save, &attempt.id).await.map(|_| ()),
+            Err(error) => Err(RunsError::Unavailable(error)),
+        };
+        if let Err(error) = done {
+            let why = format!("the task's saved files could not be put back: {error}");
+            let why = match self.undo_restore(attempt, &save).await {
+                Ok(kept) if kept.is_empty() => why,
+                Ok(kept) => format!(
+                    "{why}; changed by somebody else meanwhile, so left as they are: {}",
+                    kept.join(", ")
+                ),
+                Err(undo) => format!(
+                    "{why}; those already put back could not be taken out again: {undo}. The \
+                     task's files stay reserved until this attempt is stopped again or Shadows \
+                     restarts"
+                ),
+            };
+            return Err(RunsError::Unavailable(why));
+        }
+        if let Err(error) = git.drop_copy(save.attempt.as_str()).await {
+            tracing::warn!(attempt = %save.attempt, %error, "runs.saved_ref_kept");
+        }
+        Ok(Earlier::Back {
+            number: save.number,
+            paths: save.paths(),
+        })
+    }
+
+    /// Writes each file of `save` as it was left, the staged content too. A file that is no
+    /// longer as `before` saw it stops the return.
+    async fn put_back(git: &Git, save: &Save, before: &[Standing]) -> Result<(), String> {
+        let base = format!("{}^1", save.commit);
+        let committed = git.entries_at(Some(&base), &save.paths()).await?;
+        // A folder may go where a deleted file stands, so deletions go first.
+        let mut order: Vec<usize> = (0..save.files.len()).collect();
+        order.sort_by_key(|at| save.files[*at].standing.in_folder());
+        for at in order {
+            let file = &save.files[at];
+            if file.state == SavedState::Failed {
+                continue;
+            }
+            let path = &file.path;
+            let now = git.standing(std::slice::from_ref(path)).await?;
+            if now.first() != Some(&before[at]) {
+                return Err(format!("{path} was changed meanwhile"));
+            }
+            if file.standing.in_folder() {
+                git.write_file(&save.commit, path).await?;
+            } else {
+                git.remove_file(path).await?;
+            }
+            if file.standing.staged() != committed.get(path) {
+                git.stage_as(path, file.standing.staged()).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Takes a return that did not finish out of the folder: each path that holds the save's
+    /// content or HEAD's, in the folder and staged, goes back to HEAD. One that holds anything
+    /// else is somebody's: it is left as it is, and answered. `attempt` still holds the scope;
+    /// on an error the save stays marked as being put back.
+    pub(crate) async fn undo_restore(
+        &self,
+        attempt: &Attempt,
+        save: &Save,
+    ) -> Result<Vec<String>, RunsError> {
+        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        // A file the return found in its place was not put there by it.
+        let mut files: Vec<&SavedEntry> = save
+            .files
+            .iter()
+            .filter(|file| file.state != SavedState::Failed)
+            .collect();
+        // As in `clean`: an added file may stand where HEAD has a folder.
+        files.sort_by_key(|file| file.change != FileChange::Added);
+        let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
+        let _claim = self.claim_writes(&attempt.project_id, &paths).await;
+        let read = async {
+            let head = git.head().await;
+            let committed = git.entries_at(head.as_deref(), &paths).await?;
+            let as_head = git.folder_is(head.as_deref(), &paths).await?;
+            let as_saved = git.folder_is(Some(&save.commit), &paths).await?;
+            let now = git.standing(&paths).await?;
+            Ok::<_, String>((committed, as_head, as_saved, now))
+        };
+        let (committed, as_head, as_saved, now) = read.await.map_err(RunsError::Unavailable)?;
+        let (mut kept, mut failed) = (Vec::new(), Vec::new());
+        for (at, file) in files.iter().enumerate() {
+            let (path, staged) = (&file.path, now[at].staged());
+            let head_staged = staged == committed.get(path);
+            if as_head[at] && head_staged {
+                continue;
+            }
+            let ours =
+                (as_head[at] || as_saved[at]) && (head_staged || staged == file.standing.staged());
+            if !ours {
+                kept.push(path.clone());
+            } else if let Err(error) = git.back_to_head(path).await {
+                failed.push(format!("{path}: {error}"));
+            }
+        }
+        if !failed.is_empty() {
+            return Err(RunsError::Unavailable(failed.join("; ")));
+        }
+        self.inner.store.restore_undone(save, &attempt.id).await?;
+        Ok(kept)
+    }
+
+    /// What an executor is told of files the person started it without.
+    pub(crate) fn told_of_skipped(save: &Save) -> String {
+        let files: Vec<String> = save
+            .files
+            .iter()
+            .map(|file| match file.standing.in_folder() {
+                true => file.path.clone(),
+                false => format!("{} (deleted)", file.path),
+            })
+            .collect();
+        format!(
+            "Attempt {} of this task ended without a commit, and the person started you without \
+             the files it left: {}. Work from the folder as it is. To read one of them as it was \
+             left, run `git show {}:./<path>`.",
+            save.number,
+            files.join(", "),
+            save.commit
+        )
     }
 
     /// Claims `paths` as Shadows' own work while the answer lives and a little after, so no

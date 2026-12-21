@@ -63,7 +63,7 @@ async fn held(f: &Fixture, id: &AttemptId) -> bool {
         .unwrap()
 }
 
-async fn freed(f: &Fixture, id: &AttemptId) {
+pub(crate) async fn freed(f: &Fixture, id: &AttemptId) {
     for _ in 0..600 {
         if !held(f, id).await {
             return;
@@ -394,10 +394,8 @@ async fn a_question_to_a_stopped_attempt_saves_when_it_closes() {
     f.finish().await;
 }
 
-#[tokio::test]
-async fn a_save_asks_no_planner_for_a_note() {
-    let (f, id) = at_work().await;
-    f.put("web/a.txt", "changed\n");
+/// Follows the project's files, as a running daemon does while a Planner's turn holds it.
+async fn follow_files(f: &Fixture) {
     let code = f.core.codebase();
     code.start(shadows_core::CodebaseConfig {
         rescan_every: Duration::from_secs(60),
@@ -405,22 +403,548 @@ async fn a_save_asks_no_planner_for_a_note() {
     })
     .await
     .unwrap();
-    // As a Planner's turn holds the project.
-    let warm = code.hold(&f.project).await;
     for _ in 0..200 {
         let status = code.status(&f.project).await.unwrap();
         if status.state == shadows_core::IndexState::Ready {
-            break;
+            return;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    let turn = code.hold(&f.project).await;
+    panic!("the project's files were not listed");
+}
+
+#[tokio::test]
+async fn a_save_asks_no_planner_for_a_note() {
+    let (f, id) = at_work().await;
+    f.put("web/a.txt", "changed\n");
+    let warm = f.core.codebase().hold(&f.project).await;
+    follow_files(&f).await;
+    let turn = f.core.codebase().hold(&f.project).await;
     f.core.runs().stop(&id).await.unwrap();
     f.put("person.md", "seen\n");
     tokio::time::sleep(Duration::from_millis(1000)).await;
     assert_eq!(read(&f, "web/a.txt"), "start\n");
     assert_eq!(turn.changed().await, ["person.md"]);
     drop((turn, warm));
+    f.core
+        .shut_down(Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
+/// What the restore tests start from: T5 stopped with these files saved.
+async fn stopped_with(files: &[(&str, &str)]) -> (Fixture, AttemptId) {
+    let (f, id) = at_work().await;
+    for (path, text) in files {
+        f.put(path, text);
+    }
+    f.core.runs().stop(&id).await.unwrap();
+    assert_eq!(status(&f), Vec::<String>::new());
+    (f, id)
+}
+
+async fn restored(f: &Fixture, id: &AttemptId) -> bool {
+    let saved = f.core.runs().attempt(id).await.unwrap().saved.unwrap();
+    saved.restored_at.is_some()
+}
+
+async fn attempts(f: &Fixture) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM run_attempts")
+        .fetch_one(f.storage.reader())
+        .await
+        .unwrap()
+}
+
+/// What the attempt's executor was first told.
+async fn brief(f: &Fixture, attempt: &Attempt) -> String {
+    let entries = f.core.threads().entries(&attempt.thread_id).await.unwrap();
+    entries
+        .into_iter()
+        .find(|entry| entry.kind == ThreadEntryKind::UserMessage)
+        .expect("the executor was sent its first turn")
+        .body
+}
+
+/// Version 2 of the plan, approved, with `edit` made to its draft first.
+async fn next_version(f: &Fixture, edit: &[PlanOp], renumber: Option<(u32, u32)>) -> WorkflowId {
+    let grant = planner_grant(f).await;
+    let plans = f.core.plans();
+    let plan = plans.get(&f.workflow).await.unwrap();
+    let writer = Writer::Planner {
+        thread: grant.thread_id.unwrap(),
+        grant: grant.id,
+    };
+    let next = plans
+        .start_draft_for_test(
+            &command("next"),
+            &writer,
+            &f.project,
+            Some(&plan.plan_id),
+            Some(&f.workflow),
+            None,
+            Some("Correction"),
+            None,
+            &[],
+        )
+        .await
+        .unwrap()
+        .workflow_id;
+    if let Some((from, to)) = renumber {
+        sqlx::query("UPDATE task SET number=? WHERE workflow_id=? AND number=?")
+            .bind(to)
+            .bind(next.as_str())
+            .bind(from)
+            .execute(f.storage.reader())
+            .await
+            .unwrap();
+    }
+    for (at, op) in edit.iter().enumerate() {
+        let revision = plans.get(&next).await.unwrap().revision;
+        plans
+            .edit_plan_for_test(
+                &command(&format!("edit-next-{at}")),
+                &writer,
+                None,
+                &next,
+                revision,
+                std::slice::from_ref(op),
+            )
+            .await
+            .unwrap();
+    }
+    let revision = plans.get(&next).await.unwrap().revision;
+    plans
+        .approve_plan_for_test(&command("approve-next"), &next, revision)
+        .await
+        .unwrap();
+    next
+}
+
+/// T5 of version 2 with other writes, or with a contract that reads `needs`.
+async fn changed_five(f: &Fixture, writes: &str, needs: Option<&str>) -> PlanOp {
+    let plan = f.core.plans().get(&f.workflow).await.unwrap();
+    let mut five = plan
+        .tasks
+        .into_iter()
+        .find(|t| t.content.number == 5)
+        .unwrap()
+        .content;
+    five.writes = vec![writes.into()];
+    five.contract = needs.map(|path| shadows_core::TaskContract {
+        files: vec![shadows_core::FileWork {
+            path: path.into(),
+            action: shadows_core::FileAction::Read,
+            purpose: "the work".into(),
+        }],
+        symbols: vec![],
+        produces: vec![],
+        uses: vec![],
+        steps: vec![],
+        invariants: vec![],
+        forbidden: vec![],
+        checks: Vec::new(),
+        decisions: vec![],
+        elements: Vec::new(),
+        mockups: Vec::new(),
+    });
+    PlanOp::TaskUpdate { task: five }
+}
+
+#[tokio::test]
+async fn the_next_attempt_finds_its_saved_files_in_place() {
+    let (f, id) = at_work().await;
+    f.put("web/a.txt", "changed\n");
+    f.put("web/deep/new.txt", "new\n");
+    std::fs::remove_file(f.root.join("web/b.txt")).unwrap();
+    f.core.runs().stop(&id).await.unwrap();
+
+    // The turn of this one ends at once, so its files are set aside again.
+    let second = f.start("s2", 5).await.unwrap();
+    assert_eq!(second.number, 2);
+    let told = brief(&f, &second).await;
+    for text in ["Attempt 1", "web/a.txt", "web/b.txt", "web/deep/new.txt"] {
+        assert!(told.contains(text), "{text}: {told}");
+    }
+    assert!(restored(&f, &id).await && !has_ref(&f, &id));
+    freed(&f, &second.id).await;
+    assert_eq!(status(&f), Vec::<String>::new());
+
+    f.hold();
+    let third = f.start("s3", 5).await.unwrap();
+    assert_eq!(third.state, AttemptState::Running);
+    assert_eq!(
+        status(&f),
+        [" M web/a.txt", " D web/b.txt", "?? web/deep/new.txt"]
+    );
+    assert_eq!(read(&f, "web/a.txt"), "changed\n");
+    assert_eq!(read(&f, "web/deep/new.txt"), "new\n");
+    // The same command answers the attempt and touches nothing.
+    f.put("web/a.txt", "further\n");
+    assert_eq!(f.start("s3", 5).await.unwrap().id, third.id);
+    assert_eq!(read(&f, "web/a.txt"), "further\n");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_file_staged_then_edited_keeps_both_contents() {
+    let (f, id) = at_work().await;
+    let (staged, edited) = ("line\n".repeat(100), "line\n".repeat(120));
+    for path in ["web/a.txt", "web/new.txt"] {
+        f.put(path, &staged);
+        f.git(&["add", path]);
+        f.put(path, &edited);
+    }
+    f.git(&["rm", "-q", "--cached", "web/b.txt"]);
+    let before = status(&f);
+    f.core.runs().stop(&id).await.unwrap();
+    assert_eq!(status(&f), Vec::<String>::new());
+    f.hold();
+    f.start("s2", 5).await.unwrap();
+    for path in ["web/a.txt", "web/new.txt"] {
+        assert_eq!(f.git(&["show", &format!(":{path}")]), staged);
+        assert_eq!(read(&f, path), edited);
+    }
+    assert_eq!(status(&f), before);
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn files_come_back_through_the_repositorys_line_endings() {
+    let (f, id) = at_work().await;
+    f.git(&["config", "core.autocrlf", "true"]);
+    f.put("web/a.txt", "one\ntwo\n");
+    f.put("web/z.txt", "blocked\n");
+    f.core.runs().stop(&id).await.unwrap();
+    std::fs::write(f.root.join(".git/info/exclude"), "*.ignored\n").unwrap();
+    f.put("web/z.txt/x.ignored", "somebody's\n");
+    // Written back with CRLF, it is still the saved content, so the undo knows it.
+    let failed = f.start("s2", 5).await.unwrap();
+    assert_eq!(failed.state, AttemptState::Failed);
+    assert_eq!(status(&f), Vec::<String>::new());
+    std::fs::remove_dir_all(f.root.join("web/z.txt")).unwrap();
+    f.hold();
+    f.start("s3", 5).await.unwrap();
+    assert_eq!(read(&f, "web/a.txt"), "one\r\ntwo\r\n");
+    f.finish().await;
+}
+
+use core_runs::{ClashReason, SavedClash};
+
+fn clash(path: &str, why: ClashReason) -> Vec<SavedClash> {
+    let path = path.to_string();
+    vec![SavedClash { path, why }]
+}
+
+/// Start at `workflow`'s T5 is refused over `expected`, writes nothing, and the task's page
+/// says the same.
+async fn refused_over(f: &Fixture, at: (&WorkflowId, i64), id: &AttemptId, files: &[SavedClash]) {
+    let (before, held, head) = (status(f), attempts(f).await, f.head());
+    let refused = f.core.runs().start("no".into(), at.0, at.1, 5).await;
+    match &refused {
+        Err(RunsError::SavedClash { files: found }) => assert_eq!(found, files),
+        other => panic!("{other:?}"),
+    }
+    let start = f.core.runs().task(at.0, at.1, 5).await.unwrap().start;
+    assert!(!start.allowed);
+    assert_eq!(start.code.as_deref(), Some("saved_clash"));
+    assert_eq!(start.clash, files);
+    assert!(start.reason.unwrap().contains(&files[0].path));
+    assert_eq!(attempts(f).await, held);
+    assert_eq!((status(f), f.head()), (before, head));
+    assert!(!restored(f, id).await && has_ref(f, id));
+}
+
+#[tokio::test]
+async fn a_clash_refuses_the_start_and_names_the_paths() {
+    let files = [("web/a.txt", "attempt\n"), ("web/new.txt", "attempt\n")];
+    // Changed in the folder, an ignored file among them: git's status does not list it.
+    let (f, id) = stopped_with(&files).await;
+    f.put("web/a.txt", "the person's\n");
+    let changed = clash("web/a.txt", ClashReason::Changed);
+    refused_over(&f, (&f.workflow, 1), &id, &changed).await;
+    f.git(&["checkout", "-q", "web/a.txt"]);
+    std::fs::write(f.root.join(".git/info/exclude"), "new.txt\n").unwrap();
+    f.put("web/new.txt", "the person's\n");
+    let changed = clash("web/new.txt", ClashReason::Changed);
+    refused_over(&f, (&f.workflow, 1), &id, &changed).await;
+    std::fs::remove_file(f.root.join("web/new.txt")).unwrap();
+    // Committed since.
+    f.put("web/a.txt", "the person's\n");
+    f.commit(&["web/a.txt"], "theirs");
+    let committed = clash("web/a.txt", ClashReason::Committed);
+    refused_over(&f, (&f.workflow, 1), &id, &committed).await;
+    f.finish().await;
+
+    // Outside what the new version may write.
+    let (f, id) = stopped_with(&files).await;
+    let narrower = changed_five(&f, "web/new.txt", None).await;
+    let next = next_version(&f, &[narrower], None).await;
+    let outside = clash("web/a.txt", ClashReason::OutsideWrites);
+    refused_over(&f, (&next, 2), &id, &outside).await;
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn starting_without_the_saved_files_is_recorded() {
+    let (f, id) = stopped_with(&[("web/a.txt", "attempt\n")]).await;
+    f.put("web/a.txt", "the person's\n");
+    let runs = f.core.runs();
+    let second = runs
+        .start_without_saved("without".into(), &f.workflow, 1, 5)
+        .await
+        .unwrap();
+    let told = brief(&f, &second).await;
+    let sha = f.git(&["rev-parse", &format!("refs/shadows/saved/{id}")]);
+    let how = format!("git show {}:./", sha.trim());
+    assert!(told.contains(&how) && told.contains("web/a.txt"), "{told}");
+    let saved = runs.attempt(&id).await.unwrap().saved.unwrap();
+    assert!(saved.skipped && saved.restored_at.is_none());
+    // The choice is part of the command.
+    let other = runs.start("without".into(), &f.workflow, 1, 5).await;
+    assert!(matches!(other, Err(RunsError::CommandConflict)));
+    freed(&f, &second.id).await;
+    // What the folder held was in the second attempt's writes: that is what comes back now.
+    f.hold();
+    f.start("s3", 5).await.unwrap();
+    assert_eq!(read(&f, "web/a.txt"), "the person's\n");
+    assert!(has_ref(&f, &id));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_planners_start_cannot_skip_a_clash() {
+    let (f, id) = stopped_with(&[("web/a.txt", "attempt\n")]).await;
+    f.put("web/a.txt", "the person's\n");
+    let grant = planner_grant(&f).await;
+    let refused = f.core.runs().start_for(&grant, &f.workflow, 5).await;
+    let refused = refused.unwrap_err();
+    assert_eq!(refused.code(), "saved_clash");
+    let text = refused.to_string();
+    assert!(text.contains("the person starts without them"), "{text}");
+    assert_eq!(attempts(&f).await, 1);
+    assert!(!restored(&f, &id).await);
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_clash_after_the_check_fails_the_attempt_and_saves_nothing() {
+    let files = [("web/a.txt", "attempt\n"), ("web/new.txt", "attempt\n")];
+    let (f, id) = stopped_with(&files).await;
+    let (reached, go) = f.core.runs().gate_admission_for_tests();
+    let (start, ()) = tokio::join!(f.start("s2", 5), async {
+        reached.await.unwrap();
+        f.put("web/a.txt", "the person's\n");
+        go.send(()).unwrap();
+    });
+    let failed = start.unwrap();
+    assert_eq!(failed.state, AttemptState::Failed);
+    assert!(failed.reason.as_ref().unwrap().contains("web/a.txt"));
+    assert!(failed.saved.is_none() && !has_ref(&f, &failed.id));
+    assert_eq!(status(&f), [" M web/a.txt"]);
+    assert_eq!(read(&f, "web/a.txt"), "the person's\n");
+    assert!(!held(&f, &failed.id).await && !restored(&f, &id).await);
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_restore_that_fails_halfway_is_undone() {
+    let (f, id) = at_work().await;
+    f.put("web/a.txt", "attempt\n");
+    f.put("web/f0.txt", "staged\n");
+    f.git(&["add", "web/f0.txt"]);
+    for n in 0..9 {
+        f.put(&format!("web/f{n}.txt"), "attempt\n");
+    }
+    f.core.runs().stop(&id).await.unwrap();
+    // A folder with somebody's ignored file stands where the sixth goes.
+    std::fs::write(f.root.join(".git/info/exclude"), "*.ignored\n").unwrap();
+    f.put("web/f4.txt/x.ignored", "somebody's\n");
+    let failed = f.start("s2", 5).await.unwrap();
+    assert_eq!(failed.state, AttemptState::Failed);
+    assert!(failed.reason.as_ref().unwrap().contains("web/f4.txt"));
+    assert!(failed.saved.is_none());
+    assert_eq!(status(&f), Vec::<String>::new());
+    assert_eq!(read(&f, "web/f4.txt/x.ignored"), "somebody's\n");
+    assert!(!held(&f, &failed.id).await && !restored(&f, &id).await);
+    let saved = format!("refs/shadows/saved/{id}");
+    let changed = f.git(&["diff", "--name-only", "HEAD", &saved]);
+    assert_eq!(changed.lines().count(), 10, "{changed}");
+
+    std::fs::remove_dir_all(f.root.join("web/f4.txt")).unwrap();
+    f.hold();
+    f.start("s3", 5).await.unwrap();
+    assert_eq!(status(&f).len(), 10);
+    assert_eq!(f.git(&["show", ":web/f0.txt"]), "staged\n");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn an_undo_that_fails_keeps_the_scope() {
+    let f = fixture().await;
+    f.put("backend/app/a.txt", "start\n");
+    f.commit(&["backend/app/a.txt"], "seed");
+    let blob = f.git(&["rev-parse", "HEAD:backend/app/a.txt"]);
+    let (id, _) = f.begin(3).await;
+    f.put("backend/app/a.txt", "attempt\n");
+    f.put("backend/app/new.txt", "attempt\n");
+    f.core.runs().stop(&id).await.unwrap();
+    std::fs::write(f.root.join(".git/info/exclude"), "*.ignored\n").unwrap();
+    f.put("backend/app/new.txt/x.ignored", "somebody's\n");
+    // HEAD's own content cannot be read, so what was put back cannot be taken out again.
+    let (folder, name) = blob.trim().split_at(2);
+    let object = f.root.join(".git/objects").join(folder).join(name);
+    let away = f.root.join(".git/away");
+    std::fs::rename(&object, &away).unwrap();
+
+    let failed = f.start("s2", 3).await.unwrap();
+    assert_eq!(failed.state, AttemptState::Failed);
+    assert_eq!(read(&f, "backend/app/a.txt"), "attempt\n");
+    assert!(held(&f, &failed.id).await);
+    let other = f.start("other", 4).await;
+    assert!(
+        matches!(other, Err(RunsError::Overlap { task: 3 })),
+        "{other:?}"
+    );
+    assert!(f.core.runs().stop(&failed.id).await.is_err());
+    assert!(held(&f, &failed.id).await);
+
+    std::fs::rename(&away, &object).unwrap();
+    let stopped = f.core.runs().stop(&failed.id).await.unwrap();
+    assert!(stopped.saved.is_none());
+    assert!(!held(&f, &failed.id).await && !restored(&f, &id).await);
+    assert_eq!(status(&f), Vec::<String>::new());
+    f.hold();
+    f.start("other", 4).await.unwrap();
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_carried_task_in_a_new_version_gets_the_save() {
+    let (f, id) = stopped_with(&[("web/a.txt", "attempt\n")]).await;
+    let next = next_version(&f, &[], Some((5, 8))).await;
+    let runs = f.core.runs();
+    runs.choose_executor_for_test(&next, 8, "claude-code", "fake-large", Some("high"))
+        .await
+        .unwrap();
+    f.hold();
+    runs.start("v2".into(), &next, 2, 8).await.unwrap();
+    assert_eq!(read(&f, "web/a.txt"), "attempt\n");
+    assert!(restored(&f, &id).await);
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn another_task_with_the_same_number_gets_nothing() {
+    let (f, id) = stopped_with(&[("web/a.txt", "attempt\n")]).await;
+    let edit = [PlanOp::TaskRemove { number: 5 }, task(5, "web/**")];
+    let next = next_version(&f, &edit, None).await;
+    let runs = f.core.runs();
+    runs.choose_executor_for_test(&next, 5, "claude-code", "fake-large", Some("high"))
+        .await
+        .unwrap();
+    let started = runs.start("v2".into(), &next, 2, 5).await.unwrap();
+    let told = brief(&f, &started).await;
+    assert!(!told.contains("Attempt 1"), "{told}");
+    assert_eq!(status(&f), Vec::<String>::new());
+    assert!(!restored(&f, &id).await && has_ref(&f, &id));
+    freed(&f, &started.id).await;
+    // Files that were never saved are not handed to it either.
+    f.put("web/a.txt", "the person's\n");
+    sqlx::query("DELETE FROM run_attempts WHERE id=?")
+        .bind(started.id.as_str())
+        .execute(f.storage.reader())
+        .await
+        .unwrap();
+    let refused = runs.start("v2-again".into(), &next, 2, 5).await;
+    assert!(
+        matches!(refused, Err(RunsError::DirtyScope { .. })),
+        "{refused:?}"
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn reading_a_task_puts_nothing_back() {
+    let (f, id) = stopped_with(&[("web/a.txt", "attempt\n")]).await;
+    let start = f.core.runs().task(&f.workflow, 1, 5).await.unwrap().start;
+    assert!(start.allowed && start.clash.is_empty(), "{start:?}");
+    assert_eq!(status(&f), Vec::<String>::new());
+    assert!(!restored(&f, &id).await && has_ref(&f, &id));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_refused_start_puts_nothing_back() {
+    let (f, id) = stopped_with(&[("web/a.txt", "attempt\n")]).await;
+    let needs = changed_five(&f, "web/**", Some("missing/x.rs")).await;
+    let next = next_version(&f, &[needs], None).await;
+    let refused = f.core.runs().start("v2".into(), &next, 2, 5).await;
+    assert!(
+        matches!(refused, Err(RunsError::MissingInput { .. })),
+        "{refused:?}"
+    );
+    assert_eq!(status(&f), Vec::<String>::new());
+    assert!(!restored(&f, &id).await && has_ref(&f, &id));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_start_whose_session_fails_saves_the_files_again() {
+    let (f, id) = stopped_with(&[("web/a.txt", "attempt\n")]).await;
+    let runs = f.core.runs();
+    let choose = async |model: &str| {
+        sqlx::query("UPDATE run_task_executors SET model=?")
+            .bind(model)
+            .execute(f.storage.reader())
+            .await
+            .unwrap();
+    };
+    choose("retired").await;
+    let failed = runs.start("gone".into(), &f.workflow, 1, 5).await.unwrap();
+    assert_eq!(failed.state, AttemptState::Failed);
+    assert!(restored(&f, &id).await);
+    assert_eq!(status(&f), Vec::<String>::new());
+    assert_eq!(saved_text(&f, &failed.id, "", "web/a.txt"), "attempt\n");
+    choose("fake-large").await;
+    f.hold();
+    f.start("s3", 5).await.unwrap();
+    assert_eq!(read(&f, "web/a.txt"), "attempt\n");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_file_the_cleaning_could_not_move_is_no_clash() {
+    let (f, id) = at_work().await;
+    std::fs::write(f.root.join(".git/info/exclude"), "*.ignored\n").unwrap();
+    f.put("web/a.txt", "attempt\n");
+    std::fs::remove_file(f.root.join("web/b.txt")).unwrap();
+    f.put("web/b.txt/kept.ignored", "somebody's\n");
+    f.core.runs().stop(&id).await.unwrap();
+    assert_eq!(status(&f), [" D web/b.txt"]);
+    let start = f.core.runs().task(&f.workflow, 1, 5).await.unwrap().start;
+    assert!(start.allowed, "{start:?}");
+    f.hold();
+    f.start("s2", 5).await.unwrap();
+    assert_eq!(status(&f), [" M web/a.txt", " D web/b.txt"]);
+    assert_eq!(read(&f, "web/b.txt/kept.ignored"), "somebody's\n");
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_restore_asks_no_planner_for_a_note() {
+    let (f, id) = stopped_with(&[("web/a.txt", "attempt\n")]).await;
+    let warm = f.core.codebase().hold(&f.project).await;
+    follow_files(&f).await;
+    let turn = f.core.codebase().hold(&f.project).await;
+    f.hold();
+    f.start("s2", 5).await.unwrap();
+    f.put("person.md", "seen\n");
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    assert!(restored(&f, &id).await);
+    assert_eq!(read(&f, "web/a.txt"), "attempt\n");
+    assert_eq!(turn.changed().await, ["person.md"]);
+    drop((turn, warm));
+    f.release();
     f.core
         .shut_down(Duration::from_secs(5), std::future::pending())
         .await

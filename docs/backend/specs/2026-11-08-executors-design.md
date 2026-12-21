@@ -169,6 +169,19 @@ scope is freed, so the folder is clean for the next task and its checks.
 - Stop does not wait for a running check: the scope stays held until the check ends, then the
   files are set aside.
 
+**The next attempt gets them back (amended 2026-12-21).** When the same task starts again, in this
+version or a later one that carries it (recorded ancestry, not the number), its newest copy is put
+back after the start is admitted and before the session opens. The first prompt names the attempt
+that left the files.
+
+- It is all or nothing. Start is refused with `saved_clash` while a saved file has uncommitted
+  changes in the folder, was committed since, or is outside this version's `writes`; the task page
+  names each file with its reason.
+- The person clears those files, or starts without the saved ones (`without_saved`). That is
+  recorded, no later start asks again, and the copy stays. A project agent has no such choice.
+- A return that fails halfway is undone, the attempt is `Failed` with the reason, and the copy stays
+  whole. When the undo fails too, the scope stays held until a Stop or a restart undoes it.
+
 ### 5.1 The Planner judges (Mohammed, 2026-11-11)
 
 Evidence: the first run of slice 1 on a real Go project. T1 committed and said its Compose file

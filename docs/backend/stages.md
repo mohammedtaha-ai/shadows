@@ -88,7 +88,7 @@ commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --
   --test runs_routes`
 
 #### B-322 · The task's next attempt gets its saved work back
-- Status: todo
+- Status: done
 - Plan: the same file, section B-322
 - Read:
   - whole: `saved.rs`, `store/saved.rs`, `ready.rs`, `runs_attempts/saved_work.rs`,

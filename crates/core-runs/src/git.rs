@@ -2,7 +2,7 @@
 //!
 //! Each call is one `git` child with the folder as its working directory and
 //! no shell between. Paths are relative to the project folder, with `/`.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -31,6 +31,11 @@ pub(crate) struct Standing {
 impl Standing {
     pub(crate) fn in_folder(&self) -> bool {
         self.folder != GONE
+    }
+
+    /// The index entry, `<mode> <blob>`; none when the path is not in the index.
+    pub(crate) fn staged(&self) -> Option<&String> {
+        Some(&self.staged).filter(|entry| *entry != UNSTAGED)
     }
 }
 
@@ -392,8 +397,7 @@ impl Git {
         paths: &[String],
         message: &str,
     ) -> Result<String, String> {
-        let unique = crate::model::AttemptId::generate();
-        let index = std::env::temp_dir().join(format!("shadows-index-{unique}"));
+        let index = Self::own_index();
         let text = index.to_string_lossy().into_owned();
         let made = self
             .copy_with(&[("GIT_INDEX_FILE", text.as_str())], paths, message)
@@ -403,6 +407,69 @@ impl Git {
         self.run(&["update-ref", &format!("refs/shadows/saved/{name}"), &sha])
             .await?;
         Ok(sha)
+    }
+
+    /// Drops the copy `copy_paths` made under `name`.
+    pub(crate) async fn drop_copy(&self, name: &str) -> Result<(), String> {
+        self.run(&["update-ref", "-d", &format!("refs/shadows/saved/{name}")])
+            .await
+            .map(|_| ())
+    }
+
+    /// A new index file of Shadows' own, outside the project.
+    fn own_index() -> PathBuf {
+        let unique = crate::model::AttemptId::generate();
+        std::env::temp_dir().join(format!("shadows-index-{unique}"))
+    }
+
+    /// Whether the folder holds each of `paths` as `commit` does, in their order; no commit
+    /// holds none. Git compares them, so a file it wrote with other line endings is the same.
+    pub(crate) async fn folder_is(
+        &self,
+        commit: Option<&str>,
+        paths: &[String],
+    ) -> Result<Vec<bool>, String> {
+        let held = self.entries_at(commit, paths).await?;
+        let mut differ = HashSet::new();
+        if let Some(commit) = commit.filter(|_| !held.is_empty()) {
+            let index = Self::own_index();
+            let text = index.to_string_lossy().into_owned();
+            let compared = self
+                .differing(&[("GIT_INDEX_FILE", text.as_str())], commit, paths)
+                .await;
+            let _ = tokio::fs::remove_file(&index).await;
+            differ = compared?;
+        }
+        let standing = self.standing(paths).await?;
+        Ok(paths
+            .iter()
+            .zip(standing)
+            .map(|(path, now)| match held.contains_key(path) {
+                true => now.in_folder() && !differ.contains(path),
+                false => !now.in_folder(),
+            })
+            .collect())
+    }
+
+    /// The files among `paths` whose content in the folder is not `commit`'s, read through
+    /// `index`, which this fills.
+    async fn differing(
+        &self,
+        index: &[(&str, &str)],
+        commit: &str,
+        paths: &[String],
+    ) -> Result<HashSet<String>, String> {
+        self.run_with(&["read-tree", commit], index).await?;
+        let mut differ = HashSet::new();
+        for chunk in paths.chunks(AT_ONCE) {
+            let mut args = vec!["diff", "--name-only", "-z", "--no-ext-diff"];
+            args.extend(["--no-renames", "--relative", "--"]);
+            args.extend(chunk.iter().map(String::as_str));
+            let out = self.run_with(&args, index).await?;
+            let names = String::from_utf8_lossy(&out).into_owned();
+            differ.extend(names.split('\0').map(str::to_string));
+        }
+        Ok(differ)
     }
 
     async fn copy_with(
@@ -514,6 +581,11 @@ impl Git {
             (Some(_), Some(head)) => self.write_file(head, path).await?,
             _ => self.remove_file(path).await?,
         }
+        self.stage_as(path, entry).await
+    }
+
+    /// Sets `path`'s entry in the project's index to `entry`, or drops it.
+    pub(crate) async fn stage_as(&self, path: &str, entry: Option<&String>) -> Result<(), String> {
         let prefix = self.prefix().await.unwrap_or_default();
         let args = Self::stage_args(&prefix, path, entry)?;
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -523,7 +595,7 @@ impl Git {
     /// Writes `path` in the folder as `commit` has it, and nothing in the index. Git would
     /// remove a folder that stands at the path, or a file that stands where one of its folders
     /// goes, whoever made them: both are refused.
-    async fn write_file(&self, commit: &str, path: &str) -> Result<(), String> {
+    pub(crate) async fn write_file(&self, commit: &str, path: &str) -> Result<(), String> {
         let full = self.root.join(path);
         // Only an empty folder goes: it holds nobody's file.
         let _ = tokio::fs::remove_dir(&full).await;
@@ -543,7 +615,7 @@ impl Git {
     }
 
     /// Removes the file at `path` and the folders it leaves empty.
-    async fn remove_file(&self, path: &str) -> Result<(), String> {
+    pub(crate) async fn remove_file(&self, path: &str) -> Result<(), String> {
         use std::io::ErrorKind::{NotADirectory, NotFound};
         let full = self.root.join(path);
         let found = tokio::fs::symlink_metadata(&full).await;

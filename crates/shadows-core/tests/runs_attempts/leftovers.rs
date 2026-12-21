@@ -28,10 +28,11 @@ async fn continued(state: &str) {
         }),
         "{entries:?}"
     );
-    assert_eq!(
-        std::fs::read_to_string(f.root.join("backend/app/a.php")).unwrap(),
-        "unfinished\n"
-    );
+    // The turn ends at once, and the files it was given are then set aside as its own.
+    super::saved_work::freed(&f, &next.id).await;
+    let saved = f.state_of(&next).await.saved.unwrap();
+    assert_eq!(saved.files[0].path, "backend/app/a.php");
+    assert!(!f.root.join("backend/app/a.php").exists());
     f.finish().await;
 }
 

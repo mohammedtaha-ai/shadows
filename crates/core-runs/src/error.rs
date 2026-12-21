@@ -2,6 +2,8 @@
 use core_db::StorageError;
 use core_plans::TaskParent;
 
+use crate::model::{ClashReason, SavedClash};
+
 #[derive(Debug, thiserror::Error)]
 pub enum RunsError {
     #[error("choose an executor before starting the task")]
@@ -43,6 +45,12 @@ pub enum RunsError {
     NotGit,
     #[error("uncommitted changes inside the task's writes: {}", paths.join(", "))]
     DirtyScope { paths: Vec<String> },
+    #[error(
+        "files an earlier attempt of this task left cannot be put back: {}; clear them and start \
+         again, or the person starts without them on the task page",
+        RunsError::clashing(files)
+    )]
+    SavedClash { files: Vec<SavedClash> },
     #[error("the task's required files do not exist: {}", paths.join(", "))]
     MissingInput { paths: Vec<String> },
     #[error("the task's required files cannot be checked: {0}")]
@@ -156,6 +164,7 @@ impl RunsError {
             Self::Overlap { .. } => "overlap",
             Self::NotGit => "not_git",
             Self::DirtyScope { .. } => "dirty_scope",
+            Self::SavedClash { .. } => "saved_clash",
             Self::MissingInput { .. } => "missing_input",
             Self::InputUnavailable(_) => "input_unavailable",
             Self::AlreadyCommitted => "already_committed",
@@ -205,6 +214,7 @@ impl RunsError {
                 | Self::Overlap { .. }
                 | Self::NotGit
                 | Self::DirtyScope { .. }
+                | Self::SavedClash { .. }
                 | Self::MissingInput { .. }
                 | Self::InputUnavailable(_)
                 | Self::BadScope(_)
@@ -218,6 +228,22 @@ impl RunsError {
             core_plans::PlansError::Storage(StorageError::NotFound(_)) => Self::NotFound,
             other => Self::Unavailable(other.to_string()),
         }
+    }
+
+    /// Each path with what stops its return, as a person reads them.
+    fn clashing(files: &[SavedClash]) -> String {
+        files
+            .iter()
+            .map(|file| {
+                let why = match file.why {
+                    ClashReason::Changed => "uncommitted changes in the folder",
+                    ClashReason::Committed => "committed since",
+                    ClashReason::OutsideWrites => "outside the task's writes",
+                };
+                format!("{} ({why})", file.path)
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
     /// `T1, plan … T2`: the tasks a refusal names, as a person reads them.

@@ -276,6 +276,24 @@ pub enum SavedState {
     Left,
 }
 
+/// A saved file that cannot be put back as things stand, and why.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct SavedClash {
+    pub path: String,
+    pub why: ClashReason,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ClashReason {
+    /// It has uncommitted changes in the project folder.
+    Changed,
+    /// A commit changed it since the files were saved.
+    Committed,
+    /// It lies outside what this version of the task may write.
+    OutsideWrites,
+}
+
 /// What an attempt did to a file, against the commit it worked on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -595,12 +613,14 @@ pub struct StartAnswer {
     pub allowed: bool,
     /// The refusal's opaque id, the same a refused Start answers: `waiting`,
     /// `task_busy`, `overlap`, `not_git`, `dirty_scope`, `not_frozen`,
-    /// `superseded`, `archived` or `bad_scope`.
+    /// `superseded`, `archived`, `bad_scope` or `saved_clash`.
     #[schema(required)]
     pub code: Option<String>,
     /// The text to show beside Start.
     #[schema(required)]
     pub reason: Option<String>,
+    /// With `saved_clash`, each saved file that cannot be put back; empty otherwise.
+    pub clash: Vec<SavedClash>,
 }
 
 /// A task this one waits on through a `needs` link: a task of the same

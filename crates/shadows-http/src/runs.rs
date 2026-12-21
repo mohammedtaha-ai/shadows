@@ -30,6 +30,10 @@ type TaskPath = Path<(WorkflowId, i64, u32)>;
 pub(super) struct StartAttempt {
     /// The idempotency key: the same key and body answer the first attempt.
     command_id: String,
+    /// Start on the folder as it is, leaving aside the files an earlier attempt left: the
+    /// person's answer to `saved_clash`.
+    #[serde(default)]
+    without_saved: bool,
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
@@ -228,7 +232,7 @@ pub(super) async fn attempts(
         (
             status = 409,
             description = "Start refused, with the code a task's `start` answers: waiting, \
-                           task_busy, overlap, not_git, dirty_scope, missing_input, \
+                           task_busy, overlap, not_git, dirty_scope, saved_clash, missing_input, \
                            input_unavailable, not_frozen, superseded, archived, bad_scope; \
                            no_executor_choice or command_conflict",
             body = RunRefusal,
@@ -243,10 +247,14 @@ pub(super) async fn start(
 ) -> Result<(StatusCode, Json<Attempt>), RunFailure> {
     let core = s.core.clone();
     let attempt = Transport::detached_as(async move {
-        core.runs()
-            .start(body.command_id, &workflow, version, task)
-            .await
-            .map_err(RunFailure::from)
+        let (runs, command) = (core.runs(), body.command_id);
+        let started = if body.without_saved {
+            runs.start_without_saved(command, &workflow, version, task)
+                .await
+        } else {
+            runs.start(command, &workflow, version, task).await
+        };
+        started.map_err(RunFailure::from)
     })
     .await?;
     Ok((StatusCode::CREATED, Json(attempt)))

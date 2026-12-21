@@ -2026,6 +2026,14 @@
         ],
         "type": "string"
       },
+      "ClashReason": {
+        "enum": [
+          "changed",
+          "committed",
+          "outside_writes"
+        ],
+        "type": "string"
+      },
       "ColumnRef": {
         "additionalProperties": false,
         "properties": {
@@ -10427,7 +10435,7 @@
         "type": "object"
       },
       "RunRefusal": {
-        "description": "A run Core refused. `code` is Core's opaque id (`waiting`, `task_busy`,\n`overlap`, `not_git`, `dirty_scope`, `not_frozen`, `superseded`,\n`archived`, `bad_scope`, `command_conflict`, `no_executor_choice`,\n`executor_not_offered`, `catalog_unavailable`); `reason` is the text to show.",
+        "description": "A run Core refused. `code` is Core's opaque id (`waiting`, `task_busy`,\n`overlap`, `not_git`, `dirty_scope`, `saved_clash`, `not_frozen`, `superseded`,\n`archived`, `bad_scope`, `command_conflict`, `no_executor_choice`,\n`executor_not_offered`, `catalog_unavailable`); `reason` is the text to show.",
         "properties": {
           "code": {
             "type": "string"
@@ -10475,6 +10483,22 @@
         "required": [
           "command_id",
           "body"
+        ],
+        "type": "object"
+      },
+      "SavedClash": {
+        "description": "A saved file that cannot be put back as things stand, and why.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "why": {
+            "$ref": "#/components/schemas/ClashReason"
+          }
+        },
+        "required": [
+          "path",
+          "why"
         ],
         "type": "object"
       },
@@ -11296,8 +11320,15 @@
           "allowed": {
             "type": "boolean"
           },
+          "clash": {
+            "description": "With `saved_clash`, each saved file that cannot be put back; empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/SavedClash"
+            },
+            "type": "array"
+          },
           "code": {
-            "description": "The refusal's opaque id, the same a refused Start answers: `waiting`,\n`task_busy`, `overlap`, `not_git`, `dirty_scope`, `not_frozen`,\n`superseded`, `archived` or `bad_scope`.",
+            "description": "The refusal's opaque id, the same a refused Start answers: `waiting`,\n`task_busy`, `overlap`, `not_git`, `dirty_scope`, `not_frozen`,\n`superseded`, `archived`, `bad_scope` or `saved_clash`.",
             "type": [
               "string",
               "null"
@@ -11314,7 +11345,8 @@
         "required": [
           "allowed",
           "code",
-          "reason"
+          "reason",
+          "clash"
         ],
         "type": "object"
       },
@@ -11324,6 +11356,10 @@
           "command_id": {
             "description": "The idempotency key: the same key and body answer the first attempt.",
             "type": "string"
+          },
+          "without_saved": {
+            "description": "Start on the folder as it is, leaving aside the files an earlier attempt left: the\nperson's answer to `saved_clash`.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -28508,7 +28544,7 @@
                 }
               }
             },
-            "description": "Start refused, with the code a task's `start` answers: waiting, task_busy, overlap, not_git, dirty_scope, missing_input, input_unavailable, not_frozen, superseded, archived, bad_scope; no_executor_choice or command_conflict"
+            "description": "Start refused, with the code a task's `start` answers: waiting, task_busy, overlap, not_git, dirty_scope, saved_clash, missing_input, input_unavailable, not_frozen, superseded, archived, bad_scope; no_executor_choice or command_conflict"
           },
           "500": {
             "content": {

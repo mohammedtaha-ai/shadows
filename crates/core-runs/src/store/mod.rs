@@ -240,10 +240,40 @@ impl RunsStore {
             })
             .await
     }
-    /// The latest attempt decides whether dirty work may be carried on.
+    /// Where `task` of `workflow` stands in its plan's versions: itself and each recorded
+    /// ancestor, with the number it has there. A number alone names another task as well.
+    async fn copies_in(
+        conn: &mut SqliteConnection,
+        workflow: &WorkflowId,
+        task: u32,
+    ) -> Result<Vec<(WorkflowId, u32)>, RunsError> {
+        let lineage = Plans::task_lineage_in(conn, workflow, task)
+            .await
+            .map_err(RunsError::from_plans)?;
+        let mut copies = vec![(workflow.clone(), task)];
+        let mut next = Some(workflow.clone());
+        // A version is loaded only while an ancestor is still to be found.
+        while copies.len() < lineage.len()
+            && let Some(id) = next.take()
+        {
+            let version = Plans::version_in(conn, &id)
+                .await
+                .map_err(RunsError::from_plans)?;
+            if id != *workflow
+                && let Some(copy) = version.tasks.iter().find(|t| lineage.contains(&t.id))
+            {
+                copies.push((id, copy.content.number));
+            }
+            next = version.previous;
+        }
+        Ok(copies)
+    }
+
+    /// The latest attempt at the task or an ancestor decides whether dirty work may be
+    /// carried on.
     pub async fn last_ended(
         &self,
-        workflows: &[WorkflowId],
+        workflow: &WorkflowId,
         task: u32,
     ) -> Result<Option<Attempt>, RunsError> {
         let mut read = self
@@ -253,7 +283,7 @@ impl RunsStore {
             .await
             .map_err(StorageError::from)?;
         let mut latest: Option<(String, bool, String)> = None;
-        for workflow in workflows {
+        for (workflow, task) in Self::copies_in(&mut read, workflow, task).await? {
             let candidate: Option<(String, bool, String)> = sqlx::query_as(
                 "SELECT id, released_at IS NOT NULL, started_at FROM run_attempts
                  WHERE workflow_id=? AND task=? ORDER BY started_at DESC, id DESC LIMIT 1",
