@@ -64,6 +64,9 @@ Every task may also touch, beside its own list:
 
 The report names each file changed that way and why. A product file outside the list: stop and report.
 
+Write a task's tests before its code, and see them fail for the right reason. `target/` was emptied on
+2026-12-21, so the first build is a full one.
+
 Every task's checks: `cargo test -p core-runs`; `cargo test -p shadows-core --test runs_attempts
 <module>` for each module it adds or changes, then the whole `--test runs_attempts` once before its
 commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --test contract_tests
