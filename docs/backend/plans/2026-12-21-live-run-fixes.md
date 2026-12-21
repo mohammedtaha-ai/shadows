@@ -188,7 +188,7 @@ declines any pending vision, map or roadmap proposal, and any decision, the Plan
 
 ---
 
-## 3 · Large fixes (decisions for Mohammed, then a plan each)
+## 3 · Large fixes (decided by Mohammed 2026-12-21; each gets its own plan before stages)
 
 ### L1 · Wake the Planner less (F2, F9, F15, F29, F32)
 
@@ -203,8 +203,8 @@ context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
 3. `vision_propose` takes a list, so one field's cards are one call (`Design`, MCP).
 4. The plan page's spend line adds the Planner's wakes and cache-read tokens for that plan.
 
-**Decision needed:** whether an approval should wake the Planner by itself, or only ride the
-next wake. **Done when:** the same Setup + Accounts brief costs at least 40% fewer Planner
+**Decided (2026-12-21):** as proposed. An approval does not wake the Planner by itself; it
+rides the next wake. The person can still wake it now from the card. **Done when:** the same Setup + Accounts brief costs at least 40% fewer Planner
 cache-read tokens, with the same corrections found.
 
 ### L2 · What "Waiting for you" lists (F18, F52)
@@ -213,6 +213,11 @@ cache-read tokens, with the same corrections found.
 "Nothing is waiting for you" while the Planner's D1, D2 and B8 waited. **Decision needed:** list
 the Planner's pending cards and decisions too (grouped by thread, linking back to the card), or
 rename the page to what it is.
+
+**Decided (2026-12-21):** list them. The page shows everything waiting on the person, the
+Planner's pending cards and decisions included. It also takes what B-312 left: a Planner tool
+to withdraw its own card, and F5 (a pending map proposal stays valid when an approved vision
+change touches no goal it serves).
 
 ### L3 · Language servers as manifests that adapt to the project (F6, F14; Mohammed, 2026-12-21)
 
@@ -227,7 +232,8 @@ A server is a manifest, not code. A manifest carries:
 `codebase` and `shadows-lsp` keep process management, requests, backoff and reporting. The same
 manifest tells the index which extensions are which language (S3 moves here: the inventory
 tests that assert `.py` and `.php` have no language change with it). A manifest the
-person adds needs their approval once, like a native extension. Amends
+person adds needs their approval once, like a native extension. **Decided (2026-12-21):**
+approved. Amends
 `docs/backend/specs/2026-11-13-language-servers-design.md`.
 
 ### L4 · Executors share one working tree (F43, F44, F46)
@@ -240,6 +246,8 @@ tasks' checks then read "inconclusive". **Options:**
 
 (b) fits what we saw and is smaller. (a) also allows truly parallel work. Either way, Stop
 asks for confirmation and says what happens to the files.
+
+**Decided (2026-12-21):** (b), with the Stop confirmation.
 
 ### Web defects to schedule with these
 
