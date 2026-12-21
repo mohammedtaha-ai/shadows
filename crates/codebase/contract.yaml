@@ -280,6 +280,9 @@ functions:
       # (LICENSE-claude-plugins-official) with Shadows' install lines. typescript
       # departs: it runs TypeScript 7's `tsc --lsp --stdio`, since TypeScript 7 ships
       # no tsserver.js (spec 2026-11-13-language-servers-design, Install lines).
+      # A line that installs through a cross-platform toolchain (npm, go, rustup,
+      # gem, dotnet) is written for Windows, macOS and Linux alike; Homebrew gives
+      # macOS clangd and lua; the rest is null where no command is known.
     extension:
       signature: "(path: &str) -> Option<&str>"
     find_command:
@@ -1364,6 +1367,10 @@ tests:
     checks: A symlink (Unix) or junction (Windows) out is excluded link, nothing under it.
   - name: the_catalog_has_the_twelve_servers
     checks: Twelve ids; clangd's extensions hold `.C` and `.c`.
+  - name: a_toolchain_install_line_is_given_for_every_system
+    checks: >
+      Unit test in lsp/catalog.rs. Every entry whose Windows line starts with npm, go,
+      rustup, gem or dotnet has the same line for macOS and Linux.
   - name: a_go_file_wants_gopls
     checks: Ignored, needs gopls. A folder with main.go, touched; gopls Running within 60 s, alone.
   - name: a_new_extension_starts_its_server

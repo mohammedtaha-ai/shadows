@@ -222,23 +222,24 @@ its own only when it needs it.
   thread entry "changed with no reason given", and a Shadows notice asks the Planner why.
   One notice per turn; the answer turn's own changes are checked the same way.
 - **Install lines** are written by us per catalog entry (the upstream manifests carry
-  none), from each plugin's README, and shown by `code_lsp` and Settings › Code. Windows
-  only in this slice; the data has a field per system:
+  none), from each plugin's README, and shown by `code_lsp` and Settings › Code. The data
+  has a field per system. A line through a cross-platform toolchain is the same on every
+  system (2026-12-21, after the Nabd live run on Linux found none):
 
-  | Server | Command | Install (Windows) |
-  |---|---|---|
-  | clangd | `clangd --background-index` | `winget install LLVM.LLVM` |
-  | csharp-ls | `csharp-ls` | `dotnet tool install --global csharp-ls` |
-  | gopls | `gopls` | `go install golang.org/x/tools/gopls@latest` |
-  | jdtls | `jdtls` | none known |
-  | kotlin-lsp | `kotlin-lsp --stdio` | none known |
-  | lua | `lua-language-server` | `winget install LuaLS.lua-language-server` |
-  | intelephense | `intelephense --stdio` | `npm install -g intelephense` |
-  | pyright | `pyright-langserver --stdio` | `npm install -g pyright` |
-  | ruby-lsp | `ruby-lsp` | `gem install ruby-lsp` |
-  | rust-analyzer | `rust-analyzer` | `rustup component add rust-analyzer` |
-  | sourcekit-lsp | `sourcekit-lsp` | none known |
-  | typescript | `tsc --lsp --stdio` | `npm install -g typescript` |
+  | Server | Command | Windows | macOS | Linux |
+  |---|---|---|---|---|
+  | clangd | `clangd --background-index` | `winget install LLVM.LLVM` | `brew install llvm` | none known |
+  | csharp-ls | `csharp-ls` | `dotnet tool install --global csharp-ls` | same | same |
+  | gopls | `gopls` | `go install golang.org/x/tools/gopls@latest` | same | same |
+  | jdtls | `jdtls` | none known | none known | none known |
+  | kotlin-lsp | `kotlin-lsp --stdio` | none known | none known | none known |
+  | lua | `lua-language-server` | `winget install LuaLS.lua-language-server` | `brew install lua-language-server` | none known |
+  | intelephense | `intelephense --stdio` | `npm install -g intelephense` | same | same |
+  | pyright | `pyright-langserver --stdio` | `npm install -g pyright` | same | same |
+  | ruby-lsp | `ruby-lsp` | `gem install ruby-lsp` | same | same |
+  | rust-analyzer | `rust-analyzer` | `rustup component add rust-analyzer` | same | same |
+  | sourcekit-lsp | `sourcekit-lsp` | none known | none known | none known |
+  | typescript | `tsc --lsp --stdio` | `npm install -g typescript` | same | same |
 
   The winget ids are mine and are checked by the builder before they go in. The first
   column is the server's id as the upstream catalog writes it: Lua's is `lua` (its

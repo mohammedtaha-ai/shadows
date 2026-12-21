@@ -18,7 +18,7 @@
     },
     "install": {
       "windows": "winget install LLVM.LLVM",
-      "macos": null,
+      "macos": "brew install llvm",
       "linux": null
     },
     "source": "clangd-lsp@23c304a6387ed2fa207ceff27646d8514ee75235"
@@ -32,8 +32,8 @@
     },
     "install": {
       "windows": "dotnet tool install --global csharp-ls",
-      "macos": null,
-      "linux": null
+      "macos": "dotnet tool install --global csharp-ls",
+      "linux": "dotnet tool install --global csharp-ls"
     },
     "source": "csharp-lsp@23c304a6387ed2fa207ceff27646d8514ee75235"
   },
@@ -46,8 +46,8 @@
     },
     "install": {
       "windows": "go install golang.org/x/tools/gopls@latest",
-      "macos": null,
-      "linux": null
+      "macos": "go install golang.org/x/tools/gopls@latest",
+      "linux": "go install golang.org/x/tools/gopls@latest"
     },
     "source": "gopls-lsp@23c304a6387ed2fa207ceff27646d8514ee75235"
   },
@@ -91,7 +91,7 @@
     },
     "install": {
       "windows": "winget install LuaLS.lua-language-server",
-      "macos": null,
+      "macos": "brew install lua-language-server",
       "linux": null
     },
     "source": "lua-lsp@23c304a6387ed2fa207ceff27646d8514ee75235"
@@ -107,8 +107,8 @@
     },
     "install": {
       "windows": "npm install -g intelephense",
-      "macos": null,
-      "linux": null
+      "macos": "npm install -g intelephense",
+      "linux": "npm install -g intelephense"
     },
     "source": "php-lsp@23c304a6387ed2fa207ceff27646d8514ee75235"
   },
@@ -124,8 +124,8 @@
     },
     "install": {
       "windows": "npm install -g pyright",
-      "macos": null,
-      "linux": null
+      "macos": "npm install -g pyright",
+      "linux": "npm install -g pyright"
     },
     "source": "pyright-lsp@23c304a6387ed2fa207ceff27646d8514ee75235"
   },
@@ -142,8 +142,8 @@
     },
     "install": {
       "windows": "gem install ruby-lsp",
-      "macos": null,
-      "linux": null
+      "macos": "gem install ruby-lsp",
+      "linux": "gem install ruby-lsp"
     },
     "source": "ruby-lsp@23c304a6387ed2fa207ceff27646d8514ee75235"
   },
@@ -156,8 +156,8 @@
     },
     "install": {
       "windows": "rustup component add rust-analyzer",
-      "macos": null,
-      "linux": null
+      "macos": "rustup component add rust-analyzer",
+      "linux": "rustup component add rust-analyzer"
     },
     "source": "rust-analyzer-lsp@23c304a6387ed2fa207ceff27646d8514ee75235"
   },
@@ -194,8 +194,8 @@
     },
     "install": {
       "windows": "npm install -g typescript",
-      "macos": null,
-      "linux": null
+      "macos": "npm install -g typescript",
+      "linux": "npm install -g typescript"
     },
     "source": "typescript-lsp@23c304a6387ed2fa207ceff27646d8514ee75235, its command changed: docs/backend/specs/2026-11-13-language-servers-design.md"
   }
