@@ -46,6 +46,9 @@ type Started = (Wanted, Result<shadows_lsp::Server, shadows_lsp::LspError>);
 
 /// Paths the watcher may hold for the worker before it counts as lost.
 const SEEN_CAPACITY: usize = 8192;
+/// Failed starts in a row after which a scan no longer restarts a server: one that
+/// exits at once would otherwise start again on every scan while files change.
+const MAX_FAILED_STARTS: u32 = 3;
 
 /// What a worker does, one at a time.
 pub(super) enum Job {
@@ -121,6 +124,7 @@ impl Worker {
             files: HashMap::new(),
             known: HashSet::new(),
             started,
+            failures: HashMap::new(),
         };
         let task = tokio::spawn(async move {
             if let Some(before) = before {
@@ -202,6 +206,8 @@ struct Run {
     known: HashSet<String>,
     /// Where a server's start task reports.
     started: mpsc::UnboundedSender<Started>,
+    /// Each wanted server's failed starts in a row; a start that runs clears it.
+    failures: HashMap<String, u32>,
 }
 
 impl Run {
@@ -376,6 +382,7 @@ impl Run {
             Err(_) => HashMap::new(),
         };
         states.retain(|id, _| ids.contains(id.as_str()));
+        self.failures.retain(|id, _| ids.contains(id.as_str()));
         let gone: Vec<String> = self
             .servers
             .keys()
@@ -395,7 +402,13 @@ impl Run {
             }
             match states.get(&server.id) {
                 Some(ServerState::Starting) => continue,
-                Some(ServerState::Failed { .. }) if !retry => continue,
+                Some(ServerState::Failed { .. })
+                    if !retry
+                        || self.failures.get(&server.id).copied().unwrap_or(0)
+                            >= MAX_FAILED_STARTS =>
+                {
+                    continue;
+                }
                 _ => {}
             }
             let Some(executable) = Codebase::find_command(&server.command, &path) else {
@@ -434,13 +447,24 @@ impl Run {
     ) {
         let state = match result {
             Ok(running) => {
+                self.failures.remove(&server.id);
                 let id = server.id.clone();
                 self.servers.insert(id, (server.clone(), Arc::new(running)));
                 ServerState::Running
             }
             Err(error) => {
+                *self.failures.entry(server.id.clone()).or_default() += 1;
                 let error = match error {
                     shadows_lsp::LspError::Exited(Some(line)) => line,
+                    // A server that wrote nothing on stderr (tsc prints its option
+                    // errors on stdout) is named, so the person knows what to check.
+                    shadows_lsp::LspError::Exited(None) => format!(
+                        "`{}` exited at start without a message",
+                        std::iter::once(server.command.as_str())
+                            .chain(server.args.iter().map(String::as_str))
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    ),
                     other => other.to_string(),
                 };
                 tracing::warn!(
