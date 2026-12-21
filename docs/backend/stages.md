@@ -45,9 +45,13 @@ order below, one commit each. Owner of all: `Runs` (`crates/core-runs`).
 Read for every task: the plan's "What the code does today" and "Global constraints", then
 `crates/core-runs/contract.yaml`. Every task may also touch, beside its own list:
 `crates/core-runs/contract.yaml`, `docs/backend/specs/2026-11-08-executors-design.md`,
-`docs/codebase/README.md`, this file, and a test under `crates/shadows-core/tests/runs_attempts/` or
-`crates/shadows/tests/runs_routes*` that asserts the behaviour the task changes. The report names each
-test changed that way and why. Anything else outside the list: stop and report.
+`docs/codebase/README.md`, this file, and:
+- any test under `crates/shadows-core/tests/`, `crates/core-db/tests/` or `crates/shadows/tests/` that
+  asserts the behaviour the task changes, or lists every table, route or tool;
+- a registry those tests read (`crates/shadows/tests/architecture/table-owners.txt` and its
+  neighbours), only to add the task's own table or module.
+
+The report names each file changed that way and why. A product file outside the list: stop and report.
 
 Every task's checks: `cargo test -p core-runs`; `cargo test -p shadows-core --test runs_attempts
 <module>` for each module it adds or changes, then the whole `--test runs_attempts` once before its
@@ -61,11 +65,12 @@ commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --
   `message.rs`, `stop.rs`, `start.rs`, `checks.rs`, `model.rs`, `lib.rs`, `store/mod.rs`;
   `crates/core-db/migrations/0104_attempt_saved.sql` (new), `crates/core-db/contract.yaml`,
   `crates/core-db/tests/fixtures/base_migrations.sha384`, `crates/core-db/tests/migration_checksums.rs`;
-  `crates/shadows-core/tests/runs_attempts.rs`, `runs_attempts/saved_work.rs` (new), and
-  `tests/storage_contract/` only where it lists the tables;
+  `crates/shadows-core/tests/runs_attempts.rs`, `runs_attempts/saved_work.rs` (new);
+  `crates/core-db/tests/storage_contract/schema.rs`,
+  `crates/shadows/tests/architecture/table-owners.txt`, `crates/shadows-core/tests/task_conflicts.rs`;
   `crates/shadows-http/src/openapi.rs`, `api/openapi.json`
 - Done when: the section's tests pass, `cargo test -p core-db`, `cargo test -p shadows-core
-  --test storage_contract`, and `cargo test -p shadows --test openapi
+  --test task_conflicts`, and `cargo test -p shadows --test openapi
   --test runs_routes`
 
 #### B-322 · The task's next attempt gets its saved work back

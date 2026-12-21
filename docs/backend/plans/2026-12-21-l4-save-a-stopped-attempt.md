@@ -114,8 +114,9 @@ Mohammed's approval of this plan also accepts the shared request for the served 
 - **Taking the copy:** `Git::copy_paths(&self, name: &str, paths: &[String], message: &str)`, in
   `git.rs`, writes the copy and changes no file of the project:
   - With a temporary index (`GIT_INDEX_FILE` in a temp file) it reads HEAD's tree, stages exactly
-    `paths` (`git add -A -- <paths>`, at most 100 paths a call, for Windows' command length), and
-    writes the tree.
+    `paths` (`git update-index --add --remove -- <paths>`, at most 100 paths a call, for Windows'
+    command length), and writes the tree. Not `git add -A`: it refuses a file that is staged and
+    ignored, and takes in a whole folder that replaced a deleted file.
   - **The staged copy is kept too.** An executor can `git add` a file and then edit it again. When
     any of `paths` is staged with content that differs from HEAD's, those index entries
     (`git ls-files -s`) first become their own tree and commit: the saved commit's second parent, as
@@ -148,11 +149,18 @@ Mohammed's approval of this plan also accepts the shared request for the served 
   that one path. The copy never holds it. Accepted, and written in the contract.
 - **When it runs:** when an attempt's session has been closed for good and before its scope is freed.
   - Every place that frees a scope goes through it: `release_locked` (`watch.rs`), and
-    `close_if_idle` (`message.rs`), which frees a stopped attempt's scope after a question.
+    `close_if_idle` (`message.rs`), which frees a stopped attempt's scope after a question. Today
+    its first check, `dispatch_barrier`, is true for an ended attempt that still holds its scope,
+    so it returns before freeing it. This task fixes that.
+  - **A contract conflict's stop is one of these endings.** Its files are set aside like any other's,
+    and the next Start finds them. The contract's rule "a conflict stop keeps the executor's
+    uncommitted files" becomes "keeps them aside"; nothing is lost or committed, as before.
   - An attempt with a commit, or with no dirty path of its own, frees its scope at once, as today.
   - Otherwise it needs `checking_lock`. Free: it saves there and then. Held by a running check: a
     background pass waits for it. **Stop never waits:** the session is closed, Stop answers, and
-    until the save ends the scope stays held and a Start of the task answers `TaskBusy`.
+    until the save ends the scope stays held and a Start of the task answers `TaskBusy`. For that,
+    `checks` asks whether the scope is held before it looks for dirty files: `last_ended` skips an
+    unreleased attempt, so the dirty files would answer `DirtyScope` first.
   - What follows a release (the notice, a pending conflict notice, `pump`) follows the save, in the
     same pass, so a notice says what really happened. This holds for Stop, `abandon` and the watch.
   - Lock order: `checking_lock`, then the thread's message lock; never the other way. After
@@ -239,7 +247,8 @@ code map rows for both `saved.rs`; `core-db`'s contract and migration catalog.
   - `checks` finds it. It only reads, so the task page shows it before anyone presses Start:
     `start.allowed` is false with the code `saved_clash`, the paths, and which of the three each is.
   - The person clears the paths and starts again, or chooses **"Start without them"**: the Start
-    route takes `without_saved: true`, part of the command's fingerprint. The row records
+    route takes `without_saved: true`, part of the command's fingerprint. `Runs::start` keeps its
+    signature: the choice is a second method, and both call one private body. The row records
     `skipped_by`, so no later start asks again; the ref stays, and the brief names the paths and
     how to read the save (`git show <sha>:<path>`).
   - A project agent's `task_start` has no such choice. Its refusal says the person decides on the
