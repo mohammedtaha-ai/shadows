@@ -11,6 +11,8 @@ impl Runs {
     /// the end is confirmed. An attempt that already left `Running` keeps its
     /// state; its session is closed all the same. A session that could not be
     /// terminated or closed keeps its scope held, and the Stop is refused.
+    /// Files it left are set aside first; a check running in the folder holds
+    /// that up in the background, and the Stop answers without waiting for it.
     pub async fn stop(&self, attempt: &AttemptId) -> Result<Attempt, RunsError> {
         self.stop_by(attempt, Stopper::Person).await
     }
@@ -39,16 +41,31 @@ impl Runs {
                 self.inner.store.mark_notice_sent(attempt).await?;
             }
         }
-        self.release(attempt, &current.thread_id).await?;
-        let now = self.inner.store.get(attempt).await?;
+        let thread = &current.thread_id;
+        let freed = self.release(attempt, thread).await?;
+        let (runs, stopped) = (self.clone(), attempt.clone());
+        let then = async move { runs.after_stop(&stopped, owed).await };
+        self.once_free(freed, attempt, thread, then).await;
+        self.inner.store.get(attempt).await
+    }
+
+    /// What a Stop tells once the attempt's files are settled, so a notice says what became
+    /// of them.
+    async fn after_stop(&self, attempt: &AttemptId, owed: bool) {
+        let now = match self.inner.store.get(attempt).await {
+            Ok(now) => now,
+            Err(error) => {
+                tracing::warn!(%attempt, %error, "runs.notify_due_failed");
+                return;
+            }
+        };
         if owed && let Err(error) = self.notify(&now).await {
             tracing::warn!(%attempt, %error, "runs.notify_due_failed");
         }
         if let Err(error) = self.retry_conflict_notice(&now).await {
             tracing::warn!(%attempt, %error, "runs.conflict_notice_pending");
         }
-        self.pump(&current.thread_id).await;
-        Ok(now)
+        self.pump(&now.thread_id).await;
     }
 
     /// A project agent's Stop of `attempt`, a task of its own project's plan: the

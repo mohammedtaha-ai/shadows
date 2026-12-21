@@ -70,7 +70,7 @@ commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --
 --test architecture --test codemap`; and `docs/backend/AGENTS.md` rule 5.
 
 #### B-321 · An attempt that ends without a commit has its own files saved
-- Status: todo
+- Status: done
 - Plan: docs/backend/plans/2026-12-21-l4-save-a-stopped-attempt.md, section B-321
 - Touch: `crates/core-runs/src/`: `saved.rs` (new), `store/saved.rs` (new), `git.rs`, `watch.rs`,
   `message.rs`, `stop.rs`, `start.rs`, `checks.rs`, `model.rs`, `lib.rs`, `store/mod.rs`;

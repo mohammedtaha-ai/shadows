@@ -707,8 +707,8 @@ async fn planner_can_stop_a_nonending_executor() {
     f.finish().await;
 }
 
-/// The executor's uncommitted work stays in the folder after its conflict
-/// stop: nothing is reset or committed, and the next Start sees it.
+/// The executor's uncommitted work is set aside after its conflict stop:
+/// nothing is lost or committed, and the folder is as its last commit left it.
 #[tokio::test]
 async fn conflict_keeps_uncommitted_files() {
     let f = fixture().await;
@@ -722,12 +722,9 @@ async fn conflict_keeps_uncommitted_files() {
         .unwrap();
     f.release();
     f.conflict_until(&attempt, |c| !c.scope_held).await;
-    assert_eq!(
-        std::fs::read_to_string(f.root.join("lib/wip.rs")).unwrap(),
-        "half done\n"
-    );
-    let status = git(&f.root, &["status", "--porcelain"]);
-    assert!(status.contains("?? lib/wip.rs"), "{status}");
+    let saved = format!("refs/shadows/saved/{}:lib/wip.rs", attempt.id);
+    assert_eq!(git(&f.root, &["show", &saved]), "half done\n");
+    assert_eq!(git(&f.root, &["status", "--porcelain"]), "");
     assert_eq!(git(&f.root, &["rev-list", "--count", "HEAD"]).trim(), "1");
     let again = f.core.runs().start("s2".into(), &f.workflow, 1, 1).await;
     assert!(again.is_ok(), "{again:?}");

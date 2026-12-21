@@ -34,6 +34,8 @@ mod project_state;
 mod rechecks;
 #[path = "runs_attempts/report.rs"]
 mod report;
+#[path = "runs_attempts/saved_work.rs"]
+mod saved_work;
 #[path = "runs_attempts/stops.rs"]
 mod stops;
 #[path = "runs_attempts/usage.rs"]

@@ -154,7 +154,20 @@ confirms it with this spec.
 
 **Stop.** Mohammed may Stop at any time. Stop cancels the running turn and confirms it ended,
 as the Planner's Stop does today. An attempt stopped before its commit has no commit; its
-working-tree changes stay in the folder and are named in the Report.
+working-tree changes are set aside as below.
+
+**What an attempt leaves (amended 2026-12-21).** An attempt that ends without a commit, by Stop,
+a failed turn or a conflict, has the uncommitted files inside its `writes` set aside before its
+scope is freed, so the folder is clean for the next task and its checks.
+
+- The copy is a commit under `refs/shadows/saved/<attempt id>`: in no branch, and not in the
+  person's stash list. What was staged is kept as the copy's second parent.
+- Each file is recorded, then copied, then put back as HEAD has it. A failed copy changes no
+  file. A file changed after the copy is left as it is, and the attempt's record says so.
+- Files outside `writes`, the person's staged files and stashes, the branch and HEAD are never
+  touched. A committed attempt saves nothing.
+- Stop does not wait for a running check: the scope stays held until the check ends, then the
+  files are set aside.
 
 ### 5.1 The Planner judges (Mohammed, 2026-11-11)
 
@@ -621,7 +634,8 @@ this spec; each is marked as the controller's, not his.
    Commits go to whatever branch the folder has checked out; Shadows never switches it.
 3. **Restart.** A running attempt found on startup becomes `Interrupted`: with no accepted
    report Shadows recorded no commit, and git is not searched (amended 2026-11-09, §7). Its
-   process is gone; its uncommitted changes stay in the folder. An attempt whose session fails
+   process is gone; its uncommitted changes stay in the folder: only an attempt that ends while
+   Shadows runs has them set aside (§5). An attempt whose session fails
    to open, or whose turn ends without an accepted report, is `Failed` with that reason. Each attempt is bound to its turn's operation. It does not count toward the cap
    and does not climb the ladder. The Report tab shows it; Start begins a new attempt in a new
    session. Runs reconciles this on startup through Operations.

@@ -1,4 +1,5 @@
 //! Plain questions use the executor's thread without opening another attempt.
+use crate::saved::Freed;
 use crate::store::messages::MessageRecord;
 use crate::{AgentMessage, AttemptId, AttemptState, Runs, RunsError};
 use core_grants::Grant;
@@ -213,15 +214,22 @@ impl Runs {
     async fn close_if_idle(&self, message: &MessageRecord) -> Result<(), RunsError> {
         let thread = ThreadId::from_recorded(message.thread_id.clone());
         let lock = self.message_lock(&thread).await;
-        let _held = lock.lock().await;
+        let held = lock.lock().await;
         let attempt = self
             .inner
             .store
             .get(&AttemptId::from_recorded(message.attempt_id.clone()))
             .await?;
-        if self.inner.store.dispatch_barrier(&thread).await?
-            || self.thread_busy(&thread).await?
-            || self.inner.store.next_message(&thread).await?.is_some()
+        // An ended attempt that still holds its scope bars the thread itself: the next question
+        // waits for this release, not the other way.
+        let ended = !matches!(
+            attempt.state,
+            AttemptState::Running | AttemptState::Committed
+        ) && self.inner.store.holds_scope(&attempt.id).await?;
+        if self.thread_busy(&thread).await?
+            || (!ended
+                && (self.inner.store.dispatch_barrier(&thread).await?
+                    || self.inner.store.next_message(&thread).await?.is_some()))
         {
             return Ok(());
         }
@@ -236,7 +244,11 @@ impl Runs {
             .mark(&attempt.workflow_id, attempt.version, attempt.task)
             .await?;
         if mark.is_some_and(|m| m.0) || attempt.state != AttemptState::Committed {
-            self.inner.store.release(&attempt.id).await?;
+            let freed = self.free_scope(&attempt.id).await?;
+            drop(held);
+            if freed == Freed::Waiting {
+                self.free_when_checks_end(&attempt.id, &thread).await?;
+            }
         }
         Ok(())
     }

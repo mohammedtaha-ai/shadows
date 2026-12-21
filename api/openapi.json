@@ -1207,6 +1207,17 @@
               "null"
             ]
           },
+          "saved": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SavedWork",
+                "description": "The uncommitted files it left when it ended without a commit; null when it left none.\nThey stay listed after a later attempt got them back."
+              }
+            ]
+          },
           "started_at": {
             "type": "string"
           },
@@ -1249,7 +1260,8 @@
           "origin",
           "reason",
           "started_at",
-          "ended_at"
+          "ended_at",
+          "saved"
         ],
         "type": "object"
       },
@@ -10466,6 +10478,21 @@
         ],
         "type": "object"
       },
+      "SavedFile": {
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SavedState"
+          }
+        },
+        "required": [
+          "path",
+          "state"
+        ],
+        "type": "object"
+      },
       "SavedGrant": {
         "properties": {
           "item_key": {
@@ -10502,6 +10529,48 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "SavedState": {
+        "description": "Where a file an attempt left is now.",
+        "enum": [
+          "cleaned",
+          "kept",
+          "failed",
+          "left"
+        ],
+        "type": "string"
+      },
+      "SavedWork": {
+        "description": "What an ended attempt left uncommitted, and what became of it.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SavedFile"
+            },
+            "type": "array"
+          },
+          "restored_at": {
+            "description": "When a later attempt got the files back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saved_at": {
+            "type": "string"
+          },
+          "skipped": {
+            "description": "The person started a later attempt without them.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "files",
+          "saved_at",
+          "restored_at",
+          "skipped"
+        ],
         "type": "object"
       },
       "ScopeAccess": {

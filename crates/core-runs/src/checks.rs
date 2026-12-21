@@ -16,7 +16,7 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 
 /// How long a check's claim on the project's changes outlives the check: longer than
 /// the project watcher's pause before it reports a batch.
-const CHECK_CLAIM_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
+pub(crate) const CHECK_CLAIM_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
 
 pub(crate) const OUTPUT_LIMIT: usize = 65_536;
 

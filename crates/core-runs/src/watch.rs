@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use crate::model::{Attempt, AttemptId, AttemptState};
+use crate::saved::Freed;
 use crate::{Runs, RunsError};
 use core_operations::OperationId;
 use core_threads::ThreadId;
@@ -85,7 +86,7 @@ impl Runs {
             Ok(now) => now,
             Err(error) => {
                 tracing::error!(%attempt, %error, "runs.watch_read_failed");
-                self.release_logged(&attempt, &thread).await;
+                self.release_settled(&attempt, &thread).await;
                 return;
             }
         };
@@ -103,22 +104,23 @@ impl Runs {
             // A conflict's notice was resolved when it was accepted: this
             // only retries it while pending, never a second, generic one.
             AttemptState::Failed | AttemptState::Stopped if settled_here.is_some() => {
-                self.release_logged(&attempt, &thread).await;
+                self.release_settled(&attempt, &thread).await;
                 self.notify_logged(&now).await;
             }
-            _ => self.release_logged(&attempt, &thread).await,
+            _ => self.release_settled(&attempt, &thread).await,
         }
         self.pump(&thread).await;
     }
 
-    /// The session cannot write any more: close it, then free the scope. A
-    /// session that could not be closed may still write, so its scope stays
-    /// held and the failure is answered.
+    /// The session cannot write any more: close it, set the files it left
+    /// aside, then free the scope. A session that could not be closed may
+    /// still write, so its scope stays held and the failure is answered.
+    /// `Freed::Waiting` leaves the save to `free_when_checks_end`.
     pub(crate) async fn release(
         &self,
         attempt: &AttemptId,
         thread: &ThreadId,
-    ) -> Result<(), RunsError> {
+    ) -> Result<Freed, RunsError> {
         let lock = self.message_lock(thread).await;
         let _held = lock.lock().await;
         self.release_locked(attempt, thread).await
@@ -128,9 +130,9 @@ impl Runs {
         &self,
         attempt: &AttemptId,
         thread: &ThreadId,
-    ) -> Result<(), RunsError> {
+    ) -> Result<Freed, RunsError> {
         if self.inner.store.message_in_flight(thread).await? {
-            return Ok(());
+            return Ok(Freed::Done);
         }
         if let Err(error) = self.inner.harness.release_executor(thread).await {
             tracing::warn!(%attempt, %error, "runs.session_close_failed");
@@ -138,12 +140,25 @@ impl Runs {
                 "the executor's session could not be closed: {error}"
             )));
         }
-        self.inner.store.release(attempt).await
+        self.free_scope(attempt).await
     }
 
     /// `release` where no caller waits for its answer.
-    pub(crate) async fn release_logged(&self, attempt: &AttemptId, thread: &ThreadId) {
-        if let Err(error) = self.release(attempt, thread).await {
+    pub(crate) async fn release_logged(&self, attempt: &AttemptId, thread: &ThreadId) -> Freed {
+        match self.release(attempt, thread).await {
+            Ok(freed) => freed,
+            Err(error) => {
+                tracing::error!(%attempt, %error, "runs.release_failed");
+                Freed::Done
+            }
+        }
+    }
+
+    /// `release_logged` that also waits for a save a running check holds up.
+    async fn release_settled(&self, attempt: &AttemptId, thread: &ThreadId) {
+        if self.release_logged(attempt, thread).await == Freed::Waiting
+            && let Err(error) = self.free_when_checks_end(attempt, thread).await
+        {
             tracing::error!(%attempt, %error, "runs.release_failed");
         }
     }

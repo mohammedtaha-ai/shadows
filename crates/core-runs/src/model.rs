@@ -236,6 +236,53 @@ pub struct Attempt {
     pub started_at: String,
     #[schema(required)]
     pub ended_at: Option<String>,
+    /// The uncommitted files it left when it ended without a commit; null when it left none.
+    /// They stay listed after a later attempt got them back.
+    #[schema(required)]
+    pub saved: Option<SavedWork>,
+}
+
+/// What an ended attempt left uncommitted, and what became of it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct SavedWork {
+    pub files: Vec<SavedFile>,
+    pub saved_at: String,
+    /// When a later attempt got the files back.
+    #[schema(required)]
+    pub restored_at: Option<String>,
+    /// The person started a later attempt without them.
+    pub skipped: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct SavedFile {
+    pub path: String,
+    pub state: SavedState,
+}
+
+/// Where a file an attempt left is now.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SavedState {
+    /// Copied, and out of the project folder.
+    Cleaned,
+    /// Copied, and changed since: the folder's own version stays there.
+    Kept,
+    /// Copied, but git could not take it out of the folder.
+    Failed,
+    /// Not copied: it is still in the folder.
+    Left,
+}
+
+/// What an attempt did to a file, against the commit it worked on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FileChange {
+    Modified,
+    Added,
+    Deleted,
 }
 
 /// The recorded identity and display fields needed to inspect an executor.

@@ -113,7 +113,9 @@ impl Runs {
         // and close the session it may have closed before it existed.
         let now = self.inner.store.get(&attempt.id).await?;
         if now.state != AttemptState::Running {
-            self.release_logged(&attempt.id, &attempt.thread_id).await;
+            let (id, thread) = (&attempt.id, &attempt.thread_id);
+            let freed = self.release_logged(id, thread).await;
+            self.once_free(freed, id, thread, async {}).await;
             return Ok(now);
         }
         let sent = self
@@ -180,7 +182,8 @@ impl Runs {
 
     /// What Start checks before it writes anything, in order: admission's
     /// durable checks in one snapshot (the version, the task and its patterns,
-    /// its `needs` marks), then the folder: a git repository with nothing
+    /// its `needs` marks), then no attempt holding a scope its writes may
+    /// meet, then the folder: a git repository with nothing
     /// uncommitted inside the task's `writes`, holding every file the task
     /// requires. Changes elsewhere in the folder are other tasks' business.
     /// The folder is observed now and not locked; the attempt's write checks
@@ -195,6 +198,21 @@ impl Runs {
         let matcher = Scope::new(&content.writes).map_err(RunsError::BadScope)?;
         let git = Git::at(&self.folder(&plan.project_id).await?);
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
+        // Before the folder: files of an attempt that still holds the scope, or whose save
+        // waits for a check, are not leftovers of an ended one.
+        self.inner
+            .store
+            .check_held(&NewAttempt {
+                command_id: String::new(),
+                fingerprint: String::new(),
+                project: plan.project_id.clone(),
+                workflow: workflow.clone(),
+                version,
+                task,
+                writes: content.writes.clone(),
+                start_head: None,
+            })
+            .await?;
         let dirty = self.dirty(&git, &prefix, &matcher).await?;
         let mut left_by = None;
         if !dirty.is_empty() {
@@ -297,17 +315,24 @@ impl Runs {
             .store
             .finish(&attempt.id, AttemptState::Failed, Some(reason))
             .await?;
-        self.release_logged(&attempt.id, &attempt.thread_id).await;
-        let failed = self.inner.store.get(&attempt.id).await?;
+        let (id, thread) = (&attempt.id, &attempt.thread_id);
+        let freed = self.release_logged(id, thread).await;
+        let failed = self.inner.store.get(id).await?;
+        let (runs, ended) = (self.clone(), failed.clone());
+        let then = async move { runs.after_abandon(&ended).await };
+        self.once_free(freed, id, thread, then).await;
+        Ok(failed)
+    }
+
+    async fn after_abandon(&self, failed: &Attempt) {
         let told = if failed.origin == AttemptOrigin::Start {
             self.inner.store.mark_notice_sent(&failed.id).await
         } else {
-            self.notify(&failed).await
+            self.notify(failed).await
         };
         if let Err(error) = told {
             tracing::warn!(attempt = %failed.id, %error, "runs.notify_failed");
         }
-        self.pump(&attempt.thread_id).await;
-        Ok(failed)
+        self.pump(&failed.thread_id).await;
     }
 }

@@ -1,3 +1,4 @@
+# 0104 creates run_attempt_saved, owned by Runs: the uncommitted files an attempt left when it ended without a commit.
 # 0103 adds withdrawn_at to the three proposal tables and design_decisions, owned by Design: an agent took back its own card.
 # 0102 adds design_decisions.entry_id, owned by Design: the conversation entry holding a Planner's decision card.
 # 0101 creates the thread_entry_projected view, owned by Threads: an entry with its design target resolution status in its card.

@@ -13,7 +13,8 @@
 //! `lessons` the record a task leaves when it stops on the cap, `brief` the
 //! context each attempt was given, `question` an executor's question about
 //! its own attempt, `conflict` an executor's contract conflict, `start`,
-//! `stop`, `report`, `watch` and `recover` the transitions, `diff` the
+//! `stop`, `report`, `watch` and `recover` the transitions, `saved` the
+//! files an attempt left when it ended without a commit, `diff` the
 //! reading of a commit.
 
 mod amend;
@@ -38,6 +39,7 @@ mod recheck;
 mod recheck_live;
 mod recover;
 mod report;
+mod saved;
 mod scope;
 mod start;
 mod stop;
@@ -64,6 +66,7 @@ pub use model::{AttemptUsage, PlanUsage, TaskUsage};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
+pub use model::{SavedFile, SavedState, SavedWork};
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;
 
