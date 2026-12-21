@@ -5,7 +5,7 @@ import { afterEach, expect, it } from 'vitest'
 import type { ThreadEntry } from '@/api/threads'
 import { answers, codexConfigured } from '@/test/fake-daemon'
 import { agentEntry, claudeHarness, threadFixture, conversationRolesFixture } from '@/test/contract-fixtures'
-import { startApp, until, type TestApp } from '@/test/test-app'
+import { menuItem, startApp, until, type TestApp } from '@/test/test-app'
 
 let app: TestApp | null = null
 afterEach(() => { app?.unmount(); app = null })
@@ -38,6 +38,7 @@ it('opens a Codex designer under its Claude Planner', async () => {
   }
   const view = (app = await startApp(parent, table))
   await until(() => view.button('Start UI/UX design session')?.disabled === false)
+  expect(view.text()).toContain("Choose the designer's model and effort in its conversation")
   await until(() => view.container.querySelector('section[aria-label="UI/UX design session"] h3 svg[aria-label="UI/UX Designer"]') !== null)
   const offerArt = view.container.querySelector('section[aria-label="UI/UX design session"] h3 svg path')?.getAttribute('d')
   expect(offerArt).toBeTruthy()
@@ -92,4 +93,18 @@ it('names the designer in an empty design conversation', async () => {
   act(() => view.pushFrame('caught-up', { seq: 0 }))
   await until(() => view.text().includes('Ask the Designer about these screens.'))
   expect(view.text()).not.toContain('Ask the Planner something about this project.')
+})
+
+it('chooses the designer model before its first message', async () => {
+  const designer = { ...threadFixture, agent_role: 'ui_ux', design_origin: 'standalone', scope_revision: 1, targets: [] }
+  const table = answers({ entries: [] })
+  table['GET /api/threads/t1'] = designer
+  table['GET /api/projects/p1/threads'] = [designer]
+  const view = (app = await startApp('/projects/p1/threads/t1', table))
+  await until(() => view.button('fake-large') !== undefined)
+  act(() => view.button('fake-large')?.click())
+  await until(() => menuItem('fake-small') !== undefined)
+  act(() => menuItem('fake-small')?.click())
+  await until(() => view.calls.includes('PUT /api/threads/t1/session/model'))
+  expect(view.calls.some(call => call.startsWith('POST /api/threads/t1/turns'))).toBe(false)
 })

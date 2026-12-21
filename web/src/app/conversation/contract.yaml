@@ -56,7 +56,11 @@ design_session_cards: >
   sender's role artwork and links to the source when present. An active child
   can return to its live Planner. An empty designer conversation says "Ask the
   Designer about these screens." and its composer "Ask the Designer…", never the
-  Planner's words (design-session.test.tsx).
+  Planner's words (design-session.test.tsx). The offer says the designer's
+  model and effort are chosen in its conversation before the first message: the
+  composer's model menu changes the session (PUT .../session/model) before any
+  turn (chooses the designer model before its first message). A model chosen
+  at start, and a designer default, wait for a Core setting.
 mockups_dock: >
   The existing dock lists mockup revisions and retains the person's selection.
   A design child filters the list to revisions saved in that conversation.
