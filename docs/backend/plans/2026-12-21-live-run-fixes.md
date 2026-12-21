@@ -3,7 +3,7 @@
 Status: §1 and §2 are **on `main`** in PR #86 (`a8b8610`) and no longer hold open tasks; their full text is in Git at
 `6830196`. In §3, L2 is **on `main`** in PR #87 (`e94efa9`). L1, L3 and L4 were **decided** by Mohammed on 2026-12-21
 and are **not built**: each Large fix needs its own plan, approved by Mohammed, before it enters
-`docs/backend/stages.md`. This file stays until L1, L3 and L4 are built or replanned.
+`docs/backend/stages.md`. This file stays until L1, L3, L4 and L5 are built or replanned.
 
 **Source:** [the Nabd live run findings](../../evidence/2026-12-21-nabd-live-run.md),
 2026-12-19 → 21, items 1–58. Each task cites the findings it answers as `(F12)`.
@@ -57,8 +57,19 @@ context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
    cut a turn, the conversation and the task it cut show a "Continue" button, enabled once the
    limit has reset. One press resumes the work: the Planner's turn, or a new attempt at the task,
    which gets its saved files back (L4). Shadows never resumes by itself, because that spends the
-   person's limit without asking. L1's plan settles how the reset time is known: the live run saw
-   it only in the provider's message ("resets 10:10pm (UTC)").
+   person's limit without asking.
+   - **A state of its own: "Waiting for the limit to reset"**, with the time, instead of "Failed".
+     It is shown on the conversation, the task and the plan.
+   - **The reset time is already stored.** `Harness::latest_limits` keeps each CLI's five-hour and
+     seven-day windows with `resets_at` (`harness_limit`), as the CLI reports them. The live run
+     read it only from the provider's message.
+   - **A limit stops everything on that account**, not one task. Executors on the same CLI wait
+     together, so the page says it once. A task can go on by choosing an executor on another
+     provider.
+   - **For L1's plan to settle:** how a turn cut by the limit is told from any other failure (by a
+     code from the CLI, not by reading its message), whether the window is always reported when the
+     limit is hit, and what the button does when no reset time is known (it stays enabled, and says
+     the time is unknown).
 
 **Decided (2026-12-21):** as proposed, with item 5 added the same day. An approval does not wake the Planner by itself; it
 rides the next wake. The person can still wake it now from the card. **Done when:** the same Setup + Accounts brief costs at least 40% fewer Planner
@@ -105,7 +116,14 @@ tasks' checks then read "inconclusive". **Options:**
 (b) fits what we saw and is smaller. (a) also allows truly parallel work. Either way, Stop
 asks for confirmation and says what happens to the files.
 
-**Decided (2026-12-21):** (b), with the Stop confirmation.
+**Decided (2026-12-21):** (b), with the Stop confirmation. [Its plan](2026-12-21-l4-save-a-stopped-attempt.md)
+is proposed, and also lists each attempt's files by path.
+
+### L5 · One map of the project, from its goals to its files (Mohammed, 2026-12-21)
+
+The State page is a list of counts. Mohammed asked for one drawing that joins the vision, the plans,
+the tasks, their files and their executors. [Its plan](2026-12-21-l5-project-map.md) is a draft. It
+comes after L4, whose list of an attempt's files it reads.
 
 ### Web defects to schedule with these
 
