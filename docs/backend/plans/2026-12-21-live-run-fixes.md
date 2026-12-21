@@ -168,9 +168,13 @@ a server's manifest names the extensions of its language.
   the agent has no tool to link one (`plan_edit` has no outcome op; `draft_start` sets outcomes
   only at creation). The person had to open Workspace › Roadmap, tick the plan under an
   outcome, and save. `workspace_get` gave the agent no stage and no plan list.
-- **Interfaces:**
-  - `plan_edit` op `outcomes: [OutcomeId]` on a draft, by its author (Planner or external).
-  - `workspace_get` adds `stage` and `plans` (id, title, latest version and state).
+- **Interfaces (as built):**
+  - `PlanOp::OutcomesLink { outcomes }` (`outcomes_link`) in `plan_edit`. It ties the draft to the
+    roadmap outcomes it serves in the edit's own write; the content doesn't change. The approver
+    still approves.
+  - `workspace_get` stays `Design`'s: it can't read `Plans` (the dependency points the other
+    way). The stage and plans are already in `project_state` and `workflow_list`, so its
+    description now points there. The Planner's prompt lists `outcomes_link`.
 - **Web (F-194):** the plan page's "Link a roadmap outcome" blocker opens an outcome picker on
   the plan page itself.
 - **Tests:** an external draft with an outcome op passes approval checks; the person still

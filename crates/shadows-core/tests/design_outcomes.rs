@@ -500,3 +500,70 @@ async fn plan_lifecycle_never_completes_outcomes() {
         .unwrap();
     storage.close().await.unwrap();
 }
+
+#[tokio::test]
+async fn a_plan_edit_links_its_draft_to_an_outcome() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (storage, core) = fixture(&tmp.path().join("test.sqlite3")).await;
+    let p = project(&core, tmp.path(), "one").await;
+    let (v, _thread) = draft(&storage, &core, &p, "tidy").await;
+    let task = TaskContent {
+        phases: Vec::new(),
+        contract: None,
+        number: 1,
+        title: "Tidy".into(),
+        goal: "Goal".into(),
+        reads: vec![],
+        writes: vec!["file.rs".into()],
+        acceptance: vec![AcceptanceItem {
+            number: 1,
+            text: "works".into(),
+        }],
+    };
+    let plans = shadows_core::AppCore::plans_for_tests(storage.clone());
+    plans
+        .edit_plan_for_test(
+            &ctx(&Writer::Person, "plan-edit", "PlanEdit"),
+            &Writer::Person,
+            None,
+            &v.workflow_id,
+            0,
+            &[PlanOp::TaskAdd { task }],
+        )
+        .await
+        .unwrap();
+    let id = OutcomeId::generate();
+    edit(&core, &p, 0, vec![outcome(&id, None, "Setup")]).await;
+    // Untied, the draft is refused.
+    assert!(
+        core.plans()
+            .approve("early".into(), &v.workflow_id, 1)
+            .await
+            .is_err()
+    );
+    let edited = plans
+        .edit_plan_for_test(
+            &ctx(&Writer::Person, "link-outcome", "PlanEdit"),
+            &Writer::Person,
+            None,
+            &v.workflow_id,
+            1,
+            &[PlanOp::OutcomesLink {
+                outcomes: vec![id.clone()],
+            }],
+        )
+        .await
+        .unwrap();
+    assert_eq!(edited.summary, "1 change: linked to 1 roadmap outcome");
+    core.plans()
+        .approve("approve".into(), &v.workflow_id, edited.revision)
+        .await
+        .unwrap();
+    let served = core.plans().design_outcome(&p, &id).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(&served).unwrap()["plans"][0],
+        serde_json::json!(v.plan_id),
+        "{}",
+        serde_json::to_value(&served).unwrap()
+    );
+}

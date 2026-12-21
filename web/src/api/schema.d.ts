@@ -4937,6 +4937,10 @@ export interface components {
             op: "link_remove";
             /** Format: int32 */
             task: number;
+        } | {
+            /** @enum {string} */
+            op: "outcomes_link";
+            outcomes: string[];
         };
         /** @description An Active plan with its live version's task counts. */
         PlanProgress: {

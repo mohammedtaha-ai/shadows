@@ -287,7 +287,8 @@ person HTTP only. `plan_edit` also accepts exact-version task bindings under
   an argument. An external caller still requires a `draft_ref` (§13.5).
 - **`plan_edit`** takes `expected_revision` and a list of operations —
   `plan_put` (title and goal), `task_add`, `task_update`, `task_remove`,
-  `link_put`, `link_remove` — and answers the new revision. `task_add`
+  `link_put`, `link_remove`, and `outcomes_link` (the roadmap outcomes the plan serves,
+  2026-12-21) — and answers the new revision. `task_add`
   refuses a number already in use and `task_update` one not in use, so a
   writer that meant to add a task never overwrites another by reusing its
   number; both carry the whole task.

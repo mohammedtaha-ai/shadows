@@ -421,6 +421,7 @@ shapes:
     TaskRemove: "{ number: u32 }"
     LinkPut: "{ link: Link }"
     LinkRemove: "{ task: u32, after: TaskParent, kind: LinkKind }"
+    OutcomesLink: "{ outcomes: Vec<OutcomeId> }: ties the plan to roadmap outcomes it serves (Plans::link_plan_outcomes_in, each the project's, an outcome already linked stays) in the edit's own write; the content does not change; an empty list is 'outcomes_link names no outcome'; one per batch; summarized 'linked to N roadmap outcome(s)'. So an external agent, which cannot approve, readies its own draft for the person's approval (Nabd live run, 2026-12-21; a_plan_edit_links_its_draft_to_an_outcome)"
   TaskFields: "{ title?, goal?, reads?, writes?, acceptance?, contract?: TaskContract | null }: serde default and deny_unknown_fields; absent keeps, a value replaces (an empty list empties), null refused except contract, where null removes it; serializing skips absent and writes null for a removal, so the edit's fingerprint tells them apart"
   PlanSummary: "{ id, plan_id, version, revision, state, plan_state, title, goal, links, blockers, tasks: [TaskSummary] }: From<&Plan>"
   TaskSummary: "{ number, title, reads, writes, acceptance }: the three counts, never the content"

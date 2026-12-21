@@ -8394,6 +8394,28 @@
               "op"
             ],
             "type": "object"
+          },
+          {
+            "description": "Ties the plan to roadmap outcomes it serves, each the project's; an outcome\nalready linked stays. A plan is approved only once it serves one.",
+            "properties": {
+              "op": {
+                "enum": [
+                  "outcomes_link"
+                ],
+                "type": "string"
+              },
+              "outcomes": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "outcomes",
+              "op"
+            ],
+            "type": "object"
           }
         ]
       },

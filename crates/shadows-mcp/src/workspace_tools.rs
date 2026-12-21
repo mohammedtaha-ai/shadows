@@ -162,7 +162,8 @@ impl Shadows {
     #[tool(
         description = "Read this project's workspace: the vision a person wrote, and its \
             top-level parts and roadmap outcomes. Read it before planning new work. It is \
-            read only."
+            read only. The project's stage is in project_state, its plans in workflow_list; a \
+            draft serves an outcome through plan_edit's outcomes_link."
     )]
     async fn workspace_get(&self, Extension(grant): Extension<Grant>) -> CallToolResult {
         answer(
