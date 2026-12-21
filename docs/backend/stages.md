@@ -36,6 +36,18 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
+### B-316 through B-320 · L2, everything waiting on the person in one place
+
+[Approved plan](plans/2026-12-21-l2-waiting-for-you.md) (Mohammed, 2026-12-21, reviewed by Hamoud
+and Masada): each task's owner, Touch, Needs, tests and docs are there. Web: F-195 to F-199.
+
+- B-316 · `Design::waiting` lists the Planner's cards and decisions, with their entry ordinal (todo)
+- B-317 · A first map stays valid when the approved vision change touches none of its goals (todo)
+- B-318 · The Planner withdraws its own pending card (Core) (todo)
+- B-318a · `proposal_withdraw` over MCP, and when the Planner uses it (todo)
+- B-319 · Installing the designer leaves the project's `git status` clean (todo)
+- B-320 · The designer keeps its preview-state switcher out of the screen (todo)
+
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
 - [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `8f1a57f0`, `4b579287`, `fed51823`.

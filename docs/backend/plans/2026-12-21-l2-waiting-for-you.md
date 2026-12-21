@@ -1,6 +1,7 @@
 # L2 · Everything waiting on the person, in one place: Plan
 
-Status: **proposed**, waiting for Mohammed's approval. When approved, its tasks enter
+Status: **approved** by Mohammed on 2026-12-21, with Hamoud's and Masada's review; his approval
+also accepts the shared request for the served changes and B-319's `.gitignore`. Its tasks are in
 `docs/backend/stages.md` (B-316 to B-320, with B-318a) and `docs/frontend/stages.md` (F-195 to F-199).
 
 **Decision behind it:** L2 in [the live-run fixes plan](2026-12-21-live-run-fixes.md) §3, decided
@@ -404,10 +405,9 @@ routes as before.
   `vision-editor.tsx`'s "from <conversation>" link already does; a missing title reads "a
   conversation". An external agent shows its connection name as before. Only the Planner's
   thread grant may propose (`THREAD_TOOLS` in `core-grants`), so `thread_id` means the Planner.
-- **At the card** only if Core serves the card's entry ordinal: the conversation scrolls to
-  `#entry-<ordinal>` (`use-message-follow.ts`, as `approved-by.tsx` links "your message"), but
-  `WaitingItem` carries no ordinal today. Without it the link opens the conversation and nothing
-  more; the web never searches the transcript for the card.
+- **At the card:** B-316 serves `entry_ordinal`, so the link scrolls to `#entry-<ordinal>`
+  (`use-message-follow.ts`, as `approved-by.tsx` links "your message"). A null ordinal (an older
+  decision) opens the conversation and nothing more; the web never searches the transcript.
 - The sidebar count needs no change: `sidebar/project-list.tsx` counts
   `waitingQuery(project.id).items`, the same query as the page (checked in review).
 - Refresh: `stream/refresh.ts` `DESIGN_EVENTS` gains B-318's withdraw events, so the page and
@@ -505,11 +505,11 @@ credentials…) is part of the mockup's own HTML, drawn in the sandboxed `iframe
 inside the frame (it has no `allow-same-origin`).
 
 **Change, two halves:**
-- **Core's half (a backend task, not this one):** the designer's instructions
+- **Core's half (B-320):** the designer's instructions
   (`crates/core-projects/assets/ui-ux.md`, and the Codex designer's
   `crates/core-instructions/assets/ui-ux/screen-states.md`)
   say a preview-state switcher stays in the page's flow above the screen, never fixed or
-  floating over it. That needs its line in the backend section.
+  floating over it.
 - **The web's half:** the preview frame takes the pane's remaining height instead of
   `min-h-[28rem]`, so a mockup at 1440×900 in the dock is not cramped.
 
