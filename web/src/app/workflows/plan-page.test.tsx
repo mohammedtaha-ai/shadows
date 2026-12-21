@@ -530,4 +530,28 @@ describe('delivery links', () => {
     expect(a.text()).not.toContain('Link a roadmap outcome')
     expect(a.text()).toContain('Nothing blocks approval.')
   })
+
+  it('links a draft missing an outcome to one picked on the plan page', async () => {
+    const current = planFixture({ delivery: delivery({ approval_missing: ['outcome'] }) })
+    const outcome = { id: 'o1', revision: 1, parent: null, ordinal: 0,
+      content: { title: 'People sign in', intended_result: '', acceptance: [] } }
+    const a = (app = await startApp(PAGE, {
+      ...answers({ plan: () => Response.json(current), plans: [planListing(current)] }),
+      'GET /api/projects/p1/design/outcomes': { items: [outcome], next: null, revision: 3 },
+      'POST /api/projects/p1/design/edits': () => Response.json({ revision: 4 }),
+    } as never))
+    await until(() => a.button('Link') !== undefined)
+    const picker = a.container.querySelector('select[aria-label="Roadmap outcome"]') as HTMLSelectElement | null
+    expect([...(picker?.options ?? [])].map(o => o.textContent)).toContain('People sign in')
+    await act(async () => {
+      picker!.value = 'o1'
+      picker!.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await act(async () => a.button('Link')?.click())
+    await until(() => a.calls.includes('POST /api/projects/p1/design/edits'))
+    expect(a.bodies.at(-1)).toMatchObject({
+      expected_revision: 3, command_id: expect.any(String),
+      ops: [{ kind: 'PlanLinkPut', anchor: { kind: 'Outcome', id: 'o1' }, plan: current.plan_id }],
+    })
+  })
 })

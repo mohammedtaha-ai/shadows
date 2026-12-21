@@ -1,13 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { type Plan, approvePlan } from '@/api/workflows'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { ApiError } from '@/api/error'
 import { workflowsKey } from '@/api/workflows'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
+import { designKeys, editDesign, outcomesQuery } from '@/api/design'
 
 const CHANGED_WHILE_LOOKING = 'The plan changed while you were looking; review it again'
 
@@ -71,7 +72,7 @@ export function ApproveBar({ plan }: { plan: Plan }) {
                 ))}
               </ul>
             )}
-            <Requirements missing={missing} projectId={plan.project_id} />
+            <Requirements missing={missing} projectId={plan.project_id} planId={plan.plan_id} />
           </div>
         )}
         {approve.error !== null && <Refusal error={approve.error} />}
@@ -84,7 +85,7 @@ export function ApproveBar({ plan }: { plan: Plan }) {
 }
 
 /** What Core says a draft still needs, each with the place that supplies it. */
-function Requirements({ missing, projectId }: { missing: readonly string[]; projectId: string }) {
+function Requirements({ missing, projectId, planId }: { missing: readonly string[]; projectId: string; planId: string }) {
   if (missing.length === 0) return null
   return (
     <ul aria-label="Approval requirements" className="ml-5 list-disc space-y-0.5 text-foreground">
@@ -95,12 +96,52 @@ function Requirements({ missing, projectId }: { missing: readonly string[]; proj
         </li>
       )}
       {missing.includes('outcome') && (
-        <li>
+        <li className="space-y-1">
           <Link to="/projects/$projectId/workspace" params={{ projectId }}
             search={{ view: 'roadmap' }} className="underline">Link a roadmap outcome</Link>
+          <OutcomePicker projectId={projectId} planId={planId} />
         </li>
       )}
     </ul>
+  )
+}
+
+/** Ties the draft's plan to one of the project's top-level outcomes here, so a plan an external
+ * agent wrote is ready for approval without a trip to the Roadmap. */
+function OutcomePicker({ projectId, planId }: { projectId: string; planId: string }) {
+  const client = useQueryClient()
+  const outcomes = useQuery(outcomesQuery(projectId))
+  const [chosen, setChosen] = useState('')
+  const attempt = useRef<Attempt | null>(null)
+  const link = useMutation({
+    mutationFn: (body: Parameters<typeof editDesign>[1]) => editDesign(projectId, body),
+    onSuccess: () => {
+      attempt.current = null
+      void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
+      void client.invalidateQueries({ queryKey: workflowsKey })
+    },
+  })
+  const page = outcomes.data
+  if (page === undefined || page.items.length === 0) return null
+  const submit = () => {
+    if (chosen === '' || link.isPending) return
+    const request = {
+      expected_revision: page.revision,
+      ops: [{ kind: 'PlanLinkPut' as const, anchor: { kind: 'Outcome' as const, id: chosen }, plan: planId }],
+    }
+    attempt.current = attemptFor(attempt.current, request)
+    link.mutate({ ...request, command_id: attempt.current.commandId })
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <select aria-label="Roadmap outcome" value={chosen} onChange={(e) => setChosen(e.target.value)}
+        className="rounded-md border border-border bg-background px-2 py-1 text-xs">
+        <option value="">Choose an outcome…</option>
+        {page.items.map((o) => <option key={o.id} value={o.id}>{o.content.title}</option>)}
+      </select>
+      <Button size="sm" variant="outline" onClick={submit} disabled={chosen === '' || link.isPending}>Link</Button>
+      {link.error !== null && <ErrorLine error={link.error} />}
+    </div>
   )
 }
 

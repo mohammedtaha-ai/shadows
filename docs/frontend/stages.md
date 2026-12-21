@@ -11,7 +11,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 starts after its backend task.
 
 - F-193 · Decline on every Planner vision, map and roadmap card, beside Approve (done)
-- F-194 · The plan page's outcome blocker opens an outcome picker (after B-314) (todo)
+- F-194 · The plan page's outcome blocker offers an outcome picker (done)
 
 ### Project roles and independent design
 
