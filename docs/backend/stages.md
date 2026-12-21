@@ -36,6 +36,20 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
+### B-310 through B-315 · Fixes from the Nabd live run
+
+[Approved plan](plans/2026-12-21-live-run-fixes.md) (Mohammed, 2026-12-21), §2: each task's owner,
+interfaces, tests and live check are there. Evidence:
+[`docs/evidence/2026-12-21-nabd-live-run.md`](../evidence/2026-12-21-nabd-live-run.md). The web
+parts are F-193 (with B-312) and F-194 (with B-314) in `docs/frontend/stages.md`.
+
+- B-315 · A recheck runs each distinct check command once (todo)
+- B-310 · Planner change notes ignore writes that changed nothing (todo)
+- B-311 · Done marks carry over to a new plan version for unchanged tasks (todo)
+- B-313 · The designer receives the project's decisions and its approved mockups (todo)
+- B-314 · An external agent links its plan to a roadmap outcome (todo)
+- B-312 · Decline and withdraw a Planner card; approvals name who approved (todo)
+
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
 - [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `8f1a57f0`, `4b579287`, `fed51823`.

@@ -1,9 +1,8 @@
 # Fixes from the Nabd live run: Plan
 
-Status: **draft**, for Mohammed's review. Only the small fixes (§1) are being built now, each as
-its own commit with its tests. That is CLAUDE.md's "small" size, which needs no plan. Every task
-in §2 and §3 waits for approval before it enters `docs/backend/stages.md` or
-`docs/frontend/stages.md`.
+Status: §2 (B-310 to B-315, F-193, F-194) **approved** by Mohammed on 2026-12-21; its tasks are
+in `docs/backend/stages.md` and `docs/frontend/stages.md`. §1's small fixes are built (S1
+`0ed156b`, S2 `ce4be45`, S4 `ad2d7a5`; S3 moved to L3). §3 waits for Mohammed's decisions.
 
 **Source:** [the Nabd live run findings](../../evidence/2026-12-21-nabd-live-run.md),
 2026-12-19 → 21, items 1–58. Each task cites the findings it answers as `(F12)`.
