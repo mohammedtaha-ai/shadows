@@ -13988,7 +13988,7 @@
     "title": "shadows",
     "version": "0.1.0",
     "x-shadows-protocols": {
-      "api": 1,
+      "api": 2,
       "entry_pages": 1,
       "events": 1,
       "external_wait": 1,
