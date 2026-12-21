@@ -13,6 +13,13 @@ use crate::{DirectoryError, ProjectDirectory, ProjectId, Projects, ProjectsError
 
 const AGENT_PATH: &str = ".claude/agents/ui-ux.md";
 const AGENT: &[u8] = include_bytes!("../assets/ui-ux.md");
+/// Published beside the agent: Shadows rewrites `ui-ux.md` on update, so it is this machine's
+/// file, not the project's. Ignoring both files keeps `git status` clean and keeps a later
+/// `git add -A` from committing them, with or without a repository yet.
+const IGNORE: &[u8] =
+    b"# Shadows manages ui-ux.md and rewrites it; it stays out of the repository.\n\
+/ui-ux.md\n\
+/.gitignore\n";
 /// SHA-256 of every asset Shadows shipped before the current one. A copy equal to
 /// one of them is ours, only older, so the person is offered an update instead of
 /// being told the file is theirs. Changing the asset appends the outgoing hash.
@@ -118,6 +125,37 @@ impl AgentSetup {
 }
 
 fn inspect(
+    root: &Path,
+    write: Option<AgentSetupAction>,
+) -> Result<AgentSetupStatus, DirectoryError> {
+    let status = inspect_agent(root, write)?;
+    if write.is_some_and(|action| action != AgentSetupAction::Skip) && status.runs_designer() {
+        publish_ignore(&root.join(".claude").join("agents"))?;
+    }
+    Ok(status)
+}
+
+/// Publishes the agents folder's `.gitignore` once; a file already there with other bytes is
+/// the person's and is left as it is.
+fn publish_ignore(parent: &Path) -> Result<(), DirectoryError> {
+    let path = parent.join(".gitignore");
+    if metadata(&path)?.is_some() {
+        return Ok(());
+    }
+    let mut temp = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|error| DirectoryError::from_io(parent, error))?;
+    temp.as_file_mut()
+        .write_all(IGNORE)
+        .and_then(|()| temp.as_file().sync_all())
+        .map_err(|error| DirectoryError::from_io(&path, error))?;
+    match temp.persist_noclobber(&path) {
+        Ok(_) => Ok(()),
+        Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(DirectoryError::from_io(&path, error.error)),
+    }
+}
+
+fn inspect_agent(
     root: &Path,
     write: Option<AgentSetupAction>,
 ) -> Result<AgentSetupStatus, DirectoryError> {
