@@ -215,6 +215,14 @@ diagram above, §8 "The Planner on a failure", §12.4, §10 slice 3). D7 and D9 
   report. The addition is recorded on the task through its attempts. There is no new plan
   version and no approval: the frozen version does not change. Runs owns it, as it owns the
   done marks of a frozen version.
+- **A new version keeps the done marks of the tasks it did not change** (Mohammed, 2026-12-21,
+  after the Nabd run reset T1–T7 to not done on every v2). A task with no mark of its own in a
+  version reads the done mark of its copy in the nearest earlier version (Plans' lineage) while
+  that copy's content is the same as the task's, its number aside: the task page, the plan's
+  progress, `needs` and "the plan is complete" all read it, with the reason "carried from vN".
+  A copy marked not done, or changed, carries nothing; an unmarked one defers to the version
+  before it. A mark of the task's own in the new version overrides it. Nothing is written: Plans
+  approves versions and Runs only reads them, so the carry is how Runs reads its marks.
 - **The Planner can make the folder a git repository** (`project_git_init`): `git init` and a
   first commit made in Shadows' name, refused when the folder is already inside one. The first
   commit takes the files the folder already holds, leaving out what git ignores (an empty

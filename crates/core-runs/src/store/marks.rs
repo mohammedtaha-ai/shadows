@@ -6,9 +6,23 @@ use code_record::{CodeRecord, DoneRecord};
 use core_db::{Actor, CommandContext, Storage, StorageError, Tx};
 use core_plans::{Plans, WorkflowId};
 use core_threads::ThreadId;
+use std::collections::BTreeMap;
 
 /// One row of `progress`: `(task, done, done_at, state)`.
 type ProgressRow = (i64, Option<bool>, Option<String>, Option<String>);
+
+/// A done mark an earlier version carries to an unchanged task (`carried_in`).
+pub(crate) struct Carried {
+    pub done_at: Option<String>,
+    pub from_version: i64,
+}
+
+impl Carried {
+    /// The reason a carried mark reads with.
+    pub(crate) fn reason(&self) -> String {
+        format!("carried from v{}", self.from_version)
+    }
+}
 
 /// The command record's scope for done marks: one id names one mark command.
 const MARK_SCOPE: &str = "run.mark_done";
@@ -38,7 +52,8 @@ impl RunsStore {
         Self::mark_in(&mut conn, workflow, version, task).await
     }
 
-    /// `mark`, as `tx` sees it.
+    /// `mark`, as `tx` sees it. A task with no mark of its own in this version
+    /// reads the done mark an earlier version carries to it (`carried_in`).
     async fn mark_in(
         tx: &mut Tx,
         workflow: &WorkflowId,
@@ -54,7 +69,91 @@ impl RunsStore {
         .bind(i64::from(task))
         .fetch_optional(&mut *tx)
         .await?;
-        Ok(row)
+        if row.is_some() {
+            return Ok(row);
+        }
+        let plan = Plans::version_in(tx, workflow)
+            .await
+            .map_err(RunsError::from_plans)?;
+        Ok(Self::carried_in(tx, &plan)
+            .await?
+            .remove(&task)
+            .map(|carried| {
+                let reason = carried.reason();
+                (true, carried.done_at, Some(reason))
+            }))
+    }
+
+    /// The done marks earlier versions carry to `plan`'s tasks that have no mark
+    /// of their own: along each task's copy ancestry (Plans' lineage), the
+    /// nearest earlier version's copy, while its content is the same as this
+    /// task's (its number aside); a copy marked done carries its mark, one marked
+    /// not done or changed carries nothing, one unmarked defers to the version
+    /// before it. So approving a v2 that changes one task keeps the others done.
+    pub(super) async fn carried_in(
+        tx: &mut Tx,
+        plan: &core_plans::Plan,
+    ) -> Result<BTreeMap<u32, Carried>, RunsError> {
+        let own: Vec<i64> = sqlx::query_scalar(
+            "SELECT task FROM run_task_marks WHERE workflow_id = ? AND version = ?",
+        )
+        .bind(plan.id.as_str())
+        .bind(plan.version)
+        .fetch_all(&mut *tx)
+        .await?;
+        let mut carried = BTreeMap::new();
+        if plan.previous.is_none() {
+            return Ok(carried);
+        }
+        for task in &plan.tasks {
+            let number = task.content.number;
+            if own.contains(&i64::from(number)) {
+                continue;
+            }
+            let lineage = Plans::task_lineage_in(tx, &plan.id, number)
+                .await
+                .map_err(RunsError::from_plans)?;
+            let ancestors = lineage.get(1..).unwrap_or_default();
+            let mut previous = plan.previous.clone();
+            while let Some(workflow) = previous {
+                let earlier = Plans::version_in(tx, &workflow)
+                    .await
+                    .map_err(RunsError::from_plans)?;
+                previous = earlier.previous.clone();
+                let Some(copy) = earlier.tasks.iter().find(|t| ancestors.contains(&t.id)) else {
+                    break;
+                };
+                let mut same = copy.content.clone();
+                same.number = number;
+                if same != task.content {
+                    break;
+                }
+                let mark: Option<(bool, Option<String>)> = sqlx::query_as(
+                    "SELECT done, done_at FROM run_task_marks
+                     WHERE workflow_id = ? AND version = ? AND task = ?",
+                )
+                .bind(workflow.as_str())
+                .bind(earlier.version)
+                .bind(i64::from(copy.content.number))
+                .fetch_optional(&mut *tx)
+                .await?;
+                match mark {
+                    Some((true, done_at)) => {
+                        carried.insert(
+                            number,
+                            Carried {
+                                done_at,
+                                from_version: earlier.version,
+                            },
+                        );
+                        break;
+                    }
+                    Some((false, _)) => break,
+                    None => continue,
+                }
+            }
+        }
+        Ok(carried)
     }
 
     /// Whether the task is marked done, as `tx` sees it: what `needs` waits for.
@@ -425,6 +524,19 @@ impl RunsStore {
         .bind(version)
         .fetch_all(self.storage.reader())
         .await?;
+        let mut read = self
+            .storage
+            .reader()
+            .begin()
+            .await
+            .map_err(StorageError::from)?;
+        let plan = Plans::version_in(&mut read, workflow)
+            .await
+            .map_err(RunsError::from_plans)?;
+        let mut rows = rows;
+        for (task, carried) in Self::carried_in(&mut read, &plan).await? {
+            rows.push((i64::from(task), Some(true), carried.done_at, None));
+        }
         Ok(rows)
     }
 }

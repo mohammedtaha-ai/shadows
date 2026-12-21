@@ -108,13 +108,12 @@ a server's manifest names the extensions of its language.
 - **Problem:** marks are keyed by `(workflow, version, task)`. Approving v2 reset every v1 done
   task, even ones the plan page itself labels unchanged. The Planner re-marked them by hand
   (Accounts) or had to decide not to start them again (Staff).
-- **Interfaces:**
-  - When a version is approved, `Runs::carry_marks_in(&mut Tx, workflow, from, to)` copies the
-    done mark of every task whose content digest is equal in both versions (`Plans` gives the
-    digest it already uses for "changed"). The copy's reason is `carried from v{from}`, and its
-    checks are the last ones that passed.
-  - Called from the same transaction as the approval (`Plans` approves; it calls `Runs` through
-    the `*_in` method).
+- **Interfaces (as built):** the carry is read, not written. `Plans` approves versions and `Runs`
+  only reads them, so approval can't call `Runs` without a dependency cycle.
+  `RunsStore::carried_in(tx, plan)` gives each task with no mark of its own the done mark of its
+  unchanged copy in the nearest earlier version, with the reason "carried from vN". `mark_in`
+  (the task page, `done_in` and `needs`), `progress` and `plan_complete_in` all read it. A mark
+  of the task's own overrides it.
 - **Tests:** v2 with T1–T7 unchanged and a new T8 → 7/8 done after approval; a changed T3 → not
   done; a v1 task not done → not done; a carried mark appears in the next recheck.
 - **Contracts and spec:** `core-runs` (`carry_marks_in`), `core-plans` (approval calls it); the

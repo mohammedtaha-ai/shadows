@@ -1,7 +1,7 @@
 //! Done tasks retain their marks while their recorded checks run again.
 use super::*;
 
-async fn done_task(failing: bool) -> Fixture {
+pub(super) async fn done_task(failing: bool) -> Fixture {
     let run = if failing {
         vec!["git".into(), "not-a-command".into()]
     } else {
