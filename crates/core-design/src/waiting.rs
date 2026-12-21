@@ -19,19 +19,20 @@ impl Design {
             answered: Vec::new(),
         };
         for row in rows.vision {
-            let outcome = proposal_outcome(row.status, row.outdated);
+            let outcome = proposal_outcome(row.status, row.outdated, row.withdrawn_at.is_some());
             waiting.push(WaitingItem::Vision(row), outcome);
         }
         for row in rows.map {
-            let outcome = proposal_outcome(row.status, row.outdated);
+            let outcome = proposal_outcome(row.status, row.outdated, row.withdrawn_at.is_some());
             waiting.push(WaitingItem::Map(row), outcome);
         }
         for row in rows.roadmap {
-            let outcome = proposal_outcome(row.status, row.outdated);
+            let outcome = proposal_outcome(row.status, row.outdated, row.withdrawn_at.is_some());
             waiting.push(WaitingItem::Roadmap(row), outcome);
         }
         for row in rows.decisions {
             let outcome = match row.state {
+                _ if row.withdrawn_at.is_some() => Some(AnsweredOutcome::Withdrawn),
                 DecisionState::Proposed if row.version == latest[&row.id] => None,
                 DecisionState::Proposed | DecisionState::Superseded => {
                     Some(AnsweredOutcome::Superseded)
@@ -49,8 +50,13 @@ impl Design {
     }
 }
 
-fn proposal_outcome(status: ProposalStatus, outdated: bool) -> Option<AnsweredOutcome> {
+fn proposal_outcome(
+    status: ProposalStatus,
+    outdated: bool,
+    withdrawn: bool,
+) -> Option<AnsweredOutcome> {
     match status {
+        _ if withdrawn => Some(AnsweredOutcome::Withdrawn),
         ProposalStatus::Pending if outdated => Some(AnsweredOutcome::Outdated),
         ProposalStatus::Pending => None,
         ProposalStatus::Approved => Some(AnsweredOutcome::Approved),

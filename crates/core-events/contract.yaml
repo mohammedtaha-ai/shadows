@@ -183,7 +183,8 @@ functions:
       # OperationFailed, OperationCancelled, OperationInterrupted (the thread list's
       # changes; payloads unchanged), RecheckStarted, RecheckFinished
       # ({project_id, workflow_id, recheck_id}), ProjectChangeNoted ({project_id,
-      # paths, reason}: an external agent's note, actor its grant). An executor choice event carries
+      # paths, reason}: an external agent's note, actor its grant), ProposalWithdrawn
+      # ({project_id, kind, id, version}: an agent took back its own card). An executor choice event carries
       # project_id, plan_id, and task. Standards payload is the saved number only.
       # Design payload is project_id/revision/changed_parts/changed_outcomes/vision_changed;
       # no content. Dependency/reach payloads retain the journal notification;

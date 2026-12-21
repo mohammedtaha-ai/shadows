@@ -958,7 +958,8 @@
           "approved",
           "declined",
           "superseded",
-          "outdated"
+          "outdated",
+          "withdrawn"
         ],
         "type": "string"
       },
@@ -2604,6 +2605,13 @@
           "version": {
             "format": "int64",
             "type": "integer"
+          },
+          "withdrawn_at": {
+            "description": "When the agent that proposed it withdrew it; its status is then Superseded.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2619,7 +2627,8 @@
           "thread_id",
           "grant_id",
           "connection_id",
-          "entry_ordinal"
+          "entry_ordinal",
+          "withdrawn_at"
         ],
         "type": "object"
       },
@@ -5856,6 +5865,13 @@
               "$ref": "#/components/schemas/ProposedWaiver"
             },
             "type": "array"
+          },
+          "withdrawn_at": {
+            "description": "When the agent that proposed it withdrew it; its status is then Superseded.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -5869,7 +5885,8 @@
           "status",
           "outdated",
           "created_at",
-          "entry_ordinal"
+          "entry_ordinal",
+          "withdrawn_at"
         ],
         "type": "object"
       },
@@ -10309,6 +10326,13 @@
                 "$ref": "#/components/schemas/ThreadId"
               }
             ]
+          },
+          "withdrawn_at": {
+            "description": "When the agent that proposed it withdrew it; its status is then Superseded.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -10321,7 +10345,8 @@
           "status",
           "outdated",
           "created_at",
-          "entry_ordinal"
+          "entry_ordinal",
+          "withdrawn_at"
         ],
         "type": "object"
       },
@@ -13571,6 +13596,13 @@
                 "$ref": "#/components/schemas/ThreadId"
               }
             ]
+          },
+          "withdrawn_at": {
+            "description": "When the agent that proposed it withdrew it; its status is then Superseded.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -13583,7 +13615,8 @@
           "status",
           "outdated",
           "created_at",
-          "entry_ordinal"
+          "entry_ordinal",
+          "withdrawn_at"
         ],
         "type": "object"
       },

@@ -22,6 +22,7 @@ type Row = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
 );
 
 impl DesignStore {
@@ -81,6 +82,7 @@ impl DesignStore {
                         grant_id: origin.grant.clone(),
                         connection_id: origin.connection_id(conn).await?,
                         entry_ordinal: None,
+                        withdrawn_at: None,
                     };
                     sqlx::query(
                         "INSERT INTO design_decisions
@@ -262,7 +264,8 @@ impl DesignStore {
     ) -> Result<Vec<DecisionRecord>, DesignError> {
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT decision_id,version,title,decision,rationale,source,state,
-                    approved_by_json,created_at,thread_id,grant_id,connection_id,entry_id
+                    approved_by_json,created_at,thread_id,grant_id,connection_id,entry_id,
+                    withdrawn_at
                FROM design_decisions WHERE project_id=?
               ORDER BY CAST(substr(decision_id,2) AS INTEGER), decision_id, version",
         )
@@ -284,7 +287,8 @@ impl DesignStore {
     ) -> Result<Option<DecisionRecord>, DesignError> {
         let row: Option<Row> = sqlx::query_as(
             "SELECT decision_id,version,title,decision,rationale,source,state,
-                    approved_by_json,created_at,thread_id,grant_id,connection_id,entry_id
+                    approved_by_json,created_at,thread_id,grant_id,connection_id,entry_id,
+                    withdrawn_at
                FROM design_decisions
               WHERE project_id=? AND decision_id=? AND version=?",
         )
@@ -368,6 +372,7 @@ async fn view(
         grant,
         connection_id,
         entry,
+        withdrawn_at,
     ) = row;
     Ok(DecisionRecord {
         id,
@@ -384,5 +389,6 @@ async fn view(
         grant_id: grant.map(core_grants::GrantId::from_recorded),
         connection_id,
         entry_ordinal: DesignStore::card_ordinal_in(conn, entry.as_deref()).await?,
+        withdrawn_at,
     })
 }

@@ -145,9 +145,11 @@ pattern to follow, not merely an example.
 | `crates/core-grants/src/approval.rs` | transaction-local approval provenance | `docs/core/specs/2026-10-08-approval-authority-design.md` |
 | `crates/core-db/src/write_observer.rs` | test-only committed-write observation | `crates/shadows/tests/openapi/read_only.rs` |
 | `crates/core-design/src/decisions.rs` | project decision entry points | `crates/core-design/contract.yaml` |
-| `crates/core-design/src/waiting.rs` | external proposal classification | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/waiting.rs` | waiting proposal classification | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/decline.rs` | proposal decline command | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/proposal_decline.rs` | atomic proposal decline persistence | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/withdraw.rs` | an agent's withdrawal of its own proposal | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/store/proposal_withdraw.rs` | atomic proposal withdrawal persistence | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/decisions.rs` | persisting project decision revisions | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/elements.rs` | project element entry points | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/elements.rs` | persisting project element revisions | `crates/core-design/contract.yaml` |

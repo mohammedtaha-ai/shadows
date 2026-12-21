@@ -201,6 +201,9 @@ conversation entry, so the page links to the card. Decline is the person's butto
 roadmap proposal is `Declined`, a declined decision revision `declined`, and neither can be
 approved after. An agent whose proposal the person declined in its question proposes a
 replacement instead.
+An agent may withdraw its own pending card or decision revision (`proposal_withdraw`), for a
+card that is wrong with no replacement coming; a replacement uses `replaces` or a new revision.
+The card reads `Superseded` with `withdrawn_at`, and the page answers it "Withdrawn".
 
 ## Not in this design
 

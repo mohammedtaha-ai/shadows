@@ -22,6 +22,7 @@ mod proposal_approval;
 mod proposal_decline;
 mod proposal_origin;
 mod proposal_read;
+mod proposal_withdraw;
 mod proposals;
 mod roadmap_approval;
 pub(super) mod roadmap_gate;

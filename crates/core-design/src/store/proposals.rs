@@ -124,6 +124,7 @@ impl DesignStore {
                         outdated: false,
                         created_at: ts.clone(),
                         entry_ordinal: None,
+                        withdrawn_at: None,
                     };
                     let json = serde_json::to_value(&p)?;
                     let action = match p.action {

@@ -163,6 +163,7 @@ impl DesignStore {
                         outdated: false,
                         created_at: ts.clone(),
                         entry_ordinal: None,
+                        withdrawn_at: None,
                     };
                     let card = serde_json::to_value(&proposal)?;
                     let entry = origin

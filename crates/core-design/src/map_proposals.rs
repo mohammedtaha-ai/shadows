@@ -71,6 +71,10 @@ pub struct MapProposal {
     #[serde(default)]
     #[schema(required = true)]
     pub entry_ordinal: Option<i64>,
+    /// When the agent that proposed it withdrew it; its status is then Superseded.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub withdrawn_at: Option<String>,
 }
 impl Design {
     pub async fn approve_map_proposal_as_agent(
