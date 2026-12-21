@@ -42,8 +42,19 @@ at `627a0e94`.
 section there is its full text: the change, the tests by name and the documents. Build them in the
 order below, one commit each. Owner of all: `Runs` (`crates/core-runs`).
 
-Read for every task: the plan's "What the code does today" and "Global constraints", then
-`crates/core-runs/contract.yaml`. Every task may also touch, beside its own list:
+**What to read.** Of this file, this block and your own task only. Of the plan, "What the code does
+today", "Global constraints" and your tasks' sections. Of the code, what your task's `Read:` names, and
+no more before you start:
+- a symbol: find it with the LSP, then Read its lines alone (`offset`, `limit`), never the whole file;
+- "whole": a short file, read in full;
+- a contract key: `grep -n '<key>:' crates/core-runs/contract.yaml`, then Read those lines. The
+  contract is 105 KB: never read it in full. The same for `docs/codebase/README.md`: only its
+  `core-runs` rows.
+
+Read another symbol when a step needs it, one at a time. Read a task's list when you reach that task,
+not all the lists at the start.
+
+Every task may also touch, beside its own list:
 `crates/core-runs/contract.yaml`, `docs/backend/specs/2026-11-08-executors-design.md`,
 `docs/codebase/README.md`, this file, and:
 - any test under `crates/shadows-core/tests/`, `crates/core-db/tests/` or `crates/shadows/tests/` that
@@ -76,6 +87,18 @@ commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --
 #### B-322 · The task's next attempt gets its saved work back
 - Status: todo
 - Plan: the same file, section B-322
+- Read:
+  - whole: `saved.rs`, `store/saved.rs`, `ready.rs`, `runs_attempts/saved_work.rs`,
+    `runs_attempts/leftovers.rs`, `crates/shadows-http/src/failure/runs.rs`
+  - `start.rs`: `start`, `run_turn`, `checks`, `dirty`, `abandon`; `store/mod.rs`: `last_ended`,
+    `begin_attempt`, `replay`, `by_command`; `lib.rs`: `first_prompt`; `planner.rs`: `start_for`;
+    `error.rs`: `RunsError`, `code`, `refuses_start`; `model.rs`: `StartAnswer`; `git.rs`: `run`,
+    `hash`, `changed` and what B-321 added
+  - `Plans::task_lineage_in` (`crates/core-plans/src/store/plan.rs`), and how `carried_in`
+    (`store/marks.rs`) uses it
+  - HTTP: `StartAttempt` and `start` in `crates/shadows-http/src/runs.rs`; MCP: `task_start` in
+    `run_tools.rs` and the `RunsError` mapping in `refusal.rs`
+  - contract keys: `last_ended`, `start`, `start_answer`, `run_turn`, `RunsError`, `StartAnswer`
 - Needs: B-321
 - Touch: `crates/core-runs/src/`: `saved.rs`, `store/saved.rs`, `store/mod.rs`, `git.rs`, `start.rs`,
   `ready.rs`, `planner.rs`, `error.rs`, `model.rs`, `lib.rs`;
@@ -88,6 +111,11 @@ commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --
 #### B-323 · Recovery saves what a dead daemon's attempts left
 - Status: todo
 - Plan: the same file, section B-323
+- Read:
+  - whole: `recover.rs`, `store/recover.rs`, `runs_attempts/stops.rs`; `saved.rs` and `store/saved.rs`
+    as B-322 left them
+  - `store/mod.rs`: `check_free`, `release`
+  - contract keys: `recover`, and the `recovery` blocks
 - Needs: B-321, B-322
 - Touch: `crates/core-runs/src/`: `recover.rs`, `store/recover.rs`, `saved.rs`, `store/saved.rs`;
   `crates/shadows-core/tests/runs_attempts/`: `saved_work.rs`, `stops.rs`
@@ -96,6 +124,14 @@ commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --
 #### B-324 · The executor and the Planner are told
 - Status: todo
 - Plan: the same file, section B-324
+- Read:
+  - whole: `runs_attempts/stops.rs`
+  - `notify.rs`: `notify`, `notify_ended`, `ended_intent` and the function that builds each state's
+    text; `model.rs`: `AttemptNotice`; `author.rs`: `keep_for_author`; `store/saved.rs`: its reads;
+    `lib.rs`: `first_prompt`
+  - `runs_attempts/live.rs`: `subscription_fixture`, `start_live`, `settled_live`, and
+    `live_stop_ends_a_running_attempt_and_frees_its_scope` as the shape to follow
+  - contract keys: `AttemptNotice`, `notify`, `keep_for_author`
 - Needs: B-321 to B-323
 - Touch: `crates/core-runs/src/`: `notify.rs`, `author.rs`, `model.rs`, `lib.rs`;
   `crates/shadows-core/tests/runs_attempts/`: `stops.rs`, `saved_work.rs`, `live.rs`; `api/openapi.json`
@@ -106,6 +142,16 @@ commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --
 #### B-325 · An attempt's files, by path
 - Status: todo
 - Plan: the same file, section B-325
+- Read:
+  - `diff.rs`: `file`, `diff`; `git.rs`: `changed`, `changes`, `hash`; `store/mod.rs`: `get`, `writes`;
+    `store/saved.rs`: its reads; `scope.rs`: `Scope::new`, `admits`; `model.rs`: `FileDiff`,
+    `AttemptFile`
+  - `crates/core-plans/src/task_contract.rs`: `FileAction` and the contract's files
+  - HTTP: `diff` in `crates/shadows-http/src/runs.rs` and every line that names it:
+    `routes/core.rs`, `openapi.rs`, `deadline.rs`, `contract.yaml`
+  - `crates/shadows/tests/runs_routes.rs`: `runs_app`, `the_diff_of_an_attempt_with_no_commit_is_empty`,
+    `a_file_at_an_attempts_commit_is_served`
+  - contract keys: `diff`, `file`, `FileDiff`, `AttemptFile`
 - Needs: B-321
 - Touch: `crates/core-runs/src/`: `changes.rs` (new), `model.rs`, `lib.rs`, `git.rs`;
   `crates/shadows-core/src/lib.rs` (re-exports only); `crates/shadows-http/src/`: `runs.rs`,
@@ -118,6 +164,13 @@ commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --
 #### B-326 · A check names the task whose files stopped it
 - Status: todo
 - Plan: the same file, section B-326
+- Read:
+  - `checks.rs`: `run_check`; `store/checks.rs`: `Finished`, `attempt_writes`; `store/saved.rs`: its
+    reads; `lib.rs`: `read_plan` (the plan's title)
+  - `runs_attempts/checks.rs`: `stopped_attempts_leftover_is_inconclusive`,
+    `another_attempts_leftover_goes_to_the_planner_without_a_return`;
+    `runs_attempts/rechecks.rs`: `broken_by_another_plan`
+  - contract keys: `confirm`, `contract_check`, `returns`
 - Needs: B-321
 - Touch: `crates/core-runs/src/`: `checks.rs`, `store/checks.rs`, `store/saved.rs`;
   `crates/shadows-core/tests/runs_attempts/`: `checks.rs`, `rechecks.rs`
