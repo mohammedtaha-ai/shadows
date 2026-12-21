@@ -1,8 +1,8 @@
 # Fixes from the Nabd live run: Plan
 
 Status: §1 and §2 are **on `main`** in PR #86 (`a8b8610`) and no longer hold open tasks; their full text is in Git at
-`6830196`. In §3, L2 is **on `main`** in PR #87 (`e94efa9`). L1, L3 and L4 were **decided** by Mohammed on 2026-12-21
-and are **not built**: each Large fix needs its own plan, approved by Mohammed, before it enters
+`6830196`. In §3, L2 is **on `main`** in PR #87 (`e94efa9`). L4 is approved
+and in stages. L1 and L3 were **decided** by Mohammed on 2026-12-21 and are **not built**: each Large fix needs its own plan, approved by Mohammed, before it enters
 `docs/backend/stages.md`. This file stays until L1, L3, L4 and L5 are built or replanned.
 
 **Source:** [the Nabd live run findings](../../evidence/2026-12-21-nabd-live-run.md),
@@ -130,7 +130,7 @@ tasks' checks then read "inconclusive". **Options:**
 asks for confirmation and says what happens to the files.
 
 **Decided (2026-12-21):** (b), with the Stop confirmation. [Its plan](2026-12-21-l4-save-a-stopped-attempt.md)
-is proposed, and also lists each attempt's files by path.
+is approved (B-321 to B-326, F-200, F-201), and also lists each attempt's files by path.
 
 ### L5 · One map of the project, from its goals to its files (Mohammed, 2026-12-21)
 

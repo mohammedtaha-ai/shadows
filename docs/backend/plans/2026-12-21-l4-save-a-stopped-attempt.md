@@ -1,16 +1,10 @@
 # L4 · A stopped or cut attempt's work is saved and put back: Plan
 
-Status: **proposed**, waiting for Mohammed's approval. When approved, its tasks enter
-`docs/backend/stages.md` (B-321 to B-326) and `docs/frontend/stages.md` (F-200, F-201). Revised
-four times on 2026-12-21:
-- after reading it against the code: when the work is put back, which lock a save takes, what a
-  Stop waits for, and what the person sees;
-- after Mohammed's conversation with Codex: the staged copy, the task's identity between
-  versions, a daemon that dies during a restore, and which attempt each file belongs to;
-- after Codex's review of that version: a clash waits for the person, a save that failed is
-  recorded, and a file nobody is known to have changed is not credited to a task;
-- after Codex's second review, which stands in for the leads' review (Mohammed): a restore that
-  fails halfway is undone at once, and what is staged is compared apart from the folder.
+Status: **approved** by Mohammed on 2026-12-21, with one condition that B-321 now holds: a change made
+after the copy was taken is never overwritten, and a cleaning that fails halfway is handled. Its
+tasks are B-321 to B-326 in `docs/backend/stages.md`, and F-200 and F-201 in
+`docs/frontend/stages.md`. Codex reviewed it three times, in place of the leads. No further review of
+the plan.
 
 **Decision behind it:** L4 in [the live-run fixes plan](2026-12-21-live-run-fixes.md) §3, decided
 by Mohammed on 2026-12-21: option (b). An attempt's uncommitted files are put aside when it
@@ -117,46 +111,62 @@ Mohammed's approval of this plan also accepts the shared request for the served 
 ### B-321 · An attempt that ends without a commit has its own files saved (F43, F44, F46)
 
 **Change:**
-- `Git::save_paths(&self, paths: &[String], message: &str) -> Result<Option<SavedWork>, String>`
-  in `git.rs`. With a temporary index (`GIT_INDEX_FILE` in a temp file, so the person's index is
-  never touched), it reads HEAD's tree, stages exactly `paths` (modified, new, and deleted: `git
-  add -A -- <paths>`), writes a tree, and commits it with HEAD as parent (`git commit-tree`). Then
-  `git update-ref refs/shadows/saved/<id> <sha>`. Only once the ref is written does it put each
-  path back as HEAD has it: `git restore --source=HEAD --staged --worktree -- <paths HEAD has>`; a
-  new file is unstaged and removed. It answers the commit and the paths, or `None` when no path is
-  dirty. Git runs only through `Git`; `Git::run` gains a way to set the temporary index.
-- **The staged copy is kept too.** An executor can `git add` a file and then edit it again, so the
-  index holds one content and the folder another. When any of `paths` is staged with content that
-  differs from HEAD's, `save_paths` first writes those index entries (`git ls-files -s`) as their
-  own tree and commit, and makes it the saved commit's second parent, as `git stash` does. The
-  first parent is always HEAD.
-- `Runs::save_leftovers(attempt)` (new, `crates/core-runs/src/saved.rs`):
-  - It runs only for an attempt with no commit, after its session is closed.
-  - It takes the dirty paths (`Git::changed`) its writes admit and calls `save_paths`.
-  - It records them in `run_attempt_saved`, one row per attempt, migration
-    `0104_attempt_saved.sql`, owned by Runs: `attempt_id` (PK), `commit_sha` (null when the save
-    failed), `files_json`, `saved_at`, `restoring_by`, `restored_at`, `restored_by`, `skipped_by`.
-  - Each entry of `files_json` is a path, what happened to it (modified, added, deleted), the hash
-    of its content in the folder (`Git::hash`; none for a deleted file) and the hash of its staged
-    content (`git ls-files -s`; none when nothing is staged). A file is unchanged since only when
-    **both** are the same: a new `git add` can change the index and leave the folder as it was.
-- **When it runs:** after `release_locked` has closed the session, and before the scope is freed.
-  Every ending but recovery passes there.
+- **Taking the copy:** `Git::copy_paths(&self, name: &str, paths: &[String], message: &str)`, in
+  `git.rs`, writes the copy and changes no file of the project:
+  - With a temporary index (`GIT_INDEX_FILE` in a temp file) it reads HEAD's tree, stages exactly
+    `paths` (`git add -A -- <paths>`, at most 100 paths a call, for Windows' command length), and
+    writes the tree.
+  - **The staged copy is kept too.** An executor can `git add` a file and then edit it again. When
+    any of `paths` is staged with content that differs from HEAD's, those index entries
+    (`git ls-files -s`) first become their own tree and commit: the saved commit's second parent, as
+    `git stash` does. The first parent is always HEAD.
+  - `git commit-tree`, then `git update-ref refs/shadows/saved/<attempt id> <sha>`. The commit's
+    author and committer are Shadows', given in the environment, so a machine with no Git identity
+    still saves.
+  - `Git::run` keeps its behaviour; a private form of it takes the extra environment.
+- **`Runs::save_leftovers(attempt)`** (new, `crates/core-runs/src/saved.rs`), only for an attempt with
+  no commit whose session is closed, in this order:
+  1. Read the dirty paths (`Git::changed`) its writes admit. None: nothing to save.
+  2. Hash each, in the folder (`Git::hash`, raw bytes) and staged (`git ls-files -s`).
+  3. Write the row: every path with its two hashes, each `left`, and no `commit_sha` yet. A daemon
+     that stops at any later step leaves a row that says which files to look at.
+  4. Take the copy, then set `commit_sha`. From here on nothing can be lost.
+  5. **Clean, path by path.** Immediately before each path, hash it again both ways:
+     - Both equal step 2's: the path goes back to HEAD, folder and index (`git restore
+       --source=HEAD --staged --worktree -- <path>`; a new file is unstaged and removed).
+     - Either differs: somebody changed it after the copy. **It is left exactly as it is**, and its
+       entry says `kept`.
+     - Git fails on it: it is left, its entry says `failed`, and the next path goes on.
+  6. Write each entry's result and `cleaned_at`.
+- **The row**, `run_attempt_saved`, one per attempt, migration `0104_attempt_saved.sql`, owned by
+  Runs: `attempt_id` (PK), `commit_sha` (null when the copy failed), `files_json`, `saved_at`, `cleaned_at`,
+  `restoring_by`, `restored_at`, `restored_by`, `skipped_by`. An entry of `files_json` holds the
+  path, what happened to it (modified, added, deleted), both hashes, and `state`: `cleaned`, `kept`,
+  `failed`, or `left` when no copy was taken. A file is unchanged since only when **both** hashes
+  are the same.
+- **What a hash check cannot close:** an edit in the instant between the last hash and git's write of
+  that one path. The copy never holds it. Accepted, and written in the contract.
+- **When it runs:** when an attempt's session has been closed for good and before its scope is freed.
+  - Every place that frees a scope goes through it: `release_locked` (`watch.rs`), and
+    `close_if_idle` (`message.rs`), which frees a stopped attempt's scope after a question.
   - An attempt with a commit, or with no dirty path of its own, frees its scope at once, as today.
-  - Otherwise a background pass takes `checking_lock`, saves, then frees the scope. **Stop does not
-    wait for it:** the session is closed and Stop answers, while a check that is running finishes.
-    Until the save ends the scope stays held, so no other attempt can write those paths, and a
-    Start of the task answers `TaskBusy` as it does today.
-  - The pass does not hold the thread's message lock while it waits for `checking_lock`.
+  - Otherwise it needs `checking_lock`. Free: it saves there and then. Held by a running check: a
+    background pass waits for it. **Stop never waits:** the session is closed, Stop answers, and
+    until the save ends the scope stays held and a Start of the task answers `TaskBusy`.
+  - What follows a release (the notice, a pending conflict notice, `pump`) follows the save, in the
+    same pass, so a notice says what really happened. This holds for Stop, `abandon` and the watch.
+  - Lock order: `checking_lock`, then the thread's message lock; never the other way. After
+    waiting, the pass looks again at `message_in_flight`: a question asked meanwhile may have
+    opened the session, and then `close_if_idle` releases later, as today.
 - **Once per attempt:** under the lock, the pass reads the attempt again and does nothing when its
   scope is already free. A second `release` must never save a later attempt's files.
-- **A failure to save** is logged, leaves the files as they are (today's behaviour) and still frees
-  the scope. If the ref was not written, no file has been changed. The row is written all the same,
-  with no `commit_sha`: the files the attempt left and their hashes. B-325 lists them, and B-326
-  can tell T5's file from one changed afterwards.
-- **What is served:** the attempt read gains `saved: { paths, saved_at, restored_at, skipped } |
-  null`, null when the save failed. The row stays after a restore, so the page can say either. This
-  task regenerates `api/openapi.json`.
+- **No copy could be taken:** it is logged, no file is changed (today's behaviour), the scope is
+  freed, and the row lists the files as `left` with no `commit_sha`. B-325 lists them, and B-326 can tell
+  T5's file from one changed afterwards.
+- **What is served:** the attempt read gains `saved: { files: [{ path, state }], saved_at,
+  restored_at, skipped } | null`, null only when the attempt has no row. The row stays after a
+  restore, so the page can say either. This task regenerates `api/openapi.json`. The end of a
+  background save journals `TaskProgressChanged` (`attempt_progress_in`), so an open page reads it.
 
 **Tests (`crates/shadows-core/tests/runs_attempts/saved_work.rs`, new, registered in
 `runs_attempts.rs`):**
@@ -174,16 +184,24 @@ Mohammed's approval of this plan also accepts the shared request for the served 
   attempt's files are left alone.
 - `staged_files_are_saved_and_unstaged`: the executor ran `git add` before the Stop; the person's
   own staged file stays staged.
-- `a_file_staged_then_edited_keeps_both_contents`: 100 lines staged, then 120 in the folder; after
-  the Stop and the next start, the index holds the 100 lines and the folder the 120.
-- `a_failed_save_leaves_the_files`: the ref cannot be written; the files are unchanged and the
-  scope is freed; the row lists the files with their hashes and no commit.
-- `a_save_asks_no_planner_for_a_note`: the save and the restore raise no project change.
+- `a_file_staged_then_edited_is_copied_twice`: 100 lines staged, then 120 in the folder; the saved
+  commit holds the 120 and its second parent the 100.
+- `a_failed_copy_leaves_the_files`: the ref cannot be written; the files are unchanged and the scope
+  is freed; the row lists them as `left`, with both hashes and no commit.
+- `an_edit_after_the_copy_is_never_overwritten`: a gate for tests holds the pass between the copy and
+  the cleaning; the person edits one file in the folder and only stages another. Both stay exactly
+  as edited, their entries say `kept`, the rest are cleaned, and the copy still holds the attempt's
+  own contents.
+- `a_cleaning_that_fails_halfway_keeps_the_copy`: git fails on the second of three paths. The first
+  and the third are cleaned, the second stays and says `failed`, the copy holds all three, the scope
+  is free.
+- `a_machine_with_no_git_identity_still_saves`.
+- `a_question_to_a_stopped_attempt_saves_when_it_closes`: through `close_if_idle`.
+- `a_save_asks_no_planner_for_a_note`: the save raises no project change.
 
 **Docs:** the `core-runs` contract (`save_leftovers`, `release_locked`'s step, the attempt read's
 `saved`, the table in `owns_tables`); the executors spec (a new rule on an attempt's leftovers); the
-code map row for
-`saved.rs`; `core-db`'s contract and migration catalog.
+code map rows for both `saved.rs`; `core-db`'s contract and migration catalog.
 
 ### B-322 · The task's next attempt gets its saved work back (F43, F46)
 
@@ -213,7 +231,10 @@ code map row for
   cleared. The ref is deleted last. B-323 settles a restore the daemon did not finish.
 - **A clash waits for the person** (Codex's review, 2026-12-21). An executor that starts without the
   earlier work would do it again, so Start is refused before anything is written:
-  - A clash is a saved path that is dirty in the folder, differs at HEAD from the save's first
+  - A saved path the cleaning left behind (`failed`) and whose two hashes are unchanged is already in
+    place: it is no clash, and the restore skips it.
+  - Any other saved path is a clash when it is dirty in the folder (a `kept` one too), differs at
+    HEAD from the save's first
     parent, or is outside the new version's writes (an executor may not commit it there).
   - `checks` finds it. It only reads, so the task page shows it before anyone presses Start:
     `start.allowed` is false with the code `saved_clash`, the paths, and which of the three each is.
@@ -242,6 +263,8 @@ code map row for
 **Tests (`saved_work.rs`):**
 - `the_next_attempt_finds_its_saved_files_in_place`: the files are back, and the brief names
   attempt 1 and the files, as `leftovers.rs` checks today.
+- `a_file_staged_then_edited_keeps_both_contents`: 100 lines staged, then 120 in the folder; after
+  the Stop and the next start, the index holds the 100 lines and the folder the 120.
 - `a_clash_refuses_the_start_and_names_the_paths`: one case each for a dirty path, a path committed
   since the save, and a path outside the new writes. No attempt is recorded, no file is changed, and
   `Runs::task` answers the same refusal.
@@ -250,7 +273,8 @@ code map row for
 - `a_planners_start_cannot_skip_a_clash`.
 - `a_clash_after_the_check_fails_the_attempt_and_saves_nothing`.
 - `a_restore_that_fails_halfway_is_undone`: ten saved files, git fails on the sixth. The folder
-  and the index are clean, the save still holds ten, the attempt is `Failed` with the reason, and the next
+  and the index are clean, the save still holds ten, the attempt is `Failed` with the reason, and
+  the next
   start puts all ten back.
 - `an_undo_that_fails_keeps_the_scope`: another task over those paths is refused until it succeeds.
 - `a_carried_task_in_a_new_version_gets_the_save`: through the lineage, its number changed too.
@@ -263,6 +287,9 @@ code map row for
 - `a_start_whose_session_fails_saves_the_files_again`.
 - `leftovers.rs`: a case whose files are now saved at the end asserts the save; the case of files
   that were never saved stays green.
+
+- `a_file_the_cleaning_could_not_move_is_no_clash`.
+- `a_restore_asks_no_planner_for_a_note`.
 
 **Docs:** contract (`restore_saved`, `start`, `checks`, the `saved_clash` refusal), executors spec,
 and
@@ -279,11 +306,14 @@ and
   have its files saved as the old one's.
 - Two of them cannot admit the same path: held scopes are exclusive (`check_free`).
 - A project whose folder is gone or is not a git repository saves nothing and frees the scope.
-- A daemon that died between the ref and the row leaves a ref with no row. The pass finds
-  `refs/shadows/saved/<attempt id>` for the attempt and records it instead of saving again. Its
-  paths are those where the saved commit **or its second parent** differs from the first parent: a
-  file staged and then returned to its first content differs only in the second. Recovery then
-  finishes putting them back to HEAD, only where the file still equals the save.
+- An unreleased attempt with no commit may already have a row, when the daemon stopped inside its
+  save (B-321's steps):
+  - No `commit_sha` and no ref: the save starts again from step 1 and replaces the row.
+  - No `commit_sha`, but `refs/shadows/saved/<attempt id>` exists: the copy was taken. Recovery sets
+    `commit_sha` from the ref, then cleans.
+  - `commit_sha`, but no `cleaned_at`: recovery runs step 5 for the paths still `left`. One already at
+    HEAD in the folder and the index is `cleaned`; one with both recorded hashes is cleaned; any
+    other is `kept`.
 - **A daemon that died during a restore** leaves `restoring_by` set and an attempt whose session
   never opened, so nothing in the folder is that attempt's work. Recovery must not save it: half a
   restore would become the newest save and hide the whole one.
@@ -298,8 +328,12 @@ and
 - `recovery_leaves_a_file_the_person_changed_during_a_restore`.
 - `recovery_saves_an_interrupted_attempts_files`.
 - `recovery_finishes_a_save_the_last_daemon_did_not`: an attempt already `Stopped`, unreleased.
-- `recovery_records_a_ref_with_no_row`, and `recovery_finds_a_file_that_is_only_staged`: staged, then
-  returned to HEAD's content in the folder; the row lists it, and the next start stages it again.
+- `recovery_finishes_a_cleaning`: the daemon stopped after the first of three paths, and the person
+  edited the third before the restart; the second is cleaned and the third is kept.
+- `recovery_takes_up_a_copy_the_row_does_not_name`: the ref exists and `commit_sha` is empty. One of
+  its
+  files is only staged (staged, then returned to HEAD's content in the folder); the next start stages
+  it again.
 - `a_start_during_recovery_waits_for_the_save`: it answers `TaskBusy`, then starts and gets the
   files back.
 - `a_missing_folder_frees_the_scope`.
@@ -312,15 +346,20 @@ and
 - **The Planner's notice** for a stopped, failed or interrupted attempt (`notify.rs`) adds one
   line: "Its uncommitted files (N) were set aside and will be put back when T<n> starts again."
   The notice is resolved after the save ended, so the line says what happened: with nothing saved
-  it is left out, and after a failed save the notice names the files left in the folder, as today
-  (`left_files`). A notice still owed when the daemon stops is sent by recovery, as today.
+  it is left out, and the files still in the folder (`kept`, `failed`, `left`) are named, as today
+  (`left_files`). The card gains `saved_files` beside it. A notice still owed when the daemon stops
+  is sent by recovery, as today.
 - **An external author** waiting in `task_wait` reads the same line.
 - **The restarted executor's brief** already names the earlier attempt and its files when
   they are back in place (B-322 relies on it). Only the line of a start without them is new.
 - **Prompts:** `core-harness`'s executor prompt has no change. The brief carries it.
 
-**Tests:** notify and brief tests in `crates/shadows-core/tests/runs_attempts/` assert the
-lines.
+**Tests:** in `runs_attempts/stops.rs`: `a_stop_notice_names_what_was_set_aside`,
+`a_restart_notice_names_what_was_set_aside` and `a_notice_names_a_file_kept_in_the_folder`; the
+brief's line in `saved_work.rs`. And one live test in `runs_attempts/live.rs` on the signed-in
+Claude Code
+subscription: `live_a_stopped_executors_files_come_back`. A real executor writes a file and is stopped
+before its commit, the folder is clean, the next attempt finds the file and commits it.
 
 **Docs:** contract and executors spec.
 
@@ -335,7 +374,7 @@ lines.
 - `source`: where `files` was read.
   - `folder`: its scope is still held and it has no commit. The dirty paths its writes admit.
   - `commit`: its commit's files.
-  - `saved`: its saved work (B-321).
+  - `saved`: its saved work (B-321). An entry `kept` or `failed` says it is still in the folder.
   - `left`: its save failed, so its files stayed in the folder. Each says whether its content is
     still what the attempt left, or has changed since.
   - `none`: it ended having changed nothing, so `files` is empty.
@@ -370,7 +409,8 @@ A failed save, or files left by an older Shadows, can still stop a check.
 checked task's writes, `run_check` names the owner only when it is known:
 - **An attempt holds a scope admitting it now:** "T5 (Staff and permissions, attempt 1, running) has 2
   uncommitted files: <paths>. T6's check did not run."
-- **An attempt's failed save recorded it, and both its hashes are unchanged:** "T5 (Staff and
+- **An attempt's row says it stayed in the folder (`left` or `failed`), and both its hashes are
+  unchanged:** "T5 (Staff and
   permissions, attempt 1, stopped) left 2 uncommitted files: <paths>. T6's check did not run."
 - **Anything else:** "<paths> changed, and no attempt is working on them: the source is unknown. T6's
   check did not run." That an ended attempt once could write the path is not evidence: after T5
@@ -406,6 +446,8 @@ The outcome, `foreign_leftovers` and what a recheck does with them do not change
   - Put back: "<N> files put back", without the promise.
   - Skipped: "<N> files kept aside", with how to read them.
   - `null`: nothing.
+- The notice card in the conversation (`conversation/notice-item.tsx`) shows `saved_files` beside the
+  files left in the folder.
 - When Start is refused with `saved_clash`, the task page lists the paths, each with its reason
   (changed in the folder, committed since, or outside this version's files), and offers "Start
   without them" behind a `ConfirmPanel`: "The executor starts from the files as they are now. The

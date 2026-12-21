@@ -9,6 +9,14 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 - Status: open. Investigated on 2026-12-21, not reproduced. Its findings and task are in the [L2 plan](../backend/plans/2026-12-21-l2-waiting-for-you.md#f-196--an-assistant-line-is-drawn-once-f23-f29), which stays for it.
 
+### F-200 and F-201 · A stopped attempt's files in the web (L4)
+
+[Approved plan](../backend/plans/2026-12-21-l4-save-a-stopped-attempt.md), "Web" (Mohammed, 2026-12-21).
+They start after B-321 to B-326 (`docs/backend/stages.md`), whose served types they read.
+
+- F-200 · Stop asks first, says what happens to the files, and a clash waits for the person. Status: todo
+- F-201 · The task page shows the attempt's files. Status: todo
+
 ### Project roles and independent design
 
 [Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.

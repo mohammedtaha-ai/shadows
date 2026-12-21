@@ -164,7 +164,8 @@ refused.
 
 **Change:** once level 1 does all of these, `/projects/$projectId/map` leads to the State page's
 map and `plan-map.tsx` is deleted: open a plan; the links between plans with their counts; a broken
-link; plans of linked projects; archived and removed plans; the sidebar's entry; the empty project's text.
+link; plans of linked projects; archived and removed plans; the sidebar's entry; the empty project's
+text.
 `GET /api/projects/{id}/plan-map` stays while anything else reads it.
 
 **Tests:** each item of that list has a test on the new map before the old page is deleted; the old

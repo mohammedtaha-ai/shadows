@@ -36,6 +36,88 @@ person; Core lists what waits for the person, and the person can decline it. B-2
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
+### B-321 through B-326 · A stopped or cut attempt's work is saved and put back (L4)
+
+[Approved plan](plans/2026-12-21-l4-save-a-stopped-attempt.md) (Mohammed, 2026-12-21). Each task's
+section there is its full text: the change, the tests by name and the documents. Build them in the
+order below, one commit each. Owner of all: `Runs` (`crates/core-runs`).
+
+Read for every task: the plan's "What the code does today" and "Global constraints", then
+`crates/core-runs/contract.yaml`. Every task may also touch, beside its own list:
+`crates/core-runs/contract.yaml`, `docs/backend/specs/2026-11-08-executors-design.md`,
+`docs/codebase/README.md`, this file, and a test under `crates/shadows-core/tests/runs_attempts/` or
+`crates/shadows/tests/runs_routes*` that asserts the behaviour the task changes. The report names each
+test changed that way and why. Anything else outside the list: stop and report.
+
+Every task's checks: `cargo test -p core-runs`; `cargo test -p shadows-core --test runs_attempts
+<module>` for each module it adds or changes, then the whole `--test runs_attempts` once before its
+commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --test contract_tests
+--test architecture --test codemap`; and `docs/backend/AGENTS.md` rule 5.
+
+#### B-321 · An attempt that ends without a commit has its own files saved
+- Status: todo
+- Plan: docs/backend/plans/2026-12-21-l4-save-a-stopped-attempt.md, section B-321
+- Touch: `crates/core-runs/src/`: `saved.rs` (new), `store/saved.rs` (new), `git.rs`, `watch.rs`,
+  `message.rs`, `stop.rs`, `start.rs`, `checks.rs`, `model.rs`, `lib.rs`, `store/mod.rs`;
+  `crates/core-db/migrations/0104_attempt_saved.sql` (new), `crates/core-db/contract.yaml`,
+  `crates/core-db/tests/fixtures/base_migrations.sha384`, `crates/core-db/tests/migration_checksums.rs`;
+  `crates/shadows-core/tests/runs_attempts.rs`, `runs_attempts/saved_work.rs` (new), and
+  `tests/storage_contract/` only where it lists the tables;
+  `crates/shadows-http/src/openapi.rs`, `api/openapi.json`
+- Done when: the section's tests pass, `cargo test -p core-db`, `cargo test -p shadows-core
+  --test storage_contract`, and `cargo test -p shadows --test openapi
+  --test runs_routes`
+
+#### B-322 · The task's next attempt gets its saved work back
+- Status: todo
+- Plan: the same file, section B-322
+- Needs: B-321
+- Touch: `crates/core-runs/src/`: `saved.rs`, `store/saved.rs`, `store/mod.rs`, `git.rs`, `start.rs`,
+  `ready.rs`, `planner.rs`, `error.rs`, `model.rs`, `lib.rs`;
+  `crates/shadows-http/src/`: `runs.rs`, `failure/runs.rs`, `contract.yaml`;
+  `crates/shadows-mcp/src/`: `run_tools.rs`, `refusal.rs`, `contract.yaml`;
+  `crates/shadows-core/tests/runs_attempts/`: `saved_work.rs`, `leftovers.rs`; `api/openapi.json`
+- Done when: the section's tests pass, and `cargo test -p shadows --test openapi --test runs_routes
+  --test mcp_tools`
+
+#### B-323 · Recovery saves what a dead daemon's attempts left
+- Status: todo
+- Plan: the same file, section B-323
+- Needs: B-321, B-322
+- Touch: `crates/core-runs/src/`: `recover.rs`, `store/recover.rs`, `saved.rs`, `store/saved.rs`;
+  `crates/shadows-core/tests/runs_attempts/`: `saved_work.rs`, `stops.rs`
+- Done when: the section's tests pass
+
+#### B-324 · The executor and the Planner are told
+- Status: todo
+- Plan: the same file, section B-324
+- Needs: B-321 to B-323
+- Touch: `crates/core-runs/src/`: `notify.rs`, `author.rs`, `model.rs`, `lib.rs`;
+  `crates/shadows-core/tests/runs_attempts/`: `stops.rs`, `saved_work.rs`, `live.rs`; `api/openapi.json`
+- Done when: the section's tests pass, `cargo test -p shadows --test openapi`, and the live test, alone:
+  `cargo test -p shadows-core --test runs_attempts live_a_stopped_executors_files_come_back --
+  --ignored --test-threads=1`. It uses the signed-in Claude Code subscription.
+
+#### B-325 · An attempt's files, by path
+- Status: todo
+- Plan: the same file, section B-325
+- Needs: B-321
+- Touch: `crates/core-runs/src/`: `changes.rs` (new), `model.rs`, `lib.rs`, `git.rs`;
+  `crates/shadows-core/src/lib.rs` (re-exports only); `crates/shadows-http/src/`: `runs.rs`,
+  `openapi.rs`, `deadline.rs`, `lib.rs`, `contract.yaml`, `routes/`;
+  `crates/shadows-core/tests/runs_attempts.rs`, `runs_attempts/changes.rs` (new);
+  `crates/shadows/tests/runs_routes.rs`; `api/openapi.json`
+- Done when: the section's tests pass, and `cargo test -p shadows --test openapi --test runs_routes
+  --test request_deadlines`
+
+#### B-326 · A check names the task whose files stopped it
+- Status: todo
+- Plan: the same file, section B-326
+- Needs: B-321
+- Touch: `crates/core-runs/src/`: `checks.rs`, `store/checks.rs`, `store/saved.rs`;
+  `crates/shadows-core/tests/runs_attempts/`: `checks.rs`, `rechecks.rs`
+- Done when: the section's tests pass
+
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
 - [Tasks 2–4](plans/2026-12-10-ui-ux-mockups.md) implemented in `8f1a57f0`, `4b579287`, `fed51823`.
