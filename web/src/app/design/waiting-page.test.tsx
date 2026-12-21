@@ -85,3 +85,30 @@ it('reuses_the_command_on_retry_of_the_same_accept', async () => {
   await until(() => a.text().includes('Nothing is waiting for you.'))
   expect(a.bodies[0]).toEqual(a.bodies[1])
 })
+
+const plannerVision = {
+  ...waitingVision, id: 'planner-card', thread_id: 't1', grant_id: null, connection_id: null,
+  entry_ordinal: 7, text: 'Sell books',
+}
+
+it('lists_a_planner_card_with_its_conversation_link_and_accepts_it', async () => {
+  let approved = false
+  const a = app = await startApp('/projects/p1/waiting', {
+    ...answers(),
+    'GET /api/external-connections': [{ id: 'c1', name: 'Claude Code' }],
+    'GET /api/projects/p1/waiting': () => Response.json({
+      items: approved ? [waitingVision] : [plannerVision, waitingVision], answered: [],
+    }),
+    'POST /api/projects/p1/vision-proposals/planner-card/approve': async (request: Request) => {
+      expect(await request.json()).toMatchObject({ command_id: expect.any(String) })
+      approved = true
+      return Response.json({})
+    },
+  })
+  await until(() => a.text().includes('From the Planner · '))
+  const source = [...a.container.querySelectorAll('p')].find(p => p.textContent?.startsWith('From the Planner'))
+  expect(source?.querySelector('a')?.getAttribute('href')).toBe('/projects/p1/threads/t1#entry-7')
+  expect(source?.textContent).toBe('From the Planner · Conversation 1')
+  act(() => a.button('Accept')?.click())
+  await until(() => approved && a.text().includes('From Claude Code') && a.text().includes('1 of 1'))
+})

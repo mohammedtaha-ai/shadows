@@ -25,7 +25,7 @@ export const planUsageFixture = (extra: Partial<PlanUsage> = {}): PlanUsage => (
 
 const externalProposal = {
   id: 'external-proposal', thread_id: null, grant_id: 'g1', connection_id: 'c1',
-  status: 'Pending', outdated: false, created_at: '2026-12-05T00:00:00Z',
+  status: 'Pending', outdated: false, created_at: '2026-12-05T00:00:00Z', entry_ordinal: null, withdrawn_at: null,
 } as const
 
 export const waitingVision = {
@@ -43,7 +43,7 @@ export const waitingRoadmap = {
 export const waitingDecision = {
   kind: 'decision', id: 'D1', version: 2, project_id: 'p1', title: 'Choose SQLx', decision: 'Use SQLx',
   rationale: 'Checked queries', source: '', state: 'proposed', created_at: externalProposal.created_at,
-  thread_id: null, grant_id: 'g1', connection_id: 'c1',
+  thread_id: null, grant_id: 'g1', connection_id: 'c1', entry_ordinal: null, withdrawn_at: null,
 } satisfies WaitingItem
 
 export const answeredExamples = [

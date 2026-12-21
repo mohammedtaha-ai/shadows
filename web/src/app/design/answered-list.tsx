@@ -1,13 +1,20 @@
-import { useQuery } from '@tanstack/react-query'
 import type { AnsweredItem, WaitingItem } from '@/api/design'
-import { connectionsQuery } from '@/api/external-connections'
 import { ApprovedBy } from './approved-by'
+import { ConnectionName, ProposedBy } from './proposed-by'
 import { waitingIdentity, waitingLabel } from './waiting-item'
 
-const outcomes = {
-  declined: 'Declined',
-  superseded: 'Superseded',
-  outdated: 'Outdated — ask its agent to propose again',
+function outcomeText(outcome: Exclude<AnsweredItem['outcome'], 'approved'>, item: WaitingItem) {
+  const planner = item.thread_id != null
+  switch (outcome) {
+    case 'declined': return 'Declined'
+    case 'superseded': return 'Superseded'
+    case 'outdated': return planner
+      ? 'Outdated — ask the Planner to propose again'
+      : 'Outdated — ask its agent to propose again'
+    case 'withdrawn': return planner
+      ? 'Withdrawn by the Planner'
+      : <>Withdrawn by <bdi><ConnectionName connectionId={item.connection_id} /></bdi></>
+  }
 }
 
 function title(item: WaitingItem) {
@@ -20,25 +27,23 @@ function title(item: WaitingItem) {
 }
 
 export function AnsweredList({ answered, projectId }: { answered: AnsweredItem[]; projectId: string }) {
-  const connections = useQuery({ ...connectionsQuery, enabled: answered.some(row => row.item.connection_id != null) })
   if (answered.length === 0) return null
   return <details className="rounded-xl border border-border p-4">
     <summary className="cursor-pointer text-sm font-medium">No longer waiting · {answered.length}</summary>
     <ul className="mt-2 divide-y divide-border">
       {answered.map(({ item, outcome }) => {
-        const name = connections.data?.find(connection => connection.id === item.connection_id)?.name
         const itemTitle = title(item)
         return <li key={waitingIdentity(item)} className="space-y-1 py-3 text-sm">
           <p>
             <span className="font-medium">{waitingLabel(item)}</span>
             {itemTitle && <> · <bdi>{itemTitle}</bdi></>}
           </p>
-          <p className="text-muted-foreground">From <bdi>{name ?? 'an external agent'}</bdi></p>
+          <ProposedBy item={item} projectId={projectId} />
           <p className="text-muted-foreground">
             {outcome === 'approved' ? (item.approved_by
               ? <ApprovedBy by={item.approved_by} connectionId={item.connection_id} projectId={projectId} />
               : 'Approved')
-              : outcomes[outcome]}
+              : outcomeText(outcome, item)}
           </p>
         </li>
       })}

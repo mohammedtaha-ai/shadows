@@ -371,6 +371,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/waiting-page.test.tsx` | Project waiting queue behavior tests | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/answered-list.tsx` | Answered proposal history | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/answered-list.test.tsx` | Answered proposal history tests | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/proposed-by.tsx` | Who proposed a waiting item, linked to its card | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/waiting-card.tsx` | Current waiting proposal presentation | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/waiting-item.ts` | Waiting proposal display identity | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/decision-card.tsx` | Decision revision content | `web/src/app/design/contract.yaml` |

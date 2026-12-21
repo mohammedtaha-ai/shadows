@@ -12,7 +12,7 @@ afterEach(() => { app?.unmount(); app = null; vi.restoreAllMocks() })
 
 const record = (extra: Partial<DecisionRecord> = {}): DecisionRecord => ({
   id: 'D1', version: 1, project_id: 'p1', title: 'Use SQLite', decision: 'Store everything in SQLite.',
-  connection_id: null, grant_id: null, thread_id: 't1',
+  connection_id: null, grant_id: null, thread_id: 't1', entry_ordinal: null, withdrawn_at: null,
   rationale: 'One file, no server.', source: 'planner', state: 'proposed', approved_by: null,
   created_at: '2026-11-16T00:00:00Z', ...extra,
 })
@@ -52,6 +52,13 @@ it('an_accepted_decision_shows_who_accepted_it', async () => {
 it('a_superseded_decision_has_no_accept', async () => {
   const a = app = await start(record(), [record({ state: 'superseded' }), record({ version: 2 })])
   await until(() => a.text().includes('Superseded'))
+  expect(a.button('Accept')).toBeUndefined()
+})
+
+it('a_withdrawn_decision_says_so', async () => {
+  const a = app = await start(record(), [record({ state: 'superseded', withdrawn_at: '2026-12-21T00:00:00Z' })])
+  await until(() => a.text().includes('Withdrawn'))
+  expect(a.text()).not.toContain('Superseded')
   expect(a.button('Accept')).toBeUndefined()
 })
 

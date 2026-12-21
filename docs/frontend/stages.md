@@ -10,7 +10,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 [Approved plan](../backend/plans/2026-12-21-l2-waiting-for-you.md) (Mohammed, 2026-12-21): each
 task's Touch, Needs and tests are there.
 
-- F-195 · "Waiting for you" shows who proposed each item and links to it (todo; needs B-316, B-318)
+- F-195 · "Waiting for you" shows who proposed each item and links to it (done)
 - F-196 · An assistant line is drawn once (todo)
 - F-197 · Mockup labels say one revision (todo)
 - F-198 · The mockup preview fills its pane; the state bar rule is B-320 (todo)
