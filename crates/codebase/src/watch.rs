@@ -46,7 +46,7 @@ type Started = (Wanted, Result<shadows_lsp::Server, shadows_lsp::LspError>);
 
 /// Paths the watcher may hold for the worker before it counts as lost.
 const SEEN_CAPACITY: usize = 8192;
-/// Failed starts in a row after which a scan no longer restarts a server: one that
+/// Failed starts in a row after which a scan stops restarting a server: one that
 /// exits at once would otherwise start again on every scan while files change.
 const MAX_FAILED_STARTS: u32 = 3;
 
