@@ -44,7 +44,7 @@ and Masada): each task's owner, Touch, Needs, tests and docs are there. Web: F-1
 - B-316 · `Design::waiting` lists the Planner's cards and decisions, with their entry ordinal (done)
 - B-317 · A first map stays valid when the approved vision change touches none of its goals (done)
 - B-318 · The Planner withdraws its own pending card (Core) (done)
-- B-318a · `proposal_withdraw` over MCP, and when the Planner uses it (todo)
+- B-318a · `proposal_withdraw` over MCP, and when the Planner uses it (done)
 - B-319 · Installing the designer leaves the project's `git status` clean (todo)
 - B-320 · The designer keeps its preview-state switcher out of the screen (todo)
 

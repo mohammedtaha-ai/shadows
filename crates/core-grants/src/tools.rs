@@ -22,6 +22,7 @@ const THREAD_TOOLS: &[&str] = &[
     "plan_show",
     "vision_propose",
     "decision_propose",
+    "proposal_withdraw",
     "decision_list",
     "design_element_put",
     "design_element_delete",
@@ -63,7 +64,7 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 48] = [
+const PROJECT_TOOLS: [&str; 49] = [
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -85,6 +86,7 @@ const PROJECT_TOOLS: [&str; 48] = [
     "map_propose",
     "roadmap_propose",
     "decision_propose",
+    "proposal_withdraw",
     "decision_list",
     "design_element_put",
     "design_element_delete",

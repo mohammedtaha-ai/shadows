@@ -1403,3 +1403,82 @@ async fn an_external_approve_needs_a_command_id() {
     assert!(!description(&tools, "decision_propose").contains("you never accept it"));
     app::shut_down_app(l.app).await;
 }
+
+#[tokio::test]
+async fn the_planner_withdraws_its_card_over_mcp() {
+    let l = listening_app().await;
+    let planner = thread_client(&l, &l.app.thread).await;
+    turn_running(&l.app).await;
+    let card = ok(
+        &planner,
+        "vision_propose",
+        json!({"action": "add", "field": "goals", "text": "Sell books"}),
+    )
+    .await;
+    let withdrawn = ok(
+        &planner,
+        "proposal_withdraw",
+        json!({"kind": "vision", "id": card["id"]}),
+    )
+    .await;
+    assert_eq!(withdrawn["kind"], "vision");
+    let waiting = l.app.core.design().waiting(&l.app.project).await.unwrap();
+    let waiting = serde_json::to_value(waiting).unwrap();
+    assert_eq!(waiting["items"], json!([]));
+    assert_eq!(waiting["answered"][0]["outcome"], "withdrawn");
+    assert_eq!(waiting["answered"][0]["item"]["id"], card["id"]);
+    let text = refused(
+        &planner,
+        "proposal_withdraw",
+        json!({"kind": "decision", "id": "D1"}),
+    )
+    .await;
+    assert!(text.contains("names the version"), "{text}");
+
+    l.app
+        .core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn an_external_withdraw_needs_a_command_id() {
+    let l = listening_app().await;
+    let (_, external) = project_client(&l).await;
+    let tools = external.list_all_tools().await.unwrap();
+    let tool = tools
+        .iter()
+        .find(|tool| tool.name == "proposal_withdraw")
+        .unwrap();
+    let required = tool.input_schema["required"].as_array().unwrap();
+    assert!(required.contains(&json!("command_id")), "{required:?}");
+    let card = ok(
+        &external,
+        "vision_propose",
+        json!({"project_id": l.app.project, "action": "add", "field": "goals",
+            "text": "Sell books", "command_id": "card"}),
+    )
+    .await;
+    let text = refused(
+        &external,
+        "proposal_withdraw",
+        json!({"project_id": l.app.project, "kind": "vision", "id": card["id"]}),
+    )
+    .await;
+    assert!(text.contains("command_id"), "{text}");
+    let withdrawn = ok(
+        &external,
+        "proposal_withdraw",
+        json!({"project_id": l.app.project, "kind": "vision", "id": card["id"],
+            "command_id": "w1"}),
+    )
+    .await;
+    assert_eq!(withdrawn["id"], card["id"]);
+
+    l.app
+        .core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}

@@ -8,7 +8,7 @@ use rmcp::{
     model::CallToolResult,
     tool, tool_router,
 };
-use shadows_core::{Grant, VisionAction, VisionField, VisionPropose};
+use shadows_core::{DeclineTarget, Grant, VisionAction, VisionField, VisionPropose};
 
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 pub(super) struct VisionProposeArgs {
@@ -32,8 +32,68 @@ pub(super) struct ProposalApproveArgs {
     command_id: Option<String>,
 }
 
+/// Which pending card `proposal_withdraw` names.
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum WithdrawKind {
+    Vision,
+    Map,
+    Roadmap,
+    Decision,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+pub(super) struct ProposalWithdrawArgs {
+    kind: WithdrawKind,
+    /// The proposal id, or a decision's id such as D2.
+    id: String,
+    /// decision only: the proposed revision to withdraw, its latest.
+    version: Option<i64>,
+    /// Required from an external project connection; repeating it answers the same withdrawal.
+    command_id: Option<String>,
+}
+
 #[tool_router(router = workspace_tool_router, vis = "pub(super)")]
 impl Shadows {
+    #[tool(
+        description = "Withdraw your own pending card when it is wrong and no replacement \
+        follows: it leaves the person's queue as Withdrawn. To replace a card, propose again with \
+        `replaces`; a decision's new revision supersedes the older one."
+    )]
+    async fn proposal_withdraw(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<ProposalWithdrawArgs>,
+    ) -> CallToolResult {
+        let target = match (args.kind, args.version) {
+            (WithdrawKind::Decision, Some(version)) => DeclineTarget::Decision {
+                id: args.id,
+                version,
+            },
+            (WithdrawKind::Decision, None) => {
+                return answer::<()>(Err(Refusal::new(
+                    shadows_core::ErrorCode::InvalidCommand,
+                    "a decision names the version to withdraw",
+                )));
+            }
+            (_, Some(_)) => {
+                return answer::<()>(Err(Refusal::new(
+                    shadows_core::ErrorCode::InvalidCommand,
+                    "only a decision names a version",
+                )));
+            }
+            (WithdrawKind::Vision, None) => DeclineTarget::Vision(args.id),
+            (WithdrawKind::Map, None) => DeclineTarget::Map(args.id),
+            (WithdrawKind::Roadmap, None) => DeclineTarget::Roadmap(args.id),
+        };
+        answer(
+            self.core
+                .design()
+                .withdraw_proposal(&grant, args.command_id, target)
+                .await
+                .map_err(Refusal::from),
+        )
+    }
     #[tool(description = "Approve a vision proposal at the person's request, recorded as Planner.")]
     async fn vision_approve(
         &self,
