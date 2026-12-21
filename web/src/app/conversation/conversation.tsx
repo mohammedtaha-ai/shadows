@@ -340,6 +340,7 @@ function Conversation({
             models={session.state === 'ready' ? session.choices.models : []}
             harness={harness}
             toolSource={{ kind: 'thread', id: threadId }}
+            emptyText={thread?.agent_role === 'ui_ux' ? 'Ask the Designer about these screens.' : undefined}
             forkFrom={(roleId === 'planner' || !projectWorkspace) && c.known && c.running === null ? { projectId, threadId } : null}
             projectId={projectId}
             onPointAt={onPointAt}

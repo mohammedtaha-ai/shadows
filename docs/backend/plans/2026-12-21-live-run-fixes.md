@@ -60,20 +60,13 @@ index, and lets an external agent finish its own plan.
 - **Tests:** the catalog test asserts every entry with a Windows `npm`, `go install` or
   `rustup` line also has Linux and macOS lines.
 
-### S3 · Index every catalog language, not four (F11, F14, F21)
+### S3 · (moved to L3) Index every catalog language (F11, F14, F21)
 
-- **Owner:** `Codebase` (`crates/codebase/src/scan.rs`, `LANGUAGES`).
-- **Problem:** `language_for` knows rust, typescript, tsx and javascript only, so a Go project
-  indexed 5 of its 20 source files and `/code/files` showed `language: null` for every `.go`
-  file, even though gopls served them.
-- **Change:** `language_for` answers from the language-server catalog's extensions (its
-  `extensions` map gives each extension a language id), so every language Shadows can run a
-  server for is indexed. The existing four keep their names: `rust`, `typescript`, `tsx`,
-  `javascript`.
-- **Tests:** `language_for("a/b.go") == Some("go")`, `.py` → `python`; a scan of a folder with
-  Go and TS files lists both; the four existing names don't change.
-- **Contract:** the `language_for` and `keeps` lines in `crates/codebase/contract.yaml`.
-- **Spec:** the language servers design's inventory paragraph.
+Not a small fix after all. `crates/codebase/tests/inventory.rs` asserts on purpose that `.py`
+and `.php` files have no language, so the four-language `LANGUAGES` table is a recorded
+decision, not an oversight. The index feeds only the project status count and the inventory's
+`language` label: `code_lsp` answered on Go in the run without it. The fix belongs to L3, where
+a server's manifest names the extensions of its language.
 
 ### S4 · The designer's conversation names the designer (F22)
 
@@ -234,7 +227,8 @@ A server is a manifest, not code. A manifest carries:
 - install hints per OS, and a health check.
 
 `codebase` and `shadows-lsp` keep process management, requests, backoff and reporting. The same
-manifest tells the index which extensions are which language (S3 becomes data). A manifest the
+manifest tells the index which extensions are which language (S3 moves here: the inventory
+tests that assert `.py` and `.php` have no language change with it). A manifest the
 person adds needs their approval once, like a native extension. Amends
 `docs/backend/specs/2026-11-13-language-servers-design.md`.
 
