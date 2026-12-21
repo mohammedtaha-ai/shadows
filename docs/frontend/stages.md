@@ -12,8 +12,8 @@ task's Touch, Needs and tests are there.
 
 - F-195 · "Waiting for you" shows who proposed each item and links to it (done)
 - F-196 · An assistant line is drawn once (todo)
-- F-197 · Mockup labels say one revision (todo)
-- F-198 · The mockup preview fills its pane; the state bar rule is B-320 (todo)
+- F-197 · Mockup labels say one revision (done)
+- F-198 · The mockup preview fills its pane; the state bar rule is B-320 (done; live check pending)
 - F-199 · The designer's model is chosen in its conversation (todo)
 
 ### Project roles and independent design

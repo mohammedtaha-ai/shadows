@@ -78,7 +78,7 @@ it('opens a saved revision in the conversation dock from its card', async () => 
   const view = (app = await startApp('/projects/p1/threads/t1', table))
   await until(() => view.button('Open mockup v1') !== undefined)
   await act(async () => view.button('Open mockup v1')!.click())
-  await until(() => view.container.querySelector('iframe[title="Mockup E1 revision 1"]') !== null)
+  await until(() => view.container.querySelector('iframe[title="Mockup E1 v1"]') !== null)
   expect(view.calls).toContain(`GET ${exact}/preview`)
 })
 

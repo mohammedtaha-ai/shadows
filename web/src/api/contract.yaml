@@ -40,6 +40,13 @@ mockup_queries: >
   in a nested allow-scripts sandbox with an opaque origin. Stop, reload, page
   and revision changes reset activation. One project prefix invalidates its
   lists, metadata and previews.
+mockup_labels: >
+  The browser names the mockup version it approves ("Approve mockup v1",
+  "Approved mockup v1", frame title "Mockup E1 v1") apart from the Screen's
+  revision ("Screen E1 · r2", titled "Screen revision 2"). The preview frame
+  takes the pane's remaining height, at least 28rem; a state bar inside a
+  mockup is the designer's own HTML (the designer instructions keep it out of
+  the screen). Tested by mockups-view.test.tsx.
 project_thread_order: "threadsQuery preserves Core's latest-assistant-reply order; unanswered conversations follow by newest creation sequence."
 part_layers: 'PartContent carries folder and layers through the existing design operations.'
 version: 1

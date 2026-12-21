@@ -57,7 +57,14 @@ it('previews and approves the exact linked mockup after a newer revision appears
   expect(view.calls).toContain(`GET ${exact}/preview`)
   expect(view.container.querySelector('a[href*="view=screens"][href*="element=E1"]')?.getAttribute('href'))
     .toContain('revision=2')
-  await act(async () => view.button('Approve revision 1')!.click())
+  const screen = view.container.querySelector('a[href*="view=screens"][href*="element=E1"]')
+  expect(screen?.textContent).toBe('Screen E1 · r2')
+  expect(screen?.getAttribute('title')).toBe('Screen revision 2')
+  const frame = document.querySelector('iframe')
+  expect(frame?.getAttribute('title')).toBe('Mockup E1 v1')
+  // The frame takes the pane's remaining height; jsdom has no layout, so read the class.
+  expect(frame?.className).toContain('flex-1')
+  await act(async () => view.button('Approve mockup v1')!.click())
   await until(() => view.calls.includes(`POST ${exact}/approve`))
   expect(view.bodies).toContainEqual(expect.objectContaining({ expected_screen_revision: 2 }))
 })
@@ -80,8 +87,8 @@ it('returns a stale design to the Planner that offered it', async () => {
     code: 'REVISION_CONFLICT', message: 'Screen changed', current_revision: 3,
   }, { status: 409 })
   const view = (app = await startApp('/projects/p1/state?view=mockups&mockup_id=m1&revision=1', table))
-  await until(() => view.button('Approve revision 1')?.disabled === false)
-  await act(async () => view.button('Approve revision 1')!.click())
+  await until(() => view.button('Approve mockup v1')?.disabled === false)
+  await act(async () => view.button('Approve mockup v1')!.click())
   await until(() => [...view.container.querySelectorAll('a')].some(link =>
     link.textContent === 'Back to Planner' && link.getAttribute('href') === '/projects/p1/threads/t1'))
 })
