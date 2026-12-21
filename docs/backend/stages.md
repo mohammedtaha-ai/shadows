@@ -68,9 +68,10 @@ Write a task's tests before its code, and see them fail for the right reason. `t
 2026-12-21, so the first build is a full one.
 
 Every task's checks: `cargo test -p core-runs`; `cargo test -p shadows-core --test runs_attempts
-<module>` for each module it adds or changes, then the whole `--test runs_attempts` once before its
-commit; `cargo test -p shadows-core --test contracts`; `cargo test -p shadows --test contract_tests
---test architecture --test codemap`; and `docs/backend/AGENTS.md` rule 5.
+<module>` for each module it adds or changes; `cargo test -p shadows-core --test contracts`; `cargo test
+-p shadows --test contract_tests --test architecture --test codemap`; and `docs/backend/AGENTS.md`
+rule 5. Once, after B-326: the whole `cargo test -p shadows-core --test runs_attempts`, with rule 5's
+two workspace lints.
 
 #### B-321 · An attempt that ends without a commit has its own files saved
 - Status: done
