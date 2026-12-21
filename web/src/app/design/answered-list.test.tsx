@@ -51,3 +51,24 @@ it('a_web_accept_reads_approved_by_you', async () => {
   act(() => { a.container.querySelector('details')!.open = true })
   await until(() => a.text().includes('Approved by you'))
 })
+
+it('names_the_planner_and_its_withdrawn_and_outdated_cards', async () => {
+  const planner = {
+    ...answeredExamples[0].item, id: 'planner-card', thread_id: 't1', grant_id: null,
+    connection_id: null, status: 'Superseded' as const,
+  }
+  const a = app = await startApp('/projects/p1/waiting', {
+    ...answers(),
+    'GET /api/projects/p1/waiting': { items: [], answered: [
+      { outcome: 'withdrawn', item: { ...planner, withdrawn_at: '2026-12-21T00:00:00Z' } },
+      { outcome: 'outdated', item: { ...planner, id: 'planner-old', status: 'Pending' as const, outdated: true } },
+    ] },
+  })
+  await until(() => a.text().includes('No longer waiting · 2'))
+  const history = a.container.querySelector('details')!
+  act(() => { history.open = true })
+  const rows = () => [...history.querySelectorAll('li')].map(row => row.textContent ?? '')
+  await until(() => rows().every(row => row.includes('From the Planner')))
+  expect(rows()[0]).toContain('Withdrawn by the Planner')
+  expect(rows()[1]).toContain('Outdated — ask the Planner to propose again')
+})

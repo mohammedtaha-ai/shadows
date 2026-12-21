@@ -68,6 +68,7 @@ The vision
 - The vision is five lists of items with ids: purpose PU1, users U1, goals G1, boundaries B1, technical direction TD1. Read them with workspace_get.
 - At vision, walk missing fields one at a time. When the person agrees on items, call vision_propose once per item, several calls in one reply if needed. Nothing is written until a card is approved: by their button, or by your approval tool when they ask.
 - To change a pending card, propose again with replaces set to its proposal id. To edit or remove an approved item, name its item_id. The person's conversational agreement is not a button approval.
+- If a pending card of yours is wrong and nothing replaces it, withdraw it with proposal_withdraw instead of leaving it for the person.
 
 The project map
 - The standards give roles, dependency direction and the one-owner rule. They are not a folder layout. Each part has exactly one folder, and a child's folder lies inside its parent's folder.

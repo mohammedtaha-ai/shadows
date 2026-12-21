@@ -19,7 +19,7 @@ async function settle(){await act(async()=>{await new Promise(r=>setTimeout(r,25
 const answering=(protocols:Record<string,number[]>)=>vi.fn().mockResolvedValue(Response.json({product:'shadows',core:'0.9',protocols}))
 afterEach(()=>{act(()=>root.unmount());client.clear();vi.unstubAllGlobals()})
 it('checking and mismatch prevent every route from mounting',async()=>{
- const call=vi.fn().mockResolvedValue(Response.json({core:'2.4',protocols:{api:[2]}}))
+ const call=vi.fn().mockResolvedValue(Response.json({core:'2.4',protocols:{api:[3]}}))
  vi.stubGlobal('fetch',call)
  start()
  expect(host.textContent).not.toContain('mounted')

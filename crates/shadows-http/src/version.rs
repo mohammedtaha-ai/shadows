@@ -4,7 +4,7 @@
 //! its contract breaks; an addition old readers ignore keeps it.
 
 /// Every `/api/…` route, its bodies and its errors.
-pub(crate) const API: u32 = 1;
+pub(crate) const API: u32 = 2;
 /// The per-key streams and their frames.
 pub(crate) const EVENTS: u32 = 1;
 pub(crate) const STREAMS: u32 = 2;

@@ -87,6 +87,9 @@ function Offer({ projectId, parent, offerId, screens }: {
             onClick={() => start.mutate(harness)}>
             Start UI/UX design session
           </Button>
+          <p className="basis-full text-xs text-muted-foreground">
+            Choose the designer's model and effort in its conversation, before your first message.
+          </p>
         </div>
       )}
       {!child && linked?.filter(h => !h.available).map(h =>

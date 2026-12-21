@@ -26,7 +26,7 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
   const exact = useQuery(mockupRevisionQuery(projectId, selection))
   const revision = exact.data
   return (
-    <section className="space-y-3 p-4" aria-label="Mockup revisions">
+    <section className="flex h-full min-h-0 flex-col gap-3 p-4" aria-label="Mockup revisions">
       {list.isError && <ErrorLine error={list.error} />}
       {list.isPending && <SkeletonContent label="Loading mockups…" />}
       {list.data && list.data.items.length === 0 && <p className="text-sm text-muted-foreground">No mockups saved yet.</p>}
@@ -82,16 +82,16 @@ function RevisionPreview({ projectId, revision, parentId }: {
   const findingPlanner = (!parentId && design.isPending) || (plannerId && planner.isPending)
   const pages = revision.files.filter(item => item.media_type === 'text/html')
   return (
-    <div className="space-y-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <Link to="/projects/$projectId/state" params={{ projectId }}
           search={{ view: 'screens', element: revision.screen_id, revision: revision.screen_revision }}
-          className="text-primary underline">
+          className="text-primary underline" title={`Screen revision ${revision.screen_revision}`}>
           Screen {revision.screen_id} · r{revision.screen_revision}
         </Link>
-        {revision.approved_at ? <p className="text-success">Approved revision {revision.revision}</p> : (
+        {revision.approved_at ? <p className="text-success">Approved mockup v{revision.revision}</p> : (
           <Button size="sm" disabled={approve.isPending || stale || !preview.isSuccess} onClick={() => approve.mutate()}>
-            Approve revision {revision.revision}
+            Approve mockup v{revision.revision}
           </Button>
         )}
       </div>
@@ -137,10 +137,10 @@ function RevisionPreview({ projectId, revision, parentId }: {
       {preview.isPending && <SkeletonContent label="Loading preview…" />}
       {preview.isError && <ErrorLine error={preview.error} />}
       {preview.isSuccess && (
-        <iframe key={`${file}:${interactive}:${reload}`} title={`Mockup ${revision.screen_id} revision ${revision.revision}`}
+        <iframe key={`${file}:${interactive}:${reload}`} title={`Mockup ${revision.screen_id} v${revision.revision}`}
           sandbox={interactive ? 'allow-scripts' : ''} referrerPolicy="no-referrer"
           srcDoc={interactive ? interactiveDocument(preview.data) : preview.data}
-          className="min-h-[28rem] w-full rounded-lg border border-border bg-white" />
+          className="min-h-[28rem] w-full flex-1 rounded-lg border border-border bg-white" />
       )}
     </div>
   )

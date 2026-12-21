@@ -706,3 +706,6 @@ waiting_queue:
   page: "waiting-page.tsx holds the project stream and draws a single item from Core's waiting snapshot."
   actions: "Accept and Decline retain the command id across unchanged retries, then refresh the design cache. Skip cycles through the queue without a write."
   answered: "No longer waiting is folded initially. It draws Core's answered rows, order and outcomes directly and names the connection that approved an item."
+  source: "proposed-by.tsx names who proposed each current and answered item: 'From the Planner · <conversation title>', linked to its card at #entry-<entry_ordinal> (the conversation alone when the ordinal is null), or 'From <connection name>' for an external agent. A Planner item is one with thread_id."
+  outcomes: "Withdrawn reads 'Withdrawn by the Planner' or 'Withdrawn by <connection>'; Outdated says to ask the Planner for a Planner item and its agent otherwise. A card in the conversation reads Withdrawn when its record has withdrawn_at (use-proposal-approval.ts, decision-proposal-card.tsx), and ProposalWithdrawn refreshes the design queries (stream/refresh.ts)."
+  tested_by: [lists_a_planner_card_with_its_conversation_link_and_accepts_it, names_the_planner_and_its_withdrawn_and_outdated_cards, says a withdrawn card is withdrawn, a_withdrawn_decision_says_so, "a_declined_or_withdrawn_proposal_refreshes_design: %s"]

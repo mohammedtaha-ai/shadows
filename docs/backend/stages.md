@@ -31,24 +31,22 @@ guided MCP tools (B-269 to B-275). B-262, the external agents' live acceptance, 
 PR #81 (`4345a65d`) is on `main`: external approvals (B-276 to B-284). A decision names who proposed it; an
 external agent approves its own vision, map and roadmap proposals and accepts its own decision after asking the
 person; Core lists what waits for the person, and the person can decline it. B-281's live acceptance is done
-(2026-12-06). Its tasks are in the Shipped table. B-262 and B-199 stay open. PR #82 (`2bdb2c81`) is on `main`: the Rasid run's improvements (B-285 to B-289). PR #83 (`ec9a1dbe`) is on `main`: native extensions (B1 to B13), project roles (B1 to B5, B3a), the project execution summary (B-291) and the designers' configuration (B-292). Their tasks are in the Shipped table; B-290 and B-293 to B-295 stay open. PR #85 (`1e566ff`) is on `main`: the backend packets of the performance plan (B-297 to B-303, B-309), versions and releases (B-304 to B-308), and a tool call's input and output read from the CLI's transcript (B-296). Their tasks are in the Shipped table; B-293 to B-295, B-199, B-262 and B-290 stay open.
+(2026-12-06). Its tasks are in the Shipped table. B-262 and B-199 stay open. PR #82 (`2bdb2c81`) is on `main`: the Rasid run's improvements (B-285 to B-289). PR #83 (`ec9a1dbe`) is on `main`: native extensions (B1 to B13), project roles (B1 to B5, B3a), the project execution summary (B-291) and the designers' configuration (B-292). Their tasks are in the Shipped table; B-290 and B-293 to B-295 stay open. PR #85 (`1e566ff`) is on `main`: the backend packets of the performance plan (B-297 to B-303, B-309), versions and releases (B-304 to B-308), and a tool call's input and output read from the CLI's transcript (B-296). Their tasks are in the Shipped table; B-293 to B-295, B-199, B-262 and B-290 stay open. PR #86 (`a8b8610`) is on `main`: the Nabd live run's fixes (B-310 to B-315, and the small fixes S1, S2 and S4 of [the plan](plans/2026-12-21-live-run-fixes.md)). Their tasks are in the Shipped table; L1 to L4 of the plan stay open (Known and left).
 
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
-### B-310 through B-315 · Fixes from the Nabd live run
+### B-316 through B-320 · L2, everything waiting on the person in one place
 
-[Approved plan](plans/2026-12-21-live-run-fixes.md) (Mohammed, 2026-12-21), §2: each task's owner,
-interfaces, tests and live check are there. Evidence:
-[`docs/evidence/2026-12-21-nabd-live-run.md`](../evidence/2026-12-21-nabd-live-run.md). The web
-parts are F-193 (with B-312) and F-194 (with B-314) in `docs/frontend/stages.md`.
+[Approved plan](plans/2026-12-21-l2-waiting-for-you.md) (Mohammed, 2026-12-21, reviewed by Hamoud
+and Masada): each task's owner, Touch, Needs, tests and docs are there. Web: F-195 to F-199.
 
-- B-315 · A recheck runs each distinct check command once (done)
-- B-310 · Planner change notes ignore writes that changed nothing (done)
-- B-311 · Done marks carry over to a new plan version for unchanged tasks (done)
-- B-313 · The designer receives the project's decisions and its approved mockups (done)
-- B-314 · An external agent links its plan to a roadmap outcome (done)
-- B-312 · Decline a Planner card (done: the backend already declined and recorded approvers; F-193 added the buttons. A Planner withdraw tool and F5 wait for L2)
+- B-316 · `Design::waiting` lists the Planner's cards and decisions, with their entry ordinal (done)
+- B-317 · A first map stays valid when the approved vision change touches none of its goals (done)
+- B-318 · The Planner withdraws its own pending card (Core) (done)
+- B-318a · `proposal_withdraw` over MCP, and when the Planner uses it (done)
+- B-319 · Installing the designer leaves the project's `git status` clean (done)
+- B-320 · The designer keeps its preview-state switcher out of the screen (done; live check with F-198)
 
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
@@ -97,6 +95,7 @@ A shipped task's entry, and its plan once deleted, are in this file in Git at th
 | #82 | The Rasid run's improvements: a confirmation shows what it waits for, the agent is told how to wait, a large plan is read in summary and patched by field, paths stay in the project and missing reads warn, and each attempt's spend is read from the CLI's transcript (plan `docs/backend/plans/2026-12-07-improvements.md` for B-290) | B-285 to B-289 | `2bdb2c81` |
 | #83 | Native extensions: marketplace browsing, native changes, access per project role and provider, the managed Codex home, the provider matrix and plugin grants (plan `docs/backend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe`; [spec](specs/2026-12-13-native-extensions.md)); project roles and standalone designers (plan `docs/backend/plans/2026-12-12-project-agent-roles.md` at `ec9a1dbe`); the project execution summary (plan `docs/backend/plans/2026-12-10-project-executions.md` at `ec9a1dbe`); the designers' configuration (plan `docs/backend/plans/2026-12-10-ui-ux-mockups.md`, Task 1) | Native B1 to B13; roles B1 to B5 and B3a; B-291; B-292 | `ec9a1dbe` |
 | #85 | Performance, the backend packets: the baseline (B-297), the executor check before adapter work (B-298), request deadlines and their enforcement (B-299, B-300), multiplexed subscription sets and the multiplexed SSE (B-301, B-302, B-309), bounded ordinal reads (B-303); versions and releases: the release-please trial, the desktop rename to Shadows, release tooling versions, protocol versions announced and checked, and the record of what waits (B-304 to B-308); a tool call's input and output read from the CLI's transcript (B-296). Plans: `docs/frontend/plans/2026-12-16-performance.md`, `docs/frontend/plans/2026-12-18-one-stream-per-browser.md`, `docs/backend/plans/2026-12-16-versions-and-releases.md`, each at `1e566ff`; performance evidence `docs/evidence/2026-12-16-performance-results.md` | B-296 to B-309 (B-297 to B-303, B-304 to B-308, B-309) | `1e566ff` |
+| #86 | The Nabd live run's fixes: a failed language server stops after three starts and names its command (S1); install lines for macOS and Linux (S2); the Planner's change notes ignore writes that changed nothing (B-310); done marks carry over to a new plan version for unchanged tasks (B-311); a Planner card is declined (B-312, F-193); the designer receives the project's decisions and approved mockups (B-313); an external agent links its plan to a roadmap outcome (B-314, F-194); a recheck runs each check command once (B-315). Plan `docs/backend/plans/2026-12-21-live-run-fixes.md` stays for L1 to L4; the full text of its §1 and §2 is in Git at `6830196` | B-310 to B-315; S1, S2 (small fixes); F-193, F-194 (web) | `a8b8610` |
 
 Replaced or dropped without being built: B-97, B-98, B-119 (by slice 2), B-102, B-110 (with the
 critic), B-112 (by the Planner's judgment), B-115, B-116 (by B-125 and B-126). Their entries are in
@@ -141,6 +140,7 @@ this file at `db760593`.
 - B-289's two real-provider usage tests compiled and remain pending; Mohammed reserved them (`docs/backend/stages.md` at `2bdb2c81`).
 - Performance (PR #85, `1e566ff`): the real `shadows serve` acceptance with a real provider (a user-authorized long reply, Stop, an approval, role switching) and the installed desktop WebView fallback were not run (`docs/evidence/2026-12-16-performance-results.md`).
 - The desktop native bootstrap check fails at its older `POST /api/aylul/providers` fixture, whose body no longer matches Core's route (B-305, PR #85 at `1e566ff`); no task names it yet.
+- Live-run fixes L1 to L4 (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; Mohammed decided them on 2026-12-21, not built): L1 wakes the Planner less, L2 lists the Planner's pending cards under "Waiting for you" and takes B-312's withdraw tool and F5, L3 makes language servers manifests (S3 moves there), L4 stashes a stopped attempt's files. Each needs its own plan, approved, before it enters this file. Evidence: `docs/evidence/2026-12-21-nabd-live-run.md`.
 
 ## Open
 

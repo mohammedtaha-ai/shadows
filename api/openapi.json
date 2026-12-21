@@ -958,7 +958,8 @@
           "approved",
           "declined",
           "superseded",
-          "outdated"
+          "outdated",
+          "withdrawn"
         ],
         "type": "string"
       },
@@ -2553,6 +2554,14 @@
           "decision": {
             "type": "string"
           },
+          "entry_ordinal": {
+            "description": "The ordinal of the conversation entry holding the card, when a Planner proposed it:\nthe web links to it there.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "grant_id": {
             "oneOf": [
               {
@@ -2596,6 +2605,13 @@
           "version": {
             "format": "int64",
             "type": "integer"
+          },
+          "withdrawn_at": {
+            "description": "When the agent that proposed it withdrew it; its status is then Superseded.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2610,7 +2626,9 @@
           "created_at",
           "thread_id",
           "grant_id",
-          "connection_id"
+          "connection_id",
+          "entry_ordinal",
+          "withdrawn_at"
         ],
         "type": "object"
       },
@@ -5762,6 +5780,14 @@
           "created_at": {
             "type": "string"
           },
+          "entry_ordinal": {
+            "description": "The ordinal of the conversation entry holding the card, when a Planner proposed it:\nthe web links to it there.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "grant_id": {
             "oneOf": [
               {
@@ -5839,6 +5865,13 @@
               "$ref": "#/components/schemas/ProposedWaiver"
             },
             "type": "array"
+          },
+          "withdrawn_at": {
+            "description": "When the agent that proposed it withdrew it; its status is then Superseded.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -5851,7 +5884,9 @@
           "waivers",
           "status",
           "outdated",
-          "created_at"
+          "created_at",
+          "entry_ordinal",
+          "withdrawn_at"
         ],
         "type": "object"
       },
@@ -10218,6 +10253,14 @@
           "created_at": {
             "type": "string"
           },
+          "entry_ordinal": {
+            "description": "The ordinal of the conversation entry holding the card, when a Planner proposed it:\nthe web links to it there.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "grant_id": {
             "oneOf": [
               {
@@ -10283,6 +10326,13 @@
                 "$ref": "#/components/schemas/ThreadId"
               }
             ]
+          },
+          "withdrawn_at": {
+            "description": "When the agent that proposed it withdrew it; its status is then Superseded.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -10294,7 +10344,9 @@
           "outcomes",
           "status",
           "outdated",
-          "created_at"
+          "created_at",
+          "entry_ordinal",
+          "withdrawn_at"
         ],
         "type": "object"
       },
@@ -13480,6 +13532,14 @@
           "created_at": {
             "type": "string"
           },
+          "entry_ordinal": {
+            "description": "The ordinal of the conversation entry holding the card, when a Planner proposed it:\nthe web links to it there.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "expected_item_revision": {
             "format": "int64",
             "type": [
@@ -13536,6 +13596,13 @@
                 "$ref": "#/components/schemas/ThreadId"
               }
             ]
+          },
+          "withdrawn_at": {
+            "description": "When the agent that proposed it withdrew it; its status is then Superseded.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -13547,7 +13614,9 @@
           "field",
           "status",
           "outdated",
-          "created_at"
+          "created_at",
+          "entry_ordinal",
+          "withdrawn_at"
         ],
         "type": "object"
       },
@@ -13919,7 +13988,7 @@
     "title": "shadows",
     "version": "0.1.0",
     "x-shadows-protocols": {
-      "api": 1,
+      "api": 2,
       "entry_pages": 1,
       "events": 1,
       "external_wait": 1,

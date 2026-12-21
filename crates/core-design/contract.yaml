@@ -322,9 +322,26 @@ functions:
       signature: "(&self, command_id: String, project: &ProjectId, target: DeclineTarget) -> Result<DeclineOutcome, DesignError>"
       # The person declines a pending proposal or its latest proposed decision revision.
       # One transaction changes the status, records the command and publishes the decline.
+    withdraw_proposal:
+      signature: "(&self, grant: &Grant, command_id: Option<String>, target: DeclineTarget) -> Result<DeclineOutcome, DesignError>"
+      # The agent that proposed a pending card or decision revision takes it back (a card that
+      # is wrong with no replacement; a replacement uses replaces or a new revision). Authority
+      # and command as a proposal's: a Planner needs its running turn (command id derived), an
+      # external agent names its command_id. One write (store/proposal_withdraw.rs): replay
+      # classified first (Thread or Project scope) and answered with the target's outcome; the
+      # row in the project (NotFound); ProposalOrigin::check_withdrawer, its own thread or
+      # grant only (GrantScope); status Superseded (a decision superseded, latest only) with
+      # withdrawn_at, guarded like decline (InvalidCommand when not pending, DecisionStale);
+      # a ProposalWithdrawn event {project_id, kind, id, version} and the command record.
     waiting:
       signature: "(&self, project: &ProjectId) -> Result<Waiting, DesignError>"
-      # One project snapshot classifies external proposals and decision revisions, with reasons.
+      # One project snapshot classifies every proposal and decision revision, the Planner's
+      # (thread_id) and external agents' (grant_id), with reasons; a schema CHECK gives each row
+      # exactly one of the two, so every row waits on the person until answered. Each record
+      # carries entry_ordinal, its card's conversation ordinal (null without an entry). Reads
+      # fill it; a command's answer (propose, accept, their replays), like the card, carries null.
+      # A row whose withdrawn_at is set is answered Withdrawn, before its status; every record
+      # serves withdrawn_at.
     vision_proposals:
       signature: "(&self, project: &ProjectId) -> Result<Vec<VisionProposal>, DesignError>"
       # One read snapshot; seq order; derived per-item staleness; connection_id read from the row.
@@ -340,7 +357,8 @@ functions:
       # rationale 1..4000, source 0..1000, else InvalidDecision. One write: the revision as
       # proposed, a DecisionProposal entry for a Planner's turn, and a project event.
       # The proposal stores the writer's principal id, and thread_id or grant_id (exactly one)
-      # with the grant's connection_id, which the answer and decisions() return.
+      # with the grant's connection_id, which the answer and decisions() return. A Planner's
+      # card entry id is stored on the revision (entry_id), read as entry_ordinal.
     decisions:
       signature: "(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError>"
       # Every revision, ordered by the id's number, then version.
@@ -521,6 +539,7 @@ shared_in_transaction:
   saved_evidence_in: Reads the task evidence captured for a specific saved revision.
   screens_in: Lists current live Screens in the caller's project snapshot.
   decline: "Private DesignStore entry called only by Design::decline_proposal, owning its transaction, decline state, journal event and command replay."
+  withdraw: "Private DesignStore entry called only by Design::withdraw_proposal, owning its transaction, the withdrawer check, withdrawn state, journal event and command replay."
   layout_in: Reads the accepted project layout in the caller snapshot.
   decision_in: "Plans checks a task contract's decision pins in its edit's write, and reads them into TaskContext. Design owns design_decisions."
   element_in: "Reads elements for revision pins inside the caller's transaction. Design owns design_elements."
@@ -630,6 +649,14 @@ obligations:
       links and reordering raise revisions but outdate nothing; vision and
       standards edits do not outdate it either.
     tested_by: [a_newer_first_or_a_replaces_supersedes_the_pending_card, a_part_edit_outdates_the_pending_roadmap_and_a_vision_edit_does_not, a_hand_edit_of_the_outcome_outdates_its_pending_change, tying_a_plan_to_a_part_leaves_a_pending_card_valid]
+  - rule: >
+      A map card is outdated by a change to a vision item it serves or that item
+      going, a standards change, or (for a change) its part changing; a first map
+      also by any approved map. An edit of another vision item leaves it valid. A
+      goal added after a pending first map does not outdate it: the card's unserved
+      list is read against the live vision, and approval refuses the goal as
+      unserved (STAGE_BLOCKED) with no write.
+    tested_by: [a_first_map_stays_valid_after_a_vision_change_it_does_not_serve, a_first_map_is_outdated_by_an_edit_of_an_item_it_serves, a_first_map_is_refused_for_a_goal_added_after_it, a_part_change_is_outdated_by_its_served_item_only]
   - rule: Part writes before the first approved map refuse atomically; every later part write stores a map version.
     tested_by: a_hand_part_create_before_the_first_map_is_stage_blocked
   - rule: Folder ownership follows containment; every part has one folder.

@@ -37,6 +37,7 @@ mod store;
 pub use store::{Preparation, PreparedApproval, PreparedMockup};
 mod vision_items;
 mod waiting;
+mod withdraw;
 mod workspace;
 pub use model::{AnsweredItem, AnsweredOutcome, Waiting, WaitingItem};
 

@@ -35,6 +35,26 @@ impl<'a> ProposalOrigin<'a> {
         }
     }
 
+    /// Who may withdraw a card: only the agent that proposed it, by its thread or its grant.
+    pub(super) fn check_withdrawer(
+        &self,
+        thread: Option<&ThreadId>,
+        grant: Option<&GrantId>,
+    ) -> Result<(), DesignError> {
+        let own = match (&self.thread, &self.grant) {
+            (Some(mine), _) => thread == Some(mine),
+            (_, Some(mine)) => grant == Some(mine),
+            _ => false,
+        };
+        if own {
+            return Ok(());
+        }
+        Err(core_grants::GrantsError::GrantScopeMessage(
+            "an agent withdraws only its own proposals".into(),
+        )
+        .into())
+    }
+
     pub(super) async fn new(
         conn: &mut SqliteConnection,
         writer: &'a Writer,

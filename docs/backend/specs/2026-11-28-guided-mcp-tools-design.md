@@ -194,11 +194,16 @@ a plan. Claude Code first; the Codex desktop app later. Plan:
 `docs/backend/plans/2026-12-05-external-approvals.md` at `4345a65d`.
 
 **Decided (Mohammed, 2026-12-05): what nobody answered waits, and the person may decline it.**
-A pending external proposal shows on the web's "Waiting for you" page, listed by Core, with
-Accept, Skip and Decline. Decline is the person's button only: a declined vision, map or
+A pending proposal, from the Planner or from an external agent, shows on the web's "Waiting for
+you" page, listed by Core, with Accept, Skip and Decline (the Planner's since L2, Mohammed
+2026-12-21: `docs/backend/plans/2026-12-21-l2-waiting-for-you.md`). Each item names its
+conversation entry, so the page links to the card. Decline is the person's button only: a declined vision, map or
 roadmap proposal is `Declined`, a declined decision revision `declined`, and neither can be
 approved after. An agent whose proposal the person declined in its question proposes a
 replacement instead.
+An agent may withdraw its own pending card or decision revision (`proposal_withdraw`), for a
+card that is wrong with no replacement coming; a replacement uses `replaces` or a new revision.
+The card reads `Superseded` with `withdrawn_at`, and the page answers it "Withdrawn".
 
 ## Not in this design
 

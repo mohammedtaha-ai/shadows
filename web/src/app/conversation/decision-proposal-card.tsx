@@ -73,7 +73,9 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
       Accepted · <ApprovedBy by={live.approved_by} projectId={projectId}
         connectionId={live.connection_id} /></p>}
     {live?.state === 'declined' && <p role="status" className={textClass}>Declined</p>}
-    {live !== undefined && (live.state === 'superseded' || (live.state === 'proposed' && !latest)) &&
+    {live?.withdrawn_at != null && <p role="status" className={textClass}>Withdrawn</p>}
+    {live !== undefined && live.withdrawn_at == null
+      && (live.state === 'superseded' || (live.state === 'proposed' && !latest)) &&
       <p role="status" className={textClass}>Superseded</p>}
     {live === undefined && query.error === null && <p role="status" className={textClass}>
       {query.isPending ? 'Loading status…' : 'Status unavailable'}</p>}

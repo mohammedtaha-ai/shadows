@@ -96,6 +96,9 @@ const DECISION_PIN: &str = "Pin accepted revisions in a task contract's `decisio
 const APPROVE: &str = "Approve your own proposal after the person chose Accept in your question \
                        to them in this conversation. Recorded as the person's approval through \
                        this connection.";
+const WITHDRAW: &str = "Withdraw your own pending proposal or decision revision when it is wrong \
+                        and no replacement follows. To replace one, propose again with \
+                        `replaces`, or propose a new decision revision.";
 const APPROVE_WAIVER: &str = "A first map with a waiver needs the person's button in Shadows.";
 
 pub(super) fn external_schema(mut tool: Tool) -> Tool {
@@ -122,6 +125,7 @@ pub(super) fn external_schema(mut tool: Tool) -> Tool {
                 Some(format!("{APPROVE} {APPROVE_WAIVER}"))
             }
             "decision_accept" => Some(APPROVE.into()),
+            "proposal_withdraw" => Some(WITHDRAW.into()),
             _ => None,
         };
         if let Some(description) = description {
@@ -129,7 +133,7 @@ pub(super) fn external_schema(mut tool: Tool) -> Tool {
         }
         let approves = matches!(
             tool.name.as_ref(),
-            "vision_approve" | "map_approve" | "roadmap_approve"
+            "vision_approve" | "map_approve" | "roadmap_approve" | "proposal_withdraw"
         );
         let schema = Arc::make_mut(&mut tool.input_schema);
         let properties = schema.entry("properties").or_insert_with(|| json!({}));

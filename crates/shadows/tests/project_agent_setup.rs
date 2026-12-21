@@ -160,3 +160,59 @@ async fn a_redirected_claude_directory_is_left_untouched() {
     assert!(redirected.path().read_dir().unwrap().next().is_none());
     app::shut_down_app(app).await;
 }
+
+fn git(root: &Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@example.invalid")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@example.invalid")
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "git {args:?}: {out:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[tokio::test]
+async fn installing_the_designer_leaves_git_status_clean() {
+    let app = app::test_app().await;
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "-q"]);
+    let uri = register(&app, root.path()).await;
+    let (status, body) = set(&app, &uri, "install", "install").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "installed");
+    assert!(root.path().join(".claude/agents/ui-ux.md").is_file());
+    assert_eq!(git(root.path(), &["status", "--porcelain"]), "");
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn a_folder_initialised_after_install_commits_no_agent_file() {
+    let app = app::test_app().await;
+    let root = tempfile::tempdir().unwrap();
+    let uri = register(&app, root.path()).await;
+    let (status, body) = set(&app, &uri, "install", "install").await;
+    assert_eq!(status, 200, "{body}");
+    git(root.path(), &["init", "-q"]);
+    git(root.path(), &["add", "-A"]);
+    assert_eq!(git(root.path(), &["diff", "--cached", "--name-only"]), "");
+    app::shut_down_app(app).await;
+}
+
+#[tokio::test]
+async fn the_persons_agents_gitignore_is_kept() {
+    let app = app::test_app().await;
+    let root = tempfile::tempdir().unwrap();
+    let uri = register(&app, root.path()).await;
+    let ignore = root.path().join(".claude/agents/.gitignore");
+    std::fs::create_dir_all(ignore.parent().unwrap()).unwrap();
+    std::fs::write(&ignore, "notes.md\n").unwrap();
+    let (status, body) = set(&app, &uri, "install", "install").await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["status"], "installed");
+    assert_eq!(std::fs::read_to_string(&ignore).unwrap(), "notes.md\n");
+    app::shut_down_app(app).await;
+}

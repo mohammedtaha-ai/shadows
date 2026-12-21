@@ -30,7 +30,7 @@ async function open(overrides: Record<string, Answer> = {}) {
     return Response.json({ status: 'waiting', message: { id: 'q' } })
   }
   const a = app = await startApp('/projects/p1/state?view=mockups&mockup_id=m1&revision=2', { ...table, ...overrides })
-  await until(() => a.text().includes('Approved revision 2'))
+  await until(() => a.text().includes('Approved mockup v2'))
   expect(a.button('Send to Planner')).toBeDefined()
   await act(async () => a.button('Send to Planner')!.click())
   await until(() => a.button('Send reference')?.disabled === false)

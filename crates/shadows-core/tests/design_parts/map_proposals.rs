@@ -917,3 +917,165 @@ async fn a_map_change_still_refuses_parent_key() {
     ));
     f.close().await;
 }
+
+/// The id of the vision item whose text is `text`.
+async fn item_id(f: &Fixture, text: &str) -> String {
+    let vision = f
+        .core
+        .design()
+        .vision(&f.p)
+        .await
+        .map_err(shadows_core::CoreError::from)
+        .unwrap();
+    let json = serde_json::to_value(&vision).unwrap();
+    fn find(value: &serde_json::Value, text: &str) -> Option<String> {
+        match value {
+            serde_json::Value::Object(map) => {
+                if map.get("text").and_then(|t| t.as_str()) == Some(text) {
+                    return map.get("id").and_then(|i| i.as_str()).map(str::to_owned);
+                }
+                map.values().find_map(|v| find(v, text))
+            }
+            serde_json::Value::Array(items) => items.iter().find_map(|v| find(v, text)),
+            _ => None,
+        }
+    }
+    find(&json, text).unwrap()
+}
+
+async fn vision_edit(f: &Fixture, command: &str, op: DesignOp) {
+    let rev = f
+        .core
+        .design()
+        .vision(&f.p)
+        .await
+        .map_err(shadows_core::CoreError::from)
+        .unwrap()
+        .revision;
+    f.core
+        .plans()
+        .edit_design(command.into(), &f.p, rev, vec![op])
+        .await
+        .unwrap();
+}
+
+async fn map_card(f: &Fixture, id: &str) -> shadows_core::MapProposal {
+    f.core
+        .design()
+        .map_proposals(&f.p)
+        .await
+        .map_err(shadows_core::CoreError::from)
+        .unwrap()
+        .into_iter()
+        .find(|i| i.id == id)
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_first_map_stays_valid_after_a_vision_change_it_does_not_serve() {
+    let f = Fixture::new().await;
+    let p = f
+        .core
+        .design()
+        .propose_map(&f.grant, first())
+        .await
+        .unwrap();
+    let boundary = item_id(&f, "B").await;
+    vision_edit(
+        &f,
+        "boundary",
+        DesignOp::VisionItemPut {
+            id: boundary,
+            text: "No payments".into(),
+        },
+    )
+    .await;
+    assert!(!map_card(&f, &p.id).await.outdated);
+    f.core
+        .design()
+        .approve_map_proposal("approve".into(), &f.p, &p.id)
+        .await
+        .map_err(shadows_core::CoreError::from)
+        .unwrap();
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_first_map_is_outdated_by_an_edit_of_an_item_it_serves() {
+    let f = Fixture::new().await;
+    let p = f
+        .core
+        .design()
+        .propose_map(&f.grant, first())
+        .await
+        .unwrap();
+    vision_edit(
+        &f,
+        "goal",
+        DesignOp::VisionItemPut {
+            id: "G1".into(),
+            text: "changed goal".into(),
+        },
+    )
+    .await;
+    assert!(map_card(&f, &p.id).await.outdated);
+    assert!(
+        f.core
+            .design()
+            .approve_map_proposal("stale".into(), &f.p, &p.id)
+            .await
+            .is_err()
+    );
+    let parts = f.core.design().parts(&f.p, None, None).await.unwrap();
+    assert!(parts.items.is_empty());
+    f.close().await;
+}
+
+#[tokio::test]
+async fn a_first_map_is_refused_for_a_goal_added_after_it() {
+    let f = Fixture::new().await;
+    let p = f
+        .core
+        .design()
+        .propose_map(&f.grant, first())
+        .await
+        .unwrap();
+    vision_edit(
+        &f,
+        "G2",
+        DesignOp::VisionItemAdd {
+            field: shadows_core::VisionField::Goals,
+            text: "new goal".into(),
+        },
+    )
+    .await;
+    assert!(!p.unserved.contains(&"G2".to_string()));
+    let card = map_card(&f, &p.id).await;
+    assert!(!card.outdated);
+    assert!(
+        card.unserved.contains(&"G2".to_string()),
+        "{:?}",
+        card.unserved
+    );
+    let error = f
+        .core
+        .design()
+        .approve_map_proposal("approve".into(), &f.p, &p.id)
+        .await
+        .map_err(shadows_core::CoreError::from)
+        .unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            shadows_core::CoreError::Refused {
+                code: shadows_core::ErrorCode::StageBlocked,
+                ..
+            }
+        ),
+        "{error:?}"
+    );
+    assert!(error.to_string().contains("G2"), "{error}");
+    let parts = f.core.design().parts(&f.p, None, None).await.unwrap();
+    assert!(parts.items.is_empty());
+    f.close().await;
+}

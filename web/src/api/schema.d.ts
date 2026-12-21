@@ -2976,7 +2976,7 @@ export interface components {
             outcome: components["schemas"]["AnsweredOutcome"];
         };
         /** @enum {string} */
-        AnsweredOutcome: "approved" | "declined" | "superseded" | "outdated";
+        AnsweredOutcome: "approved" | "declined" | "superseded" | "outdated" | "withdrawn";
         ApprovalRequest: {
             entry_id: components["schemas"]["ThreadEntryId"];
             /** Format: int64 */
@@ -3465,6 +3465,12 @@ export interface components {
             connection_id: string | null;
             created_at: string;
             decision: string;
+            /**
+             * Format: int64
+             * @description The ordinal of the conversation entry holding the card, when a Planner proposed it:
+             *     the web links to it there.
+             */
+            entry_ordinal: number | null;
             grant_id: null | components["schemas"]["GrantId"];
             id: string;
             project_id: components["schemas"]["ProjectId"];
@@ -3475,6 +3481,8 @@ export interface components {
             title: string;
             /** Format: int64 */
             version: number;
+            /** @description When the agent that proposed it withdrew it; its status is then Superseded. */
+            withdrawn_at: string | null;
         };
         /** @enum {string} */
         DecisionState: "proposed" | "accepted" | "superseded" | "declined";
@@ -4292,6 +4300,12 @@ export interface components {
             approved_by?: null | components["schemas"]["ApprovedBy"];
             connection_id: string | null;
             created_at: string;
+            /**
+             * Format: int64
+             * @description The ordinal of the conversation entry holding the card, when a Planner proposed it:
+             *     the web links to it there.
+             */
+            entry_ordinal: number | null;
             grant_id: null | components["schemas"]["GrantId"];
             id: string;
             old?: null | components["schemas"]["PartContent"];
@@ -4303,6 +4317,8 @@ export interface components {
             thread_id: null | components["schemas"]["ThreadId"];
             unserved?: string[];
             waivers: components["schemas"]["ProposedWaiver"][];
+            /** @description When the agent that proposed it withdrew it; its status is then Superseded. */
+            withdrawn_at: string | null;
         };
         /** @description What a done mark takes. */
         MarkDone: {
@@ -5433,6 +5449,12 @@ export interface components {
             approved_by?: null | components["schemas"]["ApprovedBy"];
             connection_id: string | null;
             created_at: string;
+            /**
+             * Format: int64
+             * @description The ordinal of the conversation entry holding the card, when a Planner proposed it:
+             *     the web links to it there.
+             */
+            entry_ordinal: number | null;
             grant_id: null | components["schemas"]["GrantId"];
             id: string;
             old?: null | components["schemas"]["OutcomeContent"];
@@ -5442,6 +5464,8 @@ export interface components {
             outdated: boolean;
             status: components["schemas"]["ProposalStatus"];
             thread_id: null | components["schemas"]["ThreadId"];
+            /** @description When the agent that proposed it withdrew it; its status is then Superseded. */
+            withdrawn_at: string | null;
         };
         RoleCatalog: {
             default_role: string;
@@ -6314,6 +6338,12 @@ export interface components {
             approved_by?: null | components["schemas"]["ApprovedBy"];
             connection_id: string | null;
             created_at: string;
+            /**
+             * Format: int64
+             * @description The ordinal of the conversation entry holding the card, when a Planner proposed it:
+             *     the web links to it there.
+             */
+            entry_ordinal: number | null;
             /** Format: int64 */
             expected_item_revision?: number | null;
             field: components["schemas"]["VisionField"];
@@ -6325,6 +6355,8 @@ export interface components {
             status: components["schemas"]["ProposalStatus"];
             text?: string | null;
             thread_id: null | components["schemas"]["ThreadId"];
+            /** @description When the agent that proposed it withdrew it; its status is then Superseded. */
+            withdrawn_at: string | null;
         };
         VisionView: {
             content: components["schemas"]["VisionContent"];
