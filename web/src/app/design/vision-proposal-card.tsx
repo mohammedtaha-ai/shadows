@@ -3,7 +3,7 @@ import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
 import { ProposalApproval } from './proposal-approval'
 import type { ThreadEntry } from '@/api/threads'
-import { approveVisionProposal, type VisionProposal } from '@/api/design'
+import { approveVisionProposal, declineVisionProposal, type VisionProposal } from '@/api/design'
 import { visionProposalsQuery } from '@/api/design'
 import { VISION_FIELDS } from './vision-fields'
 
@@ -25,7 +25,7 @@ export function VisionProposalCard({ entry, proposal, projectId, actions }: {
   const snapshot = proposal ?? (entry ? proposed(entry) : null)
   const approval = useProposalApproval({
     projectId, proposalId: actions === undefined ? (snapshot?.id ?? null) : null,
-    proposalsQuery: visionProposalsQuery(projectId), approveProposal: approveVisionProposal, external: proposal !== undefined,
+    proposalsQuery: visionProposalsQuery(projectId), approveProposal: approveVisionProposal, declineProposal: declineVisionProposal, external: proposal !== undefined,
     approvedSuffix: live => live.item_id ? ` · ${live.item_id}` : '',
   })
   if (snapshot === null) return <p dir="auto">{entry?.body}</p>

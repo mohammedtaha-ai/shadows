@@ -344,7 +344,7 @@ impl Turns {
         self.sessions.check_idle(&thread_id, &context).await?;
         // The checks passed: a turn starts in this project, which it keeps active
         // until it settles.
-        let hold = self.code.hold(&context.project_id).await;
+        let hold = self.code.hold_comparing(&context.project_id).await;
         let opened = self
             .sessions
             .open_for_images(&thread_id, !attachments.is_empty())

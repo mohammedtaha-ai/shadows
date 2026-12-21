@@ -304,17 +304,20 @@ impl Turns {
         let mut tx = self.storage.reader().begin().await?;
         let ev = Evidence::load(&mut tx, p).await?;
         let direct = ev.standalone_available(&mut tx, p).await?;
+        // The plan was edited after the offer: its draft revision moved on.
+        let mut stale = false;
         let linked = if let Some(id) = offer {
             let mut o = Threads::design_offer_in(&mut tx, &id).await?;
             if Threads::project_in(&mut tx, &o.parent_thread_id).await? != *p {
                 return Err(StorageError::NotFound("design offer").into());
             }
-            Some(
-                Threads::is_live_in(&mut tx, &o.parent_thread_id).await?
-                    && Self::check_offer(&mut tx, p, &mut o.screens, false)
-                        .await
-                        .is_ok(),
-            )
+            let live = Threads::is_live_in(&mut tx, &o.parent_thread_id).await?;
+            let checked = Self::check_offer(&mut tx, p, &mut o.screens, false).await;
+            stale = matches!(
+                checked,
+                Err(TurnsError::Storage(StorageError::RevisionConflict { .. }))
+            );
+            Some(live && checked.is_ok())
         } else {
             None
         };
@@ -352,7 +355,12 @@ impl Turns {
                         }
                     {
                         Some((
-                            "Ask the Planner for an eligible task or a fresh offer.",
+                            if *entry_mode == DesignOrigin::Linked && stale {
+                                "The plan changed after this offer. \
+                                 Ask the Planner for a fresh offer."
+                            } else {
+                                "Ask the Planner for an eligible task or a fresh offer."
+                            },
                             "planner",
                         ))
                     } else {

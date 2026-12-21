@@ -47,3 +47,25 @@ impl Codebase {
         })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::Codebase;
+
+    /// A line that installs through a cross-platform toolchain (npm, go, rustup, gem,
+    /// dotnet) is the same on every system, so one written for Windows is written for
+    /// macOS and Linux too.
+    #[test]
+    fn a_toolchain_install_line_is_given_for_every_system() {
+        let toolchains = ["npm ", "go ", "rustup ", "gem ", "dotnet "];
+        for entry in Codebase::catalog() {
+            let Some(windows) = &entry.install.windows else {
+                continue;
+            };
+            if toolchains.iter().any(|t| windows.starts_with(t)) {
+                assert_eq!(entry.install.macos.as_ref(), Some(windows), "{}", entry.id);
+                assert_eq!(entry.install.linux.as_ref(), Some(windows), "{}", entry.id);
+            }
+        }
+    }
+}

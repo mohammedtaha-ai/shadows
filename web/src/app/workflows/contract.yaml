@@ -671,4 +671,9 @@ plan_usage: "The frozen plan header shows the measured total from the same plan-
 # delivery outcomes (view=roadmap&outcome=) and parts (view=map&part=); the
 # links come from Core's read and refresh with the workflows family
 # (tested by: a draft missing an outcome is not called unblocked, links to Roadmap,
-# and the saved link replaces it after a refresh).
+# and the saved link replaces it after a refresh). A missing outcome also offers a
+# picker of the project's top-level outcomes with Link, which sends one design edit
+# (PlanLinkPut anchored to the outcome, at the outcome page's revision, a replayable
+# command id) and refreshes the design and workflows families, so a plan an external
+# agent wrote is made approvable on its own page (Nabd live run, 2026-12-21; tested by:
+# links a draft missing an outcome to one picked on the plan page).

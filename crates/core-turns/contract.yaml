@@ -1,9 +1,9 @@
 # Planner handoff checks replay before CLI discovery outside the writer, then revalidates the chosen destination, harness and approved revision in the publication transaction.
 # handoff_design stores approved revision evidence and optional question settings without starting a turn. Queue verifies the handoff ID and payload. planner_delivery_context includes unacknowledged references on ordinary person turns.
-# design_screens projects selected targets and navigation. design_screen_context binds requirements and file availability to a selected revision. Carry reading guidance on every ordinary designer turn.
+# design_screens projects selected targets and navigation. design_screen_context binds requirements and file availability to a selected revision, and adds the project's accepted decisions (newest accepted revision of each: id, version, title, decision) and the approved mockups of other screens (mockup_id, revision, screen_id, entry_file), so the designer follows rules and style already settled. Carry reading guidance on every ordinary designer turn.
 # set_design_targets requires idle standalone scope and current evidence. suggest_design_targets proposes only. dismiss_suggestion consumes a pending suggestion.
 # create_project_conversation validates the selected role. Designer saves and first approvals require exact live evidence; a Draft save includes expected_workflow_revision.
-# conversation_roles and design_targets separate linked Draft eligibility from standalone approved or delivered pins. Check the original offer at first Start.
+# conversation_roles and design_targets separate linked Draft eligibility from standalone approved or delivered pins. Check the original offer at first Start. A linked offer whose Draft revision moved on (check_offer's RevisionConflict) reads "The plan changed after this offer. Ask the Planner for a fresh offer." instead of the generic reason.
 # Only a project Planner may offer a child. Both designer origins take the designer prompt and record Designer invocations.
 # Turns records permission lifecycle entries; a Planner refusal keeps its null card.
 # Each held-permission entry and its PermissionsChanged journal event share one write;
@@ -409,8 +409,11 @@ functions:
       # The end-of-turn check, called by the turn's watcher before it claims
       # its ending (so a Stop's ending is checked too, and the notice waits
       # before on_completed sends the next message). ActiveHold::changed (the
-      # project's own files only, without paths a running attempt's hold
-      # claims; each one note_change accepts) less the noted paths; none is
+      # project's own files only, without paths a running attempt's hold or a
+      # check Runs runs claims, and, since the turn's hold is
+      # `Codebase::hold_comparing`, without a file rewritten with the bytes it
+      # held when the turn began; each one note_change accepts) less the noted
+      # paths; none is
       # nothing. Else, in one write (record_unnoted),
       # a ProjectChange entry on the turn authored Shadows/shadows, card
       # { paths, reason: null, noted: false }, and a waiting notice

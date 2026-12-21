@@ -1,6 +1,6 @@
 # Performance results, baseline against candidate (2026-12-19)
 
-Dated fact, not authority. Plan: `docs/frontend/plans/2026-12-16-performance.md` (P10). Baseline: `612f3491` (`docs/evidence/2026-12-16-performance-baseline.md`). Candidate: `12526d20` with the P10 runner changes, 5 repetitions per case, Chrome 158.0.8127.37 headless (baseline 158.0.8127.37), debug daemon built from the same tree, copies of the `target/debug` binaries, a disposable data directory, the `fake-acp` provider and no real user text. The numbers files are `web/performance/results/candidate-2026-12-19T00-30-37-117Z.json` (ignored by Git).
+Dated fact, not authority. Plan: `docs/frontend/plans/2026-12-16-performance.md` at `1e566ff` (P10). Baseline: `612f3491` (`docs/evidence/2026-12-16-performance-baseline.md`). Candidate: `12526d20` with the P10 runner changes, 5 repetitions per case, Chrome 158.0.8127.37 headless (baseline 158.0.8127.37), debug daemon built from the same tree, copies of the `target/debug` binaries, a disposable data directory, the `fake-acp` provider and no real user text. The numbers files are `web/performance/results/candidate-2026-12-19T00-30-37-117Z.json` (ignored by Git).
 
 The verdict of `node web/performance/measure.mjs --phase candidate --baseline …`: **accepted**. Required outcomes: missing durable entries 0, duplicate entries 0, connections open after every page closed 0, anchor drift 0 px, whole-array entry reads after mount 0, event connections for the browser 1, probe timeouts 0, probe p95 at worst 212 ms (limit 1000).
 

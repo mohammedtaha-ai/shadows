@@ -31,79 +31,24 @@ guided MCP tools (B-269 to B-275). B-262, the external agents' live acceptance, 
 PR #81 (`4345a65d`) is on `main`: external approvals (B-276 to B-284). A decision names who proposed it; an
 external agent approves its own vision, map and roadmap proposals and accepts its own decision after asking the
 person; Core lists what waits for the person, and the person can decline it. B-281's live acceptance is done
-(2026-12-06). Its tasks are in the Shipped table. B-262 and B-199 stay open. PR #82 (`2bdb2c81`) is on `main`: the Rasid run's improvements (B-285 to B-289). PR #83 (`ec9a1dbe`) is on `main`: native extensions (B1 to B13), project roles (B1 to B5, B3a), the project execution summary (B-291) and the designers' configuration (B-292). Their tasks are in the Shipped table; B-290 and B-293 to B-295 stay open.
+(2026-12-06). Its tasks are in the Shipped table. B-262 and B-199 stay open. PR #82 (`2bdb2c81`) is on `main`: the Rasid run's improvements (B-285 to B-289). PR #83 (`ec9a1dbe`) is on `main`: native extensions (B1 to B13), project roles (B1 to B5, B3a), the project execution summary (B-291) and the designers' configuration (B-292). Their tasks are in the Shipped table; B-290 and B-293 to B-295 stay open. PR #85 (`1e566ff`) is on `main`: the backend packets of the performance plan (B-297 to B-303, B-309), versions and releases (B-304 to B-308), and a tool call's input and output read from the CLI's transcript (B-296). Their tasks are in the Shipped table; B-293 to B-295, B-199, B-262 and B-290 stay open.
 
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
 
-### B-297 through B-303 · Performance, the backend packets
+### B-310 through B-315 · Fixes from the Nabd live run
 
-[Approved plan](../frontend/plans/2026-12-16-performance.md) (Mohammed, 2026-12-18) · each task is
-one packet there: its files, interfaces, RED/GREEN commands and commit subject. Run in the plan's
-scheduling order. Their shared requests (plan §4) are accepted:
-`docs/shared/requests/2026-12-16-performance-{deadlines,streams,pages}.md`.
+[Approved plan](plans/2026-12-21-live-run-fixes.md) (Mohammed, 2026-12-21), §2: each task's owner,
+interfaces, tests and live check are there. Evidence:
+[`docs/evidence/2026-12-21-nabd-live-run.md`](../evidence/2026-12-21-nabd-live-run.md). The web
+parts are F-193 (with B-312) and F-194 (with B-314) in `docs/frontend/stages.md`.
 
-- B-297 · P0 Capture a reproducible baseline (seed through Threads, real daemon, Chrome matrix)
-  (done: [evidence](../evidence/2026-12-16-performance-baseline.md))
-- B-298 · P1 Reject an unowned executor before adapter work (done)
-- B-299 · P2a Classify route deadlines once (done)
-- B-300 · P2b Enforce timeouts without losing cleanup (`DeadlinePool`, semaphores 32 and 8) (done)
-- B-301 · P5a Events owns multiplex subscription sets (after B-307) (done)
-- B-302 · P5b Serve and describe the multiplexed SSE (done)
-- B-303 · P7 Bounded ordinal reads beside the array route (after B-307) (done)
-
-### B-309 · One connection carries a subscription per view
-
-[Approved plan](../frontend/plans/2026-12-18-one-stream-per-browser.md) (Mohammed, 2026-12-18) ·
-packet P11a there. F-192 starts after it.
-
-- B-309 · P11a A view number in the stream key, 256 subscriptions per connection, `streams` 2 (done)
-
-### B-304 through B-308 · Versions, protocols and releases
-
-[Approved plan](plans/2026-12-16-versions-and-releases.md) (Mohammed, 2026-12-18) · each task is
-one packet there. B-305 and B-307 also touch the desktop workspaces and run the plan's Desktop
-checks. B-307 lands before B-301 and B-303.
-
-- B-304 · R0 Prove release-please on this repository (done 2026-12-18, `ae972ac4`, by the controller)
-- B-305 · R1 Rename the desktop app to Shadows (done 2026-12-18, `234f961b`; the native bootstrap check passes the tray step and then fails at its older `POST /api/aylul/providers` fixture, whose body no longer matches Core's route: not this task's)
-- B-306 · R2 Release tooling computes every part's version (done 2026-12-18, `fddb4219`; release-please itself runs only on GitHub)
-- B-307 · R3 Protocol versions announced and checked (done)
-- B-308 · R5 Record what waits (docs) (done 2026-12-18, by the controller)
-
-### B-296 · Read a tool call's input and output from the CLI's transcript
-
-Status: done. Live check 2026-12-16 on the Rasid threads in the dev database: a Claude Bash call and a Codex command return their command and output, a Claude ToolSearch and a Codex `workflow_get` return their arguments (ToolSearch has no text output), and an unknown call answers `available: false`.
-
-Mohammed (2026-12-16): opening one tool call in a conversation shows the command or arguments it
-ran and the result it returned, as Claude's desktop app does. Shadows stores none of it: the CLI
-already keeps it, so Shadows reads it from the CLI's transcript when the person opens the row.
-Medium change, no plan.
-
-- Probe (2026-12-16, Rasid): a card's `id` is the transcript's own id on both harnesses.
-  Claude: `~/.claude/projects/<cwd>/<session>.jsonl` has the `tool_use` block with that `id`
-  (its `input`) and the `tool_result` with that `tool_use_id` (its `content`, a string or text
-  blocks); lines repeat, so take the first of each. Codex: the session's rollout under the
-  managed Codex home has `event_msg` / `item_completed` with `item.id` equal to the card id:
-  `CommandExecution` carries `command` (the shell wrapper's argv; show `parsed_cmd[0].cmd` when
-  present) and `aggregated_output`; `McpToolCall` carries `arguments` and `result.content` texts.
-- `shadows-agent`: `Transcript::tool_call(&self, id) -> Option<ToolCallDetail>` with
-  `ToolCallDetail { input: Option<String>, output: Option<String>, input_truncated: bool,
-  output_truncated: bool }`. A command is its text; other input is pretty JSON; output text is
-  joined. Each field is capped at 256 KiB on a character boundary, flagging the cut. A missing
-  file, a missing id or an unreadable line is `None`, never an error. Reads go on a blocking
-  worker, bounded as `Runs::plan_usage` bounds its transcript scans.
-- Two readers, one parser: a planning thread's call through the service that owns its open
-  session and `harness_session_id` (`Harness::transcript`), and an attempt's call through
-  `core-runs` as `attempt_usage` finds the executor's transcript. Start at `AppCore`; if the
-  owner of either is unclear, stop and report. HTTP: `GET /api/threads/{thread}/tools/{call}` and
-  `GET /api/attempts/{attempt}/tools/{call}`, answering the detail or `available: false`.
-  Update the contracts and `api/openapi.json`. `ToolCallCard` and the database are unchanged.
-- Tests: parser tests on small Claude and Codex fixture files (command, MCP call, repeated
-  lines, missing id, a 300 KiB output cut with its flag); a route test for each reader with a
-  fixture transcript; a thread with no session answers `available: false`. Live check before
-  the commit: open one Claude and one Codex conversation in a test project, run a shell command
-  and a Shadows tool, and read both details through the routes.
+- B-315 · A recheck runs each distinct check command once (done)
+- B-310 · Planner change notes ignore writes that changed nothing (done)
+- B-311 · Done marks carry over to a new plan version for unchanged tasks (done)
+- B-313 · The designer receives the project's decisions and its approved mockups (done)
+- B-314 · An external agent links its plan to a roadmap outcome (done)
+- B-312 · Decline a Planner card (done: the backend already declined and recorded approvers; F-193 added the buttons. A Planner withdraw tool and F5 wait for L2)
 
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
@@ -151,6 +96,7 @@ A shipped task's entry, and its plan once deleted, are in this file in Git at th
 | #81 | External approvals: a decision names who proposed it and every proposal keeps its connection (B-276); an external agent approves its own vision, map and roadmap proposals (B-277) and accepts its own decision (B-278) after asking the person (B-279); route registration split by domain (B-280); what waits for the person, listed by Core (B-282); the person declines a pending proposal and the decline is served over HTTP (B-283, B-284); the live acceptance with Claude Code and the browser (B-281; evidence `docs/evidence/2026-12-06-external-approvals-live.md`; plan `docs/backend/plans/2026-12-05-external-approvals.md` at `4345a65d`). The web's "Waiting for you" queue (F-158 to F-164; plan `docs/frontend/plans/2026-12-05-waiting-for-you.md` at `4345a65d`) | B-276 to B-284; F-158 to F-164 | `4345a65d` |
 | #82 | The Rasid run's improvements: a confirmation shows what it waits for, the agent is told how to wait, a large plan is read in summary and patched by field, paths stay in the project and missing reads warn, and each attempt's spend is read from the CLI's transcript (plan `docs/backend/plans/2026-12-07-improvements.md` for B-290) | B-285 to B-289 | `2bdb2c81` |
 | #83 | Native extensions: marketplace browsing, native changes, access per project role and provider, the managed Codex home, the provider matrix and plugin grants (plan `docs/backend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe`; [spec](specs/2026-12-13-native-extensions.md)); project roles and standalone designers (plan `docs/backend/plans/2026-12-12-project-agent-roles.md` at `ec9a1dbe`); the project execution summary (plan `docs/backend/plans/2026-12-10-project-executions.md` at `ec9a1dbe`); the designers' configuration (plan `docs/backend/plans/2026-12-10-ui-ux-mockups.md`, Task 1) | Native B1 to B13; roles B1 to B5 and B3a; B-291; B-292 | `ec9a1dbe` |
+| #85 | Performance, the backend packets: the baseline (B-297), the executor check before adapter work (B-298), request deadlines and their enforcement (B-299, B-300), multiplexed subscription sets and the multiplexed SSE (B-301, B-302, B-309), bounded ordinal reads (B-303); versions and releases: the release-please trial, the desktop rename to Shadows, release tooling versions, protocol versions announced and checked, and the record of what waits (B-304 to B-308); a tool call's input and output read from the CLI's transcript (B-296). Plans: `docs/frontend/plans/2026-12-16-performance.md`, `docs/frontend/plans/2026-12-18-one-stream-per-browser.md`, `docs/backend/plans/2026-12-16-versions-and-releases.md`, each at `1e566ff`; performance evidence `docs/evidence/2026-12-16-performance-results.md` | B-296 to B-309 (B-297 to B-303, B-304 to B-308, B-309) | `1e566ff` |
 
 Replaced or dropped without being built: B-97, B-98, B-119 (by slice 2), B-102, B-110 (with the
 critic), B-112 (by the Planner's judgment), B-115, B-116 (by B-125 and B-126). Their entries are in
@@ -193,6 +139,8 @@ this file at `db760593`.
 - The crate dependency table (`docs/backend/stages.md` at `6680cfd8`) holds production and build edges only: a dev-only edge between service crates is no longer checked, where the old `Cargo.lock` tests held it too. A test fake (`fake-acp`, `fake-codex`) is refused as a production edge.
 - Native extensions (PR #83, `ec9a1dbe`): the capability matrix in [the native extensions spec](specs/2026-12-13-native-extensions.md) stays OPEN, since no real provider row ran (signed-in disposable profiles needed); F7's human run closes it. B13's live acceptance with Mohammed (testing11) is not run.
 - B-289's two real-provider usage tests compiled and remain pending; Mohammed reserved them (`docs/backend/stages.md` at `2bdb2c81`).
+- Performance (PR #85, `1e566ff`): the real `shadows serve` acceptance with a real provider (a user-authorized long reply, Stop, an approval, role switching) and the installed desktop WebView fallback were not run (`docs/evidence/2026-12-16-performance-results.md`).
+- The desktop native bootstrap check fails at its older `POST /api/aylul/providers` fixture, whose body no longer matches Core's route (B-305, PR #85 at `1e566ff`); no task names it yet.
 
 ## Open
 

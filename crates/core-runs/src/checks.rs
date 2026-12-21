@@ -14,6 +14,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
+/// How long a check's claim on the project's changes outlives the check: longer than
+/// the project watcher's pause before it reports a batch.
+const CHECK_CLAIM_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
+
 pub(crate) const OUTPUT_LIMIT: usize = 65_536;
 
 /// The id of the check Shadows runs itself: the contract's symbols, by name.
@@ -552,7 +556,19 @@ impl Runs {
             }
             let hashes = git.hash(&dirty).await.map_err(RunsError::Unavailable)?;
             let start = Storage::now();
+            // What the check writes is Shadows' own work, not a change for the project's
+            // Planner to explain (a regenerator a check runs rewrites its files). The hold
+            // outlives the check briefly, since the watcher reports a write after its pause.
+            let claim = self
+                .inner
+                .code
+                .hold_claiming(&attempt.project_id, |_| true)
+                .await;
             let mut result = Self::execute_check(&folder, check, live).await;
+            tokio::spawn(async move {
+                tokio::time::sleep(CHECK_CLAIM_AFTER).await;
+                drop(claim);
+            });
             let end = Storage::now();
             result.head = git.head().await;
             let after = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;

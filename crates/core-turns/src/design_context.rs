@@ -1,7 +1,7 @@
 //! Designer reads join recorded requirements with the current project on disk.
 use crate::{TargetFilter, Turns, TurnsError, design_targets::Evidence};
 use core_db::StorageError;
-use core_design::Design;
+use core_design::{DecisionState, Design, MockupQuery};
 use core_grants::{Grant, Grants};
 use core_threads::{DesignOrigin, DesignScreenRef, Threads};
 use serde_json::{Value, json};
@@ -89,6 +89,8 @@ impl Turns {
                     availability.push(json!({"file":file,"available":available}));
                 }
                 item["source"] = json!(availability);
+                item["decisions"] = self.accepted_decisions(p).await?;
+                item["approved_mockups"] = self.approved_mockups(p, &target.screen.id).await?;
                 return Ok(item);
             }
             items.push(item);
@@ -97,5 +99,66 @@ impl Turns {
             return Err(StorageError::NotFound("selected Screen").into());
         }
         Ok(json!({"items":items,"next":page.next}))
+    }
+
+    /// The project's decisions as the person accepted them, the newest accepted
+    /// revision of each: rules a screen must follow (phone format, permissions).
+    async fn accepted_decisions(&self, p: &core_projects::ProjectId) -> Result<Value, TurnsError> {
+        let mut latest = std::collections::BTreeMap::new();
+        for d in self.design.decisions(p).await? {
+            if d.state == DecisionState::Accepted {
+                latest.insert(d.id.clone(), d);
+            }
+        }
+        Ok(json!(
+            latest
+                .into_values()
+                .map(|d| {
+                    json!({
+                        "id": d.id,
+                        "version": d.version,
+                        "title": d.title,
+                        "decision": d.decision,
+                    })
+                })
+                .collect::<Vec<_>>()
+        ))
+    }
+
+    /// The project's approved mockups of other screens, to follow their style:
+    /// `mockup_list` and `mockup_file` read them.
+    async fn approved_mockups(
+        &self,
+        p: &core_projects::ProjectId,
+        screen: &str,
+    ) -> Result<Value, TurnsError> {
+        let mut out = Vec::new();
+        let mut after = None;
+        loop {
+            let page = self
+                .design
+                .mockups(
+                    p,
+                    MockupQuery {
+                        after,
+                        limit: Some(50),
+                        ..Default::default()
+                    },
+                )
+                .await?;
+            for m in page.items {
+                if m.approved_at.is_some() && m.screen_id != screen {
+                    out.push(json!({
+                        "mockup_id": m.mockup_id, "revision": m.revision,
+                        "screen_id": m.screen_id, "entry_file": m.entry_file,
+                    }));
+                }
+            }
+            match page.next {
+                Some(next) => after = Some(next),
+                None => break,
+            }
+        }
+        Ok(json!(out))
     }
 }

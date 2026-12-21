@@ -74,6 +74,17 @@ impl PlansStore {
                     .await?;
                     let applied = Ops::apply(&plan.content(), &ops)
                         .map_err(crate::PlansError::PlanInvalid)?;
+                    for op in &ops {
+                        if let PlanOp::OutcomesLink { outcomes } = op {
+                            crate::Plans::link_plan_outcomes_in(
+                                conn,
+                                &project,
+                                &plan.plan_id,
+                                outcomes,
+                            )
+                            .await?;
+                        }
+                    }
                     pins(conn, &project, &applied.content, &applied.changed_tasks).await?;
                     if let Some(present) = &present {
                         let missing = crate::task_contract::ContractRules::file_problems(

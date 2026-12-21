@@ -54,7 +54,9 @@ design_session_cards: >
   MockupSaved opens the exact saved revision in the side panel.
   The offer shows Designer artwork. A DesignSessionMessage displays the
   sender's role artwork and links to the source when present. An active child
-  can return to its live Planner.
+  can return to its live Planner. An empty designer conversation says "Ask the
+  Designer about these screens." and its composer "Ask the Designer…", never the
+  Planner's words (design-session.test.tsx).
 mockups_dock: >
   The existing dock lists mockup revisions and retains the person's selection.
   A design child filters the list to revisions saved in that conversation.
@@ -440,7 +442,7 @@ components:
       (plan: Plan, task: PlanTask) => void }) => JSX.Element"
   DecisionProposalCard:
     signature: "(props: { entry: ThreadEntry; projectId: string }) => JSX.Element"
-    # State comes from decisionsQuery, never the card: proposed and latest shows Accept; accepted shows ApprovedBy; superseded (or an older proposed revision) shows Superseded. DECISION_STALE shows 'This decision changed. Reload to see its latest version.' and refetches. One command_id per click, kept across a retry (a_proposed_decision_can_be_accepted, an_accepted_decision_shows_who_accepted_it, a_superseded_decision_has_no_accept, a_stale_accept_asks_to_reload).
+    # State comes from decisionsQuery, never the card: proposed and latest shows Accept and Decline (declineDecision, its own command id kept across a retry; a_proposed_decision_can_be_declined); accepted shows ApprovedBy; superseded (or an older proposed revision) shows Superseded. DECISION_STALE shows 'This decision changed. Reload to see its latest version.' and refetches. One command_id per click, kept across a retry (a_proposed_decision_can_be_accepted, an_accepted_decision_shows_who_accepted_it, a_superseded_decision_has_no_accept, a_stale_accept_asks_to_reload).
   SubagentCardView:
     signature: "(props: { card: SubagentCard; onOpen: (id: string) => void }) => JSX.Element"
   SubagentPanel:
@@ -1713,4 +1715,4 @@ codex_in_conversation:
 agent_reply_cards: Executor-authored question replies render as Reply from task agent or No reply from task agent, with the original question and plain reply or failure reason. Waiting messages use the same title; copy uses the reply or reason. Malformed cards keep the body fallback.
 
 decision_approval_attribution: "The decision card passes Core's connection id to ApprovedBy."
-decision_decline: "The decision card displays Core's declined state with no Accept action."
+decision_decline: "The decision card declines a proposed latest revision with Decline beside Accept, and displays Core's declined state with neither action."

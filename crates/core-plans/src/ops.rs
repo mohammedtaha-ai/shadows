@@ -66,6 +66,13 @@ pub enum PlanOp {
         after: TaskParent,
         kind: LinkKind,
     },
+    /// Ties the plan to roadmap outcomes it serves, each the project's; an outcome
+    /// already linked stays. A plan is approved only once it serves one.
+    OutcomesLink {
+        #[schemars(with = "Vec<String>")]
+        #[schema(value_type = Vec<String>)]
+        outcomes: Vec<core_design::OutcomeId>,
+    },
 }
 
 /// The fields a `task_patch` replaces. An absent field keeps the task's; a given one replaces
@@ -175,6 +182,7 @@ enum Object {
     Task(u32),
     Link(u32, TaskParent, LinkKind),
     Binding(u32, core_design::AgreementId, core_design::AgreementRole),
+    Outcomes,
 }
 
 impl Object {
@@ -189,6 +197,7 @@ impl Object {
             Object::Task(n) => format!("T{n}"),
             Object::Link(task, after, kind) => Model::link_name(*task, after, *kind),
             Object::Binding(task, id, role) => format!("T{task} {role:?} agreement {id}"),
+            Object::Outcomes => "the plan's outcomes".to_string(),
         }
     }
 }
@@ -212,6 +221,7 @@ impl PlanOp {
             PlanOp::PhasesSet { task, .. } => Object::Task(*task),
             PlanOp::LinkPut { link } => Object::of_link(link),
             PlanOp::LinkRemove { task, after, kind } => Object::Link(*task, after.clone(), *kind),
+            PlanOp::OutcomesLink { .. } => Object::Outcomes,
         }
     }
 
@@ -255,6 +265,7 @@ impl PlanOp {
             PlanOp::LinkRemove { task, after, .. } => {
                 std::iter::once(*task).chain(after.local()).collect()
             }
+            PlanOp::OutcomesLink { .. } => vec![],
         }
     }
 }
@@ -387,6 +398,12 @@ fn apply_one(content: &mut PlanContent, op: &PlanOp, removed: &mut BTreeSet<u32>
             content.links.retain(|l| Object::of_link(l) != op.object());
             format!("unlinked T{task} → {after}")
         }
+        // The link is a row beside the plan, written by the edit's store; the content stays.
+        PlanOp::OutcomesLink { outcomes } => format!(
+            "linked to {} roadmap outcome{}",
+            outcomes.len(),
+            if outcomes.len() == 1 { "" } else { "s" }
+        ),
     }
 }
 
@@ -425,6 +442,9 @@ fn refusal(current: &PlanContent, op: &PlanOp) -> Option<String> {
     }
     let exists = |n: &u32| current.tasks.contains_key(n);
     match op {
+        PlanOp::OutcomesLink { outcomes } if outcomes.is_empty() => {
+            Some("outcomes_link names no outcome".into())
+        }
         PlanOp::PhasesSet { task, phases } => {
             let Some(old) = current.tasks.get(task) else {
                 return Some(format!("T{task} does not exist in this plan"));

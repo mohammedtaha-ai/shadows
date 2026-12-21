@@ -1,7 +1,7 @@
 # web/performance
 
 Isolated browser fixtures, runner and assertions for the conversation and
-multi-tab performance baselines ([plan](../../docs/frontend/plans/2026-12-16-performance.md), P0).
+multi-tab performance baselines ([plan](https://github.com/mohammedtaha-ai/shadows/blob/1e566ff/docs/frontend/plans/2026-12-16-performance.md), P0).
 This is a measurement tool, not part of the web build or its tests.
 
 ## What it runs

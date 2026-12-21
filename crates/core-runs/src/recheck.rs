@@ -14,7 +14,10 @@ use core_db::CommandContext;
 use core_grants::GrantId;
 use core_plans::{TaskCheck, WorkflowId, WrittenBy};
 use core_threads::ThreadId;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+
+/// A check command as a recheck batch runs it: program and arguments, folder, timeout.
+type RunKey = (Vec<String>, Option<String>, Option<u32>);
 
 /// Who hears a recheck batch.
 enum RecheckTo {
@@ -153,6 +156,11 @@ impl Runs {
                 let held = lock.lock().await;
                 let holding = self.hold_checks(&attempt.project_id, Holder::Recheck);
                 self.wait_for_quiet(&attempt).await?;
+                // A command several tasks share (`go vet ./...`, `npm test`) runs once per
+                // batch: its passed or failed result stands for each row that names the
+                // same program, folder and timeout while HEAD has not moved. Rerunning a
+                // stateful suite back to back can trip the project's own limits.
+                let mut ran = HashMap::<RunKey, Finished>::new();
                 for row in rows.iter().filter(|row| row.finished_at.is_none()) {
                     let attempt = self
                         .inner
@@ -160,13 +168,30 @@ impl Runs {
                         .get(&AttemptId::from_recorded(row.attempt_id.clone()))
                         .await?;
                     let check: TaskCheck = serde_json::from_str(&row.run_json)?;
+                    let key = (check.run.clone(), check.folder.clone(), check.timeout_secs);
+                    let head = Git::at(&self.folder(&attempt.project_id).await?)
+                        .head()
+                        .await;
+                    let reused = ran.get(&key).filter(|done| done.head == head).cloned();
                     let result = if check.id == CONTRACT_CHECK {
                         self.live_started(id, row.task, &attempt.id, &check.id);
                         self.recheck_contract(id, &attempt, row.task, &check)
                             .await?
+                    } else if let Some(done) = reused {
+                        self.inner
+                            .store
+                            .start_recheck(id, &attempt.id, &check)
+                            .await?;
+                        self.live_started(id, row.task, &attempt.id, &check.id);
+                        done
                     } else {
-                        self.run_check(&attempt, row.task, 0, &check, Some(id))
-                            .await?
+                        let done = self
+                            .run_check(&attempt, row.task, 0, &check, Some(id))
+                            .await?;
+                        if matches!(done.outcome, CheckOutcome::Passed | CheckOutcome::Failed) {
+                            ran.insert(key, done.clone());
+                        }
+                        done
                     };
                     let outcome = result.outcome;
                     self.inner

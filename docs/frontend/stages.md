@@ -5,11 +5,19 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 ## Now
 
+### F-193 and F-194 · Fixes from the Nabd live run
+
+[Approved plan](../backend/plans/2026-12-21-live-run-fixes.md) (Mohammed, 2026-12-21). Each
+starts after its backend task.
+
+- F-193 · Decline on every Planner vision, map and roadmap card, beside Approve (done)
+- F-194 · The plan page's outcome blocker offers an outcome picker (done)
+
 ### Project roles and independent design
 
 [Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
 
-PR #83 (`ec9a1dbe`) is on `main`: native extensions (F1 to F9), the project roles (F1 to F5 and F3a), the resizable conversation dock (F-168 to F-171) and the designers' settings (F-172). PR #82 (`2bdb2c81`) is on `main`: the Rasid run's Run tab, checks panel and spent line (F-165 to F-167). Their tasks are in the Shipped table; F-173 to F-175 stay open.
+PR #83 (`ec9a1dbe`) is on `main`: native extensions (F1 to F9), the project roles (F1 to F5 and F3a), the resizable conversation dock (F-168 to F-171) and the designers' settings (F-172). PR #82 (`2bdb2c81`) is on `main`: the Rasid run's Run tab, checks panel and spent line (F-165 to F-167). Their tasks are in the Shipped table; F-173 to F-175 stay open. PR #85 (`1e566ff`) is on `main`: the web packets of the performance plan (F-183 to F-192), the NYLRA activity motion (F-177 to F-182), and a tool call's row that opens to its command and result (F-176). Their tasks are in the Shipped table; F-173 to F-175 stay open, and the NYLRA and jump-to-latest acceptances are in Known and left.
 PR #81 (`4345a65d`) is on `main`: the "Waiting for you" queue (F-158 to F-164). The page lists each proposal and
 decision that waits for the person, with Accept, Skip and Decline; the sidebar counts them; the design pages link to
 the queue; an approval made through an external connection names it; declined and answered items show what became
@@ -25,69 +33,6 @@ flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d6
 
 Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
 `npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
-
-### F-183 through F-192 · Performance and versions, the web packets
-
-[Performance plan](plans/2026-12-16-performance.md) and
-[versions plan](../backend/plans/2026-12-16-versions-and-releases.md) (both approved by Mohammed,
-2026-12-18) · each task is one packet there: files, interfaces, RED/GREEN commands and commit
-subject. A packet that consumes a backend wire change starts after that backend task and its
-shared request are done.
-
-- F-183 · P3a Request deadlines, cancellation and retry classification (after B-299) (done)
-- F-184 · P3b Visible slow requests and safe recovery (done)
-- F-185 · P6 One multiplexed connection per tab (done 2026-12-18; the decision point held: 4 windows pass, 6 windows and 10 tabs still starve, so F-192 follows)
-- F-186 · P8a Page transport and a race-safe transcript cache (after B-303) (done)
-- F-187 · P8b Connect refresh, streamed reply and editable cards (after F-185); it also releases a thread's flights on final unmount, which F-186 left with no caller yet (done)
-- F-188 · P9a Measure logical blocks and preserve row state (done)
-- F-189 · P9b Return to current output with NYLRA (done)
-- F-190 · P10 Compare the baseline and prove recovery (after F-192) (done)
-- F-191 · R4 The web reads the versions (after B-307) (done)
-- F-192 · P11b Every tab shares one event connection through a worker (after B-309; packet P11b of the [approved plan](plans/2026-12-18-one-stream-per-browser.md), Mohammed, 2026-12-18) (done)
-
-### F-177 through F-182 · NYLRA activity motion
-
-[Approved plan](plans/2026-12-16-nylra-activity-motion.md) · run in order, each with the plan's
-files, RED/GREEN commands and web gates. References: `assets/nylra/`.
-
-- F-177 · T1 Static NYLRA artwork in the workspace menu (done)
-- F-178 · T2 Seven deterministic poses and animation (amends the LOOK motion line) (done)
-- F-179 · T3 One activity projection for the open conversation (done)
-- F-180 · T4 Show the same state in Chat Mode, Agent Mode and the header (done)
-- F-181 · T5 Mirror activity beside the selected sidebar conversation (done)
-- F-182 · T6 Development motion preview from Companion Studio (web on 5173, studio on 5174) (done)
-
-### F-176 · Tool calls as separate rows that open to their command and result
-
-
-Mohammed (2026-12-16), with a screenshot of Claude's desktop app: the "Ran N tools" box is one
-header with a chevron, then one row per tool call, rows divided by a thin line inside one
-framed list, no numbering and no inner "Used 10 tools, searched 2 times" box. Each row opens on
-its own and fetches the call's detail from B-296's routes only when opened (thread or attempt,
-by the row's call id): its input (a command in a code block) and below it its output, with a
-note when either was cut. While it loads the row shows a skeleton; `available: false` says
-"Details are no longer available" (the CLI's transcript was removed). A live row has no detail
-until it ends. Diffs keep their current view inside the row. Depends on B-296.
-
-- Where a row finds its detail: `ToolStep` gains `callId` (the card's `id`, or the live
-  frame's `id`) in `activity-rows.ts`. `Messages` gains an optional `toolSource:
-  {kind: 'thread' | 'attempt', id: string}` and passes it to `ToolGroup`: the open conversation
-  (`conversation.tsx`) passes its thread, the executor's Run tab (`executor-run.tsx`) passes the
-  attempt (add `id` to its `ExecutorThread` pick), and the deleted conversation passes none, so
-  its rows do not open. Thread query in `web/src/api/threads.ts`, attempt query in
-  `web/src/api/runs.ts`.
-- Files: `web/src/app/conversation/turn-box.tsx`, `tool-group.tsx` and their tests,
-  `activity-rows.ts` and its test, `messages.tsx`, `conversation.tsx`, `executor-run.tsx`,
-  a query for the detail in `web/src/api/` beside the threads and runs queries,
-  `web/src/api/schema.d.ts` regenerated (`npm run gen:api`), the conversation `contract.yaml`
-  and the frontend code map if a file is added.
-- Keep: live rows (no input/output yet) and their spinner, status icons, durations, hash links
-  opening the box, and the Agent board's counts.
-- Tests: a row opens and closes alone and fetches once; a command shows in a code block above
-  its output; a cut output says so; `available: false` shows its line; no fetch for a row
-  never opened or still live.
-
-Status: done in `02e8c607`, `520b49d6` (one header, one-line rows) and `44166940` (detail tests). Checked in the browser 2026-12-16 on a Rasid executor thread: rows open alone to the command and its real output.
 
 ### F-173 through F-175 · Linked conversations, previews and task references
 
@@ -131,6 +76,7 @@ A shipped task's entry, and its plan once deleted, are in this file in Git at th
 | #81 | The "Waiting for you" queue: the web reads what waits for the person (F-158); an approval through a connection names it (F-159); the page with Accept, Skip and Decline (F-160); the sidebar's count and dot (F-161); the design pages link to the queue in place of their external sections (F-162); declined proposals and decisions (F-163); answered items with their approver (F-164); plan `docs/frontend/plans/2026-12-05-waiting-for-you.md` at `4345a65d` | F-158 to F-164 | `4345a65d` |
 | #82 | The Rasid run's Run tab draws the executor as the conversation does, the checks panel says what the confirmation waits for, and each attempt's spend and the plan total (plan `docs/frontend/plans/2026-12-07-improvements.md` at `2bdb2c81`) | F-165 to F-167 | `2bdb2c81` |
 | #83 | Native extensions: project settings by agent, the Extensions page and both markets, native changes, access per role, the Claude catalog in publisher sections and plugins (F1 to F9; plan `docs/frontend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe`); the project role picker and designer icons (F1 to F5 and F3a; plan `docs/frontend/plans/2026-12-12-project-agent-roles.md`, joint acceptance open); the resizable conversation dock (F-168 to F-171; plan `docs/frontend/plans/2026-12-10-resizable-conversation-side-panel.md`, browser acceptance open); the designers' settings (F-172) | F1 to F9 (native), F1 to F5 and F3a, F-168 to F-172 | `ec9a1dbe` |
+| #85 | Performance, the web packets: request deadlines and visible slow requests (F-183, F-184), one multiplexed connection per tab and per browser through a shared worker (F-185, F-192), the page transport and the race-safe transcript cache (F-186, F-187), measured blocks that keep the reading position (F-188), the return to live output (F-189), the baseline comparison and recovery proof (F-190), the web reads the versions (F-191); NYLRA activity motion: the static mark, seven poses, the activity projection, the Chat Mode, Agent Mode and header states, the sidebar mirror and the Studio preview (F-177 to F-182); tool calls as rows that open to their command and result (F-176). Plans: `docs/frontend/plans/2026-12-16-performance.md` and `docs/frontend/plans/2026-12-18-one-stream-per-browser.md` at `1e566ff`; the NYLRA plan stays on `main` (Known and left) | F-176 to F-192 | `1e566ff` |
 
 Dropped without being built: F-99 and F-101 (covered by F-102's brief panel and F-116's server list; the rest is in [future](../core/future.md)), F-100 (with B-102), F-104 and F-105 (with the repair plan; slice 6 replanned them as F-121 to F-124). Their entries and plan are at `d997393a`.
 
@@ -146,6 +92,9 @@ PRs #59 and #66 have no `F-` task. Two composer fixes in PR #61 have none either
 - Project roles: the preview API lacks the saved task evidence before delivery; Core exposes it on the destination card. The joint real-provider journey stays open (`docs/frontend/plans/2026-12-12-project-agent-roles.md#joint-acceptance`).
 - Resizable dock: the browser acceptance in `docs/frontend/plans/2026-12-10-resizable-conversation-side-panel.md#browser-acceptance` is not yet run.
 - Rasid run: F-165's tool cards and F-167's Report line are checked live during B-290 (`docs/backend/stages.md`).
+- NYLRA activity motion (F-177 to F-182, PR #85 at `1e566ff`): the manual acceptance in `docs/frontend/plans/2026-12-16-nylra-activity-motion.md` ("Manual acceptance and evidence") is not recorded: the seven states at 1.25×, the permission prompt's hourglass, and the long-stream profile. The plan stays until it is.
+- Jump to the latest reply (F-189, PR #85 at `1e566ff`): the manual acceptance in `docs/frontend/plans/2026-12-16-jump-to-latest.md` (390 px and 1030 px, RTL, the dock, a hash link) is not recorded. The plan stays until it is.
+- Performance (PR #85, `1e566ff`): the real `shadows serve` acceptance with a real provider and the installed desktop WebView fallback were not run (`docs/evidence/2026-12-16-performance-results.md`).
 
 ### Before a new task
 

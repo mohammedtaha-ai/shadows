@@ -236,6 +236,7 @@ modules:
   testing.rs: gated index inspection
   model.rs: public index values
   active.rs: active project selection
+  content.rs: file content digests a turn's hold compares
   scan.rs: filesystem indexing
   scope.rs: question scope validation
   links.rs: reading a project's links
@@ -280,6 +281,9 @@ functions:
       # (LICENSE-claude-plugins-official) with Shadows' install lines. typescript
       # departs: it runs TypeScript 7's `tsc --lsp --stdio`, since TypeScript 7 ships
       # no tsserver.js (spec 2026-11-13-language-servers-design, Install lines).
+      # A line that installs through a cross-platform toolchain (npm, go, rustup,
+      # gem, dotnet) is written for Windows, macOS and Linux alike; Homebrew gives
+      # macOS clangd and lua; the rest is null where no command is known.
     extension:
       signature: "(path: &str) -> Option<&str>"
     find_command:
@@ -397,6 +401,15 @@ functions:
       # it admits: while it lives, a path it claims goes to the holds that
       # claim it only, never to the project's other holds. Runs builds the
       # claim from the attempt's `writes`; codebase holds no pattern rule.
+      # Runs also takes one claiming every path around each check it runs, kept
+      # 3 s past the check: what a check writes is Shadows' own work.
+    hold_comparing:
+      signature: "(&self, project: &ProjectId) -> ActiveHold"
+      # `hold` that keeps each file's content digest when it began
+      # (`snapshot`, blocking: every file the walk keeps, at most 1 MiB, a
+      # digest reused from the project's last snapshot when size and modified
+      # time match, so a project is read in full once). Its `changed` leaves out
+      # a path whose content at the end is that digest again. Nothing stored.
     changed:
       signature: "async ActiveHold::changed(&self) -> Vec<String>"
       # The project's files among the paths the watcher reported to this hold
@@ -408,6 +421,8 @@ functions:
       # (`forward` skips it). A path another living hold claimed never reached
       # it. A change before the watcher started, or one it lost, is not among
       # them. No folder: empty. Turns reads it when a Planner turn settles.
+      # A `hold_comparing` hold also leaves out a path whose content digest now
+      # equals its digest when the hold began (a regenerator's identical rewrite).
     saw:
       signature: "(&self, project: &ProjectId, path: &str)"
       private: true
@@ -763,14 +778,18 @@ functions:
       private: true
       # After each scan (retry: true) and each watcher batch (false): stops the
       # running servers no longer wanted, starts each wanted one not running or
-      # starting (a Failed one only on retry; one `find_command` misses is not
-      # started), on its own task, reporting through `started`.
+      # starting (a Failed one only on retry, and only while it has failed
+      # fewer than MAX_FAILED_STARTS (3) starts in a row; one `find_command`
+      # misses is not started), on its own task, reporting through `started`.
+      # A server no longer wanted loses its failure count.
     server_started:
       signature: "(&mut self, server: Wanted, result: Result<Server, LspError>)"
       private: true
-      # Running, or Failed with the server's error line (`code.server_failed`):
-      # shadows-lsp's first non-empty stderr line that is not a backtrace frame
-      # (`^\s*\d+:`, `^\s*at `, "Stack backtrace"), else its last line.
+      # Running (its failure count cleared), or Failed with the server's error
+      # line (`code.server_failed`, its failure count raised): shadows-lsp's first
+      # non-empty stderr line that is not a backtrace frame (`^\s*\d+:`,
+      # `^\s*at `, "Stack backtrace"), else its last line; with no line, the
+      # command and its arguments "exited at start without a message".
     tell_servers:
       signature: "(&mut self, paths: &[String])"
       private: true
@@ -904,7 +923,8 @@ shared_in_transaction:
 called_by_other_services:
   touch: "Turns send records a use of the thread's project without waiting for indexing."
   hold: "Turns holds one per running turn until it settles."
-  hold_claiming: "Runs holds one per running attempt, claiming its writes, until it settles."
+  hold_comparing: "Turns holds one per running Planner turn, so an identical rewrite is no change to explain."
+  hold_claiming: "Runs holds one per running attempt, claiming its writes, until it settles, and one around each check it runs, claiming every path."
   changed: "Turns compares a settled Planner turn's changes with its notes."
   project_file: "Turns checks project_change_note's paths."
   missing_inputs: "Runs checks a task's required files before Start."
@@ -952,6 +972,12 @@ obligations:
       While a claiming hold lives, a path it claims reaches it alone; a path no
       hold claims reaches every hold of the project.
     tested_by: a_claimed_path_goes_to_its_claiming_hold_only
+  - rule: >
+      A comparing hold (`hold_comparing`, a Planner's turn) does not report a file
+      rewritten with the bytes it held when the hold began; a plain hold still
+      does. Why (Nabd live run, 2026-12-21): `npm run gen:api` rewrote identical
+      types and the Planner was asked to explain it, an Opus turn each time.
+    tested_by: [a_comparing_hold_leaves_out_a_file_rewritten_with_the_same_bytes, a_plain_hold_still_reports_a_same_bytes_rewrite]
   - rule: >
       The person's server settings change only by command (CodeServerSwitch,
       CodeServerAdd, CodeServerRemove), each one write with its replay, event
@@ -1020,6 +1046,14 @@ obligations:
       and is tried again at the next scan; one whose command is not found reads
       NotInstalled and is not started.
     tested_by: a_server_that_exits_reads_failed
+  - rule: >
+      A server that failed three starts in a row is not restarted by scans until
+      it is wanted afresh (switched off and on, or no longer wanted and wanted
+      again); a start that runs clears the count. A start that ends with no
+      error line reads Failed with "`<command> <args>` exited at start without
+      a message", so the person sees what exited (tsc prints its option errors
+      on stdout, not stderr).
+    tested_by: a_failing_server_stops_restarting_and_names_its_command
     note: >
       shadows-lsp holds the start's side: a server that refuses initialize or
       exits at once is that error and leaves no panic, since its client loop
@@ -1317,6 +1351,12 @@ tests:
     checks: >
       The same changes and a new new/fresh.txt: every path `changed` reports
       (the three) is accepted by `project_file`.
+  - name: a_comparing_hold_leaves_out_a_file_rewritten_with_the_same_bytes
+    checks: >
+      A comparing hold; report/kept.txt rewritten with its own bytes and tracked.txt
+      changed: the hold reports tracked.txt only.
+  - name: a_plain_hold_still_reports_a_same_bytes_rewrite
+    checks: A plain hold; report/kept.txt rewritten with its own bytes is reported.
   - name: a_claimed_path_goes_to_its_claiming_hold_only
     checks: >
       A plain hold and a hold claiming report/: report/kept.txt and
@@ -1352,6 +1392,10 @@ tests:
     checks: A symlink (Unix) or junction (Windows) out is excluded link, nothing under it.
   - name: the_catalog_has_the_twelve_servers
     checks: Twelve ids; clangd's extensions hold `.C` and `.c`.
+  - name: a_toolchain_install_line_is_given_for_every_system
+    checks: >
+      Unit test in lsp/catalog.rs. Every entry whose Windows line starts with npm, go,
+      rustup, gem or dotnet has the same line for macOS and Linux.
   - name: a_go_file_wants_gopls
     checks: Ignored, needs gopls. A folder with main.go, touched; gopls Running within 60 s, alone.
   - name: a_new_extension_starts_its_server
@@ -1380,6 +1424,11 @@ tests:
     checks: An added server (`add_server`) `no-such-server-xyz` for `.zz`, with x.zz, reads NotInstalled.
   - name: a_server_that_exits_reads_failed
     checks: An added server whose command exits at once (`cmd /c exit 3`) reads Failed.
+  - name: a_failing_server_stops_restarting_and_names_its_command
+    checks: >
+      Unix. An added server `sh -c "echo start >> .starts; exit 3"` for `.yy`, with the
+      worker rescanning every 2 s for 14 s, starts exactly three times, and its Failed
+      error contains "`sh -c".
   - name: a_cmd_shim_on_path_is_found
     checks: Windows only. `fake-ls.cmd` in a folder on the given PATH is found for `fake-ls`.
   - name: code_lsp_finds_references_with_gopls

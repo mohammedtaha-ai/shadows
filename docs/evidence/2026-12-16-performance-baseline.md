@@ -1,6 +1,6 @@
 # Performance baseline: conversations and many tabs
 
-Dated fact, not authority. Packet P0 of the [performance plan](../frontend/plans/2026-12-16-performance.md).
+Dated fact, not authority. Packet P0 of the performance plan, `docs/frontend/plans/2026-12-16-performance.md` at `1e566ff`.
 
 - **Measured:** 2026-12-18, Windows 11, Chrome 158.0.8127.37 headless through `playwright@1.64.1`.
 - **Commit:** `612f3491`. The runner records the commit it ran on in its results, so the

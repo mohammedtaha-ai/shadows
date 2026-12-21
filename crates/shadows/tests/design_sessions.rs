@@ -216,6 +216,23 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         .await
         .0
     );
+    // An accepted decision reaches the designer's context; one still proposed does not.
+    for (command, title) in [("decide-phone", "Phone numbers"), ("decide-later", "Later")] {
+        listening::ok(
+            &planner,
+            "decision_propose",
+            json!({"command_id":command,"title":title,"decision":"9 to 15 digits.",
+                   "rationale":"Any country.","source":""}),
+        )
+        .await;
+    }
+    let (status, accepted) = app::post(
+        &server.app,
+        &format!("/api/projects/{project}/decisions/D1/accept"),
+        json!({"command_id":"accept-phone","version":1}),
+    )
+    .await;
+    assert_eq!(status, 200, "{accepted}");
     let catalog = listening::ok(&child_mcp, "design_screens", json!({})).await;
     assert_eq!(catalog["items"][0]["selected"], true);
     let context = listening::ok(
@@ -226,6 +243,11 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     .await;
     assert!(!context["requirements"].as_array().unwrap().is_empty());
     assert!(context["source"].is_array());
+    assert_eq!(
+        context["decisions"],
+        json!([{"id":"D1","version":1,"title":"Phone numbers","decision":"9 to 15 digits."}])
+    );
+    assert_eq!(context["approved_mockups"], json!([]));
     assert!(
         child_mcp
             .call_tool(rmcp::model::CallToolRequestParams::new("plan_edit"))
@@ -676,9 +698,28 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     let designer = listening::thread_client(&server, &next_id).await;
     let targets = listening::ok(&designer, "mockup_targets", json!({})).await;
     assert_eq!(targets[0]["expected_revision"], 2);
-    assert_eq!(
-        listening::ok(&designer, "mockup_list", json!({})).await["items"],
-        json!([])
+    // The revised screen's designer reads the earlier approved mockup, never the
+    // unapproved revision saved after it.
+    let seen = listening::ok(&designer, "mockup_list", json!({})).await["items"].clone();
+    assert_eq!(seen.as_array().unwrap().len(), 1, "{seen}");
+    assert_eq!(seen[0]["revision"], 1);
+    assert!(seen[0]["approved_at"].is_string());
+    let earlier = listening::ok(
+        &designer,
+        "mockup_file",
+        json!({"mockup_id":id,"revision":1,"path":"index.html"}),
+    )
+    .await;
+    assert!(earlier["content"].is_string(), "{earlier}");
+    assert!(
+        listening::call(
+            &designer,
+            "mockup_file",
+            json!({"mockup_id":id,"revision":2,"path":"index.html"}),
+        )
+        .await
+        .0,
+        "an unapproved revision outside its offer stays hidden"
     );
     let third = listening::ok(
         &designer,
@@ -857,4 +898,146 @@ async fn verify_task_mockup(
         );
     }
     executor.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn an_offer_the_plan_moved_past_says_so() {
+    let server = listening::listening_app().await;
+    let project = &server.app.project;
+    let parent = &server.app.thread;
+    let seed = server
+        .app
+        .core
+        .design()
+        .seed_elements_for_tests(project)
+        .await
+        .unwrap();
+    let item = |id: &str| json!([{"id":id,"text":"Login","revision":1,"approved_from":null}]);
+    let vision = json!({"purpose":item("p"),"users":item("u"),"goals":item("g"),
+        "boundaries":item("b"),"technical_direction":item("t")});
+    sqlx::query("UPDATE design_workspace SET vision_content=? WHERE project_id=?")
+        .bind(vision.to_string())
+        .bind(project.as_str())
+        .execute(server.app.storage.reader())
+        .await
+        .unwrap();
+    let _turn = app::start_settled(&server.app, "hang").await;
+    let planner = listening::thread_client(&server, parent).await;
+    let screen = listening::ok(
+        &planner,
+        "design_element_put",
+        json!({
+            "command_id": "login-screen",
+            "part_id": seed.frontend,
+            "outcomes": [seed.outcome],
+            "content": {"kind": "screen", "name": "Login", "purpose": "Sign in"}
+        }),
+    )
+    .await;
+    let workflow = plan::draft(&server.app).await.workflow_id;
+    let screen_task = |s: &serde_json::Value| {
+        let mut task = plan::task(1, "Build the React login Screen");
+        task.reads.clear();
+        task.writes = vec!["web/Login.tsx".into()];
+        task.contract=Some(serde_json::from_value(json!({
+        "files":[{"path":"web/Login.tsx","action":"create","purpose":"Render the login form"}],
+        "elements":[{"id":s["id"],"revision":s["revision"],
+                    "action":"create","file":"web/Login.tsx"}],
+        "steps":["Render the login form."]
+      })).unwrap());
+        task
+    };
+    plan::edit(
+        &server.app,
+        &workflow,
+        0,
+        &[shadows_core::PlanOp::TaskAdd {
+            task: screen_task(&screen),
+        }],
+    )
+    .await;
+    let targets_url = format!("/api/projects/{project}/design-targets");
+    let (_, page) = app::call(&server.app, "GET", &targets_url, None).await;
+    assert_eq!(page["items"][0]["screen"]["id"], screen["id"]);
+    let (invalid, _) = app::call(
+        &server.app,
+        "GET",
+        &format!("{targets_url}?version=1"),
+        None,
+    )
+    .await;
+    assert_eq!(invalid, 422);
+    assert_eq!(page["items"][0]["eligible"], false, "{page}");
+    for screens in [
+        json!([{"id":screen["id"],"revision":screen["revision"]}]),
+        json!([{"id":screen["id"],"revision":screen["revision"],
+                "task":{"workflow_id":"wrong","version":1,"task":1}}]),
+        json!([screen, screen]),
+    ] {
+        assert!(
+            listening::call(
+                &planner,
+                "design_session_offer",
+                json!({"command_id":app::fresh_command(),"screens":screens})
+            )
+            .await
+            .0
+        );
+    }
+
+    let binding = json!({"workflow_id":workflow,"version":1,"task":1});
+    let offer = listening::ok(
+        &planner,
+        "design_session_offer",
+        json!({
+            "command_id": "design-login",
+            "screens": [{"id": screen["id"], "revision": screen["revision"],"task":binding}]
+        }),
+    )
+    .await;
+    assert_eq!(offer["screens"][0]["task"], binding);
+    assert_eq!(offer["parent_thread_id"], parent.as_str());
+    let setup = format!("/api/projects/{project}/agent-setup");
+    let (status, _) = app::call(
+        &server.app,
+        "PUT",
+        &setup,
+        Some(json!({"command_id":"install-designer","action":"install"})),
+    )
+    .await;
+    assert_eq!(status, 200);
+    // The Planner edits its draft after the offer: the offer's draft revision is gone.
+    let mut more = plan::task(2, "Add the sign-up Screen");
+    more.reads.clear();
+    more.writes = vec!["web/SignUp.tsx".into()];
+    plan::edit(
+        &server.app,
+        &workflow,
+        1,
+        &[shadows_core::PlanOp::TaskAdd { task: more }],
+    )
+    .await;
+    let (_, catalog) = app::call(
+        &server.app,
+        "GET",
+        &format!(
+            "/api/projects/{project}/conversation-roles?offer_id={}",
+            offer["offer_id"].as_str().unwrap()
+        ),
+        None,
+    )
+    .await;
+    let linked: Vec<_> = catalog["roles"][1]["harnesses"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|h| h["entry_mode"] == "linked" && h["kind"] == "claude-code")
+        .cloned()
+        .collect();
+    assert_eq!(linked.len(), 1, "{catalog}");
+    assert_eq!(linked[0]["available"], false);
+    assert_eq!(
+        linked[0]["reason"],
+        "The plan changed after this offer. Ask the Planner for a fresh offer."
+    );
 }

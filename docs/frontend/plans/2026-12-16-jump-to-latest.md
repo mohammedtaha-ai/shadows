@@ -4,7 +4,7 @@
 
 **Origin:** Task 5 of [NYLRA activity motion](2026-12-16-nylra-activity-motion.md), split out on 2026-12-16 because it rewrites the conversation's scroll ownership and is independent of the artwork. Mohammed (2026-12-16): it waits for the performance plan ([2026-12-16-performance.md](2026-12-16-performance.md), 1.3 long conversations), which changes the same scrolling, and is planned with it.
 
-**Status:** Not approved on its own. Its Task 1 is built as the performance plan's P9b (F-189), which reads it; this file holds no task of its own.
+**Status:** Not approved on its own. Its Task 1 is built as P9b (F-189) of `docs/frontend/plans/2026-12-16-performance.md` at `1e566ff`, which reads it; this file holds no task of its own.
 
 **Order:** after the NYLRA plan's Task 4, which also changes `messages.tsx`. Until NYLRA's T2 lands, `JumpToLatest` shows the Lucide `ArrowDown` alone, and the moving mark is added after T2. Paths and the working convention follow the NYLRA plan (`C = web/src/app/conversation`, `W = web/src`, MAP, LOOK).
 

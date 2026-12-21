@@ -285,6 +285,46 @@ async fn a_server_that_exits_reads_failed() {
     core.codebase().shut_down_for_test().await;
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn a_failing_server_stops_restarting_and_names_its_command() {
+    let (core, project, dir, _db) = core_with_project().await;
+    let counter = dir.path().join(".starts");
+    let script = format!("echo start >> '{}'; exit 3", counter.display());
+    add(&core, "quits", "sh", &["-c", &script], ".yy").await;
+    write(dir.path(), "x.yy", "yy\n");
+    active(&core, &project).await;
+    let starts = || {
+        std::fs::read_to_string(&counter)
+            .map(|s| s.lines().count())
+            .unwrap_or(0)
+    };
+    // `fast()` rescans every 2 s and each rescan retries a failed server: seven
+    // rescans would restart it seven times without the cap.
+    eventually(30, || async { starts() >= 1 }).await;
+    tokio::time::sleep(Duration::from_secs(14)).await;
+    assert_eq!(
+        starts(),
+        3,
+        "a failing server starts three times, then waits"
+    );
+    let all = core
+        .codebase()
+        .servers(Asker::Person(&project))
+        .await
+        .unwrap();
+    let quits = all.iter().find(|s| s.id == "quits").expect("listed");
+    let error = serde_json::to_value(&quits.state).unwrap()["error"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
+    assert!(
+        error.contains("`sh -c"),
+        "the error names the command: {error}"
+    );
+    core.codebase().shut_down_for_test().await;
+}
+
 /// A server that reads its files as pyright does: the `.pz` files on disk when it
 /// starts, then a file the client reports created. A file reported only changed is
 /// one it already reads, so a new file reported changed stays unknown to it. It

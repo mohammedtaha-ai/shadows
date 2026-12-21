@@ -665,6 +665,8 @@ tests:
     checks: "Loading status text and no Approve until the proposals answer."
   - name: "copies the recorded body through the usual message actions"
     checks: "Copy writes the entry body."
+  - name: "declines a Planner card from the conversation"
+    checks: "POST decline with command_id; 'Declined' shows; neither Approve nor Decline remains."
 
 design_cache_identity: "api/design.ts owns design query/page identities and saved standards answers"
 
@@ -686,10 +688,11 @@ map_layers: 'Map cards show each part folder and layer places, not-used reasons 
 
 proposal_approval:
   owner: "useProposalApproval in use-proposal-approval.ts owns the live proposal read, command attempt, approval mutation and status text for all three cards"
-  signature: "<T extends VisionProposal | MapProposal | RoadmapProposal>({ projectId, proposalId: string | null, proposalsQuery: UseQueryOptions<T[], Error, T[], string[]>, approveProposal, approvedSuffix?: (live: T) => string }) => ProposalApprovalState"
-  result: "projectId, status, approved, approvedBy, connectionId, canApprove, isPending, queryError, approvalError, submit"
+  signature: "<T extends VisionProposal | MapProposal | RoadmapProposal>({ projectId, proposalId: string | null, proposalsQuery: UseQueryOptions<T[], Error, T[], string[]>, approveProposal, declineProposal?, approvedSuffix?: (live: T) => string }) => ProposalApprovalState"
+  result: "projectId, status, approved, approvedBy, connectionId, canApprove, canDecline, isPending, queryError, approvalError, submit, submitDecline"
+  decline: "Each card passes its decline call (vision, map, roadmap), so a Planner's pending card offers Decline beside Approve in the conversation; Decline shows for a readable live Pending, outdated or not, keeps its own command id across an unchanged retry, and refreshes the design cache. Why (Nabd live run, 2026-12-21): a Planner card had only Approve and the queue lists external proposals only."
   attribution: "An external approval names the record's connection through connectionsQuery, with an external agent as the fallback."
-  rendering: "ProposalApproval in proposal-approval.tsx takes the result, buttonLabel and textClass; renders status, ApprovedBy, Approve, query error and approval error with no wrapper"
+  rendering: "ProposalApproval in proposal-approval.tsx takes the result, buttonLabel and textClass; renders status, ApprovedBy, Approve and Decline side by side, query error and approval error"
   content: "Each card owns its snapshot parser, title and domain content; vision supplies its live approved item suffix, map supplies its waiver button label"
   replay: "Unchanged approval retries reuse the command id; success clears it. Both success and refusal refresh the design cache."
   status: "Approved with the supplied suffix, Declined, Superseded, Outdated — ask the Planner to propose again, Pending, Loading status…, Status unavailable, in that order; approval requires readable live Pending without outdated"

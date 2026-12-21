@@ -90,10 +90,10 @@ impl RunsStore {
         .bind(plan.version)
         .fetch_all(&mut *conn)
         .await?;
-        Ok(plan
-            .tasks
-            .iter()
-            .all(|task| done.contains(&task.content.number)))
+        let carried = Self::carried_in(conn, plan).await?;
+        Ok(plan.tasks.iter().all(|task| {
+            done.contains(&task.content.number) || carried.contains_key(&task.content.number)
+        }))
     }
 
     /// A requested recheck of `plan`'s project under `command`: a replay answers the batch the

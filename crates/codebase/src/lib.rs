@@ -10,6 +10,7 @@
 //! of a project path, `lsp` the language servers.
 
 mod active;
+mod content;
 mod inputs;
 mod inventory;
 mod links;
@@ -55,6 +56,8 @@ struct Inner {
     /// Per project, its last listing's file extensions, for the servers it wants.
     extensions:
         std::sync::Mutex<std::collections::HashMap<String, std::collections::HashSet<String>>>,
+    /// Per project, its last content snapshot, which the next one reuses.
+    snapshots: std::sync::Mutex<std::collections::HashMap<String, content::Snapshot>>,
 }
 
 /// A project's code on disk. Cheap to clone: `ProjectLifecycle`, `Turns` and `Runs`
@@ -75,6 +78,7 @@ impl Codebase {
                 idle: std::sync::Mutex::new(active::IDLE),
                 listings: Default::default(),
                 extensions: Default::default(),
+                snapshots: Default::default(),
             }),
         }
     }

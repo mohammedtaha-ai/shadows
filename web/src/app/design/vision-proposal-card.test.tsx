@@ -105,3 +105,21 @@ it('copies the recorded body through the usual message actions', async () => {
   await until(() => writes.length === 1)
   expect(writes).toEqual([entry.body])
 })
+
+it('declines a Planner card from the conversation', async () => {
+  let live = pending()
+  const a = app = await startApp('/projects/p1/threads/t1', { ...answers({ entries: [visionProposalEntry('e1', pending())] }),
+    'GET /api/projects/p1/vision-proposals': () => Response.json([live]),
+    'POST /api/projects/p1/vision-proposals/p1/decline': () => {
+      live = { ...live, status: 'Declined' }
+      return Response.json({ kind: 'vision', id: 'p1', version: null })
+    },
+  })
+  await until(() => a.button('Decline') !== undefined)
+  act(() => a.button('Decline')?.click())
+  await until(() => a.text().includes('Declined'))
+  expect(a.button('Approve')).toBeUndefined()
+  expect(a.button('Decline')).toBeUndefined()
+  expect(a.calls).toContain('POST /api/projects/p1/vision-proposals/p1/decline')
+  expect(a.bodies.at(-1)).toMatchObject({ command_id: expect.any(String) })
+})

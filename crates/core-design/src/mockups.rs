@@ -141,7 +141,7 @@ impl Design {
         project: &ProjectId,
         query: MockupQuery,
     ) -> Result<MockupPage, DesignError> {
-        self.store.mockup_page(project, query, None).await
+        self.store.mockup_page(project, query, None, false).await
     }
 
     pub async fn mockups_for(
@@ -161,8 +161,11 @@ impl Design {
                 ));
             }
         };
+        // A designer also reads every approved mockup of the project, so a new screen
+        // follows the ones already approved; drafts stay within its offered screens.
+        let designer = grant.kind == GrantKind::Designer;
         self.store
-            .mockup_page(&grant.project_id, query, screens.as_deref())
+            .mockup_page(&grant.project_id, query, screens.as_deref(), designer)
             .await
     }
 
@@ -223,10 +226,10 @@ impl Design {
             GrantKind::Thread => {}
             GrantKind::Designer => {
                 let (_, screens) = Self::designer_scope(&mut conn, grant).await?;
-                if !screens
+                let offered = screens
                     .iter()
-                    .any(|s| s.id == found.screen_id && s.revision == found.screen_revision)
-                {
+                    .any(|s| s.id == found.screen_id && s.revision == found.screen_revision);
+                if !offered && found.approved_at.is_none() {
                     return Err(StorageError::NotFound("mockup revision").into());
                 }
             }

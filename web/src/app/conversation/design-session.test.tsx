@@ -81,3 +81,15 @@ it('opens a saved revision in the conversation dock from its card', async () => 
   await until(() => view.container.querySelector('iframe[title="Mockup E1 revision 1"]') !== null)
   expect(view.calls).toContain(`GET ${exact}/preview`)
 })
+
+it('names the designer in an empty design conversation', async () => {
+  const designer = { ...threadFixture, agent_role: 'ui_ux', design_origin: 'standalone', scope_revision: 1, targets: [] }
+  const table = answers({ entries: [] })
+  table['GET /api/threads/t1'] = designer
+  table['GET /api/projects/p1/threads'] = [designer]
+  const view = (app = await startApp('/projects/p1/threads/t1', table))
+  await until(() => view.sources.some(source => source.param('thread_id') === 't1'))
+  act(() => view.pushFrame('caught-up', { seq: 0 }))
+  await until(() => view.text().includes('Ask the Designer about these screens.'))
+  expect(view.text()).not.toContain('Ask the Planner something about this project.')
+})

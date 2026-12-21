@@ -1,6 +1,6 @@
 # release-please trial on Shadows (R0, B-304)
 
-Date: 2026-12-18. Plan: [versions and releases](../backend/plans/2026-12-16-versions-and-releases.md), R0.
+Date: 2026-12-18. Plan: `docs/backend/plans/2026-12-16-versions-and-releases.md` at `1e566ff`, R0.
 
 ## Setup
 
