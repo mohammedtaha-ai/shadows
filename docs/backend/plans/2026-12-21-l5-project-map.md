@@ -1,7 +1,8 @@
 # L5 · One map of the project, from its goals to its files: Plan
 
-Status: **draft**, waiting for Mohammed's answers to the open questions at the end, then for a review
-by the backend and frontend leads, then for his approval. Its tasks are not in any stages file.
+Status: **draft**. Mohammed settled its three open questions on 2026-12-21 (the end of this file). It
+waits for a review by the backend and frontend leads, then for his approval. Its tasks are not in any
+stages file.
 
 **Where it comes from:** Mohammed, 2026-12-21: "a drawing like the plans' drawing that joins the
 project's state from every side: the vision, the plans, the tasks, the tasks' own files and the
@@ -49,14 +50,14 @@ vision item ◄── serves ── part ◄── planned in ── plan ──
 3. **The map shows what Shadows knows; it does not decide.** Whether a task may start, which check
    is inconclusive and who holds a scope stay with `Runs` and `Plans`. The map reads their answers.
 4. **It adds no third map.** The project map becomes the first view of the State page, beside the
-   list that is there now. The Plan map's page is merged into it (question 2).
+   list that is there now. The Plan map's page goes once everything it does is here (F-205).
 5. **State in words and shape, not by colour alone.**
 
 ## The levels
 
 | Level | Drawn | Opens |
 |---|---|---|
-| 1 · Project | Outcomes, the plans that serve them, the links between plans. Each plan: tasks done of total, how many executors run, what is stuck. A part or a vision item chosen in the side list highlights its plans. | A plan |
+| 1 · Project | Outcomes, the plans that serve them, the links between plans; or, by a switch, the project's parts and their plans. Each plan: tasks done of total, how many executors run, what is stuck. A part or a vision item chosen in the side list highlights its plans. | A plan |
 | 2 · Plan | The plan page's own graph, each task with its state, its executor and its count of changed files | A task |
 | 3 · Task | The task, the tasks it needs and those that wait for it, its files from B-325, its last checks, its commit | A file, or the task page |
 | 4 · File | The part that owns its folder, the tasks that declare it, the attempts whose commits changed it, the attempt that may write it now | A task |
@@ -83,7 +84,8 @@ stopped or was interrupted; its checks failed or were inconclusive; it waits for
 L4 first: level 3 reads B-325. Then slice 1, used by Mohammed on Rasid before slice 2 starts.
 
 - **Slice 1, one path end to end:** B-327 → F-202 → F-203. Project → plan → task → its files.
-- **Slice 2, the file's side:** B-328 → F-204.
+- **Slice 2, the file's side:** B-328 → F-204, then B-329 → F-206. F-205 when Mohammed accepts
+  level 1. L3 comes between the slices: B-329 finds a test by its name through the language servers.
 
 ---
 
@@ -100,6 +102,8 @@ Runs' latest attempt states:
 - `links`: between plans, with the number of task links and whether one is broken.
 - `parts`: id, parent, title and the vision items it serves; `vision`: those items' ids and texts.
 - `unlinked`: plans that serve no outcome.
+- What the Plan map shows today: the plans of linked projects that this project's tasks need, marked
+  as foreign, and archived or removed ones a link still names.
 - Bounds as in `state_for`, with a `more` count for each list.
 
 **Tests (`project-state`'s):**
@@ -113,12 +117,14 @@ Runs' latest attempt states:
 ### F-202 · The State page opens on the map (level 1)
 
 **Change:** in `web/src/app/project-state/`, a "Map | List" switch on the State page, the map first.
-The map draws outcomes on the left, then plans in the order of their links. The side list holds parts
-and vision items; choosing one highlights the plans it reaches and dims the rest. The present view
+The map draws outcomes on the left, then plans in the order of their links. A second switch, "Outcomes
+| Parts", draws the parts on the left instead; outcomes are the default. The side list holds parts and
+vision items; choosing one highlights the plans it reaches and dims the rest. The present view
 stays as "List". A project with no plans says what comes next, as today.
 
 **Tests:** a plan with two outcomes is drawn once; choosing a part highlights its plans only; stuck is
-said in words; every node is reachable by keyboard and has a name; List is unchanged.
+said in words; the switch to parts draws the same plans; every node is reachable by keyboard and has
+a name; List is unchanged.
 
 ### F-203 · From a plan to a task to its files (levels 2 and 3)
 
@@ -154,15 +160,53 @@ refused.
 
 **Tests:** each group's rows; a file no task knows says so; the panel opens from Where.
 
+### F-205 · The Plan map page goes
+
+**Change:** once level 1 does all of these, `/projects/$projectId/map` leads to the State page's
+map and `plan-map.tsx` is deleted: open a plan; the links between plans with their counts; a broken link;
+plans of linked projects; archived and removed plans; the sidebar's entry; the empty project's text.
+`GET /api/projects/{id}/plan-map` stays while anything else reads it.
+
+**Tests:** each item of that list has a test on the new map before the old page is deleted; the old
+address opens the new map.
+
+### B-329 · A failed check names the test files in its output
+
+**Seen:** in Rasid, Codex read a failed check on T4 of the Accounts plan whose failing test was
+`TestRouterTables`, a test of the Routers plan's tables. Both plans run the same whole-suite command,
+`dev.ps1 -Test`, so the failure appears under a task that did not write the test.
+
+**Change:** `Runs::named_in(attempt, check)`, read when a failed or inconclusive result is opened:
+- **Paths:** each path in the check's output that is a file of the project.
+- **Names:** failing test names in the forms Go, pytest and vitest print, looked up as exact symbols
+  through `CodeRecord` (`code_where`'s index of symbols). A name found in two files lists both.
+- For each file, B-328's answer: the tasks that made or changed it.
+
+It says "named in the output", never "caused by". By Codex's reading, the Rasid test lost its database
+connection, and no file explains that; the output stays on screen beside the files.
+
+**Tests:** a Go suite's failure under T4 names T7's test file; a vitest path; a name found nowhere is
+listed as not found; output with neither answers nothing.
+
+### F-206 · A failed check shows whose test failed
+
+**Change:** a failed check, on the task page and in the recheck panel, lists the files from B-329,
+each with its tasks and a link to level 4. The heading is "Named in the output".
+
+**Tests:** a failure that names another plan's test shows that plan and task; no named file shows no
+section.
+
 ---
 
 ## Not in this plan
 
-- **Which files import which, and which tests a change breaks.** `code_where` and the language
-  servers answer symbols, not a whole project's graph. Codex named this "impact". It needs its own
-  probe on a large project first.
+- **Which files import which, and which tests a change breaks (L6).** Mohammed's idea in full is a
+  project Shadows understands, and this is the part left. It is recorded in
+  [the future list](../../core/future.md), after L3. It starts by explaining a failure.
 - **Shadows acting on the map**, such as deciding by itself that T6 may go on while T5 waits. Task
-  links already decide that. L4 keeps the folder clean, and L1 handles the limit.
+  links already decide who may start. For checks, a command such as `go test ./...` builds every
+  file, so nearly every change reaches nearly every check, and a careful answer would be "wait", as
+  it is today. L6 may reopen this with evidence.
 - Editing from the map. It links to the page that edits.
 - A 3D view.
 
@@ -172,11 +216,8 @@ On Rasid, Mohammed opens State and, without opening a conversation, can say whic
 outcome, what is stuck and why, and which files one task changed. While an executor runs on a test
 project, its files appear on its task as it writes them.
 
-## Open questions for Mohammed
+## Settled by Mohammed (2026-12-21)
 
-1. **Order.** Proposed: L4, then L1, then L5's slice 1, then L3. L1 saves the most tokens. L5 before
-   L3 means the Nabd rerun is watched on the map.
-2. **The Plan map page.** Proposed: remove it once level 1 is accepted, and send its address to the
-   State page. The other choice keeps both.
-3. **What level 1 starts from.** Proposed: outcomes, because plans are tied to them directly. The
-   other choice starts from the parts of the project, as the State list does now.
+1. **Order.** L4, L1, this plan's slice 1, L3, this plan's slice 2, then L6.
+2. **The Plan map page** goes, once everything it does is on the new map (F-205).
+3. **Level 1 starts from the outcomes**, with a switch to the parts.

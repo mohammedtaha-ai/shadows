@@ -66,10 +66,23 @@ context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
    - **A limit stops everything on that account**, not one task. Executors on the same CLI wait
      together, so the page says it once. A task can go on by choosing an executor on another
      provider.
+   - **The cases** (Codex's review, 2026-12-21):
+
+     | Case | What Shadows does |
+     |---|---|
+     | The limit cuts a turn that was changing files | L4 saves them; the task waits |
+     | Another provider's executors | They go on |
+     | The limit has reset | "Continue" is enabled; nothing starts by itself |
+     | The reset time is unknown | The state says so, and "Continue" stays enabled |
+     | Shadows is closed while a task waits | The waiting state is there after the restart |
+
+   - **The limit is stored for each CLI, not for each account** (`harness_limit` is keyed by
+     `harness_kind`). Two accounts on one CLI would overwrite each other. L1's plan says whether it
+     adds the account or names this as its limit.
+   - Resuming by itself, as a setting the person switches on, is a later idea and not in L1.
    - **For L1's plan to settle:** how a turn cut by the limit is told from any other failure (by a
      code from the CLI, not by reading its message), whether the window is always reported when the
-     limit is hit, and what the button does when no reset time is known (it stays enabled, and says
-     the time is unknown).
+     limit is hit.
 
 **Decided (2026-12-21):** as proposed, with item 5 added the same day. An approval does not wake the Planner by itself; it
 rides the next wake. The person can still wake it now from the card. **Done when:** the same Setup + Accounts brief costs at least 40% fewer Planner
@@ -124,6 +137,11 @@ is proposed, and also lists each attempt's files by path.
 The State page is a list of counts. Mohammed asked for one drawing that joins the vision, the plans,
 the tasks, their files and their executors. [Its plan](2026-12-21-l5-project-map.md) is a draft. It
 comes after L4, whose list of an attempt's files it reads.
+
+### Order (Mohammed, 2026-12-21)
+
+L4 → L1 → L5's slice 1 → L3 → L5's slice 2. After them, L6: what a change to a file affects. It is an
+idea in [the future list](../../core/future.md) and has no plan.
 
 ### Web defects to schedule with these
 
