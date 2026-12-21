@@ -1,8 +1,8 @@
 # L5 · One map of the project, from its goals to its files: Plan
 
 Status: **draft**. Mohammed settled its three open questions on 2026-12-21 (the end of this file). It
-waits for a review by the backend and frontend leads, then for his approval. Its tasks are not in any
-stages file.
+waits for his approval, after L4 and L1 are built. Codex has reviewed it, in place of the leads. Its
+tasks are not in any stages file.
 
 **Where it comes from:** Mohammed, 2026-12-21: "a drawing like the plans' drawing that joins the
 project's state from every side: the vision, the plans, the tasks, the tasks' own files and the
@@ -163,8 +163,8 @@ refused.
 ### F-205 · The Plan map page goes
 
 **Change:** once level 1 does all of these, `/projects/$projectId/map` leads to the State page's
-map and `plan-map.tsx` is deleted: open a plan; the links between plans with their counts; a broken link;
-plans of linked projects; archived and removed plans; the sidebar's entry; the empty project's text.
+map and `plan-map.tsx` is deleted: open a plan; the links between plans with their counts; a broken
+link; plans of linked projects; archived and removed plans; the sidebar's entry; the empty project's text.
 `GET /api/projects/{id}/plan-map` stays while anything else reads it.
 
 **Tests:** each item of that list has a test on the new map before the old page is deleted; the old
@@ -176,7 +176,10 @@ address opens the new map.
 `TestRouterTables`, a test of the Routers plan's tables. Both plans run the same whole-suite command,
 `dev.ps1 -Test`, so the failure appears under a task that did not write the test.
 
-**Change:** `Runs::named_in(attempt, check)`, read when a failed or inconclusive result is opened:
+**Change:** `Runs::named_in(attempt, check, recheck: Option<id>)`, read when a failed or inconclusive
+result is opened. One attempt's check can run again in many rechecks with different results, so the
+result is named exactly: with a `recheck_id`, that batch's row; without one, the attempt's own check.
+The answer carries the result's HEAD, and says when the project has moved on since. It reads:
 - **Paths:** each path in the check's output that is a file of the project.
 - **Names:** failing test names in the forms Go, pytest and vitest print, looked up as exact symbols
   through `CodeRecord` (`code_where`'s index of symbols). A name found in two files lists both.
@@ -186,12 +189,14 @@ It says "named in the output", never "caused by". By Codex's reading, the Rasid 
 connection, and no file explains that; the output stays on screen beside the files.
 
 **Tests:** a Go suite's failure under T4 names T7's test file; a vitest path; a name found nowhere is
-listed as not found; output with neither answers nothing.
+listed as not found; output with neither answers nothing; two rechecks of one check whose outputs name
+different files each answer their own, and a `recheck_id` that does not hold the check is refused.
 
 ### F-206 · A failed check shows whose test failed
 
 **Change:** a failed check, on the task page and in the recheck panel, lists the files from B-329,
-each with its tasks and a link to level 4. The heading is "Named in the output".
+each with its tasks and a link to level 4. The heading is "Named in the output". The recheck panel
+passes its batch's `recheck_id`, so an old recheck never shows a newer one's files.
 
 **Tests:** a failure that names another plan's test shows that plan and task; no named file shows no
 section.

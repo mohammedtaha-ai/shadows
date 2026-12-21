@@ -2,13 +2,15 @@
 
 Status: **proposed**, waiting for Mohammed's approval. When approved, its tasks enter
 `docs/backend/stages.md` (B-321 to B-326) and `docs/frontend/stages.md` (F-200, F-201). Revised
-three times on 2026-12-21:
+four times on 2026-12-21:
 - after reading it against the code: when the work is put back, which lock a save takes, what a
   Stop waits for, and what the person sees;
 - after Mohammed's conversation with Codex: the staged copy, the task's identity between
   versions, a daemon that dies during a restore, and which attempt each file belongs to;
 - after Codex's review of that version: a clash waits for the person, a save that failed is
-  recorded, and a file nobody is known to have changed is not credited to a task.
+  recorded, and a file nobody is known to have changed is not credited to a task;
+- after Codex's second review, which stands in for the leads' review (Mohammed): a restore that
+  fails halfway is undone at once, and what is staged is compared apart from the folder.
 
 **Decision behind it:** L4 in [the live-run fixes plan](2026-12-21-live-run-fixes.md) §3, decided
 by Mohammed on 2026-12-21: option (b). An attempt's uncommitted files are put aside when it
@@ -134,8 +136,10 @@ Mohammed's approval of this plan also accepts the shared request for the served 
   - It records them in `run_attempt_saved`, one row per attempt, migration
     `0104_attempt_saved.sql`, owned by Runs: `attempt_id` (PK), `commit_sha` (null when the save
     failed), `files_json`, `saved_at`, `restoring_by`, `restored_at`, `restored_by`, `skipped_by`.
-  - Each entry of `files_json` is a path, what happened to it (modified, added, deleted) and the
-    hash of its content in the folder (`Git::hash`; none for a deleted file).
+  - Each entry of `files_json` is a path, what happened to it (modified, added, deleted), the hash
+    of its content in the folder (`Git::hash`; none for a deleted file) and the hash of its staged
+    content (`git ls-files -s`; none when nothing is staged). A file is unchanged since only when
+    **both** are the same: a new `git add` can change the index and leave the folder as it was.
 - **When it runs:** after `release_locked` has closed the session, and before the scope is freed.
   Every ending but recovery passes there.
   - An attempt with a commit, or with no dirty path of its own, frees its scope at once, as today.
@@ -222,6 +226,15 @@ code map row for
 - **A clash that appears after the check**, or a restore git refuses, ends the attempt as `Failed`
   with that reason, and the save stays whole. An attempt whose restore did not finish saves
   nothing at its release: what is in its scope is not its work.
+- **A restore that fails halfway is undone at once**, while Shadows runs. `Runs::undo_restore` is the
+  one rule, and B-323 calls the same method after a restart. Under the scope the attempt still
+  holds:
+  - Each saved path whose folder content and staged content are each the save's or HEAD's goes
+    back to HEAD, in both.
+  - A path that holds anything else is left as it is and named in the reason and the notice.
+  - `restoring_by` is cleared, and only then is the scope freed.
+  - If the undo fails too, `restoring_by` stays set and the scope stays held, so no task starts over
+    half a restore. The reason says so, and the next Stop of the attempt or a restart tries again.
 - **The existing behaviour stays:** a start over leftovers that were never saved (a save that
   failed, or a folder left by an older Shadows) still continues as today.
 - **A replayed Start** answers the first attempt and restores nothing.
@@ -236,6 +249,10 @@ code map row for
   names the save, the ref is still there, and the next start does not ask again.
 - `a_planners_start_cannot_skip_a_clash`.
 - `a_clash_after_the_check_fails_the_attempt_and_saves_nothing`.
+- `a_restore_that_fails_halfway_is_undone`: ten saved files, git fails on the sixth. The folder
+  and the index are clean, the save still holds ten, the attempt is `Failed` with the reason, and the next
+  start puts all ten back.
+- `an_undo_that_fails_keeps_the_scope`: another task over those paths is refused until it succeeds.
 - `a_carried_task_in_a_new_version_gets_the_save`: through the lineage, its number changed too.
 - `another_task_with_the_same_number_gets_nothing`: v2 replaces T5 with a new T5; its folder stays
   clean, its brief names no earlier attempt, and the save stays unrestored.
@@ -270,11 +287,9 @@ and
 - **A daemon that died during a restore** leaves `restoring_by` set and an attempt whose session
   never opened, so nothing in the folder is that attempt's work. Recovery must not save it: half a
   restore would become the newest save and hide the whole one.
-  - Each path whose content equals the save's goes back to HEAD, in the folder and the index.
-  - A path that equals neither the save nor HEAD is left as it is and named in the log and the
-    notice: it may be the person's edit.
-  - `restoring_by` is cleared, the save stays whole and unrestored, and the scope is freed. The next
-    start restores it from the beginning.
+  - Recovery calls `undo_restore` (B-322): the files go back to HEAD, one that may be the person's
+    edit is left and named, and the scope is freed.
+  - The save stays whole and unrestored. The next start restores it from the beginning.
   - When every file was written and only the row was not, the same steps apply: nothing was lost.
 
 **Tests:**
@@ -331,8 +346,8 @@ It writes nothing and stores nothing. The source is also how sure the answer is,
 | Source | What Shadows can say |
 |---|---|
 | `commit` | The executor committed it |
-| `folder`, `saved`, `left` with the same hash | Seen inside this attempt's writes while it ran or when it ended |
-| `left` with another hash | Changed since, by an unknown source |
+| `folder`, `saved`, `left` with the same hashes | Seen inside this attempt's writes while it ran or when it ended |
+| `left` with another hash, in the folder or staged | Changed since, by an unknown source |
 
 This is not `GET /api/attempts/{id}/files`, which answers one file's text.
 
@@ -342,7 +357,7 @@ This is not `GET /api/attempts/{id}/files`, which answers one file's text.
 - `a_committed_attempt_lists_its_commit`, `a_stopped_attempt_lists_its_save`,
   `an_attempt_that_changed_nothing_lists_nothing`.
 - `a_failed_save_lists_what_was_left`: the files are listed; one the person then edits reads as
-  changed since.
+  changed since, and so does one that is only staged again with other content.
 - The route's test in `crates/shadows/tests/`, and `cargo test -p shadows --test openapi`.
 
 **Docs:** contract (`changes`), executors spec, the code map row for `changes.rs`.
@@ -355,8 +370,8 @@ A failed save, or files left by an older Shadows, can still stop a check.
 checked task's writes, `run_check` names the owner only when it is known:
 - **An attempt holds a scope admitting it now:** "T5 (Staff and permissions, attempt 1, running) has 2
   uncommitted files: <paths>. T6's check did not run."
-- **An attempt's failed save recorded it, and its hash is unchanged:** "T5 (Staff and permissions,
-  attempt 1, stopped) left 2 uncommitted files: <paths>. T6's check did not run."
+- **An attempt's failed save recorded it, and both its hashes are unchanged:** "T5 (Staff and
+  permissions, attempt 1, stopped) left 2 uncommitted files: <paths>. T6's check did not run."
 - **Anything else:** "<paths> changed, and no attempt is working on them: the source is unknown. T6's
   check did not run." That an ended attempt once could write the path is not evidence: after T5
   stops, the person may edit the same file.
