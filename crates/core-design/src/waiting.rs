@@ -1,4 +1,5 @@
-//! Classify external proposals from one project snapshot.
+//! Classify every proposal and decision revision, the Planner's and external agents', from one
+//! project snapshot: each is an agent's and waits on the person until answered.
 use crate::{
     AnsweredItem, AnsweredOutcome, DecisionState, Design, DesignError, ProjectId, ProposalStatus,
     Waiting, WaitingItem,
@@ -17,27 +18,19 @@ impl Design {
             items: Vec::new(),
             answered: Vec::new(),
         };
-        for row in rows.vision.into_iter().filter(|row| row.grant_id.is_some()) {
+        for row in rows.vision {
             let outcome = proposal_outcome(row.status, row.outdated);
             waiting.push(WaitingItem::Vision(row), outcome);
         }
-        for row in rows.map.into_iter().filter(|row| row.grant_id.is_some()) {
+        for row in rows.map {
             let outcome = proposal_outcome(row.status, row.outdated);
             waiting.push(WaitingItem::Map(row), outcome);
         }
-        for row in rows
-            .roadmap
-            .into_iter()
-            .filter(|row| row.grant_id.is_some())
-        {
+        for row in rows.roadmap {
             let outcome = proposal_outcome(row.status, row.outdated);
             waiting.push(WaitingItem::Roadmap(row), outcome);
         }
-        for row in rows
-            .decisions
-            .into_iter()
-            .filter(|row| row.grant_id.is_some())
-        {
+        for row in rows.decisions {
             let outcome = match row.state {
                 DecisionState::Proposed if row.version == latest[&row.id] => None,
                 DecisionState::Proposed | DecisionState::Superseded => {

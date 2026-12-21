@@ -123,6 +123,7 @@ impl DesignStore {
                         status: ProposalStatus::Pending,
                         outdated: false,
                         created_at: ts.clone(),
+                        entry_ordinal: None,
                     };
                     let json = serde_json::to_value(&p)?;
                     let action = match p.action {

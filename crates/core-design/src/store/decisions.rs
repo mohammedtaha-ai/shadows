@@ -21,6 +21,7 @@ type Row = (
     Option<String>,
     Option<String>,
     Option<String>,
+    Option<String>,
 );
 
 impl DesignStore {
@@ -79,6 +80,7 @@ impl DesignStore {
                         thread_id: origin.thread.clone(),
                         grant_id: origin.grant.clone(),
                         connection_id: origin.connection_id(conn).await?,
+                        entry_ordinal: None,
                     };
                     sqlx::query(
                         "INSERT INTO design_decisions
@@ -102,9 +104,20 @@ impl DesignStore {
                     .await?;
                     let card = serde_json::to_value(&record)?;
                     let body = format!("Decision {id} v{version}: {}", record.title);
-                    origin
+                    let entry = origin
                         .append_card(conn, ThreadEntryKind::DecisionProposal, &body, &card, &ts)
-                        .await?;
+                        .await?
+                        .map(|entry| entry.as_str().to_owned());
+                    sqlx::query(
+                        "UPDATE design_decisions SET entry_id=?
+                          WHERE project_id=? AND decision_id=? AND version=?",
+                    )
+                    .bind(&entry)
+                    .bind(project.as_str())
+                    .bind(&id)
+                    .bind(version)
+                    .execute(&mut *conn)
+                    .await?;
                     let event =
                         origin
                             .journal("DecisionProposed")
@@ -222,6 +235,7 @@ impl DesignStore {
                     Ok(DecisionRecord {
                         state: DecisionState::Accepted,
                         approved_by: Some(approved),
+                        entry_ordinal: None,
                         ..record
                     })
                 })
@@ -248,14 +262,18 @@ impl DesignStore {
     ) -> Result<Vec<DecisionRecord>, DesignError> {
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT decision_id,version,title,decision,rationale,source,state,
-                    approved_by_json,created_at,thread_id,grant_id,connection_id
+                    approved_by_json,created_at,thread_id,grant_id,connection_id,entry_id
                FROM design_decisions WHERE project_id=?
               ORDER BY CAST(substr(decision_id,2) AS INTEGER), decision_id, version",
         )
         .bind(project.as_str())
-        .fetch_all(conn)
+        .fetch_all(&mut *conn)
         .await?;
-        rows.into_iter().map(|row| view(project, row)).collect()
+        let mut out = Vec::with_capacity(rows.len());
+        for row in rows {
+            out.push(view(conn, project, row).await?);
+        }
+        Ok(out)
     }
 
     pub(crate) async fn decision_in(
@@ -266,7 +284,7 @@ impl DesignStore {
     ) -> Result<Option<DecisionRecord>, DesignError> {
         let row: Option<Row> = sqlx::query_as(
             "SELECT decision_id,version,title,decision,rationale,source,state,
-                    approved_by_json,created_at,thread_id,grant_id,connection_id
+                    approved_by_json,created_at,thread_id,grant_id,connection_id,entry_id
                FROM design_decisions
               WHERE project_id=? AND decision_id=? AND version=?",
         )
@@ -275,7 +293,10 @@ impl DesignStore {
         .bind(version)
         .fetch_optional(&mut *conn)
         .await?;
-        row.map(|row| view(project, row)).transpose()
+        match row {
+            Some(row) => Ok(Some(view(conn, project, row).await?)),
+            None => Ok(None),
+        }
     }
 }
 
@@ -289,9 +310,14 @@ async fn recorded(
         .rsplit_once('@')
         .and_then(|(id, v)| Some((id, v.parse::<i64>().ok()?)))
         .ok_or(StorageError::NotFound("decision command outcome"))?;
-    DesignStore::decision_in(conn, project, id, version)
+    let record = DesignStore::decision_in(conn, project, id, version)
         .await?
-        .ok_or(StorageError::NotFound("decision").into())
+        .ok_or(StorageError::NotFound("decision"))?;
+    // A command's answer, first or replayed, names no entry: only reads do.
+    Ok(DecisionRecord {
+        entry_ordinal: None,
+        ..record
+    })
 }
 
 async fn latest(
@@ -323,7 +349,11 @@ async fn next_id(conn: &mut SqliteConnection, project: &ProjectId) -> Result<Str
     Ok(format!("D{}", highest + 1))
 }
 
-fn view(project: &ProjectId, row: Row) -> Result<DecisionRecord, DesignError> {
+async fn view(
+    conn: &mut SqliteConnection,
+    project: &ProjectId,
+    row: Row,
+) -> Result<DecisionRecord, DesignError> {
     let (
         id,
         version,
@@ -337,6 +367,7 @@ fn view(project: &ProjectId, row: Row) -> Result<DecisionRecord, DesignError> {
         thread,
         grant,
         connection_id,
+        entry,
     ) = row;
     Ok(DecisionRecord {
         id,
@@ -352,5 +383,6 @@ fn view(project: &ProjectId, row: Row) -> Result<DecisionRecord, DesignError> {
         thread_id: thread.map(crate::ThreadId::from_recorded),
         grant_id: grant.map(core_grants::GrantId::from_recorded),
         connection_id,
+        entry_ordinal: DesignStore::card_ordinal_in(conn, entry.as_deref()).await?,
     })
 }

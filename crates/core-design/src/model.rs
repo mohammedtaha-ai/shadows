@@ -380,6 +380,11 @@ pub struct DecisionRecord {
     #[serde(default)]
     #[schema(required = true)]
     pub connection_id: Option<String>,
+    /// The ordinal of the conversation entry holding the card, when a Planner proposed it:
+    /// the web links to it there.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub entry_ordinal: Option<i64>,
 }
 
 #[derive(

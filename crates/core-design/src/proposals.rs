@@ -44,6 +44,11 @@ pub struct VisionProposal {
     pub status: ProposalStatus,
     pub outdated: bool,
     pub created_at: String,
+    /// The ordinal of the conversation entry holding the card, when a Planner proposed it:
+    /// the web links to it there.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub entry_ordinal: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

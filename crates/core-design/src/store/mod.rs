@@ -62,3 +62,17 @@ impl DesignStore {
         })
     }
 }
+
+impl DesignStore {
+    /// The conversation ordinal of a card's entry; an external agent's card has no entry.
+    pub(super) async fn card_ordinal_in(
+        conn: &mut sqlx::SqliteConnection,
+        entry: Option<&str>,
+    ) -> Result<Option<i64>, core_db::StorageError> {
+        let Some(entry) = entry else {
+            return Ok(None);
+        };
+        let id = core_threads::ThreadEntryId::from_recorded(entry.to_owned());
+        Ok(Some(core_threads::Threads::entry_in(conn, &id).await?.1))
+    }
+}

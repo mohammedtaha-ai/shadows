@@ -324,7 +324,11 @@ functions:
       # One transaction changes the status, records the command and publishes the decline.
     waiting:
       signature: "(&self, project: &ProjectId) -> Result<Waiting, DesignError>"
-      # One project snapshot classifies external proposals and decision revisions, with reasons.
+      # One project snapshot classifies every proposal and decision revision, the Planner's
+      # (thread_id) and external agents' (grant_id), with reasons; a schema CHECK gives each row
+      # exactly one of the two, so every row waits on the person until answered. Each record
+      # carries entry_ordinal, its card's conversation ordinal (null without an entry). Reads
+      # fill it; a command's answer (propose, accept, their replays), like the card, carries null.
     vision_proposals:
       signature: "(&self, project: &ProjectId) -> Result<Vec<VisionProposal>, DesignError>"
       # One read snapshot; seq order; derived per-item staleness; connection_id read from the row.
@@ -340,7 +344,8 @@ functions:
       # rationale 1..4000, source 0..1000, else InvalidDecision. One write: the revision as
       # proposed, a DecisionProposal entry for a Planner's turn, and a project event.
       # The proposal stores the writer's principal id, and thread_id or grant_id (exactly one)
-      # with the grant's connection_id, which the answer and decisions() return.
+      # with the grant's connection_id, which the answer and decisions() return. A Planner's
+      # card entry id is stored on the revision (entry_id), read as entry_ordinal.
     decisions:
       signature: "(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError>"
       # Every revision, ordered by the id's number, then version.

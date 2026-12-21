@@ -19,6 +19,7 @@ pub(super) struct Row {
     pub approved_agent: Option<String>,
     pub approved_request_entry: Option<String>,
     pub connection_id: Option<String>,
+    pub entry_id: Option<String>,
 }
 impl MapProposalReadRows {
     pub(super) async fn load(
@@ -29,7 +30,7 @@ impl MapProposalReadRows {
         let row: Row = sqlx::query_as(
             "SELECT payload_json,status,vision_revision,
         expected_part_revision,expected_items_json,standards_version,standards_additions_version_id,
-        approved_principal,approved_agent,approved_request_entry,connection_id
+        approved_principal,approved_agent,approved_request_entry,connection_id,entry_id
         FROM design_map_proposal WHERE project_id=? AND id=?",
         )
         .bind(p.as_str())
@@ -56,6 +57,8 @@ async fn view(
     )
     .await?;
     proposal.connection_id = row.connection_id;
+    proposal.entry_ordinal =
+        super::DesignStore::card_ordinal_in(conn, row.entry_id.as_deref()).await?;
     proposal.status = serde_json::from_value(serde_json::json!(row.status))?;
     let standards = super::map_versions::MapVersionsRows::effective(conn, p).await?;
     let (v, m): (i64, i64) = sqlx::query_as(
@@ -102,7 +105,7 @@ impl DesignStore {
             "SELECT payload_json,status,vision_revision,
             expected_part_revision,expected_items_json,standards_version,
             standards_additions_version_id,approved_principal,approved_agent,approved_request_entry,
-            connection_id
+            connection_id,entry_id
             FROM design_map_proposal WHERE project_id=? ORDER BY seq,id",
         )
         .bind(p.as_str())

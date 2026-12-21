@@ -2553,6 +2553,14 @@
           "decision": {
             "type": "string"
           },
+          "entry_ordinal": {
+            "description": "The ordinal of the conversation entry holding the card, when a Planner proposed it:\nthe web links to it there.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "grant_id": {
             "oneOf": [
               {
@@ -2610,7 +2618,8 @@
           "created_at",
           "thread_id",
           "grant_id",
-          "connection_id"
+          "connection_id",
+          "entry_ordinal"
         ],
         "type": "object"
       },
@@ -5762,6 +5771,14 @@
           "created_at": {
             "type": "string"
           },
+          "entry_ordinal": {
+            "description": "The ordinal of the conversation entry holding the card, when a Planner proposed it:\nthe web links to it there.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "grant_id": {
             "oneOf": [
               {
@@ -5851,7 +5868,8 @@
           "waivers",
           "status",
           "outdated",
-          "created_at"
+          "created_at",
+          "entry_ordinal"
         ],
         "type": "object"
       },
@@ -10218,6 +10236,14 @@
           "created_at": {
             "type": "string"
           },
+          "entry_ordinal": {
+            "description": "The ordinal of the conversation entry holding the card, when a Planner proposed it:\nthe web links to it there.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "grant_id": {
             "oneOf": [
               {
@@ -10294,7 +10320,8 @@
           "outcomes",
           "status",
           "outdated",
-          "created_at"
+          "created_at",
+          "entry_ordinal"
         ],
         "type": "object"
       },
@@ -13480,6 +13507,14 @@
           "created_at": {
             "type": "string"
           },
+          "entry_ordinal": {
+            "description": "The ordinal of the conversation entry holding the card, when a Planner proposed it:\nthe web links to it there.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "expected_item_revision": {
             "format": "int64",
             "type": [
@@ -13547,7 +13582,8 @@
           "field",
           "status",
           "outdated",
-          "created_at"
+          "created_at",
+          "entry_ordinal"
         ],
         "type": "object"
       },

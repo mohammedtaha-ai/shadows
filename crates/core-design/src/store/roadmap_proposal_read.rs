@@ -16,6 +16,7 @@ struct Row {
     approved_agent: Option<String>,
     approved_request_entry: Option<String>,
     connection_id: Option<String>,
+    entry_id: Option<String>,
 }
 
 impl RoadmapProposalReadRows {
@@ -26,7 +27,7 @@ impl RoadmapProposalReadRows {
     ) -> Result<RoadmapProposal, StorageError> {
         let row: Row = sqlx::query_as(
             "SELECT payload_json,status,expected_outcome_json,expected_parts_json,
-         approved_principal,approved_agent,approved_request_entry,connection_id
+         approved_principal,approved_agent,approved_request_entry,connection_id,entry_id
          FROM design_roadmap_proposal WHERE project_id=? AND id=?",
         )
         .bind(p.as_str())
@@ -52,6 +53,8 @@ async fn view(
     )
     .await?;
     proposal.connection_id = row.connection_id;
+    proposal.entry_ordinal =
+        super::DesignStore::card_ordinal_in(conn, row.entry_id.as_deref()).await?;
     proposal.status = serde_json::from_value(serde_json::json!(row.status))?;
     let revision: i64 =
         sqlx::query_scalar("SELECT roadmap_revision FROM design_workspace WHERE project_id=?")
@@ -94,7 +97,7 @@ impl DesignStore {
         super::proposal_read::ProposalReadRows::live_vision(conn, p).await?;
         let rows: Vec<Row> = sqlx::query_as(
             "SELECT payload_json,status,expected_outcome_json,expected_parts_json,
-             approved_principal,approved_agent,approved_request_entry,connection_id
+             approved_principal,approved_agent,approved_request_entry,connection_id,entry_id
              FROM design_roadmap_proposal WHERE project_id=? ORDER BY seq,id",
         )
         .bind(p.as_str())

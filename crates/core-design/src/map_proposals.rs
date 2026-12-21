@@ -66,6 +66,11 @@ pub struct MapProposal {
     pub status: ProposalStatus,
     pub outdated: bool,
     pub created_at: String,
+    /// The ordinal of the conversation entry holding the card, when a Planner proposed it:
+    /// the web links to it there.
+    #[serde(default)]
+    #[schema(required = true)]
+    pub entry_ordinal: Option<i64>,
 }
 impl Design {
     pub async fn approve_map_proposal_as_agent(
