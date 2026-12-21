@@ -187,6 +187,7 @@ impl Runs {
         let conflict = (self.conflict(&attempt.id).await?).ok_or(RunsError::NotFound)?;
         let title = Self::title(&recipient.plan, attempt);
         let card = AttemptNotice {
+            saved_files: Vec::new(),
             left_files: None,
             checks: vec![],
             workflow_id: attempt.workflow_id.clone(),
@@ -319,6 +320,7 @@ impl Runs {
     ) -> Result<(String, AttemptNotice), RunsError> {
         let title = Self::title(plan, attempt);
         let mut card = AttemptNotice {
+            saved_files: Vec::new(),
             left_files: None,
             checks: vec![],
             workflow_id: attempt.workflow_id.clone(),
@@ -339,7 +341,47 @@ impl Runs {
             "[Shadows] T{} \"{title}\" of plan version {}: attempt {}",
             attempt.task, attempt.workflow_id, attempt.number
         );
-        let prompt = match attempt.state {
+        if matches!(
+            attempt.state,
+            AttemptState::Interrupted | AttemptState::Stopped | AttemptState::Failed
+        ) {
+            // Resolve after release, even if the caller still holds the pre-save attempt.
+            let ended = self.inner.store.get(&attempt.id).await?;
+            if let Some(saved) = ended.saved {
+                let mut left = Vec::new();
+                for file in saved.files {
+                    if file.state == crate::SavedState::Cleaned {
+                        card.saved_files.push(file.path);
+                    } else {
+                        left.push(file.path);
+                    }
+                }
+                card.left_files = Some(left);
+            } else {
+                let files = async {
+                    let folder = self.folder(&attempt.project_id).await?;
+                    let git = crate::git::Git::at(&folder);
+                    let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
+                    let task = plan
+                        .tasks
+                        .iter()
+                        .find(|t| t.content.number == attempt.task)
+                        .ok_or(RunsError::NotFound)?;
+                    let scope = crate::scope::Scope::new(&task.content.writes)
+                        .map_err(RunsError::BadScope)?;
+                    self.dirty(&git, &prefix, &scope).await
+                }
+                .await;
+                card.left_files = match files {
+                    Ok(files) => Some(files),
+                    Err(error) => {
+                        tracing::warn!(attempt=%attempt.id, %error, "runs.notify_dirty_unread");
+                        None
+                    }
+                };
+            }
+        }
+        let mut prompt = match attempt.state {
             AttemptState::Committed => {
                 let results = self.check_results(&attempt.id).await?;
                 card.checks = results.iter().cloned().map(Self::card_check).collect();
@@ -417,27 +459,6 @@ impl Runs {
                 )
             }
             AttemptState::Interrupted | AttemptState::Stopped => {
-                let files = async {
-                    let folder = self.folder(&attempt.project_id).await?;
-                    let git = crate::git::Git::at(&folder);
-                    let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
-                    let task = plan
-                        .tasks
-                        .iter()
-                        .find(|t| t.content.number == attempt.task)
-                        .ok_or(RunsError::NotFound)?;
-                    let scope = crate::scope::Scope::new(&task.content.writes)
-                        .map_err(RunsError::BadScope)?;
-                    self.dirty(&git, &prefix, &scope).await
-                }
-                .await;
-                card.left_files = match files {
-                    Ok(files) => Some(files),
-                    Err(error) => {
-                        tracing::warn!(attempt=%attempt.id, %error, "runs.notify_dirty_unread");
-                        None
-                    }
-                };
                 card.reason = None;
                 let dirty = match &card.left_files {
                     Some(files) if files.is_empty() => "none".into(),
@@ -482,6 +503,23 @@ impl Runs {
                 )
             }
         };
+        if attempt.state == AttemptState::Failed
+            && let Some(left) = &card.left_files
+            && !left.is_empty()
+        {
+            prompt.push_str(&format!(
+                "\nUncommitted files in its writes: {}",
+                left.join(", ")
+            ));
+        }
+        if !card.saved_files.is_empty() {
+            prompt.push_str(&format!(
+                "\nIts uncommitted files ({}) were set aside and will be put back when T{} \
+                 starts again.",
+                card.saved_files.len(),
+                attempt.task
+            ));
+        }
         Ok((prompt, card))
     }
 

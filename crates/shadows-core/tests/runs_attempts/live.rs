@@ -588,3 +588,72 @@ async fn live_an_executors_first_turn_hears_no_planner_instructions() {
     assert_eq!(carried, 0);
     f.finish().await;
 }
+
+#[tokio::test]
+#[ignore = "live: needs the signed-in Claude Code subscription"]
+async fn live_a_stopped_executors_files_come_back() {
+    let (f, _live) = subscription_fixture().await;
+    let path = "web/resume.txt";
+    let first = f
+        .start_live_on(
+            SUBSCRIPTION_MODEL,
+            "save-1",
+            5,
+            "Create web/resume.txt with one line: started. Do not commit. Then run sleep 90.",
+        )
+        .await;
+    let file = f.root.join(path);
+    for _ in 0..1200 {
+        if std::fs::read_to_string(&file).is_ok_and(|s| s.trim() == "started")
+            || f.state_of(&first).await.state != AttemptState::Running
+        {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    let stopped = f.core.runs().stop(&first.id).await.unwrap();
+    assert_eq!(stopped.state, AttemptState::Stopped, "{:?}", stopped.reason);
+    super::saved_work::freed(&f, &first.id).await;
+    assert!(!file.exists());
+    assert!(f.git(&["status", "--porcelain"]).is_empty());
+    let base = f.head();
+    let second = f
+        .start_live_on(
+            SUBSCRIPTION_MODEL,
+            "save-2",
+            5,
+            "Read web/resume.txt. Only if it exists and reads started, append a second line done, \
+         git add web/resume.txt and git commit --only -m finish -- web/resume.txt. \
+         Then run sleep 30. Do not create the file.",
+        )
+        .await;
+    let commit = f.head_after(&base).await;
+    assert_eq!(
+        f.git(&["show", &format!("{commit}:{path}")])
+            .lines()
+            .collect::<Vec<_>>(),
+        ["started", "done"]
+    );
+    let grant = shadows_core::Grant {
+        id: shadows_core::GrantId::generate(),
+        kind: shadows_core::GrantKind::Executor,
+        project_id: f.project.clone(),
+        thread_id: Some(second.thread_id.clone()),
+        created_at: "2026-12-21T00:00:00Z".into(),
+        revoked_at: None,
+        scope: Some(shadows_core::testing::TaskScope {
+            workflow: f.workflow.to_string(),
+            version: 1,
+            task: 5,
+        }),
+    };
+    let done = f
+        .core
+        .runs()
+        .report(&grant, &commit, "Continued the file.".into(), vec![])
+        .await
+        .unwrap();
+    assert_eq!(done.state, AttemptState::Committed);
+    f.core.runs().stop(&second.id).await.unwrap();
+    f.finish().await;
+}

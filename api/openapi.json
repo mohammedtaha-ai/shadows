@@ -1439,6 +1439,13 @@
               "null"
             ]
           },
+          "saved_files": {
+            "description": "Cleaned paths set aside for the next attempt.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "task": {
             "format": "int32",
             "minimum": 0,

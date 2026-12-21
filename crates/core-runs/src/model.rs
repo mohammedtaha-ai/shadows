@@ -651,6 +651,9 @@ pub struct FileDiff {
 /// and the executor's report (its last message when it failed).
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct AttemptNotice {
+    /// Cleaned paths set aside for the next attempt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub saved_files: Vec<String>,
     /// Uncommitted files left by a Stop or interruption; unknown when git failed.
     #[serde(default)]
     pub left_files: Option<Vec<String>>,

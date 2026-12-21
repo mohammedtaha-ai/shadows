@@ -126,7 +126,7 @@ two workspace lints.
 - Done when: the section's tests pass
 
 #### B-324 · The executor and the Planner are told
-- Status: todo
+- Status: done
 - Plan: the same file, section B-324
 - Read:
   - whole: `runs_attempts/stops.rs`
