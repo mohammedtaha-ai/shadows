@@ -3,7 +3,7 @@ import { panelVariants } from '@/components/ui/panel'
 import { useProposalApproval } from './use-proposal-approval'
 import { ProposalApproval } from './proposal-approval'
 import type { ThreadEntry } from '@/api/threads'
-import {approveMapProposal,type MapProposal} from '@/api/design'
+import {approveMapProposal,declineMapProposal,type MapProposal} from '@/api/design'
 import { mapProposalsQuery, partQuery } from '@/api/design'
 import { useQuery } from '@tanstack/react-query'
 import {MapPartDetails} from './map-part-details'
@@ -26,7 +26,7 @@ export function MapProposalCard({ entry, proposal, projectId, actions }: {
   const proposed = proposal ?? (entry ? snapshot(entry) : null)
   const approval = useProposalApproval({
     projectId, proposalId: actions === undefined ? (proposed?.id ?? null) : null,
-    proposalsQuery: mapProposalsQuery(projectId), approveProposal: approveMapProposal, external: proposal !== undefined,
+    proposalsQuery: mapProposalsQuery(projectId), approveProposal: approveMapProposal, declineProposal: declineMapProposal, external: proposal !== undefined,
   })
   if (!proposed) return <p dir="auto">{entry?.body}</p>
   return <article

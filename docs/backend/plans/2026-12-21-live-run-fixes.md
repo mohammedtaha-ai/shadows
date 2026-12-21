@@ -121,22 +121,16 @@ a server's manifest names the extensions of its language.
 
 ### B-312 · Decline and withdraw a Planner card; approvals name who approved (F52–F54, F5)
 
-- **Owner:** `Design` (`crates/core-design/src/`: vision, map and roadmap proposals; decisions).
-- **Problem:** a Planner card has only *Approve*. Neither the person nor the Planner can decline
-  or withdraw one; the only undo is a removal card. The approval record doesn't name the approver.
-- **Interfaces:**
-  - `Design::decline_proposal(by: Person, id)` and `Design::withdraw_proposal(by: Proposer, id)`
-    for vision, map and roadmap proposals, and the same for decisions. The proposal's status
-    becomes `Declined` or `Withdrawn`, as external proposals already record.
-  - Every approval and acceptance records `approved_by` (the person, or a grant).
-  - MCP: `vision_withdraw`, `map_withdraw`, `roadmap_withdraw`, `decision_withdraw` for the
-    proposer. HTTP: `POST /api/projects/{id}/proposals/{proposal}/decline`.
-- **Web (F-193):** a *Decline* button beside *Approve* on every Planner card and decision card; a
-  declined card shows "Declined by you".
-- **Tests:** a declined card can't be approved; a withdrawn card disappears from pending; the
-  Planner's next workspace read shows the decline; `approved_by` is set.
-- **Map outdated (F5), same task:** a pending map proposal is marked outdated only when the
-  approved vision change touches a goal the map serves.
+**As found when building (2026-12-21):** most of this already existed. `Design::decline_proposal`
+declines any pending vision, map or roadmap proposal, and any decision, the Planner's included
+(`POST …/vision-proposals|map-proposals|roadmap-proposals/{id}/decline`,
+`…/decisions/{id}/decline`). Approvals already record their approver (`approved_agent`,
+`approved_by`). What was missing was the button.
+- **Built (F-193):** Decline beside Approve on the Planner's vision, map and roadmap cards
+  (`useProposalApproval` with `declineProposal`), and beside Accept on its decision card.
+- **Left, needs a decision:** a Planner `withdraw` tool. The person can decline instead, so is it
+  needed? Also F5: keep a pending map proposal valid when an approved vision change touches no
+  goal it serves. Both go with L2.
 
 ### B-313 · The designer receives the project's decisions and its approved mockups (F20, F23, F40, F41)
 

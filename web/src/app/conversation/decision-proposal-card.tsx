@@ -1,9 +1,9 @@
-// One job: a Planner's proposed decision as a card, with Accept while Core says that revision
+// One job: a Planner's proposed decision as a card, with Accept and Decline while Core says that revision
 // is still the latest proposed one.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
-import { acceptDecision, decisionsQuery, designKeys } from '@/api/design'
+import { acceptDecision, declineDecision, decisionsQuery, designKeys } from '@/api/design'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { ApiError } from '@/api/error'
 import type { ThreadEntry } from '@/api/threads'
@@ -36,6 +36,16 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
     },
     onError: () => { void client.invalidateQueries({ queryKey: designKeys.decisions(projectId) }) },
   })
+  const declineAttempt = useRef<Attempt | null>(null)
+  const decline = useMutation({
+    mutationFn: (sent: { id: string; version: number; commandId: string }) =>
+      declineDecision(projectId, sent.id, sent.version, sent.commandId),
+    onSuccess: () => {
+      declineAttempt.current = null
+      void client.invalidateQueries({ queryKey: designKeys.all(projectId) })
+    },
+    onError: () => { void client.invalidateQueries({ queryKey: designKeys.decisions(projectId) }) },
+  })
   if (snapshot === null) return <p dir="auto">{entry.body}</p>
   const revisions = query.data?.filter(d => d.id === snapshot.id) ?? []
   const live = revisions.find(d => d.version === snapshot.version)
@@ -44,6 +54,11 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
     attempt.current = attemptFor(attempt.current, { projectId, id: snapshot.id, version: snapshot.version })
     accept.mutate({ id: snapshot.id, version: snapshot.version, commandId: attempt.current.commandId })
   }
+  const submitDecline = () => {
+    declineAttempt.current = attemptFor(declineAttempt.current, { projectId, id: snapshot.id, version: snapshot.version, decline: true })
+    decline.mutate({ id: snapshot.id, version: snapshot.version, commandId: declineAttempt.current.commandId })
+  }
+  const busy = accept.isPending || decline.isPending
   const stale = accept.error instanceof ApiError && accept.error.problem.kind === 'daemon' &&
     accept.error.problem.code === 'DECISION_STALE'
   const textClass = 'text-xs text-muted-foreground'
@@ -62,11 +77,14 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
       <p role="status" className={textClass}>Superseded</p>}
     {live === undefined && query.error === null && <p role="status" className={textClass}>
       {query.isPending ? 'Loading status…' : 'Status unavailable'}</p>}
-    {live?.state === 'proposed' && latest && query.error === null &&
-      <Button size="sm" onClick={submit} disabled={accept.isPending}>Accept</Button>}
+    {live?.state === 'proposed' && latest && query.error === null && <div className="flex gap-2">
+      <Button size="sm" onClick={submit} disabled={busy}>Accept</Button>
+      <Button size="sm" variant="outline" onClick={submitDecline} disabled={busy}>Decline</Button>
+    </div>}
     {query.error !== null && <ErrorLine error={query.error} />}
     {stale ? <p role="alert" className="text-xs text-destructive-foreground">
       This decision changed. Reload to see its latest version.</p>
       : accept.error !== null && <ErrorLine error={accept.error} />}
+    {decline.error !== null && <ErrorLine error={decline.error} />}
   </article>
 }

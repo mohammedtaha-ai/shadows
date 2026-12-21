@@ -48,7 +48,7 @@ parts are F-193 (with B-312) and F-194 (with B-314) in `docs/frontend/stages.md`
 - B-311 · Done marks carry over to a new plan version for unchanged tasks (done)
 - B-313 · The designer receives the project's decisions and its approved mockups (done)
 - B-314 · An external agent links its plan to a roadmap outcome (done)
-- B-312 · Decline and withdraw a Planner card; approvals name who approved (todo)
+- B-312 · Decline a Planner card (done: the backend already declined and recorded approvers; F-193 added the buttons. A Planner withdraw tool and F5 wait for L2)
 
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 

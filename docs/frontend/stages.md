@@ -10,7 +10,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 [Approved plan](../backend/plans/2026-12-21-live-run-fixes.md) (Mohammed, 2026-12-21). Each
 starts after its backend task.
 
-- F-193 · Decline on every Planner card and decision, beside Approve (after B-312) (todo)
+- F-193 · Decline on every Planner vision, map and roadmap card, beside Approve (done)
 - F-194 · The plan page's outcome blocker opens an outcome picker (after B-314) (todo)
 
 ### Project roles and independent design

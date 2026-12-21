@@ -4,7 +4,7 @@ import { useProposalApproval } from './use-proposal-approval'
 import { ProposalApproval } from './proposal-approval'
 import {useQuery} from '@tanstack/react-query'
 import type { ThreadEntry } from '@/api/threads'
-import {approveRoadmapProposal,type OutcomeContent,type RoadmapProposal} from '@/api/design'
+import {approveRoadmapProposal,declineRoadmapProposal,type OutcomeContent,type RoadmapProposal} from '@/api/design'
 import { outcomeQuery, partQuery, roadmapProposalsQuery } from '@/api/design'
 
 const isContent = (c: unknown): c is OutcomeContent => !!c && typeof c === 'object' && !Array.isArray(c)
@@ -28,7 +28,7 @@ export function RoadmapProposalCard({ entry, proposal, projectId, actions }: {
   const proposed = proposal ?? (entry ? snapshot(entry) : null)
   const approval = useProposalApproval({
     projectId, proposalId: actions === undefined ? (proposed?.id ?? null) : null,
-    proposalsQuery: roadmapProposalsQuery(projectId), approveProposal: approveRoadmapProposal, external: proposal !== undefined,
+    proposalsQuery: roadmapProposalsQuery(projectId), approveProposal: approveRoadmapProposal, declineProposal: declineRoadmapProposal, external: proposal !== undefined,
   })
   if (!proposed) return <p dir="auto">{entry?.body}</p>
   return <article

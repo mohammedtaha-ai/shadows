@@ -70,3 +70,20 @@ it('a_stale_accept_asks_to_reload', async () => {
   act(() => a.button('Accept')?.click())
   await until(() => a.text().includes('This decision changed. Reload to see its latest version.'))
 })
+
+it('a_proposed_decision_can_be_declined', async () => {
+  let live = record()
+  const a = app = await start(record(), () => Response.json([live]), {
+    'POST /api/projects/p1/decisions/D1/decline': () => {
+      live = record({ state: 'declined' })
+      return Response.json({ kind: 'decision', id: 'D1', version: 1 })
+    },
+  })
+  await until(() => a.button('Decline') !== undefined)
+  act(() => a.button('Decline')?.click())
+  await until(() => a.text().includes('Declined'))
+  expect(a.button('Accept')).toBeUndefined()
+  expect(a.button('Decline')).toBeUndefined()
+  expect(a.calls).toContain('POST /api/projects/p1/decisions/D1/decline')
+  expect(a.bodies.at(-1)).toMatchObject({ command_id: expect.any(String), version: 1 })
+})
