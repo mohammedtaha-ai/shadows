@@ -1,9 +1,9 @@
 # Fixes from the Nabd live run: Plan
 
 Status: §1 and §2 are **on `main`** in PR #86 (`a8b8610`) and no longer hold open tasks; their full text is in Git at
-`6830196`. §3 (L1 to L4) was **decided** by Mohammed on 2026-12-21 and is **not built**: each Large fix needs its own
-plan, approved by Mohammed, before it enters `docs/backend/stages.md`. This file stays until L1 to L4 are built or
-replanned.
+`6830196`. In §3, L2 is **on `main`** in PR #87 (`e94efa9`). L1, L3 and L4 were **decided** by Mohammed on 2026-12-21
+and are **not built**: each Large fix needs its own plan, approved by Mohammed, before it enters
+`docs/backend/stages.md`. This file stays until L1, L3 and L4 are built or replanned.
 
 **Source:** [the Nabd live run findings](../../evidence/2026-12-21-nabd-live-run.md),
 2026-12-19 → 21, items 1–58. Each task cites the findings it answers as `(F12)`.
@@ -58,15 +58,16 @@ context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
 rides the next wake. The person can still wake it now from the card. **Done when:** the same Setup + Accounts brief costs at least 40% fewer Planner
 cache-read tokens, with the same corrections found.
 
-### L2 · What "Waiting for you" lists (F18, F52)
+### L2 · What "Waiting for you" lists (F18, F52) · built in PR #87 (`e94efa9`)
 
 `Design::waiting` lists only external agents' proposals (`grant_id` set), so the page said
 "Nothing is waiting for you" while the Planner's D1, D2 and B8 waited. **Decision needed:** list
 the Planner's pending cards and decisions too (grouped by thread, linking back to the card), or
 rename the page to what it is.
 
-**Decided (2026-12-21):** list them ([its plan](2026-12-21-l2-waiting-for-you.md), proposed). The page shows everything waiting on the person, the
-Planner's pending cards and decisions included. It also takes what B-312 left: a Planner tool
+**Decided (2026-12-21) and built (PR #87, `e94efa9`):** list them ([its plan](2026-12-21-l2-waiting-for-you.md), kept
+for F-196 and the live checks it still lists). The page shows everything waiting on the person, the
+Planner's pending cards and decisions included. It also took what B-312 left: a Planner tool
 to withdraw its own card, and F5 (a pending map proposal stays valid when an approved vision
 change touches no goal it serves).
 
@@ -102,11 +103,11 @@ asks for confirmation and says what happens to the files.
 
 ### Web defects to schedule with these
 
-- Some assistant lines render twice (F3, F23, F29).
-- Mockup labels "Screen E6 · r2" vs "Approve revision 1" (F26).
-- The preview's state bar covers the form at 1440×900 (F25).
-- The designer has no model picker and inherits the last one (F24).
-- Installing the designer agent leaves `.claude/` untracked in the project (F35).
+- Some assistant lines render twice (F3, F23, F29): **open**, F-196 in the L2 plan; not reproduced.
+- Mockup labels "Screen E6 · r2" vs "Approve revision 1" (F26): done in PR #87 (F-197).
+- The preview's state bar covers the form at 1440×900 (F25): done in PR #87 (B-320, F-198); its live check is not run.
+- The designer has no model picker and inherits the last one (F24): done in PR #87 (F-199).
+- Installing the designer agent leaves `.claude/` untracked in the project (F35): done in PR #87 (B-319).
 
 ## What the run showed works (keep)
 
