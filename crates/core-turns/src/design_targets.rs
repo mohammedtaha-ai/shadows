@@ -356,7 +356,8 @@ impl Turns {
                     {
                         Some((
                             if *entry_mode == DesignOrigin::Linked && stale {
-                                "The plan changed after this offer. Ask the Planner for a fresh offer."
+                                "The plan changed after this offer. \
+                                 Ask the Planner for a fresh offer."
                             } else {
                                 "Ask the Planner for an eligible task or a fresh offer."
                             },

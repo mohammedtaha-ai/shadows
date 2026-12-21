@@ -110,10 +110,19 @@ impl Turns {
                 latest.insert(d.id.clone(), d);
             }
         }
-        Ok(json!(latest
-            .into_values()
-            .map(|d| json!({"id": d.id, "version": d.version, "title": d.title, "decision": d.decision}))
-            .collect::<Vec<_>>()))
+        Ok(json!(
+            latest
+                .into_values()
+                .map(|d| {
+                    json!({
+                        "id": d.id,
+                        "version": d.version,
+                        "title": d.title,
+                        "decision": d.decision,
+                    })
+                })
+                .collect::<Vec<_>>()
+        ))
     }
 
     /// The project's approved mockups of other screens, to follow their style:

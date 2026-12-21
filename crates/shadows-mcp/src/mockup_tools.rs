@@ -189,8 +189,9 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Read one verified source file from the manifest of an exact mockup revision: \
-                       one of your offered Screens, or any approved mockup of the project."
+        description = "Read one verified source file from the manifest of an exact mockup \
+                       revision: one of your offered Screens, or any approved mockup of the \
+                       project."
     )]
     async fn mockup_file(
         &self,
