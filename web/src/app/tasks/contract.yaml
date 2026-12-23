@@ -13,7 +13,7 @@ obligations:
   - Each Report attempt says "Began from Start" for a null addition or "Carried on with the Planner's addition" with the addition shown as plain preserved text under its heading, dir auto, never markup (the_report_shows_the_planners_addition_as_plain_text).
   - The header shows "Stopped after the Planner's third addition; back to you" only when the API's stoppedOnAdditionCap holds; the web counts no additions (a_task_stopped_on_the_cap_does_not_wait, the_cap_message_is_absent_with_%s).
   - Start's state and reason are `start.allowed` and `start.reason` from Core; the page holds no readiness rule.
-  - Details shows Core's saved CLI, model, effort and chooser beside the editable catalog choices. A refused save keeps the saved choice visible and shows Core's reason. Start sends only its command id.
+  - Details shows Core's saved CLI, model, effort and chooser beside the editable catalog choices. A refused save keeps the saved choice visible and shows Core's reason. Start sends its command id and only sends without_saved after confirmation.
   - Changing models clears the editor's effort. A model with offered efforts waits for an enabled choice; a model without efforts sends null. Unavailable CLIs are disabled and failed catalogs can be retried.
   - The Run tab shows the CLI, model and effort recorded on the attempt.
   - Start and mark done keep their command id after a lost answer and make a new one after any answer.
@@ -41,3 +41,5 @@ checks:
 # Reads list each declared path with the parts that own it (Map links), or "unmapped"
 # when Core names none; the plan's outcomes link to Roadmap. Absent delivery shows the
 # plain paths (the task page delivery links).
+
+stop_confirmation: The person confirms Stop and can explicitly start without a conflicting save. Each attempt shows its saved work and return status.

@@ -446,8 +446,8 @@ The outcome, `foreign_leftovers` and what a recheck does with them do not change
   - Description: "The executor stops now. Its uncommitted files are set aside, and put back when
     you start T<n> again. Edits you made to the same files while it ran are set aside with them."
   - Buttons: "Stop" and "Keep running".
-- The conversation dock's Stop (`conversation/dock-executors.tsx`, `background-tasks.tsx`) gets
-  the same dialog for an executor attempt. The Planner's own Stop (`use-stop.ts`) is not an
+- The selected running attempt in `conversation/dock-executors.tsx` gets the same Stop dialog.
+  `background-tasks.tsx` stops a session task, which has no executor attempt or saved files. The Planner's own Stop (`use-stop.ts`) is not an
   attempt and stays one click.
 - The task page always shows an ended attempt's saved work, from `Attempt.saved`:
   - Not yet put back: "Saved: <N> files", which opens the attempt's files (F-201), with "Put back when
@@ -463,8 +463,8 @@ The outcome, `foreign_leftovers` and what a recheck does with them do not change
   saved files are kept aside."
 
 **Touch:** `web/src/app/tasks/task-header.tsx`, `task-page.tsx`, their tests,
-`web/src/app/conversation/background-tasks.tsx` and its test, the `tasks` and `conversation`
-contracts.
+the dock, shared Stop confirmation, conversation notice, API calls, stream decoder, generated
+deadlines, affected tests and contracts. The Start command includes the explicit skip choice.
 `web/src/api/schema.d.ts` is regenerated here (`npm run gen:api`).
 **Needs:** B-321 (`Attempt.saved`), B-322 (`restored_at`).
 

@@ -207,3 +207,11 @@ it('unknown_left_files_say_unknown', async () => {
   const host = await draw(notice('Planner text', card({ outcome: 'interrupted', commit: null, report: null, left_files: null })))
   expect(host.textContent).toContain('Uncommitted files: unknown')
 })
+
+it('shows saved files separately from those left in the folder', async () => {
+  const host = await draw(notice('Planner text', card({ outcome: 'stopped', commit: null, report: null,
+    saved_files: ['web/a'], left_files: ['web/b'] })))
+  expect(host.textContent).toContain('Saved files')
+  expect(host.textContent).toContain('web/a')
+  expect(host.textContent).toContain('web/b')
+})

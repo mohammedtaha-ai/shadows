@@ -19,7 +19,7 @@ afterEach(() => {
 
 function attempt(extra: Partial<Attempt> = {}): Attempt {
   return {
-    id: 'a1', project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1',
+    id: 'a1', saved: null, project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1',
     operation_id: null, harness: 'claude-code', model: 'fake-large', effort: 'high',
     state: 'running', started_at: '2026-11-08T10:00:00Z',
     ended_at: null, commit: null, reason: null, report: null, addition: null,
@@ -30,7 +30,7 @@ function attempt(extra: Partial<Attempt> = {}): Attempt {
 function taskRun(extra: Partial<TaskRun> = {}): TaskRun {
   return {
     task: 1, author_waiting: false, confirmation: null, done: false, done_at: null, done_reason: null, latest: null, needs: [],
-    start: { allowed: true, code: null, reason: null },
+    start: { clash: [], allowed: true, code: null, reason: null },
     executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
     ...extra,
   }
@@ -232,7 +232,7 @@ describe('the task page', () => {
     const routes = answers({
       taskRun: () => Response.json(current),
       startAttempt: () => {
-        current = taskRun({ latest: attempt({ model: 'fake-small' }), start: { allowed: false, code: 'task_busy', reason: 'running' } })
+        current = taskRun({ latest: attempt({ model: 'fake-small' }), start: { clash: [], allowed: false, code: 'task_busy', reason: 'running' } })
         return Response.json(current.latest, { status: 201 })
       },
     })
@@ -279,7 +279,7 @@ describe('the task page', () => {
   })
 
   it('refreshes the choice after the Planner saves and shows the attempt settings separately', async () => {
-    let current = taskRun({ executor: null, start: { allowed: false, code: 'no_executor_choice', reason: 'Choose an executor.' } })
+    let current = taskRun({ executor: null, start: { clash: [], allowed: false, code: 'no_executor_choice', reason: 'Choose an executor.' } })
     const a = (app = await startApp(PAGE, answers({ taskRun: () => Response.json(current) })))
     await until(() => a.text().includes('No executor chosen yet'))
     expect(a.button('Start')?.disabled).toBe(true)
@@ -313,7 +313,7 @@ describe('the task page', () => {
     const a = (app = await startApp(PAGE, answers({
       taskRun: () => Response.json(current),
       startAttempt: () => {
-        current = taskRun({ latest: attempt({ id: 'a2', number: 2 }), start: { allowed: false, code: 'task_busy', reason: 'running' } })
+        current = taskRun({ latest: attempt({ id: 'a2', number: 2 }), start: { clash: [], allowed: false, code: 'task_busy', reason: 'running' } })
         return new Promise<Response>((resolve) => { held.answer = () => resolve(Response.json(current.latest, { status: 201 })) })
       },
     })))
@@ -331,7 +331,7 @@ describe('the task page', () => {
     const a = (app = await startApp(PAGE, answers({
       taskRun: taskRun({
         needs: [{ task: 2, title: 'Login screen', done: false }, { task: 3, title: 'Mail', done: true }],
-        start: { allowed: false, code: 'waiting', reason: 'T2 is not done yet.' },
+        start: { clash: [], allowed: false, code: 'waiting', reason: 'T2 is not done yet.' },
       }),
     })))
     await until(() => a.button('Start') !== undefined)
@@ -352,8 +352,51 @@ describe('the task page', () => {
     })))
     await until(() => a.button('Stop') !== undefined)
     await click(a.button('Stop'))
+    const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')
+    await until(() => dialog()?.textContent?.includes('Keep running') === true)
+    const action = (name: string) => [...dialog()!.querySelectorAll('button')].find(b => b.textContent === name)
+    await click(action('Keep running'))
+    await until(() => !dialog())
+    expect(a.calls.filter(c => c.endsWith('/stop'))).toHaveLength(0)
+    await click(a.button('Stop'))
+    await until(() => dialog() != null)
+    await click(action('Stop'))
     await until(() => a.button('Start') !== undefined)
     expect(a.text()).toContain('Stopped')
+    expect(a.calls.filter(c => c.endsWith('/stop'))).toHaveLength(1)
+  })
+
+  it('keeps a saved clash until the person confirms starting without the copy', async () => {
+    const latest = attempt({ state: 'stopped', saved: {
+      saved_at: 'now', restored_at: null, skipped: false, files: [{ path: 'web/a', state: 'cleaned' }],
+    } })
+    const routes = answers({ taskRun: taskRun({ latest, start: { allowed: false, code: 'saved_clash',
+      reason: 'Files conflict', clash: [{ path: 'web/a', why: 'changed' }] } }), attempts: [latest] })
+    const a = (app = await startApp(PAGE, routes))
+    await until(() => a.button('Start without them') !== undefined)
+    expect(a.text()).toContain('Changed in the folder')
+    expect(a.text()).toContain('web/a')
+    expect(a.text()).toContain('Saved: 1 file')
+    const action = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(b => b.textContent === name)
+    await click(a.button('Start without them'))
+    await until(() => action('Cancel') !== undefined)
+    await click(action('Cancel'))
+    await until(() => action('Cancel') === undefined)
+    expect(a.bodies).toHaveLength(0)
+    await click(a.button('Start without them'))
+    await until(() => action('Start without them') !== undefined)
+    await click(action('Start without them'))
+    await until(() => a.bodies.length === 1)
+    expect(a.bodies[0]).toEqual({ command_id: expect.any(String), without_saved: true })
+  })
+
+  it('labels a restored save without promising another restore', async () => {
+    const latest = attempt({ state: 'stopped', saved: {
+      saved_at: 'then', restored_at: 'now', skipped: false, files: [{ path: 'web/a', state: 'cleaned' }],
+    } })
+    const a = (app = await startApp(PAGE, answers({taskRun: taskRun({latest}), attempts:[latest]})))
+    await until(() => a.text().includes('1 file put back'))
+    expect(a.text()).not.toContain('Put back when')
   })
 
   it('a_refused_start_shows_cores_reason_and_keeps_the_model', async () => {
@@ -497,7 +540,7 @@ describe('the task page', () => {
   it('a_committed_task_waits_for_the_planners_judgment', async () => {
     let current = taskRun({
       latest: attempt({ state: 'committed', commit: 'abc123' }),
-      start: { allowed: false, code: 'task_busy', reason: 'the Planner is judging' },
+      start: { clash: [], allowed: false, code: 'task_busy', reason: 'the Planner is judging' },
     })
     const a = (app = await startApp(PAGE, answers({ taskRun: () => Response.json(current) })))
     await until(() => a.text().includes("Waiting for the Planner's judgment"))
@@ -560,7 +603,7 @@ describe('the task page', () => {
     ['a checks return', { latest: attempt({ state: 'committed', addition: 'Check failed.', origin: 'checks' }) }],
     ['a stopped addition', { latest: attempt({ state: 'stopped', addition: 'Continue.' }) }],
     ['a done task', { done: true }],
-    ['Start refused', { start: { allowed: false, code: 'task_busy', reason: 'the Planner is judging' } }],
+    ['Start refused', { start: { clash: [], allowed: false, code: 'task_busy', reason: 'the Planner is judging' } }],
   ] satisfies [string, Partial<TaskRun>][] )('the_cap_message_is_absent_with_%s', async (_name, extra) => {
     const a = (app = await startApp(PAGE, answers({
       taskRun: taskRun({ latest: attempt({ state: 'committed', addition: 'Continue.' }), ...extra }),

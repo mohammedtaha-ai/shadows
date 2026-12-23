@@ -299,6 +299,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/plan-card.tsx` | Plan version shown as a card in the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/plan-side-panel.tsx` | Plan version shown beside the conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/dock-plans.tsx` | Project plan index in the conversation dock | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/stop-executor.tsx` | Executor stop confirmation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/dock-executors.tsx` | Project execution picker in the conversation dock | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/executor-run.tsx` | Read-only executor thread | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/reply-text.tsx` | Renders the Planner's markdown in the reply voice | `web/src/app/conversation/contract.yaml` |

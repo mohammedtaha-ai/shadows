@@ -49,8 +49,23 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
     <div className="flex h-full min-h-0 flex-col bg-background">
       <TaskHeader projectId={projectId} workflowId={workflowId} planTitle={plan.data.title} task={taskNumber}
         title={planTask.title} run={run.data} error={actionError} busy={busy}
-        onStart={() => { start.mutate() }} onStop={(id) => { stop.mutate(id) }}
+        onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }} />
+      {(attempts.data?.length ? attempts.data : run.data.latest ? [run.data.latest] : []).map(item => {
+        const save = item.saved
+        if (!save) return null
+        const count = save.files.length
+        const files = count + (count === 1 ? ' file' : ' files')
+        const failed = save.files.every(file => file.state === 'left')
+        const label = save.restored_at ? files + ' put back' : save.skipped ? files + ' kept aside'
+          : failed ? files + ' left in folder' : 'Saved: ' + files
+        return <details key={item.id} className="border-b border-border px-6 py-2 text-xs">
+          <summary className="cursor-pointer">Attempt {item.number} · {label}</summary>
+          {save.skipped && <p>Read a saved file with <code dir="ltr">git show refs/shadows/saved/{item.id}:./&lt;path&gt;</code></p>}
+          {!save.skipped && !save.restored_at && !failed && <p>Put back when you start T{taskNumber} again.</p>}
+          {save.files.map(file => <p key={file.path} dir="ltr">{file.path} · {file.state}</p>)}
+        </details>
+      })}
       <div role="tablist" className="flex gap-1 border-b border-border px-6">
         {TABS.map((name) => (
           <button key={name} type="button" role="tab" aria-selected={tab === name}

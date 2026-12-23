@@ -25,6 +25,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attempts/{id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Files of one attempt, including its declared work and the source of each change. */
+        get: operations["changes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attempts/{id}/checks": {
         parameters: {
             query?: never;
@@ -3062,6 +3079,7 @@ export interface components {
              *     with its accepted commit.
              */
             report: string | null;
+            saved: null | components["schemas"]["SavedWork"];
             started_at: string;
             state: components["schemas"]["AttemptState"];
             /** Format: int32 */
@@ -3089,6 +3107,13 @@ export interface components {
             /** @description More planned consumers than `consumers` lists. */
             consumers_more: boolean;
             context: components["schemas"]["TaskContext"];
+        };
+        AttemptChanges: {
+            declared: components["schemas"]["FileWork"][];
+            files: components["schemas"]["ChangedPath"][];
+            more: number;
+            source: components["schemas"]["ChangeSource"];
+            writes: string[];
         };
         /** @description An attempt's check rows with the confirmation they add up to. */
         AttemptChecks: {
@@ -3132,6 +3157,8 @@ export interface components {
             outcome: components["schemas"]["AttemptState"];
             reason?: string | null;
             report?: string | null;
+            /** @description Cleaned paths set aside for the next attempt. */
+            saved_files?: string[];
             /** Format: int32 */
             task: number;
             /** @description The task's title, or `T{task}` when it has none. */
@@ -3242,7 +3269,17 @@ export interface components {
             model: string;
         };
         /** @enum {string} */
+        ChangeSource: "folder" | "commit" | "saved" | "left" | "none";
+        /** @enum {string} */
         ChangeState: "running" | "succeeded" | "failed" | "unknown" | "observed_present" | "observed_absent";
+        ChangedPath: {
+            change: components["schemas"]["FileChange"];
+            /** @description Only reported for leftovers when both the folder and the index can be read. */
+            changed_since?: boolean | null;
+            declared: boolean;
+            path: string;
+            state?: null | components["schemas"]["SavedState"];
+        };
         /** @enum {string} */
         CheckOutcome: "passed" | "failed" | "timed_out" | "inconclusive" | "not_run";
         /** @description What the executor reported alongside what Shadows independently observed. */
@@ -3283,6 +3320,8 @@ export interface components {
         };
         /** @enum {string} */
         Chooser: "person" | "planner" | "external";
+        /** @enum {string} */
+        ClashReason: "changed" | "committed" | "outside_writes";
         ColumnRef: {
             column: string;
             /** @description The target table's element id. */
@@ -3903,6 +3942,11 @@ export interface components {
          * @enum {string}
          */
         FileAction: "read" | "create" | "modify" | "delete";
+        /**
+         * @description What an attempt did to a file, against the commit it worked on.
+         * @enum {string}
+         */
+        FileChange: "modified" | "added" | "deleted";
         /**
          * @description One file of an attempt's commit: its line counts, its patch cut at 2,000
          *     lines with a marker, and the same patch read into hunks (none for a binary
@@ -5484,7 +5528,7 @@ export interface components {
         };
         /**
          * @description A run Core refused. `code` is Core's opaque id (`waiting`, `task_busy`,
-         *     `overlap`, `not_git`, `dirty_scope`, `not_frozen`, `superseded`,
+         *     `overlap`, `not_git`, `dirty_scope`, `saved_clash`, `not_frozen`, `superseded`,
          *     `archived`, `bad_scope`, `command_conflict`, `no_executor_choice`,
          *     `executor_not_offered`, `catalog_unavailable`); `reason` is the text to show.
          */
@@ -5504,6 +5548,15 @@ export interface components {
             /** @description The idempotency key, scoped to the project. */
             command_id: string;
         };
+        /** @description A saved file that cannot be put back as things stand, and why. */
+        SavedClash: {
+            path: string;
+            why: components["schemas"]["ClashReason"];
+        };
+        SavedFile: {
+            path: string;
+            state: components["schemas"]["SavedState"];
+        };
         SavedGrant: {
             item_key: string;
             item_revision: string;
@@ -5513,6 +5566,20 @@ export interface components {
         };
         SavedProviderTest: {
             api_key?: string | null;
+        };
+        /**
+         * @description Where a file an attempt left is now.
+         * @enum {string}
+         */
+        SavedState: "cleaned" | "kept" | "failed" | "left";
+        /** @description What an ended attempt left uncommitted, and what became of it. */
+        SavedWork: {
+            files: components["schemas"]["SavedFile"][];
+            /** @description When a later attempt got the files back. */
+            restored_at: string | null;
+            saved_at: string;
+            /** @description The person started a later attempt without them. */
+            skipped: boolean;
         };
         /**
          * @description How a task reaches a part: it reads it, writes it, or both.
@@ -5697,10 +5764,12 @@ export interface components {
          */
         StartAnswer: {
             allowed: boolean;
+            /** @description With `saved_clash`, each saved file that cannot be put back; empty otherwise. */
+            clash: components["schemas"]["SavedClash"][];
             /**
              * @description The refusal's opaque id, the same a refused Start answers: `waiting`,
              *     `task_busy`, `overlap`, `not_git`, `dirty_scope`, `not_frozen`,
-             *     `superseded`, `archived` or `bad_scope`.
+             *     `superseded`, `archived`, `bad_scope` or `saved_clash`.
              */
             code: string | null;
             /** @description The text to show beside Start. */
@@ -5710,6 +5779,11 @@ export interface components {
         StartAttempt: {
             /** @description The idempotency key: the same key and body answer the first attempt. */
             command_id: string;
+            /**
+             * @description Start on the folder as it is, leaving aside the files an earlier attempt left: the
+             *     person's answer to `saved_clash`.
+             */
+            without_saved?: boolean;
         };
         StartDesignSession: {
             command_id: string;
@@ -6494,6 +6568,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    changes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The attempt */
+                id: components["schemas"]["AttemptId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptChanges"];
+                };
+            };
+            /** @description no such attempt */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description STORAGE_UNAVAILABLE */
@@ -17056,7 +17179,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Start refused, with the code a task's `start` answers: waiting, task_busy, overlap, not_git, dirty_scope, missing_input, input_unavailable, not_frozen, superseded, archived, bad_scope; no_executor_choice or command_conflict */
+            /** @description Start refused, with the code a task's `start` answers: waiting, task_busy, overlap, not_git, dirty_scope, saved_clash, missing_input, input_unavailable, not_frozen, superseded, archived, bad_scope; no_executor_choice or command_conflict */
             409: {
                 headers: {
                     [name: string]: unknown;

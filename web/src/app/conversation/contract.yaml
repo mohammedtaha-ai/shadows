@@ -1720,3 +1720,5 @@ agent_reply_cards: Executor-authored question replies render as Reply from task 
 
 decision_approval_attribution: "The decision card passes Core's connection id to ApprovedBy."
 decision_decline: "The decision card declines a proposed latest revision with Decline beside Accept, and displays Core's declined state with neither action."
+
+executor_stop: The dock confirms Stop for the selected running executor. Its notice separates saved files from remaining paths. Session background tasks use their own controls.

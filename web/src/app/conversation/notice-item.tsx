@@ -104,7 +104,8 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
   if (card !== null && 'message' in card) return <AgentReplyItem card={card} />
   const conflict = card?.conflict ?? null
   const left = card !== null && (card.outcome === 'interrupted' || card.outcome === 'stopped')
-  const hasBody = card === null || left || card.report != null || card.reason != null || conflict !== null
+  const saved = card?.saved_files ?? []
+  const hasBody = card === null || saved.length > 0 || left || card.report != null || card.reason != null || conflict !== null
   const header = (
     <>
       <Bell aria-hidden className="size-3.5 shrink-0 text-accent-line/85" />
@@ -158,7 +159,12 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
             <>
               {card.reason != null && <p dir="auto" className="text-xs text-destructive">{card.reason}</p>}
               {card.report != null && <Report text={card.report} />}
-              {left && <LeftFiles files={card.left_files ?? null} />}
+              {saved.length > 0 && <div className="text-xs">
+                <p className="font-medium text-muted-foreground">Saved files</p>
+                <ul>{saved.map(path => <li key={path} dir="ltr" className="break-all font-mono">{path}</li>)}</ul>
+              </div>}
+              {(left || card.outcome === 'failed') && (saved.length === 0 || !!card.left_files?.length)
+                && <LeftFiles files={card.left_files ?? null} />}
               {conflict !== null && <ConflictNotice conflict={conflict} attemptId={card.attempt_id} />}
             </>
           )}

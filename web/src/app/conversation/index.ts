@@ -7,3 +7,5 @@ export { RunTab } from './executor-run'
 export { PermissionAnswer } from './permission-answer'
 export { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
 export { initialTurnState, runningTurn, turnReducer } from './turn-state'
+
+export { StopExecutor } from './stop-executor'

@@ -249,12 +249,12 @@ function listAttempts(workflowId: string, version: number, task: number): Promis
 
 /** Starts an attempt on the saved choice. */
 export async function startAttempt(
-  workflowId: string, version: number, task: number, commandId: string,
+  workflowId: string, version: number, task: number, commandId: string, withoutSaved = false,
 ): Promise<Attempt> {
   try {
     return await unwrap(client.POST('/api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts', {
       params: { path: { workflow: workflowId, version, task } },
-      body: { command_id: commandId },
+      body: { command_id: commandId, ...(withoutSaved ? { without_saved: true } : {}) },
     }))
   } catch (error) {
     throw withRefusalReason(error)

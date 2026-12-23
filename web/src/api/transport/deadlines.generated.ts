@@ -12,6 +12,7 @@ export const deadlines: [string,string,number|null][] = [
   ["DELETE","/api/threads/{id}",35000],
   ["DELETE","/api/threads/{id}/queue/{qid}",35000],
   ["GET","/api/attempts/{id}/brief",35000],
+  ["GET","/api/attempts/{id}/changes",35000],
   ["GET","/api/attempts/{id}/checks",35000],
   ["GET","/api/attempts/{id}/conflict",35000],
   ["GET","/api/attempts/{id}/diff",35000],

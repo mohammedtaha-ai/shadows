@@ -30,9 +30,9 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
   const refresh = () => { invalidateRuns(queryClient) }
 
   const start = useMutation({
-    mutationFn: () => {
-      startCommand.current = attemptFor(startCommand.current, {})
-      return startAttempt(workflowId, version, task, startCommand.current.commandId)
+    mutationFn: (withoutSaved: boolean) => {
+      startCommand.current = attemptFor(startCommand.current, { withoutSaved })
+      return startAttempt(workflowId, version, task, startCommand.current.commandId, withoutSaved)
     },
     onSuccess: () => { startCommand.current = null },
     onError: (error) => { if (answered(error)) startCommand.current = null },

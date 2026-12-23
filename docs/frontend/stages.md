@@ -14,7 +14,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 [Approved plan](../backend/plans/2026-12-21-l4-save-a-stopped-attempt.md), "Web" (Mohammed, 2026-12-21).
 They start after B-321 to B-326 (`docs/backend/stages.md`), whose served types they read.
 
-- F-200 · Stop asks first, says what happens to the files, and a clash waits for the person. Status: todo
+- F-200 · Stop asks first, says what happens to the files, and a clash waits for the person. Status: done
 - F-201 · The task page shows the attempt's files. Status: todo
 
 ### Project roles and independent design

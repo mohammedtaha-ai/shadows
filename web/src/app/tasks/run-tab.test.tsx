@@ -11,7 +11,7 @@ let app: TestApp | undefined
 afterEach(() => { app?.unmount(); app = undefined })
 
 const attempt: Attempt = {
-  id: 'a1', project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1',
+  id: 'a1', saved: null, project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, number: 1, thread_id: 't1',
   operation_id: 'op1', harness: 'claude-code', model: 'fake-large', effort: 'high',
   state: 'running', started_at: '2026-11-08T10:00:00Z', ended_at: null, commit: null,
   reason: null, report: null, addition: null, origin: 'start',

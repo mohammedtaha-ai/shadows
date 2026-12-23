@@ -110,6 +110,11 @@ it('keeps the selected executor thread when a newer attempt appears', async () =
   await until(() => view.text().includes('git diff --stat'))
   expect(view.container.querySelector('[role="tabpanel"] textarea')).toBeNull()
 
+  await click(view, 'Stop executor')
+  await until(() => document.querySelector('[role="dialog"]')?.textContent?.includes('Stop T2?') === true)
+  const keep = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(b => b.textContent === 'Keep running')
+  await act(async () => keep!.click())
+  expect(view.calls.some(c => c.endsWith('/stop'))).toBe(false)
   executions = [second]
   await act(async () => project.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 2 }))
   await until(() => view.calls.filter(call => call === route).length === 2)

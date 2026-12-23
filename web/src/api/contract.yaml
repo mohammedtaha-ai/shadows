@@ -97,7 +97,7 @@ runs:
   taskRunQuery: Read a task's run state; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
   attemptsQuery: Read a task's attempts, newest first; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
   projectExecutionsQuery: Reads one project's executions from GET /api/projects/{id}/executions. TaskProgressChanged and the project catch-up invalidate the exact project-executions key. The query has no interval.
-  startAttempt: Start an attempt on Core's saved choice using only the caller's command id; a refusal's ApiError message is Core's reason.
+  startAttempt: Start an attempt on Core's saved choice using the caller's command id and the person's explicit without_saved choice; a refusal's ApiError message is Core's reason.
   setTaskExecutor: Save the chosen CLI, model and effort with a caller-provided command id; a refusal retains Core's reason.
   invalidateExecutorChoices: Reconcile saved choices and readiness by refreshing task run queries.
   harnessCatalogQuery: Read the models and model-specific efforts for one CLI from Core.

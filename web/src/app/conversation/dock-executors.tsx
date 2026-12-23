@@ -1,9 +1,10 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, SquareTerminal } from 'lucide-react'
 import { useEffect } from 'react'
-import { projectExecutionsQuery, type AttemptState, type ProjectExecution } from '@/api/runs'
+import { invalidateRuns, stopAttempt, projectExecutionsQuery, type AttemptState, type ProjectExecution } from '@/api/runs'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
+import { StopExecutor } from './stop-executor'
 import { RunTab } from './executor-run'
 
 const STATE_LABELS: Record<AttemptState, string> = {
@@ -20,6 +21,8 @@ export function DockExecutors({ projectId, selected, onSelectAttempt }: {
   selected: ProjectExecution | null
   onSelectAttempt: (next: ProjectExecution | null) => void
 }) {
+  const client = useQueryClient()
+  const stop = useMutation({ mutationFn: stopAttempt, onSettled: () => invalidateRuns(client) })
   const executions = useQuery(projectExecutionsQuery(projectId))
   const latest = executions.data?.find(row => row.id === selected?.id)
   useEffect(() => {
@@ -39,7 +42,10 @@ export function DockExecutors({ projectId, selected, onSelectAttempt }: {
             <p className="truncate text-xs text-muted-foreground"><bdi>{row.plan_title ?? 'Plan'}</bdi> · v{row.version}</p>
           </div>
           <span className="shrink-0 rounded-full bg-accent/20 px-2 py-1 text-xs">{STATE_LABELS[row.state]}</span>
+          {row.state === 'running' && latest && <StopExecutor key={row.id} task={row.task}
+            label="Stop executor" busy={stop.isPending} stop={() => stop.mutate(row.id)} />}
         </header>
+        {stop.error && stop.variables === row.id && <ErrorLine error={stop.error} />}
         <RunTab key={row.id} attempt={{ ...row, effort: row.effort ?? null }} projectId={projectId} />
       </section>
     )
