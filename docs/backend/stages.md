@@ -132,6 +132,10 @@ this file at `db760593`.
 - The desktop native bootstrap check fails at its older `POST /api/aylul/providers` fixture, whose body no longer matches Core's route (B-305, PR #85 at `1e566ff`); no task names it yet.
 - Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`). L4 is built in PR #88 (`7c3ad7c6`). L1 wakes the Planner less and L3 makes language servers manifests (S3 moves there); neither is built. Each needs its own plan, approved, before it enters this file. Evidence: `docs/evidence/2026-12-21-nabd-live-run.md`.
 - L2's live checks through `shadows serve` were not run (PR #87, `e94efa9`): the "Waiting for you" page with Planner cards, a Planner withdraw, and the 1440×900 state-bar check (B-320, with F-198). The plan `docs/backend/plans/2026-12-21-l2-waiting-for-you.md` stays for them and for F-196.
+- L4 (PR #88, `7c3ad7c6`) ran live on Rasid on 2026-12-23: two attempts stopped mid-work, their files saved and put back, and a clash refused. Left:
+  - Not run live: a start confirmed without the saved files, and a daemon killed during a save. Tests cover both.
+  - Start on a task already marked done opens a new attempt with no question.
+  - After the person stops an attempt the Planner started, the Planner starts no later task until it is asked. Whether its notice should say more is not decided.
 
 ## Open
 

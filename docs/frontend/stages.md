@@ -96,6 +96,7 @@ PRs #59 and #66 have no `F-` task. Two composer fixes in PR #61 have none either
 - Performance (PR #85, `1e566ff`): the real `shadows serve` acceptance with a real provider and the installed desktop WebView fallback were not run (`docs/evidence/2026-12-16-performance-results.md`).
 - Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`); L4 is built in PR #88 (`7c3ad7c6`); L1 and L3 are backend and not built. Each needs its own approved plan before it enters this file.
 - L2's live checks were not run (PR #87, `e94efa9`): the 1440×900 state-bar check of F-198 with B-320 (`docs/backend/stages.md`, Known and left). F-196 (an assistant line drawn twice) is open, in Now.
+- L4 on Rasid, 2026-12-23 (PR #88, `7c3ad7c6`): the Run tab names an attempt's paths twice, in "Allowed writes" and in the list below it; Start on a done task asks nothing (`docs/backend/stages.md`, Known and left). No task yet.
 
 ### Before a new task
 
