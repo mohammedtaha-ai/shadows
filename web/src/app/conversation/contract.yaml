@@ -1518,8 +1518,6 @@ tests:
     checks: "422 on model: error shows; fake-large is restored in the menu."
 
   # composer-surface.test.tsx
-  - name: "the textarea takes its direction from its text and aligns to it"
-    checks: "dir=auto and text-start on the textarea, even when the caller passes dir."
 
   # composer-bar.test.tsx
   - name: "says it is connecting, then builds every menu from the session"

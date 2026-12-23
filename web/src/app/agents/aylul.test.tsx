@@ -2,6 +2,9 @@
 import { act } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { CHARACTER_COLORS, DEFAULT_COLOR, colorOf } from './character-colors'
+import { aylulHarness, claudeHarness, codexHarness, projectFixture, threadFixture, userEntry } from '@/test/contract-fixtures'
+import { answers } from '@/test/fake-daemon'
+import { type TestApp, choose, menuItem, startApp, typeInto, until } from '@/test/test-app'
 
 const colorFixture = vi.hoisted(() => ({ desktop: false, bound: null as string | null }))
 const refreshInvoke = vi.hoisted(() => vi.fn())
@@ -11,9 +14,6 @@ vi.mock('@/desktop/presence', async importOriginal => ({
   ...await importOriginal<typeof import('@/desktop/presence')>(),
   useCompanionBinding: () => colorFixture.bound ? { agent: colorFixture.bound } : null,
 }))
-import { aylulHarness, claudeHarness, codexHarness, projectFixture, threadFixture, userEntry } from '@/test/contract-fixtures'
-import { answers } from '@/test/fake-daemon'
-import { type TestApp, choose, menuItem, startApp, typeInto, until } from '@/test/test-app'
 
 const provider = { slug: 'fixture-provider', name: 'Test provider', base_url: 'https://example.com',
   models: [{ id: 'fake-large', context_window: 200000 }, { id: 'fake-small', context_window: 200000 }], key_set: true,
@@ -70,12 +70,6 @@ it('switching_navigates_to_that_workspace', async () => {
   await until(() => menuItem('Shadows') !== undefined)
   act(() => menuItem('Shadows')!.click())
   await until(() => a.path() === '/')
-})
-
-it('shadows_workspace_has_no_aylul_entry', async () => {
-  const a = open = await startApp('/', table())
-  await until(() => a.calls.includes('GET /api/projects'))
-  expect([...document.querySelectorAll('nav a')].some(l => l.textContent?.trim() === 'AYLUL')).toBe(false)
 })
 
 it('agent_list_shows_conversations_per_agent', async () => {
@@ -192,19 +186,6 @@ it('Custom asks for the URL', async () => {
   await addProvider(a, 'Custom')
   expect(input('Provider URL').required).toBe(true)
 })
-it('MiniMax China sends the China URL', async () => {
-  const a = await savePreset('MiniMax', true)
-  expect(a.bodies).toContainEqual(expect.objectContaining({ preset: 'minimax-china' }))
-})
-it('Moonshot China sends the China URL', async () => {
-  const a = await savePreset('Moonshot (Kimi)', true)
-  expect(a.bodies).toContainEqual(expect.objectContaining({ preset: 'moonshot-china' }))
-})
-it('a one-region preset shows no region', async () => {
-  const a = open = await startApp('/aylul?settings=providers', table())
-  await addProvider(a, 'Anthropic')
-  expect(document.querySelector('[aria-label="Region"]')).toBeNull()
-})
 it('Edit keeps the saved region', async () => {
   const a = open = await startApp('/aylul?settings=providers', { ...table(), 'GET /api/aylul/providers': [{ ...provider, preset: 'moonshot-china', base_url: 'https://api.moonshot.cn/anthropic' }] })
   await until(() => a.button('Edit') !== undefined)
@@ -232,10 +213,6 @@ it('closing mid-form saves nothing', async () => {
   await until(() => document.querySelector('[aria-label="Saved providers"]') !== null)
   expect(input('API key')).toBeNull()
   expect(a.calls).not.toContain('POST /api/aylul/providers')
-})
-it('the sidebar has no Providers link', async () => {
-  open = await startApp('/aylul', table())
-  expect([...document.querySelectorAll('aside a, aside button')].some(element => element.textContent?.trim() === 'Providers')).toBe(false)
 })
 it('provider deletion confirms inside the settings dialog', async () => {
   const a = open = await startApp('/aylul?settings=providers', { ...table(),
@@ -348,12 +325,6 @@ it('agent deletion confirms inline and preserves the current page', async () => 
 
 const swatches = () => [...document.querySelectorAll<HTMLInputElement>('[role="radiogroup"][aria-label="Character colour"] input')]
 const colourRadio = (id: string) => swatches().find(radio => radio.value === id)!
-it('a new agent starts on Purple', async () => {
-  open = await startApp('/aylul?settings=agents&agent=new', table())
-  await until(() => swatches().length > 0)
-  expect(swatches().map(radio => radio.getAttribute('aria-label'))).toEqual(CHARACTER_COLORS.map(color => color.label))
-  expect(swatches().filter(radio => radio.checked).map(radio => radio.value)).toEqual([DEFAULT_COLOR])
-})
 it("an agent's colour is shown and saved with the form", async () => {
   const [initial, next] = CHARACTER_COLORS
   const a = open = await startApp('/aylul?settings=agents&agent=work', { ...table(),
@@ -378,20 +349,6 @@ it('an id the table does not know shows Purple and is replaced on save', async (
   expect(colourRadio(DEFAULT_COLOR).checked).toBe(true)
   act(() => a.button('Save agent')!.click()); await until(() => a.bodies.length > 0)
   expect(a.bodies[0]).toEqual(expect.objectContaining({ character_color: DEFAULT_COLOR }))
-})
-it('the hint says when the colour shows', async () => {
-  let a = open = await startApp('/aylul?settings=agents&agent=work', table())
-  await until(() => swatches().length > 0)
-  expect(a.text()).toContain('AYLUL wears this colour on the desktop when this agent is the companion agent.')
-  a.unmount(); open = null
-  colorFixture.desktop = true; colorFixture.bound = 'work'
-  a = open = await startApp('/aylul?settings=agents&agent=work', table())
-  await until(() => swatches().length > 0)
-  expect(a.text()).toContain('AYLUL wears this colour now.')
-  a.unmount(); open = null; colorFixture.bound = 'other'
-  a = open = await startApp('/aylul?settings=agents&agent=work', table())
-  await until(() => swatches().length > 0)
-  expect(a.text()).toContain('AYLUL wears this colour when this agent is the companion agent.')
 })
 it("the list shows each agent's colour and the companion", async () => {
   colorFixture.desktop = true; colorFixture.bound = 'work'

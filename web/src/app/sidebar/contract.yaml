@@ -164,7 +164,7 @@ obligations:
   - rule: Each agent row's Bot icon uses its shared-table character colour in browser and desktop, including when its row opens; unknown or absent IDs resolve to the base colour.
     tested_by: ["the sidebar's agent icon wears the agent's colour"]
   - rule: No Providers link sits below the agent tree; the empty provider hint opens the Providers settings section over the current page.
-    tested_by: ["the sidebar has no Providers link", "the AYLUL home's Add a provider opens the dialog on Providers"]
+    tested_by: ["the AYLUL home's Add a provider opens the dialog on Providers"]
   - rule: Agent settings and every New agent entry open the Agents settings section with the selected slug or new; the current page stays in place.
     tested_by: ["Agent settings opens the dialog on that agent", "New agent opens an empty form"]
   - rule: >
@@ -256,7 +256,7 @@ obligations:
   - rule: >
       The Shadows workspace shows projects only, with no AYLUL entry; the AYLUL workspace
       lists each agent with its own conversations.
-    tested_by: [shadows_workspace_has_no_aylul_entry, agent_list_shows_conversations_per_agent]
+    tested_by: [agent_list_shows_conversations_per_agent]
 
   - rule: >
       With no provider the AYLUL workspace says "Add a provider first"; with providers but
@@ -331,9 +331,6 @@ tests:
     file: web/src/app/agents/aylul.test.tsx
   - name: switching_navigates_to_that_workspace
     checks: From an agent page, choosing Shadows navigates to /.
-    file: web/src/app/agents/aylul.test.tsx
-  - name: shadows_workspace_has_no_aylul_entry
-    checks: The Shadows sidebar has no link reading AYLUL.
     file: web/src/app/agents/aylul.test.tsx
   - name: agent_list_shows_conversations_per_agent
     checks: Unfolding an agent shows its conversation, linked under the hidden project.

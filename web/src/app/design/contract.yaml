@@ -505,14 +505,6 @@ open_questions:
 # ── tests ────────────────────────────────────────────────────────────────────
 
 tests:
-  - name: the_part_form_has_no_starter_files
-    checks: A new PartCreate request omits files entirely.
-  - name: the_map_page_has_no_create_structure_button
-    checks: An approved map shows neither a writer nor a Structure-written status.
-  - name: the_place_hint_names_the_stack_layout
-    checks: Layer controls explain that their places follow the chosen stack.
-  - name: the_standards_page_shows_s10_and_no_element_kinds
-    checks: Standards v3 displays S10 and declared dependencies without element kinds.
   # parts-view.test.tsx
   - name: shows mandatory kinds added after map approval
     checks: >

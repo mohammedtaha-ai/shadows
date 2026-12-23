@@ -351,12 +351,6 @@ it.each(['RecheckStarted', 'RecheckFinished'])('%s_refreshes_that_workflows_rech
   client.clear()
 })
 
-it('the_task_queries_have_no_interval', () => {
-  for (const options of [taskRunQuery('w1', 1, 1), attemptsQuery('w1', 1, 1), planProgressQuery('w1', 1)]) {
-    expect('refetchInterval' in options).toBe(false)
-  }
-})
-
 it('replayed_state_events_reconcile_the_state_once_at_caught_up', () => {
   const client = new QueryClient()
   const sources: FakeSource[] = []

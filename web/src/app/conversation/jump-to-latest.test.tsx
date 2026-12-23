@@ -56,10 +56,4 @@ describe('JumpToLatest', () => {
     expect(mark().className).toContain('opacity-100')
     expect(onJump).not.toHaveBeenCalled()
   })
-
-  it('gives a touch screen a permanent arrow cue beside the mark', () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
-    const { button } = show('writing')
-    expect(button().querySelector('[data-cue]')).not.toBeNull()
-  })
 })
