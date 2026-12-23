@@ -691,7 +691,8 @@ async fn recover_interrupts_running_attempts_without_restarting_them() {
         .unwrap();
     assert_eq!(attempt.state, AttemptState::Interrupted);
     assert!(attempt.ended_at.is_some());
-    // Nothing was restarted, and the scope it held is free.
+    // The background pass releases the scope once the folder has been checked.
+    saved_work::freed(&f, &attempt.id).await;
     assert_eq!(f.sessions.live_count().await, 0);
     let held: i64 =
         sqlx::query_scalar("SELECT count(*) FROM run_attempts WHERE released_at IS NULL")

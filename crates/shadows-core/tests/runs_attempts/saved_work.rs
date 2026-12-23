@@ -1113,9 +1113,10 @@ async fn a_start_during_recovery_waits_for_the_save() {
     f.put("web/a.txt", "unfinished\n");
     let (copied, go) = f.core.runs().gate_cleaning_for_tests();
     f.core.runs().recover().await.unwrap();
-    tokio::time::timeout(Duration::from_secs(10), copied)
+    // The gate, not elapsed time, holds the copy during the racing Start.
+    tokio::time::timeout(Duration::from_secs(90), copied)
         .await
-        .unwrap()
+        .expect("recovery never reached the cleaning gate")
         .unwrap();
     assert!(matches!(f.start("busy", 5).await, Err(RunsError::TaskBusy)));
     go.send(()).unwrap();

@@ -166,7 +166,7 @@ two workspace lints.
   --test request_deadlines`
 
 #### B-326 · A check names the task whose files stopped it
-- Status: todo
+- Status: done
 - Plan: the same file, section B-326
 - Read:
   - `checks.rs`: `run_check`; `store/checks.rs`: `Finished`, `attempt_writes`; `store/saved.rs`: its

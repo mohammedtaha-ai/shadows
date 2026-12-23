@@ -166,6 +166,9 @@ scope is freed, so the folder is clean for the next task and its checks.
   file. A file changed after the copy is left as it is, and the attempt's record says so.
 - Files outside `writes`, the person's staged files and stashes, the branch and HEAD are never
   touched. A committed attempt saves nothing.
+- A check blocked by another task's paths names the holding attempt, or a released attempt
+  if both the folder and staged versions still match a recorded leftover. Otherwise the source
+  is unknown. The inconclusive verdict and retry rules stay the same.
 - The file list reads the captured contract, writes and up to 500 changes in path order with
   their source. A folder observation shows scope only. A leftover that differs in the folder
   or in the index has an unknown source.
