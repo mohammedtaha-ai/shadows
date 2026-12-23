@@ -11,7 +11,6 @@
 //! modes may name, `browse` the disk a person picks from, and `store` the
 //! queries.
 
-mod agent_setup;
 mod browse;
 mod directory;
 mod harness_policy;
@@ -24,10 +23,9 @@ use std::sync::Arc;
 
 use shadows_agent::policy;
 
-pub use agent_setup::{AgentSetup, AgentSetupAction, AgentSetupStatus};
 pub use browse::{DirectoryEntry, DirectoryListing};
 pub use directory::{DirectoryError, ProjectDirectory};
-pub use model::{Project, ProjectId};
+pub use model::{Project, ProjectId, ToolAccess};
 
 mod error;
 use core_db::{CommandContext, Storage, StorageError};
@@ -190,6 +188,19 @@ impl Projects {
             .store
             .set_planner_claude_md(&c, project, enabled)
             .await?)
+    }
+
+    /// Sets what the project's agents open with.
+    /// "project.agent_tools", params { "project", "tools" }.
+    pub async fn set_agent_tools(
+        &self,
+        command_id: String,
+        project: &ProjectId,
+        tools: ToolAccess,
+    ) -> Result<Project, ProjectsError> {
+        let params = serde_json::json!({ "project": project, "tools": tools });
+        let c = CommandContext::user(command_id, "project.agent_tools", params);
+        Ok(self.store.set_agent_tools(&c, project, tools).await?)
     }
 
     /// A directory's immediate subdirectories, or the roots when `path` is

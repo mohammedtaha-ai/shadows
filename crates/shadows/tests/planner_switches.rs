@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use shadows_core::testing::{SessionsConfig, Token, acp};
-use shadows_core::{AylulConfig, ExtensionKind, McpInput, ThreadId};
+use shadows_core::{AylulConfig, ExtensionKind, McpInput, ThreadId, ToolAccess};
 
 #[path = "fixtures/app.rs"]
 mod app;
@@ -95,9 +95,16 @@ async fn switch_app() -> App {
         }),
         ..acp::test_config()
     };
-    app::test_app_with(tmp.path(), config, acp::MCP_URL)
+    let app = app::test_app_with(tmp.path(), config, acp::MCP_URL)
         .await
-        .owning(tmp)
+        .owning(tmp);
+    // The switches are what a person holds the Planner to, once it no longer has everything.
+    app.core
+        .projects()
+        .set_agent_tools(fresh_command(), &app.project, ToolAccess::Focused)
+        .await
+        .unwrap();
+    app
 }
 
 /// The project's directory, where its sessions open.

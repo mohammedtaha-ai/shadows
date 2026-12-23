@@ -5,7 +5,7 @@ use axum::{
     extract::{Path, State},
 };
 use shadows_core::{
-    AgentExtensions, AgentItem, DesignerExtensions, ExtensionKind, Project, ProjectId,
+    AgentExtensions, AgentItem, DesignerExtensions, ExtensionKind, Project, ProjectId, ToolAccess,
 };
 
 /// The library's skills and MCP servers, each with whether this project's
@@ -56,6 +56,32 @@ pub(super) async fn set_claude_md(
         s.core
             .projects()
             .set_planner_claude_md(b.command_id, &id, b.enabled)
+            .await?,
+    ))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct ToolAccessBody {
+    command_id: String,
+    tools: ToolAccess,
+}
+
+/// Chooses what the project's agents open with: everything their CLI comes with, or only the
+/// tools Shadows names. An open conversation keeps what it opened with.
+#[utoipa::path(put,path="/api/projects/{id}/agent-tools",tag="projects",
+    operation_id="set_project_agent_tools",
+    params(("id"=ProjectId,Path)),request_body=ToolAccessBody,
+    responses((status=200,body=Project),(status=404,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn set_agent_tools(
+    State(s): State<AppState>,
+    Path(id): Path<ProjectId>,
+    EnvJson(b): EnvJson<ToolAccessBody>,
+) -> Result<Json<Project>, Failure> {
+    Ok(Json(
+        s.core
+            .projects()
+            .set_agent_tools(b.command_id, &id, b.tools)
             .await?,
     ))
 }

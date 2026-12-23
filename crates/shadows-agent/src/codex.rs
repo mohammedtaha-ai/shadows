@@ -61,7 +61,8 @@ impl CodexProgram {
     /// switched on only with one inline table naming every installed plugin
     /// (an explicit entry overrides any default, and a dotted quoted key is
     /// ignored), the selected packages enabled with their servers off, and each
-    /// unselected skill of them off. Apps and hooks stay off. A setup with
+    /// unselected skill of them off. Apps and hooks stay off. A `full` setup turns on what
+    /// Codex comes with instead and leaves its own configuration in charge. A setup with
     /// Claude plugin folders or a skill list is refused.
     pub fn apply_native(
         &self,
@@ -84,6 +85,19 @@ impl CodexProgram {
             return Err(ConnectionError::Protocol(
                 "the Codex launch lost its plugin, app or hook isolation",
             ));
+        }
+        if setup.full {
+            for arg in spec.args.iter_mut() {
+                *arg = match arg.as_str() {
+                    "features.apps=false" => "features.apps=true".into(),
+                    "features.plugins=false" => "features.plugins=true".into(),
+                    "features.hooks=false" => "features.hooks=true".into(),
+                    "features.multi_agent=false" => "features.multi_agent=true".into(),
+                    "web_search=\"disabled\"" => "web_search=\"live\"".into(),
+                    _ => continue,
+                };
+            }
+            return Ok(());
         }
         if !setup.codex_plugins.iter().any(|p| p.enabled) {
             return Ok(());
@@ -330,7 +344,7 @@ fn planner_server(setup: &SessionSetup) -> Result<(&str, &str), ConnectionError>
             "Codex needs one Shadows HTTP MCP server",
         ));
     };
-    if !setup.codex_designer && setup.mcp.len() != 1 {
+    if !setup.codex_designer && !setup.full && setup.mcp.len() != 1 {
         return Err(ConnectionError::Protocol(
             "Codex needs one Shadows HTTP MCP server",
         ));

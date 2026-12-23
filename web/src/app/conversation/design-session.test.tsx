@@ -28,7 +28,6 @@ it('opens a Codex designer under its Claude Planner', async () => {
     })) })
   }
   table['GET /api/threads/t1/entries'] = [entry]
-  table['GET /api/projects/p1/agent-setup'] = { status: 'skipped', path: '.claude/agents/ui-ux.md' }
   table['GET /api/threads/d1'] = child
   table['GET /api/threads/d1/entries'] = []
   table['GET /api/threads/d1/operations'] = []

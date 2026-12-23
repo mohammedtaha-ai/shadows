@@ -111,15 +111,6 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(offer["screens"][0]["task"], binding);
     assert_eq!(offer["parent_thread_id"], parent.as_str());
     let uri = format!("/api/projects/{project}/threads/{parent}/design-sessions");
-    let setup = format!("/api/projects/{project}/agent-setup");
-    let (status, _) = app::call(
-        &server.app,
-        "PUT",
-        &setup,
-        Some(json!({"command_id":"install-designer","action":"install"})),
-    )
-    .await;
-    assert_eq!(status, 200);
 
     let (_, catalog) = app::call(
         &server.app,
@@ -743,17 +734,6 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         .close_session(&child_id)
         .await
         .unwrap();
-    let project = server.app.core.projects().get(project).await.unwrap();
-    let folder = project.directory.as_deref().unwrap();
-    std::fs::remove_file(std::path::Path::new(folder).join(".claude/agents/ui-ux.md")).unwrap();
-    let error = server
-        .app
-        .core
-        .harness()
-        .open_session(&child_id)
-        .await
-        .unwrap_err();
-    assert!(error.to_string().contains("Project settings"), "{error}");
     child_mcp.cancel().await.unwrap();
 
     server.app.core.turns().stop(&turn).await.unwrap();
@@ -997,15 +977,6 @@ async fn an_offer_the_plan_moved_past_says_so() {
     .await;
     assert_eq!(offer["screens"][0]["task"], binding);
     assert_eq!(offer["parent_thread_id"], parent.as_str());
-    let setup = format!("/api/projects/{project}/agent-setup");
-    let (status, _) = app::call(
-        &server.app,
-        "PUT",
-        &setup,
-        Some(json!({"command_id":"install-designer","action":"install"})),
-    )
-    .await;
-    assert_eq!(status, 200);
     // The Planner edits its draft after the offer: the offer's draft revision is gone.
     let mut more = plan::task(2, "Add the sign-up Screen");
     more.reads.clear();

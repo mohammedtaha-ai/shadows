@@ -209,6 +209,8 @@ impl Connection {
             )
             .await?;
         match preflight.pointer("/config/mcp_servers") {
+            // The person's own servers in their Codex home, when the session keeps them.
+            Some(Value::Object(_)) if setup.full => {}
             Some(Value::Object(servers)) if servers.is_empty() => {}
             None if preflight["config"].is_object() => {}
             _ => {
@@ -241,7 +243,7 @@ impl Connection {
             }
         });
         let mut designer_servers = std::collections::BTreeSet::new();
-        if setup.codex_designer {
+        if setup.codex_designer || setup.full {
             for server in setup.mcp.iter().skip(1) {
                 let (name, config) = match server {
                     McpServerSpec::Http { name, url, headers } => {

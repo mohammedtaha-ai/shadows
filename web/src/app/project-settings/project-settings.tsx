@@ -11,9 +11,8 @@ const route = getRouteApi('/projects/$projectId/settings')
 
 export function ProjectSettings() {
   const { projectId } = route.useParams()
-  const { setup, section, agent_role: role, cli, panel } = route.useSearch()
+  const { section, agent_role: role, cli, panel } = route.useSearch()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
-  const onboarding = setup === 'ui-ux'
   const shown = section ?? 'agents'
 
   return (
@@ -35,10 +34,9 @@ export function ProjectSettings() {
           {shown === 'agents' && (
             <AgentSettings
               projectId={projectId}
-              role={onboarding ? 'ui_ux' : role}
-              cli={onboarding ? 'claude-code' : cli}
+              role={role}
+              cli={cli}
               panel={panel}
-              focusSetup={onboarding}
             />
           )}
           {shown === 'modes' && project !== undefined && <ProjectModes key={`modes-${projectId}`} project={project} />}

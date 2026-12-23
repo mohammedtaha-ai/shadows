@@ -106,8 +106,7 @@ pub use core_plans::{
     ElementAction, ElementPin, ProducedOutput, ResolvedContract,
 };
 pub use core_projects::{
-    AgentSetup, AgentSetupAction, DirectoryEntry, DirectoryError, DirectoryListing, Project,
-    ProjectId, Projects,
+    DirectoryEntry, DirectoryError, DirectoryListing, Project, ProjectId, Projects, ToolAccess,
 };
 pub use core_providers::{
     ListedModel, PresetRegion, Provider, ProviderInput, ProviderModel, ProviderModelInput,

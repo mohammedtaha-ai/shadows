@@ -132,6 +132,7 @@ export function projectWithModes(modes: Record<string, string[]>): Project {
     allowed_modes: modes,
     assistant: false,
     planner_reads_claude_md: false,
+    agent_tools: 'full',
   }
 }
 
@@ -189,6 +190,7 @@ function operation(status_kind: string, invocation: InvocationView | null): Oper
     runtime_instance_id: 'r1',
     created_at: '2026-09-24T00:00:00Z',
     invocation,
+    limit: null,
   }
 }
 

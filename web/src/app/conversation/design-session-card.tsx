@@ -95,12 +95,6 @@ function Offer({ projectId, parent, offerId, screens }: {
       {!child && linked?.filter(h => !h.available).map(h =>
         <p key={h.kind} className="text-xs text-muted-foreground">{h.kind} · {h.reason}</p>)}
       {!child && roles.error && <ErrorLine error={roles.error} />}
-      {!child && linked?.some(h => h.recovery === 'settings') && (
-        <Link className="block text-xs text-primary underline" to="/projects/$projectId/settings"
-          params={{ projectId }} search={{ setup: 'ui-ux' }}>
-          Set up Claude designer
-        </Link>
-      )}
       {start.error && <ErrorLine error={start.error} />}
     </section>
   )

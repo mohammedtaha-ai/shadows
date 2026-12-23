@@ -294,7 +294,6 @@ impl Turns {
                 "project": project, "parent": parent, "offer": offer_id, "harness": harness,
             }),
         );
-        let projects = self.projects.clone();
         let sessions = self.sessions.clone();
         self.storage
             .write_txn_as(move |conn| {
@@ -319,14 +318,6 @@ impl Turns {
                         None => {
                             Self::check_design_parent(conn, &project, &parent).await?;
                             Self::check_offer(conn, &project, &mut offer.screens, false).await?;
-                            if harness == policy::CLAUDE_CODE
-                                && !projects.agent_setup(&project).await?.status.runs_designer()
-                            {
-                                return Err(TurnsError::InvalidCommand(
-                                    "install the Claude designer agent in Project settings first"
-                                        .into(),
-                                ));
-                            }
                             if !matches!(sessions.harness_available(&harness).await, Ok(true)) {
                                 return Err(TurnsError::HarnessStartFailed(format!(
                                     "{harness} is unavailable"

@@ -46,6 +46,9 @@ pub enum SessionStart {
 
 #[derive(Debug, Clone, Default)]
 pub struct SessionSetup {
+    /// The CLI keeps everything it comes with: its tools, skills and plugins, and the
+    /// person's own settings and MCP servers. `tools` is then left out.
+    pub full: bool,
     pub mcp: Vec<McpServerSpec>,
     pub append: Option<String>,
     pub allowed_tools: Vec<String>,

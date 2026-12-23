@@ -779,6 +779,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/harnesses/{kind}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asks the CLI now which account it is signed in to, for at most 5 seconds. An API key,
+         *     a cloud provider, a CLI that is signed out or did not answer is null.
+         */
+        get: operations["account"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/harnesses/{kind}/catalog": {
         parameters: {
             query?: never;
@@ -971,17 +991,19 @@ export interface paths {
         patch: operations["update_project"];
         trace?: never;
     };
-    "/api/projects/{id}/agent-setup": {
+    "/api/projects/{id}/agent-tools": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Reports the Claude designer agent setup for this project. */
-        get: operations["get_agent_setup"];
-        /** Installs or skips the Claude designer agent with the person's consent. */
-        put: operations["set_agent_setup"];
+        get?: never;
+        /**
+         * Chooses what the project's agents open with: everything their CLI comes with, or only the
+         *     tools Shadows names. An open conversation keeps what it opened with.
+         */
+        put: operations["set_project_agent_tools"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2782,6 +2804,8 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
+        /** @description An opaque key of one account of one CLI. */
+        AccountKey: string;
         /**
          * @description The account's limits as last reported by the harness. A
          *     window the harness did not report is `None`, never estimated.
@@ -2868,14 +2892,6 @@ export interface components {
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
         };
-        AgentSetup: {
-            path: string;
-            status: components["schemas"]["AgentSetupStatus"];
-        };
-        /** @enum {string} */
-        AgentSetupAction: "install" | "update" | "skip";
-        /** @enum {string} */
-        AgentSetupStatus: "pending" | "installed" | "update_available" | "skipped" | "conflict";
         AgentTemplate: {
             instructions: string;
         };
@@ -4247,6 +4263,17 @@ export interface components {
             rules: components["schemas"]["RuleText"][];
             title: string;
         };
+        /** @description A usage limit that cut a turn. */
+        LimitCut: {
+            account: null | components["schemas"]["AccountKey"];
+            /** @description The provider gave this time for this cut; false when it is an estimate. */
+            reported: boolean;
+            /**
+             * Format: int64
+             * @description When the account may work again, in Unix seconds; null when nothing said.
+             */
+            resets_at: number | null;
+        };
         /**
          * @description One account limit window as the harness reported it: `utilization` from 0
          *     to 1, `resets_at` in Unix seconds.
@@ -4642,6 +4669,7 @@ export interface components {
             interrupt_reason?: string | null;
             invocation: null | components["schemas"]["InvocationView"];
             kind: string;
+            limit: null | components["schemas"]["LimitCut"];
             outcome_json?: string | null;
             runtime_instance_id: components["schemas"]["RuntimeInstanceId"];
             /**
@@ -5110,6 +5138,8 @@ export interface components {
             symbol_id?: string | null;
         };
         Project: {
+            /** @description What the project's Planner, designer and executors open with. */
+            agent_tools: components["schemas"]["ToolAccess"];
             /**
              * @description Per harness kind, the modes this project's turns may use.
              *     Each list is a set: its order carries no meaning. Every known harness
@@ -5676,10 +5706,6 @@ export interface components {
             models: components["schemas"]["Choice"][];
             modes: components["schemas"]["Choice"][];
         };
-        SetAgentSetup: {
-            action: components["schemas"]["AgentSetupAction"];
-            command_id: string;
-        };
         SetAnchor: {
             anchor: null | components["schemas"]["ThreadPlanningAnchor"];
             command_id: string;
@@ -5697,6 +5723,10 @@ export interface components {
         };
         SetExecutor: components["schemas"]["ExecutorInput"] & {
             command_id: string;
+        };
+        /** @description The account a CLI is signed in to. */
+        SignedInAccount: {
+            account: null | components["schemas"]["AccountKey"];
         };
         /** @description Files not parsed, for one reason: `too_large`, `binary` or `not_utf8`. */
         Skipped: {
@@ -6231,6 +6261,15 @@ export interface components {
             input: number;
             /** Format: int64 */
             output: number;
+        };
+        /**
+         * @description How much of its CLI an agent keeps when Shadows opens it.
+         * @enum {string}
+         */
+        ToolAccess: "full" | "focused";
+        ToolAccessBody: {
+            command_id: string;
+            tools: components["schemas"]["ToolAccess"];
         };
         ToolCallCard: {
             /** Format: int32 */
@@ -9957,6 +9996,37 @@ export interface operations {
             };
         };
     };
+    account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CLI id */
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInAccount"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     catalog: {
         parameters: {
             query?: never;
@@ -10710,53 +10780,7 @@ export interface operations {
             };
         };
     };
-    get_agent_setup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["schemas"]["ProjectId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AgentSetup"];
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The request ran past its deadline */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    set_agent_setup: {
+    set_project_agent_tools: {
         parameters: {
             query?: never;
             header?: never;
@@ -10767,7 +10791,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SetAgentSetup"];
+                "application/json": components["schemas"]["ToolAccessBody"];
             };
         };
         responses: {
@@ -10776,15 +10800,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentSetup"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
+                    "application/json": components["schemas"]["Project"];
                 };
             };
             404: {

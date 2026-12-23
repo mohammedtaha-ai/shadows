@@ -7,7 +7,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 // Defer thread creation until Send so an abandoned draft leaves nothing on the daemon.
 
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
+import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { Code2, MessageSquarePlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { harnessCatalogQuery, harnessesQuery, policyOf } from '@/api/harnesses'
@@ -155,7 +155,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
         </div>
         <div className="flex flex-wrap items-center gap-1">
           <CliMenu harness={harness} label={label} onPick={setHarness} assistant={project?.assistant === true} />
-          {projectDraft && <RolePicker projectId={projectId} role={role} roles={roles.data?.roles ?? []} harness={harness} onPick={chooseRole} />}
+          {projectDraft && <RolePicker role={role} roles={roles.data?.roles ?? []} harness={harness} onPick={chooseRole} />}
         </div>
       </header>
       {projectDraft && role === 'ui_ux' && <>
@@ -169,8 +169,6 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       {projectDraft && !availability?.available && !roles.isPending && (
         <div role="status" className="flex flex-wrap items-center gap-2 px-5 py-2 text-xs">
           {availability?.reason ?? 'Role unavailable. Refresh to check this CLI.'}
-          {availability?.recovery === 'settings' && <Link to="/projects/$projectId/settings" params={{ projectId }}
-            search={{ setup: 'ui-ux' }} target="_blank" rel="noopener" className="text-primary underline">Set up Claude designer in a new tab</Link>}
           {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>Switch to Planner</button>}
           <button className="text-primary underline" onClick={() => void roles.refetch()}>Refresh roles</button>
         </div>

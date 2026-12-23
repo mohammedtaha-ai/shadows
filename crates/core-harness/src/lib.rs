@@ -119,7 +119,6 @@ impl Harness {
             owners,
             instructions,
             grants,
-            projects.clone(),
         );
         Arc::new(Self {
             store: store::HarnessStore::with_storage(storage),

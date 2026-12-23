@@ -469,39 +469,6 @@
         ],
         "type": "object"
       },
-      "AgentSetup": {
-        "properties": {
-          "path": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/AgentSetupStatus"
-          }
-        },
-        "required": [
-          "status",
-          "path"
-        ],
-        "type": "object"
-      },
-      "AgentSetupAction": {
-        "enum": [
-          "install",
-          "update",
-          "skip"
-        ],
-        "type": "string"
-      },
-      "AgentSetupStatus": {
-        "enum": [
-          "pending",
-          "installed",
-          "update_available",
-          "skipped",
-          "conflict"
-        ],
-        "type": "string"
-      },
       "AgentTemplate": {
         "properties": {
           "instructions": {
@@ -9034,6 +9001,10 @@
       },
       "Project": {
         "properties": {
+          "agent_tools": {
+            "$ref": "#/components/schemas/ToolAccess",
+            "description": "What the project's Planner, designer and executors open with."
+          },
           "allowed_modes": {
             "additionalProperties": {
               "items": {
@@ -9082,7 +9053,8 @@
           "created_at",
           "allowed_modes",
           "assistant",
-          "planner_reads_claude_md"
+          "planner_reads_claude_md",
+          "agent_tools"
         ],
         "type": "object"
       },
@@ -11110,21 +11082,6 @@
         ],
         "type": "object"
       },
-      "SetAgentSetup": {
-        "properties": {
-          "action": {
-            "$ref": "#/components/schemas/AgentSetupAction"
-          },
-          "command_id": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "command_id",
-          "action"
-        ],
-        "type": "object"
-      },
       "SetAnchor": {
         "properties": {
           "anchor": {
@@ -13100,6 +13057,29 @@
         ],
         "type": "object"
       },
+      "ToolAccess": {
+        "description": "How much of its CLI an agent keeps when Shadows opens it.",
+        "enum": [
+          "full",
+          "focused"
+        ],
+        "type": "string"
+      },
+      "ToolAccessBody": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/ToolAccess"
+          }
+        },
+        "required": [
+          "command_id",
+          "tools"
+        ],
+        "type": "object"
+      },
       "ToolCallCard": {
         "properties": {
           "added": {
@@ -14263,7 +14243,7 @@
     "title": "shadows",
     "version": "0.1.0",
     "x-shadows-protocols": {
-      "api": 2,
+      "api": 3,
       "entry_pages": 1,
       "events": 1,
       "external_wait": 1,
@@ -19780,69 +19760,9 @@
         "x-shadows-timeout-ms": 35000
       }
     },
-    "/api/projects/{id}/agent-setup": {
-      "get": {
-        "operationId": "get_agent_setup",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ProjectId"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentSetup"
-                }
-              }
-            },
-            "description": ""
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": ""
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": ""
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The request ran past its deadline"
-          }
-        },
-        "summary": "Reports the Claude designer agent setup for this project.",
-        "tags": [
-          "projects"
-        ],
-        "x-shadows-timeout-ms": 35000
-      },
+    "/api/projects/{id}/agent-tools": {
       "put": {
-        "operationId": "set_agent_setup",
+        "operationId": "set_project_agent_tools",
         "parameters": [
           {
             "in": "path",
@@ -19857,7 +19777,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetAgentSetup"
+                "$ref": "#/components/schemas/ToolAccessBody"
               }
             }
           },
@@ -19868,17 +19788,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AgentSetup"
-                }
-              }
-            },
-            "description": ""
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
+                  "$ref": "#/components/schemas/Project"
                 }
               }
             },
@@ -19935,7 +19845,7 @@
             "description": "The request ran past its deadline"
           }
         },
-        "summary": "Installs or skips the Claude designer agent with the person's consent.",
+        "summary": "Chooses what the project's agents open with: everything their CLI comes with, or only the\ntools Shadows names. An open conversation keeps what it opened with.",
         "tags": [
           "projects"
         ],

@@ -89,13 +89,6 @@ impl Turns {
             return Ok(Threads::get_in(&mut read, &ThreadId::from_recorded(id)).await?);
         }
         read.commit().await?;
-        if harness == policy::CLAUDE_CODE
-            && !self.projects.agent_setup(p).await?.status.runs_designer()
-        {
-            return Err(TurnsError::InvalidCommand(
-                "Install the Claude UI/UX agent in Project settings".into(),
-            ));
-        }
         if !self.sessions.harness_available(&harness).await? {
             return Err(TurnsError::HarnessStartFailed("CLI unavailable".into()));
         }

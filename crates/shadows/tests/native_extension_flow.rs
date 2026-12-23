@@ -254,29 +254,28 @@ async fn run_pair(planner: NativeCli, designer: NativeCli) -> PairEvidence {
 }
 
 #[tokio::test]
-async fn claude_designer_reads_no_user_settings() {
+async fn a_designer_keeps_its_cli_unless_the_person_holds_it() {
     let tmp = tempfile::tempdir().unwrap();
     let a = server(tmp.path()).await.app;
-    let url = format!("/api/projects/{}/agent-setup", a.project);
-    let (status, result) = app::call(
-        &a,
-        "PUT",
-        &url,
-        Some(json!({"command_id":"setup","action":"install"})),
-    )
-    .await;
-    assert_eq!(status, 200, "{result}");
-    let file = tmp.path().join("project/.claude/agents/ui-ux.md");
-    let before = std::fs::read(&file).unwrap();
     let (_, _, thread) = roles(&a, NativeCli::ClaudeCode, NativeCli::ClaudeCode).await;
-    let done =
-        app::start_and_finish_on(&a, thread.as_str(), "report", app::default_settings()).await;
-    assert_eq!(done.status_kind, "Completed", "{done:?}");
-    let report: Value =
-        serde_json::from_str(&app::last_agent_entry_on(&a, thread.as_str()).await.body).unwrap();
-    assert_eq!(report["options"]["settingSources"], json!(["project"]));
-    assert_eq!(report["options"]["skills"], json!([]));
-    assert_eq!(report["options"]["strictMcpConfig"], true);
-    assert_eq!(std::fs::read(file).unwrap(), before);
+    let options = || async {
+        let done =
+            app::start_and_finish_on(&a, thread.as_str(), "report", app::default_settings()).await;
+        assert_eq!(done.status_kind, "Completed", "{done:?}");
+        let body = app::last_agent_entry_on(&a, thread.as_str()).await.body;
+        serde_json::from_str::<Value>(&body).unwrap()["options"].clone()
+    };
+    let full = options().await;
+    for held in ["tools", "settingSources", "skills", "strictMcpConfig"] {
+        assert!(full.get(held).is_none_or(Value::is_null), "{held}: {full}");
+    }
+    let url = format!("/api/projects/{}/agent-tools", a.project);
+    let body = json!({"command_id":"hold","tools":"focused"});
+    assert_eq!(app::call(&a, "PUT", &url, Some(body)).await.0, 200);
+    a.sessions.terminate(&thread).await.unwrap();
+    let focused = options().await;
+    assert_eq!(focused["tools"], json!(["Read", "Grep", "Glob", "Skill"]));
+    assert_eq!(focused["settingSources"], json!([]));
+    assert_eq!(focused["strictMcpConfig"], true);
     app::shut_down_app(a).await;
 }

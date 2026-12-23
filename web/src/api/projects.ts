@@ -44,7 +44,7 @@ export function instructionsQuery(projectId: string) {
 export function saveProjectAnswer(
   client: QueryClient,
   project: Project,
-  field: 'allowed_modes' | 'planner_reads_claude_md',
+  field: 'allowed_modes' | 'planner_reads_claude_md' | 'agent_tools',
 ) {
   return writeSaved<Project[]>(client, projectKeys.all(), projects =>
     projects?.map(value => value.id === project.id ? { ...value, [field]: project[field] } : value))
@@ -66,27 +66,6 @@ export type Project = components['schemas']['Project']
 type CreateProject = components['schemas']['CreateProject']
 
 export type InstructionsVersion = components['schemas']['InstructionsVersion']
-export type AgentSetup = components['schemas']['AgentSetup']
-export type AgentSetupAction = components['schemas']['AgentSetupAction']
-
-export function agentSetupQuery(projectId: string) {
-  return queryOptions({
-    queryKey: [...projectKeys.project(projectId), 'agent-setup'],
-    queryFn: () => unwrap(client.GET('/api/projects/{id}/agent-setup', {
-      params: { path: { id: projectId } },
-    })),
-  })
-}
-
-export function setAgentSetup(projectId: string, commandId: string, action: AgentSetupAction): Promise<AgentSetup> {
-  return unwrap(client.PUT('/api/projects/{id}/agent-setup', {
-    params: { path: { id: projectId } }, body: { command_id: commandId, action },
-  }))
-}
-
-export function saveAgentSetupAnswer(client: QueryClient, projectId: string, saved: AgentSetup) {
-  return writeSaved(client, agentSetupQuery(projectId).queryKey, saved)
-}
 
 type DesignerInstructions = components['schemas']['DesignerInstructions']
 
@@ -174,6 +153,13 @@ export function saveInstructions(
 
 /** PUT /api/projects/{id}/planner-claude-md, body { command_id, enabled }: whether the
  *  Planner on Claude Code receives the project directory's CLAUDE.md. Answers the Project. */
+/** Chooses what the project's agents open with. */
+export function setAgentTools(projectId: string, commandId: string, tools: Project['agent_tools']) {
+  return unwrap(client.PUT('/api/projects/{id}/agent-tools', {
+    params: { path: { id: projectId } }, body: { command_id: commandId, tools },
+  }))
+}
+
 export function setPlannerClaudeMd(projectId: string, commandId: string, enabled: boolean): Promise<Project> {
   return unwrap(
     client.PUT('/api/projects/{id}/planner-claude-md', {

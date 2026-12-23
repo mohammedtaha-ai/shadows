@@ -322,7 +322,6 @@ impl Turns {
             None
         };
         tx.commit().await?;
-        let claude = self.projects.agent_setup(p).await?.status.runs_designer();
         let mut roles = vec![];
         for (id, label, icon, tone) in [
             ("planner", "Planner", "layers", "violet"),
@@ -342,11 +341,6 @@ impl Turns {
                     }
                     let problem = if !available {
                         Some(("CLI unavailable", "retry"))
-                    } else if designer && kind == "claude-code" && !claude {
-                        Some((
-                            "Install the Claude UI/UX agent in Project settings.",
-                            "settings",
-                        ))
                     } else if designer
                         && !if *entry_mode == DesignOrigin::Linked {
                             linked == Some(true)

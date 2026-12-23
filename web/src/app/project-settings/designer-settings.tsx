@@ -27,10 +27,10 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
   ] as const
 
   return (
-    <section aria-label="Codex UI/UX designer" className="space-y-3">
-      <h2 className="text-sm font-medium">Codex UI/UX designer</h2>
+    <section aria-label="UI/UX designer" className="space-y-3">
+      <h2 className="text-sm font-medium">UI/UX designer</h2>
       <p className="text-xs text-muted-foreground">
-        Changes apply the next time a Codex design session opens or resumes.
+        Instructions reach every designer the next time a design session opens. The library below reaches Codex; Claude Code brings its own skills and servers.
       </p>
       {(instructions.isPending || extensions.isPending) && <SkeletonContent label="Loading designer settings…" />}
       {instructions.error && <ErrorLine error={instructions.error} />}

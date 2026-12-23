@@ -55,9 +55,8 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
       void queryClient.invalidateQueries({ queryKey: projectsQuery.queryKey })
       onCreated()
       void navigate({
-        to: '/projects/$projectId/settings',
+        to: '/projects/$projectId/new',
         params: { projectId: project.id },
-        search: { setup: 'ui-ux' },
       })
     },
   })
