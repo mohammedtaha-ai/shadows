@@ -65,9 +65,10 @@ boundaries do not exempt their sources from the other architecture rules.
 
 | Owner | Sources | Entry | Contract | Allowed dependencies |
 |---|---|---|---|---|
-| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions` |
+| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions, i18n` |
 | `extensions` | `app/extensions/**` | `app/extensions/extensions-page.tsx` | `app/extensions/contract.yaml` | `api, ui, shared, navigation` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
+| `i18n` | `i18n/**` | `i18n/index.ts` | `i18n/contract.yaml` | `api` |
 | `api` | `api/**` | `api/*` | `api/contract.yaml` | `-` |
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api` |
 | `desktop` | `desktop/**` | `desktop/index.ts, desktop/startup.ts` | `desktop/contract.yaml` | `api` |
@@ -128,6 +129,7 @@ above. `codemap.test.ts` checks that each one exists.
 - `web/src/app/agents`
 - `web/src/app/sidebar`
 - `web/src/app/workflows`
+- `web/src/i18n`
 
 ## What each file owns
 
@@ -152,6 +154,12 @@ it is that folder's `contract.yaml`.
 | `web/src/app/desktop/rule-preview.ts` | Rule preview identity | `web/src/app/desktop/contract.yaml` |
 | `web/src/api/daemon-origin.ts` | One-time verified native origin | `web/src/api/contract.yaml` |
 | `web/src/app-root.tsx` | Shared dashboard mounting, owns the app's one QueryClient | `web/src/desktop/contract.yaml` |
+| `web/src/i18n/locale.ts` | Supported locales, their normalisation, their direction | `web/src/i18n/contract.yaml` |
+| `web/src/i18n/messages.ts` | Typed message catalogs, placeholder filling | `web/src/i18n/contract.yaml` |
+| `web/src/i18n/provider.tsx` | Locale context following the saved person language | `web/src/i18n/contract.yaml` |
+| `web/src/i18n/use-messages.ts` | Resolve a catalog for the current locale | `web/src/i18n/contract.yaml` |
+| `web/src/i18n/ltr.tsx` | Left-to-right isolation for code, paths | `web/src/i18n/contract.yaml` |
+| `web/src/i18n/index.ts` | Expose i18n public capabilities | `web/src/i18n/contract.yaml` |
 | `web/src/app/desktop/connection-settings.tsx` | Local Core connection form | `web/src/app/desktop/contract.yaml` |
 | `web/src/desktop/runtime.ts` | Readiness ordering | `web/src/desktop/contract.yaml` |
 | `web/src/desktop/capabilities.ts` | Read native feature availability at call time | `web/src/desktop/contract.yaml` |
