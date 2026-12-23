@@ -38,6 +38,8 @@ impl Runs {
         if addition.is_empty() {
             return Err(RunsError::EmptyAddition);
         }
+        let asked_by = self.asked_by(grant).await?;
+        let begun_by = self.inner.turns.begun_by(asked_by.as_ref()).await?;
         let thread = self
             .attempts(workflow, plan.version, task)
             .await?
@@ -99,6 +101,6 @@ impl Runs {
             .replace("{n}", &task.to_string())
             .replace("{addition}", &addition);
         drop(held);
-        self.run_turn(next, prompt).await
+        self.run_turn(next, prompt, begun_by).await
     }
 }

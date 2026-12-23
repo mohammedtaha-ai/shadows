@@ -37,7 +37,7 @@ use core_harness::{Forget, Harness, OpenSession};
 use core_threads::{NewThreadEntry, ThreadEntryKind, ThreadId};
 use shadows_agent::{
     connection::{ConnectionError, TurnEnd},
-    events::{AccountLimits, HarnessEvent, TodoListCard, TodoStatus, TurnObservation},
+    events::{AccountLimits, HarnessEvent, LimitCut, TodoListCard, TodoStatus, TurnObservation},
 };
 use std::sync::{
     Arc,
@@ -48,6 +48,20 @@ use tokio::{
     time::{Instant, sleep},
 };
 use tracing::Instrument;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_cut_turn_keeps_its_session() {
+        assert!(keeps_session(&Ok(TurnEnd::Ended)));
+        assert!(keeps_session(&Err(ConnectionError::UsageLimit(
+            "limit".into()
+        ))));
+        assert!(!keeps_session(&Err(ConnectionError::Closed)));
+    }
+}
 
 pub struct PlannerTurn;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -243,16 +257,29 @@ impl PlannerTurn {
     }
 }
 
+/// What the watcher keeps of a turn's reports until its ending.
+struct Seen {
+    first: bool,
+    last_usage: Option<HarnessEvent>,
+    /// When the limit the provider refused the turn on resets, as last reported.
+    rejected_until: Option<i64>,
+}
+
+/// Whether the ended turn's session is the thread's from now on. A turn cut by a usage
+/// limit ran in it, so the next one must go on there; a connection that closed proves nothing.
+fn keeps_session(answer: &Result<TurnEnd, ConnectionError>) -> bool {
+    matches!(answer, Ok(_) | Err(ConnectionError::UsageLimit(_)))
+}
+
 async fn accept(
     w: &TurnWatch,
     collector: &mut Collector,
     bus: &broadcast::Sender<(ThreadId, OperationId, HarnessEvent)>,
-    first: &mut bool,
-    last_usage: &mut Option<HarnessEvent>,
+    seen: &mut Seen,
     e: HarnessEvent,
 ) {
-    if *first && matches!(e, HarnessEvent::Chunk { .. }) {
-        *first = false;
+    if seen.first && matches!(e, HarnessEvent::Chunk { .. }) {
+        seen.first = false;
         tracing::info!("planner.first_output");
     }
     if let HarnessEvent::Usage { rate_limit, .. } = &e {
@@ -269,7 +296,9 @@ async fn accept(
         {
             tracing::error!(%error, "planner.record_limits_failed");
         }
-        *last_usage = Some(e.clone());
+        let rejected = rate_limit.as_ref().and_then(AccountLimits::rejected_until);
+        seen.rejected_until = rejected.or(seen.rejected_until);
+        seen.last_usage = Some(e.clone());
     }
     if let HarnessEvent::Compacted { trigger } = &e {
         // Before the event is published, so a turn queued behind this one
@@ -315,187 +344,213 @@ impl PlannerTurn {
     ) {
         let span = w.span.clone();
         tokio::spawn(
-        async move {
-            let mut collector = Collector::new(w.root.clone());
-            let mut first = true;
-            let mut last_usage = None;
-            tracing::info!(session_id = %w.opened.session_id, how = w.opened.how,
+            async move {
+                let mut collector = Collector::new(w.root.clone());
+                let mut seen = Seen {
+                    first: true,
+                    last_usage: None,
+                    rejected_until: None,
+                };
+                tracing::info!(session_id = %w.opened.session_id, how = w.opened.how,
                       "agent.invocation.start");
-            // Notifications between turns belong to neither prompt.
-            while let Ok(stale) = rx.try_recv() {
-                tracing::trace!(?stale, "planner.stale_event");
-            }
-            let answer = {
-                let prompt_future =
-                    w.opened
+                // Notifications between turns belong to neither prompt.
+                while let Ok(stale) = rx.try_recv() {
+                    tracing::trace!(?stale, "planner.stale_event");
+                }
+                let answer = {
+                    let prompt_future = w
+                        .opened
                         .connection()
                         .prompt_blocks(&w.opened.session_id, &w.blocks);
-                tokio::pin!(prompt_future);
-                loop {
-                    tokio::select! {
-                        biased;
-                        result = &mut prompt_future => break result,
-                        event = rx.recv() => match event {
-                            Some(event) => accept(
-                                &w,
-                                &mut collector,
-                                &bus,
-                                &mut first,
-                                &mut last_usage,
-                                event,
-                            )
-                            .await,
-                            // The adapter dropped its side: nothing more will
-                            // arrive, and polling a closed channel would spin.
-                            None => break prompt_future.await,
-                        },
-                        // Events queued so far came before the steer; the steered
-                        // reply's stay unread until the steer is recorded (steer.rs).
-                        Some(r) = steers.recv() => {
-                            while let Ok(event) = rx.try_recv() {
-                                accept(&w, &mut collector, &bus, &mut first, &mut last_usage, event)
-                                    .await;
+                    tokio::pin!(prompt_future);
+                    loop {
+                        tokio::select! {
+                            biased;
+                            result = &mut prompt_future => break result,
+                            event = rx.recv() => match event {
+                                Some(event) => accept(
+                                    &w,
+                                    &mut collector,
+                                    &bus,
+                                    &mut seen,
+                                    event,
+                                )
+                                .await,
+                                // The adapter dropped its side: nothing more will
+                                // arrive, and polling a closed channel would spin.
+                                None => break prompt_future.await,
+                            },
+                            // Events queued so far came before the steer; the steered
+                            // reply's stay unread until the steer is recorded (steer.rs).
+                            Some(r) = steers.recv() => {
+                                while let Ok(event) = rx.try_recv() {
+                                    accept(&w, &mut collector, &bus, &mut seen, event)
+                                        .await;
+                                }
+                                w.steer(&mut collector, r).await;
                             }
-                            w.steer(&mut collector, r).await;
                         }
                     }
+                };
+                let token_usage = answer.as_ref().ok().and_then(|r| r.usage.clone());
+                let answer = answer.map(|r| r.end);
+                while let Ok(event) = rx.try_recv() {
+                    accept(&w, &mut collector, &bus, &mut seen, event).await;
                 }
-            };
-            let token_usage = answer.as_ref().ok().and_then(|r| r.usage.clone());
-            let answer = answer.map(|r| r.end);
-            while let Ok(event) = rx.try_recv() {
-                accept(&w, &mut collector, &bus, &mut first, &mut last_usage, event).await;
-            }
-            PlannerTurn::persist(&w, collector.finish()).await;
-            w.sessions
-                .give_back_events(&w.thread_id, &w.opened, rx)
-                .await;
-            w.turn_end_seen.store(true, Ordering::SeqCst);
-            let (subtype, stop_reason) = match &answer {
-                Ok(TurnEnd::Ended) => ("success", Some("end_turn".to_string())),
-                Ok(TurnEnd::Cancelled) => ("error", Some("cancelled".to_string())),
-                Ok(TurnEnd::Refused(reason)) => ("error", Some(reason.clone())),
-                Err(_) => ("error", None),
-            };
-            tracing::info!(
-                subtype,
-                stop_reason = stop_reason.as_deref().unwrap_or(""),
-                "planner.turn_end"
-            );
-            let _ = bus.send((
-                w.thread_id.clone(),
-                w.op_id.clone(),
-                HarnessEvent::TurnEnd {
+                PlannerTurn::persist(&w, collector.finish()).await;
+                w.sessions
+                    .give_back_events(&w.thread_id, &w.opened, rx)
+                    .await;
+                w.turn_end_seen.store(true, Ordering::SeqCst);
+                let (subtype, stop_reason) = match &answer {
+                    Ok(TurnEnd::Ended) => ("success", Some("end_turn".to_string())),
+                    Ok(TurnEnd::Cancelled) => ("error", Some("cancelled".to_string())),
+                    Ok(TurnEnd::Refused(reason)) => ("error", Some(reason.clone())),
+                    Err(_) => ("error", None),
+                };
+                tracing::info!(
                     subtype,
-                    stop_reason,
-                },
-            ));
-            // A new session, or a fork's, is recorded when its first turn ends
-            //; a resumed one is already the thread's.
-            if answer.is_ok() && w.opened.how != "resume" {
-                let (thread, session) = (w.thread_id.clone(), w.opened.session_id.clone());
-                if let Err(error) = w
-                    .storage
-                    .write_txn(move |conn| {
-                        Box::pin(async move {
-                            core_threads::Threads::record_harness_session_in(
-                                conn, &thread, &session,
+                    stop_reason = stop_reason.as_deref().unwrap_or(""),
+                    "planner.turn_end"
+                );
+                let _ = bus.send((
+                    w.thread_id.clone(),
+                    w.op_id.clone(),
+                    HarnessEvent::TurnEnd {
+                        subtype,
+                        stop_reason,
+                    },
+                ));
+                // A new session, or a fork's, is recorded when its first turn ends
+                //; a resumed one is already the thread's.
+                if keeps_session(&answer) && w.opened.how != "resume" {
+                    let (thread, session) = (w.thread_id.clone(), w.opened.session_id.clone());
+                    if let Err(error) = w
+                        .storage
+                        .write_txn(move |conn| {
+                            Box::pin(async move {
+                                core_threads::Threads::record_harness_session_in(
+                                    conn, &thread, &session,
+                                )
+                                .await
+                            })
+                        })
+                        .await
+                    {
+                        tracing::error!(%error, "planner.record_session_failed");
+                    }
+                }
+                w.sessions.touch(&w.thread_id).await;
+                // Before the ending is claimed, so a Stop's ending is checked too, and
+                // the notice waits in the queue before `on_completed` sends the next.
+                if let Some(hold) = &w.hold {
+                    super::Turns::check_changes(&w.store(), &w.thread_id, &w.op_id, hold, &w.noted)
+                        .await;
+                }
+                if w.handles.claim(&w.op_id).await.is_none() {
+                    return;
+                }
+                let ended = matches!(answer, Ok(TurnEnd::Ended));
+                let result = match answer {
+                    // Only a completed turn records an observation: a failed or
+                    // cancelled one leaves it NULL, which a client shows as
+                    // unavailable.
+                    Ok(TurnEnd::Ended) => {
+                        let observed = TurnObservation {
+                            token_usage: token_usage.clone(),
+                            native_session_id: Some(w.opened.session_id.clone()),
+                            ..TurnObservation::from_usage(seen.last_usage.as_ref())
+                        };
+                        w.store()
+                            .mark_operation_completed(
+                                &w.op_id,
+                                serde_json::json!({ "stop_reason": "end_turn" }),
+                                &observed,
                             )
                             .await
-                        })
-                    })
-                    .await
-                {
-                    tracing::error!(%error, "planner.record_session_failed");
-                }
-            }
-            w.sessions.touch(&w.thread_id).await;
-            // Before the ending is claimed, so a Stop's ending is checked too, and
-            // the notice waits in the queue before `on_completed` sends the next.
-            if let Some(hold) = &w.hold {
-                super::Turns::check_changes(&w.store(), &w.thread_id, &w.op_id, hold, &w.noted)
-                    .await;
-            }
-            if w.handles.claim(&w.op_id).await.is_none() {
-                return;
-            }
-            let ended = matches!(answer, Ok(TurnEnd::Ended));
-            let result = match answer {
-                // Only a completed turn records an observation: a failed or
-                // cancelled one leaves it NULL, which a client shows as
-                // unavailable.
-                Ok(TurnEnd::Ended) => {
-                    let seen = TurnObservation {
-                        token_usage: token_usage.clone(),
-                        native_session_id: Some(w.opened.session_id.clone()),
-                        ..TurnObservation::from_usage(last_usage.as_ref())
-                    };
-                    w.store()
-                    .mark_operation_completed(
-                        &w.op_id,
-                        serde_json::json!({ "stop_reason": "end_turn" }),
-                        &seen,
-                    )
-                    .await
-                }
-                Ok(TurnEnd::Cancelled) if w.cancel_requested.load(Ordering::SeqCst) => {
-                    w.store()
-                    .mark_operation_cancelled_with_usage(&w.op_id, token_usage.as_ref())
-                    .await
-                }
-                Ok(TurnEnd::Cancelled) => {
-                    w.store()
-                    .mark_operation_failed_with_usage(
-                        &w.op_id,
-                        FailureStage::Run,
-                        "the harness cancelled the turn on its own",
-                        token_usage.as_ref(),
-                    )
-                    .await
-                }
-                Ok(TurnEnd::Refused(reason)) => {
-                    w.store()
-                    .mark_operation_failed_with_usage(
-                        &w.op_id,
-                        FailureStage::Run,
-                        &reason,
-                        token_usage.as_ref(),
-                    )
-                    .await
-                }
-                Err(ConnectionError::Closed) => {
-                    if let Err(error) = w.sessions.terminate_adapter(&w.thread_id, &w.opened).await
-                    {
-                        tracing::error!(%error, "planner.dead_adapter_cleanup_failed");
                     }
-                    w.store()
-                    .mark_operation_failed(
-                        &w.op_id,
-                        FailureStage::Run,
-                        "the harness exited during the turn",
-                    )
-                    .await
+                    Ok(TurnEnd::Cancelled) if w.cancel_requested.load(Ordering::SeqCst) => {
+                        w.store()
+                            .mark_operation_cancelled_with_usage(&w.op_id, token_usage.as_ref())
+                            .await
+                    }
+                    Ok(TurnEnd::Cancelled) => {
+                        w.store()
+                            .mark_operation_failed_with_usage(
+                                &w.op_id,
+                                FailureStage::Run,
+                                "the harness cancelled the turn on its own",
+                                token_usage.as_ref(),
+                            )
+                            .await
+                    }
+                    Ok(TurnEnd::Refused(reason)) => {
+                        w.store()
+                            .mark_operation_failed_with_usage(
+                                &w.op_id,
+                                FailureStage::Run,
+                                &reason,
+                                token_usage.as_ref(),
+                            )
+                            .await
+                    }
+                    Err(ConnectionError::Closed) => {
+                        if let Err(error) =
+                            w.sessions.terminate_adapter(&w.thread_id, &w.opened).await
+                        {
+                            tracing::error!(%error, "planner.dead_adapter_cleanup_failed");
+                        }
+                        w.store()
+                            .mark_operation_failed(
+                                &w.op_id,
+                                FailureStage::Run,
+                                "the harness exited during the turn",
+                            )
+                            .await
+                    }
+                    Err(ConnectionError::UsageLimit(reason)) => {
+                        // Closed, so the next turn resumes under whoever is signed in then.
+                        if let Err(error) =
+                            w.sessions.terminate_adapter(&w.thread_id, &w.opened).await
+                        {
+                            tracing::error!(%error, "planner.limited_adapter_cleanup_failed");
+                        }
+                        let account = w.opened.account.as_ref();
+                        let now = time::OffsetDateTime::now_utc().unix_timestamp();
+                        let cut = w
+                            .sessions
+                            .limit_cut(&w.harness, account, seen.rejected_until, now)
+                            .await
+                            .unwrap_or_else(|error| {
+                                tracing::error!(%error, "planner.limit_time_unread");
+                                LimitCut {
+                                    resets_at: None,
+                                    reported: false,
+                                    account: account.cloned(),
+                                }
+                            });
+                        w.store().mark_operation_cut(&w.op_id, &reason, &cut).await
+                    }
+                    Err(error) => {
+                        let reason = match error {
+                            ConnectionError::Rpc(reason) => reason,
+                            other => other.to_string(),
+                        };
+                        w.store()
+                            .mark_operation_failed(&w.op_id, FailureStage::Run, &reason)
+                            .await
+                    }
+                };
+                let completed = ended && result.is_ok();
+                if let Err(error) = result {
+                    tracing::error!(%error, "planner.terminal_transition_failed");
                 }
-                Err(error) => {
-                    let reason = match error {
-                        ConnectionError::Rpc(reason) => reason,
-                        other => other.to_string(),
-                    };
-                    w.store()
-                    .mark_operation_failed(&w.op_id, FailureStage::Run, &reason)
-                    .await
+                if completed && let Some(next) = &w.on_completed {
+                    next(w.thread_id.clone());
                 }
-            };
-            let completed = ended && result.is_ok();
-            if let Err(error) = result {
-                tracing::error!(%error, "planner.terminal_transition_failed");
             }
-            if completed && let Some(next) = &w.on_completed {
-                next(w.thread_id.clone());
-            }
-        }
-        .instrument(span),
-    );
+            .instrument(span),
+        );
     }
 }
 

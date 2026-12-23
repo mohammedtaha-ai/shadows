@@ -900,6 +900,7 @@ dependencies = [
  "core-threads",
  "serde",
  "serde_json",
+ "shadows-agent",
  "sqlx",
  "tempfile",
  "thiserror",

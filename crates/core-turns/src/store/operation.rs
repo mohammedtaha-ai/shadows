@@ -5,7 +5,7 @@ use core_operations::Operations;
 use core_runtime::RuntimeInstanceId;
 #[cfg(feature = "test-support")]
 use core_threads::ThreadId;
-use shadows_agent::events::TurnObservation;
+use shadows_agent::events::{LimitCut, TurnObservation};
 impl super::TurnsStore {
     #[cfg(feature = "test-support")]
     pub async fn create_pending_operation(
@@ -68,6 +68,7 @@ impl super::TurnsStore {
                     Harness::mark_context_heard_in(conn, &op_id).await?;
                     Harness::observe_invocation_in(conn, op_id.as_str(), &seen).await?;
                     Self::record_usage_in(conn, &op_id, seen.token_usage.as_ref(), &ts).await?;
+                    Harness::end_wait_in(conn, &op_id).await?;
                     let invocation = Harness::invocation_in(conn, op_id.as_str())
                         .await?
                         .map(serde_json::to_value)
@@ -104,7 +105,32 @@ impl super::TurnsStore {
                 Box::pin(async move {
                     Operations::require_unfinished_in(conn, &op_id).await?;
                     Self::record_usage_in(conn, &op_id, usage.as_ref(), &ts).await?;
-                    Operations::failed_in(conn, &op_id, stage.as_str(), &reason, &ts).await
+                    Operations::failed_in(conn, &op_id, stage.as_str(), &reason, None, &ts).await
+                })
+            })
+            .await?
+            .log();
+        Ok(())
+    }
+
+    /// The account's usage limit cut the turn: it fails with `cut` beside it, and the
+    /// account waits from the same write.
+    pub async fn mark_operation_cut(
+        &self,
+        op_id: &OperationId,
+        reason: &str,
+        cut: &LimitCut,
+    ) -> Result<(), StorageError> {
+        let (op_id, reason, cut) = (op_id.clone(), reason.to_string(), cut.clone());
+        self.storage
+            .write_txn(move |conn| {
+                Box::pin(async move {
+                    // Read under the write lock, so of two cuts the later write has the later time.
+                    let ts = Storage::now();
+                    Operations::require_unfinished_in(conn, &op_id).await?;
+                    Harness::begin_wait_in(conn, &op_id, &cut, &ts).await?;
+                    let stage = FailureStage::Run.as_str();
+                    Operations::failed_in(conn, &op_id, stage, &reason, Some(&cut), &ts).await
                 })
             })
             .await?

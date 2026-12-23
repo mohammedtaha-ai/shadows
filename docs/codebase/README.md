@@ -522,6 +522,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-grants/src/tools.rs` | grant tool policy | `crates/core-grants/contract.yaml` |
 | `crates/core-grants/src/testing.rs` | test-only grant entry points | `crates/core-grants/contract.yaml` |
 
+| `crates/core-harness/src/wait.rs` | the wait a usage limit puts on an account | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/account.rs` | the account each CLI is signed in to | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/access.rs` | live session owner operations | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/tool_rules_home.rs` | recoverable MCP rule projection | `crates/core-harness/contract.yaml` |

@@ -145,7 +145,7 @@ pub async fn planner_turn_on(app: &App, command: &str, prompt: &str, model: &str
     let op = app
         .core
         .turns()
-        .send_with_default_effort(app.thread.clone(), turn)
+        .send_with_default_effort(app.thread.clone(), turn, shadows_core::BegunBy::Person)
         .await
         .unwrap();
     let mut last = None;

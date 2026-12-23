@@ -66,6 +66,7 @@ pub fn new_turn<'a>(
         standards_additions_version: None,
         focus: None,
         dequeue: None,
+        begun_by: core_harness::BegunBy::Person,
     }
 }
 

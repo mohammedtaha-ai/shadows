@@ -121,6 +121,18 @@ impl Turns {
         .mark_operation_failed_with_usage(op, stage, reason, usage)
         .await
     }
+    pub async fn mark_operation_cut_for_test(
+        storage: &Arc<Storage>,
+        op: &OperationId,
+        reason: &str,
+        cut: &shadows_agent::events::LimitCut,
+    ) -> Result<(), StorageError> {
+        super::store::TurnsStore {
+            storage: storage.clone(),
+        }
+        .mark_operation_cut(op, reason, cut)
+        .await
+    }
     pub async fn mark_operation_cancelled_for_test(
         storage: &Arc<Storage>,
         op: &OperationId,

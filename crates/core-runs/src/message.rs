@@ -30,12 +30,23 @@ impl Runs {
             .into_iter()
             .next()
             .ok_or(RunsError::NotFound)?;
+        let asked_by = self.asked_by(grant).await?;
         let lock = self.message_lock(&attempt.thread_id).await;
         let held = lock.lock().await;
         let (message, _) = self.inner.store.add_message(&attempt, text).await?;
+        if let Some(turn) = asked_by {
+            self.askers().insert(message.id.to_string(), turn);
+        }
         drop(held);
         self.pump(&attempt.thread_id).await;
         self.inner.store.message(message.id.as_str()).await?.view()
+    }
+
+    fn askers(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, OperationId>> {
+        self.inner
+            .askers
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     pub(crate) async fn message_lock(&self, thread: &ThreadId) -> Arc<tokio::sync::Mutex<()>> {
@@ -73,7 +84,8 @@ impl Runs {
             let Some(message) = self.inner.store.next_message(thread).await? else {
                 return Ok(());
             };
-            match self.send_agent_message(&message).await {
+            let asked_by = self.askers().remove(&message.id.to_string());
+            match self.send_agent_message(&message, asked_by).await {
                 Ok(operation) => {
                     let (runs, message) = (self.clone(), message.clone());
                     tokio::spawn(async move {
@@ -104,7 +116,12 @@ impl Runs {
             .any(|op| op.finished_at.is_none()))
     }
 
-    async fn send_agent_message(&self, message: &MessageRecord) -> Result<OperationId, RunsError> {
+    async fn send_agent_message(
+        &self,
+        message: &MessageRecord,
+        asked_by: Option<OperationId>,
+    ) -> Result<OperationId, RunsError> {
+        let begun_by = self.inner.turns.begun_by(asked_by.as_ref()).await?;
         let attempt = self
             .inner
             .store
@@ -144,6 +161,7 @@ impl Runs {
                     plan: None,
                     client_tab: None,
                 },
+                begun_by,
             )
             .await
             .map_err(|e| RunsError::Unavailable(e.to_string()))?;

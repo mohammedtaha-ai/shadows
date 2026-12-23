@@ -184,7 +184,7 @@ impl Fixture {
         self.storage
             .write_txn(move |conn| {
                 Box::pin(async move {
-                    Operations::failed_in(conn, &o, "Run", "boom", &Storage::now()).await
+                    Operations::failed_in(conn, &o, "Run", "boom", None, &Storage::now()).await
                 })
             })
             .await

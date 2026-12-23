@@ -37,6 +37,7 @@ mod tasks;
 mod titles;
 mod tool_rules_home;
 mod transcript;
+mod wait;
 pub use tasks::BackgroundTask;
 
 use std::sync::Arc;
@@ -48,9 +49,9 @@ use tokio::sync::broadcast;
 
 pub use assistant::AylulConfig;
 pub use model::{
-    AylulUsageSnapshot, CarriedContext, CatalogModel, ContextSource, Forget, HarnessCatalog,
-    HarnessInfo, HarnessMode, InvocationVersions, InvocationView, PlanningContextState,
-    RememberedSettings,
+    AylulUsageSnapshot, BegunBy, CarriedContext, CatalogModel, ContextSource, Forget,
+    HarnessCatalog, HarnessInfo, HarnessMode, InvocationVersions, InvocationView,
+    PlanningContextState, RememberedSettings,
 };
 use sessions::Sessions;
 pub use sessions::{LeaseError, OpenError, OpenSession, SessionsConfig};

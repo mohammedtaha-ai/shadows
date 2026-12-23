@@ -624,6 +624,17 @@ account, never guessed, with a row of its own. An AYLUL thread's account is its 
   show that account's limits. `GET /api/harnesses/{kind}/account` asks now, for 5 s at most,
   and writes nothing.
 
+**A turn cut by a limit (2026-12-23).** It is told by the CLI's code only, never by its words:
+`errorKind` `rate_limit`, or Codex's `usageLimitExceeded`. The operation stays `Failed`, with a
+`limit` beside it: when the account resets, whether the provider gave that time for this cut
+(`reported`) or Shadows estimates it from the account's own windows, and which account. The
+session is kept even when it was the turn's first.
+
+The account then waits (`account_wait`) until a turn **the person began after the cut** completes on
+it. Who began a turn is recorded with it (`agent_invocation.begun_by`), and "after" is when it was
+recorded, not when it ran: a notice's turn can be `Pending` before the cut and run after it. The
+reset time passing frees nothing by itself: Shadows never resumes work on its own.
+
 **The ring shows the summary only and never waits.** It shows the last figures
 Core holds and the time they were observed, opens at any moment, and says
 "no figures yet" when it has none. There is no loading state. The summary is

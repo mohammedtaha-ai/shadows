@@ -24,6 +24,8 @@ pub struct OperationRecord {
     pub failure_stage: Option<String>,
     pub failure_reason: Option<String>,
     pub interrupt_reason: Option<String>,
+    /// The usage limit that cut it, beside its `Failed`.
+    pub limit: Option<shadows_agent::events::LimitCut>,
     pub cancel_requested_at: Option<String>,
     pub created_at: String,
     pub started_at: Option<String>,

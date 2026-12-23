@@ -21,6 +21,7 @@ type OperationRow = (
     Option<String>,
     Option<String>,
     i64,
+    Option<String>,
 );
 
 impl Operations {
@@ -33,14 +34,15 @@ impl Operations {
                     o.outcome_json, o.failure_stage, o.failure_reason, o.interrupt_reason,
                     o.cancel_requested_at, o.created_at, o.started_at, o.finished_at,
                     (SELECT MAX(l.seq) FROM durable_event l
-                      WHERE l.operation_id = o.id AND l.kind LIKE 'Operation%')
+                      WHERE l.operation_id = o.id AND l.kind LIKE 'Operation%'),
+                    o.limit_json
                FROM operation o WHERE o.id = ?",
         )
         .bind(op_id.as_str())
         .fetch_optional(&mut *conn)
         .await?
         .ok_or(StorageError::NotFound("operation"))?;
-        Ok(into_operation(row))
+        into_operation(row)
     }
 
     pub async fn list_operations_for_thread_in(
@@ -52,7 +54,8 @@ impl Operations {
                     o.outcome_json, o.failure_stage, o.failure_reason, o.interrupt_reason,
                     o.cancel_requested_at, o.created_at, o.started_at, o.finished_at,
                     (SELECT MAX(l.seq) FROM durable_event l
-                      WHERE l.operation_id = o.id AND l.kind LIKE 'Operation%')
+                      WHERE l.operation_id = o.id AND l.kind LIKE 'Operation%'),
+                    o.limit_json
                FROM operation o
                JOIN durable_event e
                  ON e.operation_id = o.id AND e.kind = 'OperationCreated'
@@ -62,7 +65,7 @@ impl Operations {
         .bind(thread_id.as_str())
         .fetch_all(&mut *conn)
         .await?;
-        Ok(rows.into_iter().map(into_operation).collect())
+        rows.into_iter().map(into_operation).collect()
     }
 
     pub async fn non_terminal_operations_owned_by(
@@ -81,8 +84,8 @@ impl Operations {
     }
 }
 
-fn into_operation(r: OperationRow) -> OperationRecord {
-    OperationRecord {
+fn into_operation(r: OperationRow) -> Result<OperationRecord, StorageError> {
+    Ok(OperationRecord {
         id: OperationId::from_stored(r.0),
         kind: r.1,
         status_kind: r.2,
@@ -92,12 +95,13 @@ fn into_operation(r: OperationRow) -> OperationRecord {
         failure_stage: r.6,
         failure_reason: r.7,
         interrupt_reason: r.8,
+        limit: r.14.map(|cut| serde_json::from_str(&cut)).transpose()?,
         cancel_requested_at: r.9,
         created_at: r.10,
         started_at: r.11,
         finished_at: r.12,
         seq: r.13,
-    }
+    })
 }
 
 impl Operations {

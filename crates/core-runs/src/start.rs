@@ -9,7 +9,7 @@ use codebase::Asker;
 use core_db::CommandContext;
 use core_grants::TaskScope;
 use core_plans::{FileAction, Plan, TaskContent, WorkflowId};
-use core_turns::SendTurn;
+use core_turns::{BegunBy, SendTurn};
 
 pub(crate) struct Checked {
     pub(crate) plan: Plan,
@@ -41,7 +41,7 @@ impl Runs {
         version: i64,
         task: u32,
     ) -> Result<Attempt, RunsError> {
-        self.start_with(command, workflow, version, task, false)
+        self.start_with(command, workflow, version, task, false, BegunBy::Person)
             .await
     }
 
@@ -55,17 +55,20 @@ impl Runs {
         version: i64,
         task: u32,
     ) -> Result<Attempt, RunsError> {
-        self.start_with(command, workflow, version, task, true)
+        self.start_with(command, workflow, version, task, true, BegunBy::Person)
             .await
     }
 
-    async fn start_with(
+    /// `begun_by` is the person for their own Start, and whom the Planner's turn acts for when
+    /// the Planner starts the task.
+    pub(crate) async fn start_with(
         &self,
         command: String,
         workflow: &WorkflowId,
         version: i64,
         task: u32,
         without_saved: bool,
+        begun_by: BegunBy,
     ) -> Result<Attempt, RunsError> {
         let mut input = serde_json::json!({
             "workflow": workflow, "version": version, "task": task,
@@ -115,7 +118,7 @@ impl Runs {
             return Ok(failed);
         };
         let prompt = self.first_prompt(task, &earlier, &left, left_by);
-        self.run_turn(attempt, prompt).await
+        self.run_turn(attempt, prompt, begun_by).await
     }
 
     /// Opens the attempt's executor session, live, closed or gone after a
@@ -125,6 +128,7 @@ impl Runs {
         &self,
         attempt: Attempt,
         prompt: String,
+        begun_by: BegunBy,
     ) -> Result<Attempt, RunsError> {
         let model = attempt.model.clone();
         let scope = TaskScope {
@@ -172,6 +176,7 @@ impl Runs {
                     plan: None,
                     client_tab: None,
                 },
+                begun_by,
             )
             .await;
         let operation = match sent {

@@ -255,7 +255,7 @@ impl World {
         let op = app
             .core
             .turns()
-            .send_with_default_effort(self.planner.clone(), turn)
+            .send_with_default_effort(self.planner.clone(), turn, shadows_core::BegunBy::Person)
             .await
             .unwrap();
         for _ in 0..6000 {

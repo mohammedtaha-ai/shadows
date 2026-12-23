@@ -317,7 +317,19 @@ shapes:
 
 
 functions:
-  send_with_default_effort: Starts an automatic delivery with the offered model's current effort.
+  send_with_default_effort: >
+    Starts a turn with the offered model's current effort. The caller names whom it acts for
+    (BegunBy): the person for a task they started, the asking turn's own for what the Planner
+    starts (Turns::begun_by), Shadows for a returned check, an AYLUL delivery and an external
+    agent's start. A message, Send now and a person's queued message act for the person; a notice
+    sent by itself acts for Shadows. Recorded with the Pending operation, never worked out later.
+  usage_limit: >
+    A turn cut by the account's usage limit is Failed (stage Run, the provider's words) with
+    Operation.limit beside it, and its account waits from the same write (mark_operation_cut). Its
+    adapter is closed, so the next turn resumes under whoever is signed in then, and a new
+    session's id is recorded as on success (keeps_session), or the first turn's conversation would
+    be lost. Tested by operation_lifecycle.rs::a_limit_cut_is_kept_with_its_turn and
+    turn.rs::tests::a_cut_turn_keeps_its_session.
   new: Constructs Turns from its declared runtime, harness and context owners.
   plan_cards:
     show_plan: "(&self, grant, PlanShow) -> Result<PlanShown, TurnsError>; calls Plans::show, reads its live tab and signals only a non-replay"

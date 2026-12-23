@@ -20,6 +20,7 @@ pub(super) struct Turn<'a> {
     pub(super) settings: &'a TurnSettings,
     pub(super) focus: Option<&'a Focus>,
     pub(super) dequeue: Option<Dequeue<'a>>,
+    pub(super) begun_by: core_harness::BegunBy,
 }
 
 impl Turns {
@@ -51,6 +52,7 @@ impl Turns {
             settings,
             focus,
             dequeue,
+            begun_by,
         } = turn;
         if let Some((what, id)) = offered.refusal(&context.harness, settings) {
             return Err(TurnsError::SettingNotOffered {
@@ -112,6 +114,7 @@ impl Turns {
                     standards_additions_version: additions.as_ref().map(|v| v.id.as_str()),
                     focus,
                     dequeue,
+                    begun_by,
                 },
             )
             .await;

@@ -1,6 +1,6 @@
 //! Invocation writes in the transaction that owns the turn command or ending.
 use super::HarnessStore;
-use crate::NewInvocation;
+use crate::{BegunBy, NewInvocation};
 use core_db::StorageError;
 use sqlx::SqliteConnection;
 
@@ -17,6 +17,7 @@ impl HarnessStore {
             versions,
             snapshot,
             account,
+            begun_by,
         } = input;
         let [
             role,
@@ -32,8 +33,8 @@ impl HarnessStore {
                 agent_path, agent_version, requested_model, requested_mode,
                 requested_effort, prompt_version,
                 planner_instructions_version_id, standards_version,
-                standards_additions_version_id, account, created_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                standards_additions_version_id, account, begun_by, created_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         )
         .bind(uuid::Uuid::new_v4().to_string())
         .bind(operation)
@@ -51,6 +52,7 @@ impl HarnessStore {
         .bind(versions.standards)
         .bind(&versions.additions)
         .bind(account.map(|a| a.as_str()))
+        .bind(begun_by.as_str())
         .bind(ts)
         .execute(&mut *conn)
         .await?;
@@ -85,6 +87,21 @@ impl HarnessStore {
         }
         Ok(())
     }
+    /// The CLI, the account's key and who began the turn; the empty key is unknown.
+    pub(crate) async fn invocation_origin_in(
+        conn: &mut SqliteConnection,
+        operation: &str,
+    ) -> Result<Option<(String, String, BegunBy)>, StorageError> {
+        let row: Option<(String, String, Option<String>)> = sqlx::query_as(
+            "SELECT harness_kind, COALESCE(account, ''), begun_by
+             FROM agent_invocation WHERE operation_id=?",
+        )
+        .bind(operation)
+        .fetch_optional(conn)
+        .await?;
+        Ok(row.map(|(kind, account, by)| (kind, account, BegunBy::from_recorded(by.as_deref()))))
+    }
+
     pub(crate) async fn observe_invocation_in(
         conn: &mut SqliteConnection,
         operation: &str,

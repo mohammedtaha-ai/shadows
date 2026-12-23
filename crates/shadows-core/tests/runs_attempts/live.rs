@@ -433,6 +433,7 @@ async fn live_an_executor_turn_in_another_mode_is_refused() {
                     plan: None,
                     client_tab: None,
                 },
+                shadows_core::BegunBy::Person,
             )
             .await;
         println!("live mode {mode}: {sent:?}");

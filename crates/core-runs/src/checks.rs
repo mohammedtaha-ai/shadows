@@ -907,7 +907,8 @@ impl Runs {
             drop(held);
             match next {
                 Ok(next) => {
-                    self.run_turn(next, prompt).await?;
+                    self.run_turn(next, prompt, core_turns::BegunBy::Shadows)
+                        .await?;
                     return Ok(());
                 }
                 Err(error) => tracing::warn!(attempt=%attempt.id,%error,"runs.return_refused"),

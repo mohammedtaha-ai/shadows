@@ -5503,6 +5503,40 @@
         ],
         "type": "object"
       },
+      "LimitCut": {
+        "description": "A usage limit that cut a turn.",
+        "properties": {
+          "account": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccountKey",
+                "description": "The account that was cut; null when it is unknown."
+              }
+            ]
+          },
+          "reported": {
+            "description": "The provider gave this time for this cut; false when it is an estimate.",
+            "type": "boolean"
+          },
+          "resets_at": {
+            "description": "When the account may work again, in Unix seconds; null when nothing said.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "resets_at",
+          "reported",
+          "account"
+        ],
+        "type": "object"
+      },
       "LimitWindow": {
         "description": "One account limit window as the harness reported it: `utilization` from 0\nto 1, `resets_at` in Unix seconds.",
         "properties": {
@@ -7114,6 +7148,17 @@
           "kind": {
             "type": "string"
           },
+          "limit": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LimitCut",
+                "description": "The usage limit that cut a `Failed` turn; `None` for any other failure."
+              }
+            ]
+          },
           "outcome_json": {
             "type": [
               "string",
@@ -7150,6 +7195,7 @@
           "status_kind",
           "runtime_instance_id",
           "created_at",
+          "limit",
           "seq",
           "invocation"
         ],

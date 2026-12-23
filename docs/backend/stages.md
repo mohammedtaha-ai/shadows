@@ -76,7 +76,7 @@ not run. `web/src/api/schema.d.ts` and the web's deadlines copy are regenerated 
 - Done when: the section's tests pass
 
 #### B-330 · A turn cut by a usage limit says so
-- Status: todo
+- Status: doing
 - Plan: section B-330
 - Read: `turn.rs` from `accept` to `watch_turn`'s end; `AcpError::from_rpc`; `dispatch` in `codex/prompt.rs`; `failed_in`,
   `completed_in` in `core-operations/src/store/lifecycle.rs`; `store/operation.rs` whole; `start_turn`;

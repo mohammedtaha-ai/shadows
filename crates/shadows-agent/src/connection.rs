@@ -21,6 +21,9 @@ pub enum ConnectionError {
     /// open a new one on the same connection.
     #[error("harness session {0} does not exist")]
     SessionNotFound(String),
+    /// The account's usage limit refused the turn, in the provider's words.
+    #[error("{0}")]
+    UsageLimit(String),
 }
 
 impl From<crate::acp::AcpError> for ConnectionError {
@@ -29,6 +32,7 @@ impl From<crate::acp::AcpError> for ConnectionError {
             crate::acp::AcpError::Closed => Self::Closed,
             crate::acp::AcpError::Rpc(message) => Self::Rpc(message),
             crate::acp::AcpError::SessionNotFound(session) => Self::SessionNotFound(session),
+            crate::acp::AcpError::UsageLimit(message) => Self::UsageLimit(message),
         }
     }
 }

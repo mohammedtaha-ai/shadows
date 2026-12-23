@@ -107,7 +107,7 @@ impl World {
         };
         self.core
             .turns()
-            .send_with_default_effort(self.thread.clone(), turn)
+            .send_with_default_effort(self.thread.clone(), turn, shadows_core::BegunBy::Person)
             .await
             .unwrap()
     }

@@ -139,6 +139,34 @@ pub struct InvocationVersions {
     pub additions: Option<String>,
 }
 
+/// Who a turn acts for. Recorded with the turn, never worked out from its times: a notice's
+/// turn can be recorded before a usage limit and run after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BegunBy {
+    /// The person: a message, Send, Continue, a task they started, and what the Planner
+    /// starts inside such a turn.
+    Person,
+    /// Shadows itself, or an external agent: a notice, a returned check, a delivery.
+    Shadows,
+}
+
+impl BegunBy {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Shadows => "shadows",
+        }
+    }
+
+    /// A turn recorded before this was kept says nothing, so it proves nothing.
+    pub(crate) fn from_recorded(stored: Option<&str>) -> Self {
+        match stored {
+            Some("person") => Self::Person,
+            _ => Self::Shadows,
+        }
+    }
+}
+
 /// Nonsecret input pinned by the transaction that starts a turn.
 pub struct NewInvocation<'a> {
     pub identity: &'a [String; 6],
@@ -147,6 +175,7 @@ pub struct NewInvocation<'a> {
     pub snapshot: Option<&'a AylulUsageSnapshot>,
     /// The account the turn runs on; `None` when it is unknown.
     pub account: Option<&'a shadows_agent::AccountKey>,
+    pub begun_by: BegunBy,
 }
 
 pub struct InvocationUsage {

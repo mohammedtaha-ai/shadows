@@ -1,9 +1,15 @@
+use shadows_agent::AccountKey;
+use shadows_agent::events::{AccountLimits, LimitCut, LimitWindow};
 use shadows_core::Actor;
+use shadows_core::BegunBy;
+use shadows_core::OperationId;
 use shadows_core::RuntimeInstanceId;
 use shadows_core::StorageError;
 use shadows_core::ThreadId;
 use shadows_core::testing::CommandContext;
 use shadows_core::testing::FailureStage;
+use shadows_core::testing::Harness;
+use shadows_core::testing::NewTurn;
 use shadows_core::testing::Storage;
 
 async fn fixture() -> (
@@ -597,4 +603,269 @@ async fn migration_backfills_the_thread_onto_existing_operation_events() {
     );
 
     storage.close().await.unwrap();
+}
+
+const CLAUDE: &str = "claude-code";
+
+fn account(name: &str) -> AccountKey {
+    let status = serde_json::json!({"authMethod": "claude.ai", "apiProvider": "firstParty",
+        "email": format!("{name}@example.com"), "orgId": "org-1"});
+    AccountKey::from_claude_status(&status.to_string()).unwrap()
+}
+
+/// The turn machinery over one database: turns seeded as `Turns` commits them.
+struct Limits {
+    _tmp: tempfile::TempDir,
+    storage: std::sync::Arc<Storage>,
+    runtime: RuntimeInstanceId,
+    thread: ThreadId,
+    threads: std::cell::Cell<usize>,
+}
+
+impl Limits {
+    async fn new() -> Self {
+        let (_tmp, storage, runtime, thread) = fixture().await;
+        Self {
+            _tmp,
+            storage,
+            runtime,
+            thread,
+            threads: Default::default(),
+        }
+    }
+
+    fn harness(&self) -> std::sync::Arc<Harness> {
+        shadows_core::testing::acp::fake_sessions(self.storage.clone())
+    }
+
+    /// A `Pending` turn on a conversation of its own.
+    async fn pending(&self, begun_by: BegunBy, account: &AccountKey) -> OperationId {
+        let n = self.threads.replace(self.threads.get() + 1);
+        let ctx = |kind: &str| CommandContext {
+            agent: None,
+            principal_kind: "User".into(),
+            principal_id: "local".into(),
+            command_id: format!("{kind}-{n}"),
+            command_kind: kind.into(),
+            command_schema_ver: 1,
+            request_fingerprint: CommandContext::fingerprint(kind, &serde_json::json!(n)),
+        };
+        let project = shadows_core::Threads::turn_context_for_test(&self.storage, &self.thread)
+            .await
+            .unwrap()
+            .project_id;
+        let thread = shadows_core::Threads::create_planning_thread_for_test(
+            &self.storage,
+            &ctx("thread.create"),
+            &project,
+            "T",
+            CLAUDE,
+            None,
+        )
+        .await
+        .unwrap()
+        .id;
+        let settings = shadows_core::testing::turn::default_turn_settings();
+        let turn = NewTurn {
+            aylul_usage: None,
+            account: Some(account),
+            begun_by,
+            thread_id: &thread,
+            runtime: &self.runtime,
+            prompt: "go",
+            attachments: &[],
+            role: "Planner",
+            harness_kind: CLAUDE,
+            harness_path: "adapter",
+            harness_version: "1",
+            agent_path: "agent",
+            agent_version: "1",
+            settings: &settings,
+            prompt_version: None,
+            instructions_version: None,
+            standards_version: None,
+            standards_additions_version: None,
+            focus: None,
+            dequeue: None,
+        };
+        shadows_core::Turns::start_turn_for_test(&self.storage, &ctx("turn.start"), turn)
+            .await
+            .unwrap()
+            .operation_id
+    }
+
+    async fn run(&self, op: &OperationId) {
+        shadows_core::Turns::mark_operation_started_for_test(&self.storage, op, &self.runtime)
+            .await
+            .unwrap();
+    }
+
+    async fn running(&self, begun_by: BegunBy, account: &AccountKey) -> OperationId {
+        let op = self.pending(begun_by, account).await;
+        self.run(&op).await;
+        op
+    }
+
+    async fn complete(&self, op: &OperationId) {
+        shadows_core::Turns::mark_operation_completed_for_test(
+            &self.storage,
+            op,
+            serde_json::json!({}),
+            &Default::default(),
+        )
+        .await
+        .unwrap();
+    }
+
+    async fn cut(&self, op: &OperationId, cut: &LimitCut) {
+        shadows_core::Turns::mark_operation_cut_for_test(&self.storage, op, "limit", cut)
+            .await
+            .unwrap();
+    }
+
+    async fn waits(&self, account: &AccountKey) -> bool {
+        let mut conn = self.storage.reader().acquire().await.unwrap();
+        Harness::waits_in(&mut conn, CLAUDE, Some(account))
+            .await
+            .unwrap()
+            .is_some()
+    }
+}
+
+fn cut_on(account: &AccountKey) -> LimitCut {
+    LimitCut {
+        resets_at: Some(1_795_479_600),
+        reported: true,
+        account: Some(account.clone()),
+    }
+}
+
+#[tokio::test]
+async fn a_limit_cut_is_kept_with_its_turn() {
+    let fx = Limits::new().await;
+    let a = account("a");
+    let op = fx.running(BegunBy::Person, &a).await;
+    fx.cut(&op, &cut_on(&a)).await;
+    fx.storage.close().await.unwrap();
+
+    let path = fx._tmp.path().join("s.sqlite3");
+    let storage = std::sync::Arc::new(Storage::open(&path).await.unwrap());
+    let read = shadows_core::Turns::get_operation_for_test(&storage, &op)
+        .await
+        .unwrap();
+    assert_eq!(read.status_kind, "Failed");
+    assert_eq!(read.failure_stage.as_deref(), Some("Run"));
+    assert_eq!(read.limit, Some(cut_on(&a)));
+    storage.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn the_reset_time_follows_the_rule() {
+    let fx = Limits::new().await;
+    let harness = fx.harness();
+    let (a, b) = (account("a"), account("b"));
+    const NOW: i64 = 1_000;
+    const FIVE: i64 = 2_000;
+    const SEVEN: i64 = 9_000;
+    let window = |utilization, resets_at| {
+        Some(LimitWindow {
+            utilization,
+            resets_at,
+        })
+    };
+    let reported = harness.limit_cut(CLAUDE, Some(&a), Some(FIVE), NOW).await;
+    let reported = reported.unwrap();
+    assert_eq!((reported.resets_at, reported.reported), (Some(FIVE), true));
+    assert_eq!(reported.account, Some(a.clone()));
+    // A reported time already past is no time.
+    let past = harness.limit_cut(CLAUDE, Some(&a), Some(NOW), NOW).await;
+    assert_eq!(past.unwrap().resets_at, None);
+    for (five_hour, seven_day, expected) in [
+        (window(0.97, FIVE), window(0.92, SEVEN), Some(FIVE)),
+        (window(1.0, FIVE), None, Some(FIVE)),
+        (window(1.0, FIVE), window(1.0, SEVEN), Some(SEVEN)),
+        (window(1.0, FIVE), window(0.99, SEVEN), Some(FIVE)),
+        (window(0.5, FIVE), None, None),
+        (window(1.0, NOW - 1), None, None),
+    ] {
+        let limits = AccountLimits {
+            five_hour,
+            seven_day,
+            observed_at: "2026-12-23T10:00:00Z".into(),
+        };
+        harness
+            .record_limits(CLAUDE, Some(&a), &limits)
+            .await
+            .unwrap();
+        let cut = harness
+            .limit_cut(CLAUDE, Some(&a), None, NOW)
+            .await
+            .unwrap();
+        assert_eq!(
+            (cut.resets_at, cut.reported),
+            (expected, false),
+            "{limits:?}"
+        );
+    }
+    let full = AccountLimits {
+        five_hour: window(1.0, FIVE),
+        seven_day: None,
+        observed_at: "2026-12-23T10:00:00Z".into(),
+    };
+    for stored in [Some(&b), None] {
+        harness.record_limits(CLAUDE, stored, &full).await.unwrap();
+    }
+    for other in [Some(&a), None] {
+        harness
+            .record_limits(
+                CLAUDE,
+                Some(&a),
+                &AccountLimits {
+                    five_hour: window(0.1, FIVE),
+                    ..full.clone()
+                },
+            )
+            .await
+            .unwrap();
+        let cut = harness.limit_cut(CLAUDE, other, None, NOW).await.unwrap();
+        assert_eq!(cut.resets_at, None, "another account's or an unknown one's");
+    }
+    fx.storage.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn an_account_waits_until_a_later_turn_completes() {
+    let fx = Limits::new().await;
+    let (a, b) = (account("a"), account("b"));
+    let before = fx.running(BegunBy::Person, &a).await;
+    let notice = fx.pending(BegunBy::Shadows, &a).await;
+    let first = fx.running(BegunBy::Person, &a).await;
+    // The provider's time is long past: time alone frees nothing.
+    let passed = LimitCut {
+        resets_at: Some(1),
+        ..cut_on(&a)
+    };
+    fx.cut(&first, &passed).await;
+    assert!(fx.waits(&a).await);
+    assert!(!fx.waits(&b).await, "another account is free");
+
+    fx.complete(&before).await;
+    assert!(fx.waits(&a).await, "a turn running since before the cut");
+    fx.run(&notice).await;
+    fx.complete(&notice).await;
+    assert!(
+        fx.waits(&a).await,
+        "a notice's turn that was already on its way"
+    );
+    let shadows = fx.running(BegunBy::Shadows, &a).await;
+    fx.complete(&shadows).await;
+    assert!(fx.waits(&a).await, "a turn Shadows began after it");
+    let elsewhere = fx.running(BegunBy::Person, &b).await;
+    fx.complete(&elsewhere).await;
+    assert!(fx.waits(&a).await, "the person's on another account");
+
+    let person = fx.running(BegunBy::Person, &a).await;
+    fx.complete(&person).await;
+    assert!(!fx.waits(&a).await, "the person's, begun after it");
+    fx.storage.close().await.unwrap();
 }

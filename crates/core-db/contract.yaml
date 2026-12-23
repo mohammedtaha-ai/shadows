@@ -1,3 +1,4 @@
+# 0106 adds operation.limit_json (Operations), run_attempts.limit_json (Runs), agent_invocation.begun_by and account_wait (Harness).
 # 0105 keys harness_limit by CLI and account, creates harness_account and adds agent_invocation.account, owned by Harness.
 # 0104 creates run_attempt_saved, owned by Runs: the uncommitted files an attempt left when it ended without a commit.
 # 0103 adds withdrawn_at to the three proposal tables and design_decisions, owned by Design: an agent took back its own card.

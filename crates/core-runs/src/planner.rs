@@ -8,6 +8,7 @@ use crate::diff::MAX_LINES;
 use crate::model::{Attempt, AttemptFile, AttemptId, DoneMark, FileDiff};
 use crate::{Runs, RunsError};
 use core_grants::{Grant, GrantKind};
+use core_operations::OperationId;
 use core_plans::{Plan, WorkflowId};
 
 impl Runs {
@@ -143,7 +144,20 @@ impl Runs {
     ) -> Result<Attempt, RunsError> {
         let plan = self.planner_plan(grant, workflow).await?;
         let command = format!("planner-start-{}", AttemptId::generate());
-        self.start(command, workflow, plan.version, task).await
+        let asked_by = self.asked_by(grant).await?;
+        let begun_by = self.inner.turns.begun_by(asked_by.as_ref()).await?;
+        self.start_with(command, workflow, plan.version, task, false, begun_by)
+            .await
+    }
+
+    /// The Planner's running turn that makes this call; an external agent has no turn of ours.
+    pub(crate) async fn asked_by(&self, grant: &Grant) -> Result<Option<OperationId>, RunsError> {
+        match (&grant.kind, &grant.thread_id) {
+            (GrantKind::Thread, Some(thread)) => {
+                Ok(self.inner.operations.running_for(thread).await?)
+            }
+            _ => Ok(None),
+        }
     }
 
     /// One executor for every task of `tasks`, under the caller's `command_id`: a retry with the

@@ -3,6 +3,7 @@ use crate::{OperationId, Operations};
 use core_db::{Actor, StorageError};
 use core_runtime::RuntimeInstanceId;
 use core_threads::ThreadId;
+use shadows_agent::events::LimitCut;
 use sqlx::SqliteConnection;
 
 impl Operations {
@@ -114,22 +115,26 @@ impl Operations {
         .await
     }
 
+    /// `limit` is the usage limit that cut the turn, when one did.
     pub async fn failed_in(
         conn: &mut SqliteConnection,
         op_id: &OperationId,
         stage: &str,
         reason: &str,
+        limit: Option<&LimitCut>,
         ts: &str,
     ) -> Result<Transition, StorageError> {
+        let limit = limit.map(serde_json::to_string).transpose()?;
         let before = Before::read_before(conn, op_id).await?;
         let affected = sqlx::query(
             "UPDATE operation
                         SET status_kind = 'Failed', failure_stage = ?, failure_reason = ?,
-                            finished_at = ?
+                            limit_json = ?, finished_at = ?
                       WHERE id = ? AND status_kind IN ('Pending','Running')",
         )
         .bind(stage)
         .bind(reason)
+        .bind(limit)
         .bind(ts)
         .bind(op_id.as_str())
         .execute(&mut *conn)

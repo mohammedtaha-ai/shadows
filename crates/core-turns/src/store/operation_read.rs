@@ -44,6 +44,7 @@ fn into_operation(
         failure_stage: r.failure_stage,
         failure_reason: r.failure_reason,
         interrupt_reason: r.interrupt_reason,
+        limit: r.limit,
         cancel_requested_at: r.cancel_requested_at,
         created_at: r.created_at,
         started_at: r.started_at,

@@ -121,8 +121,8 @@ pub use core_threads::{
     ThreadEntryKind, ThreadId, Threads, WorkflowRef,
 };
 pub use core_turns::{
-    Asked, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption, Queued,
-    QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
+    Asked, BegunBy, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption,
+    Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
 };
 pub use core_usage::{ModelUsage, ProviderUsage, Usage, UsageReport};
 pub use error::{CoreError, ErrorCode};
@@ -130,6 +130,7 @@ pub use error::{CoreError, ErrorCode};
 // `shadows-http` serializes. Re-exported so no adapter depends on
 // `shadows-agent`; adapters serialize the same schema name.
 pub use shadows_agent::choices::SessionChoices;
+pub use shadows_agent::events::LimitCut;
 pub use shadows_agent::events::{CallKind, CallStatus, DiffHunk, DiffLine, DiffOp, ToolCallCard};
 pub use shadows_agent::events::{TodoItem, TodoListCard, TodoStatus, ToolLive};
 pub use shadows_agent::profile::ClaudeProfile;

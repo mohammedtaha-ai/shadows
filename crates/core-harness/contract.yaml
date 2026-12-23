@@ -187,6 +187,7 @@ modules:
   error.rs: harness failure vocabulary
   owners.rs: harness configuration dependencies
   access.rs: live session owner operations
+  wait.rs: the wait a usage limit puts on an account
   account.rs: the account each CLI is signed in to
   store/invocation.rs: invocation transaction entry points
   model.rs: public harness values with unchanged schema description metadata
@@ -563,6 +564,19 @@ functions:
       now (Claude's CLI beside the opening, Codex on the thread's own connection): another known
       account closes it, under its lease, and resumes the same native session; an unknown one keeps
       it. Tested by sessions.rs::a_changed_account_reopens_the_session.
+    limit_cut: >
+      (&self, kind, account, rejected_until, now) -> LimitCut. A reported reset still to come is
+      reported: true, the only way to it. Otherwise an estimate from that account's own open windows:
+      the latest reset of the full ones, else that of the fullest from 90%, else no time. An unknown
+      account estimates nothing. Tested by operation_lifecycle.rs::the_reset_time_follows_the_rule.
+    account_wait: >
+      begin_wait_in, in the write that ends a cut turn, starts the wait of the account the turn ran
+      on (agent_invocation); a new cut moves its time on. end_wait_in, in the write that completes a
+      turn, ends it only for a turn the person began (begun_by) that was recorded after the cut
+      (operation.created_at, never started_at: a notice's turn may be Pending before a cut and run
+      after it). Time passing ends nothing. waits_in reads it. Tested by
+      operation_lifecycle.rs::an_account_waits_until_a_later_turn_completes.
+    begun_by_in: Whom a recorded turn acts for, the person or Shadows; a turn that recorded none acts for Shadows.
     current_account: >
       (&self, kind) -> Option<AccountKey>. Asks the CLI on a process of its own, at most 5 s, and
       writes nothing (no GET changes state); an opening and a turn's start keep the account last

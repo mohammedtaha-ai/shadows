@@ -123,6 +123,9 @@ struct Inner {
     /// One lock per executor thread: a question's send, a release and a
     /// return's start never interleave on it.
     messaging: tokio::sync::Mutex<std::collections::HashMap<ThreadId, Arc<tokio::sync::Mutex<()>>>>,
+    /// The Planner's turn that asked each question not yet sent, by question id; never
+    /// stored: after a restart the question acts for no one's turn.
+    askers: Mutex<std::collections::HashMap<String, core_operations::OperationId>>,
     /// Fires after each new `run_author_report` row commits, for an external author's wait.
     author_reports: tokio::sync::Notify,
     /// One lock per project: Shadows runs one check at a time there.
@@ -176,6 +179,7 @@ impl Runs {
         Self {
             inner: Arc::new(Inner {
                 messaging: tokio::sync::Mutex::new(std::collections::HashMap::new()),
+                askers: Mutex::new(std::collections::HashMap::new()),
                 checking: tokio::sync::Mutex::new(std::collections::HashMap::new()),
                 confirming: Mutex::new(std::collections::HashMap::new()),
                 check_holders: Mutex::new(std::collections::HashMap::new()),

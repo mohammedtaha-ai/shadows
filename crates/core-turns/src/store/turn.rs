@@ -55,6 +55,8 @@ pub struct NewTurn<'a> {
     pub focus: Option<&'a Focus>,
     /// The waiting message this turn sends, taken in the same transaction.
     pub dequeue: Option<Dequeue<'a>>,
+    /// Who the turn acts for.
+    pub begun_by: core_harness::BegunBy,
 }
 
 /// What the command recorded; `replayed` when it had already happened.
@@ -123,6 +125,7 @@ impl super::TurnsStore {
     ) -> Result<StartedTurn, crate::TurnsError> {
         let snapshot = turn.aylul_usage.cloned();
         let account = turn.account.cloned();
+        let begun_by = turn.begun_by;
         let (ctx, ts) = (ctx.clone(), Storage::now());
         let thread = turn.thread_id.clone();
         let runtime = turn.runtime.clone();
@@ -216,6 +219,7 @@ impl super::TurnsStore {
                             },
                             snapshot: snapshot.as_ref(),
                             account: account.as_ref(),
+                            begun_by,
                         },
                         &ts,
                     )
