@@ -61,6 +61,7 @@ external_connection_project :: grants
 run_attempts :: runs
 run_task_marks :: runs
 run_attempt_context :: runs
+run_attempt_saved :: runs
 run_lessons :: runs
 message :: messages
 message_cursor :: messages

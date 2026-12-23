@@ -2,8 +2,10 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useLocation } from '@tanstack/react-router'
 import { useState } from 'react'
+import { refusedByClash } from '@/api/runs'
 import { planQuery } from '@/api/workflows'
 import { ErrorLine } from '../error-line'
+import { AttemptFiles, SavedAttempts } from './attempt-files'
 import { DetailsTab } from './details-tab'
 import { DiffTab } from './diff-tab'
 import { ExecutorSettings } from './executor-settings'
@@ -32,6 +34,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   const hash = useLocation({ select: (l) => l.hash })
   const [tab, setTab] = useState<Tab>(hash.replace(/^#/, '').startsWith('attempt-') ? 'Report' : 'Details')
 
+  const [selected, setSelected] = useState<string | null>(null)
   const failure = run.error ?? plan.error
   if (run.data === undefined || plan.data === undefined) {
     return (
@@ -42,19 +45,26 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   }
   const planTask = plan.data.tasks.find((t) => t.number === taskNumber)
   if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">This plan has no T{taskNumber}.</div>
-  const actionError = start.error ?? stop.error ?? done.error
+  const latest = run.data.latest
+  const history = (attempts.data ?? []).filter(item => item.id !== latest?.id)
+  const all = latest ? [latest, ...history] : history
+  const active = all.find(item => item.id === selected) ?? latest
+  // The clash block says it and goes when the clash does; the refused Start would stay behind it.
+  const startError = refusedByClash(start.error) ? null : start.error
+  const actionError = startError ?? stop.error ?? done.error
   const busy = start.isPending || stop.isPending || done.isPending || executor.isPending
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       <TaskHeader projectId={projectId} workflowId={workflowId} planTitle={plan.data.title} task={taskNumber}
         title={planTask.title} run={run.data} error={actionError} busy={busy}
-        onStart={() => { start.mutate() }} onStop={(id) => { stop.mutate(id) }}
+        onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }} />
+      <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab('Run') }} />
       <div role="tablist" className="flex gap-1 border-b border-border px-6">
         {TABS.map((name) => (
           <button key={name} type="button" role="tab" aria-selected={tab === name}
-            onClick={() => { setTab(name) }}
+            onClick={() => { setSelected(null); setTab(name) }}
             className={`px-3 py-2 text-sm ${tab === name ? 'border-b-2 border-accent-line font-semibold' : 'text-muted-foreground'}`}>
             {name}
           </button>
@@ -63,7 +73,10 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
       <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'Details' && <DetailsTab task={planTask} projectId={projectId} delivery={plan.data.delivery} executor={<ExecutorSettings saved={run.data.executor}
           pending={executor.isPending} error={executor.error} save={executor.mutateAsync} />} />}
-        {tab === 'Run' && <RunTab attempt={run.data.latest} projectId={projectId} />}
+        {tab === 'Run' && <>
+          {active && <AttemptFiles key={'files-' + active.id} attempt={active} attempts={all} select={setSelected} />}
+          <RunTab key={'thread-' + active?.id} attempt={active} projectId={projectId} />
+        </>}
         {tab === 'Diff' && <DiffTab attempt={run.data.latest} />}
         {tab === 'Report' && <ReportTab attempts={attempts.data ?? []} workflowId={workflowId}
           version={version} task={taskNumber} />}

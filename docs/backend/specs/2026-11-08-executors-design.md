@@ -154,7 +154,41 @@ confirms it with this spec.
 
 **Stop.** Mohammed may Stop at any time. Stop cancels the running turn and confirms it ended,
 as the Planner's Stop does today. An attempt stopped before its commit has no commit; its
-working-tree changes stay in the folder and are named in the Report.
+working-tree changes are set aside as below.
+
+**What an attempt leaves (amended 2026-12-21).** An attempt that ends without a commit, by Stop,
+a failed turn or a conflict, has the uncommitted files inside its `writes` set aside before its
+scope is freed, so the folder is clean for the next task and its checks.
+
+- The copy is a commit under `refs/shadows/saved/<attempt id>`: in no branch, and not in the
+  person's stash list. What was staged is kept as the copy's second parent.
+- Each file is recorded, then copied, then put back as HEAD has it. A failed copy changes no
+  file. A file changed after the copy is left as it is, and the attempt's record says so.
+- Files outside `writes`, the person's staged files and stashes, the branch and HEAD are never
+  touched. A committed attempt saves nothing.
+- A check blocked by another task's paths names the holding attempt, or a released attempt
+  if both the folder and staged versions still match a recorded leftover. Otherwise the source
+  is unknown. The inconclusive verdict and retry rules stay the same.
+- The file list reads the captured contract, writes and up to 500 changes in path order with
+  their source. A folder observation shows scope only. A leftover that differs in the folder
+  or in the index has an unknown source.
+- The Planner and the external author hear how many files were set aside for the next Start.
+  The notice card lists these separately from paths left in the folder.
+- Stop does not wait for a running check: the scope stays held until the check ends, then the
+  files are set aside.
+
+**The next attempt gets them back (amended 2026-12-21).** When the same task starts again, in this
+version or a later one that carries it (recorded ancestry, not the number), its newest copy is put
+back after the start is admitted and before the session opens. The first prompt names the attempt
+that left the files.
+
+- It is all or nothing. Start is refused with `saved_clash` while a saved file has uncommitted
+  changes in the folder, was committed since, or is outside this version's `writes`; the task page
+  names each file with its reason.
+- The person clears those files, or starts without the saved ones (`without_saved`). That is
+  recorded, no later start asks again, and the copy stays. A project agent has no such choice.
+- A return that fails halfway is undone, the attempt is `Failed` with the reason, and the copy stays
+  whole. When the undo fails too, the scope stays held until a Stop or a restart undoes it.
 
 ### 5.1 The Planner judges (Mohammed, 2026-11-11)
 
@@ -621,7 +655,9 @@ this spec; each is marked as the controller's, not his.
    Commits go to whatever branch the folder has checked out; Shadows never switches it.
 3. **Restart.** A running attempt found on startup becomes `Interrupted`: with no accepted
    report Shadows recorded no commit, and git is not searched (amended 2026-11-09, §7). Its
-   process is gone; its uncommitted changes stay in the folder. An attempt whose session fails
+   process is gone. Before notices or checks, a background pass keeps the scope until it has
+   saved the leftovers (§5), finished cleaning any durable copy, or undone an incomplete return.
+   An absent folder releases the scope. Recovery preserves edits made since the copy. An attempt whose session fails
    to open, or whose turn ends without an accepted report, is `Failed` with that reason. Each attempt is bound to its turn's operation. It does not count toward the cap
    and does not climb the ladder. The Report tab shows it; Start begins a new attempt in a new
    session. Runs reconciles this on startup through Operations.

@@ -17,7 +17,7 @@ impl Runs {
         plan: &Plan,
         task: u32,
     ) -> Result<StartAnswer, RunsError> {
-        let checked = match self.checks(&plan.id, plan.version, task).await {
+        let checked = match self.checks(&plan.id, plan.version, task, false).await {
             Ok(crate::start::Checked {
                 plan: admitted,
                 content,
@@ -57,11 +57,16 @@ impl Runs {
                 allowed: true,
                 code: None,
                 reason: None,
+                clash: Vec::new(),
             }),
             Err(error) if error.refuses_start() => Ok(StartAnswer {
                 allowed: false,
                 code: Some(error.code().to_string()),
                 reason: Some(error.to_string()),
+                clash: match error {
+                    RunsError::SavedClash { files } => files,
+                    _ => Vec::new(),
+                },
             }),
             Err(error) => Err(error),
         }

@@ -1,8 +1,11 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Check, CircleCheck } from 'lucide-react'
-import { awaitingJudgment, stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
+import { attemptFinishing, awaitingJudgment,stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { ConfirmPanel } from '../confirm-panel'
+import { StopExecutor } from '../conversation'
 import { ErrorLine } from '../error-line'
 import { attemptLabel } from './use-task-run'
 
@@ -21,11 +24,13 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
   run: TaskRun
   error: Error | null
   busy: boolean
-  onStart: () => void
+  onStart: (withoutSaved: boolean) => void
   onStop: (attemptId: string) => void
   onDone: (done: boolean, reason?: string) => void
 }) {
   const [reason, setReason] = useState('')
+  const [skip, setSkip] = useState<string | null>(null)
+  const conflict = JSON.stringify([run.latest?.id, run.start.clash])
   const running = run.latest?.state === 'running'
   return (
     <header className="border-b border-border px-6 py-4">
@@ -68,17 +73,39 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {running && run.latest !== null ? (
-          <Button size="sm" disabled={busy} onClick={() => { onStop(run.latest!.id) }}>Stop</Button>
+          <StopExecutor key={run.latest.id} task={task} busy={busy} stop={() => onStop(run.latest!.id)} />
         ) : (
-          <Button size="sm" disabled={!run.start.allowed || busy} onClick={onStart}>Start</Button>
+          <Button size="sm" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}>Start</Button>
         )}
-        {!running && !run.start.allowed && run.start.reason !== null && (
-          <span dir="auto" className="text-xs text-muted-foreground">{run.start.reason}</span>
+        {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
+          <span dir="auto" className="text-xs text-muted-foreground">
+            {attemptFinishing(run) ? 'The attempt is finishing and its files are being set aside.' : run.start.reason}
+          </span>
         )}
         <Button size="sm" variant="outline" disabled={busy} onClick={() => { onDone(!run.done, run.done ? undefined : reason || undefined) }}>
           {run.done ? 'Mark not done' : 'Mark done'}
         </Button>
       </div>
+      {!running && run.start.code === 'saved_clash' && (
+        <div className="mt-2 space-y-2 text-xs">
+          <p className="font-medium">Resolve these conflicts to restore the saved files, or start without them.</p>
+          <ul className="max-h-28 space-y-1 overflow-y-auto">{run.start.clash.map(file => <li key={file.path}>
+            <bdi className="break-all font-mono">{file.path}</bdi> · {{
+              changed: 'Changed in the folder', committed: 'Committed since the save',
+              outside_writes: 'Outside this version’s files',
+            }[file.why]}
+          </li>)}</ul>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setSkip(conflict)}>Start without them</Button>
+          <Dialog open={skip === conflict} onOpenChange={open => { if (!open) setSkip(null) }}>
+            <DialogContent>
+              <ConfirmPanel presentation={{ kind: 'dialog' }} question="Start without the saved files?"
+                description="The executor starts from the files as they are now. The saved files are kept aside."
+                error={null} pending={busy} confirmLabel="Start without them"
+                onConfirm={() => { setSkip(null); onStart(true) }} />
+            </DialogContent>
+          </Dialog>
+        </div>
+      )}
       {!run.done && <label className="mt-3 block max-w-xl space-y-1 text-xs text-muted-foreground">
         <span>Completion reason (optional; explain any checks you accept after review)</span>
         <textarea aria-label="Completion reason" value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy}

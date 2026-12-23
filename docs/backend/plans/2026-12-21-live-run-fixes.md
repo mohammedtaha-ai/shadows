@@ -1,9 +1,9 @@
 # Fixes from the Nabd live run: Plan
 
 Status: §1 and §2 are **on `main`** in PR #86 (`a8b8610`) and no longer hold open tasks; their full text is in Git at
-`6830196`. §3 (L1 to L4) was **decided** by Mohammed on 2026-12-21 and is **not built**: each Large fix needs its own
-plan, approved by Mohammed, before it enters `docs/backend/stages.md`. This file stays until L1 to L4 are built or
-replanned.
+`6830196`. In §3, L2 is **on `main`** in PR #87 (`e94efa9`). L4 is implemented on the local branch.
+L1 and L3 were **decided** by Mohammed on 2026-12-21 and are **not built**: each Large fix needs its own plan, approved by Mohammed, before it enters
+`docs/backend/stages.md`. This file stays until L1, L3, L4 and L5 are built or replanned.
 
 **Source:** [the Nabd live run findings](../../evidence/2026-12-21-nabd-live-run.md),
 2026-12-19 → 21, items 1–58. Each task cites the findings it answers as `(F12)`.
@@ -41,7 +41,7 @@ Built, and removed from the stages files (their Shipped table row names this mer
 
 ## 3 · Large fixes (decided by Mohammed 2026-12-21; each gets its own plan before stages)
 
-### L1 · Wake the Planner less (F2, F9, F15, F29, F32)
+### L1 · Wake the Planner less (F2, F9, F15, F29, F32, F46)
 
 The Opus Planner thread was about 92% of the run's cache-read tokens (28.0M of 30.4M). Its
 context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
@@ -53,20 +53,51 @@ context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
    it once (`Turns`, with `Runs` notices).
 3. `vision_propose` takes a list, so one field's cards are one call (`Design`, MCP).
 4. The plan page's spend line adds the Planner's wakes and cache-read tokens for that plan.
+5. **Continue after a usage limit** (F46; added by Mohammed on 2026-12-21). When the provider's limit
+   cut a turn, the conversation and the task it cut show a "Continue" button, enabled once the
+   limit has reset. One press resumes the work: the Planner's turn, or a new attempt at the task,
+   which gets its saved files back (L4). Shadows never resumes by itself, because that spends the
+   person's limit without asking.
+   - **A state of its own: "Waiting for the limit to reset"**, with the time, instead of "Failed".
+     It is shown on the conversation, the task and the plan.
+   - **The reset time is already stored.** `Harness::latest_limits` keeps each CLI's five-hour and
+     seven-day windows with `resets_at` (`harness_limit`), as the CLI reports them. The live run
+     read it only from the provider's message.
+   - **A limit stops everything on that account**, not one task. Executors on the same CLI wait
+     together, so the page says it once. A task can go on by choosing an executor on another
+     provider.
+   - **The cases** (Codex's review, 2026-12-21):
 
-**Decided (2026-12-21):** as proposed. An approval does not wake the Planner by itself; it
+     | Case | What Shadows does |
+     |---|---|
+     | The limit cuts a turn that was changing files | L4 saves them; the task waits |
+     | Another provider's executors | They go on |
+     | The limit has reset | "Continue" is enabled; nothing starts by itself |
+     | The reset time is unknown | The state says so, and "Continue" stays enabled |
+     | Shadows is closed while a task waits | The waiting state is there after the restart |
+
+   - **The limit is stored for each CLI, not for each account** (`harness_limit` is keyed by
+     `harness_kind`). Two accounts on one CLI would overwrite each other. L1's plan says whether it
+     adds the account or names this as its limit.
+   - Resuming by itself, as a setting the person switches on, is a later idea and not in L1.
+   - **For L1's plan to settle:** how a turn cut by the limit is told from any other failure (by a
+     code from the CLI, not by reading its message), whether the window is always reported when the
+     limit is hit.
+
+**Decided (2026-12-21):** as proposed, with item 5 added the same day. An approval does not wake the Planner by itself; it
 rides the next wake. The person can still wake it now from the card. **Done when:** the same Setup + Accounts brief costs at least 40% fewer Planner
 cache-read tokens, with the same corrections found.
 
-### L2 · What "Waiting for you" lists (F18, F52)
+### L2 · What "Waiting for you" lists (F18, F52) · built in PR #87 (`e94efa9`)
 
 `Design::waiting` lists only external agents' proposals (`grant_id` set), so the page said
 "Nothing is waiting for you" while the Planner's D1, D2 and B8 waited. **Decision needed:** list
 the Planner's pending cards and decisions too (grouped by thread, linking back to the card), or
 rename the page to what it is.
 
-**Decided (2026-12-21):** list them ([its plan](2026-12-21-l2-waiting-for-you.md), proposed). The page shows everything waiting on the person, the
-Planner's pending cards and decisions included. It also takes what B-312 left: a Planner tool
+**Decided (2026-12-21) and built (PR #87, `e94efa9`):** list them ([its plan](2026-12-21-l2-waiting-for-you.md), kept
+for F-196 and the live checks it still lists). The page shows everything waiting on the person, the
+Planner's pending cards and decisions included. It also took what B-312 left: a Planner tool
 to withdraw its own card, and F5 (a pending map proposal stays valid when an approved vision
 change touches no goal it serves).
 
@@ -98,15 +129,27 @@ tasks' checks then read "inconclusive". **Options:**
 (b) fits what we saw and is smaller. (a) also allows truly parallel work. Either way, Stop
 asks for confirmation and says what happens to the files.
 
-**Decided (2026-12-21):** (b), with the Stop confirmation.
+**Decided (2026-12-21):** (b), with the Stop confirmation. [Its plan](2026-12-21-l4-save-a-stopped-attempt.md)
+is implemented locally (B-321 to B-326, F-200, F-201), including the file list per attempt.
+
+### L5 · One map of the project, from its goals to its files (Mohammed, 2026-12-21)
+
+The State page is a list of counts. Mohammed asked for one drawing that joins the vision, the plans,
+the tasks, their files and their executors. [Its plan](2026-12-21-l5-project-map.md) is a draft. It
+comes after L4, whose list of an attempt's files it reads.
+
+### Order (Mohammed, 2026-12-21)
+
+L4 → L1 → L5's slice 1 → L3 → L5's slice 2. After them, L6: what a change to a file affects. It is an
+idea in [the future list](../../core/future.md) and has no plan.
 
 ### Web defects to schedule with these
 
-- Some assistant lines render twice (F3, F23, F29).
-- Mockup labels "Screen E6 · r2" vs "Approve revision 1" (F26).
-- The preview's state bar covers the form at 1440×900 (F25).
-- The designer has no model picker and inherits the last one (F24).
-- Installing the designer agent leaves `.claude/` untracked in the project (F35).
+- Some assistant lines render twice (F3, F23, F29): **open**, F-196 in the L2 plan; not reproduced.
+- Mockup labels "Screen E6 · r2" vs "Approve revision 1" (F26): done in PR #87 (F-197).
+- The preview's state bar covers the form at 1440×900 (F25): done in PR #87 (B-320, F-198); its live check is not run.
+- The designer has no model picker and inherits the last one (F24): done in PR #87 (F-199).
+- Installing the designer agent leaves `.claude/` untracked in the project (F35): done in PR #87 (B-319).
 
 ## What the run showed works (keep)
 

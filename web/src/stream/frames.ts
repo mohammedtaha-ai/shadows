@@ -178,6 +178,8 @@ export function readAttemptNotice(value: unknown): AttemptNotice | null {
     report: textOrNull(value.report),
     reason: textOrNull(value.reason),
     last_addition: value.last_addition === true,
+    ...(Array.isArray(value.saved_files) && value.saved_files.every(f => typeof f === 'string')
+      ? { saved_files: value.saved_files as string[] } : {}),
     left_files: Array.isArray(value.left_files) && value.left_files.every((f) => typeof f === 'string')
       ? (value.left_files as string[])
       : null,

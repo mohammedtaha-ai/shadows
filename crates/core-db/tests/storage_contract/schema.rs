@@ -119,6 +119,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "queued_message",
             "run_agent_messages",
             "run_attempt_context",
+            "run_attempt_saved",
             "run_attempts",
             "run_author_report",
             "run_checks",
@@ -160,7 +161,8 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0075 the code record's verdicts, 0076 the code record, \
          0080 the project's Planner switches, 0090 project agent setup, \
          0091 Codex designer settings, 0092 design session offers, \
-         0093 mockup revisions, 0096 design target suggestion resolutions)"
+         0093 mockup revisions, 0096 design target suggestion resolutions, \
+         0104 the files an ended attempt left)"
     );
 
     storage.close().await.unwrap();

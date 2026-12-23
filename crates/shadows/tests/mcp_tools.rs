@@ -1230,7 +1230,7 @@ async fn task_start_status_matches_the_task_read() {
     let expected = serde_json::to_value(task.start).unwrap();
     assert_eq!(
         expected,
-        json!({"allowed": true, "code": null, "reason": null})
+        json!({"allowed": true, "code": null, "reason": null, "clash": []})
     );
     for _ in 0..2 {
         assert_eq!(

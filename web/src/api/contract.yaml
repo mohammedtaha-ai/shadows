@@ -94,10 +94,12 @@ code_record:
 runs:
   stoppedOnAdditionCap: True when the latest attempt is committed, carries a non-null addition, the task is not done and Core allows Start; the only place the web reads the cap, without counting additions.
   awaitingJudgment: True when the task's latest attempt is committed, the task is not done and Core refuses Start with task_busy (a task stopped on the cap may be started, so it does not wait); the only place the web reads it.
-  taskRunQuery: Read a task's run state; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
+  attemptFinishing: True when the latest attempt ended without a commit and Core still refuses Start with task_busy; the only place the web reads it.
+  refusedByClash: True when Core refused a Start with saved_clash.
+  taskRunQuery: Read a task's run state; no interval of its own (the task page adds one while Core answers saved_clash), TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
   attemptsQuery: Read a task's attempts, newest first; no interval, TaskProgressChanged refreshes it (invalidateTaskRun); use retryLost.
   projectExecutionsQuery: Reads one project's executions from GET /api/projects/{id}/executions. TaskProgressChanged and the project catch-up invalidate the exact project-executions key. The query has no interval.
-  startAttempt: Start an attempt on Core's saved choice using only the caller's command id; a refusal's ApiError message is Core's reason.
+  startAttempt: Start an attempt on Core's saved choice using the caller's command id and the person's explicit without_saved choice; a refusal's ApiError message is Core's reason.
   setTaskExecutor: Save the chosen CLI, model and effort with a caller-provided command id; a refusal retains Core's reason.
   invalidateExecutorChoices: Reconcile saved choices and readiness by refreshing task run queries.
   harnessCatalogQuery: Read the models and model-specific efforts for one CLI from Core.
@@ -105,6 +107,7 @@ runs:
   markTaskDone: Mark a task done or not done using the caller's command id.
   attemptFileQuery: Read one file as an attempt's commit holds it (GET /api/attempts/{id}/files?path=); ['runs', 'file', attemptId, path]; a refusal's ApiError message is Core's.
   attemptBriefQuery: Read the context an attempt received (GET /api/attempts/{id}/brief); ['runs', 'brief', id]; a historical attempt answers HTTP 409 context_not_recorded (contextNotRecorded tells it), which is final and not retried.
+  attemptChangesQuery: Reads GET /api/attempts/{id}/changes for the selected Run tab. TaskProgressChanged invalidates it. Poll every ten seconds only for a running attempt in a visible tab; a refusal's ApiError message is Core's.
   attemptConflictQuery: Read an attempt's reported contract conflict or null (GET /api/attempts/{id}/conflict); ['runs', 'conflict', id]; no interval; TaskProgressChanged refreshes it (invalidateAttemptReads), tested by checks_and_conflict_have_no_interval.
   aliases: AttemptBrief, TaskConflict, ConflictEvidence, ConsumerRef, TaskRun, Attempt, AttemptState, Need, AttemptFile, AttemptNotice (an executor's notice card) and DiffHunk are exported from the generated schemas; FileDiff and RunRefusal stay inside runs.ts.
 mcp_tool_rules:

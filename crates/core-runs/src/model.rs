@@ -236,6 +236,73 @@ pub struct Attempt {
     pub started_at: String,
     #[schema(required)]
     pub ended_at: Option<String>,
+    /// The uncommitted files it left when it ended without a commit; null when it left none.
+    /// They stay listed after a later attempt got them back.
+    #[schema(required)]
+    pub saved: Option<SavedWork>,
+}
+
+/// What an ended attempt left uncommitted, and what became of it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct SavedWork {
+    pub files: Vec<SavedFile>,
+    pub saved_at: String,
+    /// When a later attempt got the files back.
+    #[schema(required)]
+    pub restored_at: Option<String>,
+    /// The person started a later attempt without them.
+    pub skipped: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct SavedFile {
+    pub path: String,
+    pub state: SavedState,
+}
+
+/// Where a file an attempt left is now.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SavedState {
+    /// Copied, and out of the project folder.
+    Cleaned,
+    /// Copied, and changed since: the folder's own version stays there.
+    Kept,
+    /// Copied, but git could not take it out of the folder.
+    Failed,
+    /// Not copied: it is still in the folder.
+    Left,
+}
+
+/// A saved file that cannot be put back as things stand, and why.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct SavedClash {
+    pub path: String,
+    pub why: ClashReason,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ClashReason {
+    /// It has uncommitted changes in the project folder.
+    Changed,
+    /// A commit changed it since the files were saved.
+    Committed,
+    /// It lies outside what this version of the task may write.
+    OutsideWrites,
+}
+
+/// What an attempt did to a file, against the commit it worked on.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum FileChange {
+    Modified,
+    Added,
+    Deleted,
 }
 
 /// The recorded identity and display fields needed to inspect an executor.
@@ -548,12 +615,14 @@ pub struct StartAnswer {
     pub allowed: bool,
     /// The refusal's opaque id, the same a refused Start answers: `waiting`,
     /// `task_busy`, `overlap`, `not_git`, `dirty_scope`, `not_frozen`,
-    /// `superseded`, `archived` or `bad_scope`.
+    /// `superseded`, `archived`, `bad_scope` or `saved_clash`.
     #[schema(required)]
     pub code: Option<String>,
     /// The text to show beside Start.
     #[schema(required)]
     pub reason: Option<String>,
+    /// With `saved_clash`, each saved file that cannot be put back; empty otherwise.
+    pub clash: Vec<SavedClash>,
 }
 
 /// A task this one waits on through a `needs` link: a task of the same
@@ -584,6 +653,9 @@ pub struct FileDiff {
 /// and the executor's report (its last message when it failed).
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct AttemptNotice {
+    /// Cleaned paths set aside for the next attempt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub saved_files: Vec<String>,
     /// Uncommitted files left by a Stop or interruption; unknown when git failed.
     #[serde(default)]
     pub left_files: Option<Vec<String>>,

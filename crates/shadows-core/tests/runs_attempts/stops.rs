@@ -113,3 +113,58 @@ async fn an_owed_notice_is_sent_on_the_next_start() {
     assert_eq!(message.notice.unwrap().card["outcome"], "interrupted");
     f.finish().await;
 }
+
+async fn with_files(restart: bool) {
+    let f = fixture().await;
+    let planner = super::checks::prepare_planner(&f).await;
+    let (id, _) = f.begin(5).await;
+    f.put("web/a.txt", "unfinished\n");
+    if restart {
+        f.core.runs().recover().await.unwrap();
+    } else {
+        f.core.runs().stop(&id).await.unwrap();
+    }
+    let message = notice(&f, &planner).await;
+    let card = &message.notice.unwrap().card;
+    assert_eq!(card["saved_files"], serde_json::json!(["web/a.txt"]));
+    assert_eq!(card["left_files"], serde_json::json!([]));
+    assert!(
+        message
+            .prompt
+            .contains("uncommitted files (1) were set aside")
+    );
+    assert!(message.prompt.contains("when T5 starts again"));
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_stop_notice_names_what_was_set_aside() {
+    with_files(false).await;
+}
+
+#[tokio::test]
+async fn a_restart_notice_names_what_was_set_aside() {
+    with_files(true).await;
+}
+
+#[tokio::test]
+async fn a_notice_names_a_file_kept_in_the_folder() {
+    let f = fixture().await;
+    let planner = super::checks::prepare_planner(&f).await;
+    let (id, _) = f.begin(5).await;
+    f.put("web/a.txt", "unfinished\n");
+    f.put("web/b.txt", "other\n");
+    let (copied, go) = f.core.runs().gate_cleaning_for_tests();
+    let (result, ()) = tokio::join!(f.core.runs().stop(&id), async {
+        copied.await.unwrap();
+        f.put("web/b.txt", "person\n");
+        go.send(()).unwrap();
+    });
+    result.unwrap();
+    let message = notice(&f, &planner).await;
+    let card = &message.notice.unwrap().card;
+    assert_eq!(card["left_files"], serde_json::json!(["web/b.txt"]));
+    assert_eq!(card["saved_files"], serde_json::json!(["web/a.txt"]));
+    assert!(message.prompt.contains("web/b.txt"));
+    f.finish().await;
+}

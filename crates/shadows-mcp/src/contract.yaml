@@ -118,7 +118,9 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # inside a repository, and writes no project file. A Runs refusal
 # (already_git, no_folder, not_listed) leads its text. Tested by mcp_server::the_tool_list_depends_on_the_grant_kind
 # and, in Runs, runs_attempts::init.
-# task_start { workflow_id, task_number } calls Runs::start_for on the saved choice.
+# task_start { workflow_id, task_number } calls Runs::start_for on the saved choice. It has no
+# way to start without an earlier attempt's saved files: a saved_clash refusal says the person
+# decides on the task page.
 # task_start_status with the same arguments calls Runs::start_status_for and returns
 # StartAnswer. A Planner uses it for an individual task, including a retry. The read reserves
 # nothing. Tested by mcp_tools::task_start_status_matches_the_task_read.

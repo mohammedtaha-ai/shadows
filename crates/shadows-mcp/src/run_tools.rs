@@ -406,7 +406,9 @@ impl Shadows {
                        named. Shadows checks the task again as the Start button does (an approved \
                        version, its needs links done, a git folder, \
                        no overlapping task running) and answers the attempt, or the refusal \
-                       with its code. The executor works on its own; Shadows tells you in \
+                       with its code. On saved_clash tell the person which files stop it: starting \
+                       without them is their choice on the task page, not yours. The executor \
+                       works on its own; Shadows tells you in \
                        this conversation when its attempt ends. Then read `project_state`: its \
                        `next` says the step after this one."
     )]

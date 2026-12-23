@@ -12,15 +12,18 @@ obligations:
   - A task marked done by Core shows a green Done badge with a check icon; the badge does not infer completion from a committed attempt.
   - Each Report attempt says "Began from Start" for a null addition or "Carried on with the Planner's addition" with the addition shown as plain preserved text under its heading, dir auto, never markup (the_report_shows_the_planners_addition_as_plain_text).
   - The header shows "Stopped after the Planner's third addition; back to you" only when the API's stoppedOnAdditionCap holds; the web counts no additions (a_task_stopped_on_the_cap_does_not_wait, the_cap_message_is_absent_with_%s).
-  - Start's state and reason are `start.allowed` and `start.reason` from Core; the page holds no readiness rule.
-  - Details shows Core's saved CLI, model, effort and chooser beside the editable catalog choices. A refused save keeps the saved choice visible and shows Core's reason. Start sends only its command id.
+  - Start's state and reason are `start.allowed` and `start.reason` from Core, reworded only while an attempt is finishing; the page holds no readiness rule.
+  - Details shows Core's saved CLI, model, effort and chooser beside the editable catalog choices. A refused save keeps the saved choice visible and shows Core's reason. Start sends its command id and only sends without_saved after confirmation.
   - Changing models clears the editor's effort. A model with offered efforts waits for an enabled choice; a model without efforts sends null. Unavailable CLIs are disabled and failed catalogs can be retried.
   - The Run tab shows the CLI, model and effort recorded on the attempt.
   - Start and mark done keep their command id after a lost answer and make a new one after any answer.
   - A read Core refuses (a task it cannot find answers 404) shows Core's code and message at once in place of "Reading the task…"; the read is not retried (a_task_core_cannot_find_shows_its_message_and_reads_once).
   - The Report tab shows each attempt's `report` from Core as plain preserved text, never as markup, and nothing when it is null (the_report_shows_the_executors_report_as_plain_text, the_report_shows_nothing_extra_without_a_report).
   - The Report tab shares the plan-version usage query and displays the spent values for each attempt by its id. Unknown measurements stay unknown and partial measurements say so far. Only supplied durations are shown.
-  - Core records the attempt as running before it opens the executor's session and answers Start only after; TaskProgressChanged on the project stream refreshes the task, so the running attempt shows before Start answers (start_shows_running_while_core_opens_the_session). The task, its attempt list and the plan's progress have no interval.
+  - Core records the attempt as running before it opens the executor's session and answers Start only after; TaskProgressChanged on the project stream refreshes the task, so the running attempt shows before Start answers (start_shows_running_while_core_opens_the_session). The attempt list and the plan's progress have no interval, and the task has one only while Core answers saved_clash.
+  - While `start.code` is saved_clash the page reads the task again every 3 s, because no event reports a change in the project folder, and stops once it is not (a_clash_is_read_again_until_it_clears).
+  - A Start refused with saved_clash shows only the clash block and leaves no error behind it; every other Start, Stop or Mark done error shows (a_start_refused_by_a_clash_shows_only_the_clash_and_leaves_no_error).
+  - When the latest attempt ended without a commit and Core refuses Start as task_busy, the header says the attempt is finishing and its files are being set aside in place of Core's reason (a_busy_task_whose_attempt_is_%s_says_it_is_finishing).
   - The executor line's "Chosen by" names each Chooser value by name, none by default: you (person), the Planner (planner), an external agent (external) (the_executor_line_names_each_chooser).
   - The Run tab uses the conversation's shared RunTab export to follow the selected executor thread, including live tools and a committed attempt's turn that goes on to report. It takes the recorded harness and offers no composer, fork or permission response.
   - A committed task not marked done shows "Waiting for the Planner's judgment" and only while its latest attempt is committed, it is not marked done and Core refuses Start as task_busy (the Planner is still judging); it refreshes on TaskProgressChanged until it is marked or a new attempt starts. A task stopped on the cap (Start allowed) shows no waiting badge and is not read again (a_committed_task_waits_for_the_planners_judgment, a_task_marked_done_does_not_wait, a_task_stopped_on_the_cap_does_not_wait).
@@ -41,3 +44,7 @@ checks:
 # Reads list each declared path with the parts that own it (Map links), or "unmapped"
 # when Core names none; the plan's outcomes link to Roadmap. Absent delivery shows the
 # plain paths (the task page delivery links).
+
+stop_confirmation: The person confirms Stop and can explicitly start without a conflicting save. Each attempt shows its saved work and return status.
+
+attempt_files: The Run tab selects an attempt and shows its captured declarations, permitted writes and files with source and save state. A saved-work entry selects the attempt. Truncated results do not imply an absent file was unchanged.

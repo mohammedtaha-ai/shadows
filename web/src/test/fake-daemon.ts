@@ -255,7 +255,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
         })),
     'GET /api/workflows/w1/versions/1/tasks/1': o.taskRun ?? {
       task: 1, author_waiting: false, done: false, done_at: null, done_reason: null, latest: null, needs: [],
-      start: { allowed: true, code: null, reason: null },
+      start: { allowed: true, code: null, reason: null, clash: [] },
       executor: { harness: 'claude-code', model: 'fake-large', effort: 'high', chosen_at: 'now', chosen_by: 'planner' },
       confirmation: null,
     },
@@ -267,6 +267,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'PUT /api/workflows/w1/versions/1/tasks/1/done': o.markDone ??
       (() => Response.json({ code: 'command_conflict', reason: 'the command id was used for another request' }, { status: 409 })),
     'GET /api/attempts/a1/diff': o.attemptDiff ?? [],
+    'GET /api/attempts/a1/changes': { writes: [], declared: [], files: [], source: 'none', more: 0 },
     'GET /api/attempts/a1/checks': attemptChecksFixture(),
     'GET /api/attempts/a2/checks': attemptChecksFixture(),
     'GET /api/projects/p1/planner-instructions': () => Response.json(instructions),

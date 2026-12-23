@@ -277,7 +277,7 @@ Map proposals: decided with Mohammed on 2026-10-12, for PR 3.
     approved first. A change to an item it does not serve leaves it valid,
     and a goal added since is refused at approval by "Coverage", which names
     the goal; the card's unserved list is read against the live vision
-    (amended 2026-12-21, L2's B-317).
+    (amended 2026-12-21, L2's B-317, `docs/backend/stages.md` at `e94efa9`).
   - **A change to one part** is outdated when that part changed, when a
     vision item the change serves changed or was removed, or when the
     standards changed. A change to another part, or a goal it does not

@@ -5,6 +5,8 @@
 
 #[path = "runs_attempts/carried_marks.rs"]
 mod carried_marks;
+#[path = "runs_attempts/changes.rs"]
+mod changes;
 #[path = "runs_attempts/checks.rs"]
 mod checks;
 #[path = "runs_attempts/contract_check.rs"]
@@ -34,6 +36,8 @@ mod project_state;
 mod rechecks;
 #[path = "runs_attempts/report.rs"]
 mod report;
+#[path = "runs_attempts/saved_work.rs"]
+mod saved_work;
 #[path = "runs_attempts/stops.rs"]
 mod stops;
 #[path = "runs_attempts/usage.rs"]
@@ -687,7 +691,8 @@ async fn recover_interrupts_running_attempts_without_restarting_them() {
         .unwrap();
     assert_eq!(attempt.state, AttemptState::Interrupted);
     assert!(attempt.ended_at.is_some());
-    // Nothing was restarted, and the scope it held is free.
+    // The background pass releases the scope once the folder has been checked.
+    saved_work::freed(&f, &attempt.id).await;
     assert_eq!(f.sessions.live_count().await, 0);
     let held: i64 =
         sqlx::query_scalar("SELECT count(*) FROM run_attempts WHERE released_at IS NULL")

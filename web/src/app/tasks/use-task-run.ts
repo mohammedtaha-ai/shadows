@@ -7,7 +7,9 @@ import { type Attempt, type AttemptState, type ExecutorInput, type TaskRun, atte
 import { ApiError } from '@/api/error'
 import { attemptFor, type Attempt as Command } from '@/api/command-id'
 
-const LABELS: Record<AttemptState, string> = {
+const CLASH_REREAD_MS = 3_000
+
+const LABELS:Record<AttemptState, string> = {
   running: 'Running', committed: 'Committed', stopped: 'Stopped', interrupted: 'Interrupted', failed: 'Failed',
 }
 
@@ -30,9 +32,9 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
   const refresh = () => { invalidateRuns(queryClient) }
 
   const start = useMutation({
-    mutationFn: () => {
-      startCommand.current = attemptFor(startCommand.current, {})
-      return startAttempt(workflowId, version, task, startCommand.current.commandId)
+    mutationFn: (withoutSaved: boolean) => {
+      startCommand.current = attemptFor(startCommand.current, { withoutSaved })
+      return startAttempt(workflowId, version, task, startCommand.current.commandId, withoutSaved)
     },
     onSuccess: () => { startCommand.current = null },
     onError: (error) => { if (answered(error)) startCommand.current = null },
@@ -51,7 +53,11 @@ export function useTaskRun(workflowId: string, version: number, task: number) {
 
   // Core records the attempt as running before Start answers; TaskProgressChanged on the project stream
   // refreshes the task, so the running attempt shows without waiting for the answer.
-  const run = useQuery(taskRunQuery(workflowId, version, task))
+  const run = useQuery({
+    ...taskRunQuery(workflowId, version, task),
+    // The person clears a clash in the project folder, and no event reports that: read again only while it stands.
+    refetchInterval: ({ state }) => state.data?.start.code === 'saved_clash' ? CLASH_REREAD_MS : false,
+  })
   const attempts = useQuery(attemptsQuery(workflowId, version, task))
 
   // The Planner can start a new attempt without the page asking: when the latest one changes, read the list again.

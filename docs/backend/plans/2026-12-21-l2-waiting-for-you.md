@@ -1,8 +1,11 @@
 # L2 · Everything waiting on the person, in one place: Plan
 
 Status: **approved** by Mohammed on 2026-12-21, with Hamoud's and Masada's review; his approval
-also accepts the shared request for the served changes and B-319's `.gitignore`. Its tasks are in
-`docs/backend/stages.md` (B-316 to B-320, with B-318a) and `docs/frontend/stages.md` (F-195 to F-199).
+also accepts the shared request for the served changes and B-319's `.gitignore`.
+**Built and on `main` in PR #87 (`e94efa9`)**: B-316 to B-320 with B-318a, and F-195, F-197 to F-199.
+Their entries are in `docs/backend/stages.md` at `e94efa9`, and `docs/frontend/stages.md` at `e94efa9`.
+This plan stays for F-196 (open, its section below) and for the live checks not yet run: the
+"Waiting for you" page with Planner cards, a Planner withdraw, and the 1440×900 state-bar check (B-320, F-198).
 
 **Decision behind it:** L2 in [the live-run fixes plan](2026-12-21-live-run-fixes.md) §3, decided
 by Mohammed on 2026-12-21: "Waiting for you" lists everything that waits on the person, the

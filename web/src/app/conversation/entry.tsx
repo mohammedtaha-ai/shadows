@@ -76,11 +76,8 @@ export function Entry({
     if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} projectId={projectId} sender={notice.sender} />
     return (
       <div className="flex justify-end">
-        <div
-          dir="auto"
-          className="max-w-[82%] rounded-2xl rounded-br-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
-        >
-          {entry.attachments.length > 0 && <div className="mb-2 flex flex-wrap gap-2">
+        <div className="flex max-w-[82%] flex-col items-end gap-2">
+          {entry.attachments.length > 0 && <div className="flex flex-wrap justify-end gap-2">
             {entry.attachments.map(image => (
               <ImageZoom
                 key={image.id}
@@ -91,7 +88,12 @@ export function Entry({
               />
             ))}
           </div>}
-          <p>{entry.body}</p>
+          {entry.body !== '' && <div
+            dir="auto"
+            className="max-w-full rounded-2xl rounded-br-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
+          >
+            <p>{entry.body}</p>
+          </div>}
         </div>
       </div>
     )

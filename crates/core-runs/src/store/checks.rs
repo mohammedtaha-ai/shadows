@@ -18,7 +18,33 @@ pub(crate) struct Finished {
     pub foreign_leftovers: bool,
 }
 
+#[derive(sqlx::FromRow)]
+pub(crate) struct CheckScope {
+    pub workflow_id: String,
+    pub task: i64,
+    pub number: i64,
+    pub state: String,
+    pub writes_json: String,
+    pub held: bool,
+    pub files_json: Option<String>,
+}
+
 impl RunsStore {
+    /// Load attribution only for a blocked command. Newer scopes take precedence over
+    /// older evidence on the same path.
+    pub async fn check_scopes(&self, project: &ProjectId) -> Result<Vec<CheckScope>, RunsError> {
+        Ok(sqlx::query_as(
+            "SELECT a.workflow_id,a.task,a.number,a.state,a.writes_json,
+                    a.released_at IS NULL AS held,s.files_json
+             FROM run_attempts a LEFT JOIN run_attempt_saved s ON a.id=s.attempt_id
+             WHERE a.project_id=?
+             ORDER BY held DESC, a.started_at DESC, a.id DESC",
+        )
+        .bind(project.as_str())
+        .fetch_all(self.storage.reader())
+        .await?)
+    }
+
     /// The attempt's committed or failed notice as first resolved, if it was.
     pub async fn ended_notice(&self, id: &AttemptId) -> Result<Option<String>, RunsError> {
         Ok(sqlx::query_scalar::<_, Option<String>>(

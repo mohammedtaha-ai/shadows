@@ -9,7 +9,7 @@ type Presentation =
 
 export function ConfirmPanel({
   question, description, error, confirmLabel, pending, pendingLabel = confirmLabel,
-  cancelDisabledWhilePending = false, onCancel, onConfirm, presentation,
+  cancelLabel = 'Cancel', cancelDisabledWhilePending = false, onCancel, onConfirm, presentation,
 }: {
   question: ReactNode
   description?: ReactNode
@@ -17,14 +17,15 @@ export function ConfirmPanel({
   confirmLabel: string
   pending: boolean
   pendingLabel?: string
+  cancelLabel?: string
   cancelDisabledWhilePending?: boolean
   onCancel?: () => void
   onConfirm: () => void
   presentation: Presentation
 }) {
   const cancel = onCancel
-    ? <Button type="button" variant="outline" disabled={cancelDisabledWhilePending && pending} onClick={onCancel}>Cancel</Button>
-    : <DialogClose render={<Button type="button" variant="outline" disabled={cancelDisabledWhilePending && pending} />}>Cancel</DialogClose>
+    ? <Button type="button" variant="outline" disabled={cancelDisabledWhilePending && pending} onClick={onCancel}>{cancelLabel}</Button>
+    : <DialogClose render={<Button type="button" variant="outline" disabled={cancelDisabledWhilePending && pending} />}>{cancelLabel}</DialogClose>
   const buttons = <>
     {cancel}
     <Button type="button" variant="destructive" onClick={onConfirm} disabled={pending}>

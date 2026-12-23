@@ -1207,6 +1207,17 @@
               "null"
             ]
           },
+          "saved": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SavedWork",
+                "description": "The uncommitted files it left when it ended without a commit; null when it left none.\nThey stay listed after a later attempt got them back."
+              }
+            ]
+          },
           "started_at": {
             "type": "string"
           },
@@ -1249,7 +1260,8 @@
           "origin",
           "reason",
           "started_at",
-          "ended_at"
+          "ended_at",
+          "saved"
         ],
         "type": "object"
       },
@@ -1283,6 +1295,44 @@
           "captured_at",
           "consumers",
           "consumers_more"
+        ],
+        "type": "object"
+      },
+      "AttemptChanges": {
+        "properties": {
+          "declared": {
+            "description": "The files its contract creates, modifies or deletes; one it only reads is not listed.",
+            "items": {
+              "$ref": "#/components/schemas/FileWork"
+            },
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedPath"
+            },
+            "type": "array"
+          },
+          "more": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/ChangeSource"
+          },
+          "writes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "writes",
+          "declared",
+          "files",
+          "source",
+          "more"
         ],
         "type": "object"
       },
@@ -1426,6 +1476,13 @@
               "string",
               "null"
             ]
+          },
+          "saved_files": {
+            "description": "Cleaned paths set aside for the next attempt.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "task": {
             "format": "int32",
@@ -1842,6 +1899,16 @@
         ],
         "type": "object"
       },
+      "ChangeSource": {
+        "enum": [
+          "folder",
+          "commit",
+          "saved",
+          "left",
+          "none"
+        ],
+        "type": "string"
+      },
       "ChangeState": {
         "enum": [
           "running",
@@ -1852,6 +1919,42 @@
           "observed_absent"
         ],
         "type": "string"
+      },
+      "ChangedPath": {
+        "properties": {
+          "change": {
+            "$ref": "#/components/schemas/FileChange"
+          },
+          "changed_since": {
+            "description": "Only reported for leftovers when both the folder and the index can be read.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "declared": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SavedState"
+              }
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "change",
+          "declared"
+        ],
+        "type": "object"
       },
       "CheckOutcome": {
         "enum": [
@@ -2011,6 +2114,14 @@
           "person",
           "planner",
           "external"
+        ],
+        "type": "string"
+      },
+      "ClashReason": {
+        "enum": [
+          "changed",
+          "committed",
+          "outside_writes"
         ],
         "type": "string"
       },
@@ -4295,6 +4406,15 @@
           "create",
           "modify",
           "delete"
+        ],
+        "type": "string"
+      },
+      "FileChange": {
+        "description": "What an attempt did to a file, against the commit it worked on.",
+        "enum": [
+          "modified",
+          "added",
+          "deleted"
         ],
         "type": "string"
       },
@@ -10415,7 +10535,7 @@
         "type": "object"
       },
       "RunRefusal": {
-        "description": "A run Core refused. `code` is Core's opaque id (`waiting`, `task_busy`,\n`overlap`, `not_git`, `dirty_scope`, `not_frozen`, `superseded`,\n`archived`, `bad_scope`, `command_conflict`, `no_executor_choice`,\n`executor_not_offered`, `catalog_unavailable`); `reason` is the text to show.",
+        "description": "A run Core refused. `code` is Core's opaque id (`waiting`, `task_busy`,\n`overlap`, `not_git`, `dirty_scope`, `saved_clash`, `not_frozen`, `superseded`,\n`archived`, `bad_scope`, `command_conflict`, `no_executor_choice`,\n`executor_not_offered`, `catalog_unavailable`); `reason` is the text to show.",
         "properties": {
           "code": {
             "type": "string"
@@ -10466,6 +10586,37 @@
         ],
         "type": "object"
       },
+      "SavedClash": {
+        "description": "A saved file that cannot be put back as things stand, and why.",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "why": {
+            "$ref": "#/components/schemas/ClashReason"
+          }
+        },
+        "required": [
+          "path",
+          "why"
+        ],
+        "type": "object"
+      },
+      "SavedFile": {
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SavedState"
+          }
+        },
+        "required": [
+          "path",
+          "state"
+        ],
+        "type": "object"
+      },
       "SavedGrant": {
         "properties": {
           "item_key": {
@@ -10502,6 +10653,48 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "SavedState": {
+        "description": "Where a file an attempt left is now.",
+        "enum": [
+          "cleaned",
+          "kept",
+          "failed",
+          "left"
+        ],
+        "type": "string"
+      },
+      "SavedWork": {
+        "description": "What an ended attempt left uncommitted, and what became of it.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SavedFile"
+            },
+            "type": "array"
+          },
+          "restored_at": {
+            "description": "When a later attempt got the files back.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saved_at": {
+            "type": "string"
+          },
+          "skipped": {
+            "description": "The person started a later attempt without them.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "files",
+          "saved_at",
+          "restored_at",
+          "skipped"
+        ],
         "type": "object"
       },
       "ScopeAccess": {
@@ -11227,8 +11420,15 @@
           "allowed": {
             "type": "boolean"
           },
+          "clash": {
+            "description": "With `saved_clash`, each saved file that cannot be put back; empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/SavedClash"
+            },
+            "type": "array"
+          },
           "code": {
-            "description": "The refusal's opaque id, the same a refused Start answers: `waiting`,\n`task_busy`, `overlap`, `not_git`, `dirty_scope`, `not_frozen`,\n`superseded`, `archived` or `bad_scope`.",
+            "description": "The refusal's opaque id, the same a refused Start answers: `waiting`,\n`task_busy`, `overlap`, `not_git`, `dirty_scope`, `not_frozen`,\n`superseded`, `archived`, `bad_scope` or `saved_clash`.",
             "type": [
               "string",
               "null"
@@ -11245,7 +11445,8 @@
         "required": [
           "allowed",
           "code",
-          "reason"
+          "reason",
+          "clash"
         ],
         "type": "object"
       },
@@ -11255,6 +11456,10 @@
           "command_id": {
             "description": "The idempotency key: the same key and body answer the first attempt.",
             "type": "string"
+          },
+          "without_saved": {
+            "description": "Start on the folder as it is, leaving aside the files an earlier attempt left: the\nperson's answer to `saved_clash`.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -14064,6 +14269,79 @@
           }
         },
         "summary": "The brief the attempt was given: the attempt and the task context saved\nwhen it was admitted, unchanged by any later map or standards. An attempt\nbegun before briefs were saved is 409 `context_not_recorded`.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/attempts/{id}/changes": {
+      "get": {
+        "operationId": "changes",
+        "parameters": [
+          {
+            "description": "The attempt",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AttemptId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptChanges"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such attempt"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "not_git"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Files of one attempt, including its declared work and the source of each change.",
         "tags": [
           "runs"
         ],
@@ -28439,7 +28717,7 @@
                 }
               }
             },
-            "description": "Start refused, with the code a task's `start` answers: waiting, task_busy, overlap, not_git, dirty_scope, missing_input, input_unavailable, not_frozen, superseded, archived, bad_scope; no_executor_choice or command_conflict"
+            "description": "Start refused, with the code a task's `start` answers: waiting, task_busy, overlap, not_git, dirty_scope, saved_clash, missing_input, input_unavailable, not_frozen, superseded, archived, bad_scope; no_executor_choice or command_conflict"
           },
           "500": {
             "content": {

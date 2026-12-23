@@ -18,8 +18,8 @@ use super::AppState;
 use super::failure::{ErrorBody, RunFailure, RunRefusal};
 use super::transport::Transport;
 use shadows_core::{
-    Attempt, AttemptBrief, AttemptFile, AttemptId, FileDiff, PlanUsage, ProjectExecution,
-    ProjectId, RecheckOutput, TaskConflict, TaskProgress, TaskRun, WorkflowId,
+    Attempt, AttemptBrief, AttemptChanges, AttemptFile, AttemptId, FileDiff, PlanUsage,
+    ProjectExecution, ProjectId, RecheckOutput, TaskConflict, TaskProgress, TaskRun, WorkflowId,
 };
 
 /// A task of a plan version: `/api/workflows/{workflow}/versions/{version}/tasks/{task}`.
@@ -30,6 +30,10 @@ type TaskPath = Path<(WorkflowId, i64, u32)>;
 pub(super) struct StartAttempt {
     /// The idempotency key: the same key and body answer the first attempt.
     command_id: String,
+    /// Start on the folder as it is, leaving aside the files an earlier attempt left: the
+    /// person's answer to `saved_clash`.
+    #[serde(default)]
+    without_saved: bool,
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
@@ -228,7 +232,7 @@ pub(super) async fn attempts(
         (
             status = 409,
             description = "Start refused, with the code a task's `start` answers: waiting, \
-                           task_busy, overlap, not_git, dirty_scope, missing_input, \
+                           task_busy, overlap, not_git, dirty_scope, saved_clash, missing_input, \
                            input_unavailable, not_frozen, superseded, archived, bad_scope; \
                            no_executor_choice or command_conflict",
             body = RunRefusal,
@@ -243,10 +247,14 @@ pub(super) async fn start(
 ) -> Result<(StatusCode, Json<Attempt>), RunFailure> {
     let core = s.core.clone();
     let attempt = Transport::detached_as(async move {
-        core.runs()
-            .start(body.command_id, &workflow, version, task)
-            .await
-            .map_err(RunFailure::from)
+        let (runs, command) = (core.runs(), body.command_id);
+        let started = if body.without_saved {
+            runs.start_without_saved(command, &workflow, version, task)
+                .await
+        } else {
+            runs.start(command, &workflow, version, task).await
+        };
+        started.map_err(RunFailure::from)
     })
     .await?;
     Ok((StatusCode::CREATED, Json(attempt)))
@@ -576,4 +584,24 @@ pub(super) async fn conflict(
     Path(attempt): Path<AttemptId>,
 ) -> Result<Json<Option<TaskConflict>>, RunFailure> {
     Ok(Json(s.core.runs().conflict(&attempt).await?))
+}
+
+/// Files of one attempt, including its declared work and the source of each change.
+#[utoipa::path(
+    get,
+    path = "/api/attempts/{id}/changes",
+    tag = "runs",
+    params(("id" = AttemptId, Path, description = "The attempt")),
+    responses(
+        (status = 200, body = AttemptChanges),
+        (status = 404, description = "no such attempt", body = ErrorBody),
+        (status = 409, description = "not_git", body = RunRefusal),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn changes(
+    State(s): State<AppState>,
+    Path(attempt): Path<AttemptId>,
+) -> Result<Json<AttemptChanges>, RunFailure> {
+    Ok(Json(s.core.runs().changes(&attempt).await?))
 }

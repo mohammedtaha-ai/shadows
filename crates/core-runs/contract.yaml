@@ -9,7 +9,8 @@
 #
 # An attempt holds its scope, the `writes` of its task, from Start until its task is judged
 # (marked done) or it is stopped, and for an attempt without a commit until its turn has
-# ended; release closes its session (`released_at`). Start refuses a task whose
+# ended; release closes its session, sets aside the files an attempt with no commit left (saved_work
+# below) and frees the scope (`released_at`). Start refuses a task whose
 # `writes` may meet a held scope; the check and the insert are one write. That write also
 # checks again, through Plans::execution_plan_in and the done marks, that the version may still
 # start work and every task it needs is marked done, so a Draft or mark racing Start cannot
@@ -51,7 +52,7 @@ version: 1
 status: current
 source: crates/core-runs/src
 
-owns_tables: [run_attempts, run_attempt_context, run_task_marks, run_lessons, run_checks, run_agent_messages, run_rechecks, run_recheck_results, run_author_report]
+owns_tables: [run_attempts, run_attempt_context, run_task_marks, run_lessons, run_checks, run_agent_messages, run_rechecks, run_recheck_results, run_author_report, run_attempt_saved]
 
 modules:
   recheck.rs: rechecking the project's done tasks
@@ -78,7 +79,9 @@ modules:
   conflict.rs: an executor's contract conflict on its own attempt
   lessons.rs: the record a task leaves when it stops on the cap
   stop.rs: stopping an attempt
+  saved.rs: the files an attempt left when it ended without a commit, from their copy to their return
   report.rs: accepting an attempt's reported commit
+  changes.rs: attempt file list by source
   diff.rs: reading an attempt's commit
   watch.rs: settling an attempt when its turn ends
   notify.rs: telling a plan's Planner how an attempt ended
@@ -92,6 +95,7 @@ modules:
   store/messages.rs: ordered questions SQL
   store/conflict.rs: attempt conflict SQL
   store/author.rs: external author reports SQL
+  store/saved.rs: saved work SQL
   store/recover.rs: startup SQL
 
 dependencies:
@@ -123,6 +127,11 @@ shapes:
     addition: the Planner's addition this attempt carried on with, in the session of the attempt before it; null for an attempt Start began
     harness: the executor CLI the attempt runs on, from the choice Start read; an addition or a checks return keeps its attempt's
     effort: the effort the attempt runs on, null for a model that offers none; kept like harness
+    saved: the SavedWork its end set aside, null when it left nothing or committed
+  SavedWork: "{ files: [SavedFile], saved_at, restored_at, skipped }: the uncommitted files inside an ended attempt's writes; restored_at null and skipped false until an attempt takes or skips them"
+  SavedFile: "{ path, state: SavedState }"
+  FileChange: "[added, modified, deleted]: against HEAD at the save"
+  SavedState: "[cleaned, kept, failed, left]: cleaned is copied and put back as HEAD has it; kept is copied, then changed by somebody else before its cleaning, so left as it is; failed is copied, but git could not put it back; left is still in the folder, not cleaned"
   # start_head, the commit HEAD named at Start (none on a branch with no commit), is stored, not served.
   Need: "{ task: TaskParent, title, done }: a task this one needs, in link order"
   TaskRun: "{ task, done, done_at, done_reason, latest, needs, start: StartAnswer, executor, author_waiting, confirmation }: author_waiting is true while the latest attempt has an ended or conflict run_author_report row not yet acknowledged (claimed or not); confirmation is attempt_checks' confirmation of the latest attempt while it is Committed, else null"
@@ -132,13 +141,15 @@ shapes:
   WaitKind: "[executor, check, recheck]: a busy executor turn, another attempt's check holding the project lock, a recheck holding it"
   AttemptChecks: "{ confirmation: Confirmation, checks: [CheckResult] }: GET /api/attempts/{id}/checks and task_checks"
   TaskProgress: "{ task, done, done_at, state }: state is the latest attempt's AttemptState, null with none"
-  StartAnswer: "{ allowed, code, reason }: code and reason null when allowed"
+  StartAnswer: "{ allowed, code, reason, clash: [SavedClash] }: code and reason null when allowed; clash lists the files of a saved_clash refusal, empty otherwise"
+  SavedClash: "{ path, why: ClashReason }: a saved file that cannot go back as things stand"
+  ClashReason: "[changed, committed, outside_writes]: uncommitted changes in the folder, a commit since the save, or outside what this version of the task may write; the first that holds, outside_writes before changed before committed"
   DoneMark: "{ task: TaskRun, next: [ReadyTask] }: what the Planner's mark answers; next is ready_group's tasks for a done mark, else empty; empty too when the marked version admits no new attempt. MCP only, no route serves it"
   ReadyTask: "{ task, title, executor }: one ready task with its saved choice"
   ExecutorChoice: "{ harness, model, effort, chosen_by, chosen_at }: the choice saved for a task"
   ReadyGroup: "{ workflow_id, version, tasks: [ReadyTask] }: tasks ascending by number, pairwise write-compatible; an observation, never a reservation"
   FileDiff: "{ path, added, removed, patch, hunks }: the patch cut at 2,000 lines with a marker; hunks (shadows-agent DiffHunk) read from the same patch before the cut, lines stopping at 2,000 in all, none for a binary file"
-  AttemptNotice: "{ workflow_id, version, task, title, attempt, attempt_id, model, outcome, commit, report, reason, last_addition, left_files: Option<Vec<String>>, conflict?, checks? }: the card of an executor's notice; title is the task's or T{task}; report is the executor's report when committed, its last message (cut at 4,000 chars) when failed, else null; conflict, left out of an ordinary notice, is the TaskConflict as it stood when the conflict's notice was first resolved, outcome then its attempt_state"
+  AttemptNotice: "{ workflow_id, version, task, title, attempt, attempt_id, model, outcome, commit, report, reason, last_addition, left_files: Option<Vec<String>>, saved_files?: Vec<String> (cleaned paths only, also counted in the external author report), conflict?, checks? }: the card of an executor's notice; title is the task's or T{task}; report is the executor's report when committed, its last message (cut at 4,000 chars) when failed, else null; conflict, left out of an ordinary notice, is the TaskConflict as it stood when the conflict's notice was first resolved, outcome then its attempt_state"
   ConflictEvidence: "{ path, line: Option<u32>, summary }: a project-relative path, a one-based line or null, what it shows"
   ConflictInput: "{ command_id, expected, observed, evidence: [ConflictEvidence] }: deserialized from task_conflict's input"
   ConflictDelivery: "[pending, delivered, no_planner]: delivered is a durable enqueue on the Planner's conversation, not a reply; no_planner when the plan has no live Planner conversation"
@@ -158,7 +169,7 @@ shapes:
   TaskLesson: "{ workflow_id, version, task, title, attempts: [LessonAttempt], commands: [LessonCommand], stopped_by, plan_should_have_said, recorded_at }: the record a task leaves when it stops on the cap, stored as run_lessons.record_json; the two Planner fields null until it writes them. No route serves it"
   LessonAttempt: "{ number, addition, commit, report }: the chain from the Start to the stopped attempt, oldest first; addition is what was missing"
   LessonCommand: "{ command, status, error }: a ToolCall entry of kind execute on the executor's thread: its title, its card's status as its wire text and its error; no output is stored"
-  RunsError: [ReportedChecks, ChecksNotPassed, ChecksNotConfirmed, NotFrozen, Superseded, Archived, Waiting, TaskBusy, Overlap, NotGit, DirtyScope, MissingInput, InputUnavailable, AlreadyCommitted, UnknownCommit, NotOnBranch, NotNew, EmptyCommit, OutsideWrites, BinaryFiles, AlreadyGit, NoFolder, NotListed, NoExecutorChoice, ExecutorNotOffered, CatalogUnavailable, NotAwaiting, EmptyAddition, AdditionsSpent, NoLesson, EmptyLesson, CommandConflict, ContextNotRecorded, InvalidQuestion, QuestionTooLarge, InvalidConflict, ContractConflict, NotFound, BadScope, Unavailable, Grants, Code, Storage]
+  RunsError: [ReportedChecks, ChecksNotPassed, ChecksNotConfirmed, NotFrozen, Superseded, Archived, Waiting, TaskBusy, Overlap, NotGit, DirtyScope, SavedClash, MissingInput, InputUnavailable, AlreadyCommitted, UnknownCommit, NotOnBranch, NotNew, EmptyCommit, OutsideWrites, BinaryFiles, AlreadyGit, NoFolder, NotListed, NoExecutorChoice, ExecutorNotOffered, CatalogUnavailable, NotAwaiting, EmptyAddition, AdditionsSpent, NoLesson, EmptyLesson, CommandConflict, ContextNotRecorded, InvalidQuestion, QuestionTooLarge, InvalidConflict, ContractConflict, NotFound, BadScope, Unavailable, Grants, Code, Storage]
   # InvalidQuestion (invalid_question): a selector, after or limit Plans refused. QuestionTooLarge
   # (question_too_large): the answer is over 64 KiB; nothing is cut, a narrower selector is asked
   # for. Grants (grant) and Code (code) carry the owner's own refusal, which adapters translate
@@ -191,7 +202,8 @@ functions:
   watch_recheck: '(recheck) -> RecheckWatch; GET /api/rechecks/{recheck}/output: unknown batch NotFound; a finished batch answers End at once; otherwise, under the live map''s lock, the running row''s Started and its output so far, then a broadcast of Started, Chunk, Finished and End as run_recheck publishes them (Lagged for a watcher that fell behind); the batch is read again after subscribing, so one that finished in between answers End; held in memory only (recheck_live), never journaled or stored'
   finish_owed: 'private store: Running without a conflict becomes Stopped with notice_due=1 in the same write; only the person uses this operation'
   due_notices: 'private store: owed unsent notices, ordered by ended_at/id; recovery retries them using the saved payload and command id'
-  last_ended: 'private store: newest attempt with the same task number across the plan version ids; only released Stopped, Interrupted or Failed without a commit qualifies'
+  copies_in: 'private store: (workflow, task) -> [(workflow, number)]; the task itself and its recorded ancestors (Plans::task_lineage_in) in the plan''s earlier versions, each with its number there; a number alone never matches'
+  last_ended: 'private store: (workflow, task) newest attempt at the task or an ancestor (copies_in); only released Stopped, Interrupted or Failed without a commit qualifies'
   live_for: '(grant, workflow) -> Vec<LiveAttempt>; Planner or external project reach, every version from Plans::plan, unreleased scopes ordered by version/task/number, conflict flag read with the attempt'
   checks_for: '(grant, workflow, task) -> AttemptChecks; Planner or external project reach, latest committed attempt, NotFound when absent'
   attempt_checks: '(attempt) -> AttemptChecks; unknown attempt NotFound; check_results with confirmation_of over the due checks (check_specs, the contract when due, and every recorded row); HTTP and checks_for read it'
@@ -205,13 +217,17 @@ functions:
   check_results: '(attempt) -> Vec<CheckResult>; unknown attempt NotFound; reported outcomes apart from nullable Shadows outcomes; by_shadows true only for the `contract` row (CONTRACT_CHECK), as in a recheck notice''s CheckResults; own task first then used task and ordinal'
   confirm: 'private: a committed attempt whose turn ended; waits for quiet, serializes per project, records commands, then returns a failed confirmation at most twice or notifies the Planner; a check inconclusive only for another attempt''s uncommitted files never returns; only the latest attempt acts'
   new: "(storage, plans, harness, turns, operations, projects, threads, code, code_record) -> Runs; AppCore constructs the service; operations answers the quiet wait (Operations::thread_is_busy, one row per executor thread)"
-  start: "(command, workflow, version, task) -> Attempt; a replay answers the first attempt before any check the plan's later state could fail, the same id with other input is CommandConflict; then checks: admit_in in one read snapshot (Archived, NotFrozen, Superseded from Plans::execution_plan_in, the task NotFound, BadScope, Waiting), then the folder: NotGit, DirtyScope when git lists a changed path inside writes unless last_ended qualifies; admitted paths and the previous attempt number are carried into the first prompt, then required_inputs through Codebase::missing_inputs (MissingInput, InputUnavailable); then begin_attempt, one write that replays, runs admit_in again, then the busy and overlap check, then reads the nearest saved choice (NoExecutorChoice when absent) and inserts; the attempt records the commit HEAD names then (start_head); an attempt whose session or turn cannot start is recorded, so it is answered Failed with its reason, not refused; once the session opened it sends the turn only if the attempt is still Running (a Stop while the session opened found no turn to stop), and a Stop between that check and the turn's record stops the turn"
+  start: "(command, workflow, version, task) -> Attempt; a replay answers the first attempt before any check the plan's later state could fail, the same id with other input is CommandConflict; then checks: admit_in in one read snapshot (Archived, NotFrozen, Superseded from Plans::execution_plan_in, the task NotFound, BadScope, Waiting), then the folder: NotGit, DirtyScope when git lists a changed path inside writes unless last_ended qualifies; SavedClash first when the newest save of the task (newest_save) holds a file that cannot go back (look_at); admitted paths no save holds and the previous attempt number are carried into the first prompt, then required_inputs through Codebase::missing_inputs (MissingInput, InputUnavailable); then begin_attempt, one write that replays, runs admit_in again, then the busy and overlap check, then reads the nearest saved choice (NoExecutorChoice when absent) and inserts; the attempt records the commit HEAD names then (start_head); then restore_saved, before any session, whose files and attempt number the first prompt names; an attempt whose session or turn cannot start is recorded, so it is answered Failed with its reason, not refused; once the session opened it sends the turn only if the attempt is still Running (a Stop while the session opened found no turn to stop), and a Stop between that check and the turn's record stops the turn"
   required_inputs: "private: (content) -> paths; the exact files a rich contract reads, modifies or deletes, and its Existing uses' paths; a Create target, a reads pattern and a task without a contract require nothing"
   admit_in: "private: (tx, workflow, version, task) -> (Plan, TaskContent); Plans::execution_plan_in's refusal mapped to Archived, NotFrozen or Superseded, another version NotFound, the task NotFound, BadScope, then Waiting from needs_in; the one durable admission check of the preflight and of begin_attempt"
   needs_in: "private: (tx, plan, task) -> Vec<Need>; the version's needs links in link order, each local mark and each linked plan's reached mark as tx sees it (RunsStore::done_in); task's needs read it on a reader connection"
-  start_answer: "private: (plan, task) -> StartAnswer; Start's checks in Start's order (admission, the folder, the required files, then the busy and overlap check, and the saved choice read without writing); a refusal is an answer with RunsError::code and its text, a failure to read is an error"
+  start_without_saved: "(command, workflow, version, task) -> Attempt; start by the person's choice on the folder as it is: no SavedClash check, the newest save is recorded skipped_by the attempt, so no later start asks again, its ref stays and the first prompt names its files and how to read them (git show <sha>:./<path>). without_saved is in the fingerprint of this command only. HTTP without_saved; start_for never uses it"
+  look_at: "private: (git, save, scope) -> (standing of each file, [SavedClash]); reads only, so the task read and Start answer alike. A failed file whose two hashes are unchanged is in its place and no clash; an ignored file standing at a saved path is changed"
+  restore_saved: "private: (attempt, without) -> Option<Earlier>; under the thread's message lock, after admission and before the session opens, for a still Running attempt: the newest save is looked at again, restoring_by is recorded, each file is written as the copy has it (deletions first, the staged content staged again) if it still stands as it was seen, then restored_at and restored_by, then the ref is deleted. Holds a claim on the paths, so no Planner is asked for a note, and does not wait for the checking lock. A clash, or a file git refuses, runs undo_restore and ends the attempt Failed with the reason (None), its scope freed with nothing saved"
+  undo_restore: "private: (attempt, save) -> paths left; the one way half a return leaves the folder: each file whose folder and staged content are each the save's or HEAD's goes back to HEAD, compared by git so line endings do not matter; a file holding anything else is left and answered; then restoring_by is cleared. On a failure restoring_by stays, and the attempt keeps its scope until free_scope's next try succeeds"
+  start_answer: "private: (plan, task) -> StartAnswer; Start's checks in Start's order (admission, the busy and overlap check, the folder, the required files, and the saved choice read without writing); a refusal is an answer with RunsError::code and its text, a failure to read is an error"
   start_status_for: "(grant, workflow, task) -> StartAnswer; check the Planner or external project grant through planner_plan, require the task in that version, then use start_answer, as task does. A read reserves nothing. MCP task_start_status"
-  stop: "(attempt) -> Attempt; waits for the turn's confirmed end: Turns::stop's TerminationFailed is Unavailable before anything is written; then Running becomes Stopped (another state is kept), a conflict-free person Stop records notice_due atomically, and release, whose failure is Unavailable with the scope still held; then a pending conflict notice is retried (retry_conflict_notice), its failure logged"
+  stop: "(attempt) -> Attempt; waits for the turn's confirmed end: Turns::stop's TerminationFailed is Unavailable before anything is written; then Running becomes Stopped (another state is kept), a conflict-free person Stop records notice_due atomically, and release, whose failure is Unavailable with the scope still held; then a pending conflict notice is retried (retry_conflict_notice), its failure logged. When a check holds the project, Stop answers with the scope still held, and what follows the release runs once free_when_checks_end freed it"
   stop_for: "(grant, command_id, attempt) -> Attempt; unknown attempt NotFound; planner_plan of the attempt's version (a Thread or Project grant of its project, else NotFound); command run.stop schema 1, principal Thread/<grant thread> or Grant/<project grant id>, scope Attempt/<attempt>, fingerprint { attempt }: a replay answers the attempt as it stands, the same id with other input is CommandConflict; else stop_by(Planner or External), which owes no generic notice and settles the attempt's notice with nothing sent when its Stop moved it (so an author's wait does not count it pending), then the command recorded. MCP task_stop"
   conflict_for: "(grant, ConflictInput) -> TaskConflict; an Executor grant with a thread and scope, else NotFound; the attempt is executor_attempt of that thread and scope, never one the caller names; then the input normalized (trimmed texts, paths with forward slashes, no leading ./ or doubled slash, evidence order kept; InvalidConflict); Codebase::missing_inputs with Asker::Grant over the evidence paths (its refusal is Code; a missing path is accepted); then record_conflict, one write: Grants::check_live_in, the command (run.conflict schema 1, principal Executor/<thread>, scope Attempt/<attempt>, fingerprint of the normalized conflict) classified before any state (a replay writes nothing; other input is CommandConflict), an accepted conflict ContractConflict, Committed AlreadyCommitted, any other non-Running NotFound, then conflict_json, conflict_at and conflict_delivery pending with the command record. A new conflict calls notify while the attempt may still run; its failure leaves delivery pending and is logged. Answers conflict. MCP task_conflict"
   conflict: "(attempt) -> Option<TaskConflict>; unknown attempt NotFound; null for an attempt with no conflict. Reads only"
@@ -239,12 +255,17 @@ functions:
   run_turn: "private: (attempt, prompt) -> Attempt; open_executor with the attempt's TaskScope, model and effort, reopening the thread whether its session is live, closed or gone (a failure abandons it `session did not open: ...`; abandon fails the attempt, releases it and, for a follow-up (origin not Start), calls notify, while a Start's own failure, answered to its caller, settles notice_sent_at with nothing sent; either failure is logged runs.notify_failed), the still-Running check, the turn in the harness's executor mode, set_operation, the late Stop, the hold (`hold`), watch. Start and amend both end here"
   hold: "private: (attempt) -> ActiveHold; Codebase::hold_claiming with a claim of Scope::new(the attempt's stored writes).admits; writes that cannot be read or compiled take a plain Codebase::hold, claiming nothing"
   watch: "private: (attempt, thread, operation) follows the turn in the background: it reads the thread's operations after each journal commit, and at least once a second, until the operation has finished_at, then settles the attempt as the transitions say: settle_ended is one write deciding Stopped (reason `contract conflict`) when conflict_json is set, else Failed; a Stop's earlier state is kept. Release follows; a release that fails keeps the scope held and is logged"
-  release: "private: (attempt, thread) -> Result; Harness::release_executor first: a session that could not be closed is Unavailable and the scope stays held; then released_at is set. Stop answers its failure; watch, mark_done, run_turn and abandon log it (release_logged)"
+  free_scope: "private: (attempt) -> Freed; the one way an ended attempt's scope is freed, called under the thread's message lock with the session closed; an attempt already released changes nothing; one whose return did not finish (restoring_by) runs undo_restore and saves nothing, its failure keeping the scope held; with no leftovers and no recorded save released_at is set; else the project's checking lock is only tried: held is Waiting (the scope stays held), free is save_and_free: save_leftovers, or finish_save when a row is recorded, then released_at with TaskProgressChanged in one write"
+  free_when_checks_end: "private: (attempt, thread) the same once no check runs in the project, taking the checking lock and then the message lock; a question in flight leaves it to close_if_idle after the reply"
+  save_leftovers: "private: (attempt) -> bool; an attempt with no commit, its dirty paths inside its writes: the row with each file's folder hash and staged entry, then the copy (a commit under refs/shadows/saved/<attempt id>, first parent HEAD, second parent the staged content when it differs from HEAD or the folder, written in Shadows' name through its own index), then each path put back as HEAD has it. A copy that fails changes no file; a path whose folder or staged content differs from the copied one is kept. Holds a claim on the paths, so no Planner is asked for a note. An edit in the instant between a path's last look and git's write of it cannot be seen"
+  finish_save: "private: (attempt, row) a recorded save is finished, never taken again, by Stop and recovery alike: no copy starts it over, a copy the row does not name is taken up from its ref, and the files not cleaned yet are cleaned; a git failure keeps the scope held"
+  release: "private: (attempt, thread) -> Result<Freed>; Harness::release_executor first: a session that could not be closed is Unavailable and the scope stays held; then free_scope. Stop answers its failure; watch, mark_done, run_turn and abandon log it (release_logged)"
   retry_conflict_notice: "private: (attempt) notify for an attempt whose conflict notice is pending, nothing otherwise"
   additions_since_start: "private: how many of the task's attempts, newest first, carry an addition before the first that does not (the one a Start began); a new Start begins a new count"
   record_lesson: "private: (plan, stopped) puts the task's TaskLesson in run_lessons keyed by the stopped attempt: the chain from the newest attempt down to the one a Start began, oldest first, the execute calls from Threads::entries of its thread in ordinal order, the task's title, both Planner fields null; a failure is logged runs.lesson_failed and never changes the cap's answer, success logs runs.lesson_recorded"
   write_lesson: "(grant, workflow, task, stopped_by, plan_should_have_said) -> TaskLesson; a Planner or external project grant checked as start_for; both trimmed and non-empty, else EmptyLesson; the task's latest record (by created_at, then attempt_id), else NoLesson; sets the two fields and stores it; writing again replaces them. No read method, route or tool lists the records: the main session reads run_lessons.record_json"
   ready_group: "private: (plan) -> Vec<ReadyTask>; tasks in number order; skipped: one whose writes Scope::may_overlap with a task already chosen, one with a done mark, one with any attempt (never retried automatically), one start_answer refuses (waiting, a held scope, invalid inputs, the version's state or a missing executor choice). No reservation, batch start, queue or range lock: every Start checks admission again"
+  changes: "(attempt) -> AttemptChanges; frozen writes, the files its contract creates, modifies or deletes (one it only reads is not listed), observed paths from the commit, recorded copy, failed save or live scope, sorted by path, capped at 500 plus more. Folder evidence does not identify the writer. Pending paths compare both hashes."
   diff: "(attempt) -> Vec<FileDiff>; each file of the attempt's commit, nothing before it commits; each @@ -a[,b] +c[,d] @@ starts a hunk with old_start a and new_start c, lines led by space, + or - are Context, Add, Remove without that character, no-newline markers skipped"
   file: "(attempt, path) -> AttemptFile; unknown attempt or no commit is NotFound; trim path and normalize backslashes, then Scope::admits_under with Git::prefix and the attempt's writes, else OutsideWrites before reading a blob. Git::blob reads the commit, never the working tree; NUL in the first 8,000 bytes or invalid UTF-8 gives text null. No blob gives text null only for a path Git::changes lists (deleted), else NotFound. MAX_LINES 2,000 and MAX_BYTES 200,000 cut on a line and char boundary with cut true and no marker"
   planner_commit: "private: (grant, workflow, task) -> AttemptId; planner_plan checks a Thread or Project grant of the plan's project, then attempts newest first at plan.version: first with a commit, whatever its state; none is NotFound"
@@ -287,7 +308,7 @@ functions:
   check_line: "private: (check, task, who) -> String; one check as a prompt line for the notice and the return's prompt"
   output_excerpt: "private: (check id, output) -> String; 4,000 chars of a check's output: the first for the `contract` check, whose verdict lists the missing symbols first, the last for any other, whose error comes last; the one cut the return, the committed notice and the recheck notice share"
   contract_due: "private: (contract) -> bool; a symbol in a file the task creates or modifies: the `contract` check is due (confirm's due_contract and put_mark's contract_due_in)"
-  recover: "() -> RecoverReport; every Running attempt becomes Interrupted, its grant revoked and its scope freed; every other held scope is freed except a Committed attempt's, which keeps waiting for its judgment; none restarted, git not read; conflicts and saved notices are kept. Then one spawned pass, off startup: each pending conflict notice oldest first; then all due_notices, including obligations left by an earlier start, marking notice_sent_at after durable enqueue; then recover_messages; then each task's latest Committed attempt with no notice sent: its unfinished check rows cleared under the project's checking lock (so a check another pass is running keeps its start), then confirm (finished results are kept); it waits for no reply and is not repeated; then recover_rechecks: each unfinished batch runs again as rechecks.recovery says, and each finished batch with an unsent notice sends it under recheck-<batch>"
+  recover: "() -> RecoverReport; every Running attempt becomes Interrupted, its grant revoked; committed attempts keep their scopes for judgment. settle_running captures all held uncommitted scopes for the spawned pass. recover_scope finishes saves (save_and_free) or undoes incomplete restores under the checking and message locks before release. Missing folders release without saving, and an unfinished return there is cleared, so its save stays free to take. None restarted. Then: each pending conflict notice oldest first; then all due_notices, including obligations left by an earlier start, marking notice_sent_at after durable enqueue; then recover_messages; then each task's latest Committed attempt with no notice sent: its unfinished check rows cleared under the project's checking lock (so a check another pass is running keeps its start), then confirm (finished results are kept); it waits for no reply and is not repeated; then recover_rechecks: each unfinished batch runs again as rechecks.recovery says, and each finished batch with an unsent notice sends it under recheck-<batch>"
 
 transitions:
   - "person Stop settles Running without a conflict: Stopped with a durable notice obligation"
@@ -301,7 +322,8 @@ transitions:
   - "Stop confirmed: Stopped"
   - "found Running at startup: Interrupted"
   - "turn ends after an accepted report: stays Committed, holds its scope, the Planner is told"
-  - "turn ends without a commit: Failed, scope freed, the Planner is told"
+  - "turn ends without a commit: Failed, its own files set aside, scope freed, the Planner is told"
+  - "ended without a commit while a check runs in the project: the scope stays held until the check ends, then the files are set aside"
   - "conflict accepted: stays Running and holds its scope; the Planner is told once"
   - "turn ends after an accepted conflict: Stopped with reason `contract conflict`, session closed, scope freed; no second notice"
   - "session close or termination fails: the scope stays held"
@@ -497,6 +519,28 @@ obligations:
     tested_by: [start_waits_for_needs_links, start_waits_for_a_needs_link_to_another_plans_task]
   - rule: A draft, a superseded version and an archived plan cannot start.
     tested_by: [start_refuses_a_draft, start_refuses_a_superseded_version, start_refuses_an_archived_plan]
+  - rule: An attempt that ends without a commit has the uncommitted files inside its writes copied under Shadows' own ref and taken out of the folder before its scope is freed; the person's other files, staged files, stashes, branch and HEAD are untouched, and a committed attempt or a second release saves nothing.
+    tested_by: [a_stopped_attempt_saves_only_its_own_files, a_failed_turn_saves_its_files_too, a_committed_attempt_saves_nothing, a_second_release_saves_nothing, a_question_to_a_stopped_attempt_saves_when_it_closes, a_machine_with_no_git_identity_still_saves, another_tasks_check_is_judged_on_a_clean_folder]
+  - rule: Recovery holds uncommitted scopes until the save finishes or a partial return is undone.
+    tested_by: [recovery_saves_an_interrupted_attempts_files, recovery_finishes_a_cleaning, recovery_undoes_half_a_restore, recovery_takes_up_a_copy_the_row_does_not_name, a_start_during_recovery_waits_for_the_save, a_stop_before_recovery_finishes_the_save_and_loses_no_file, a_missing_folder_frees_the_scope, a_missing_folder_leaves_an_unfinished_return_free_to_take]
+  - rule: What was staged is copied beside what the folder holds, and is unstaged with it.
+    tested_by: [staged_files_are_saved_and_unstaged, a_file_staged_then_edited_is_copied_twice]
+  - rule: A save never loses a file - a failed copy changes none, a file changed after the copy is kept, and a cleaning that fails halfway keeps the whole copy and says which file it could not clean.
+    tested_by: [a_failed_copy_leaves_the_files, an_edit_after_the_copy_is_never_overwritten, a_cleaning_that_fails_halfway_keeps_the_copy]
+  - rule: Stop never waits for a check; until the check ends the scope stays held and Start answers TaskBusy.
+    tested_by: [stop_answers_while_a_check_holds_the_lock]
+  - rule: The next attempt of the same task, by recorded ancestry and never by number alone, finds the files its newest save holds in the folder, folder and staged content alike, before its session opens, and its first prompt names the attempt that left them; a replay, a read and a refused Start put nothing back.
+    tested_by: [the_next_attempt_finds_its_saved_files_in_place, a_file_staged_then_edited_keeps_both_contents, files_come_back_through_the_repositorys_line_endings, a_carried_task_in_a_new_version_gets_the_save, another_task_with_the_same_number_gets_nothing, reading_a_task_puts_nothing_back, a_refused_start_puts_nothing_back, a_start_whose_session_fails_saves_the_files_again, a_restore_asks_no_planner_for_a_note]
+  - rule: A saved file that is changed in the folder, committed since or outside the version's writes refuses Start with SavedClash and changes nothing; only the person may start without the saved files, and is asked once.
+    tested_by: [a_clash_refuses_the_start_and_names_the_paths, a_file_the_cleaning_could_not_move_is_no_clash, starting_without_the_saved_files_is_recorded, a_planners_start_cannot_skip_a_clash]
+  - rule: A return is all or nothing - one that cannot finish is undone, the attempt is Failed with the reason and saves nothing, the save stays whole, and an undo that fails keeps the scope held until a Stop undoes it.
+    tested_by: [a_clash_after_the_check_fails_the_attempt_and_saves_nothing, a_restore_that_fails_halfway_is_undone, an_undo_that_fails_keeps_the_scope]
+  - rule: What a save writes asks no Planner for a note.
+    tested_by: [a_save_asks_no_planner_for_a_note]
+  - rule: A check blocked by files outside its task's writes names the attempt that holds their scope, else the ended attempt whose recorded leftover still matches in the folder and the index, even past a newer attempt that recorded nothing; otherwise it says the source is unknown.
+    tested_by: [a_check_names_the_task_that_left_files, a_held_scope_names_the_attempt_blocking_the_check, a_file_edited_after_a_stop_is_not_the_stopped_tasks, a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file]
+  - rule: An attempt's file list says where it was read from, and never lists a path outside its writes or a file its contract only reads.
+    tested_by: [a_running_attempt_lists_what_it_changed_so_far, a_committed_attempt_lists_its_commit, a_stopped_attempt_lists_its_save, a_failed_save_lists_what_was_left, an_attempt_that_changed_nothing_lists_nothing]
   - rule: A folder must be git; dirty writes refuse Start unless the task's latest attempt across versions ended without a commit and released its scope. The new executor is told which files remain.
     tested_by: [start_refuses_a_folder_that_is_not_git, start_refuses_uncommitted_changes_in_writes]
   - rule: A project agent makes a folder without git a repository with a first commit in Shadows' name of the files the folder holds, without what git ignores and Code's secret and dependency files, which stay in the folder untracked and out of git status; an empty folder gets an empty commit; no project file is written, and Start may run after; a folder inside a repository and an executor grant are refused.
@@ -584,7 +628,7 @@ obligations:
     tested_by: [failed_stop_or_close_keeps_the_scope]
   - rule: The Planner's task_stop ends an executor that does not end itself; a Planner or external grant of the project may.
     tested_by: [planner_can_stop_a_nonending_executor]
-  - rule: A conflict stop keeps the executor's uncommitted files; nothing is reset or committed, and the next Start continues from them.
+  - rule: A conflict stop sets the executor's uncommitted files aside; nothing is lost or committed, and the next Start is not refused for them.
     tested_by: [conflict_keeps_uncommitted_files]
   - rule: A conflict is the executor's report on its own attempt, never an approval; only an executor grant files it, and invalid input or paths are refused before anything is written.
     tested_by: [executor_conflicts_cannot_approve, invalid_conflicts_are_refused]
@@ -595,6 +639,8 @@ tests:
   shadows-core/tests/task_questions.rs: task questions through AppCore over the fake adapter in real git; planned consumers apart from code, the attempt's own version, a use's producer and its status, an unavailable server as code_error, project code outside reads, refused projects and links, stable pages, an oversized contract refused, a non-executor refused; the gopls case is ignored until gopls is on PATH
   shadows-core/tests/attempt_briefs.rs: each attempt's saved brief through AppCore over the fake adapter in real git; fixed after a layout change, one per replay, its own per addition, rolled back with a failed capture, never invented, read only by its own executor
   shadows-core/tests/runs_attempts.rs: attempts through AppCore over the fake adapter, in a real git repository
+  shadows-core/tests/runs_attempts/saved_work.rs: an ended attempt's own files set aside and put back in real git, over the fake adapter
+  shadows-core/tests/runs_attempts/changes.rs: an attempt's file list by source, in real git, over the fake adapter
   shadows-core/tests/runs_attempts/init.rs: a folder's first repository in real git; no agent runs
   shadows-core/tests/runs_attempts/planner.rs: the Planner's start and done marks; no agent runs
   shadows/tests/planner_runs_live.rs: the Planner starting its executors on the real adapter, on the signed-in Claude Code subscription; ignored in CI
@@ -617,7 +663,8 @@ confirmation:
     Checks are taken from saved attempt contexts, own then the committed tasks whose outputs
     it uses. No running executor turn, plus the project check mutex, admits a confirmation.
     Uncommitted paths inside any recorded task writes are inconclusive; when none lies inside the
-    attempt's own writes, the output names them as another attempt's scope and the result is
+    attempt's own writes, the output names a held scope, a matching recorded leftover (folder and index),
+    or an unknown source and the result is
     stored with foreign_leftovers set (run_checks and run_recheck_results). Each run compares
     HEAD and changed-path content hashes, recording HEAD, bounded output and exit code; moved state
     is inconclusive, and its output gains a line per cause after the command's own: `the check moved

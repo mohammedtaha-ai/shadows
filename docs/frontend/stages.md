@@ -5,22 +5,23 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 ## Now
 
-### F-195 through F-199 · L2, everything waiting on the person in one place
+### F-196 · An assistant line is drawn once (open)
 
-[Approved plan](../backend/plans/2026-12-21-l2-waiting-for-you.md) (Mohammed, 2026-12-21): each
-task's Touch, Needs and tests are there.
+- Status: open. Investigated on 2026-12-21, not reproduced. Its findings and task are in the [L2 plan](../backend/plans/2026-12-21-l2-waiting-for-you.md#f-196--an-assistant-line-is-drawn-once-f23-f29), which stays for it.
 
-- F-195 · "Waiting for you" shows who proposed each item and links to it (done)
-- F-196 · An assistant line is drawn once (open: Core stores each line once, so the cause is the live reply; the suspected sequence is in the plan, not yet reproduced in a test)
-- F-197 · Mockup labels say one revision (done)
-- F-198 · The mockup preview fills its pane; the state bar rule is B-320 (done; live check pending)
-- F-199 · The designer's model is chosen in its conversation (done)
+### F-200 and F-201 · A stopped attempt's files in the web (L4)
+
+[Approved plan](../backend/plans/2026-12-21-l4-save-a-stopped-attempt.md), "Web" (Mohammed, 2026-12-21).
+They start after B-321 to B-326 (`docs/backend/stages.md`), whose served types they read.
+
+- F-200 · Stop asks first, says what happens to the files, and a clash waits for the person. Status: done
+- F-201 · The task page shows the attempt's files. Status: done
 
 ### Project roles and independent design
 
 [Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
 
-PR #86 (`a8b8610`) is on `main`: the Nabd live run's web fixes, F-193 and F-194, and the designer's empty conversation (S4); their entries are in the Shipped table. PR #83 (`ec9a1dbe`) is on `main`: native extensions (F1 to F9), the project roles (F1 to F5 and F3a), the resizable conversation dock (F-168 to F-171) and the designers' settings (F-172). PR #82 (`2bdb2c81`) is on `main`: the Rasid run's Run tab, checks panel and spent line (F-165 to F-167). Their tasks are in the Shipped table; F-173 to F-175 stay open. PR #85 (`1e566ff`) is on `main`: the web packets of the performance plan (F-183 to F-192), the NYLRA activity motion (F-177 to F-182), and a tool call's row that opens to its command and result (F-176). Their tasks are in the Shipped table; F-173 to F-175 stay open, and the NYLRA and jump-to-latest acceptances are in Known and left.
+PR #87 (`e94efa9`) is on `main`: L2's web half, "Waiting for you" showing who proposed each item and linking to it (F-195), mockup labels with one revision (F-197), the mockup preview filling its pane (F-198), and the designer's model chosen in its conversation (F-199). Their entries are in the Shipped table; F-196 stays open above. PR #86 (`a8b8610`) is on `main`: the Nabd live run's web fixes, F-193 and F-194, and the designer's empty conversation (S4); their entries are in the Shipped table. PR #83 (`ec9a1dbe`) is on `main`: native extensions (F1 to F9), the project roles (F1 to F5 and F3a), the resizable conversation dock (F-168 to F-171) and the designers' settings (F-172). PR #82 (`2bdb2c81`) is on `main`: the Rasid run's Run tab, checks panel and spent line (F-165 to F-167). Their tasks are in the Shipped table; F-173 to F-175 stay open. PR #85 (`1e566ff`) is on `main`: the web packets of the performance plan (F-183 to F-192), the NYLRA activity motion (F-177 to F-182), and a tool call's row that opens to its command and result (F-176). Their tasks are in the Shipped table; F-173 to F-175 stay open, and the NYLRA and jump-to-latest acceptances are in Known and left.
 PR #81 (`4345a65d`) is on `main`: the "Waiting for you" queue (F-158 to F-164). The page lists each proposal and
 decision that waits for the person, with Accept, Skip and Decline; the sidebar counts them; the design pages link to
 the queue; an approval made through an external connection names it; declined and answered items show what became
@@ -81,6 +82,7 @@ A shipped task's entry, and its plan once deleted, are in this file in Git at th
 | #83 | Native extensions: project settings by agent, the Extensions page and both markets, native changes, access per role, the Claude catalog in publisher sections and plugins (F1 to F9; plan `docs/frontend/plans/2026-12-13-native-extensions.md` at `ec9a1dbe`); the project role picker and designer icons (F1 to F5 and F3a; plan `docs/frontend/plans/2026-12-12-project-agent-roles.md`, joint acceptance open); the resizable conversation dock (F-168 to F-171; plan `docs/frontend/plans/2026-12-10-resizable-conversation-side-panel.md`, browser acceptance open); the designers' settings (F-172) | F1 to F9 (native), F1 to F5 and F3a, F-168 to F-172 | `ec9a1dbe` |
 | #85 | Performance, the web packets: request deadlines and visible slow requests (F-183, F-184), one multiplexed connection per tab and per browser through a shared worker (F-185, F-192), the page transport and the race-safe transcript cache (F-186, F-187), measured blocks that keep the reading position (F-188), the return to live output (F-189), the baseline comparison and recovery proof (F-190), the web reads the versions (F-191); NYLRA activity motion: the static mark, seven poses, the activity projection, the Chat Mode, Agent Mode and header states, the sidebar mirror and the Studio preview (F-177 to F-182); tool calls as rows that open to their command and result (F-176). Plans: `docs/frontend/plans/2026-12-16-performance.md` and `docs/frontend/plans/2026-12-18-one-stream-per-browser.md` at `1e566ff`; the NYLRA plan stays on `main` (Known and left) | F-176 to F-192 | `1e566ff` |
 | #86 | The Nabd live run's web fixes: Decline beside Approve on the Planner's vision, map and roadmap cards and beside Accept on its decision card (F-193); the plan page's outcome blocker opens an outcome picker (F-194); an empty designer conversation names the designer (S4). Plan `docs/backend/plans/2026-12-21-live-run-fixes.md` (the full text of its §1 and §2 is in Git at `6830196`) | F-193, F-194; S4 (small fix) | `a8b8610` |
+| #87 | L2, everything waiting on the person in one place: "Waiting for you" shows who proposed each item and links to it (F-195); mockup labels say one revision (F-197); the mockup preview fills its pane (F-198; its live check is open); the designer's model is chosen in its conversation (F-199). Plan `docs/backend/plans/2026-12-21-l2-waiting-for-you.md` (kept for F-196) | F-195, F-197 to F-199 | `e94efa9` |
 
 Dropped without being built: F-99 and F-101 (covered by F-102's brief panel and F-116's server list; the rest is in [future](../core/future.md)), F-100 (with B-102), F-104 and F-105 (with the repair plan; slice 6 replanned them as F-121 to F-124). Their entries and plan are at `d997393a`.
 
@@ -99,7 +101,8 @@ PRs #59 and #66 have no `F-` task. Two composer fixes in PR #61 have none either
 - NYLRA activity motion (F-177 to F-182, PR #85 at `1e566ff`): the manual acceptance in `docs/frontend/plans/2026-12-16-nylra-activity-motion.md` ("Manual acceptance and evidence") is not recorded: the seven states at 1.25×, the permission prompt's hourglass, and the long-stream profile. The plan stays until it is.
 - Jump to the latest reply (F-189, PR #85 at `1e566ff`): the manual acceptance in `docs/frontend/plans/2026-12-16-jump-to-latest.md` (390 px and 1030 px, RTL, the dock, a hash link) is not recorded. The plan stays until it is.
 - Performance (PR #85, `1e566ff`): the real `shadows serve` acceptance with a real provider and the installed desktop WebView fallback were not run (`docs/evidence/2026-12-16-performance-results.md`).
-- Live-run fixes L1 to L4 and the web defects listed with them (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21, not built). L3 and L4 are backend; the web defects are: some assistant lines render twice; mockup labels "Screen E6 · r2" versus "Approve revision 1"; the preview's state bar covers the form at 1440×900; the designer has no model picker; installing the designer agent leaves `.claude/` untracked. Each L needs its own approved plan before it enters this file.
+- Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`); L4 is built (F-200 and F-201, in Now); L1 and L3 are backend and not built. Each needs its own approved plan before it enters this file.
+- L2's live checks were not run (PR #87, `e94efa9`): the 1440×900 state-bar check of F-198 with B-320 (`docs/backend/stages.md`, Known and left). F-196 (an assistant line drawn twice) is open, in Now.
 
 ### Before a new task
 

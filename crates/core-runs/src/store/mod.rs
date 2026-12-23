@@ -14,6 +14,7 @@ pub(super) mod marks;
 pub(super) mod messages;
 pub(super) mod rechecks;
 mod recover;
+pub(super) mod saved;
 
 use std::sync::Arc;
 
@@ -103,6 +104,9 @@ pub(super) struct RunsStore {
     gate: std::sync::Mutex<Option<Gate>>,
     #[cfg(feature = "test-support")]
     save_gate: std::sync::Mutex<Option<Gate>>,
+    /// Holds the next save of an attempt's files between its copy and its cleaning.
+    #[cfg(feature = "test-support")]
+    clean_gate: std::sync::Mutex<Option<Gate>>,
 }
 
 /// A test's hold on one Start: it hears the Start arrive, then lets it go on.
@@ -236,10 +240,40 @@ impl RunsStore {
             })
             .await
     }
-    /// The latest attempt decides whether dirty work may be carried on.
+    /// Where `task` of `workflow` stands in its plan's versions: itself and each recorded
+    /// ancestor, with the number it has there. A number alone names another task as well.
+    async fn copies_in(
+        conn: &mut SqliteConnection,
+        workflow: &WorkflowId,
+        task: u32,
+    ) -> Result<Vec<(WorkflowId, u32)>, RunsError> {
+        let lineage = Plans::task_lineage_in(conn, workflow, task)
+            .await
+            .map_err(RunsError::from_plans)?;
+        let mut copies = vec![(workflow.clone(), task)];
+        let mut next = Some(workflow.clone());
+        // A version is loaded only while an ancestor is still to be found.
+        while copies.len() < lineage.len()
+            && let Some(id) = next.take()
+        {
+            let version = Plans::version_in(conn, &id)
+                .await
+                .map_err(RunsError::from_plans)?;
+            if id != *workflow
+                && let Some(copy) = version.tasks.iter().find(|t| lineage.contains(&t.id))
+            {
+                copies.push((id, copy.content.number));
+            }
+            next = version.previous;
+        }
+        Ok(copies)
+    }
+
+    /// The latest attempt at the task or an ancestor decides whether dirty work may be
+    /// carried on.
     pub async fn last_ended(
         &self,
-        workflows: &[WorkflowId],
+        workflow: &WorkflowId,
         task: u32,
     ) -> Result<Option<Attempt>, RunsError> {
         let mut read = self
@@ -249,7 +283,7 @@ impl RunsStore {
             .await
             .map_err(StorageError::from)?;
         let mut latest: Option<(String, bool, String)> = None;
-        for workflow in workflows {
+        for (workflow, task) in Self::copies_in(&mut read, workflow, task).await? {
             let candidate: Option<(String, bool, String)> = sqlx::query_as(
                 "SELECT id, released_at IS NOT NULL, started_at FROM run_attempts
                  WHERE workflow_id=? AND task=? ORDER BY started_at DESC, id DESC LIMIT 1",
@@ -316,6 +350,8 @@ impl RunsStore {
             gate: std::sync::Mutex::new(None),
             #[cfg(feature = "test-support")]
             save_gate: std::sync::Mutex::new(None),
+            #[cfg(feature = "test-support")]
+            clean_gate: std::sync::Mutex::new(None),
         }
     }
 
@@ -328,12 +364,20 @@ impl RunsStore {
         tokio::sync::oneshot::Receiver<()>,
         tokio::sync::oneshot::Sender<()>,
     ) {
+        Self::set_gate(&self.gate)
+    }
+
+    #[cfg(feature = "test-support")]
+    fn set_gate(
+        gate: &std::sync::Mutex<Option<Gate>>,
+    ) -> (
+        tokio::sync::oneshot::Receiver<()>,
+        tokio::sync::oneshot::Sender<()>,
+    ) {
         let (reached, heard) = tokio::sync::oneshot::channel();
         let (go, release) = tokio::sync::oneshot::channel();
-        *self
-            .gate
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Gate { reached, release });
+        *gate.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) =
+            Some(Gate { reached, release });
         (heard, go)
     }
 
@@ -380,7 +424,7 @@ impl RunsStore {
     /// on what a concurrent Start, Draft or mark changed.
     pub async fn begin_attempt(&self, new: NewAttempt) -> Result<Begun, RunsError> {
         #[cfg(feature = "test-support")]
-        self.wait_at_gate().await;
+        Self::wait_at(&self.gate).await;
         let ts = Storage::now();
         self.storage
             .write_txn_as(move |conn| {
@@ -460,9 +504,8 @@ impl RunsStore {
     }
 
     #[cfg(feature = "test-support")]
-    async fn wait_at_gate(&self) {
-        let gate = self
-            .gate
+    async fn wait_at(gate: &std::sync::Mutex<Option<Gate>>) {
+        let gate = gate
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .take();
@@ -598,9 +641,12 @@ impl RunsStore {
         .bind(id.as_str())
         .fetch_optional(&mut *conn)
         .await?;
-        row.map(Self::into_attempt)
+        let mut attempt = row
+            .map(Self::into_attempt)
             .transpose()?
-            .ok_or(RunsError::NotFound)
+            .ok_or(RunsError::NotFound)?;
+        attempt.saved = Self::saved_work_in(conn, id).await?;
+        Ok(attempt)
     }
 
     fn into_attempt(row: AttemptRow) -> Result<Attempt, StorageError> {
@@ -628,6 +674,7 @@ impl RunsStore {
             ended_at: row.ended_at,
             report: row.report,
             addition: row.addition,
+            saved: None,
             origin: serde_json::from_value(serde_json::Value::String(row.origin))
                 .map_err(|e| StorageError::Constraint(e.to_string()))?,
         })
@@ -972,6 +1019,7 @@ impl RunsStore {
         version: i64,
         task: u32,
     ) -> Result<Vec<Attempt>, RunsError> {
+        let mut read = (self.storage.reader().begin().await).map_err(StorageError::from)?;
         let rows: Vec<AttemptRow> = sqlx::query_as(
             "SELECT id, project_id, workflow_id, version, task, number, thread_id,
                     operation_id, model, state, commit_sha, reason, started_at, ended_at,
@@ -982,11 +1030,15 @@ impl RunsStore {
         .bind(workflow.as_str())
         .bind(version)
         .bind(i64::from(task))
-        .fetch_all(self.storage.reader())
+        .fetch_all(&mut *read)
         .await?;
-        Ok(rows
-            .into_iter()
-            .map(Self::into_attempt)
-            .collect::<Result<_, _>>()?)
+        let mut attempts = Vec::with_capacity(rows.len());
+        for row in rows {
+            let mut attempt = Self::into_attempt(row)?;
+            attempt.saved = Self::saved_work_in(&mut read, &attempt.id).await?;
+            attempts.push(attempt);
+        }
+        read.commit().await.map_err(StorageError::from)?;
+        Ok(attempts)
     }
 }

@@ -16,7 +16,7 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 
 /// How long a check's claim on the project's changes outlives the check: longer than
 /// the project watcher's pause before it reports a batch.
-const CHECK_CLAIM_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
+pub(crate) const CHECK_CLAIM_AFTER: std::time::Duration = std::time::Duration::from_secs(3);
 
 pub(crate) const OUTPUT_LIMIT: usize = 65_536;
 
@@ -25,6 +25,89 @@ pub(crate) const OUTPUT_LIMIT: usize = 65_536;
 pub(crate) const CONTRACT_CHECK: &str = "contract";
 
 impl Runs {
+    /// Scope alone can identify a current reservation. After release, only the recorded
+    /// leftovers with identical folder and index contents explain the dirty path.
+    async fn leftover_reason(
+        &self,
+        attempt: &Attempt,
+        git: &Git,
+        own: &Scope,
+        paths: &[String],
+    ) -> Result<String, RunsError> {
+        use crate::SavedState;
+        use crate::store::saved::SavedEntry;
+        let mut lines = Vec::new();
+        let (local, mut pending): (Vec<_>, Vec<_>) =
+            paths.iter().cloned().partition(|p| own.admits(p));
+        if !local.is_empty() {
+            lines.push(format!(
+                "uncommitted changes inside task writes: {}",
+                local.join(", ")
+            ));
+        }
+        if pending.is_empty() {
+            return Ok(lines.join("\n"));
+        }
+        for row in self.inner.store.check_scopes(&attempt.project_id).await? {
+            if pending.is_empty() {
+                break;
+            }
+            let writes: Vec<String> = serde_json::from_str(&row.writes_json)?;
+            let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
+            let (mut found, rest): (Vec<_>, Vec<_>) =
+                pending.into_iter().partition(|p| scope.admits(p));
+            pending = rest;
+            if found.is_empty() {
+                continue;
+            }
+            if !row.held {
+                // An ended attempt that recorded nothing here says nothing of an older one.
+                let entries: Vec<SavedEntry> = match &row.files_json {
+                    Some(json) => serde_json::from_str(json)?,
+                    None => Vec::new(),
+                };
+                let mut now = git.standing(&found).await.unwrap_or_default().into_iter();
+                let (known, other): (Vec<_>, Vec<_>) = found.into_iter().partition(|path| {
+                    let standing = now.next();
+                    entries.iter().any(|file| {
+                        file.path == *path
+                            && matches!(file.state, SavedState::Left | SavedState::Failed)
+                            && Some(&file.standing) == standing.as_ref()
+                    })
+                });
+                found = known;
+                pending.extend(other);
+            }
+            if found.is_empty() {
+                continue;
+            }
+            let workflow = core_plans::WorkflowId::from_recorded(row.workflow_id);
+            let title = self
+                .read_plan(&workflow)
+                .await
+                .map(|p| p.title)
+                .unwrap_or_else(|_| workflow.to_string());
+            let verb = if row.held { "has" } else { "left" };
+            let label = if found.len() == 1 { "file" } else { "files" };
+            lines.push(format!(
+                "T{} ({title}, attempt {}, {}) {verb} {} uncommitted {label}: {}.",
+                row.task,
+                row.number,
+                row.state,
+                found.len(),
+                found.join(", ")
+            ));
+        }
+        if !pending.is_empty() {
+            lines.push(format!(
+                "{} changed; the source is unknown.",
+                pending.join(", ")
+            ));
+        }
+        lines.push(format!("T{}'s check did not run.", attempt.task));
+        Ok(lines.join("\n"))
+    }
+
     /// The project's checking lock: Shadows runs one check at a time in a folder, and a
     /// restart clears a check's unfinished result only while none runs.
     pub(crate) async fn checking_lock(
@@ -533,18 +616,9 @@ impl Runs {
             };
             if !leftovers.is_empty() {
                 let foreign = !leftovers.iter().any(|p| own.admits(p));
-                let output = if foreign {
-                    format!(
-                        "uncommitted changes inside another attempt's writes: {}; they belong \
-                        to another attempt's scope, not this task's writes",
-                        leftovers.join(", ")
-                    )
-                } else {
-                    format!(
-                        "uncommitted changes inside task writes: {}",
-                        leftovers.join(", ")
-                    )
-                };
+                let output = self
+                    .leftover_reason(attempt, &git, &own, &leftovers)
+                    .await?;
                 return Ok(Finished {
                     outcome: CheckOutcome::Inconclusive,
                     exit_code: None,

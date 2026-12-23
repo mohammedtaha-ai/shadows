@@ -250,7 +250,7 @@ async fn the_task_answers_its_needs_start_and_executor_choice() {
     let (_, t1) = call(&app, "GET", &format!("{}/1", tasks(&v1)), None).await;
     assert_eq!(
         t1["start"],
-        json!({ "allowed": true, "code": null, "reason": null })
+        json!({ "allowed": true, "code": null, "reason": null, "clash": [] })
     );
     let (missing, _) = call(&app, "GET", &format!("{}/9", tasks(&v1)), None).await;
     assert_eq!(missing, 404);
@@ -283,6 +283,15 @@ async fn a_replayed_start_returns_the_same_attempt() {
     let (status, again) = start(&app, &v1, 1, "s1").await;
     assert_eq!(status, 201);
     assert_eq!(again["id"], first["id"]);
+    // Starting without the saved files is another request, not a replay.
+    let path = format!("{}/1/attempts", tasks(&v1));
+    let without = |id: &str| json!({ "command_id": id, "without_saved": true });
+    let (status, other) = post(&app, &path, without("s1")).await;
+    assert_eq!(status, 409);
+    assert_eq!(other["code"], "command_conflict");
+    let (status, second) = post(&app, &path, without("s2")).await;
+    assert_eq!(status, 201, "{second}");
+    assert_eq!(second["number"], 2);
     let path = format!("{}/2/attempts", tasks(&v1));
     let (status, other) = post(&app, &path, json!({ "command_id": "s1" })).await;
     assert_eq!(status, 409);
@@ -631,4 +640,19 @@ async fn an_attempt_starting_and_ending_reaches_the_project_stream_and_the_state
     );
     assert_eq!(line["done"], false);
     assert_eq!(line["attempt"], "failed");
+}
+
+#[tokio::test]
+async fn an_attempt_lists_its_changes() {
+    let (app, v1) = runs_app().await;
+    let (_, attempt) = start(&app, &v1, 1, "s1").await;
+    let id = attempt["id"].as_str().unwrap();
+    let url = format!("/api/attempts/{id}/changes");
+    let (status, list) = call(&app, "GET", &url, None).await;
+    assert_eq!(status, 200, "{list}");
+    assert!(list["writes"].is_array());
+    assert_eq!(list["files"], json!([]));
+    assert_eq!(list["more"], 0);
+    let (status, _) = call(&app, "GET", "/api/attempts/nope/changes", None).await;
+    assert_eq!(status, 404);
 }

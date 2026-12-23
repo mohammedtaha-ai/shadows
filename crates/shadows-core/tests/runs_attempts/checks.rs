@@ -555,7 +555,7 @@ async fn another_attempts_leftover_goes_to_the_planner_without_a_return() {
     assert_eq!(rows[0].outcome, Some(CheckOutcome::Inconclusive));
     let output = rows[0].output.as_deref().unwrap();
     assert!(output.contains("web/unfinished.go"), "{output}");
-    assert!(output.contains("another attempt's scope"), "{output}");
+    assert!(output.contains("source is unknown"), "{output}");
     wait_notice(&f, &id).await;
     let attempts = f.core.runs().attempts(&f.workflow, 1, 3).await.unwrap();
     assert_eq!(
@@ -1589,4 +1589,82 @@ async fn recheck_started(f: &Fixture) {
         tokio::time::sleep(Duration::from_millis(25)).await;
     }
     panic!("the recheck did not start");
+}
+
+#[tokio::test]
+async fn a_check_names_the_task_that_left_files() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let (other, _) = f.begin(5).await;
+    std::fs::write(f.root.join(".git/refs/shadows"), "").unwrap();
+    f.put("web/unfinished.go", "package unfinished\n");
+    f.core.runs().stop(&other).await.unwrap();
+    f.core.runs().recover().await.unwrap();
+    let rows = results(&f, &id, 1).await;
+    let output = rows[0].output.as_deref().unwrap();
+    for piece in [
+        "T5 (",
+        "attempt 1, stopped)",
+        "web/unfinished.go",
+        "T3's check did not run",
+    ] {
+        assert!(output.contains(piece), "{output}");
+    }
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_file_edited_after_a_stop_is_not_the_stopped_tasks() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let (other, _) = f.begin(5).await;
+    f.put("web/unfinished.go", "before");
+    f.core.runs().stop(&other).await.unwrap();
+    f.put("web/unfinished.go", "after");
+    f.core.runs().recover().await.unwrap();
+    let rows = results(&f, &id, 1).await;
+    let output = rows[0].output.as_deref().unwrap();
+    assert!(
+        output.contains("source is unknown") && !output.contains("T5"),
+        "{output}"
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_held_scope_names_the_attempt_blocking_the_check() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let _ = f.begin(5).await;
+    f.put("web/unfinished.go", "during");
+    let _ = f.core.runs().confirm_for_test(&id).await;
+    let rows = results(&f, &id, 1).await;
+    let output = rows[0].output.as_deref().unwrap();
+    assert!(
+        output.contains("T5 (") && output.contains("attempt 1, running"),
+        "{output}"
+    );
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let (other, _) = f.begin(5).await;
+    std::fs::write(f.root.join(".git/refs/shadows"), "").unwrap();
+    f.put("web/unfinished.go", "package unfinished\n");
+    let stopped = f.core.runs().stop(&other).await.unwrap();
+    let later = f
+        .chain_attempt(&stopped.thread_id, 5, 2, "failed", None, true)
+        .await;
+    sqlx::query(
+        r#"UPDATE run_attempts SET commit_sha=NULL, writes_json='["web/**"]',
+           started_at='2999-01-01T00:00:00Z' WHERE id=?"#,
+    )
+    .bind(later.as_str())
+    .execute(f.storage.reader())
+    .await
+    .unwrap();
+    let _ = f.core.runs().confirm_for_test(&id).await;
+    let rows = results(&f, &id, 1).await;
+    let output = rows[0].output.as_deref().unwrap();
+    assert!(output.contains("attempt 1, stopped) left 1"), "{output}");
+    f.finish().await;
 }

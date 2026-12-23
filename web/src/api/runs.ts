@@ -11,6 +11,7 @@ export type Attempt = components['schemas']['Attempt']
 export type AttemptState = components['schemas']['AttemptState']
 export type ProjectExecution = components['schemas']['ProjectExecution']
 type FileDiff = components['schemas']['FileDiff']
+export type AttemptChanges = components['schemas']['AttemptChanges']
 export type AttemptFile = components['schemas']['AttemptFile']
 export type AttemptNotice = components['schemas']['AttemptNotice']
 export type AgentReplyNotice = components['schemas']['AgentReplyNotice']
@@ -41,6 +42,7 @@ const runKeys = {
   usage: (workflowId: string, version: number) => ['runs', 'usage', workflowId, version] as const,
   attempts: (workflowId: string, version: number, task: number) => ['runs', 'attempts', workflowId, version, task],
   projectExecutions: (projectId: string) => ['runs', 'project-executions', projectId] as const,
+  changes: (attemptId: string) => ['runs', 'changes', attemptId] as const,
   diff: (attemptId: string) => ['runs', 'diff', attemptId],
   file: (attemptId: string, path: string) => ['runs', 'file', attemptId, path],
   brief: (attemptId: string) => ['runs', 'brief', attemptId],
@@ -69,6 +71,11 @@ export function awaitingJudgment(run: TaskRun): boolean {
 /** Core frees Start when the latest committed addition stops on the Planner's cap. */
 export function stoppedOnAdditionCap(run: TaskRun): boolean {
   return run.latest !== null && run.latest.state === 'committed' && run.latest.origin === 'planner' && run.latest.addition !== null && !run.done && run.start.allowed
+}
+
+/** Whether the latest attempt ended without a commit and Core still refuses Start as busy: it is setting the attempt's files aside. */
+export function attemptFinishing(run: TaskRun): boolean {
+  return run.latest !== null && run.latest.state !== 'running' && run.latest.state !== 'committed' && run.start.code === 'task_busy'
 }
 
 /** The task's attempts, newest first; TaskProgressChanged on the project stream refreshes it. */
@@ -103,6 +110,18 @@ export function planUsageQuery(workflowId: string, version: number) {
       params: { path: { workflow: workflowId, version } },
     })),
     retry: retryLost,
+  })
+}
+
+export function attemptChangesQuery(attemptId: string, running: boolean) {
+  return queryOptions({
+    queryKey: runKeys.changes(attemptId),
+    queryFn: () => unwrap(client.GET('/api/attempts/{id}/changes', {
+      params: { path: { id: attemptId } },
+    })).catch((error: unknown) => { throw withRefusalReason(error) }),
+    retry: retryLost,
+    refetchInterval: running ? 10_000 : false,
+    refetchIntervalInBackground: false,
   })
 }
 
@@ -185,9 +204,18 @@ export function attemptConflictQuery(id: string) {
 
 /** Whether Core refused a brief read because the attempt began before contexts were saved. */
 export function contextNotRecorded(error: unknown): boolean {
+  return refusedAs(error, 'context_not_recorded')
+}
+
+/** Whether Core refused a Start because the saved files clash with the folder; the task's own `start` answer lists them. */
+export function refusedByClash(error: unknown): boolean {
+  return refusedAs(error, 'saved_clash')
+}
+
+function refusedAs(error: unknown, code: string): boolean {
   if (!(error instanceof ApiError) || error.problem.kind !== 'http') return false
   try {
-    return (JSON.parse(error.problem.body) as Partial<RunRefusal>).code === 'context_not_recorded'
+    return (JSON.parse(error.problem.body) as Partial<RunRefusal>).code === code
   } catch { return false }
 }
 
@@ -212,6 +240,7 @@ export function invalidatePlanUsage(queryClient: QueryClient, workflowId: string
 /** One attempt's check results and conflict, as TaskProgressChanged names the attempt. */
 export function invalidateAttemptReads(queryClient: QueryClient, attemptId: string): void {
   void queryClient.invalidateQueries({ queryKey: runKeys.attemptChecks(attemptId) })
+  void queryClient.invalidateQueries({ queryKey: runKeys.changes(attemptId) })
   void queryClient.invalidateQueries({ queryKey: runKeys.conflict(attemptId) })
 }
 
@@ -249,12 +278,12 @@ function listAttempts(workflowId: string, version: number, task: number): Promis
 
 /** Starts an attempt on the saved choice. */
 export async function startAttempt(
-  workflowId: string, version: number, task: number, commandId: string,
+  workflowId: string, version: number, task: number, commandId: string, withoutSaved = false,
 ): Promise<Attempt> {
   try {
     return await unwrap(client.POST('/api/workflows/{workflow}/versions/{version}/tasks/{task}/attempts', {
       params: { path: { workflow: workflowId, version, task } },
-      body: { command_id: commandId },
+      body: { command_id: commandId, ...(withoutSaved ? { without_saved: true } : {}) },
     }))
   } catch (error) {
     throw withRefusalReason(error)
