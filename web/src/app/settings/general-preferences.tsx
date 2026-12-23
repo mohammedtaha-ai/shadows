@@ -5,18 +5,22 @@ import { Monitor, Moon, Sun } from 'lucide-react'
 import { personQuery, savePerson, savePersonAnswer, type PersonPatch } from '@/api/person'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { ErrorLine } from '../error-line'
+import { normalizeLocale, useLocale, useMessages } from '@/i18n'
+import { settingsMessages } from './messages'
 
 type Preferences = Pick<PersonPatch, 'language' | 'theme'>
 
 const THEMES = [
-  { id: 'system' as const, label: 'System', icon: Monitor },
-  { id: 'light' as const, label: 'Light', icon: Sun },
-  { id: 'dark' as const, label: 'Dark', icon: Moon },
+  { id: 'system' as const, label: 'themeSystem' as const, icon: Monitor },
+  { id: 'light' as const, label: 'themeLight' as const, icon: Sun },
+  { id: 'dark' as const, label: 'themeDark' as const, icon: Moon },
 ]
 
 export function GeneralPreferences() {
   const person = useQuery(personQuery)
   const client = useQueryClient()
+  const t = useMessages(settingsMessages)
+  const { preview } = useLocale()
   const [edited, setEdited] = useState<Partial<Preferences>>({})
   const attempts = useRef<Partial<Record<keyof Preferences, Attempt>>>({})
   const [failures, setFailures] = useState<Partial<Record<keyof Preferences, Error>>>({})
@@ -51,10 +55,12 @@ export function GeneralPreferences() {
       const key = 'theme' in input ? 'theme' : 'language'
       setFailures(current => ({ ...current, [key]: error }))
     },
-    onSettled: () => {
+    onSettled: (_answer, error, input) => {
       queued.current.shift()
       const next = queued.current[0]
       if (next) save.mutate(next)
+      // The saved record now carries the language; a failed language pick keeps its draft and its preview.
+      else if (!(error && 'language' in input)) preview(null)
     },
   })
 
@@ -74,46 +80,49 @@ export function GeneralPreferences() {
   }
 
   function changeLanguage(language: string | null) {
+    preview(normalizeLocale(language))
     mutateWith({ language })
   }
 
   if (person.error) return <ErrorLine error={person.error} />
-  if (!person.data) return <SkeletonContent label="Loading preferences…" layout="form" />
+  if (!person.data) return <SkeletonContent label={t('preferencesLoading')} layout="form" />
   const disabled = !person.data
 
   return (
-    <form aria-label="General preferences" onSubmit={e => e.preventDefault()} className="space-y-4 rounded-lg border border-border p-4">
+    <form aria-label={t('preferencesForm')} onSubmit={e => e.preventDefault()} className="space-y-4 rounded-lg border border-border p-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-medium">Language and theme</h2>
+        <h2 className="font-medium">{t('preferencesTitle')}</h2>
         {save.isPending && (
-          <span className="text-xs text-muted-foreground animate-pulse">Saving…</span>
+          <span className="text-xs text-muted-foreground animate-pulse">{t('saving')}</span>
         )}
       </div>
       <fieldset disabled={disabled} className="grid gap-5">
         <label className="grid gap-2 text-sm">
-          Language
+          {t('language')}
           <select
-            aria-label="Language"
+            aria-label={t('language')}
             disabled={disabled}
             value={value.language ?? ''}
             className="rounded border border-input bg-background p-2"
             onChange={event => {
               const next = event.target.value
-              if (next === '' || next === 'en') changeLanguage(next || null)
+              if (next === '' || next === 'en' || next === 'ar') changeLanguage(next || null)
             }}
           >
-            <option value="">Default (English)</option>
-            <option value="en">English</option>
-            {value.language && value.language !== 'en' && (
-              <option value={value.language} disabled>Saved ({value.language})</option>
+            <option value="">{t('languageDefault')}</option>
+            <option value="en">{t('languageEnglish')}</option>
+            <option value="ar">{t('languageArabic')}</option>
+            {value.language && value.language !== 'en' && value.language !== 'ar' && (
+              <option value={value.language} disabled>{t('languageSaved', { tag: value.language })}</option>
             )}
           </select>
         </label>
 
         <div className="grid gap-2">
-          <span className="text-sm font-medium">Theme</span>
-          <div role="radiogroup" aria-label="Theme" className="flex items-center justify-center gap-7 py-2">
-            {THEMES.map(({ id, label, icon: Icon }) => {
+          <span className="text-sm font-medium">{t('theme')}</span>
+          <div role="radiogroup" aria-label={t('theme')} className="flex items-center justify-center gap-7 py-2">
+            {THEMES.map(({ id, label: labelKey, icon: Icon }) => {
+              const label = t(labelKey)
               const active = value.theme === id
               return (
                 <div key={id} className="flex flex-col items-center gap-2">

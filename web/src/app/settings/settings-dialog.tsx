@@ -13,6 +13,14 @@ import { UsageSection } from './sections/usage'
 import { PluginsSection } from './sections/plugins'
 import { CodeSection } from './sections/code'
 import { useCloseSettings, useOpenSettings } from '@/app/navigation'
+import { useMessages } from '@/i18n'
+import { settingsMessages } from './messages'
+
+const SECTION_KEYS = {
+  account: 'sectionAccount', general: 'sectionGeneral', providers: 'sectionProviders', agents: 'sectionAgents',
+  'external-agents': 'sectionExternalAgents', plugins: 'sectionPlugins', code: 'sectionCode', usage: 'sectionUsage',
+} as const
+const GROUP_KEYS = { You: 'groupYou', AI: 'groupAi', 'This machine': 'groupMachine' } as const
 
 // A section with a half-filled form reports it, so nothing but its own Save or Cancel leaves it.
 const CONTENT: Partial<Record<SectionId, ComponentType<{ onUnsavedChange?: (unsaved: boolean) => void }>>> = {
@@ -24,6 +32,8 @@ export function SettingsDialog() {
   const { settings } = useSearch({ from: '__root__' })
   const close = useCloseSettings()
   const open = useOpenSettings()
+  const t = useMessages(settingsMessages)
+  const labelOf = (section: { id: string; label: string }) => section.id in SECTION_KEYS ? t(SECTION_KEYS[section.id as keyof typeof SECTION_KEYS]) : section.label
   const sections = visibleSections()
   const selected = sections.find(section => section.id === settings)
   const Content = selected ? CONTENT[selected.id] : undefined
@@ -39,14 +49,14 @@ export function SettingsDialog() {
         finalFocus={() => document.querySelector<HTMLButtonElement>('[data-settings-trigger]')}
       >
         <nav
-          aria-label="Settings sections"
+          aria-label={t('dialogLabel')}
           className="overflow-y-auto border-r border-border bg-sidebar/80 px-3 py-5"
         >
           {(['You', 'AI', 'This machine'] as const).map(group => {
             const items = sections.filter(section => section.group === group)
             return items.length > 0 && (
               <div key={group} className="mb-5 space-y-1">
-                <h2 className="px-2.5 pb-1 text-2xs font-semibold tracking-wider text-faint-foreground uppercase">{group}</h2>
+                <h2 className="px-2.5 pb-1 text-2xs font-semibold tracking-wider text-faint-foreground uppercase">{t(GROUP_KEYS[group])}</h2>
                 {items.map(section => (
                   <button
                     key={section.id}
@@ -61,7 +71,7 @@ export function SettingsDialog() {
                     )}
                     onClick={() => open(section.id)}
                   >
-                    {section.label}
+                    {labelOf(section)}
                   </button>
                 ))}
               </div>
@@ -69,7 +79,7 @@ export function SettingsDialog() {
           })}
         </nav>
         <div className="min-w-0 overflow-y-auto px-7 py-6">
-          <DialogTitle className="mb-6 pr-8 text-base font-semibold tracking-tight text-foreground">{selected?.label ?? 'General'}</DialogTitle>
+          <DialogTitle className="mb-6 pr-8 text-base font-semibold tracking-tight text-foreground">{selected ? labelOf(selected) : t('sectionGeneral')}</DialogTitle>
           {Content && <Content key={selected?.id} onUnsavedChange={setUnsaved} />}
         </div>
       </DialogContent>
