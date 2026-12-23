@@ -1643,3 +1643,28 @@ async fn a_held_scope_names_the_attempt_blocking_the_check() {
     );
     f.finish().await;
 }
+
+#[tokio::test]
+async fn a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file() {
+    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
+    let (other, _) = f.begin(5).await;
+    std::fs::write(f.root.join(".git/refs/shadows"), "").unwrap();
+    f.put("web/unfinished.go", "package unfinished\n");
+    let stopped = f.core.runs().stop(&other).await.unwrap();
+    let later = f
+        .chain_attempt(&stopped.thread_id, 5, 2, "failed", None, true)
+        .await;
+    sqlx::query(
+        r#"UPDATE run_attempts SET commit_sha=NULL, writes_json='["web/**"]',
+           started_at='2999-01-01T00:00:00Z' WHERE id=?"#,
+    )
+    .bind(later.as_str())
+    .execute(f.storage.reader())
+    .await
+    .unwrap();
+    let _ = f.core.runs().confirm_for_test(&id).await;
+    let rows = results(&f, &id, 1).await;
+    let output = rows[0].output.as_deref().unwrap();
+    assert!(output.contains("attempt 1, stopped) left 1"), "{output}");
+    f.finish().await;
+}

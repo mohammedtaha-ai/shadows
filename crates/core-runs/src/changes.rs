@@ -3,7 +3,7 @@ use crate::git::Git;
 use crate::scope::Scope;
 use crate::store::saved::SavedEntry;
 use crate::{AttemptId, FileChange, Runs, RunsError, SavedState};
-use core_plans::FileWork;
+use core_plans::{FileAction, FileWork};
 use std::collections::HashSet;
 
 const MAX_FILES: usize = 500;
@@ -31,6 +31,7 @@ pub struct ChangedPath {
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
 pub struct AttemptChanges {
     pub writes: Vec<String>,
+    /// The files its contract creates, modifies or deletes; one it only reads is not listed.
     pub declared: Vec<FileWork>,
     pub files: Vec<ChangedPath>,
     pub source: ChangeSource,
@@ -43,12 +44,15 @@ impl Runs {
         let store = &self.inner.store;
         let attempt = store.get(id).await?;
         let writes = store.writes(id).await?;
-        let declared = store
+        let declared: Vec<FileWork> = store
             .context(id)
             .await?
             .and_then(|(context, _)| context.task.contract)
             .map(|contract| contract.files)
-            .unwrap_or_default();
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|file| file.action != FileAction::Read)
+            .collect();
         let names: HashSet<_> = declared.iter().map(|file| file.path.as_str()).collect();
         let mut files = Vec::new();
         let mut push = |path: String, change, state, changed_since| {

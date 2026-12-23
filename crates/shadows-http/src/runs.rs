@@ -595,6 +595,7 @@ pub(super) async fn conflict(
     responses(
         (status = 200, body = AttemptChanges),
         (status = 404, description = "no such attempt", body = ErrorBody),
+        (status = 409, description = "not_git", body = RunRefusal),
         (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
     )
 )]

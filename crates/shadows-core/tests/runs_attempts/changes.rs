@@ -15,7 +15,8 @@ async fn a_running_attempt_lists_what_it_changed_so_far() {
     content.contract = Some(
         serde_json::from_value(json!({
             "files":[{"path":"web/new.txt","action":"create","purpose":"New file"},
-                {"path":"web/later.txt","action":"create","purpose":"Later file"}]
+                {"path":"web/later.txt","action":"create","purpose":"Later file"},
+                {"path":"web/a.txt","action":"read","purpose":"Read only"}]
         }))
         .unwrap(),
     );
@@ -49,6 +50,7 @@ async fn a_running_attempt_lists_what_it_changed_so_far() {
     assert_eq!(list["source"], "folder");
     assert_eq!(list["writes"], json!(["web/**"]));
     assert_eq!(list["declared"][1]["path"], "web/later.txt");
+    assert_eq!(list["declared"].as_array().unwrap().len(), 2);
     let files = list["files"].as_array().unwrap();
     assert_eq!(files.len(), 3);
     assert_eq!(files[0]["change"], "modified");

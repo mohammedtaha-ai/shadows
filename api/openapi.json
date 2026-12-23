@@ -1301,6 +1301,7 @@
       "AttemptChanges": {
         "properties": {
           "declared": {
+            "description": "The files its contract creates, modifies or deletes; one it only reads is not listed.",
             "items": {
               "$ref": "#/components/schemas/FileWork"
             },
@@ -14308,6 +14309,16 @@
               }
             },
             "description": "no such attempt"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "not_git"
           },
           "500": {
             "content": {

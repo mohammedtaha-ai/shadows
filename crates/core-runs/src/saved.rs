@@ -11,7 +11,7 @@ use crate::git::{Git, Standing};
 use crate::model::{Attempt, AttemptId, AttemptState, ClashReason, FileChange};
 use crate::model::{SavedClash, SavedState};
 use crate::scope::Scope;
-use crate::store::saved::{Save, SavedEntry};
+use crate::store::saved::{RecordedSave, Save, SavedEntry};
 use crate::{Runs, RunsError};
 use core_projects::ProjectId;
 use core_threads::ThreadId;
@@ -62,7 +62,8 @@ impl Runs {
             self.inner.store.release(attempt).await?;
             return Ok(Freed::Done);
         }
-        if self.left_by(&now).await.is_none() {
+        let begun = self.inner.store.recorded_save(attempt).await?.is_some();
+        if !begun && self.left_by(&now).await.is_none() {
             self.inner.store.release(attempt).await?;
             return Ok(Freed::Done);
         }
@@ -127,33 +128,62 @@ impl Runs {
         if !store.holds_scope(id).await? {
             return Ok(());
         }
-        let folder = self.folder(&attempt.project_id).await;
-        let Ok(folder) = folder else {
-            return store.release_saved(id).await;
+        let Some(save) = store.restoring(id).await? else {
+            return self.save_and_free(&attempt).await;
         };
-        let git = Git::at(&folder);
-        if git.prefix().await.is_none() {
-            return store.release_saved(id).await;
-        }
-        if let Some(save) = store.restoring(id).await? {
+        if self.readable_git(&attempt).await.is_some() {
             let kept = self.undo_restore(&attempt, &save).await?;
             if !kept.is_empty() {
                 tracing::warn!(%id, ?kept, "runs.undo_left_files");
             }
-            return store.release_saved(id).await;
+        } else {
+            // The save must stay free to take, or no later start of the task could get past it.
+            // What was already put back is a clash the person settles if the folder returns.
+            store.restore_undone(&save, id).await?;
         }
-        let Some(row) = store.recorded_save(id).await? else {
-            return self.save_and_free(&attempt).await;
+        store.release_saved(id).await
+    }
+
+    /// The project folder's git; `None` when the folder is gone or is no repository.
+    async fn readable_git(&self, attempt: &Attempt) -> Option<Git> {
+        let git = Git::at(&self.folder(&attempt.project_id).await.ok()?);
+        git.prefix().await.map(|_| git)
+    }
+
+    /// The caller holds the project's checking lock. A save already begun is finished and never
+    /// taken again: a second copy would hold only what is still in the folder, and replace the
+    /// one that holds the files already taken out of it.
+    async fn save_and_free(&self, attempt: &Attempt) -> Result<(), RunsError> {
+        let recorded = match self.inner.store.recorded_save(&attempt.id).await? {
+            Some(row) => {
+                self.finish_save(attempt, row).await?;
+                true
+            }
+            None => self.save_leftovers(attempt).await,
         };
-        if row.cleaned_at.is_some() {
-            return store.release_saved(id).await;
+        if recorded {
+            self.inner.store.release_saved(&attempt.id).await
+        } else {
+            self.inner.store.release(&attempt.id).await
         }
+    }
+
+    /// Takes up a save where it stopped: one with no copy starts again, and a copy's files that
+    /// are not cleaned yet are cleaned.
+    async fn finish_save(&self, attempt: &Attempt, row: RecordedSave) -> Result<(), RunsError> {
+        if row.cleaned_at.is_some() {
+            return Ok(());
+        }
+        let Some(git) = self.readable_git(attempt).await else {
+            return Ok(());
+        };
         if row.commit_sha.is_none() {
-            let reference = format!("refs/shadows/saved/{id}");
+            let reference = format!("refs/shadows/saved/{}", attempt.id);
             let Some(copy) = git.commit(&reference).await else {
-                return self.save_and_free(&attempt).await;
+                self.save_leftovers(attempt).await;
+                return Ok(());
             };
-            store.save_copied(id, &copy).await?;
+            self.inner.store.save_copied(&attempt.id, &copy).await?;
         }
         let mut files: Vec<SavedEntry> = serde_json::from_str(&row.files_json)?;
         let paths: Vec<_> = files.iter().map(|file| file.path.clone()).collect();
@@ -174,16 +204,7 @@ impl Runs {
                 file.state = SavedState::Cleaned;
             }
         }
-        self.clean(&git, &attempt, files).await?;
-        store.release_saved(id).await
-    }
-
-    async fn save_and_free(&self, attempt: &Attempt) -> Result<(), RunsError> {
-        if self.save_leftovers(attempt).await {
-            self.inner.store.release_saved(&attempt.id).await
-        } else {
-            self.inner.store.release(&attempt.id).await
-        }
+        self.clean(&git, attempt, files).await
     }
 
     /// The uncommitted files an attempt with no commit left inside its writes, with the folder's

@@ -273,7 +273,7 @@ this file at `db760593`.
 - B-289's two real-provider usage tests compiled and remain pending; Mohammed reserved them (`docs/backend/stages.md` at `2bdb2c81`).
 - Performance (PR #85, `1e566ff`): the real `shadows serve` acceptance with a real provider (a user-authorized long reply, Stop, an approval, role switching) and the installed desktop WebView fallback were not run (`docs/evidence/2026-12-16-performance-results.md`).
 - The desktop native bootstrap check fails at its older `POST /api/aylul/providers` fixture, whose body no longer matches Core's route (B-305, PR #85 at `1e566ff`); no task names it yet.
-- Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`). L1 wakes the Planner less, L3 makes language servers manifests (S3 moves there), L4 stashes a stopped attempt's files; none is built. Each needs its own plan, approved, before it enters this file. Evidence: `docs/evidence/2026-12-21-nabd-live-run.md`.
+- Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`). L4 is built (B-321 to B-326, above). L1 wakes the Planner less and L3 makes language servers manifests (S3 moves there); neither is built. Each needs its own plan, approved, before it enters this file. Evidence: `docs/evidence/2026-12-21-nabd-live-run.md`.
 - L2's live checks through `shadows serve` were not run (PR #87, `e94efa9`): the "Waiting for you" page with Planner cards, a Planner withdraw, and the 1440×900 state-bar check (B-320, with F-198). The plan `docs/backend/plans/2026-12-21-l2-waiting-for-you.md` stays for them and for F-196.
 
 ## Open

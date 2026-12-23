@@ -105,7 +105,7 @@ runs:
   markTaskDone: Mark a task done or not done using the caller's command id.
   attemptFileQuery: Read one file as an attempt's commit holds it (GET /api/attempts/{id}/files?path=); ['runs', 'file', attemptId, path]; a refusal's ApiError message is Core's.
   attemptBriefQuery: Read the context an attempt received (GET /api/attempts/{id}/brief); ['runs', 'brief', id]; a historical attempt answers HTTP 409 context_not_recorded (contextNotRecorded tells it), which is final and not retried.
-  attemptChangesQuery: Reads GET /api/attempts/{id}/changes for the selected Run tab. TaskProgressChanged invalidates it. Poll every ten seconds only for a running attempt in a visible tab.
+  attemptChangesQuery: Reads GET /api/attempts/{id}/changes for the selected Run tab. TaskProgressChanged invalidates it. Poll every ten seconds only for a running attempt in a visible tab; a refusal's ApiError message is Core's.
   attemptConflictQuery: Read an attempt's reported contract conflict or null (GET /api/attempts/{id}/conflict); ['runs', 'conflict', id]; no interval; TaskProgressChanged refreshes it (invalidateAttemptReads), tested by checks_and_conflict_have_no_interval.
   aliases: AttemptBrief, TaskConflict, ConflictEvidence, ConsumerRef, TaskRun, Attempt, AttemptState, Need, AttemptFile, AttemptNotice (an executor's notice card) and DiffHunk are exported from the generated schemas; FileDiff and RunRefusal stay inside runs.ts.
 mcp_tool_rules:

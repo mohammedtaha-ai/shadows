@@ -48,7 +48,6 @@ impl Runs {
         if pending.is_empty() {
             return Ok(lines.join("\n"));
         }
-        let mut unknown = Vec::new();
         for row in self.inner.store.check_scopes(&attempt.project_id).await? {
             if pending.is_empty() {
                 break;
@@ -62,25 +61,22 @@ impl Runs {
                 continue;
             }
             if !row.held {
-                let Some(json) = row.files_json else {
-                    unknown.extend(found);
-                    continue;
+                // An ended attempt that recorded nothing here says nothing of an older one.
+                let entries: Vec<SavedEntry> = match &row.files_json {
+                    Some(json) => serde_json::from_str(json)?,
+                    None => Vec::new(),
                 };
-                let entries: Vec<SavedEntry> = serde_json::from_str(&json)?;
                 let mut now = git.standing(&found).await.unwrap_or_default().into_iter();
-                found.retain(|path| {
+                let (known, other): (Vec<_>, Vec<_>) = found.into_iter().partition(|path| {
                     let standing = now.next();
-                    if entries.iter().any(|file| {
+                    entries.iter().any(|file| {
                         file.path == *path
                             && matches!(file.state, SavedState::Left | SavedState::Failed)
                             && Some(&file.standing) == standing.as_ref()
-                    }) {
-                        true
-                    } else {
-                        unknown.push(path.clone());
-                        false
-                    }
+                    })
                 });
+                found = known;
+                pending.extend(other);
             }
             if found.is_empty() {
                 continue;
@@ -102,11 +98,10 @@ impl Runs {
                 found.join(", ")
             ));
         }
-        unknown.extend(pending);
-        if !unknown.is_empty() {
+        if !pending.is_empty() {
             lines.push(format!(
                 "{} changed; the source is unknown.",
-                unknown.join(", ")
+                pending.join(", ")
             ));
         }
         lines.push(format!("T{}'s check did not run.", attempt.task));

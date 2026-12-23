@@ -113,7 +113,7 @@ export function attemptChangesQuery(attemptId: string, running: boolean) {
     queryKey: runKeys.changes(attemptId),
     queryFn: () => unwrap(client.GET('/api/attempts/{id}/changes', {
       params: { path: { id: attemptId } },
-    })),
+    })).catch((error: unknown) => { throw withRefusalReason(error) }),
     retry: retryLost,
     refetchInterval: running ? 10_000 : false,
     refetchIntervalInBackground: false,

@@ -1057,7 +1057,8 @@ async fn recovery_takes_up_a_copy_the_row_does_not_name() {
     f.finish().await;
 }
 
-async fn half_restore(person: bool) -> (Fixture, AttemptId) {
+/// A daemon that stopped as attempt 2 began to put back what attempt 1 left.
+async fn begun_restore() -> (Fixture, AttemptId, AttemptId) {
     let (f, id) = stopped_with(&[
         ("web/a.txt", "a\n"),
         ("web/b.txt", "b\n"),
@@ -1080,6 +1081,11 @@ async fn half_restore(person: bool) -> (Fixture, AttemptId) {
         WHERE attempt_id=?",
     )
     .await;
+    (f, id, next)
+}
+
+async fn half_restore(person: bool) -> (Fixture, AttemptId) {
+    let (f, id, next) = begun_restore().await;
     f.put("web/a.txt", "a\n");
     f.put("web/b.txt", if person { "mine\n" } else { "b\n" });
     recover_and_wait(&f, &next).await;
@@ -1135,5 +1141,44 @@ async fn a_missing_folder_frees_the_scope() {
     recover_and_wait(&f, &id).await;
     std::fs::rename(moved, &f.root).unwrap();
     assert!(f.core.runs().attempt(&id).await.unwrap().saved.is_none());
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_missing_folder_leaves_an_unfinished_return_free_to_take() {
+    let (f, id, next) = begun_restore().await;
+    let moved = f.root.with_extension("elsewhere");
+    std::fs::rename(&f.root, &moved).unwrap();
+    recover_and_wait(&f, &next).await;
+    std::fs::rename(moved, &f.root).unwrap();
+    f.hold();
+    let again = f.start("again", 5).await.unwrap();
+    assert_eq!(again.state, AttemptState::Running, "{:?}", again.reason);
+    assert_eq!(read(&f, "web/a.txt"), "a\n");
+    assert!(restored(&f, &id).await);
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_stop_before_recovery_finishes_the_save_and_loses_no_file() {
+    let (f, id) = stopped_with(&[("web/a.txt", "a\n"), ("web/b.txt", "b\n")]).await;
+    // The daemon stopped after the copy, with the first of the two files cleaned.
+    unrelease(&f, &id).await;
+    interrupted_write(
+        &f,
+        &id,
+        "UPDATE run_attempt_saved SET cleaned_at=NULL,
+        files_json=replace(files_json,'cleaned','left') WHERE attempt_id=?",
+    )
+    .await;
+    f.put("web/b.txt", "b\n");
+    f.core.runs().stop(&id).await.unwrap();
+    assert!(!held(&f, &id).await);
+    assert_eq!(status(&f), Vec::<String>::new());
+    let cleaned = SavedState::Cleaned;
+    let both = named(&[("web/a.txt", cleaned), ("web/b.txt", cleaned)]);
+    assert_eq!(states(&f, &id).await, both);
+    assert_eq!(saved_text(&f, &id, "", "web/a.txt"), "a\n");
+    assert_eq!(saved_text(&f, &id, "", "web/b.txt"), "b\n");
     f.finish().await;
 }

@@ -398,11 +398,13 @@ fn ids_errors_and_the_stream_are_described_as_clients_rely_on() {
                     // The one exception: a refused run is 409 with Runs' own
                     // code and reason, the pair a task's `start` answer carries;
                     // reading a file outside the task's writes is one, and so is the
-                    // brief of an attempt whose context was not recorded.
+                    // brief of an attempt whose context was not recorded, and
+                    // the changes of an attempt whose project has no git folder.
                     let runs = path.contains("/tasks/{task}/")
                         || path == "/api/workflows/{workflow}/recheck"
                         || path == "/api/attempts/{id}/files"
-                        || path == "/api/attempts/{id}/brief";
+                        || path == "/api/attempts/{id}/brief"
+                        || path == "/api/attempts/{id}/changes";
                     let expected = if status == "409" && runs {
                         "#/components/schemas/RunRefusal"
                     } else {

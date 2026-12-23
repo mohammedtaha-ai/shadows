@@ -3109,6 +3109,7 @@ export interface components {
             context: components["schemas"]["TaskContext"];
         };
         AttemptChanges: {
+            /** @description The files its contract creates, modifies or deletes; one it only reads is not listed. */
             declared: components["schemas"]["FileWork"][];
             files: components["schemas"]["ChangedPath"][];
             more: number;
@@ -6617,6 +6618,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description not_git */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
                 };
             };
             /** @description STORAGE_UNAVAILABLE */
