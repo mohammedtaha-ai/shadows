@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use shadows_process::ProcessSpec;
 
+use crate::AccountKey;
 use crate::profile::{ClaudeProfile, ProfileError};
 
 /// The pinned Node ACP adapter launched with the configured Claude executable.
@@ -72,6 +73,28 @@ impl ClaudeAdapter {
             capture_stdout: true,
             pipe_stdin: true,
         })
+    }
+
+    /// The account the CLI is signed in to now, asked in the environment the adapter
+    /// gets. No model is called. The caller bounds the wait: dropping this ends the CLI.
+    pub async fn account(&self) -> Option<AccountKey> {
+        let mut handle = shadows_process::spawn(ProcessSpec {
+            executable: self.agent.clone(),
+            args: ["auth", "status", "--json"].map(str::to_owned).to_vec(),
+            cwd: std::env::current_dir().ok()?,
+            env: environment(&self.agent),
+            capture_stdout: true,
+            pipe_stdin: false,
+        })
+        .ok()?;
+        let mut lines = handle.take_stdout_lines()?;
+        let mut answer = String::new();
+        while let Ok(Some(line)) = lines.next_line().await {
+            answer.push_str(&line);
+            answer.push('\n');
+        }
+        let _ = handle.wait().await;
+        AccountKey::from_claude_status(&answer)
     }
 }
 

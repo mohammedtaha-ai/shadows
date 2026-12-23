@@ -8,6 +8,7 @@
 pub const TEST_PROMPT: &str = include_str!("prompt.txt");
 
 mod access;
+mod account;
 mod error;
 pub use error::HarnessError;
 mod assistant;
@@ -186,7 +187,7 @@ impl Harness {
     }
 
     /// Every harness Shadows knows, runnable or not, with the model and effort
-    /// last used on it and the account limits it last reported.
+    /// last used on it and the limits of the account it was last seen signed in to.
     pub async fn list(&self) -> Result<Vec<HarnessInfo>, HarnessError> {
         let mut list = Vec::new();
         for kind in policy::KNOWN {
@@ -210,7 +211,7 @@ impl Harness {
                 executor: policy::EXECUTOR_HARNESSES.contains(&kind),
                 reason,
                 remembered,
-                limits: self.store.latest_limits(kind).await?,
+                limits: self.store.seen_limits(kind).await?,
                 modes: policy::modes(kind)
                     .iter()
                     .map(|m| HarnessMode {
@@ -355,7 +356,7 @@ impl Harness {
         self.sessions.commands.subscribe()
     }
 
-    /// The account limits the thread's harness last reported, which a
+    /// The limits of the account the thread's harness was last seen on, which a
     /// turn's watcher recorded before it published the usage that asks. `None`
     /// when unknown, or when the thread or the limits cannot be read.
     pub async fn limits_of(&self, thread: &ThreadId) -> Option<AccountLimits> {
@@ -366,7 +367,7 @@ impl Harness {
         .await
         .ok()?;
         self.store
-            .latest_limits(&context.harness)
+            .seen_limits(&context.harness)
             .await
             .ok()
             .flatten()

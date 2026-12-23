@@ -262,7 +262,10 @@ async fn accept(
             .as_ref()
             .and_then(|r| AccountLimits::from_report(r, &core_db::Storage::now()));
         if let Some(limits) = limits
-            && let Err(error) = w.sessions.record_limits(&w.harness, &limits).await
+            && let Err(error) = w
+                .sessions
+                .record_limits(&w.harness, w.opened.account.as_ref(), &limits)
+                .await
         {
             tracing::error!(%error, "planner.record_limits_failed");
         }

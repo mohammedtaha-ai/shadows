@@ -50,7 +50,7 @@ table above is built.
 
 | Tables | Owner |
 |---|---|
-| `project_mode`, `harness_preference`, `harness_model_effort`, `harness_limit`, `harness_thread_mode` | §12 |
+| `project_mode`, `harness_preference`, `harness_model_effort`, `harness_limit`, `harness_account`, `harness_thread_mode` | §12 |
 | `plan`, `planner_instructions_version`, `mcp_grant`, `draft_intent`, `task_plan_parent` | §13.15, §16.9 |
 | `code_file`, `code_tag`, `code_setting`, `project_link` | §15.4 |
 | `agreement*`, `task_agreement_binding`, `design_*`, `standards_additions_version` | §18.11, §23 |

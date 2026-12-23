@@ -129,11 +129,11 @@ pub use error::{CoreError, ErrorCode};
 // `Harness`'s session methods answer `shadows-agent`'s `SessionChoices`, which
 // `shadows-http` serializes. Re-exported so no adapter depends on
 // `shadows-agent`; adapters serialize the same schema name.
-pub use shadows_agent::ToolCallDetail;
 pub use shadows_agent::choices::SessionChoices;
 pub use shadows_agent::events::{CallKind, CallStatus, DiffHunk, DiffLine, DiffOp, ToolCallCard};
 pub use shadows_agent::events::{TodoItem, TodoListCard, TodoStatus, ToolLive};
 pub use shadows_agent::profile::ClaudeProfile;
+pub use shadows_agent::{AccountKey, ToolCallDetail};
 
 pub use core_standards::{
     AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, PartKind, Presence,

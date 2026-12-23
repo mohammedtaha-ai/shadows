@@ -16,6 +16,7 @@ impl HarnessStore {
             settings,
             versions,
             snapshot,
+            account,
         } = input;
         let [
             role,
@@ -31,8 +32,8 @@ impl HarnessStore {
                 agent_path, agent_version, requested_model, requested_mode,
                 requested_effort, prompt_version,
                 planner_instructions_version_id, standards_version,
-                standards_additions_version_id, created_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                standards_additions_version_id, account, created_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         )
         .bind(uuid::Uuid::new_v4().to_string())
         .bind(operation)
@@ -49,6 +50,7 @@ impl HarnessStore {
         .bind(&versions.instructions)
         .bind(versions.standards)
         .bind(&versions.additions)
+        .bind(account.map(|a| a.as_str()))
         .bind(ts)
         .execute(&mut *conn)
         .await?;

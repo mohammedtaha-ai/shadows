@@ -32,14 +32,7 @@ impl Turns {
         turn: Turn<'_>,
         offered: &Offered,
     ) -> Result<StartedTurn, TurnsError> {
-        self.start(
-            thread_id,
-            context,
-            turn,
-            offered,
-            opened.aylul_usage.as_ref(),
-        )
-        .await
+        self.start(thread_id, context, turn, offered, opened).await
     }
 
     /// The offer's checks on the turn's settings, then `start_turn`.
@@ -49,7 +42,7 @@ impl Turns {
         context: &TurnContext,
         turn: Turn<'_>,
         offered: &Offered,
-        snapshot: Option<&crate::AylulUsageSnapshot>,
+        opened: &OpenSession,
     ) -> Result<StartedTurn, TurnsError> {
         let Turn {
             command,
@@ -96,7 +89,8 @@ impl Turns {
             .start_turn(
                 command,
                 NewTurn {
-                    aylul_usage: snapshot,
+                    aylul_usage: opened.aylul_usage.as_ref(),
+                    account: opened.account.as_ref(),
                     thread_id,
                     runtime: self.runtime.instance_id(),
                     prompt,

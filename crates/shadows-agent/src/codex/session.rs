@@ -439,11 +439,18 @@ impl Connection {
         Ok(())
     }
 
-    async fn require_account(&self) -> Result<(), ConnectionError> {
-        let account: Value = self
-            .rpc
+    async fn read_account(&self) -> Result<Value, ConnectionError> {
+        self.rpc
             .request("account/read", json!({"refreshToken": false}))
-            .await?;
+            .await
+    }
+
+    pub async fn account(&self) -> Option<crate::AccountKey> {
+        crate::AccountKey::from_codex_account(&self.read_account().await.ok()?)
+    }
+
+    async fn require_account(&self) -> Result<(), ConnectionError> {
+        let account = self.read_account().await?;
         if account.pointer("/account/type").and_then(Value::as_str) != Some("chatgpt") {
             return Err(ConnectionError::Rpc(
                 "Sign in to Codex in the dedicated Shadows home".into(),

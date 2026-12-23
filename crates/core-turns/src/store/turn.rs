@@ -31,6 +31,8 @@ pub struct Dequeue<'a> {
 #[derive(Debug, Clone, Copy)]
 pub struct NewTurn<'a> {
     pub aylul_usage: Option<&'a crate::AylulUsageSnapshot>,
+    /// The account the turn runs on; `None` when it is unknown.
+    pub account: Option<&'a shadows_agent::AccountKey>,
     pub thread_id: &'a ThreadId,
     pub runtime: &'a RuntimeInstanceId,
     pub prompt: &'a str,
@@ -120,6 +122,7 @@ impl super::TurnsStore {
         turn: NewTurn<'_>,
     ) -> Result<StartedTurn, crate::TurnsError> {
         let snapshot = turn.aylul_usage.cloned();
+        let account = turn.account.cloned();
         let (ctx, ts) = (ctx.clone(), Storage::now());
         let thread = turn.thread_id.clone();
         let runtime = turn.runtime.clone();
@@ -212,6 +215,7 @@ impl super::TurnsStore {
                                 additions: versions.3,
                             },
                             snapshot: snapshot.as_ref(),
+                            account: account.as_ref(),
                         },
                         &ts,
                     )

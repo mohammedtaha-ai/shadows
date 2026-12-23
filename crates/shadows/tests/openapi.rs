@@ -212,6 +212,7 @@ fn the_document_names_every_route() {
             "GET /api/groups/{id}",
             "GET /api/groups/{id}/messages",
             "GET /api/harnesses",
+            "GET /api/harnesses/{kind}/account",
             "GET /api/harnesses/{kind}/catalog",
             "GET /api/me",
             "GET /api/openapi.json",

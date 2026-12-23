@@ -118,6 +118,7 @@ pub(super) fn session(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
     table
         .routes(routes!(crate::harness::list_harnesses))
         .routes(routes!(crate::harness::catalog))
+        .routes(routes!(crate::harness::account))
         .routes(routes!(
             crate::harness::waiting_permissions,
             crate::harness::answer_permission

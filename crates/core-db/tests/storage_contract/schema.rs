@@ -88,6 +88,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "durable_event",
             "external_connection",
             "external_connection_project",
+            "harness_account",
             "harness_limit",
             "harness_model_effort",
             "harness_preference",
@@ -162,7 +163,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0080 the project's Planner switches, 0090 project agent setup, \
          0091 Codex designer settings, 0092 design session offers, \
          0093 mockup revisions, 0096 design target suggestion resolutions, \
-         0104 the files an ended attempt left)"
+         0104 the files an ended attempt left, 0105 the account each CLI is on)"
     );
 
     storage.close().await.unwrap();

@@ -7,6 +7,7 @@ use crate::Forget;
 use core_threads::ThreadId;
 use shadows_agent::events::HarnessEvent;
 use shadows_agent::{
+    AccountKey,
     connection::{ConnectionError, ManagedConnection, SessionStart},
     policy,
 };
@@ -44,6 +45,16 @@ impl Sessions {
         live.as_ref()
             .filter(|live| live.usable)
             .map(|live| live.opened.session_id.clone())
+    }
+
+    /// The session the thread holds now, if it can still serve a prompt.
+    pub(super) async fn live_opened(&self, thread: &ThreadId) -> Option<OpenSession> {
+        let slot = self.live.lock().await.get(thread)?.clone();
+        let mut live = slot.lock().await;
+        let item = live.as_mut()?;
+        let serves =
+            item.usable && !item.handle.has_exited() && !item.opened.connection.is_closed();
+        serves.then(|| item.opened.clone())
     }
 
     pub(super) async fn open_live(
@@ -324,6 +335,7 @@ impl Sessions {
                         how,
                         connection,
                         generation: self.generations.fetch_add(1, Ordering::Relaxed),
+                        account: None,
                     };
                     let mut offered = self.offers.record(thread, &session.options);
                     if let Some((models, default)) = &aylul_models {
@@ -367,9 +379,16 @@ impl Sessions {
                         .map_err(|e| e.to_string())?;
                 }
                 Ok(opened)
-            }
-            .await;
-            let opened = match setup {
+            };
+            // Beside the opening, so the account costs a Claude opening no time.
+            let claude = async {
+                if is_codex || aylul_models.is_some() {
+                    return None;
+                }
+                self.signed_in(policy::CLAUDE_CODE).await
+            };
+            let (setup, claude) = tokio::join!(setup, claude);
+            let mut opened = match setup {
                 Ok(opened) => opened,
                 Err(error) => {
                     self.forget(thread).await;
@@ -382,6 +401,13 @@ impl Sessions {
                     });
                 }
             };
+            opened.account = match &opened.aylul_usage {
+                Some(usage) => Some(AccountKey::of_provider(&usage.provider_slug)),
+                None if is_codex => self.account_now(&opened).await,
+                None => claude,
+            };
+            self.saw_account(&context.harness, opened.account.as_ref())
+                .await;
             *live = Some(Live {
                 handle,
                 opened: opened.clone(),

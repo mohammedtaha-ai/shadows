@@ -1,6 +1,10 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
-use shadows_agent::{claude::ClaudeAdapter, events::HarnessEvent};
+use shadows_agent::{
+    AccountKey,
+    claude::ClaudeAdapter,
+    events::{AccountLimits, HarnessEvent, LimitWindow},
+};
 use shadows_core::{
     OpenError, ThreadId,
     testing::{CommandContext, Harness, OpenSession, ProjectDirectory, SessionsConfig, Storage},
@@ -333,5 +337,84 @@ async fn terminate_removes_the_connection() {
     fx.sessions.open(&fx.thread).await.unwrap();
     fx.sessions.terminate(&fx.thread).await.unwrap();
     assert_eq!(fx.sessions.live_count().await, 0);
+    fx.storage.close().await.unwrap();
+}
+
+fn account(name: &str) -> AccountKey {
+    let status = serde_json::json!({"authMethod": "claude.ai", "apiProvider": "firstParty",
+        "email": format!("{name}@example.com"), "orgId": "org-1"});
+    AccountKey::from_claude_status(&status.to_string()).unwrap()
+}
+
+/// The figures are recorded and read through the harness as a turn does; the list and the
+/// conversation answer the account last seen.
+#[tokio::test]
+async fn a_second_account_keeps_its_own_limits() {
+    let fx = fixture(SessionsConfig::default()).await;
+    let (a, b) = (account("a"), account("b"));
+    let limits = |used: f64| AccountLimits {
+        five_hour: Some(LimitWindow {
+            utilization: used,
+            resets_at: 1_790_212_200,
+        }),
+        seven_day: None,
+        observed_at: "2026-12-23T10:00:00Z".into(),
+    };
+    for (key, used) in [(&a, 0.9), (&b, 0.1)] {
+        fx.sessions
+            .record_limits("claude-code", Some(key), &limits(used))
+            .await
+            .unwrap();
+    }
+    for (key, used) in [(&a, 0.9), (&b, 0.1), (&a, 0.9)] {
+        fx.sessions
+            .sign_in_for_test("claude-code", Some(key.clone()));
+        let now = fx.sessions.current_account("claude-code").await;
+        assert_eq!(now.as_ref(), Some(key));
+        fx.sessions
+            .open_for_images(&fx.thread, false)
+            .await
+            .unwrap();
+        let own = fx.sessions.latest_limits("claude-code", Some(key)).await;
+        assert_eq!(own.unwrap(), Some(limits(used)));
+        assert_eq!(fx.sessions.limits_of(&fx.thread).await, Some(limits(used)));
+    }
+    fx.sessions.sign_in_for_test("claude-code", None);
+    assert_eq!(fx.sessions.current_account("claude-code").await, None);
+    fx.sessions
+        .open_for_images(&fx.thread, false)
+        .await
+        .unwrap();
+    assert_eq!(fx.sessions.limits_of(&fx.thread).await, None);
+    fx.sessions.close_all().await.unwrap();
+    fx.storage.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_changed_account_reopens_the_session() {
+    let fx = fixture(SessionsConfig::default()).await;
+    shadows_core::Threads::record_harness_session_for_test(&fx.storage, &fx.thread, "fake-77")
+        .await
+        .unwrap();
+    let (a, b) = (account("a"), account("b"));
+    let turn = async |signed_in: Option<&AccountKey>| {
+        fx.sessions
+            .sign_in_for_test("claude-code", signed_in.cloned());
+        let opened = fx
+            .sessions
+            .open_for_images(&fx.thread, false)
+            .await
+            .unwrap();
+        assert_eq!(opened.session_id, "fake-77", "the conversation goes on");
+        (fx.sessions.pid(&fx.thread).await.unwrap(), opened.account)
+    };
+    let (first, on) = turn(Some(&a)).await;
+    assert_eq!(on.as_ref(), Some(&a));
+    assert_eq!(turn(Some(&a)).await.0, first, "the same account");
+    assert_eq!(turn(None).await, (first, Some(a.clone())), "an unknown one");
+    let (second, on) = turn(Some(&b)).await;
+    assert_ne!(second, first);
+    assert_eq!(on, Some(b));
+    fx.sessions.close_all().await.unwrap();
     fx.storage.close().await.unwrap();
 }

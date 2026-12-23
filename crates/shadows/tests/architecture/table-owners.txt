@@ -51,6 +51,7 @@ design_vision_proposal :: design
 design_vision_version :: design
 design_workspace :: design
 durable_event :: db
+harness_account :: harness
 harness_limit :: harness
 harness_model_effort :: harness
 harness_preference :: harness

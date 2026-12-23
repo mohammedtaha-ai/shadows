@@ -187,6 +187,7 @@ modules:
   error.rs: harness failure vocabulary
   owners.rs: harness configuration dependencies
   access.rs: live session owner operations
+  account.rs: the account each CLI is signed in to
   store/invocation.rs: invocation transaction entry points
   model.rs: public harness values with unchanged schema description metadata
   assistant.rs: per-agent opening configuration
@@ -269,7 +270,7 @@ shapes:
     note: Recorded prompt, instructions, base standards and additions versions.
   NewInvocation:
     source: model.rs
-    note: Borrowed input for the atomic invocation write.
+    note: Borrowed input for the atomic invocation write. `account` is the one the turn runs on.
   InvocationUsage:
     source: model.rs
     note: Nonsecret routing metadata used by terminal usage composition.
@@ -347,6 +348,8 @@ shapes:
     session_id: String
     # "new", "resume" or "fork", decided from `turn_context`.
     how: "&'static str"
+    # The account it was opened under; None when unknown. AYLUL's is its provider's slug.
+    account: Option<AccountKey>
     # Private: the connection (read through `connection()`) and a generation,
     # so a turn that outlives its adapter never gives its events to
     # or terminates the adapter that replaced it.
@@ -534,7 +537,8 @@ functions:
       # The list alone; empty for a thread with no open session.
     limits_of:
       signature: "(&self, thread: &ThreadId) -> Option<AccountLimits>"
-      # pub(crate). turn_context → latest_limits of its harness; `None` for
+      # pub(crate). turn_context → the limits of the account its harness was last
+      # seen on (harness_account); `None` for
       # an unknown thread, no limits, or a failed read, as the SSE usage
       # frame did before the move.
   session_tasks:
@@ -553,7 +557,17 @@ functions:
       # stopped, its offer forgotten and its grant revoked
       # (`Setups::forget`); no open session is Ok.
   harness_for_turns:
-    open_for_images: Initializes capabilities before issuing the opening grant or changing stored mode.
+    open_for_images: >
+      The session a turn runs on. Initializes capabilities before issuing the opening grant or
+      changing stored mode. An open session is checked against the account its CLI is signed in to
+      now (Claude's CLI beside the opening, Codex on the thread's own connection): another known
+      account closes it, under its lease, and resumes the same native session; an unknown one keeps
+      it. Tested by sessions.rs::a_changed_account_reopens_the_session.
+    current_account: >
+      (&self, kind) -> Option<AccountKey>. Asks the CLI on a process of its own, at most 5 s, and
+      writes nothing (no GET changes state); an opening and a turn's start keep the account last
+      seen. None for an API key, a cloud provider, a CLI
+      signed out or silent, and a kind with no CLI account. GET /api/harnesses/{kind}/account.
     require_images: Refuses image input with the initialized harness capability reason.
     # Turns holds the same Arc<Harness> that AppCore serves and uses these methods,
     # a documented cross-service call (§14.6): the session lease is one
@@ -684,9 +698,10 @@ functions:
       # pub(super): the model and every model's effort; read by opening and
       # `change_model`.
     latest_limits:
-      signature: "(&self, kind: &str) -> Result<Option<AccountLimits>, StorageError>"
+      signature: "(&self, kind: &str, account: Option<&AccountKey>) -> Result<Option<AccountLimits>, StorageError>"
+      # One row for each account of a CLI; an unknown account has its own, under ''.
     record_limits:
-      signature: "(&self, kind: &str, limits: &AccountLimits) -> Result<(), StorageError>"
+      signature: "(&self, kind: &str, account: Option<&AccountKey>, limits: &AccountLimits) -> Result<(), StorageError>"
       # Called by a turn's watcher (`turns/turn.rs`) as the harness reports.
     remember_settings:
       signature: "(conn, kind: &str, settings: &TurnSettings, ts: &str) -> Result<(), StorageError>"
@@ -716,7 +731,7 @@ called_by_other_services:
   heard_context_digest: "Turns (spawn.rs, before compose): the planning context goes into the prompt only when its digest differs from the session's newest heard one."
   prepare_context: "Turns (spawn.rs, after compose): a turn that carried planning context records it unheard; a failed write logs planner.context_record_failed and the context stays owed."
   forget_context: "Turns (turn.rs accept, a completed compaction) and shadows-http (POST /api/threads/{id}/context/resend, with a command). Harness's own opening (live.rs open_selected) applies the same rule, Forget::SessionExpired, after renewing an expired session."
-  record_limits: "Turns (turns/turn.rs accept): a turn's watcher records the account limits the harness reports, before it publishes the usage that `limits_of` answers (§12.8)"
+  record_limits: "Turns (turns/turn.rs accept): a turn's watcher records the limits the harness reports for the session's account, before it publishes the usage that `limits_of` answers (§12.8)"
   catalog: "Runs (executor_choice.rs save_executor): a saved choice's model and effort are checked against it; its failure is Runs' catalog_unavailable. shadows-http (GET /api/harnesses/{kind}/catalog)."
   executor_catalogs: "shadows-mcp (executor_catalog): the native executor catalogs available to this daemon."
 
@@ -1163,6 +1178,10 @@ not_the_caller's:
 
 
 tests:
+  - name: a_second_account_keeps_its_own_limits
+    checks: crates/shadows-core/tests/sessions.rs; two accounts of one CLI each read their own figures, and the conversation answers the one last seen.
+  - name: a_changed_account_reopens_the_session
+    checks: crates/shadows-core/tests/sessions.rs; the same native session on a new process, while the same or an unknown account keeps the process.
   - name: the_planner_follows_the_stacks_layout
     checks: The session opening append follows the framework layout, carries S10 and declared dependencies, and contains no Structure command instructions.
   - name: a_forget_makes_a_heard_context_owed

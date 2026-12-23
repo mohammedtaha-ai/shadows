@@ -95,6 +95,10 @@
         ],
         "type": "object"
       },
+      "AccountKey": {
+        "description": "An opaque key of one account of one CLI.",
+        "type": "string"
+      },
       "AccountLimits": {
         "description": "The account's limits as last reported by the harness. A\nwindow the harness did not report is `None`, never estimated.",
         "properties": {
@@ -11159,6 +11163,26 @@
           }
         ]
       },
+      "SignedInAccount": {
+        "description": "The account a CLI is signed in to.",
+        "properties": {
+          "account": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AccountKey",
+                "description": "An opaque key, null when no stable account is known."
+              }
+            ]
+          }
+        },
+        "required": [
+          "account"
+        ],
+        "type": "object"
+      },
       "Skipped": {
         "description": "Files not parsed, for one reason: `too_large`, `binary` or `not_utf8`.",
         "properties": {
@@ -18729,6 +18753,49 @@
           }
         },
         "summary": "Every harness Shadows knows, runnable or not, with the model and effort\nlast used on it and the account limits it last reported.",
+        "tags": [
+          "harnesses"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/harnesses/{kind}/account": {
+      "get": {
+        "operationId": "account",
+        "parameters": [
+          {
+            "description": "CLI id",
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedInAccount"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Asks the CLI now which account it is signed in to, for at most 5 seconds. An API key,\na cloud provider, a CLI that is signed out or did not answer is null.",
         "tags": [
           "harnesses"
         ],

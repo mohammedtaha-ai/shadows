@@ -11,6 +11,7 @@ purpose: Translate one managed harness process, ACP v1 or Codex app-server, into
 
 modules:
   connection.rs: The protocol-neutral managed connection and the session and prompt values it carries.
+  account.rs: The key of the account a CLI is signed in to.
   acp.rs: Public ACP connection types, re-exporting the neutral values.
   acp/connection.rs: Transport initialization and ordered inbound dispatch.
   acp/session.rs: Session opening and configuration requests.
@@ -33,6 +34,13 @@ modules:
   transcript/tool_call.rs: One tool call's input and output from a local CLI transcript.
 
 functions:
+  AccountKey: >
+    A SHA-256 of the CLI's kind and two stable ids: Claude's `email` and `orgId` (a claude.ai
+    login on the first party), Codex's `userId` and `workspaceRouting.chatgptAccountId`. A
+    missing part is no key, never half of one; the email is never stored, logged or served.
+    of_provider is an AYLUL provider's slug. Tested in account.rs.
+  ClaudeAdapter::account: Runs the configured CLI's `auth status --json` in the adapter's environment; the caller bounds it.
+  ManagedConnection::account: Codex's `account/read` on the open connection; None on ACP, which has no such question.
   Connection::open: Initializes ACP v1 over the managed process pipes.
   Connection::start_session: Sends new, resume, or fork followed by resume, in the cwd it is given; the setup's permission rules travel in settings.permissions.allow. A resume the adapter answers with -32002 (Resource not found) is AcpError::SessionNotFound(id), ConnectionError::SessionNotFound through ManagedConnection; every other failure keeps from_rpc's Rpc or Closed. Held live by planner_live::live_an_expired_claude_session_is_replaced_by_a_new_one.
   Connection::prompt_blocks: Sends ordered content and reports completion with optional usage.

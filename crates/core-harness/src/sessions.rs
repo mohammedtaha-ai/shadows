@@ -102,6 +102,8 @@ pub struct OpenSession {
     pub how: &'static str,
     pub(super) connection: ManagedConnection,
     pub(super) generation: u64,
+    /// The account the session was opened under; `None` when it is unknown.
+    pub account: Option<shadows_agent::AccountKey>,
 }
 
 impl OpenSession {
@@ -123,6 +125,9 @@ pub(super) struct Sessions {
     pub(super) generations: AtomicU64,
     pub(super) setups: Setups,
     pub(super) codex_check: super::codex_check::CodexCheck,
+    /// Accounts a test signed the CLIs in to, answered instead of asking them.
+    #[cfg(feature = "test-support")]
+    pub(super) signed_in: std::sync::Mutex<HashMap<String, Option<shadows_agent::AccountKey>>>,
     /// Adapter processes this Sessions has spawned, counted just before each spawn.
     #[cfg(feature = "test-support")]
     pub(super) spawned: std::sync::atomic::AtomicUsize,
@@ -164,6 +169,8 @@ impl Sessions {
             tasks: Arc::new(super::tasks::Tasks::new()),
             generations: AtomicU64::new(0),
             codex_check: super::codex_check::CodexCheck::default(),
+            #[cfg(feature = "test-support")]
+            signed_in: std::sync::Mutex::default(),
             #[cfg(feature = "test-support")]
             spawned: std::sync::atomic::AtomicUsize::new(0),
         });

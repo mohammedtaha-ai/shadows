@@ -603,11 +603,26 @@ ring and the turn show the figures only once the turn has ended.
 
 **Account limits.** The adapter forwards Claude's rate-limit report in
 `_meta["_claude/rateLimit"]` on a `usage_update`: five-hour and seven-day
-utilisation, each with its reset time. The limits are account-wide, so the
-daemon keeps the latest per harness with the time it was observed
-(`harness_limit`, one row per harness, latest wins; not journal data). The
-adapter drops a report that arrives before the session's first answer; the
+utilisation, each with its reset time. The limits belong to an account, so the
+daemon keeps the latest for each account of a CLI with the time it was observed
+(`harness_limit`, one row per harness and account, latest wins; not journal data).
+The adapter drops a report that arrives before the session's first answer; the
 kept row is what covers that gap.
+
+**Which account (2026-12-23).** A login changes in a terminal, outside Shadows, so the CLI is
+asked: `claude auth status --json` and Codex's `account/read`. Shadows keeps a hash as the
+account's key, never its email: of `email` and `orgId` for a claude.ai login, of `userId` and
+`chatgptAccountId` for Codex. An API key, a cloud provider or a missing part is an unknown
+account, never guessed, with a row of its own. An AYLUL thread's account is its provider.
+
+- When a turn starts, the account is read beside opening the session. A session opened under
+  another known account is closed and resumed, so the CLI reads the new login; the turn records
+  the account it ran on (`agent_invocation.account`).
+- Asking Codex takes a new process about 2.5 s, so an open Codex session is asked on its own
+  connection. A Codex login changed in a terminal is therefore noticed when the session next opens.
+- `harness_account` keeps the account each CLI last opened a session or ran a turn on: the list and the conversation
+  show that account's limits. `GET /api/harnesses/{kind}/account` asks now, for 5 s at most,
+  and writes nothing.
 
 **The ring shows the summary only and never waits.** It shows the last figures
 Core holds and the time they were observed, opens at any moment, and says

@@ -48,6 +48,7 @@ pub fn new_turn<'a>(
 ) -> NewTurn<'a> {
     NewTurn {
         aylul_usage: None,
+        account: None,
         thread_id: thread,
         runtime: runtime.instance_id(),
         prompt,

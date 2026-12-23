@@ -154,6 +154,11 @@ harness_catalog:
   route: 'GET /api/harnesses/{kind}/catalog -> Harness::catalog (HarnessCatalog); HARNESS_UNAVAILABLE and INVALID_COMMAND 422, HARNESS_START_FAILED 502'
   tested_by: [the_catalog_route_answers_claude_codes_models]
 
+harness_account:
+  module: harness.rs
+  route: 'GET /api/harnesses/{kind}/account -> Harness::current_account ({ account: key | null }); asked of the CLI now'
+  tested_by: [the_account_route_answers_a_key_or_null]
+
 background_tasks:
   stop: POST /api/threads/{id}/session/tasks/{task_id}/stop delegates to Harness.
   stream: The tasks frame carries the current operation if any and the session task list.

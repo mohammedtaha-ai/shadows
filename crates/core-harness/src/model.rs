@@ -145,6 +145,8 @@ pub struct NewInvocation<'a> {
     pub settings: &'a shadows_agent::TurnSettings,
     pub versions: &'a InvocationVersions,
     pub snapshot: Option<&'a AylulUsageSnapshot>,
+    /// The account the turn runs on; `None` when it is unknown.
+    pub account: Option<&'a shadows_agent::AccountKey>,
 }
 
 pub struct InvocationUsage {
