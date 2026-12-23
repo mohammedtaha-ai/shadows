@@ -43,6 +43,8 @@ Built, and removed from the stages files (their Shipped table row names this mer
 
 ### L1 · Wake the Planner less (F2, F9, F15, F29, F32, F46)
 
+Its plan is a draft: [L1](2026-12-23-l1-wake-the-planner-less.md).
+
 The Opus Planner thread was about 92% of the run's cache-read tokens (28.0M of 30.4M). Its
 context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
 
