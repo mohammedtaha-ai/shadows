@@ -5,8 +5,8 @@
 
 Status: **draft, 2026-12-23**, changed the same day after Mohammed read it: the compaction size is his to
 choose in the Context panel (never a fixed 200k), and limits are kept for each account. Codex reviewed
-`36f51c16`; its eight points were checked against the code and all hold, and this text answers them. It
-waits for Mohammed's approval. Its tasks are in no stages file until then.
+`36f51c16` and `f4396ca4`; its eight points and then its three were checked against the code, all hold, and
+this text answers them. It waits for Mohammed's approval. Its tasks are in no stages file until then.
 
 **Goal:** the Planner's conversation costs fewer cache-read tokens (L1's target is 40%), the person chooses
 when it compacts, and work cut by a usage limit shows that it waits and goes on with one press.
@@ -64,6 +64,12 @@ costs.
   sees it (`watch.rs`) and settles the attempt. A daemon that stops between them finds the attempt
   `Running`, and `settle_running` makes it `Interrupted`: the reason is gone. `settle_ended` also leaves
   `notice_due` at 0, so a stop just after it loses the notice.
+- **A lost session is renewed for Claude only.** Claude's adapter answers a lost session with code `-32002`, which
+  becomes `SessionNotFound`, and `Harness` opens a new one. Codex (probed on 2026-12-23, 0.177.4) answers
+  `thread/resume` with the general code `-32600` and `no rollout found for thread id <id>`, which stays `Rpc`:
+  the conversation cannot be opened again.
+- **A turn does not keep its chosen plan.** Its entry's refs name the focused plan and task, without the revision;
+  `plan` is only in the command's fingerprint.
 - **A turn is composed before it is started.** `spawn.rs` reads its facts, then `mark_operation_started` writes
   `started_at`. Something answered between the two is in neither this turn nor "since `started_at`".
 - **Queued notices** wait in `queued_message` and are sent one per turn (`Turns::send_next`), only
@@ -95,8 +101,8 @@ costs.
    Continue is enabled, and the first account's figures are still there when it comes back. Shadows keeps
    a hash as the account's key, never its email. An account that gives no stable id is unknown, not guessed.
    **While an account waits, Shadows starts nothing on it by itself** (B-331), whatever the reason to: any
-   notice, a returned check, a question to an executor, a task the Planner starts. The person's own actions
-   always go through.
+   notice, a returned check, a question to an executor. The person's own actions always go through, and so does
+   what the Planner starts inside a turn the person began after the cut: pressing Continue once is enough.
 5. **No waiting window for an idle Planner** (item 2 said "or within a short window"). It would join
    one wake in 70 and needs a timer that survives a restart. Only notices already waiting are joined.
 6. **Answers are read, not queued** (item 1 said "queues a short fact"). Each turn reads what the
@@ -136,9 +142,10 @@ costs.
 4. An approval given **after a turn's message was composed and before it started**, or before a turn that fails: the next turn
    that completes hears it (B-332).
 5. One bad item in a **list of vision cards**: no card is written, and the refusal names the item (B-335).
-6. The person **signs in to another account while a session is open**, or after a cut: the next turn runs on, and
-   is counted for, the new account (B-337).
+6. The person **signs in to another account, then back to the one that waits**, with no turn between: a notice that
+   arrives then starts nothing (B-331), and a turn is always counted for the account it ran on (B-337).
 7. The size is changed **while a turn runs**: the turn is not touched, and the next one uses it (B-334).
+8. **Continue, then the Planner starts a task in that same turn**: it starts (B-331).
 
 ---
 
@@ -186,6 +193,7 @@ OpenSession { /* … */ pub account: Option<AccountKey> }
   seen_at)` keeps the last one seen (every `current_account` writes it), whose limits `Harness::list` and `limits_of` answer.
 - **When a turn starts**, the account is read beside opening the session. If the session was opened under another
   known account it is closed and resumed, so the CLI reads the new login. An executor's is read when it opens.
+  The account is kept with the turn, in a new column `agent_invocation.account`.
 
 - [ ] **Step 1: failing tests**
   - `two_accounts_have_two_keys`: same email with two `orgId`s, and two emails, all differ; the same twice is equal; one
@@ -250,8 +258,7 @@ The migration adds `limit_json TEXT` to `operation` and to `run_attempts` (used 
 **The account's wait** is written in the transaction that records the cut turn's ending
 (`Harness::begin_wait_in`), and removed in the one that completes a turn **started after `cut_at`** on that
 account (`Harness::end_wait_in`): a turn that was already running proves nothing. Time passing does not remove
-it. `Harness::waits(&self, kind: &str) -> Result<Option<LimitCut>, StorageError>` answers for the account last
-seen, and asks `current_account` again first when that one waits, so a new login is noticed.
+it. A new cut on the same account writes a later `cut_at`.
 
 - [ ] **Step 1: failing tests**
   - `acp_tests.rs::a_rate_limit_error_is_a_usage_limit`: code `-32603`, message
@@ -284,9 +291,10 @@ seen, and asks `current_account` again first when that one waits, so a new login
 
 **Owners:** `Turns` (notices), `Runs` (attempts, and what it sends to executors). **Needs:** B-330.
 
-**Files:** `crates/core-runs/src/{model.rs,watch.rs,notify.rs,checks.rs,message.rs,planner.rs,amend.rs}`,
+**Files:** create `crates/core-harness/src/wait.rs`; modify
+`crates/core-runs/src/{model.rs,watch.rs,notify.rs,checks.rs,message.rs,planner.rs,amend.rs}`,
 `crates/core-runs/src/store/{conflict.rs,mod.rs,recover.rs}`; `crates/core-operations/src/lib.rs`;
-`crates/core-turns/src/{queue.rs,store/queue.rs}`. Test: `crates/shadows-core/tests/runs_attempts/stops.rs`,
+`crates/core-turns/src/{queue.rs,lib.rs,error.rs,store/turn.rs}`. Test: `crates/shadows-core/tests/runs_attempts/stops.rs`,
 `crates/shadows/tests/message_queue.rs`.
 
 **Produces:**
@@ -299,17 +307,38 @@ pub struct AttemptNotice    { /* … */ #[serde(default, skip_serializing_if = "
                               pub limit: Option<LimitCut> }
 RunsStore::settle_ended(&self, &AttemptId, reason: String, limit: Option<LimitCut>)
 Operations::limit_in(conn, &OperationId) -> Result<Option<LimitCut>, StorageError>
+// Harness: whether work Shadows or an agent starts must wait on `kind`'s account.
+Harness::must_wait(&self, kind: &str, asked_by: Option<&OperationId>)
+    -> Result<Option<LimitCut>, HarnessError>
+Harness::waits_in(conn, kind: &str, account: Option<&AccountKey>) -> Result<Option<LimitCut>, StorageError>
+TurnsError::AccountWaits(LimitCut)
 ```
 
-**One rule, asked in every automatic path: `Harness::waits(kind)` for the CLI the turn would run on.**
+**The account that counts is the one the work would run on, never the one last seen.**
+- *Notices:* the turn is prepared as any other. It opens the session, reads the current account beside it (B-337)
+  and reopens on a change. Then `start_turn`, for a turn Shadows starts, asks `waits_in` for **that** account in its own
+  transaction, and refuses with `AccountWaits` before anything is written or sent. The row stays waiting, with
+  no `last_error`. No check runs for a notice whose conversation is busy.
+- *`Runs`:* `must_wait` asks `current_account` first, then `waits_in`. It runs before an attempt, a return or a question
+  is recorded, all rare, so half a second there is no cost.
+- Between the read and the prompt someone can still change the login in a terminal. That turn runs as one the
+  person's change let through; if it is cut, the account waits as after any cut.
+
+**A turn the person began may work.** `must_wait` answers `None` when `asked_by`, the Planner's running turn, started
+after `cut_at` on that same account. Nothing automatic can start there, so the person began it; and its tool
+call is itself the proof that the model answers, since the call comes from the model. So Continue → the Planner
+reads the outcomes → `task_start` works at once. It stops working when a newer cut comes. A Planner on another CLI
+or account proves nothing about this one: its `task_start` is refused, and the person starts the task or continues
+one there first. The account itself still leaves the wait only as B-330 says, so unrelated notices stay held.
 
 | Path | While that account waits |
 |---|---|
 | `Turns::queue_notice`, any notice, an idle thread | The row is written; nothing starts |
 | `Turns::send_next` after a `Completed` turn | Notices stay; a person's own queued message is sent |
 | A failed check returned to its executor (`checks.rs`) | Not returned; the Planner's notice is written as after the last return |
-| A question or an addition to an executor (`message.rs`, `amend.rs`) | Not sent; answered at once with the reason below |
-| `task_start` by the Planner or an external agent | Refused with the reason below; nothing is recorded |
+| A question or an addition to an executor (`message.rs`, `amend.rs`) | Not sent; answered at once with the reason below, unless the person's turn asks |
+| `task_start` by the Planner | Refused with the reason below, nothing recorded; allowed inside the person's turn |
+| `task_start` by an external agent | Refused with the reason below: it has no turn of ours to prove anything |
 | A person's message, Start, Continue, Send, or wake | Always goes through |
 
 The reason: `{CLI}'s account waits for its usage limit{ until <RFC 3339, UTC>}. Only the person continues work
@@ -340,6 +369,13 @@ the task. Do not start it again unless the person asks: they continue it from it
     idle, its last turn `Completed` → no new operation, three waiting rows in order.
   - `stops.rs::nothing_automatic_starts_on_a_waiting_account`: a failed check is not returned, a question is answered
     with the reason, the Planner's `task_start` is refused; the person's Start runs.
+  - `stops.rs::the_planner_starts_tasks_inside_the_first_continue`: the account waits, `wake` begins a turn, its
+    `task_start` runs T6 and its question reaches an executor, while a notice for another conversation on that
+    account still waits. A newer cut during that turn → its next `task_start` is refused. A turn that began before the
+    cut → refused. A Codex Planner starting a task on the waiting Claude account → refused.
+  - `stops.rs::going_back_to_the_waiting_account_starts_nothing`: A waits, B was the last account seen, the CLI now
+    answers A, a notice arrives → `AccountWaits`, no operation, the row waits without an error, nothing sent; the CLI
+    answering B → it starts.
   - `stops.rs::a_stop_between_the_turn_and_the_attempt_keeps_the_limit`: write the operation's ending with a cut, leave the
     attempt `Running`, run recovery → `Failed` with the `limit`, files saved, notice waiting, no Planner turn. With
     no cut on the operation → `Interrupted`, as today.
@@ -418,8 +454,10 @@ PromptParts { /* … */ pub answers: Option<String> }
 **Owner:** `Turns`. **Needs:** B-330, B-331, B-332.
 
 **Files:** create `crates/core-turns/src/wake.rs`; modify `queue.rs`, `lib.rs` (`Dequeued`, `send_inner`),
-`store/{turn.rs,queue.rs}`; `crates/shadows-http/src/{queue.rs,deadline.rs,openapi.rs}`.
-Test: `crates/shadows/tests/message_queue.rs`.
+`store/{turn.rs,queue.rs}`; `crates/shadows-agent/src/codex/{session.rs,connection.rs}`;
+`crates/core-harness/src/store/invocations.rs`; `crates/shadows-http/src/{queue.rs,deadline.rs,openapi.rs}`.
+Create `crates/core-db/migrations/0108_turn_request.sql` (`focus_json` and `plan_id` on `agent_invocation`).
+Test: `crates/shadows/tests/message_queue.rs`, `crates/shadows-core/tests/native_codex.rs`.
 
 **Produces:**
 
@@ -453,13 +491,27 @@ struct Dequeued { rows: Vec<(QueuedMessageId, Option<Notice>)>, also: Option<Com
   images attached again. Shadows cannot prove that the provider kept it, and the model is told
   `If you already did part of it, do not repeat that part.` When the cut turn was itself a Continue, the chain
   of `continues` is followed to the first request. A cut turn that carried notices sends those bodies again.
-  If the old session cannot be resumed, `Harness` opens a new one as today: the planning context and this block
-  are what it starts from.
+- **With what it pointed at.** `start_turn` keeps each turn's `focus` and `plan` on its invocation, and Continue starts its
+  turn with the first request's, so "finish this one" still has its task, revision and plan, by the blocks that
+  exist today. If the task or the plan is gone since, that block is left out and the text says
+  `The task it pointed at is no longer in that plan.` or `The plan it chose is gone.`
+- **When the session is lost**, both CLIs go on in a new one: the planning context, this request and what it pointed at
+  are what it starts from. Claude does so today. For Codex, `start_session` answers `SessionNotFound(id)` only when
+  all of these hold: the request was `thread/resume`, the code is `-32600`, and the message is exactly
+  `no rollout found for thread id <the id Shadows sent>`. Codex gives no code of its own for it, so this one case reads
+  the text; the test below runs against the real CLI and fails if a new version words it differently. Any other
+  failure to resume, on either CLI, fails the opening as today: no turn is recorded, the waiting state and the
+  button stay, and the error is shown beside it.
 
 - [ ] **Step 1: failing tests**
   - `continue_carries_the_request_that_was_cut`: a first turn cut before any answer → the prompt's blocks hold the
     person's whole text and image; cut twice → the first request, once; cut notices → their bodies.
-  - `continue_works_when_the_session_is_gone`: resuming answers "not found" → a new session, the same blocks.
+  - `continue_keeps_the_focus_and_the_plan`: a request "finish this" with each → the same blocks on Continue, also
+    after a restart; a task removed since → the sentence, and the turn still starts.
+  - `continue_works_when_the_session_is_gone`: `SessionNotFound` → a new session, the same blocks.
+  - `native_codex.rs::a_missing_codex_thread_is_session_not_found`, against the installed CLI with a random id and no
+    model call; another `-32600` ("invalid session id") and another id in the text stay `Rpc`.
+  - `a_failed_resume_keeps_the_wait`: no operation, the previous turn's `limit` still the latest.
   - `three_waiting_notices_start_one_turn`: one operation, three entries in order, an empty queue.
   - `a_persons_message_between_notices_keeps_its_place`: notice, person, notice → three turns in order.
   - `a_notice_taken_by_send_now_is_sent_once`: a row removed between the read and the start → the others
@@ -475,7 +527,7 @@ struct Dequeued { rows: Vec<(QueuedMessageId, Option<Notice>)>, also: Option<Com
 
 **Owner:** `Harness`; `shadows-agent` carries the setting.
 
-**Files:** create `crates/core-db/migrations/0108_compact_window.sql` and `crates/core-harness/src/compact.rs`;
+**Files:** create `crates/core-db/migrations/0109_compact_window.sql` and `crates/core-harness/src/compact.rs`;
 modify `crates/shadows-agent/src/{connection.rs,acp/session.rs}`,
 `crates/core-harness/src/{setup.rs,sessions.rs,store/preferences.rs,model.rs}`,
 `crates/shadows-http/src/{harness.rs,deadline.rs}`. Test: `crates/shadows-agent/src/acp_tests.rs`,
@@ -724,7 +776,7 @@ Under the context bar, for a Claude Planner only: **"Auto-compact at"** and a me
 4. The plan page shows the Planner's turns and tokens.
 5. The limit: it cannot be forced on a real account. Seed a cut turn and a cut attempt in a disposable
    database, then check the badge, the plan's line, Continue in both places, a notice that arrives while the
-   account waits, a second account and a restart. The first
+   account waits, a task the Planner starts in the first Continue, a second account and a restart. The first
    real limit after the merge is checked and written in the stages file; until then it is listed there
    as not seen live.
 
@@ -738,10 +790,13 @@ designer together, at the end of day 1, with Setup done and 4 of 9 Accounts task
 container and are not on this machine, so the Planner's part of that figure cannot be taken out. Only finding 15
 is the Planner alone over a whole scope: **Setup, 6 tasks: 75 model calls, 8.48M cache read, context 204k.**
 
-1. Run the Nabd brief again through **Setup only**, same models and efforts, at Auto, and compare with that line.
+1. Run the Nabd brief again through **Setup only**, same models and efforts, at Auto, and compare with that line:
+   40% fewer is 5.09M or less. It measures the notices, the answers and the card lists, and does not by itself
+   show L1's target, which was set for Setup and Accounts.
 2. Setup stayed near 204k, so Auto (400K) never compacts in it: Setup measures the other items, not the size. For the
-   size, run the same Accounts brief twice from one saved copy of the project after Setup, at 1M and at 300K, if
-   Mohammed wants to spend it.
+   size, run the same Accounts brief twice, at 1M and at 300K, if Mohammed wants to spend it. Both start from one
+   saved state taken after Setup: the project folder with its Git history, Shadows' data folder, and the
+   Planner's own transcript, so its context is the same size too.
 
 Taken from the Planner's transcript, and only its own, for each run: cache read, cache write, input and output,
 model calls, compactions with the cost of each summary, rounds of correction sent to executors, tasks done, and
