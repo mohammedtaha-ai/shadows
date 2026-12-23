@@ -2,7 +2,7 @@
 name: backend-builder
 description: Builds one backend task from docs/backend/stages.md. Started by Hamoud with one line naming the task (B-<n>). Changes only the files the task lists.
 model: opus
-effort: low
+effort: medium
 tools: LSP, Read, Glob, Bash, Edit, Write
 skills:
   - superpowers:executing-plans
