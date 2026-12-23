@@ -31,154 +31,10 @@ guided MCP tools (B-269 to B-275). B-262, the external agents' live acceptance, 
 PR #81 (`4345a65d`) is on `main`: external approvals (B-276 to B-284). A decision names who proposed it; an
 external agent approves its own vision, map and roadmap proposals and accepts its own decision after asking the
 person; Core lists what waits for the person, and the person can decline it. B-281's live acceptance is done
-(2026-12-06). Its tasks are in the Shipped table. B-262 and B-199 stay open. PR #82 (`2bdb2c81`) is on `main`: the Rasid run's improvements (B-285 to B-289). PR #83 (`ec9a1dbe`) is on `main`: native extensions (B1 to B13), project roles (B1 to B5, B3a), the project execution summary (B-291) and the designers' configuration (B-292). Their tasks are in the Shipped table; B-290 and B-293 to B-295 stay open. PR #85 (`1e566ff`) is on `main`: the backend packets of the performance plan (B-297 to B-303, B-309), versions and releases (B-304 to B-308), and a tool call's input and output read from the CLI's transcript (B-296). Their tasks are in the Shipped table; B-293 to B-295, B-199, B-262 and B-290 stay open. PR #86 (`a8b8610`) is on `main`: the Nabd live run's fixes (B-310 to B-315, and the small fixes S1, S2 and S4 of [the plan](plans/2026-12-21-live-run-fixes.md)). Their tasks are in the Shipped table; L1 to L4 of the plan stay open (Known and left). PR #87 (`e94efa9`) is on `main`: L2, everything waiting on the person in one place (B-316 to B-320, B-318a; F-195 to F-199). Its tasks are in the Shipped table; its live checks and the plan stay open (Known and left).
+(2026-12-06). Its tasks are in the Shipped table. B-262 and B-199 stay open. PR #82 (`2bdb2c81`) is on `main`: the Rasid run's improvements (B-285 to B-289). PR #83 (`ec9a1dbe`) is on `main`: native extensions (B1 to B13), project roles (B1 to B5, B3a), the project execution summary (B-291) and the designers' configuration (B-292). Their tasks are in the Shipped table; B-290 and B-293 to B-295 stay open. PR #85 (`1e566ff`) is on `main`: the backend packets of the performance plan (B-297 to B-303, B-309), versions and releases (B-304 to B-308), and a tool call's input and output read from the CLI's transcript (B-296). Their tasks are in the Shipped table; B-293 to B-295, B-199, B-262 and B-290 stay open. PR #86 (`a8b8610`) is on `main`: the Nabd live run's fixes (B-310 to B-315, and the small fixes S1, S2 and S4 of [the plan](plans/2026-12-21-live-run-fixes.md)). Their tasks are in the Shipped table; L1 to L4 of the plan stay open (Known and left). PR #87 (`e94efa9`) is on `main`: L2, everything waiting on the person in one place (B-316 to B-320, B-318a; F-195 to F-199). Its tasks are in the Shipped table; its live checks and the plan stay open (Known and left). PR #88 (`7c3ad7c6`) is on `main`: L4, a stopped or cut attempt's uncommitted files saved and put back (B-321 to B-326; F-200 and F-201 in `docs/frontend/stages.md`). Its tasks are in the Shipped table; L1, L3 and L5 of the plan stay open.
 
 The Windows `testing7` run is recorded in `docs/evidence/2026-11-22-testing7-go-notes-live.md`
 at `627a0e94`.
-
-### B-321 through B-326 · A stopped or cut attempt's work is saved and put back (L4)
-
-[Approved plan](plans/2026-12-21-l4-save-a-stopped-attempt.md) (Mohammed, 2026-12-21). Each task's
-section there is its full text: the change, the tests by name and the documents. Build them in the
-order below, one commit each. Owner of all: `Runs` (`crates/core-runs`).
-
-**What to read.** Of this file, this block and your own task only. Of the plan, "What the code does
-today", "Global constraints" and your tasks' sections. Of the code, what your task's `Read:` names, and
-no more before you start:
-- a symbol: find it with the LSP, then Read its lines alone (`offset`, `limit`), never the whole file;
-- "whole": a short file, read in full;
-- a contract key: `grep -n '<key>:' crates/core-runs/contract.yaml`, then Read those lines. The
-  contract is 105 KB: never read it in full. The same for `docs/codebase/README.md`: only its
-  `core-runs` rows.
-
-Read another symbol when a step needs it, one at a time. Read a task's list when you reach that task,
-not all the lists at the start.
-
-Every task may also touch, beside its own list:
-`crates/core-runs/contract.yaml`, `docs/backend/specs/2026-11-08-executors-design.md`,
-`docs/codebase/README.md`, this file, and:
-- any test under `crates/shadows-core/tests/`, `crates/core-db/tests/` or `crates/shadows/tests/` that
-  asserts the behaviour the task changes, or lists every table, route or tool;
-- a registry those tests read (`crates/shadows/tests/architecture/table-owners.txt` and its
-  neighbours), only to add the task's own table or module.
-
-The report names each file changed that way and why. A product file outside the list: stop and report.
-
-Write a task's tests before its code, and see them fail for the right reason. `target/` was emptied on
-2026-12-21, so the first build is a full one.
-
-Every task's checks: `cargo test -p core-runs`; `cargo test -p shadows-core --test runs_attempts
-<module>` for each module it adds or changes; `cargo test -p shadows-core --test contracts`; `cargo test
--p shadows --test contract_tests --test architecture --test codemap`; and `docs/backend/AGENTS.md`
-rule 5. Once, after B-326: the whole `cargo test -p shadows-core --test runs_attempts`, with rule 5's
-two workspace lints.
-
-#### B-321 · An attempt that ends without a commit has its own files saved
-- Status: done
-- Plan: docs/backend/plans/2026-12-21-l4-save-a-stopped-attempt.md, section B-321
-- Touch: `crates/core-runs/src/`: `saved.rs` (new), `store/saved.rs` (new), `git.rs`, `watch.rs`,
-  `message.rs`, `stop.rs`, `start.rs`, `checks.rs`, `model.rs`, `lib.rs`, `store/mod.rs`;
-  `crates/core-db/migrations/0104_attempt_saved.sql` (new), `crates/core-db/contract.yaml`,
-  `crates/core-db/tests/fixtures/base_migrations.sha384`, `crates/core-db/tests/migration_checksums.rs`;
-  `crates/shadows-core/tests/runs_attempts.rs`, `runs_attempts/saved_work.rs` (new);
-  `crates/core-db/tests/storage_contract/schema.rs`,
-  `crates/shadows/tests/architecture/table-owners.txt`, `crates/shadows-core/tests/task_conflicts.rs`;
-  `crates/shadows-http/src/openapi.rs`, `api/openapi.json`
-- Done when: the section's tests pass, `cargo test -p core-db`, `cargo test -p shadows-core
-  --test task_conflicts`, and `cargo test -p shadows --test openapi
-  --test runs_routes`
-
-#### B-322 · The task's next attempt gets its saved work back
-- Status: done
-- Plan: the same file, section B-322
-- Read:
-  - whole: `saved.rs`, `store/saved.rs`, `ready.rs`, `runs_attempts/saved_work.rs`,
-    `runs_attempts/leftovers.rs`, `crates/shadows-http/src/failure/runs.rs`
-  - `start.rs`: `start`, `run_turn`, `checks`, `dirty`, `abandon`; `store/mod.rs`: `last_ended`,
-    `begin_attempt`, `replay`, `by_command`; `lib.rs`: `first_prompt`; `planner.rs`: `start_for`;
-    `error.rs`: `RunsError`, `code`, `refuses_start`; `model.rs`: `StartAnswer`; `git.rs`: `run`,
-    `hash`, `changed` and what B-321 added
-  - `Plans::task_lineage_in` (`crates/core-plans/src/store/plan.rs`), and how `carried_in`
-    (`store/marks.rs`) uses it
-  - HTTP: `StartAttempt` and `start` in `crates/shadows-http/src/runs.rs`; MCP: `task_start` in
-    `run_tools.rs` and the `RunsError` mapping in `refusal.rs`
-  - contract keys: `last_ended`, `start`, `start_answer`, `run_turn`, `RunsError`, `StartAnswer`
-- Needs: B-321
-- Touch: `crates/core-runs/src/`: `saved.rs`, `store/saved.rs`, `store/mod.rs`, `git.rs`, `start.rs`,
-  `ready.rs`, `planner.rs`, `error.rs`, `model.rs`, `lib.rs`;
-  `crates/shadows-http/src/`: `runs.rs`, `failure/runs.rs`, `contract.yaml`;
-  `crates/shadows-mcp/src/`: `run_tools.rs`, `refusal.rs`, `contract.yaml`;
-  `crates/shadows-core/tests/runs_attempts/`: `saved_work.rs`, `leftovers.rs`; `api/openapi.json`
-- Done when: the section's tests pass, and `cargo test -p shadows --test openapi --test runs_routes
-  --test mcp_tools`
-
-#### B-323 · Recovery saves what a dead daemon's attempts left
-- Status: done
-- Plan: the same file, section B-323
-- Read:
-  - whole: `recover.rs`, `store/recover.rs`, `runs_attempts/stops.rs`; `saved.rs` and `store/saved.rs`
-    as B-322 left them
-  - `store/mod.rs`: `check_free`, `release`
-  - contract keys: `recover`, and the `recovery` blocks
-- Needs: B-321, B-322
-- Touch: `crates/core-runs/src/`: `recover.rs`, `store/recover.rs`, `saved.rs`, `store/saved.rs`;
-  `crates/shadows-core/tests/runs_attempts/`: `saved_work.rs`, `stops.rs`
-- Done when: the section's tests pass
-
-#### B-324 · The executor and the Planner are told
-- Status: done
-- Plan: the same file, section B-324
-- Read:
-  - whole: `runs_attempts/stops.rs`
-  - `notify.rs`: `notify`, `notify_ended`, `ended_intent` and the function that builds each state's
-    text; `model.rs`: `AttemptNotice`; `author.rs`: `keep_for_author`; `store/saved.rs`: its reads;
-    `lib.rs`: `first_prompt`
-  - `runs_attempts/live.rs`: `subscription_fixture`, `start_live`, `settled_live`, and
-    `live_stop_ends_a_running_attempt_and_frees_its_scope` as the shape to follow
-  - contract keys: `AttemptNotice`, `notify`, `keep_for_author`
-- Needs: B-321 to B-323
-- Touch: `crates/core-runs/src/`: `notify.rs`, `author.rs`, `model.rs`, `lib.rs`;
-  `crates/shadows-core/tests/runs_attempts/`: `stops.rs`, `saved_work.rs`, `live.rs`; `api/openapi.json`
-- Done when: the section's tests pass, `cargo test -p shadows --test openapi`, and the live test, alone:
-  `cargo test -p shadows-core --test runs_attempts live_a_stopped_executors_files_come_back --
-  --ignored --test-threads=1`. It uses the signed-in Claude Code subscription.
-
-#### B-325 · An attempt's files, by path
-- Status: done
-- Plan: the same file, section B-325
-- Read:
-  - `diff.rs`: `file`, `diff`; `git.rs`: `changed`, `changes`, `hash`; `store/mod.rs`: `get`, `writes`;
-    `store/saved.rs`: its reads; `scope.rs`: `Scope::new`, `admits`; `model.rs`: `FileDiff`,
-    `AttemptFile`
-  - `crates/core-plans/src/task_contract.rs`: `FileAction` and the contract's files
-  - HTTP: `diff` in `crates/shadows-http/src/runs.rs` and every line that names it:
-    `routes/core.rs`, `openapi.rs`, `deadline.rs`, `contract.yaml`
-  - `crates/shadows/tests/runs_routes.rs`: `runs_app`, `the_diff_of_an_attempt_with_no_commit_is_empty`,
-    `a_file_at_an_attempts_commit_is_served`
-  - contract keys: `diff`, `file`, `FileDiff`, `AttemptFile`
-- Needs: B-321
-- Touch: `crates/core-runs/src/`: `changes.rs` (new), `model.rs`, `lib.rs`, `git.rs`;
-  `crates/shadows-core/src/lib.rs` (re-exports only); `crates/shadows-http/src/`: `runs.rs`,
-  `openapi.rs`, `deadline.rs`, `lib.rs`, `contract.yaml`, `routes/`;
-  `crates/shadows-core/tests/runs_attempts.rs`, `runs_attempts/changes.rs` (new);
-  `crates/shadows/tests/runs_routes.rs`; `api/openapi.json`
-- Done when: the section's tests pass, and `cargo test -p shadows --test openapi --test runs_routes
-  --test request_deadlines`
-
-#### B-326 · A check names the task whose files stopped it
-- Status: done
-- Plan: the same file, section B-326
-- Read:
-  - `checks.rs`: `run_check`; `store/checks.rs`: `Finished`, `attempt_writes`; `store/saved.rs`: its
-    reads; `lib.rs`: `read_plan` (the plan's title)
-  - `runs_attempts/checks.rs`: `stopped_attempts_leftover_is_inconclusive`,
-    `another_attempts_leftover_goes_to_the_planner_without_a_return`;
-    `runs_attempts/rechecks.rs`: `broken_by_another_plan`
-  - contract keys: `confirm`, `contract_check`, `returns`
-- Needs: B-321
-- Touch: `crates/core-runs/src/`: `checks.rs`, `store/checks.rs`, `store/saved.rs`;
-  `crates/shadows-core/tests/runs_attempts/`: `checks.rs`, `rechecks.rs`
-- Done when: the section's tests pass
 
 ### B-293 through B-295 · Linked designers, revisions and attempt pins
 
@@ -229,6 +85,7 @@ A shipped task's entry, and its plan once deleted, are in this file in Git at th
 | #85 | Performance, the backend packets: the baseline (B-297), the executor check before adapter work (B-298), request deadlines and their enforcement (B-299, B-300), multiplexed subscription sets and the multiplexed SSE (B-301, B-302, B-309), bounded ordinal reads (B-303); versions and releases: the release-please trial, the desktop rename to Shadows, release tooling versions, protocol versions announced and checked, and the record of what waits (B-304 to B-308); a tool call's input and output read from the CLI's transcript (B-296). Plans: `docs/frontend/plans/2026-12-16-performance.md`, `docs/frontend/plans/2026-12-18-one-stream-per-browser.md`, `docs/backend/plans/2026-12-16-versions-and-releases.md`, each at `1e566ff`; performance evidence `docs/evidence/2026-12-16-performance-results.md` | B-296 to B-309 (B-297 to B-303, B-304 to B-308, B-309) | `1e566ff` |
 | #86 | The Nabd live run's fixes: a failed language server stops after three starts and names its command (S1); install lines for macOS and Linux (S2); the Planner's change notes ignore writes that changed nothing (B-310); done marks carry over to a new plan version for unchanged tasks (B-311); a Planner card is declined (B-312, F-193); the designer receives the project's decisions and approved mockups (B-313); an external agent links its plan to a roadmap outcome (B-314, F-194); a recheck runs each check command once (B-315). Plan `docs/backend/plans/2026-12-21-live-run-fixes.md` stays for L1 to L4; the full text of its §1 and §2 is in Git at `6830196` | B-310 to B-315; S1, S2 (small fixes); F-193, F-194 (web) | `a8b8610` |
 | #87 | L2, everything waiting on the person in one place: the Planner's pending cards and decisions listed with their entry ordinal (B-316); a first map stays valid when the approved vision change touches none of its goals (B-317); the Planner withdraws its own pending card in Core (B-318) and over MCP, with its prompt (B-318a); installing the designer leaves `git status` clean (B-319); the designer's preview-state switcher out of the screen (B-320). Plan `docs/backend/plans/2026-12-21-l2-waiting-for-you.md` (kept: F-196 and the live checks are open); the API protocol is 2 (`crates/shadows-http/src/version.rs`) | B-316 to B-320, B-318a | `e94efa9` |
+| #88 | L4, a stopped or cut attempt's work saved and put back: an attempt that ends without a commit has its files saved (B-321); the next attempt gets them back (B-322); recovery saves what a dead daemon left (B-323); the executor and the Planner are told (B-324); an attempt's files by path (B-325); a check names the task whose files stopped it (B-326). Plan `docs/backend/plans/2026-12-21-l4-save-a-stopped-attempt.md` at `7c3ad7c6` (its web half, F-200 and F-201, is in `docs/frontend/stages.md`) | B-321 to B-326 | `7c3ad7c6` |
 
 Replaced or dropped without being built: B-97, B-98, B-119 (by slice 2), B-102, B-110 (with the
 critic), B-112 (by the Planner's judgment), B-115, B-116 (by B-125 and B-126). Their entries are in
@@ -273,7 +130,7 @@ this file at `db760593`.
 - B-289's two real-provider usage tests compiled and remain pending; Mohammed reserved them (`docs/backend/stages.md` at `2bdb2c81`).
 - Performance (PR #85, `1e566ff`): the real `shadows serve` acceptance with a real provider (a user-authorized long reply, Stop, an approval, role switching) and the installed desktop WebView fallback were not run (`docs/evidence/2026-12-16-performance-results.md`).
 - The desktop native bootstrap check fails at its older `POST /api/aylul/providers` fixture, whose body no longer matches Core's route (B-305, PR #85 at `1e566ff`); no task names it yet.
-- Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`). L4 is built (B-321 to B-326, above). L1 wakes the Planner less and L3 makes language servers manifests (S3 moves there); neither is built. Each needs its own plan, approved, before it enters this file. Evidence: `docs/evidence/2026-12-21-nabd-live-run.md`.
+- Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`). L4 is built in PR #88 (`7c3ad7c6`). L1 wakes the Planner less and L3 makes language servers manifests (S3 moves there); neither is built. Each needs its own plan, approved, before it enters this file. Evidence: `docs/evidence/2026-12-21-nabd-live-run.md`.
 - L2's live checks through `shadows serve` were not run (PR #87, `e94efa9`): the "Waiting for you" page with Planner cards, a Planner withdraw, and the 1440×900 state-bar check (B-320, with F-198). The plan `docs/backend/plans/2026-12-21-l2-waiting-for-you.md` stays for them and for F-196.
 
 ## Open
