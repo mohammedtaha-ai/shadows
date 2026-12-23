@@ -534,15 +534,17 @@ async fn next_does_not_review_an_attempt_without_a_commit() {
         .execute(storage.reader())
         .await
         .unwrap();
+    // Its files are still being set aside: the held scope is the reason, not the files.
     let dirty = f.external_state().await;
     assert!(has_step(&dirty, "task_runs"));
     assert!(!has_step(&dirty, "task_start"));
-    assert!(dirty["next"].as_array().unwrap().iter().any(|step| {
-        step["what"]
-            .as_str()
+    assert!(
+        dirty["next"]
+            .as_array()
             .unwrap()
-            .contains("uncommitted changes")
-    }));
+            .iter()
+            .any(|step| { step["what"].as_str().unwrap().contains("can still write") })
+    );
     storage.close().await.unwrap();
     f.close().await;
 }
