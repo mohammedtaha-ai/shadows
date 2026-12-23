@@ -4,8 +4,9 @@
 > `docs/frontend/AGENTS.md`), dependent tasks to one builder in one message. Steps use checkboxes.
 
 Status: **draft, 2026-12-23**, changed the same day after Mohammed read it: the compaction size is his to
-choose in the Context panel (never a fixed 200k), and limits are kept for each account. It waits for
-Codex's review, then Mohammed's approval. Its tasks are in no stages file until then.
+choose in the Context panel (never a fixed 200k), and limits are kept for each account. Codex reviewed
+`36f51c16`; its eight points were checked against the code and all hold, and this text answers them. It
+waits for Mohammed's approval. Its tasks are in no stages file until then.
 
 **Goal:** the Planner's conversation costs fewer cache-read tokens (L1's target is 40%), the person chooses
 when it compacts, and work cut by a usage limit shows that it waits and goes on with one press.
@@ -54,10 +55,17 @@ costs.
   comes, it holds `status`, `resetsAt` and `rateLimitType`; a recorded real cut had
   `"rejected"`, `1795479600`, `"five_hour"`. `harness_limit` keeps the last windows either way.
 - **The first turn's session is lost.** `watch_turn` records a new session's id only when the
-  prompt answered without an error. A conversation cut in its first turn opens a new, empty session
-  after a restart.
+  prompt answered without an error. It happened here on 2026-11-14: a conversation cut in its first turn went
+  on in another session, and only because the 423-character request was sent again in full. The provider's
+  message was stored as an `AgentMessage`, so "the agent wrote nothing" cannot be read from the entries.
 - **A limit spreads.** An executor cut by it notifies the Planner; an idle Planner is woken and is
-  cut too (finding 7).
+  cut too (finding 7). So does any other notice: `queue_notice` starts a turn on every idle thread.
+- **The turn and its attempt are settled in two writes.** `Turns` records the operation's ending, then `Runs`
+  sees it (`watch.rs`) and settles the attempt. A daemon that stops between them finds the attempt
+  `Running`, and `settle_running` makes it `Interrupted`: the reason is gone. `settle_ended` also leaves
+  `notice_due` at 0, so a stop just after it loses the notice.
+- **A turn is composed before it is started.** `spawn.rs` reads its facts, then `mark_operation_started` writes
+  `started_at`. Something answered between the two is in neither this turn nor "since `started_at`".
 - **Queued notices** wait in `queued_message` and are sent one per turn (`Turns::send_next`), only
   after a `Completed` turn. A daemon start sends none.
 - **Every turn already carries context blocks** (`Prompt::compose`): changes, planning context, focus,
@@ -65,7 +73,8 @@ costs.
 - **`task_executor_set` already takes a list** of tasks; nothing to do there.
 - **Limits are one row for each CLI** (`harness_limit`, keyed by `harness_kind`), so a second account signed in
   to the same CLI overwrites the first one's figures. Both CLIs say who is signed in: `claude auth status
-  --json` (`email`, `orgId`; about 0.5 s, no model call) and Codex's `account/read` (`userId`, `workspaceName`).
+  --json` (`email`, `orgId`; about 0.5 s, no model call) and Codex's `account/read` (`userId`, `chatgptAccountId`; read here on 2026-12-23, both
+  present and `workspaceName` empty).
 - **The compaction size is the CLI's setting `autoCompactWindow`**, 100000 to 1000000. Probes on 2026-12-23 with
   Claude Code 2.1.357 and `/context`: 300000 reads `/ 300k`, 500000 reads `/ 500k`, each with a 33k buffer.
   Without it Opus and Haiku read `/ 1m` and Sonnet `/ 400k`. The CLI's own `"auto"` means 1m for Opus, so it
@@ -75,21 +84,24 @@ costs.
 
 1. **A limit is told by code only**, never by text: `errorKind == "rate_limit"`, or
    `usageLimitExceeded`. A short provider throttle carries the same Claude code; it is shown the same
-   way with an unknown reset time, so Continue is enabled at once.
+   way with an unknown reset time, so Continue is enabled at once. It also holds automatic work until the
+   person continues: safe, and rare, since the CLI retries a short throttle itself before it gives up.
 2. **`Failed` stays the stored state**, with a new nullable `limit` beside it. No enum value is added,
    so `API` stays 2, and an old reader still sees a failure.
 3. **Continue is disabled only on a time the provider gave for this cut** (`reported: true`), and only while the
-   same account is signed in. A time
-   taken from the stored windows is shown as "probably" and never disables the button. The server
-   refuses nothing: pressing too early costs one refused call.
+   same account is signed in. A time taken from the stored windows, even full ones, is shown as an estimate and never disables the button: two
+   full windows do not say which of them cut the turn. The server refuses nothing the person presses.
 4. **Limits are kept for each account of a CLI** (B-337). Signing in to another account frees the work at once:
    Continue is enabled, and the first account's figures are still there when it comes back. Shadows keeps
-   a hash as the account's key, never its email.
+   a hash as the account's key, never its email. An account that gives no stable id is unknown, not guessed.
+   **While an account waits, Shadows starts nothing on it by itself** (B-331), whatever the reason to: any
+   notice, a returned check, a question to an executor, a task the Planner starts. The person's own actions
+   always go through.
 5. **No waiting window for an idle Planner** (item 2 said "or within a short window"). It would join
    one wake in 70 and needs a timer that survives a restart. Only notices already waiting are joined.
 6. **Answers are read, not queued** (item 1 said "queues a short fact"). Each turn reads what the
-   person answered since the last turn that heard it. Nothing new is stored to deliver, and a
-   restart loses nothing.
+   person answered and no completed turn has carried yet. What a turn carried is recorded by id with that
+   turn, and counts as heard only when it completes, as the approved mockups already do.
 7. **New: the person chooses when a Claude Planner compacts** (B-334, F-210), as in the Claude app: Auto (400K),
    1M, 500K, 400K or 300K, in the conversation's Context panel or by typing `/autocompact`. Either way the
    conversation shows the command and its confirmation. Auto is the default and marked Recommended.
@@ -114,13 +126,14 @@ costs.
 
 ## Review focus
 
-1. A conversation cut in its **first** turn, then a daemon restart: Continue goes on in the same
-   session, not an empty one (B-330).
-2. **Several executors cut together**, the Planner idle: no Planner turn starts, and all their notices
-   are still there for the next one (B-331).
+1. A conversation cut in its **first** turn: Continue carries the person's own request, whether or not the
+   session can be resumed (B-333).
+2. **T5 is cut, then T6 succeeds**, the Planner idle and never cut itself: no Planner turn starts, and both notices
+   are still there (B-331). The daemon stops between the turn's ending and the attempt's: still "waiting for the
+   limit" after the restart.
 3. A person's **Send now** takes a notice while a joined turn is starting: no notice is sent twice, and
    none is left behind (B-333).
-4. An approval given **while the Planner's turn runs**, or before a turn that then fails: the next turn
+4. An approval given **after a turn's message was composed and before it started**, or before a turn that fails: the next turn
    that completes hears it (B-332).
 5. One bad item in a **list of vision cards**: no card is written, and the refusal names the item (B-335).
 6. The person **signs in to another account while a session is open**, or after a cut: the next turn runs on, and
@@ -161,21 +174,23 @@ OpenSession { /* … */ pub account: Option<AccountKey> }
 // GET /api/harnesses/{kind}/account -> 200 { account: string | null }  (current_account)
 ```
 
-- **The key** is the SHA-256, in hex, of the CLI's kind and: for Claude `email` and `orgId`, or `authMethod` and
-  `apiProvider` when it is no claude.ai login; for Codex `userId` and `workspaceName`, or the account's `email`
-  without a `userId`. Signed out, unreadable or late is `None`. An AYLUL thread's key is its provider's slug.
+- **The key** is the SHA-256, in hex, of the CLI's kind and: for Claude `email` and `orgId`; for Codex `userId` and
+  `workspaceRouting.chatgptAccountId`. **Both parts or no key:** an API key, a cloud provider, a missing part,
+  signed out, unreadable or late is `None`. A changed email makes a new key, which only starts new figures. An AYLUL thread's key is its provider's slug.
   The email is never stored, logged or served.
 - **The Claude check** runs the configured executable with `auth status --json` through `shadows-process`, with
   the environment the adapter gets. Codex is asked on the thread's connection, or on a short probe one as
   the model catalog does.
 - **The table** `harness_limit` is made again with the key `(harness_kind, account)`; its old rows are dropped.
   An unknown account has its own row, `''`. A new table `harness_account(harness_kind PRIMARY KEY, account,
-  seen_at)` keeps the last one seen, whose limits `Harness::list` and `limits_of` answer.
+  seen_at)` keeps the last one seen (every `current_account` writes it), whose limits `Harness::list` and `limits_of` answer.
 - **When a turn starts**, the account is read beside opening the session. If the session was opened under another
   known account it is closed and resumed, so the CLI reads the new login. An executor's is read when it opens.
 
 - [ ] **Step 1: failing tests**
-  - `two_accounts_have_two_keys`: same email with two `orgId`s, and two emails, all differ; the same twice is equal.
+  - `two_accounts_have_two_keys`: same email with two `orgId`s, and two emails, all differ; the same twice is equal; one
+    Codex user in two workspaces differs, and a changed `workspaceName` does not.
+  - `an_account_without_a_stable_id_is_unknown`: API key, cloud provider, and each part missing → `None`.
   - `a_key_never_holds_the_email`; `signed_out_and_unreadable_are_no_account`.
   - `sessions.rs::a_second_account_keeps_its_own_limits`: A, then B, then A again → each reads its own figures.
   - `sessions.rs::a_changed_account_reopens_the_session`: the same native session id on a new process; the same
@@ -207,7 +222,7 @@ OpenSession { /* … */ pub account: Option<AccountKey> }
 // shadows-agent: events/limits.rs, served
 pub struct LimitCut {
     pub resets_at: Option<i64>, // Unix seconds
-    pub reported: bool,         // the provider gave this time for this cut
+    pub reported: bool,         // the provider gave this time for this cut; false is an estimate
     pub account: Option<AccountKey>, // the account that was cut
 }
 impl AccountLimits {
@@ -224,12 +239,19 @@ pub async fn limit_cut(&self, kind: &str, account: Option<&AccountKey>,
 pub struct Operation { /* … */ #[schema(required)] pub limit: Option<LimitCut> }
 ```
 
-`limit_cut`'s rule, in order: `rejected_until` later than `now` → that time, `reported: true`. Else,
-of **that account's** stored windows that reset after `now` with `utilization >= 0.9`, the one with the highest
-utilization → its time, `reported` only when its utilization is at least 1.0. Else no time and
-`reported: false`. An unknown account uses no stored window.
+`limit_cut`'s rule, in order: `rejected_until` later than `now` → that time, `reported: true`, the only way to
+`true`. Else an estimate from **that account's** stored windows that reset after `now`: with any at 1.0 or
+more, the latest reset among those, since all of them must reset; else the one with the highest utilization
+from 0.9. Else no time. An unknown account uses no stored window.
 
-The migration adds `limit_json TEXT` to `operation` and to `run_attempts` (used by B-331).
+The migration adds `limit_json TEXT` to `operation` and to `run_attempts` (used by B-331), and a table
+`account_wait(harness_kind, account, operation_id, limit_json, cut_at)` keyed by the first two.
+
+**The account's wait** is written in the transaction that records the cut turn's ending
+(`Harness::begin_wait_in`), and removed in the one that completes a turn **started after `cut_at`** on that
+account (`Harness::end_wait_in`): a turn that was already running proves nothing. Time passing does not remove
+it. `Harness::waits(&self, kind: &str) -> Result<Option<LimitCut>, StorageError>` answers for the account last
+seen, and asks `current_account` again first when that one waits, so a new login is noticed.
 
 - [ ] **Step 1: failing tests**
   - `acp_tests.rs::a_rate_limit_error_is_a_usage_limit`: code `-32603`, message
@@ -244,8 +266,10 @@ The migration adds `limit_json TEXT` to `operation` and to `run_attempts` (used 
   - `operation_lifecycle.rs::a_limit_cut_is_kept_with_its_turn`: a failed turn with a cut reads back
     `status_kind == "Failed"` and the same `limit`, after the storage is opened again.
   - `operation_lifecycle.rs::the_reset_time_follows_the_rule`: reported and in the future; five-hour
-    0.97 with seven-day 0.92 → the five-hour time, `reported: false`; five-hour 1.0 → `reported: true`;
-    five-hour 0.5 → `None`; a window already past → `None`; another account's full window → `None`.
+    0.97 with seven-day 0.92 → the five-hour time; five-hour 1.0 alone → its time; **both at 1.0 → the seven-day
+    time**; every one of these `reported: false`; five-hour 0.5 → `None`; a window already past → `None`; another account's full window → `None`.
+  - `operation_lifecycle.rs::an_account_waits_until_a_later_turn_completes`: a turn running since before the cut
+    completes → still waits; one started after it → free; the time passes → still waits; another account → free.
 - [ ] **Step 2:** run them; they fail on the missing variant, method and column.
 - [ ] **Step 3: implement.** `accept` keeps the turn's latest `rejected_until`. `watch_turn` handles
   `UsageLimit` with its own arm: `limit_cut`, then the failed ending with the cut. The adapter
@@ -256,11 +280,12 @@ The migration adds `limit_json TEXT` to `operation` and to `run_attempts` (used 
 - [ ] **Step 5:** amend `docs/core/specs/2026-09-24-harness-controls-design.md` (limits) and the four
   contracts; commit `feat(turns): tell a usage limit from a failure`.
 
-### B-331 · A task cut by the limit waits, and does not wake the Planner
+### B-331 · While an account waits, Shadows starts nothing on it
 
-**Owner:** `Runs`. **Needs:** B-330.
+**Owners:** `Turns` (notices), `Runs` (attempts, and what it sends to executors). **Needs:** B-330.
 
-**Files:** `crates/core-runs/src/{model.rs,watch.rs,notify.rs,store/conflict.rs,store/mod.rs}`;
+**Files:** `crates/core-runs/src/{model.rs,watch.rs,notify.rs,checks.rs,message.rs,planner.rs,amend.rs}`,
+`crates/core-runs/src/store/{conflict.rs,mod.rs,recover.rs}`; `crates/core-operations/src/lib.rs`;
 `crates/core-turns/src/{queue.rs,store/queue.rs}`. Test: `crates/shadows-core/tests/runs_attempts/stops.rs`,
 `crates/shadows/tests/message_queue.rs`.
 
@@ -273,14 +298,30 @@ pub struct ProjectExecution { /* … */ #[schema(required)] pub limit: Option<Li
 pub struct AttemptNotice    { /* … */ #[serde(default, skip_serializing_if = "Option::is_none")]
                               pub limit: Option<LimitCut> }
 RunsStore::settle_ended(&self, &AttemptId, reason: String, limit: Option<LimitCut>)
-Turns::queue_notice(&self, ThreadId, SendTurn, Notice, limited: Option<(&str, &LimitCut)>) // the cut CLI's kind
+Operations::limit_in(conn, &OperationId) -> Result<Option<LimitCut>, StorageError>
 ```
 
-`queue_notice` writes the row and starts nothing when the thread is idle and either its latest turn
-was cut by a limit, or `limited` names the thread's own CLI and the account last seen on it (an unknown
-account counts as the same). Every other caller passes `None`. The
-row then waits as any waiting message: after the next `Completed` turn, by its Send button, or
-with `wake` (B-333).
+**One rule, asked in every automatic path: `Harness::waits(kind)` for the CLI the turn would run on.**
+
+| Path | While that account waits |
+|---|---|
+| `Turns::queue_notice`, any notice, an idle thread | The row is written; nothing starts |
+| `Turns::send_next` after a `Completed` turn | Notices stay; a person's own queued message is sent |
+| A failed check returned to its executor (`checks.rs`) | Not returned; the Planner's notice is written as after the last return |
+| A question or an addition to an executor (`message.rs`, `amend.rs`) | Not sent; answered at once with the reason below |
+| `task_start` by the Planner or an external agent | Refused with the reason below; nothing is recorded |
+| A person's message, Start, Continue, Send, or wake | Always goes through |
+
+The reason: `{CLI}'s account waits for its usage limit{ until <RFC 3339, UTC>}. Only the person continues work
+on it.` Another CLI or another account goes on as today. Held rows are sent by the next automatic start once
+the account is free, after the next `Completed` turn of that conversation, by their Send button, or with
+`wake` (B-333).
+
+**Recovery.** `settle_running` first reads each running attempt's operation with `Operations::limit_in`. With a
+cut, and no conflict, the attempt becomes `Failed` with that `limit` and the operation's reason, never
+`Interrupted`; its scope goes through the same L4 save as the others. `settle_ended` sets `notice_due = 1`
+when there is no conflict, as `settle_running` does, so a stop before the notice is queued does not lose it.
+A daemon that dies before the turn's ending is written cannot know of the limit: that stays `Interrupted`.
 
 An attempt with a contract conflict stays `Stopped`, with no `limit`.
 
@@ -295,16 +336,23 @@ the task. Do not start it again unless the person asks: they continue it from it
   - `stops.rs::a_limit_cut_attempt_waits_and_keeps_its_files`: the executor's operation ends with a cut →
     the attempt is `Failed` with that `limit`, its uncommitted files are saved (L4), its scope is free,
     and `TaskProgress` carries the `limit`.
-  - `stops.rs::two_cut_executors_do_not_wake_an_idle_planner`: both on the Planner's CLI → the Planner
-    has no new operation and two waiting rows.
+  - `stops.rs::a_success_after_a_cut_does_not_wake_the_planner`: T5 cut, then T6 commits, then T7 cut; the Planner
+    idle, its last turn `Completed` → no new operation, three waiting rows in order.
+  - `stops.rs::nothing_automatic_starts_on_a_waiting_account`: a failed check is not returned, a question is answered
+    with the reason, the Planner's `task_start` is refused; the person's Start runs.
+  - `stops.rs::a_stop_between_the_turn_and_the_attempt_keeps_the_limit`: write the operation's ending with a cut, leave the
+    attempt `Running`, run recovery → `Failed` with the `limit`, files saved, notice waiting, no Planner turn. With
+    no cut on the operation → `Interrupted`, as today.
+  - `stops.rs::a_notice_not_yet_queued_is_queued_after_a_restart`.
   - `stops.rs::a_cut_on_another_cli_still_wakes_the_planner`, and so does one on an account no longer signed in.
   - `message_queue.rs::a_thread_cut_by_a_limit_keeps_new_notices_waiting`; its rows are still there
     after the storage is opened again.
-- [ ] **Step 2:** run them; they fail. **Step 3:** implement; `watch.rs` passes `ended.limit` on.
+- [ ] **Step 2:** run them; they fail. **Step 3:** implement; `watch.rs` passes `ended.limit` on. A new
+  automatic path must ask the same rule: say so in both contracts' `traps`.
 - [ ] **Step 4:** the tests pass; `cargo test -p core-runs`, `-p shadows-core --test runs_attempts`,
   `-p shadows --test message_queue`.
 - [ ] **Step 5:** amend the queue spec (`docs/core/specs/2026-10-05-message-queue-design.md` §20.3), the
-  executors spec, both contracts, `api/`; commit `feat(runs): a task cut by a usage limit waits`.
+  executors spec, both contracts, `api/`; commit `feat(runs): start nothing by itself on an account that waits`.
 
 ### B-332 · The next turn says what the person answered
 
@@ -313,17 +361,18 @@ the task. Do not start it again unless the person asks: they continue it from it
 **Files:** create `crates/core-db/migrations/0107_answered_at.sql` (`approved_at TEXT` on
 `design_vision_proposal`, `design_map_proposal` and `design_roadmap_proposal`, set by the three approvals),
 `crates/core-design/src/answers.rs`, `crates/core-plans/src/answers.rs` and
-`crates/core-turns/src/answers.rs`; modify `crates/core-turns/src/{prompt.rs,spawn.rs}`.
+`crates/core-turns/src/answers.rs`; modify `crates/core-turns/src/{prompt.rs,spawn.rs,store/operation.rs}`.
+The migration also makes `turn_answer(operation_id, kind, id, version)`, keyed by all four.
 Test: create `crates/shadows-core/tests/planner_answers.rs`; `crates/core-turns/tests/prompt.rs`.
 
 **Produces:**
 
 ```rust
 // core-design, served by B-333's route
-pub struct Answer { pub kind: AnswerKind, pub id: String, pub label: String, pub approved: bool, pub at: String }
+pub struct Answer { pub kind: AnswerKind, pub id: String, pub version: i64, pub label: String, pub approved: bool, pub at: String }
 pub enum AnswerKind { Vision, Map, Roadmap, Decision, Plan }
-Design::answers_in(conn, thread: &ThreadId, since: Option<&str>) -> Result<Vec<Answer>, StorageError>
-Plans::answers_in(conn, thread: &ThreadId, since: Option<&str>) -> Result<Vec<Answer>, StorageError>
+Design::answers_in(conn, thread: &ThreadId) -> Result<Vec<Answer>, StorageError>
+Plans::answers_in(conn, thread: &ThreadId) -> Result<Vec<Answer>, StorageError>
 // core-turns
 Turns::unheard_answers(&self, thread: &ThreadId) -> Result<Vec<Answer>, TurnsError>
 PromptParts { /* … */ pub answers: Option<String> }
@@ -333,8 +382,14 @@ PromptParts { /* … */ pub answers: Option<String> }
   then `id`: `approved_agent = 'human'` for the three proposals and a plan version (its time is
   `frozen_at`), the same agent inside `approved_by_json` for a decision, and every decline. Approved mockups already have
   their own block (`planner_delivery_context`) and are not repeated.
-- `since` is `started_at` of the thread's latest `Completed` turn whose message is not a slash
-  command. With none, it is `None`: every answer.
+- **Unheard** is every such answer whose `(kind, id, version)` is in no `turn_answer` row of a `Completed` turn of this
+  thread. `version` is the decision's or the plan's, else 0. No time is compared.
+- **What a turn carried is what was read for it.** `spawn.rs` reads the answers once, composes the block from that
+  list, and writes that same list to `turn_answer` before the prompt goes out. An answer given after the read is in no
+  row, so the next turn carries it. If the write fails, the block is left out. A slash command writes none.
+  A turn that fails, is stopped or interrupted leaves its rows, which do not count.
+- Answers from before the migration are test data: a proposal's has no `approved_at` and is skipped, and old
+  decisions and plans are listed once.
 - `label`: the item id for vision (`B5`), `the map` or the part's title, `the roadmap` or the
   outcome's title, `D3 v1`, and `plan "Accounts" v2`.
 - The block goes right after `changes`, and is withheld with it from a slash command:
@@ -345,6 +400,8 @@ PromptParts { /* … */ pub answers: Option<String> }
 - [ ] **Step 1: failing tests** in `planner_answers.rs`
   - `the_next_turn_lists_what_the_person_answered`: the exact line above.
   - `an_approval_the_planner_made_is_not_repeated`.
+  - `an_answer_given_between_the_read_and_the_start_is_told_by_the_next`: approve after the block is composed and before
+    `mark_operation_started`, with the store's test gate; that turn completes; the next one lists it.
   - `an_answer_given_during_a_turn_is_told_by_the_next`.
   - `an_answer_is_told_again_after_a_turn_that_failed`, and once a turn completes it is gone.
   - `another_conversations_cards_are_not_told`.
@@ -388,10 +445,21 @@ struct Dequeued { rows: Vec<(QueuedMessageId, Option<Notice>)>, also: Option<Com
   `node web/scripts/request-deadlines.mjs` regenerates the web's copy.
 - **`wake`** opens with the person's own entry, then the run. Its text is
   `Continue. Your last turn was cut by the usage limit; go on from where it stopped.` when the latest turn
-  has a `limit`, else `Go on.` Its settings are the thread's last invocation's; a thread with none is
+  has a `limit`, else `Go on.` The entry's card is `{ "continues": <that turn's operation id> }`. Its settings are the thread's last invocation's; a thread with none is
   `InvalidCommand`. Only a Planner's thread may be woken: an executor's is `InvalidCommand`.
 
+- **A continued request is always sent again.** After a limit, the prompt also carries the message that was cut, as a
+  context block after the person's text: `[Shadows] The request the limit cut, in full:` and its body, with its
+  images attached again. Shadows cannot prove that the provider kept it, and the model is told
+  `If you already did part of it, do not repeat that part.` When the cut turn was itself a Continue, the chain
+  of `continues` is followed to the first request. A cut turn that carried notices sends those bodies again.
+  If the old session cannot be resumed, `Harness` opens a new one as today: the planning context and this block
+  are what it starts from.
+
 - [ ] **Step 1: failing tests**
+  - `continue_carries_the_request_that_was_cut`: a first turn cut before any answer → the prompt's blocks hold the
+    person's whole text and image; cut twice → the first request, once; cut notices → their bodies.
+  - `continue_works_when_the_session_is_gone`: resuming answers "not found" → a new session, the same blocks.
   - `three_waiting_notices_start_one_turn`: one operation, three entries in order, an empty queue.
   - `a_persons_message_between_notices_keeps_its_place`: notice, person, notice → three turns in order.
   - `a_notice_taken_by_send_now_is_sent_once`: a row removed between the read and the start → the others
@@ -503,27 +571,42 @@ Design::propose_vision(&self, &Grant, VisionPropose) -> Result<Vec<VisionProposa
 
 **Owner:** `Runs` (`plan_usage`).
 
-**Files:** `crates/core-runs/src/{model.rs,usage.rs,transcript.rs}`. Test:
+**Files:** `crates/shadows-agent/src/transcript.rs`, `crates/core-runs/src/{model.rs,usage.rs,transcript.rs}`. Test:
 `crates/shadows-core/tests/runs_attempts/usage.rs`.
 
 **Produces:**
 
 ```rust
-pub struct PlannerUsage { pub turns: u32, pub spent: Spent, pub partial: bool }
+pub struct PlannerShare { pub turns: u32, pub spent: Spent }
+pub struct PlannerUsage {
+    pub direct: PlannerShare,    // turns that named this plan and no other
+    pub estimated: PlannerShare, // turns that named none, after one that was this plan's
+    pub shared: PlannerShare,    // turns that named this plan and others
+    pub general: PlannerShare,   // the conversation's turns before any plan: vision, map, roadmap
+    pub unknown_turns: u32,      // the conversation's turns with no readable transcript
+    pub partial: bool,
+}
 pub struct PlanUsage { /* … */ #[schema(required)] pub planner: Option<PlannerUsage> }
+// shadows-agent
+Transcript::plans_named(&self, from: i128, to: Option<i128>) -> BTreeSet<String>
 ```
 
-- `None` for a version an external agent wrote, or whose conversation is removed.
-- **Which turns are a version's:** those that started on the conversation that wrote it and ended (or
-  still run) after the version was created, and before the next version that conversation wrote, of any
-  plan. So a turn is counted for one version only, and the turn that writes a version counts for it.
-- `spent` sums `Transcript::spent` over those turns' times. `read_transcript` takes the thread and
-  CLI instead of an `Attempt`. A missing transcript gives unknown tokens, never zero. A turn from
-  before a renewed session is not in the file, and is one more `turns` without tokens.
-- `total` stays the executors' only.
+- **By evidence, not by time.** A turn names a plan when one of its Shadows tool calls has its `workflow_id` or `plan_id`
+  in the recorded input (`plans_named`), when a notice it carried has it, when the person's focus points at it, or
+  when it wrote a version (`written_by_operation`). A `workflow_id` counts for its plan, so all versions of a plan
+  are one: the page says "Planner on this plan, all versions".
+- A turn that named no plan ("yes, go on") is an estimate for the plan of the conversation's last `direct` turn before
+  it; after a `shared` one, or before any, it is `general`. Going back to an earlier plan is therefore counted for
+  that plan.
+- `planner` is `None` for a plan an external agent wrote, or whose conversation is removed. A session renewed
+  after it expired has a new file: its earlier turns are `unknown_turns`, never zero tokens.
+- `spent` sums `Transcript::spent` over each turn's own time. `read_transcript` takes the thread and CLI instead of
+  an `Attempt`. `total` stays the executors' only, and `shared` and `general` are never added to a plan's sum.
+- A project-wide total is not served here: L5's map is its first user.
 
-- [ ] **Step 1: failing tests** with a recorded transcript: `a_plan_counts_its_planners_turns`;
-  `a_turn_belongs_to_the_newest_version_written_before_it_ended`;
+- [ ] **Step 1: failing tests** with a recorded transcript: `a_turn_counts_for_the_plan_it_named`;
+  `going_back_to_an_earlier_plan_counts_for_it` (Accounts, Router, Accounts); `a_turn_that_named_two_plans_is_shared`;
+  `a_plain_reply_is_an_estimate`; `turns_before_any_plan_are_general`;
   `an_external_plan_has_no_planner_usage`; `a_missing_transcript_leaves_the_tokens_unknown`.
 - [ ] **Step 2:** they fail. **Step 3:** implement. **Step 4:** they pass, with `cargo test -p core-runs`.
 - [ ] **Step 5:** contracts, `api/`; commit `feat(runs): a plan's usage includes its Planner`.
@@ -544,8 +627,8 @@ with its test; modify `web/src/api/threads.ts`, `conversation/{turn-state.ts,sta
 | `limit` | Text | Continue |
 |---|---|---|
 | `reported`, in the future | `Waiting for the limit to reset at 3:20 AM` | disabled, enabled by itself at that time |
-| not `reported`, in the future | `Waiting for the limit to reset, probably at 3:20 AM` | enabled |
-| in the past | `The limit has reset` | enabled |
+| not `reported`, in the future | `Waiting for the limit to reset, estimated at 3:20 AM` | enabled |
+| in the past | `The waiting time is over. You can try again.` | enabled |
 | no time | `Waiting for the limit to reset (time unknown)` | enabled |
 | another account is signed in now | `You are signed in to another account` | enabled |
 
@@ -568,12 +651,14 @@ warning colours instead of "Failed". The operation event carries no `limit`, so 
   attempt gets its saved files back. It takes the place of Start. **When the task's chosen executor is
   on another CLI than the cut attempt, Start is shown as usual**; under a disabled Continue the page says
   "Or choose an executor on another provider." A saved-files clash keeps its own panel.
-- The plan page says it once for each CLI, above the graph:
-  `Claude Code's usage limit stopped T3 and T5.` with the time. It has no button: each task is continued from
+- The plan page says it once for each CLI **and account** (`limit.account`), above the graph:
+  `Claude Code's usage limit stopped T3 and T5.` with the time. A line for an account no longer signed in ends with
+  `(another account)`; unknown accounts of one CLI share a line. It has no button: each task is continued from
   its page.
 
 - [ ] Failing tests: the label; Continue starts with the saved files; another CLI's executor shows Start; a
-  clash still shows its panel; two cut tasks on one CLI give one line, on two CLIs two lines.
+  clash still shows its panel; two cut tasks on one account give one line; on two
+  accounts of one CLI, or on two CLIs, two lines.
 - [ ] Implement, run the web checks, commit `feat(web): tasks and plans wait for a usage limit`.
 
 ### F-210 · Choose when to compact, in the Context panel
@@ -613,11 +698,12 @@ Under the context bar, for a Claude Planner only: **"Auto-compact at"** and a me
 - A card the person answered, whose id is in the conversation's unheard answers, shows
   "The Planner hears this on its next turn" and a small button "Tell it now" (`wake`). It is hidden while a turn
   runs, and gone once a turn has heard it. An external agent's card has none.
-- Under the plan's usage: `Planner: 14 turns · 8.5m cache read · 60k out`, "so far" while `partial`, and
-  "tokens unknown" when they are. Nothing when `planner` is null.
+- Under the plan's usage: `Planner on this plan, all versions: 14 turns · 8.5m cache read · 60k out`, "so far" while `partial`.
+  Opened, it lists the rest that is not zero, each on its line: `Estimated`, `Shared with other plans`,
+  `Before any plan`, `Unknown: 3 turns`. Only `direct` is in the first line. Nothing when `planner` is null.
 
 - [ ] Failing tests: the line appears after an approval and goes after the turn; one `wake` for two clicks; no
-  line on an external card; the three usage forms.
+  line on an external card; the usage closed, opened, partial and null.
 - [ ] Implement, run the web checks, commit `feat(web): tell the Planner now, and show its cost`.
 
 ---
@@ -637,16 +723,30 @@ Under the context bar, for a Claude Planner only: **"Auto-compact at"** and a me
 3. In the Context panel choose 300K, then type `/autocompact auto`; both show in the conversation, and `/context` reads `/ 300k`, then `/ 400k`.
 4. The plan page shows the Planner's turns and tokens.
 5. The limit: it cannot be forced on a real account. Seed a cut turn and a cut attempt in a disposable
-   database, then check the badge, the plan's line, Continue in both places, a second account and a restart. The first
+   database, then check the badge, the plan's line, Continue in both places, a notice that arrives while the
+   account waits, a second account and a restart. The first
    real limit after the merge is checked and written in the stages file; until then it is listed there
    as not seen live.
 
 ## Done when
 
-The Nabd Setup and Accounts brief is run again on the same models at Auto (400K), and the Planner's
-cache-read tokens are compared with the first run, with the same corrections found. L1's target is 40%
-fewer; this plan expects less at Auto. The numbers go to Mohammed, who then decides whether to run it at
-300K or look for more.
+The tasks being built does not reach L1's target. **The 40% stays open in the stages file until a run
+shows it, or Mohammed changes it**; this plan expects less at Auto (400K).
+
+**What the first run can be compared with.** The 28.0M cache-read tokens of finding 32 are the Planner **and** the
+designer together, at the end of day 1, with Setup done and 4 of 9 Accounts tasks. Its transcripts were in a
+container and are not on this machine, so the Planner's part of that figure cannot be taken out. Only finding 15
+is the Planner alone over a whole scope: **Setup, 6 tasks: 75 model calls, 8.48M cache read, context 204k.**
+
+1. Run the Nabd brief again through **Setup only**, same models and efforts, at Auto, and compare with that line.
+2. Setup stayed near 204k, so Auto (400K) never compacts in it: Setup measures the other items, not the size. For the
+   size, run the same Accounts brief twice from one saved copy of the project after Setup, at 1M and at 300K, if
+   Mohammed wants to spend it.
+
+Taken from the Planner's transcript, and only its own, for each run: cache read, cache write, input and output,
+model calls, compactions with the cost of each summary, rounds of correction sent to executors, tasks done, and
+the time from start to the last task done. One run differs from the next, so a difference under 10% is called
+no difference. A saving with more correction rounds, or fewer tasks done, is reported as such, not as reached.
 
 ## Not in this plan
 
