@@ -19,6 +19,8 @@ mod context_record;
 mod executor;
 mod extension_home;
 mod fork;
+mod guide;
+pub use guide::GuideTopic;
 mod live;
 mod mode;
 mod model;
