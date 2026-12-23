@@ -1,8 +1,8 @@
 # Linked screens and a project theme
 
-Status: draft for Mohammed's review, 2026-12-24. He chose the central theme in conversation on
-that day. Nothing here is built, and no task enters stages before he approves this document and
-then the plan written from it. It is built after L1.
+Status: approved by Mohammed on 2026-12-24, not built. He chose the central theme in conversation on
+that day. No task enters stages before he approves the
+[plan](../plans/2026-12-24-linked-screens-and-project-theme.md). It is built after L1.
 Owner today: [Screen mockups](../../core/specs/2026-10-03-project-planning-workspace-design.md#screen-mockups).
 When this is built, that section links here for names, links and the theme.
 
