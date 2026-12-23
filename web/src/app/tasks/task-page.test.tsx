@@ -396,7 +396,7 @@ describe('the task page', () => {
     } })
     const a = (app = await startApp(PAGE, answers({taskRun: taskRun({latest}), attempts:[latest]})))
     await until(() => a.text().includes('1 file put back'))
-    expect(a.text()).not.toContain('Put back when')
+    expect(a.text()).not.toContain('Restore on the next start')
   })
 
   it('a_refused_start_shows_cores_reason_and_keeps_the_model', async () => {

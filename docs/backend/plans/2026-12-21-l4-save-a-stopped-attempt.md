@@ -1,6 +1,6 @@
 # L4 · A stopped or cut attempt's work is saved and put back: Plan
 
-Status: **approved** by Mohammed on 2026-12-21, with one condition that B-321 now holds: a change made
+Status: **implemented on the local branch**, approved by Mohammed on 2026-12-21, with one condition that B-321 now holds: a change made
 after the copy was taken is never overwritten, and a cleaning that fails halfway is handled. Its
 tasks are B-321 to B-326 in `docs/backend/stages.md`, and F-200 and F-201 in
 `docs/frontend/stages.md`. Codex reviewed it three times, in place of the leads. No further review of
@@ -414,7 +414,8 @@ This is not `GET /api/attempts/{id}/files`, which answers one file's text.
 
 A failed save, or files left by an older Shadows, can still stop a check.
 
-**Change:** `attempt_writes` answers each scope with its attempt. For each leftover path outside the
+**Change:** `attempt_writes` keeps the compact scope list. Only a blocked check needs the
+attempts and recorded hashes from `check_scopes`. For each leftover path outside the
 checked task's writes, `run_check` names the owner only when it is known:
 - **An attempt holds a scope admitting it now:** "T5 (Staff and permissions, attempt 1, running) has 2
   uncommitted files: <paths>. T6's check did not run."

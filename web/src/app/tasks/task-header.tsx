@@ -77,7 +77,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
         ) : (
           <Button size="sm" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}>Start</Button>
         )}
-        {!running && !run.start.allowed && run.start.reason !== null && (
+        {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
           <span dir="auto" className="text-xs text-muted-foreground">{run.start.reason}</span>
         )}
         <Button size="sm" variant="outline" disabled={busy} onClick={() => { onDone(!run.done, run.done ? undefined : reason || undefined) }}>
@@ -86,7 +86,8 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
       </div>
       {!running && run.start.code === 'saved_clash' && (
         <div className="mt-2 space-y-2 text-xs">
-          <ul>{run.start.clash.map(file => <li key={file.path}>
+          <p className="font-medium">Resolve these conflicts to restore the saved files, or start without them.</p>
+          <ul className="max-h-28 space-y-1 overflow-y-auto">{run.start.clash.map(file => <li key={file.path}>
             <bdi className="break-all font-mono">{file.path}</bdi> · {{
               changed: 'Changed in the folder', committed: 'Committed since the save',
               outside_writes: 'Outside this version’s files',

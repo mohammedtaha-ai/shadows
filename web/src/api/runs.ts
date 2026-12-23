@@ -11,6 +11,7 @@ export type Attempt = components['schemas']['Attempt']
 export type AttemptState = components['schemas']['AttemptState']
 export type ProjectExecution = components['schemas']['ProjectExecution']
 type FileDiff = components['schemas']['FileDiff']
+export type AttemptChanges = components['schemas']['AttemptChanges']
 export type AttemptFile = components['schemas']['AttemptFile']
 export type AttemptNotice = components['schemas']['AttemptNotice']
 export type AgentReplyNotice = components['schemas']['AgentReplyNotice']
@@ -41,6 +42,7 @@ const runKeys = {
   usage: (workflowId: string, version: number) => ['runs', 'usage', workflowId, version] as const,
   attempts: (workflowId: string, version: number, task: number) => ['runs', 'attempts', workflowId, version, task],
   projectExecutions: (projectId: string) => ['runs', 'project-executions', projectId] as const,
+  changes: (attemptId: string) => ['runs', 'changes', attemptId] as const,
   diff: (attemptId: string) => ['runs', 'diff', attemptId],
   file: (attemptId: string, path: string) => ['runs', 'file', attemptId, path],
   brief: (attemptId: string) => ['runs', 'brief', attemptId],
@@ -103,6 +105,18 @@ export function planUsageQuery(workflowId: string, version: number) {
       params: { path: { workflow: workflowId, version } },
     })),
     retry: retryLost,
+  })
+}
+
+export function attemptChangesQuery(attemptId: string, running: boolean) {
+  return queryOptions({
+    queryKey: runKeys.changes(attemptId),
+    queryFn: () => unwrap(client.GET('/api/attempts/{id}/changes', {
+      params: { path: { id: attemptId } },
+    })),
+    retry: retryLost,
+    refetchInterval: running ? 10_000 : false,
+    refetchIntervalInBackground: false,
   })
 }
 
@@ -212,6 +226,7 @@ export function invalidatePlanUsage(queryClient: QueryClient, workflowId: string
 /** One attempt's check results and conflict, as TaskProgressChanged names the attempt. */
 export function invalidateAttemptReads(queryClient: QueryClient, attemptId: string): void {
   void queryClient.invalidateQueries({ queryKey: runKeys.attemptChecks(attemptId) })
+  void queryClient.invalidateQueries({ queryKey: runKeys.changes(attemptId) })
   void queryClient.invalidateQueries({ queryKey: runKeys.conflict(attemptId) })
 }
 

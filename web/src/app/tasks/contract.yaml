@@ -43,3 +43,5 @@ checks:
 # plain paths (the task page delivery links).
 
 stop_confirmation: The person confirms Stop and can explicitly start without a conflicting save. Each attempt shows its saved work and return status.
+
+attempt_files: The Run tab selects an attempt and shows its captured declarations, permitted writes and files with source and save state. A saved-work entry selects the attempt. Truncated results do not imply an absent file was unchanged.

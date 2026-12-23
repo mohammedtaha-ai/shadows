@@ -15,7 +15,7 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 They start after B-321 to B-326 (`docs/backend/stages.md`), whose served types they read.
 
 - F-200 · Stop asks first, says what happens to the files, and a clash waits for the person. Status: done
-- F-201 · The task page shows the attempt's files. Status: todo
+- F-201 · The task page shows the attempt's files. Status: done
 
 ### Project roles and independent design
 
