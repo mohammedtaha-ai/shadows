@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Check, CircleCheck } from 'lucide-react'
-import { awaitingJudgment, stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
+import { attemptFinishing, awaitingJudgment,stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ConfirmPanel } from '../confirm-panel'
@@ -78,7 +78,9 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
           <Button size="sm" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}>Start</Button>
         )}
         {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
-          <span dir="auto" className="text-xs text-muted-foreground">{run.start.reason}</span>
+          <span dir="auto" className="text-xs text-muted-foreground">
+            {attemptFinishing(run) ? 'The attempt is finishing and its files are being set aside.' : run.start.reason}
+          </span>
         )}
         <Button size="sm" variant="outline" disabled={busy} onClick={() => { onDone(!run.done, run.done ? undefined : reason || undefined) }}>
           {run.done ? 'Mark not done' : 'Mark done'}

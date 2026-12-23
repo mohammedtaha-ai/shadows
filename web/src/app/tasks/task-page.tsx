@@ -2,6 +2,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useLocation } from '@tanstack/react-router'
 import { useState } from 'react'
+import { refusedByClash } from '@/api/runs'
 import { planQuery } from '@/api/workflows'
 import { ErrorLine } from '../error-line'
 import { AttemptFiles, SavedAttempts } from './attempt-files'
@@ -48,7 +49,9 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   const history = (attempts.data ?? []).filter(item => item.id !== latest?.id)
   const all = latest ? [latest, ...history] : history
   const active = all.find(item => item.id === selected) ?? latest
-  const actionError = start.error ?? stop.error ?? done.error
+  // The clash block says it and goes when the clash does; the refused Start would stay behind it.
+  const startError = refusedByClash(start.error) ? null : start.error
+  const actionError = startError ?? stop.error ?? done.error
   const busy = start.isPending || stop.isPending || done.isPending || executor.isPending
 
   return (

@@ -73,6 +73,11 @@ export function stoppedOnAdditionCap(run: TaskRun): boolean {
   return run.latest !== null && run.latest.state === 'committed' && run.latest.origin === 'planner' && run.latest.addition !== null && !run.done && run.start.allowed
 }
 
+/** Whether the latest attempt ended without a commit and Core still refuses Start as busy: it is setting the attempt's files aside. */
+export function attemptFinishing(run: TaskRun): boolean {
+  return run.latest !== null && run.latest.state !== 'running' && run.latest.state !== 'committed' && run.start.code === 'task_busy'
+}
+
 /** The task's attempts, newest first; TaskProgressChanged on the project stream refreshes it. */
 export function attemptsQuery(workflowId: string, version: number, task: number) {
   return queryOptions({
@@ -199,9 +204,18 @@ export function attemptConflictQuery(id: string) {
 
 /** Whether Core refused a brief read because the attempt began before contexts were saved. */
 export function contextNotRecorded(error: unknown): boolean {
+  return refusedAs(error, 'context_not_recorded')
+}
+
+/** Whether Core refused a Start because the saved files clash with the folder; the task's own `start` answer lists them. */
+export function refusedByClash(error: unknown): boolean {
+  return refusedAs(error, 'saved_clash')
+}
+
+function refusedAs(error: unknown, code: string): boolean {
   if (!(error instanceof ApiError) || error.problem.kind !== 'http') return false
   try {
-    return (JSON.parse(error.problem.body) as Partial<RunRefusal>).code === 'context_not_recorded'
+    return (JSON.parse(error.problem.body) as Partial<RunRefusal>).code === code
   } catch { return false }
 }
 

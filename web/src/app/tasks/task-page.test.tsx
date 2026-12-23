@@ -390,6 +390,57 @@ describe('the task page', () => {
     expect(a.bodies[0]).toEqual({ command_id: expect.any(String), without_saved: true })
   })
 
+  const clash: TaskRun['start'] = { allowed: false, code: 'saved_clash',
+    reason: 'Files conflict', clash: [{ path: 'web/a', why: 'changed' }] }
+
+  it('a_clash_is_read_again_until_it_clears', async () => {
+    let reads = 0
+    let current = taskRun({ latest: attempt({ state: 'stopped' }), start: clash })
+    const a = (app = await startApp(PAGE, answers({ taskRun: () => { reads += 1; return Response.json(current) } })))
+    await until(() => a.button('Start without them') !== undefined)
+    current = taskRun({ latest: attempt({ state: 'stopped' }) })
+    // No event and no focus: only the page's own read can see the cleaned folder.
+    await until(() => a.button('Start without them') === undefined)
+    expect(a.button('Start')?.disabled).toBe(false)
+    const before = reads
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 3500)) })
+    expect(reads).toBe(before)
+  }, 20_000)
+
+  it('a_start_refused_by_a_clash_shows_only_the_clash_and_leaves_no_error', async () => {
+    let current = taskRun({ latest: attempt({ state: 'stopped' }) })
+    const a = (app = await startApp(PAGE, answers({
+      taskRun: () => Response.json(current),
+      startAttempt: () => {
+        current = { ...current, start: clash }
+        return Response.json({ code: 'saved_clash', reason: 'Saved files clash: web/a' }, { status: 409 })
+      },
+    })))
+    await until(() => a.button('Start')?.disabled === false)
+    await click(a.button('Start'))
+    await until(() => a.button('Start without them') !== undefined)
+    expect(a.text()).not.toContain('Saved files clash: web/a')
+    current = taskRun({ latest: attempt({ state: 'stopped' }) })
+    const source = a.sources.find(item => item.url.includes('/api/projects/p1/'))!
+    await act(async () => source.caughtUp(0))
+    await act(async () => source.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 1, attempt_id: 'a1' }))
+    await until(() => a.button('Start without them') === undefined)
+    expect(a.text()).not.toContain('Saved files clash: web/a')
+  })
+
+  it.each([
+    ['stopped', true], ['interrupted', true], ['failed', true], ['running', false], ['committed', false],
+  ] as const)('a_busy_task_whose_attempt_is_%s_says_it_is_finishing: %s', async (state, finishing) => {
+    const reason = 'the task already has an attempt that can still write'
+    const a = (app = await startApp(PAGE, answers({
+      taskRun: taskRun({ latest: attempt({ state }), start: { clash: [], allowed: false, code: 'task_busy', reason } }),
+    })))
+    await until(() => modelInput() !== null)
+    expect(a.text().includes('The attempt is finishing and its files are being set aside.')).toBe(finishing)
+    // A running attempt offers Stop in place of Start, so it has no reason line.
+    expect(a.text().includes(reason)).toBe(state === 'committed')
+  })
+
   it('labels a restored save without promising another restore', async () => {
     const latest = attempt({ state: 'stopped', saved: {
       saved_at: 'then', restored_at: 'now', skipped: false, files: [{ path: 'web/a', state: 'cleaned' }],
