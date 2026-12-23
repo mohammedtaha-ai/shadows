@@ -275,6 +275,26 @@ it('the transcript renders ordered message images from the thread byte route', a
   expect(app.container.querySelector('a[href*="/attachments/"]')).toBeNull()
 })
 
+it.each([
+  ['with text', 'Look at these', 2],
+  ['without text', '', 2],
+  ['without images', 'Only words', 0],
+] as const)('a sent message %s keeps its images above and outside the text bubble', async (_, body, count) => {
+  const attachments = ['one', 'two'].slice(0, count).map(id => ({ id, media_type: 'image/png', name: id }))
+  const app = await start('/projects/p1/threads/t1', answers({ entries: [{ ...userEntry('images', body), attachments }] }))
+  await until(() => app.container.querySelector('[data-entry-kind="UserMessage"]') !== null)
+  const message = app.container.querySelector('[data-entry-kind="UserMessage"]')!
+  const images = [...message.querySelectorAll('img')]
+  expect(images).toHaveLength(count)
+  expect(images.every(image => image.closest('.surface-glow') === null)).toBe(true)
+  const bubble = message.querySelector('.surface-glow')
+  expect(bubble?.textContent ?? '').toBe(body)
+  expect(bubble === null).toBe(body === '')
+  if (bubble !== null) {
+    for (const image of images) expect(image.compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  }
+})
+
 it('clicking a sent image opens it large', async () => {
   const entry = { ...userEntry('images', ''), attachments: [{ id: 'one', media_type: 'image/png', name: 'First screenshot' }] }
   const app = await start('/projects/p1/threads/t1', answers({ entries: [entry] }))

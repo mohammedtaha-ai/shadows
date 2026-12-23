@@ -1661,6 +1661,7 @@ image_attachments:
   intake: "Paste intercepts only image clipboard files in clipboard order; other paste keeps browser behavior. Paste, drop, Add photos and Ctrl+U hand files or picking to useImages; existing threads upload immediately; draft files stay local until its first send creates a thread"
   validation: "Core alone accepts content, media type and size. No frontend type list or size limit. Session capabilities disable intake with image_reason. Draft capability is provisional until the first opened session answers."
   previews: "Sent and queued images open the ImageZoom viewer and are no longer links. Local object URLs are revoked on removal/unmount; uploaded previews, queued images and durable user entries use attachmentUrl from the API owner"
+  sent_layout: "A person's sent images are drawn above the text bubble and outside it, aligned to its end edge, with no surface behind them; the bubble holds only the text, and a message without text has no bubble"
   sending: "Send awaits uploads; empty text with images is valid; send/queue carries ordered ids. Text and images survive failure. Only accepted sends clear text and images. Text and files cannot change during a pending send or queue request."
   replay: "Stable local image keys participate in the turn attempt; upload command ids survive retries and draft handoff. A command conflict requires a fresh id on the next explicit retry."
   tests:
@@ -1677,6 +1678,7 @@ image_attachments:
     - "an uploading image is a quiet busy tile with no status text"
     - "clicking a composer tile opens the image large"
     - "the transcript renders ordered message images from the thread byte route"
+    - "a sent message %s keeps its images above and outside the text bubble"
     - "clicking a sent image opens it large"
     - "a waiting message image opens large and has no remove button on it"
     - "the thumbnail opens the whole image in a named dialog"
