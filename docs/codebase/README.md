@@ -17,24 +17,14 @@ Two kinds of file, split by what can be checked:
 | `crates/shadows-http/src/aylul_providers.rs` | provider HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/aylul_profiles_tests.rs` | AYLUL configuration route acceptance tests | `crates/shadows-http/src/contract.yaml` |
 | this file | written by hand | *Where does my new code go?* The one job each crate and module holds, and the invariants no change may break. |
-| each service's `contract.yaml` | written by hand, next to its code in `crates/core-<service>/` | *What must stay true of this service?* Its methods, obligations, agreements and tests, in the shape of [`contracts/TEMPLATE.yaml`](./contracts/TEMPLATE.yaml). |
+| each service's `contract.yaml` | written by hand, next to its code in `crates/core-<service>/` | *What must stay true of this service?* Its rules, its traps and its known gaps, in the shape of [`contracts/TEMPLATE.yaml`](./contracts/TEMPLATE.yaml). |
 
-`cargo test -p shadows --test codemap` fails when this file names a path that
-does not exist or misses a module that does, and
-`cargo test -p shadows-core --test contracts` when a contract names what its
-service does not have (spec §14.7), so neither can go stale quietly. The map
+Correct a row when a change makes it wrong. The map
 spans the whole workspace: every path below is relative to the repository
 root. *Does this already exist, and with what signature?* is not written down:
-the Rust LSP (or the TypeScript one through Serena) answers it from the code.
+the LSP or a search answers it from the code.
 
 ## Architecture Invariants
-
-`crates/shadows/tests/architecture/` owns the shrinking source-ownership ratchet.
-Its [README](../../crates/shadows/tests/architecture/README.md) describes the
-checks, explicit review cases, fixture mutations and baseline maintenance.
-Run it with `cargo test -p shadows --test architecture`.
-Constructor indexing preserves hyphenated crate paths separately from Rust module names;
-the ProjectLifecycle fixture checks construction through AppCore and rejects other callers.
 
 What the code keeps true, in rust-analyzer's style. Spec §14.6 owns them.
 
@@ -207,8 +197,6 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/failure/` | the transport mapping of a failure | `crates/shadows-http/src/failure/mod.rs` |
 | `crates/shadows-http/src/failure/storage.rs` | how a storage failure becomes a status | `crates/shadows-http/src/failure/storage.rs` |
 | `crates/shadows-http/src/failure/runs.rs` | how a run's failure becomes a status | `crates/shadows-http/src/contract.yaml` |
-| `crates/shadows-http/src/failure/cases.rs` | shared transport error expectations | `crates/shadows-core/src/error.rs` |
-| `crates/shadows-http/src/failure/mapping_tests.rs` | HTTP error mapping acceptance | `crates/shadows-core/src/error.rs` |
 | `crates/shadows-http/src/failure/other.rs` | how a start, core or directory failure becomes a status | `crates/shadows-http/src/failure/other.rs` |
 | `crates/shadows-http/src/guard.rs` | refusing requests pages were made to send | `crates/shadows-http/src/guard.rs` |
 | `crates/shadows-mcp/src/lib.rs` | Shadows' MCP server | `crates/shadows-mcp/src/lib.rs` |

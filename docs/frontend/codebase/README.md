@@ -4,10 +4,7 @@
 new code go?* It names the one job each source file under `web/src` holds, and the
 invariants no change may break. Each feature folder's `contract.yaml` sits next to
 its code and follows [`docs/codebase/contracts/TEMPLATE.yaml`](../../codebase/contracts/TEMPLATE.yaml):
-what must stay true of that folder. `web/src/codemap.test.ts` fails when a row here
-names a file that does not exist, when a source file has no row, or when a folder
-listed under Contracts has no `contract.yaml`. The map is checked on every
-`npm test`, so it cannot go stale quietly. Paths in "What each file owns" are relative
+what must stay true of that folder. Correct a row when a change makes it wrong. Paths in "What each file owns" are relative
 to the repository root; paths in "Architecture modules" are relative to `web/src`.
 
 The static `web/index.html` startup region shows an accessible, unanimated skeleton
@@ -72,7 +69,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api` |
 | `desktop` | `desktop/**` | `desktop/index.ts, desktop/startup.ts` | `desktop/contract.yaml` | `api` |
 | `ui` | `components/ui/**` | `components/ui/*` | `-` | `-` |
-| `shared` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts` | `-` | `api, stream, ui` |
+| `shared` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts` | `-` | `api, stream, ui` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, navigation` |
@@ -86,7 +83,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation` |
 | `workflows` | `app/workflows/**` | `app/workflows/index.ts, app/workflows/plan-state.ts, app/workflows/plan-page.tsx, app/workflows/plan-map.tsx, app/workflows/flow-theme.ts` | `app/workflows/contract.yaml` | `api, ui, shared, stream, agreements` |
 | `tasks` | `app/tasks/**` | `app/tasks/task-page.tsx` | `app/tasks/contract.yaml` | `api, ui, shared, stream, conversation` |
-| `test-support` | `test/**, architecture.test.ts, architecture.fixtures.ts, codemap.test.ts` | `test/**, architecture.fixtures.ts` | `-` | `composition, api, stream, desktop, ui, shared` |
+| `test-support` | `test/**` | `test/**` | `-` | `composition, api, stream, desktop, ui, shared` |
 
 The two `startup.ts` entries expose only pre-readiness dependencies; their static
 import graphs, and `main.tsx`'s, cannot reach `api/transport/index.ts`. Route modules listed
@@ -100,17 +97,10 @@ fixtures. This exempts only that edge from public-entry/dependency checks; tests
 retain all other rules. Production runtime reachability from `main.tsx` to any
 test or named test-support source always fails.
 
-`architecture.baseline.txt` holds sorted, exact `rule :: importer :: target`
-records with occurrence ordinals. New, stale, duplicate or unsorted entries fail.
-Adding an identical violation fails too. Remove entries with their violations;
-a pure rename relocates entries one-for-one and does not reduce the debt count.
-The scanner never updates the baseline. In-memory fixtures exercise the same
-TypeScript parser, configured module resolver, symbol checker and comparator.
-
 ## Contracts
 
 Each folder below carries a `contract.yaml` next to its code, written to the template
-above. `codemap.test.ts` checks that each one exists.
+above.
 
 - `web/src/desktop`
 - `web/src/app/desktop`

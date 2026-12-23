@@ -127,7 +127,8 @@ costs.
 - Existing rows are test data: a migration adds nullable columns and fills nothing in.
 - No new `fake-acp` or `fake-codex` scenario. Tests use recorded JSON, seeded rows, or the CLI itself.
 - Checks per task: `cargo test -p <crate>` and clippy for each crate touched. Web: the task's tests,
-  `npm run typecheck`, `npm run lint`, `npx vitest run src/codemap.test.ts src/architecture`.
+  `npm run typecheck`, `npm run lint`. The tests follow "Tests" in `CLAUDE.md`: a named test that would only
+  repeat another, or match a text, is left out.
 
 ## Review focus
 

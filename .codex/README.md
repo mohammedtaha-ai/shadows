@@ -31,12 +31,12 @@ authorize autonomous delegation. Send one complete assignment containing:
 
 - Task ID and stages/plan path, or a precise standalone objective.
 - Base commit and current checkout, owning service/contract, relevant decisions.
-- Exact allowed paths, required checks, dependencies and acceptance criteria.
+- Where the work starts, required checks, dependencies and acceptance criteria.
 - Read-only or implementation/review-and-fix mode, and commit ownership.
 
 A task already containing these details can be referenced instead of copied.
-Do not dispatch a blocked task as executable work. Missing owners, unresolved
-dependencies or extra required paths return to the controller. Follow-ups are
+Do not dispatch a blocked task as executable work. Missing owners and unresolved
+dependencies return to the controller. Follow-ups are
 for fix rounds; do not resend the entire assignment or duplicate finished work.
 
 Select the named custom agent using the host's supported role selector. Some
@@ -50,11 +50,10 @@ unsupported selector or claim a profile was loaded without evidence.
 ## Shared working rules
 
 1. Read root `AGENTS.md`, the applicable side instructions, and the assigned task.
-   For Core start at `crates/shadows-core/src/app.rs`, then its owner contract.
-   Follow current owner specs when an older instruction disagrees. Locate Rust
-   symbols through the LSP and TypeScript symbols through Serena. Text search is
-   for docs, config and logs; report unavailable semantic navigation honestly.
-2. Stay within `Touch:`. Preserve others' work. No branch switch, stash, reset,
+   For Core start at `crates/shadows-core/src/app.rs`. Use whatever finds the answer
+   fastest: semantic navigation, search or reading the file.
+2. The task names where the work starts; change what its goal needs and name anything
+   surprising in the report. Preserve others' work. No branch switch, stash, reset,
    worktree build, push, merge or deployment is implied. Do not start other agents
    or message other chats; report to the parent through the agent result.
 3. The controller serializes mutations and build commands in a shared checkout.
@@ -62,7 +61,7 @@ unsupported selector or claim a profile was loaded without evidence.
    no `CARGO_TARGET_DIR`, `cargo clean`, release/custom target/profile or changed
    `RUSTFLAGS`. A locked running executable is reported, not killed.
 4. Keep rules with their service, stores private, and API changes behind the
-   accepted shared request. Update affected contracts/maps with the change.
+   accepted shared request. Correct a contract or a map the change made wrong.
    Generate public API artifacts using the repository commands; never hand-edit
    generated schemas. Do not copy planned ownership into current contracts.
 5. Run affected checks for an ordinary task. A full gate runs only when the

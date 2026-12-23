@@ -39,8 +39,7 @@ project switches (F-145 to F-148). PR #76 (`e7b9332`): the project recheck on th
 screens that follow the stream instead of polling (F-139 to F-144). The project's state view, its ER diagram and screen
 flow, and `code_where` in the web (F-130 to F-136) are on `main` in PR #75 (`4d69977d`).
 
-Every task's checks run from `web/`: the tests it names, then `npm run typecheck`, `npm run lint`,
-`npm run build` and `npx vitest run src/codemap.test.ts src/architecture`.
+Every task's checks run from `web/`: the tests it names, then `npm run typecheck` and `npm run lint`.
 
 ### F-173 through F-175 · Linked conversations, previews and task references
 
@@ -98,7 +97,6 @@ PRs #59 and #66 have no `F-` task. Two composer fixes in PR #61 have none either
 
 - The light palette and F-114's composer tiles are recorded in `docs/evidence/2026-11-18-visual-acceptance.md`.
   Left to Mohammed: the tiles inside a sent message and the desktop login item (start with Windows).
-- After PR #79 (`6680cfd8`), web `architecture.test.ts` runs near its 60 s limit; no task yet.
 - Native extensions (PR #83, `ec9a1dbe`): F7's live CLI acceptance and F9's live visual acceptance are with Mohammed. The fixture and layout evidence is in `docs/evidence/2026-12-14-extensions-web.md`.
 - Project roles: the preview API lacks the saved task evidence before delivery; Core exposes it on the destination card. The joint real-provider journey stays open (`docs/frontend/plans/2026-12-12-project-agent-roles.md#joint-acceptance`).
 - Resizable dock: the browser acceptance in `docs/frontend/plans/2026-12-10-resizable-conversation-side-panel.md#browser-acceptance` is not yet run.

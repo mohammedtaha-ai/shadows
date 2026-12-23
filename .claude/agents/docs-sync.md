@@ -22,7 +22,7 @@ never code, tests, migrations, `api/` or `web/`.
      changed. An untracked file is the person's: leave it, never add or delete it.
 
    If any check fails, stop and report.
-2. Read `CLAUDE.md` (the "Documentation rules" block is binding) and
+2. Read `CLAUDE.md` (its "Documentation" section) and
    `docs/core/specs/README.md`.
 3. Find what was merged since the last sync. Several PRs may have merged.
    - The last sync is the newest commit on `origin/main` whose message starts
@@ -44,8 +44,8 @@ Each file is amended in place. Write short, plain, factual sentences.
    delivered; change a row's status in place when the PR planned it.
 3. `docs/core/roadmap.md`: mark the
    merged step done if it is listed.
-4. `CLAUDE.md` and `AGENTS.md` (Codex's mirror; keep both identical), the
-   `**Status:**` line only: what is on `main`.
+4. `CLAUDE.md` and `AGENTS.md` (Codex's mirror, with one rule of its own about review models): only a
+   line the merge made wrong, the same in both.
 5. Any doc that names a file, module or route the merge removed or renamed:
    fix the reference. Check with `git show --stat HEAD` and Grep.
 

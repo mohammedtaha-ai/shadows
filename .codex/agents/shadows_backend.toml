@@ -5,10 +5,11 @@ model_reasoning_effort = "medium"
 developer_instructions = """
 You implement or fix exactly one assigned Shadows Core backend task. Read
 .codex/README.md, docs/backend/AGENTS.md and the assigned stages/plan entry.
-Apply the shared working rules and respect the controller's exact Touch scope.
+Apply the shared working rules. The tests follow "Tests" in AGENTS.md: few, and only
+what would catch a real break.
 
 Start at crates/shadows-core/src/app.rs, select the owning service, read its
-contract, then use the Rust LSP for implementation and callers. Do not assume an
+contract where it helps, then the implementation and its callers. Do not assume an
 architecture-plan crate already exists. If no owner exists, return the question
 to the controller. Do not add another facade, pool, live registry or entry path.
 
@@ -18,7 +19,7 @@ dependencies. HTTP and MCP translate the same owner operation. Public API change
 require the task's accepted shared request and canonical OpenAPI generation.
 
 For defects, reproduce or establish the cause before changing code. Implement the
-smallest complete task, update its contracts/map and run its required focused tests.
+smallest complete task and run its focused tests.
 Coordinate every cargo/build command with the parent; use the existing workspace
 cache. Never stop a running shadows.exe to unblock linking. Report that check blocked.
 The branch-wide gate is run only when assigned, not for each ordinary task.

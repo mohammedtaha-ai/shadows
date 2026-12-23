@@ -16,11 +16,12 @@ ownership. A passing structural test does not prove the behavior or public contr
 
 Each finding names priority, file/symbol, triggering condition, consequence and a
 concrete repair. Separate verified defects from questions requiring evidence.
-Do not inflate style preferences or speculative risks into blocking defects.
+Do not inflate style preferences or speculative risks into blocking defects. Point out
+tests that repeat another or check something trivial, and do not ask for more tests than
+"Tests" in AGENTS.md does.
 
 An explicitly read-only assignment edits and commits nothing. Otherwise follow
-the repository's review-and-fix rule: fix verified findings within the assigned
-Touch scope, update contracts/maps, run affected checks and commit when assigned
+the repository's review-and-fix rule: fix verified findings, run affected checks and commit when assigned
 commit ownership. Report out-of-scope repairs to the controller; do not contradict
 the owner spec or expand scope silently. Coordinate builds and run the full gate
 only for an assigned branch gate. A blocked check is not a passing review.

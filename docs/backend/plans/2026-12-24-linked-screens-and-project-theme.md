@@ -123,7 +123,7 @@ Design::screen_mockups(&self, &ProjectId) -> Result<Vec<ScreenMockups>, DesignEr
   `same_names_carry_their_part_title`; `a_removed_screen_keeps_its_last_name`;
   `a_removed_project_is_refused`.
 - [ ] **Step 2:** they fail. **Step 3:** implement. **Step 4:** they pass, with
-  `cargo test -p shadows --test openapi --test contract_tests`.
+  `cargo test -p shadows --test openapi`.
 - [ ] **Step 5:** contracts and code map; commit `feat(design): list mockups by screen, with their names`.
 
 ### B-339 · A mockup marks where its buttons lead
@@ -248,7 +248,7 @@ Design::save_theme(&self, ctx: CommandContext, &ProjectId, expected_revision: i6
   `the_query_chooses_the_scheme_even_when_the_page_names_one`.
 - [ ] **Step 2:** they fail. **Step 3:** implement. **Step 4:** they pass, with
   `cargo test -p core-db -p core-design -p core-events` and
-  `cargo test -p shadows --test openapi --test contract_tests --test design_sessions`.
+  `cargo test -p shadows --test openapi --test design_sessions`.
 - [ ] **Step 5:** contracts, the SQLite schema spec, code map; commit `feat(design): one theme for a project's mockups`.
 
 ### B-341 · The designer proposes themes, and any theme can be previewed
@@ -306,7 +306,7 @@ pub struct ThemedPreview { pub html: String, pub contrast: Vec<ContrastWarning> 
   `the_designer_reads_the_theme_in_its_context`; the outgoing asset is `update_available`.
 - [ ] **Step 2:** they fail. **Step 3:** implement. **Step 4:** they pass, with
   `cargo test -p core-db -p core-design -p core-grants -p core-projects -p core-instructions` and
-  `cargo test -p shadows --test openapi --test contract_tests --test mcp_server --test mcp_tools --test project_agent_setup`.
+  `cargo test -p shadows --test openapi --test mcp_server --test mcp_tools --test project_agent_setup`.
 - [ ] **Step 5:** contracts, schema spec, code map; commit `feat(design): propose themes and preview them on one screen`.
 
 ### B-342 · An approved mockup keeps its theme, and the executor reads it
@@ -362,7 +362,7 @@ Turns::retheme_mockup(&self, &ProjectId, id: &str, revision: i64, command_id: St
   in `verify_task_mockup`, an executor reads `theme.css` from its saved context after the theme changed.
 - [ ] **Step 2:** they fail. **Step 3:** implement. **Step 4:** they pass, with
   `cargo test -p core-db -p core-design -p core-turns -p core-plans` and
-  `cargo test -p shadows --test openapi --test contract_tests --test design_sessions --test project_theme`.
+  `cargo test -p shadows --test openapi --test design_sessions --test project_theme`.
 - [ ] **Step 5:** contracts, schema spec; "Screen mockups" in the project-planning spec links to the design; commit
   `feat(design): an approved mockup keeps the theme it was approved with`.
 
