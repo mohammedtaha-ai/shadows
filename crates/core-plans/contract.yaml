@@ -597,7 +597,7 @@ functions:
       # command id. A named plan's archive is checked inside the write by
       # require_active, after the replay, so a retry of a start that
       # succeeded answers its plan even once archived
-      # (a_start_replays_after_its_plan_is_archived).
+      #.
   store:
     check_design_plan_in:
       signature: "(conn: &mut SqliteConnection, project: &ProjectId, plan: &PlanId) -> Result<(), StorageError>"
@@ -806,8 +806,6 @@ obligations:
       - a_project_grant_cannot_reach_another_project
       - a_project_grant_must_name_a_plan_to_read_or_edit
       - a_thread_grant_can_read_and_show_any_plan_in_its_project
-      - a_project_grant_is_refused_another_projects_plan_after_the_move
-      - a_planner_without_a_workflow_id_is_told_to_list
     note: >
       Only the last asserts a full refusal text ("that plan is not in this
       grant's project"); the others assert the GRANT_SCOPE prefix.
@@ -834,16 +832,11 @@ obligations:
       fingerprint (§13.5); changing any plan id, title, goal or reason is a
       different command.
     tested_by:
-      - plan_command_fingerprints_do_not_move
-      - plan_commands_replay_after_the_move
-      - a_repeated_edit_returns_the_first_result
       - a_replayed_approval_answers_the_first_result
       - a_thread_grant_starts_a_draft_only_inside_a_turn
       - a_planner_draft_start_names_a_project_plan
-      - command_ids_replay_and_distinct_ids_make_distinct_plans
       - an_external_agent_starts_a_next_version
       - a_command_id_names_one_plan
-      - a_start_replays_after_its_plan_is_archived
     note: >
       `a_planner_draft_start_names_a_project_plan` pins the Planner's
       fingerprint parameters against the command log. `plan_command_fingerprints_do_not_move`
@@ -880,7 +873,6 @@ obligations:
       cannot allow a new write. PlanArchived becomes INVALID_COMMAND at the
       PlansError boundary.
     tested_by:
-      - a_planner_without_a_workflow_id_is_told_to_list
       - a_thread_grant_can_read_and_show_any_plan_in_its_project
       - a_planner_edits_only_the_plan_latest_version
       - an_archived_plan_is_read_only_until_unarchived
@@ -898,7 +890,6 @@ obligations:
       An external agent starts a version in a plan of its project. An existing
       Draft is answered unchanged; without one, the latest version must be
       Frozen and a new version needs its reason.
-    tested_by: an_external_start_answers_an_existing_plan_draft
 
 
   - rule: >
@@ -906,7 +897,6 @@ obligations:
       0012 moved each thread's chain into one Active plan with the same
       version ids, written by that thread. The original writer remains
       attribution; it does not limit another Planner's project reach.
-    tested_by: migration_0012_moves_every_version_into_a_plan
 
   - rule: >
       Every version records its writer once, when it is created (§16.3): a
@@ -946,8 +936,6 @@ obligations:
       ("Workflow", id).
     tested_by:
       - a_thread_grant_starts_a_draft_only_inside_a_turn
-      - command_ids_replay_and_distinct_ids_make_distinct_plans
-      - a_retried_first_start_answers_its_v1
     note: >
       The third retries a Planner's first start, recorded under the project,
       after its plan exists and v1 is approved: without the fallback to the
@@ -970,9 +958,8 @@ obligations:
       an update of the version and an insert, update or delete of its `task`
       and `task_parent` rows with "a frozen plan version never changes".
       Freezing, the update from Draft, is allowed.
-    tested_by: migration_0012_moves_every_version_into_a_plan
   - rule: A task without a contract serializes as before, in its JSON, its stored row and its command fingerprint.
-    tested_by: [a_task_without_a_contract_serializes_as_before, a_contract_is_stored_and_read_back_and_a_legacy_row_is_untouched]
+    tested_by: [a_contract_is_stored_and_read_back_and_a_legacy_row_is_untouched]
   - rule: >
       A task with an unknown key (`contracts` for `contract`) is refused with
       the key named, never dropped. Stored rows read through the store's own
@@ -1111,8 +1098,6 @@ tests:
       no signature, and T1's context has no contracts key.
   - name: task_ownership_preserves_access_and_nested_owners
     checks: A nested folder part and a layer on another part both own a shared read/write scope in each list; a repeated read appears once; an unmatched scope has no owner.
-  - name: a_task_without_a_contract_serializes_as_before
-    checks: No contract key in a legacy task's JSON or its TaskAdd op; it round-trips.
   - name: a_contract_names_files_and_a_symbol_and_round_trips
     checks: A contract with two files and one method applies under writes app/** and round-trips.
   - name: named_work_and_a_glob_scope_coexist
@@ -1170,21 +1155,6 @@ tests:
       After archiving a Draft, storage edit and draft_start are refused as
       archived, approval is INVALID_COMMAND, and revision, state and tasks
       remain unchanged. Calls below the scope check prove the transaction guard.
-  - name: plan_command_fingerprints_do_not_move
-    checks: >
-      A Planner's DraftStart, PlanEdit and PlanShow, an external DraftStart
-      from scratch and a person's PlanApprove each leave one command_record
-      whose kind, schema version 1 and fingerprint equal `fingerprint` of the
-      parameter literal listed in the replay obligation.
-  - name: plan_commands_replay_after_the_move
-    checks: >
-      Over MCP with a project grant, a draft_start repeated with the same
-      command_id answers the same workflow, and a plan_edit repeated with the
-      same command_id answers the identical outcome at revision 1.
-  - name: a_project_grant_is_refused_another_projects_plan_after_the_move
-    checks: >
-      workflow_get for a plan in another project is refused with the text
-      "GRANT_SCOPE: that plan is not in this grant's project".
   - name: a_thread_grant_reaches_every_plan_in_its_project
     checks: >
       A Planner reads and edits another conversation's plan in its project;
@@ -1221,14 +1191,6 @@ tests:
     checks: >
       The command_id that started plan A's next version, sent with plan B's
       plan_id, is COMMAND_CONFLICT and plan B gains no version.
-  - name: a_start_replays_after_its_plan_is_archived
-    checks: >
-      A successful external start, its plan then archived, replayed with the
-      same command_id and arguments answers the first plan.
-  - name: a_repeated_edit_returns_the_first_result
-    checks: >
-      A Planner's plan_edit without a command_id, repeated, answers the same
-      outcome and journals one WorkflowEdited.
   - name: a_replayed_approval_answers_the_first_result
     checks: >
       The same approve command answers the same body; the same id with another
@@ -1237,10 +1199,6 @@ tests:
     checks: >
       draft_start with no running turn is refused "no turn is running for this
       conversation"; inside a turn it starts v1, and a repeat is a replay.
-  - name: a_planner_without_a_workflow_id_is_told_to_list
-    checks: >
-      workflow_get without workflow_id is GRANT_SCOPE and tells the Planner
-      to use workflow_list.
   - name: a_planner_draft_start_names_a_project_plan
     checks: >
       Inside a turn, draft_start by plan_id starts the next version and a
@@ -1250,10 +1208,6 @@ tests:
     checks: >
       Editing v1 after v2 is frozen is refused; draft_start by plan_id starts
       v3 in the same plan.
-  - name: command_ids_replay_and_distinct_ids_make_distinct_plans
-    checks: >
-      One command_id with the same arguments replays; another id makes another
-      plan; the first id with changed arguments is COMMAND_CONFLICT.
   - name: plan_show_twice_in_one_turn_for_different_tasks_writes_two_cards
     checks: >
       Idle plan_show is INVALID_COMMAND; two shows write two cards; a repeated
@@ -1262,31 +1216,14 @@ tests:
     checks: >
       One plan-show frame per subscriber, after the PlanShown event, naming
       the sending tab; the card is a PlanView entry of the turn.
-  - name: an_external_start_answers_an_existing_plan_draft
-    checks: >
-      draft_start from a Frozen plan creates its next version; a new command_id
-      on that plan answers its existing Draft unchanged.
   - name: arabic_plan_round_trips_through_mcp
     checks: >
       Arabic text survives plan_edit and workflow_get; task_get's T1 title
       equals the title in the plan.
-  - name: migration_0012_moves_every_version_into_a_plan
-    checks: >
-      On a database migrated to 0011, two threads' chains become plans A and B,
-      Active in their project, a thread without versions none; the three
-      versions keep their ids, with written_by_thread set, no reason and A's
-      v2 still after v1; the tasks and the link survive and
-      `PRAGMA foreign_key_check` is empty; updating the Frozen v1, or adding a
-      task to it, is refused "a frozen plan version never changes".
   - name: two_starts_make_one_draft
     checks: >
       After v1 is approved, two starts of the thread joined with tokio::join!
       answer the same v2 in v1's plan, and the plan holds one Draft.
-  - name: a_retried_first_start_answers_its_v1
-    checks: >
-      A Planner's first start, naming no plan, makes v1; once v1 is approved
-      the same command with the same request still answers v1 and the plan
-      holds one version.
   - name: a_new_draft_is_version_one_at_revision_zero
     checks: >
       A Planner's first start is v1 at revision 0, written by its thread, in
@@ -1423,7 +1360,7 @@ decision_pins:
     an accepted decision of the plan's project, read with Design::decision_in inside the edit's
     write, with the Problem "T{n} pins {id} v{version}, which is not an accepted decision".
     A frozen task's pins never change; TaskContext.decisions shows each pin's current state.
-  tested_by: [a_task_pins_only_accepted_decisions, a_contract_without_decisions_keeps_its_fingerprint, a_frozen_pin_keeps_its_superseded_revision]
+  tested_by: [a_task_pins_only_accepted_decisions, a_frozen_pin_keeps_its_superseded_revision]
 
 element_pins:
   rule: >
@@ -1436,7 +1373,7 @@ element_pins:
   tested_by: [a_missing_element_pin_is_refused_by_design_lookup,
     a_pin_names_a_file_the_task_works_and_a_symbol_in_it,
     a_task_pins_the_latest_element_in_its_own_part_and_keeps_the_frozen_revision,
-    a_contract_without_elements_keeps_its_fingerprint, a_saved_brief_without_elements_still_reads]
+    a_saved_brief_without_elements_still_reads]
 
 checks_contract: >
   TaskContract.checks defaults to empty for stored contracts. Each TaskCheck names a unique

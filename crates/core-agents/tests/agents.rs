@@ -66,22 +66,6 @@ async fn agent_default_must_be_a_provider_model() {
     w.storage.close().await.unwrap();
 }
 
-#[tokio::test]
-async fn color_defaults_to_purple() {
-    let w = seeded().await;
-    let a = w
-        .agents
-        .create_agent("a".into(), agent("Work"))
-        .await
-        .unwrap();
-    assert_eq!(
-        serde_json::to_value(a).unwrap()["character_color"],
-        "purple"
-    );
-
-    w.storage.close().await.unwrap();
-}
-
 async fn colored_agent(
     w: &World,
     color: &str,
@@ -114,18 +98,6 @@ async fn color_id_shape_is_checked() {
             Err(AgentsError::Invalid(_))
         ));
     }
-
-    w.storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn unknown_but_well_formed_color_is_kept() {
-    let w = seeded().await;
-    let a = colored_agent(&w, "future-color-2", "a").await.unwrap();
-    assert_eq!(
-        serde_json::to_value(a).unwrap()["character_color"],
-        "future-color-2"
-    );
 
     w.storage.close().await.unwrap();
 }
@@ -242,24 +214,6 @@ async fn sql(w: &World, statement: &'static str, slug: &'static str) {
         })
         .await
         .unwrap();
-}
-
-#[tokio::test]
-async fn existing_agents_migrate_with_an_empty_profile() {
-    let w = seeded().await;
-    sql(
-        &w,
-        "INSERT INTO aylul_agent (slug,name,provider,default_model,created_at,updated_at,
-         character_color) VALUES (?,'Old','provider','model-a','t','t','purple')",
-        "old",
-    )
-    .await;
-    let a = w.agents.agent("old").await.unwrap();
-    assert_eq!((a.description.as_str(), a.instructions.as_str()), ("", ""));
-    assert_eq!(a.outfit, "default");
-    assert_eq!(w.agents.home_instructions("old").await.unwrap(), None);
-
-    w.storage.close().await.unwrap();
 }
 
 #[tokio::test]

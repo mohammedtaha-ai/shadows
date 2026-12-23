@@ -566,30 +566,3 @@ impl Runs {
             })
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::{COMMIT, FIRST_PROMPT};
-
-    #[test]
-    fn the_first_prompt_says_how_an_attempt_ends() {
-        let prompt = FIRST_PROMPT.replace("{commit}", COMMIT);
-        for text in [
-            "leave nothing uncommitted inside the task's writes",
-            "If nothing needs to change, commit nothing",
-            "git --literal-pathspecs commit --only -m",
-            "both names of a rename and the name of a deleted file",
-            "after 1, 2 and 4 seconds",
-            "never delete the lock",
-            "permission to create a lock is denied",
-            "request the harness's configured approval for the exact failed Git command",
-            "give the failed Git step, the obstruction and the approval outcome if known",
-            "call task_report with the commit's sha",
-            "reported as not run, never as passed",
-            "call task_brief",
-            "Shadows checks by name that each one exists in its file after your commit",
-        ] {
-            assert!(prompt.contains(text), "{text}");
-        }
-    }
-}

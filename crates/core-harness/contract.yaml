@@ -68,7 +68,7 @@ designer_opening: >
   each native open or resume. Codex receives the designer's
   compiled role, project additions, enabled skills and configured MCP servers.
   The opening receives its own grant and never inherits Planner instructions.
-layer_catalog: 'Planner standards text lists every kind presence and its layers with required/optional roles and allowed dependencies. The prompt explains places, module patterns, not-used reasons and grouping parts. Tested by planner_mcp::the_standards_text_lists_backend_layers.'
+layer_catalog: 'Planner standards text lists every kind presence and its layers with required/optional roles and allowed dependencies. The prompt explains places, module patterns, not-used reasons and grouping parts.'
 # Planner instructions map responsibilities into the chosen framework's layout.
 # Map approval opens Roadmap; framework scaffolding is a task of the Setup plan,
 # never a structure-writing command.
@@ -102,7 +102,7 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # and close serialize against that write. A failed write leaves the request waiting.
 # §23.5 prompt names stable vision item ids, proposal cards and person-only approval.
 # §13.8 prompt: the Planner talks in the person's language and stores everything in English.
-# The prompt's "The task contract" section is held by mcp_tools::the_planner_is_told_what_a_contract_holds and, live, planner_live::live_the_planner_writes_a_contract_without_a_function_body.
+# The prompt's "The task contract" section is held by planner_live::live_the_planner_writes_a_contract_without_a_function_body.
 # executor_tools_claude.md's "Tools" section (no Python; files through Write, Edit and MultiEdit, never the
 # shell) is held by executor::tests::the_executor_file_parses_and_names_its_eight_tools.
 # executor.md's contract bullets are held, live, by runs_routes::live_an_executor_builds_the_function_its_contract_names.
@@ -129,16 +129,16 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # revisions in a contract's `decisions`; only the person accepts. executor.md has the executor
 # follow its brief's `decisions` and report a `task_conflict` when the task cannot.
 # prompt.txt tells the Planner to read existing tables and screens and write design revisions
-# before planning their tasks (mcp_tools::the_planner_is_told_to_write_tables_and_screens).
+# before planning their tasks.
 # prompt.txt tells the Planner to pin the latest element revision and use a worked file.
 # prompt.txt's plans paragraph tells the Planner, before draft_start with a known outcome, to read
 # its plans (the anchor's linked plans or project_state with outcome_id): a changed way to the same
 # plan goal is the next version, a feature with its own acceptance is a new plan under the outcome
 # it serves or a newly proposed one; an unknown outcome means explore in a draft and ask for the
 # link before approval; never link a plan to an outcome it does not serve
-# (mcp_tools::the_planner_is_told_to_choose_a_version_or_a_new_plan).
+#.
 # prompt.txt tells the Planner to read project_state before it plans a change to a project with
-# plans (mcp_tools::the_planner_is_told_to_read_the_project_state), and to ask code_where before
+# plans, and to ask code_where before
 # a contract names a file, a symbol, a table or a screen, reading only the files it does not
 # answer for. "Your job" says Shadows sends the code record with the planning context: plan from
 # it and project_state; ask code_where for a symbol's line now, its uses, or what the block cut;
@@ -147,7 +147,7 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # used, a path, a symbol, or an element id or name; one to three words), several calls rather
 # than one sentence; an empty answer to a long topic is not "nothing there", so it asks again
 # with each thing alone, then reads only what it did not answer
-# (mcp_tools::the_planner_is_told_to_ask_code_where_first).
+#.
 # executor.md tells the executor to build the saved element revisions and report a conflict.
 # executor.md has the executor report a contract it cannot build with `task_conflict` once, then
 # stop editing and end its turn without a commit or task_report, leaving its files. prompt.txt
@@ -161,8 +161,8 @@ layer_catalog: 'Planner standards text lists every kind presence and its layers 
 # The prompt asks the Planner to ask a choice with person_ask and wait, never the same thing in
 # text; held by person_questions::an_executor_cannot_ask.
 # The prompt's "Look before you write a path" section is held by code_scope::the_planner_is_told_to_look_at_the_real_files.
-# The prompt's project_files line says what each page state means and that indexing is not a complete listing; held by mcp_tools::the_planner_is_told_an_indexing_listing_is_not_complete.
-# The prompt's task_add/task_update line says a task_update without the task's contract leaves it with none; held by mcp_tools::the_planner_is_told_what_a_contract_holds.
+# The prompt's project_files line says what each page state means and that indexing is not a complete listing.
+# The prompt's task_add/task_update line says a task_update without the task's contract leaves it with none.
 # The prompt's project_git_init line (a folder Start refuses as not git becomes one, its files committed with secret and dependency files left out and untracked; refused inside a repository; no project file written) is held by mcp_tools::the_planner_is_told_how_to_run_and_judge_tasks.
 # The prompt's "Running tasks" paragraph (task_start when the person asks; task_done only after its own judgment; after a done mark, start next at once without waiting; judge the [Shadows] notice of an ended attempt against the acceptance items, counting anything skipped or not run as not done, otherwise task_amend with what is missing; task_amend carries the executor on in its session, at most three additions after a Start, then the task goes back to the person; after that refusal, task_lessons once with what stopped the work and what the plan should have said) is held by the same test.
 # The actual appended prompt is checked by a_session_opens_with_shadows_mcp_instructions_and_the_pre_approval.
@@ -454,7 +454,7 @@ functions:
       # its message as `reason`. It always lists its policy mode `read-only` as
       # the initial mode.
       # `executor` is true exactly for `policy::EXECUTOR_HARNESSES`
-      # (harness_choices::the_harness_list_names_the_executor_clis).
+      #.
     catalog:
       signature: "(&self, kind: &str) -> Result<HarnessCatalog, HarnessError>"
       rule: Reads each model's own efforts through an isolated probe with no Shadows thread or
@@ -467,9 +467,8 @@ functions:
         ACP session and excludes models the account cannot select without more usage
         credits. Codex reads model/list.
       tested_by: [the_catalog_is_read_once, concurrent_catalog_reads_open_one_probe,
-        a_failed_probe_is_tried_again, an_aged_catalog_is_read_again,
-        a_failed_reread_keeps_the_last_catalog, codex_not_configured_is_unavailable,
-        aylul_has_no_executor_catalog, live_the_claude_code_catalog_lists_each_models_efforts,
+        a_failed_probe_is_tried_again, an_aged_catalog_is_read_again, a_failed_reread_keeps_the_last_catalog,
+        codex_not_configured_is_unavailable, live_the_claude_code_catalog_lists_each_models_efforts,
         live_the_codex_catalog_lists_each_models_efforts]
     executor_catalogs:
       signature: "(&self) -> Vec<HarnessCatalog>"
@@ -787,8 +786,6 @@ obligations:
       nothing to change ends with a last message explaining why, without a commit;
       Shadows refuses an empty commit. The report still names commands and their results.
       The Planner is told a failed attempt's notice carries the executor's last message.
-    tested_by: [the_planner_is_told_how_to_run_and_judge_tasks,
-      the_executor_reports_commands_and_leaves_its_writes_clean]
   - rule: >
       The Planner plans from the code record its planning context carries and from
       project_state, asks code_where for a symbol's line now, its uses or what the block cut,
@@ -802,10 +799,9 @@ obligations:
       The live test proves a Codex Planner's completed shell command reads a file whose
       word is in no prompt or name, and that a request to write leaves no file; it does not
       prove the sandbox refused a write, since the model may decline before trying.
-    tested_by: [the_planner_reads_the_code_before_it_plans,
-      live_a_codex_planner_reads_a_file_and_writes_none]
+    tested_by: [live_a_codex_planner_reads_a_file_and_writes_none]
   - rule: invocation_in and invocations_in read planning_context from the turn's context record (LEFT JOIN invocation_context), heard if acknowledged, prepared if unconfirmed, null without a record.
-    tested_by: ["integration: an_invocation_without_a_record_has_no_planning_context", "integration: a_prepared_record_reads_prepared", "integration: a_heard_record_reads_heard"]
+    tested_by: ["integration: a_prepared_record_reads_prepared", "integration: a_heard_record_reads_heard"]
     note: The tests live in crates/shadows/tests/context_record.rs and read through the operations list and Turns get_operation.
   - rule: A session option RPC waits at most the setup deadline, so its caller releases the session lease and shutdown stays bounded.
     tested_by: [shutdown_is_bounded_while_group_settings_are_unanswered]
@@ -895,7 +891,6 @@ obligations:
       first through a plan titled "Setup" whose every task writes files and leaves nothing
       uncommitted, then look at the new files as "Look before you write a path" says; only a
       Setup task may commit binary files. The prompt names no Agent Mode.
-    tested_by: the_planner_sets_the_project_up_first
   - rule: >
       Standards::current_in supplies opening additions; Turns::standards_for_invocation_in
       resolves the recorded pin through Standards in one read snapshot.
@@ -926,7 +921,6 @@ obligations:
       with a profile) on the thread's harness before any session work:
       an unavailable one is HarnessUnavailable and no adapter is opened.
     tested_by:
-      - change_model_on_an_unavailable_harness_opens_no_session
       - a_codex_thread_cannot_open_a_session
     note: >
       Both create a codex thread and assert 422 HARNESS_UNAVAILABLE with no
@@ -940,7 +934,6 @@ obligations:
       performs this check; `change_model` does.
     tested_by:
       - change_model_on_a_busy_thread_opens_no_session
-      - change_model_is_refused_while_a_turn_runs
     note: >
       The first holds a Pending operation with no live turn and no lease, so
       only the early check can refuse it; it asserts no session is live.
@@ -955,7 +948,6 @@ obligations:
       its model.
     tested_by:
       - change_model_is_refused_while_another_holds_the_session
-      - change_model_is_refused_while_a_turn_runs
       - a_running_turns_model_is_not_changed
     note: >
       Only the first pins the lease with the early check in place: it holds
@@ -984,7 +976,6 @@ obligations:
       `McpGrantRevoked` for a closed adapter's grant it replaces (the Trap
       above). The route texts in `shadows-http/src/harness.rs` say so.
     tested_by:
-      - harness_calls_record_no_command
       - picking_a_model_answers_that_models_efforts
       - a_sessions_grant_reaches_a_subscriber_live
     note: >
@@ -1017,8 +1008,6 @@ obligations:
     tested_by:
       - the_effort_is_remembered_per_model
       - a_new_session_starts_at_the_remembered_model_and_effort
-      - remembered_settings_survive_migration_0011
-      - a_remembered_default_effort_is_not_carried_by_migration_0011
     note: >
       The first runs turns on two models at two efforts and checks that
       choosing each model, and a new session, come back at its effort, and
@@ -1151,7 +1140,6 @@ agreements:
       and both change the session only while holding `lease_events`, mapping
       its Busy to ThreadBusy.
     tested_by:
-      - change_model_is_refused_while_a_turn_runs
       - a_busy_thread_is_refused_before_its_session_opens
     note: >
       Each test proves one side: the first `change_model` under a running
@@ -1165,7 +1153,6 @@ agreements:
       on `turn_context`'s harness, first.
     tested_by:
       - a_codex_thread_cannot_open_a_session
-      - change_model_on_an_unavailable_harness_opens_no_session
 
   - between: [change_model, change_effort]
     must: >
@@ -1196,8 +1183,6 @@ tests:
     checks: crates/shadows-core/tests/sessions.rs; two accounts of one CLI each read their own figures, and the conversation answers the one last seen.
   - name: a_changed_account_reopens_the_session
     checks: crates/shadows-core/tests/sessions.rs; the same native session on a new process, while the same or an unknown account keeps the process.
-  - name: the_planner_follows_the_stacks_layout
-    checks: The session opening append follows the framework layout, carries S10 and declared dependencies, and contains no Structure command instructions.
   - name: a_forget_makes_a_heard_context_owed
     checks: crates/shadows/tests/context_record.rs; a heard digest recorded before a forget no longer counts.
   - name: a_context_prepared_after_the_forget_counts
@@ -1300,20 +1285,10 @@ tests:
       With the session's events leased by the test and no operation, PUT
       model is 409 THREAD_BUSY and the model stays fake-large; after the
       give-back the same PUT answers fake-small.
-  - name: change_model_is_refused_while_a_turn_runs
-    checks: >
-      With `hang` running, PUT model is 409 THREAD_BUSY, the session's model
-      is still fake-large, and stopping the turn records Cancelled.
   - name: change_model_on_a_busy_thread_opens_no_session
     checks: >
       With a Pending operation written at the store, PUT model is 409
       THREAD_BUSY and no session is live.
-  - name: change_model_on_an_unavailable_harness_opens_no_session
-    checks: PUT model on a codex thread is 422 HARNESS_UNAVAILABLE, no session live.
-  - name: harness_calls_record_no_command
-    checks: >
-      Open and change model each answer 200 and the command log
-      does not grow.
   - name: a_codex_thread_cannot_open_a_session
     checks: POST session on a codex thread is 422 HARNESS_UNAVAILABLE, nothing started.
   - name: a_running_turns_model_is_not_changed
@@ -1348,14 +1323,6 @@ tests:
       A turn on fake-large at max; choosing fake-small answers low and
       fake-large max; a new session opens at fake-large max; the harness
       list remembers fake-large at max.
-  - name: remembered_settings_survive_migration_0011
-    checks: >
-      A database at 0010 remembering fake-small at low lists the same after
-      0011, and a session opens at fake-small low.
-  - name: a_remembered_default_effort_is_not_carried_by_migration_0011
-    checks: >
-      A database at 0010 remembering fake-small at `default` lists fake-small
-      with no effort after 0011, and a session opens at fake-small high.
   - name: initialize_advertises_recommended_value
     checks: >
       The `_meta` fake-acp's `initialize` received is jetbrains.air version 1

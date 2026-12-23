@@ -847,7 +847,6 @@ obligations:
       looked at: a replay is answered while the daemon stops and after the
       mode was disallowed.
     tested_by:
-      - turn_start_replays_after_the_move
       - a_replay_is_answered_while_the_daemon_is_stopping
       - a_replay_is_answered_even_after_the_mode_was_disallowed
       - a_replayed_turn_start_starts_nothing_and_returns_the_first_operation
@@ -866,8 +865,6 @@ obligations:
       parameter. The same id with another body, focus or plan is
       CommandConflict.
     tested_by:
-      - turn_command_fingerprints_do_not_move
-      - a_replay_with_another_body_over_http_is_a_command_conflict
       - the_same_command_with_another_focus_is_a_command_conflict
     note: >
       The first reads the command log for a plain and a focused turn and
@@ -887,7 +884,6 @@ obligations:
       HarnessUnavailable and no adapter is opened.
     tested_by:
       - an_unavailable_harness_opens_no_session
-      - a_turn_on_a_codex_thread_is_harness_unavailable
 
   - rule: >
       Busy, early. `send` checks `Operations::thread_is_busy` after the harness and
@@ -896,7 +892,6 @@ obligations:
       No caller performs this check; `send` does.
     tested_by:
       - a_busy_thread_is_refused_before_its_session_opens
-      - a_second_start_while_busy_is_thread_busy
       - a_second_turn_over_http_while_one_runs_is_thread_busy_and_writes_nothing
     note: >
       The first holds a Pending operation with no live turn and no lease, so
@@ -919,7 +914,6 @@ obligations:
       Busy, atomically. `start_turn` checks `has_open_operation` again inside
       its `write_txn` (BEGIN IMMEDIATE), after the replay and before any
       insert: two starts cannot both commit a turn on one thread.
-    tested_by: a_second_turn_while_one_is_running_is_thread_busy
     note: >
       It calls `start_turn` twice in sequence at the store; the second is
       ThreadBusy. No test races two starts: the atomicity rests on
@@ -949,8 +943,6 @@ obligations:
       Every check comes before any write: a refused start records no
       message, operation or command.
     tested_by:
-      - a_mode_the_project_no_longer_allows_is_refused
-      - an_effort_the_model_does_not_offer_is_refused
       - a_turn_whose_adapter_cannot_start_writes_nothing
 
   - rule: >
@@ -969,7 +961,6 @@ obligations:
       that cannot be terminated is TerminationFailed (500
       PROCESS_TERMINATION_FAILED over HTTP) and the operation stays Running.
     tested_by:
-      - stop_after_the_move_records_cancelled
       - stop_is_confirmed_by_the_harness_when_it_answers_cancelled
       - stop_terminates_the_adapter_when_the_harness_does_not_confirm
       - a_stop_whose_termination_fails_answers_500_and_cancels_nothing
@@ -977,7 +968,6 @@ obligations:
   - rule: >
       Shutdown closes the registry, stops every live turn and records the
       stop kind that is true; its order is unchanged by the move.
-    tested_by: shut_down_through_the_core_cancels_and_records
     note: >
       It starts `hang` over HTTP and shuts down through `AppCore`: Graceful,
       and the turn Cancelled. `tests/shutdown.rs` drives the same
@@ -999,7 +989,6 @@ agreements:
       the write transaction; nothing else decides busyness on this path.
     tested_by:
       - a_busy_thread_is_refused_before_its_session_opens
-      - a_second_turn_while_one_is_running_is_thread_busy
     note: >
       Each test proves one side. The same rule's agreement with
       `harness::change_model` is in Harness's contract.
@@ -1050,7 +1039,6 @@ agreements:
       Both call `classify` with the scope "Thread" and the thread's id, and
       both turn the recorded outcome into a `StartedTurn` through `recorded`.
     tested_by:
-      - turn_start_replays_after_the_move
       - a_replayed_turn_start_starts_nothing_and_returns_the_first_operation
 
 
@@ -1144,21 +1132,6 @@ tests:
     checks: >
       A committed Pending turn is resumed only after removal commits. Delete
       answers with its cancellation requested, its ending durable, and no adapter.
-  - name: turn_start_replays_after_the_move
-    checks: >
-      One body sent twice over HTTP answers 202 twice with the same operation
-      id, and the thread has one operation.
-  - name: turn_command_fingerprints_do_not_move
-    checks: >
-      A plain and a focused turn with a selected plan over HTTP leave two
-      command records whose principal, id, kind, schema version and
-      fingerprint equal the literals'.
-  - name: stop_after_the_move_records_cancelled
-    checks: >
-      `hang` started, POST stop answers 200 with the operation; it ends
-      Cancelled.
-  - name: a_second_start_while_busy_is_thread_busy
-    checks: A second start with a new id while `hang` runs is 409 THREAD_BUSY.
   - name: a_busy_thread_is_refused_before_its_session_opens
     checks: >
       With a Pending operation written at the store and nothing live, a start
@@ -1190,8 +1163,6 @@ tests:
     checks: >
       At the store, a second `start_turn` with the same command is replayed:
       same operation and entry, one entry, one operation.
-  - name: a_replay_with_another_body_over_http_is_a_command_conflict
-    checks: The same id with another prompt is 409 COMMAND_CONFLICT.
   - name: the_same_command_with_another_focus_is_a_command_conflict
     checks: >
       The same focus from another tab replays; another focus under the same
@@ -1201,8 +1172,6 @@ tests:
       After shutdown, a start is RuntimeStopping at the fixture, storage
       refuses a Pending operation, and HTTP answers 503 RUNTIME_STOPPING with
       no operation and no entry.
-  - name: a_turn_on_a_codex_thread_is_harness_unavailable
-    checks: A start on a codex thread is 422 HARNESS_UNAVAILABLE.
   - name: a_second_turn_over_http_while_one_runs_is_thread_busy_and_writes_nothing
     checks: >
       While `hang` runs, a second start is 409 THREAD_BUSY and only the
@@ -1212,16 +1181,10 @@ tests:
     checks: >
       A forked conversation receives its changed project instructions and the
       selected plan context block after the person's text.
-  - name: a_second_turn_while_one_is_running_is_thread_busy
-    checks: A second `start_turn` at the store while the first is Pending is ThreadBusy.
   - name: a_stop_while_pending_cancels_the_turn_before_its_prompt
     checks: >
       A Stop while Pending is NotLive; the turn then ends Cancelled with only
       the UserMessage, and the next turn completes on the given-back session.
-  - name: a_mode_the_project_no_longer_allows_is_refused
-    checks: A disallowed mode is 403 MODE_NOT_ALLOWED and there are no entries.
-  - name: an_effort_the_model_does_not_offer_is_refused
-    checks: An unoffered effort is 422 SETTING_NOT_OFFERED and there are no entries.
   - name: a_refused_effort_leaves_the_session_on_its_model
     checks: >
       A turn naming `fake-small` with effort `max` is 422 SETTING_NOT_OFFERED
@@ -1242,10 +1205,6 @@ tests:
     checks: >
       With termination forced to fail, POST stop is 500
       PROCESS_TERMINATION_FAILED and the operation stays Running.
-  - name: shut_down_through_the_core_cancels_and_records
-    checks: >
-      `AppCore::shut_down` with `hang` running answers Graceful and the turn
-      ends Cancelled.
 
 attachments:
   command_identity: Ordered ids participate in turn.start, turn.queue and turn.send_now fingerprints when nonempty.

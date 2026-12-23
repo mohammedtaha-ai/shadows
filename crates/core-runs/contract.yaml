@@ -345,7 +345,7 @@ agreements:
       The checks route, the Planner's task_checks and TaskRun.confirmation answer the same
       confirmation_of over the same due checks; a finished result wins over the live map.
     holds: true
-    tested_by: [attempt_checks_answer_their_confirmation, finished_results_win_over_the_live_map, a_task_with_no_checks_reads_none]
+    tested_by: [finished_results_win_over_the_live_map, a_task_with_no_checks_reads_none]
   - between: [begin_attempt, continue_attempt]
     rule: >
       A Start and an addition each save their new attempt's context the same
@@ -478,7 +478,9 @@ obligations:
   - rule: A ready group is pairwise write-compatible, excludes held scopes and tasks that already ran, and is not a reservation; a stale group cannot bypass Start, a stop frees a never-attempted task, and a project's Planner or external author asks for it while an executor cannot.
     tested_by: [the_ready_group_is_pairwise_disjoint, held_commits_block_groups, a_stopped_task_is_not_automatically_retried, a_stop_unblocks_a_never_attempted_task, a_stale_group_cannot_bypass_start, an_executor_grant_cannot_request_groups_but_an_external_author_can]
   - rule: The first prompt and every addition give one commit procedure (COMMIT) - new files staged by exact name, then git --literal-pathspecs commit --only of the exact own paths, both ends of a rename, and shared checks reported as not run unless assigned. An existing index or ref lock gets the same command after 1, 2 and 4 seconds without deleting the lock. Permission denied requests the configured approval for the exact failed command if offered. A commit failure leaves the files and ends with the failed step, obstruction and known approval outcome. The procedure leaves foreign staged content intact.
-    tested_by: [the_first_prompt_says_how_an_attempt_ends, only_commit_preserves_foreign_staged_paths, new_deleted_and_renamed_paths_commit_only_their_own_changes, literal_pathspecs_do_not_select_other_files]
+    tested_by: [only_commit_preserves_foreign_staged_paths,
+      new_deleted_and_renamed_paths_commit_only_their_own_changes,
+      literal_pathspecs_do_not_select_other_files]
   - rule: A refused Start writes no attempt, thread or session; required files absent are MissingInput, a create target need not exist, a reads pattern is not a required file, a link out is refused, and dirty paths outside writes refuse nothing.
     tested_by: [missing_existing_inputs_refuse_start, a_create_target_need_not_exist, a_reads_glob_is_not_a_required_file, an_input_junction_out_is_refused, unrelated_dirty_files_do_not_refuse_start]
   - rule: An attempt already running on a version that a corrective Draft supersedes still reports its commit against its own version.
@@ -500,7 +502,9 @@ obligations:
   - rule: Repository paths must stay under the project prefix and contain no empty, dot or parent component.
     tested_by: [a_path_under_the_folder_is_admitted_and_one_that_climbs_is_not]
   - rule: An executor batch validates all targets and its live grant before writing, replays every choice without the catalog, and preserves Settings command replays.
-    tested_by: [one_call_sets_the_executor_of_many_tasks, an_unknown_task_saves_no_choice, a_revoked_grant_between_check_and_write_saves_no_choice, a_batch_racing_a_new_version_saves_no_choice, a_retry_of_a_batch_replays_it, a_retry_replays_even_when_the_catalog_is_down, a_settings_save_recorded_before_batches_still_replays]
+    tested_by: [one_call_sets_the_executor_of_many_tasks, an_unknown_task_saves_no_choice,
+      a_revoked_grant_between_check_and_write_saves_no_choice, a_batch_racing_a_new_version_saves_no_choice,
+      a_retry_of_a_batch_replays_it, a_retry_replays_even_when_the_catalog_is_down]
   - rule: On the subscription the Planner reads the commit with its own tools after the notice before judging.
     tested_by: [live_the_planner_reads_the_commit_before_it_judges]
   - rule: Start opens one Running attempt on an executor thread with the saved choice's harness, model and effort, recording the HEAD it saw.
@@ -508,7 +512,8 @@ obligations:
   - rule: A report is refused with DirtyScope while the task's writes hold uncommitted changes; the attempt stays Running, and a change outside writes does not refuse it.
     tested_by: [a_report_is_refused_while_writes_hold_uncommitted_changes]
   - rule: The first prompt names only the task number and says how the work ends (commit your own files, leave nothing uncommitted inside the task's writes, then task_report; if nothing needs to change, commit nothing and say why in a last message), and that a contract's symbols are checked by name after the commit, so their names stay as written; the executor reads its task with task_context naming no plan version, which Plans answers from its grant. The live run uses the production prompt.
-    tested_by: [the_first_prompt_says_how_an_attempt_ends, live_an_executor_commits_its_own_work_and_reports_it, an_executor_grant_reads_only_its_own_task]
+    tested_by: [live_an_executor_commits_its_own_work_and_reports_it,
+      an_executor_grant_reads_only_its_own_task]
   - rule: The same command id answers the same attempt, even once the plan could not start it; the same id with other input is a conflict.
     tested_by: [the_same_command_returns_the_same_attempt]
   - rule: A mark command is replayed, never applied again after a later mark, and its id names one mark.

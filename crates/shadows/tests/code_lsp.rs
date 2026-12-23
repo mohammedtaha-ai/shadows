@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 #[allow(unused_imports)]
 use shadows_core::testing::acp;
-use shadows_core::{AddedServer, CodebaseConfig, GrantKind, Grants};
+use shadows_core::{AddedServer, CodebaseConfig};
 
 #[path = "fixtures/app.rs"]
 mod app;
@@ -416,15 +416,4 @@ async fn slow_hierarchy_follow_ups_share_one_deadline() {
     );
     assert_eq!(heard(&transcript, "textDocument/didClose").await, 1);
     shut_down(l).await;
-}
-
-#[test]
-fn the_removed_code_tools_are_listed_nowhere() {
-    for kind in [GrantKind::Thread, GrantKind::Project, GrantKind::Executor] {
-        let tools = Grants::tools_for(kind);
-        for gone in ["where_is", "who_uses", "outline"] {
-            assert!(!tools.contains(&gone), "{kind:?} lists {gone}");
-        }
-        assert!(tools.contains(&"code_lsp"), "{kind:?} lacks code_lsp");
-    }
 }

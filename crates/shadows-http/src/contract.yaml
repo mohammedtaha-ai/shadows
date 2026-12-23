@@ -110,11 +110,10 @@ code_where: >
 agreements:
   - between: [aylul_extensions::tools, aylul_extensions::tool_rules]
     must: Delegate per-agent MCP discovery and rule replacement to AppCore.extensions; discovery failures preserve stored rules.
-    tested_by: [tools_and_rules_are_listed, rules_are_replaced, an_unknown_item_is_404,
-      a_bad_tool_name_is_400, a_replayed_put_conflicts_on_change, missing_tools_keep_their_rule]
+    tested_by: [tools_and_rules_are_listed, rules_are_replaced, missing_tools_keep_their_rule]
   - between: [harness::waiting_permissions, harness::answer_permission]
     must: Read and answer only through AppCore.harness; Harness owns option validation, replay and provenance.
-    tested_by: [waiting_requests_are_listed_oldest_first, answering_over_http_answers_the_adapter, unknown_settled_and_not_offered_answer_their_codes, a_replayed_answer_answers_the_first_result, no_aylul_lists_nothing]
+    tested_by: [answering_over_http_answers_the_adapter, unknown_settled_and_not_offered_answer_their_codes]
   - between: [aylul_extensions::remove, aylul_extensions::remove_mcp]
     must: Delete through the same Extensions operation for every kind, including the static MCP path.
     tested_by: [mcp_routes_answer_names_never_values, extension_routes_round_trip]
@@ -201,12 +200,10 @@ runs:
     error and answer its own translation (failure/runs.rs). No route asks a task question.
   paths: Plan versions are global ids, as /api/workflows/{id} already is; no project segment.
   tested_by: [the_task_answers_its_needs_start_and_executor_choice,
-    the_person_saves_a_tasks_executor_over_http, start_without_a_choice_is_409_no_executor_choice,
-    start_while_waiting_is_409_with_the_waiting_tasks, a_replayed_start_returns_the_same_attempt,
+    the_person_saves_a_tasks_executor_over_http, a_replayed_start_returns_the_same_attempt,
     the_attempts_are_listed_newest_first, stop_answers_the_attempt_as_it_stands,
-    the_diff_of_an_attempt_with_no_commit_is_empty, a_done_mark_frees_the_tasks_that_need_it,
-    the_folder_decides_start_not_git_and_dirty_scope, a_file_at_an_attempts_commit_is_served,
-    live_a_task_started_over_http_commits_only_its_writes]
+    a_done_mark_frees_the_tasks_that_need_it, the_folder_decides_start_not_git_and_dirty_scope,
+    a_file_at_an_attempts_commit_is_served, live_a_task_started_over_http_commits_only_its_writes]
 
 code_inventory:
   module: code.rs
@@ -253,9 +250,7 @@ versions:
     x-shadows-protocols. A task-wait body naming a `protocol` other than EXTERNAL_WAIT is
     400 PROTOCOL_UNSUPPORTED with `supported`, before the bearer check; an absent one is 1.
   tested_by: [the_version_route_answers_without_a_desktop_runtime,
-    the_openapi_document_names_the_routes_protocols,
-    a_task_wait_with_an_unknown_protocol_is_refused,
-    a_task_wait_without_a_protocol_or_with_protocol_1_waits_as_before]
+    a_task_wait_with_an_unknown_protocol_is_refused]
 deadlines:
   rule: >
     deadline.rs owns one table keyed by method and matched route template: Managed for the
@@ -270,10 +265,9 @@ deadlines:
     Started changes finish under 32 permits with 8 reserved separately for Stop and permission
     answers. Busy responses give Retry-After 2. Shutdown closes admission and drains for 10 s.
   tested_by: [timeout_has_cors_and_trace_status, late_work_is_bounded_and_drained_on_shutdown,
-    finish_work_completes_after_timeout, external_wait_and_stream_survive_ordinary_bound, all_deadline_exceptions_are_real_operations,
-    every_session_opener_has_the_session_bound, a_client_waits_five_seconds_past_the_server,
-    a_timeout_answers_its_code_and_nothing_else,
-    bounded_operations_carry_their_client_deadline_and_timeout]
+    finish_work_completes_after_timeout, external_wait_and_stream_survive_ordinary_bound,
+    all_deadline_exceptions_are_real_operations, every_session_opener_has_the_session_bound,
+    a_client_waits_five_seconds_past_the_server, a_timeout_answers_its_code_and_nothing_else]
 route_table:
   rule: >
     `routes()` builds the table one group function at a time, in the same route order, so

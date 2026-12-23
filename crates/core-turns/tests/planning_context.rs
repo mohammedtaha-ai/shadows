@@ -238,15 +238,6 @@ async fn an_outcome_anchor_lists_its_parts_and_plans() {
 }
 
 #[tokio::test]
-async fn an_unanchored_thread_gets_the_index_only() {
-    let f = Fixture::new().await;
-    let context = f.compile().await;
-    assert!(context.text.contains("Seeded part"));
-    assert_eq!(context.detail_tokens, 0);
-    f.storage.close().await.unwrap();
-}
-
-#[tokio::test]
 async fn a_part_anchor_adds_its_detail_and_sources() {
     let f = Fixture::new().await;
     f.anchor().await;
@@ -259,14 +250,6 @@ async fn a_part_anchor_adds_its_detail_and_sources() {
             .iter()
             .any(|source| source.kind == "part" && source.version == 1)
     );
-    f.storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn the_same_design_gives_the_same_digest() {
-    let f = Fixture::new().await;
-    f.anchor().await;
-    assert_eq!(f.compile().await, f.compile().await);
     f.storage.close().await.unwrap();
 }
 

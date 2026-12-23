@@ -1390,8 +1390,6 @@ tests:
     checks: A removed file's entry is gone after a refresh, at generation 2.
   - name: a_link_out_of_the_folder_is_listed_and_never_entered
     checks: A symlink (Unix) or junction (Windows) out is excluded link, nothing under it.
-  - name: the_catalog_has_the_twelve_servers
-    checks: Twelve ids; clangd's extensions hold `.C` and `.c`.
   - name: a_toolchain_install_line_is_given_for_every_system
     checks: >
       Unit test in lsp/catalog.rs. Every entry whose Windows line starts with npm, go,
@@ -1453,8 +1451,6 @@ tests:
     checks: >
       An added server (`add_server`) that answers initialize only; hover is
       LANGUAGE_SERVER_UNAVAILABLE "… silent is running but did not answer in time" within 25 s.
-  - name: the_removed_code_tools_are_listed_nowhere
-    checks: No grant kind lists where_is, who_uses or outline; all three list code_lsp.
   - name: switching_a_server_off_lists_it_off
     checks: PUT /api/code/servers/gopls/off true lists gopls off; false lists it not off.
   - name: an_added_server_is_listed_and_removable

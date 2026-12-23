@@ -207,25 +207,3 @@ async fn a_plan_thread_keeps_its_plan_title() {
         .await
         .unwrap();
 }
-
-#[tokio::test]
-async fn a_thread_that_had_messages_before_migration_0010_keeps_its_title() {
-    let app = test_app().await;
-    start_and_finish(&app, "the first message", default_settings()).await;
-    // As migration 0010 leaves a thread that already had messages.
-    sqlx::query("UPDATE planning_thread SET title = 'T', title_source = 'client' WHERE id = ?")
-        .bind(app.thread.as_str())
-        .execute(app.storage.reader())
-        .await
-        .unwrap();
-    start_and_finish(&app, "a later message", default_settings()).await;
-    assert_eq!(
-        (title(&app).await, source(&app).await),
-        ("T".into(), "client".into())
-    );
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}

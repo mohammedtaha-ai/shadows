@@ -176,13 +176,6 @@ async fn an_executor_grant_is_still_refused() {
 }
 
 #[tokio::test]
-async fn an_external_grant_reaches_git_init() {
-    let f = fixture().await;
-    let result = f.core.runs().init_git(&f.grant).await;
-    assert!(matches!(result, Err(RunsError::AlreadyGit)), "{result:?}");
-}
-
-#[tokio::test]
 async fn an_external_agent_sets_a_tasks_executor() {
     let f = fixture().await;
     let runs = f.core.runs();

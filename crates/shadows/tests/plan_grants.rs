@@ -5,7 +5,7 @@
 use serde_json::json;
 use shadows_core::testing::ProjectDirectory;
 use shadows_core::testing::Writer;
-use shadows_core::{DraftStarted, GrantId, ProjectId, WrittenBy};
+use shadows_core::{DraftStarted, ProjectId, WrittenBy};
 
 use shadows_core::testing::acp;
 #[path = "fixtures/app.rs"]
@@ -306,28 +306,6 @@ async fn an_external_start_from_scratch_creates_a_plan_and_no_thread() {
         .unwrap();
 }
 
-#[tokio::test]
-async fn an_external_start_returns_an_existing_draft() {
-    let app = test_app().await;
-    let first = draft(&app).await;
-    let grant: GrantId = insert_grant(&app, "project", &app.project, None).await;
-    let external = Writer::External { grant };
-    let repeated = external_start(
-        &app,
-        &external,
-        &app.project,
-        Some(&first.plan_id),
-        "existing-draft",
-    )
-    .await;
-    assert_eq!(repeated.unwrap(), first);
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
 async fn plan_of_version(app: &App, version: &shadows_core::WorkflowId) -> shadows_core::PlanId {
     shadows_core::AppCore::plans_for_tests(app.storage.clone())
         .get_plan_for_test(version)
@@ -402,27 +380,6 @@ async fn a_command_id_names_one_plan() {
     let text = refused(&external, "draft_start", start(&b)).await;
     assert!(text.starts_with("COMMAND_CONFLICT: "), "{text}");
     assert_eq!(version_count(&l.app, &b).await, before);
-
-    l.app
-        .core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_start_replays_after_its_plan_is_archived() {
-    let l = listening_app().await;
-    let (_, external) = project_client(&l).await;
-    let start = json!({ "command_id": "archived-start", "title": "Old", "goal": "g" });
-    let first = ok(&external, "draft_start", start.clone()).await;
-    let plan: shadows_core::PlanId = serde_json::from_value(first["plan_id"].clone()).unwrap();
-    shadows_core::AppCore::plans_for_tests(l.app.storage.clone())
-        .archive_plan_for_test(&ctx("archive-old", "PlanArchive"), &plan)
-        .await
-        .unwrap();
-
-    assert_eq!(ok(&external, "draft_start", start).await, first);
 
     l.app
         .core

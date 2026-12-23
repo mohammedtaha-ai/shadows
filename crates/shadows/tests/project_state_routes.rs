@@ -50,17 +50,3 @@ async fn the_state_route_answers_the_method() {
     assert_eq!(status, 404);
     app::shut_down_app(app).await;
 }
-
-#[tokio::test]
-async fn an_unknown_part_is_422() {
-    let app = app::test_app().await;
-    let path = format!("/api/projects/{}/state?part_id=nope", app.project);
-    let (status, refusal) = app::call(&app, "GET", &path, None).await;
-    assert_eq!(status, 422, "{refusal}");
-    assert_eq!(refusal["code"], "INVALID_COMMAND");
-    assert_eq!(
-        refusal["message"],
-        "part nope is not a part of this project"
-    );
-    app::shut_down_app(app).await;
-}

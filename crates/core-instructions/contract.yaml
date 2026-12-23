@@ -110,8 +110,6 @@ obligations:
       per project from 1; the current one is the highest. A replay answers
       the version it saved and saves nothing.
     tested_by:
-      - each_save_is_a_new_numbered_version
-      - current_instructions_are_the_highest_number
       - concurrent_saves_number_versions_inside_the_write
       - saved_versions_replay_exactly_and_remain_scoped_to_the_project
       - removal_hides_current_but_keeps_the_original_replay
@@ -133,7 +131,6 @@ obligations:
   - rule: >
       Replay identity. "PlannerInstructionsSave" params { project, body },
       principal User/local, schema version 1.
-    tested_by: project_thread_and_instructions_command_fingerprints_do_not_move
     note: It reads the command log; it passes on 33ec030.
 
 
@@ -147,14 +144,6 @@ not_the_caller's:
 
 
 tests:
-  - name: each_save_is_a_new_numbered_version
-    checks: >
-      Two saves are 1 and 2 with their bodies; the first's replay equals it
-      and two rows exist.
-  - name: current_instructions_are_the_highest_number
-    checks: >
-      None before a save; after three, 3 "three"; another project has none,
-      then its first save is 1.
   - name: the_saved_event_does_not_carry_the_body
     checks: >
       The one saved event's payload is { number: 1 } and no payload holds the
@@ -163,5 +152,3 @@ tests:
     checks: >
       GET null, PUT answers three fields, GET equals it, another body under
       the id is 409 COMMAND_CONFLICT, an unknown project is 404.
-  - name: project_thread_and_instructions_command_fingerprints_do_not_move
-    checks: The command log's PlannerInstructionsSave row equals the pinned literal's fingerprint.

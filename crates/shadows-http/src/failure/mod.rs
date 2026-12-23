@@ -19,9 +19,6 @@ mod storage;
 
 pub use runs::{RunFailure, RunRefusal};
 
-#[cfg(test)]
-mod mapping_tests;
-
 /// A failed request: its status and the body it answers with.
 pub struct Failure {
     status: StatusCode,

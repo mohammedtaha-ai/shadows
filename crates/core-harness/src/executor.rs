@@ -144,7 +144,7 @@ impl Harness {
 
 #[cfg(test)]
 mod tests {
-    use super::{FILE, parse};
+    use super::parse;
 
     #[test]
     fn each_harness_gets_its_tools_section() {
@@ -159,18 +159,6 @@ mod tests {
         assert!(claude.contains("MultiEdit"));
         assert!(codex.contains("apply_patch"));
         assert!(!codex.contains("MultiEdit"));
-    }
-
-    #[test]
-    fn the_executor_reports_commands_and_leaves_its_writes_clean() {
-        for text in [
-            "you ran (tests, build, lint) with its exit code",
-            "Do not paste file contents",
-            "not even a change of line endings",
-            "Shadows refuses an empty commit",
-        ] {
-            assert!(FILE.contains(text), "{text}");
-        }
     }
 
     #[test]

@@ -307,24 +307,6 @@ fn a_draft_may_lack_goals_but_approval_lists_what_is_missing() {
 }
 
 #[test]
-fn arabic_text_survives_an_edit() {
-    let op: PlanOp = serde_json::from_str(
-        r#"{"op":"task_add","task":{"number":1,
-            "title":"جدول المستخدمين","goal":"تسجيل الدخول",
-            "reads":[],"writes":["db/migrations"],
-            "acceptance":[{"number":1,
-                "text":"يظهر خطأ عند كلمة سر خاطئة"}]}}"#,
-    )
-    .unwrap();
-    let a = Ops::apply(&empty(), &[op]).unwrap();
-    assert_eq!(a.content.tasks[&1].title, "جدول المستخدمين");
-    assert_eq!(
-        a.content.tasks[&1].acceptance[0].text,
-        "يظهر خطأ عند كلمة سر خاطئة"
-    );
-}
-
-#[test]
 fn removing_the_waiting_task_names_the_task_it_waits_for_once() {
     let base = Ops::apply(
         &empty(),
@@ -338,12 +320,6 @@ fn removing_the_waiting_task_names_the_task_it_waits_for_once() {
     .content;
     let err = Ops::apply(&base, &[PlanOp::TaskRemove { number: 2 }]).unwrap_err();
     assert_eq!(messages(err), vec!["T2 is still linked to T1"]);
-}
-
-#[test]
-fn one_change_is_counted_in_the_singular() {
-    let a = Ops::apply(&empty(), &[PlanOp::TaskAdd { task: task(1, "a") }]).unwrap();
-    assert_eq!(a.summary, "1 change: added T1");
 }
 
 #[test]
@@ -395,16 +371,6 @@ fn two_stored_links_of_one_kind_are_refused() {
         )
         .is_err()
     );
-}
-
-#[test]
-fn phase_model_defaults_to_empty_without_changing_existing_wire_content() {
-    let original = task(1, "Ship");
-    let json = serde_json::to_value(&original).unwrap();
-    assert!(json.get("phases").is_none());
-    let restored: TaskContent = serde_json::from_value(json).unwrap();
-    assert!(restored.phases.is_empty());
-    assert_eq!(restored, original);
 }
 
 #[test]

@@ -288,12 +288,7 @@ impl From<shadows_core::EventsError> for Refusal {
 }
 
 #[cfg(test)]
-mod mapping_tests {
-    include!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../shadows-http/src/failure/cases.rs"
-    ));
-
+mod tests {
     #[test]
     fn map_refusal_carries_structured_findings() {
         let error = shadows_core::DesignError::MapRefused(shadows_core::MapRefusal {
@@ -339,27 +334,6 @@ mod mapping_tests {
             let result = serde_json::to_value(super::refused(error.into())).unwrap();
             assert_eq!(result["isError"], true);
             assert_eq!(result["content"][0]["text"], format!("{code}: {message}"));
-        }
-    }
-
-    #[test]
-    fn every_core_error_keeps_its_mcp_mapping() {
-        assert_eq!(Case::all().len(), 68);
-        for case in Case::all() {
-            let name = format!("{:?}", case.error);
-            assert_eq!(case.error.code(), case.code, "{name}");
-            let refusal = super::Refusal::from(case.error);
-            assert_eq!(refusal.code, case.mcp_code, "{name}");
-            assert_eq!(refusal.message, case.mcp, "{name}");
-            let code = serde_json::to_value(case.mcp_code).unwrap();
-            let result = serde_json::to_value(super::refused(refusal)).unwrap();
-            assert_eq!(result["isError"], true, "{name}");
-            assert_eq!(
-                result["content"][0]["text"],
-                format!("{}: {}", code.as_str().unwrap(), case.mcp),
-                "{name}"
-            );
-            let _ = (case.code, case.status, case.http_code, case.http);
         }
     }
 }

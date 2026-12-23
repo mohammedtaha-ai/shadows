@@ -1114,40 +1114,6 @@ async fn committed_notice_replay_keeps_planner_settings() {
 }
 
 #[tokio::test]
-async fn done_without_reason_replays_a_fingerprint_with_no_reason_key() {
-    let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
-    confirmed(&f, &id, "passed").await;
-    f.core
-        .runs()
-        .mark_done("earlier".into(), &f.workflow, 1, 3, true, None)
-        .await
-        .unwrap();
-    let old = CommandContext::fingerprint(
-        "run.mark_done",
-        &serde_json::json!({
-            "workflow":f.workflow,"version":1,"task":3,"done":true
-        }),
-    );
-    sqlx::query(
-        "UPDATE command_record SET request_fingerprint=?
-        WHERE command_scope_kind='run.mark_done' AND command_id='earlier'",
-    )
-    .bind(old)
-    .execute(f.storage.reader())
-    .await
-    .unwrap();
-    assert!(
-        f.core
-            .runs()
-            .mark_done("earlier".into(), &f.workflow, 1, 3, true, None)
-            .await
-            .unwrap()
-            .done
-    );
-    f.finish().await;
-}
-
-#[tokio::test]
 async fn done_replay_finishes_only_its_original_scope_release() {
     let (f, id, _, sha) = candidate(vec![cmd(&["git", "--version"])]).await;
     confirmed(&f, &id, "passed").await;

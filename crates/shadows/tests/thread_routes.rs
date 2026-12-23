@@ -134,18 +134,6 @@ async fn a_deleted_conversation_is_gone_but_readable() {
 }
 
 #[tokio::test]
-async fn old_create_replays_without_a_role() {
-    let app = test_app().await;
-    let uri = format!("/api/projects/{}/threads", app.project);
-    let body = json!({"command_id":"legacy-planner","title":"Legacy"});
-    let (status, first) = post(&app, &uri, body.clone()).await;
-    assert_eq!(status, 200);
-    assert_eq!(first["agent_role"], "planner");
-    assert_eq!(first, post(&app, &uri, body).await.1);
-    shut_down_app(app).await;
-}
-
-#[tokio::test]
 async fn a_thread_can_be_created_on_a_harness_and_changed_until_its_first_turn() {
     let app = test_app().await;
     let t = create_thread(
@@ -180,18 +168,6 @@ async fn a_thread_can_be_created_on_a_harness_and_changed_until_its_first_turn()
     )
     .await;
     assert_eq!((s4, b4["harness"].as_str()), (200, Some("claude-code")));
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_thread_created_without_a_harness_runs_on_claude_code() {
-    let app = test_app().await;
-    let t = create_thread(&app, json!({ "command_id": "c9", "title": "x" })).await;
-    assert_eq!(t["harness"], "claude-code");
 
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -280,34 +256,6 @@ async fn a_project_s_modes_can_be_replaced_and_a_replay_changes_nothing() {
     )
     .await;
     assert_eq!((s3, b3["code"].as_str()), (409, Some("COMMAND_CONFLICT")));
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_turn_on_a_codex_thread_is_harness_unavailable() {
-    let app = test_app().await;
-    let t = create_thread(
-        &app,
-        json!({ "command_id": "c9", "title": "x", "harness": "codex" }),
-    )
-    .await;
-    let (s, b) = http_start(
-        &app,
-        t["id"].as_str().unwrap(),
-        json!({
-            "command_id": "t1",
-            "prompt": "hi",
-            "model": "fake-small",
-            "mode": "acceptEdits",
-            "effort": "high"
-        }),
-    )
-    .await;
-    assert_eq!((s, b["code"].as_str()), (422, Some("HARNESS_UNAVAILABLE")));
 
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

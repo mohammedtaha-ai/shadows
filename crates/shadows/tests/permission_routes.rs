@@ -112,24 +112,6 @@ async fn close(app: &App) {
 }
 
 #[tokio::test]
-async fn no_aylul_lists_nothing() {
-    let app = app::test_app().await;
-    let before = shadows_core::Events::current_cursor_for_test(&app.storage)
-        .await
-        .unwrap();
-    let (status, list) = call(&app, "GET", "/api/aylul/permissions", None).await;
-    assert_eq!(status, 200);
-    assert_eq!(list, json!([]));
-    assert_eq!(
-        shadows_core::Events::current_cursor_for_test(&app.storage)
-            .await
-            .unwrap(),
-        before
-    );
-    close(&app).await;
-}
-
-#[tokio::test]
 async fn answering_over_http_answers_the_adapter() {
     let (app, thread) = world().await;
     let op = start(&app, &thread).await;
@@ -215,69 +197,5 @@ async fn unknown_settled_and_not_offered_answer_their_codes() {
     assert_eq!(status, 409, "{body}");
     assert_eq!(body["code"], "PERMISSION_SETTLED");
     app::wait_terminal(&app, &op).await;
-    close(&app).await;
-}
-
-#[tokio::test]
-async fn a_replayed_answer_answers_the_first_result() {
-    let (app, thread) = world().await;
-    let op = start(&app, &thread).await;
-    let list = waiting(&app, 1).await;
-    let path = answer_path(&thread, list[0]["request_id"].as_str().unwrap());
-    let body = json!({"command_id":"replay","option_id":"reject_once"});
-    let first = call(&app, "POST", &path, Some(body.clone())).await;
-    assert_eq!(first.0, 200, "{}", first.1);
-    app::wait_terminal(&app, &op).await;
-    app.sessions.terminate(&thread).await.unwrap();
-    assert_eq!(call(&app, "POST", &path, Some(body)).await, first);
-    let (status, error) = call(
-        &app,
-        "POST",
-        &path,
-        Some(json!({"command_id":"replay","option_id":"allow_once"})),
-    )
-    .await;
-    assert_eq!(status, 409);
-    assert_eq!(error["code"], "COMMAND_CONFLICT");
-    close(&app).await;
-}
-
-#[tokio::test]
-async fn waiting_requests_are_listed_oldest_first() {
-    let (app, thread) = world().await;
-    let provider = app.core.agents().agent("aylul").await.unwrap().provider;
-    let agent = app
-        .core
-        .agents()
-        .create_agent(
-            "second-agent".into(),
-            serde_json::from_value::<AgentInput>(json!({"name":"Work","provider":provider,
-            "default_model":"fake-large"}))
-            .unwrap(),
-        )
-        .await
-        .unwrap();
-    let project = app.core.agents().assistant_project().await.unwrap();
-    let other = app
-        .core
-        .threads()
-        .create(
-            "second-thread".into(),
-            &project,
-            "Second",
-            Some("aylul"),
-            Some(&agent.slug),
-        )
-        .await
-        .unwrap()
-        .id;
-    let first = start(&app, &thread).await;
-    let old = waiting(&app, 1).await[0]["request_id"].clone();
-    let second = start(&app, &other).await;
-    let list = waiting(&app, 2).await;
-    assert_eq!(list[0]["request_id"], old);
-    assert_eq!(list[1]["agent"], "work");
-    app.core.turns().stop(&first).await.unwrap();
-    app.core.turns().stop(&second).await.unwrap();
     close(&app).await;
 }

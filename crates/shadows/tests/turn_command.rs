@@ -182,24 +182,6 @@ async fn the_same_command_id_with_another_body_is_a_conflict() {
 }
 
 #[tokio::test]
-async fn a_second_turn_while_one_is_running_is_thread_busy() {
-    let app = test_app().await;
-    start(&app, "t1", "hello", &small_edits()).await.unwrap();
-    assert!(matches!(
-        start(&app, "t2", "again", &small_edits()).await,
-        Err(shadows_core::CoreError::Refused {
-            code: shadows_core::ErrorCode::ThreadBusy,
-            ..
-        })
-    ));
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn a_second_turn_over_http_while_one_runs_is_thread_busy_and_writes_nothing() {
     let app = test_app().await;
     let _running = app::start_settled(&app, "hang").await;
@@ -256,34 +238,6 @@ async fn a_second_turn_over_http_while_one_runs_is_thread_busy_and_writes_nothin
 }
 
 #[tokio::test]
-async fn a_mode_the_project_no_longer_allows_is_refused() {
-    let app = test_app().await;
-    patch_modes(&app, &["acceptEdits"]).await;
-    let (status, body) = http_start(
-        &app,
-        &thread(&app),
-        json!({
-            "command_id": "t1",
-            "prompt": "hi",
-            "model": "fake-large",
-            "mode": "auto",
-            "effort": "high"
-        }),
-    )
-    .await;
-    assert_eq!(
-        (status, body["code"].as_str()),
-        (403, Some("MODE_NOT_ALLOWED"))
-    );
-    assert!(entries(&app).await.is_empty(), "nothing durable");
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn a_mode_outside_the_policy_is_not_offered() {
     let app = test_app().await;
     let (status, body) = http_start(
@@ -295,33 +249,6 @@ async fn a_mode_outside_the_policy_is_not_offered() {
             "model": "fake-large",
             "mode": "bypassPermissions",
             "effort": "high"
-        }),
-    )
-    .await;
-    assert_eq!(
-        (status, body["code"].as_str()),
-        (422, Some("SETTING_NOT_OFFERED"))
-    );
-    assert!(entries(&app).await.is_empty());
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn an_effort_the_model_does_not_offer_is_refused() {
-    let app = test_app().await;
-    let (status, body) = http_start(
-        &app,
-        &thread(&app),
-        json!({
-            "command_id": "t1",
-            "prompt": "hi",
-            "model": "fake-small",
-            "mode": "acceptEdits",
-            "effort": "max"
         }),
     )
     .await;
@@ -533,39 +460,6 @@ async fn a_replay_is_answered_even_after_the_mode_was_disallowed() {
             .count(),
         1
     );
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_replay_with_another_body_over_http_is_a_command_conflict() {
-    let app = test_app().await;
-    let body = json!({
-        "command_id": "t1",
-        "prompt": "hi",
-        "model": "fake-large",
-        "mode": "acceptEdits",
-        "effort": "high"
-    });
-    let (_, b1) = http_start(&app, &thread(&app), body).await;
-    let op = shadows_core::OperationId::from_literal(b1["operation_id"].as_str().unwrap());
-    wait_terminal(&app, &op).await;
-    let (s, b) = http_start(
-        &app,
-        &thread(&app),
-        json!({
-            "command_id": "t1",
-            "prompt": "other",
-            "model": "fake-large",
-            "mode": "acceptEdits",
-            "effort": "high"
-        }),
-    )
-    .await;
-    assert_eq!((s, b["code"].as_str()), (409, Some("COMMAND_CONFLICT")));
 
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

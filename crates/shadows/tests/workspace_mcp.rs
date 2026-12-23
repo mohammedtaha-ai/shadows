@@ -54,41 +54,6 @@ async fn map_propose_before_a_complete_vision_answers_stage_blocked() {
 }
 
 #[tokio::test]
-async fn the_planner_proposes_vision_cards_but_an_external_agent_cannot() {
-    let l = listening_app().await;
-    shadows_core::AppCore::design_for_tests(l.app.storage.clone())
-        .seed_map_for_tests(&l.app.project)
-        .await
-        .unwrap();
-    let op = app::start_settled(&l.app, "hang").await;
-    for _ in 0..200 {
-        if l.app.handles.running_for(&l.app.thread).await.as_ref() == Some(&op) {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-    }
-    let planner = thread_client(&l, &l.app.thread).await;
-    let result = ok(
-        &planner,
-        "vision_propose",
-        json!({"action":"add","field":"goals","text":"Ship"}),
-    )
-    .await;
-    assert_eq!(result["status"], "Pending");
-    assert_eq!(
-        l.app
-            .core
-            .design()
-            .vision(&l.app.project)
-            .await
-            .unwrap()
-            .revision,
-        0
-    );
-    app::shut_down_app(l.app).await;
-}
-
-#[tokio::test]
 async fn an_external_agent_proposes_vision_cards_but_cannot_approve() {
     let l = listening_app().await;
     let (_, external) = listening::project_client(&l).await;

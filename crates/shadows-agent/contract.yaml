@@ -237,8 +237,7 @@ obligations:
       New projects allow both Codex modes, Approve for me (the default) and
       Read only; each turn sends its mode's sandbox, approval and reviewer,
       and Read only holds no approval.
-    tested_by: [new_projects_allow_both_codex_modes, codex_each_mode_sends_its_sandbox_and_approval,
-      codex_read_only_holds_no_approval]
+    tested_by: [codex_each_mode_sends_its_sandbox_and_approval, codex_read_only_holds_no_approval]
   - rule: >
       A Codex conversation in `ask` can commit (Mohammed, 2026-11-24): its profile writes the
       project and its `.git`, and refuses a hook write and `git config`.

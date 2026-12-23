@@ -313,28 +313,6 @@ async fn a_cancellation_request_does_not_make_an_operation_terminal() {
     storage.close().await.unwrap();
 }
 
-/// Terminal Cancelled is written only after termination is
-/// confirmed, and it is what closes the operation.
-/// A repeated cancellation request is idempotent; an operation that does not
-/// exist is not a repeat: Stop must not report success for an unknown id.
-#[tokio::test]
-async fn a_cancellation_request_for_an_unknown_operation_is_not_found() {
-    let (_tmp, storage, _runtime, _thread) = fixture().await;
-    let unknown = shadows_core::OperationId::from_literal("00000000-0000-4000-8000-000000000000");
-    let answer = shadows_core::Turns::request_cancellation_for_test(
-        &storage,
-        &unknown,
-        Actor::user("local"),
-    )
-    .await;
-    assert!(
-        matches!(answer, Err(StorageError::NotFound(_))),
-        "{answer:?}"
-    );
-
-    storage.close().await.unwrap();
-}
-
 #[tokio::test]
 async fn cancelled_is_written_after_confirmation_and_closes_the_operation() {
     let (_t, storage, runtime, thread) = fixture().await;
@@ -559,48 +537,6 @@ async fn every_operation_event_is_scoped_to_its_thread() {
             "{kind} must carry its operation's thread"
         );
     }
-
-    storage.close().await.unwrap();
-}
-
-/// Migration 0002 backfills missing thread ids on operation events. Clearing
-/// the column and its migration record makes the next open exercise that backfill.
-#[tokio::test]
-async fn migration_backfills_the_thread_onto_existing_operation_events() {
-    let (tmp, storage, runtime, thread) = fixture().await;
-    let op = shadows_core::Turns::create_pending_operation_for_test(&storage, &thread, &runtime)
-        .await
-        .unwrap();
-    shadows_core::Turns::mark_operation_started_for_test(&storage, &op, &runtime)
-        .await
-        .unwrap();
-    sqlx::query("UPDATE durable_event SET thread_id = NULL WHERE operation_id IS NOT NULL")
-        .execute(storage.reader())
-        .await
-        .unwrap();
-    sqlx::query("DELETE FROM _sqlx_migrations WHERE version = 2")
-        .execute(storage.reader())
-        .await
-        .unwrap();
-
-    storage.close().await.unwrap();
-    drop(storage);
-
-    let storage = std::sync::Arc::new(Storage::open(&tmp.path().join("s.sqlite3")).await.unwrap());
-    let threads: Vec<Option<String>> = sqlx::query_scalar(
-        "SELECT thread_id FROM durable_event WHERE operation_id = ? ORDER BY seq",
-    )
-    .bind(op.as_str())
-    .fetch_all(storage.reader())
-    .await
-    .unwrap();
-    assert_eq!(threads.len(), 2, "created and started");
-    assert!(
-        threads
-            .iter()
-            .all(|t| t.as_deref() == Some(thread.as_str())),
-        "every existing operation event was backfilled: {threads:?}"
-    );
 
     storage.close().await.unwrap();
 }

@@ -43,9 +43,6 @@ test-support = ["shadows-core/test-support"]
 
 [dev-dependencies]
 base64 = "0.22"
-tree-sitter = { workspace = true }
-tree-sitter-rust = { workspace = true }
-syn = { workspace = true }
 tempfile = { workspace = true }
 tower = { workspace = true }
 # Used by the tests only, since the modules that used them moved to
@@ -55,7 +52,6 @@ shadows-agent = { path = "../shadows-agent" }
 serde_json = { workspace = true }
 agent-client-protocol = { workspace = true }
 dunce = { workspace = true }
-yaml-rust2 = { workspace = true }
 serde = { workspace = true }
 sqlx = { workspace = true }
 tokio-stream = { workspace = true }

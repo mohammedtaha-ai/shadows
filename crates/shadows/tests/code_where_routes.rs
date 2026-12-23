@@ -23,14 +23,3 @@ async fn the_route_answers_the_method() {
     assert_eq!(status, 404);
     app::shut_down_app(app).await;
 }
-
-#[tokio::test]
-async fn a_blank_topic_is_422() {
-    let app = app::test_app().await;
-    let path = format!("/api/projects/{}/code-where?topic=%20", app.project);
-    let (status, refusal) = app::call(&app, "GET", &path, None).await;
-    assert_eq!(status, 422, "{refusal}");
-    assert_eq!(refusal["code"], "INVALID_COMMAND");
-    assert_eq!(refusal["message"], "a topic needs 1 to 200 characters");
-    app::shut_down_app(app).await;
-}

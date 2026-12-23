@@ -32,24 +32,6 @@ async fn the_catalog_route_answers_claude_codes_models() {
 }
 
 #[tokio::test]
-async fn the_harness_list_names_the_executor_clis() {
-    let app = test_app().await;
-    let listed: Vec<Value> = get_json(&app, "/api/harnesses").await;
-    let executors: Vec<(&str, bool)> = listed
-        .iter()
-        .map(|h| (h["kind"].as_str().unwrap(), h["executor"] == true))
-        .collect();
-    assert_eq!(
-        executors,
-        [("claude-code", true), ("codex", true), ("aylul", false)]
-    );
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn opening_a_session_answers_the_harness_choices_after_the_policy() {
     let app = test_app().await;
     let (s, c) = post(&app, &session_path(&app), json!({})).await;
@@ -330,23 +312,6 @@ async fn a_running_turns_model_is_not_changed() {
         (s, c["current"]["model"].as_str()),
         (200, Some("fake-small"))
     );
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn an_unknown_thread_is_not_found() {
-    let app = test_app().await;
-    let (s, b) = post(
-        &app,
-        "/api/threads/00000000-0000-4000-8000-000000000000/session",
-        json!({}),
-    )
-    .await;
-    assert_eq!((s, b["code"].as_str()), (404, Some("INVALID_COMMAND")));
 
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

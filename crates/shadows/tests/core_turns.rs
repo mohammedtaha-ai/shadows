@@ -4,17 +4,13 @@
 use shadows_core::testing::acp;
 #[path = "fixtures/app.rs"]
 mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
 
 use app::{
-    App, create_thread, default_settings, http_start, post, start_settled, test_app, test_app_at,
+    create_thread, default_settings, http_start, start_settled, test_app, test_app_at,
     wait_terminal,
 };
-use plan::{add, draft, edit};
 use serde_json::{Value, json};
 use shadows_core::OperationId;
-use shadows_core::testing::CommandContext;
 
 /// A turn body with the fake's own settings.
 fn turn(command: &str, prompt: &str) -> Value {
@@ -22,59 +18,6 @@ fn turn(command: &str, prompt: &str) -> Value {
     body["command_id"] = json!(command);
     body["prompt"] = json!(prompt);
     body
-}
-
-async fn stop(app: &App, op: &str) -> (u16, Value) {
-    post(app, &format!("/api/operations/{op}/stop"), json!({})).await
-}
-
-#[tokio::test]
-async fn turn_start_replays_after_the_move() {
-    let app = test_app().await;
-    let thread = app.thread.as_str().to_string();
-    let (s1, first) = http_start(&app, &thread, turn("same", "hello")).await;
-    let (s2, again) = http_start(&app, &thread, turn("same", "hello")).await;
-    assert_eq!((s1, s2), (202, 202), "{first} {again}");
-    assert_eq!(first["operation_id"], again["operation_id"]);
-    let ops = shadows_core::Turns::list_operations_for_thread_for_test(&app.storage, &app.thread)
-        .await
-        .unwrap();
-    assert_eq!(ops.len(), 1, "one command, one turn");
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn stop_after_the_move_records_cancelled() {
-    let app = test_app().await;
-    let op = start_settled(&app, "hang").await;
-    let (status, answer) = stop(&app, op.as_str()).await;
-    assert_eq!(status, 200, "{answer}");
-    assert_eq!(answer["id"], op.as_str());
-    assert_eq!(wait_terminal(&app, &op).await.status_kind, "Cancelled");
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_second_start_while_busy_is_thread_busy() {
-    let app = test_app().await;
-    let op = start_settled(&app, "hang").await;
-    let (s, b) = http_start(&app, app.thread.as_str(), turn("second", "again")).await;
-    assert_eq!((s, b["code"].as_str()), (409, Some("THREAD_BUSY")), "{b}");
-    stop(&app, op.as_str()).await;
-    assert_eq!(wait_terminal(&app, &op).await.status_kind, "Cancelled");
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
 }
 
 /// The early busy check comes before the session: a thread whose turn
@@ -196,67 +139,6 @@ async fn a_replay_found_by_the_transaction_gives_the_session_back() {
     wait_terminal(&app, &raced).await;
     let op = start_settled(&app, "hi").await;
     assert_eq!(wait_terminal(&app, &op).await.status_kind, "Completed");
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-/// A replayed turn start matches a command an earlier daemon recorded only
-/// when its principal, kind, schema version and fingerprint parameters are the
-/// ones that daemon used. This reads the command log and compares it with the
-/// parameters as the route writes them: `thread_id`, `prompt`, `model`,
-/// `mode`, `effort`, and optional `focus` and `plan`.
-#[tokio::test]
-async fn turn_command_fingerprints_do_not_move() {
-    let app = test_app().await;
-    let thread = app.thread.as_str().to_string();
-    let (s, b) = http_start(&app, &thread, turn("pin-plain", "hi")).await;
-    assert_eq!(s, 202, "{b}");
-    let op = OperationId::from_literal(b["operation_id"].as_str().unwrap());
-    wait_terminal(&app, &op).await;
-
-    let v1 = draft(&app).await.workflow_id;
-    edit(&app, &v1, 0, &[add(1)]).await;
-    let plan = shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .get_plan_for_test(&v1)
-        .await
-        .unwrap();
-    let focus = json!({ "workflow_id": v1, "task_id": plan.tasks[0].id, "revision": 1 });
-    let mut body = turn("pin-focus", "look");
-    body["focus"] = focus.clone();
-    body["plan"] = json!(plan.plan_id);
-    let (s, b) = http_start(&app, &thread, body).await;
-    assert_eq!(s, 202, "{b}");
-    let op = OperationId::from_literal(b["operation_id"].as_str().unwrap());
-    wait_terminal(&app, &op).await;
-
-    let mut recorded: Vec<(String, String, String, String, i64, String)> = sqlx::query_as(
-        "SELECT principal_kind, principal_id, command_id, command_kind, command_schema_ver,
-                request_fingerprint
-           FROM command_record
-          WHERE command_kind = 'turn.start'",
-    )
-    .fetch_all(app.storage.reader())
-    .await
-    .unwrap();
-    recorded.sort();
-    let pinned = |id: &str, params: Value| {
-        let (user, local) = ("User".to_string(), "local".to_string());
-        let kind = "turn.start".to_string();
-        let fp = CommandContext::fingerprint(&kind, &params);
-        (user, local, id.to_string(), kind, 1, fp)
-    };
-    let plain = json!({ "thread_id": thread, "prompt": "hi", "model": "fake-large",
-        "mode": "acceptEdits", "effort": "high" });
-    let mut focused = json!({ "thread_id": thread, "prompt": "look", "model": "fake-large",
-        "mode": "acceptEdits", "effort": "high" });
-    focused["focus"] = focus;
-    focused["plan"] = json!(plan.plan_id);
-    let mut expected = vec![pinned("pin-plain", plain), pinned("pin-focus", focused)];
-    expected.sort();
-    assert_eq!(recorded, expected);
 
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

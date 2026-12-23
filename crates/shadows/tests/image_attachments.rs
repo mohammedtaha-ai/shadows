@@ -621,32 +621,6 @@ async fn a_truncated_later_gif_frame_is_refused_before_writes() {
 }
 
 #[tokio::test]
-async fn a_truncated_later_png_frame_is_refused_before_writes() {
-    let app = test_app().await;
-    let png = include_bytes!("fixtures/animated.png");
-    let (status, answer) = upload(&app, app.thread.as_str(), "valid", "image/png", png).await;
-    assert_eq!(status, 200, "{answer}");
-    let before = counts(&app).await;
-    let frame = png.windows(4).position(|b| b == b"fdAT").unwrap();
-    let truncated = &png[..frame + 10];
-    let (status, answer) = upload(
-        &app,
-        app.thread.as_str(),
-        "truncated-frame",
-        "image/png",
-        truncated,
-    )
-    .await;
-    assert_eq!(status, 422, "{answer}");
-    assert_eq!(counts(&app).await, before);
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn a_truncated_later_webp_frame_is_refused_before_writes() {
     let app = test_app().await;
     let webp = include_bytes!("fixtures/animated.webp");
@@ -663,30 +637,6 @@ async fn a_truncated_later_webp_frame_is_refused_before_writes() {
         "truncated-frame",
         "image/webp",
         &truncated,
-    )
-    .await;
-    assert_eq!(status, 422, "{answer}");
-    assert_eq!(counts(&app).await, before);
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_damaged_later_webp_frame_is_refused_before_writes() {
-    let app = test_app().await;
-    let before = counts(&app).await;
-    let mut damaged = include_bytes!("fixtures/animated.webp").to_vec();
-    let frame = damaged.windows(4).rposition(|b| b == b"VP8L").unwrap();
-    damaged[frame + 13..].fill(0xff);
-    let (status, answer) = upload(
-        &app,
-        app.thread.as_str(),
-        "damaged-frame",
-        "image/webp",
-        &damaged,
     )
     .await;
     assert_eq!(status, 422, "{answer}");

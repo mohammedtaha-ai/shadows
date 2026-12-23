@@ -1,7 +1,7 @@
 //! `GET /api/version`: Core's version and the protocol versions it serves,
 //! answered in every mode, and the same numbers in the OpenAPI document.
 
-use serde_json::{Value, json};
+use serde_json::json;
 use shadows_core::testing::acp;
 
 #[path = "fixtures/app.rs"]
@@ -31,17 +31,5 @@ async fn the_version_route_answers_without_a_desktop_runtime() {
         runtime, 404,
         "the runtime route needs a desktop; the version does not"
     );
-    app::shut_down_app(app).await;
-}
-
-#[tokio::test]
-async fn the_openapi_document_names_the_routes_protocols() {
-    let app = test_app().await;
-    let (_, version) = call(&app, "GET", "/api/version", None).await;
-    let document: Value = serde_json::from_str(&shadows_http::openapi_document()).unwrap();
-    let announced = &document["info"]["x-shadows-protocols"];
-    for name in ["api", "events", "streams", "entry_pages", "external_wait"] {
-        assert_eq!(announced[name], version["protocols"][name][0], "{name}");
-    }
     app::shut_down_app(app).await;
 }

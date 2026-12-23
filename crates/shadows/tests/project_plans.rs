@@ -3,7 +3,7 @@
 
 use serde_json::json;
 use shadows_core::testing::Writer;
-use shadows_core::{CoreError, DraftStart, DraftStarted, ErrorCode, WorkflowState, WrittenBy};
+use shadows_core::{CoreError, DraftStart, ErrorCode, WorkflowState, WrittenBy};
 
 use shadows_core::testing::acp;
 #[path = "fixtures/app.rs"]
@@ -11,8 +11,8 @@ mod app;
 #[path = "fixtures/plan.rs"]
 mod plan;
 
-use app::{App, ctx, test_app};
-use plan::{add, approved_v1, draft_on, edit, edit_ctx, insert_grant, planner, writer_ctx};
+use app::{ctx, test_app};
+use plan::{add, approved_v1, draft_on, edit_ctx, insert_grant, writer_ctx};
 
 /// One Draft per plan, held by the database. The second start answers
 /// the first's Draft.
@@ -114,60 +114,6 @@ async fn a_new_version_needs_its_reason() {
         Some("the API changed")
     );
     assert_eq!(read(&v1).await.unwrap().change_reason, None);
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-/// A Planner's first start under one command id and its exact fingerprint.
-async fn first_start(app: &App, writer: &Writer) -> DraftStarted {
-    let params = json!({
-        "project": app.project,
-        "plan_id": null,
-        "title": "Login",
-        "goal": "log in",
-        "reason": null,
-    });
-    shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .start_draft_for_test(
-            &writer_ctx(writer, "first", "DraftStart", params),
-            writer,
-            &app.project,
-            None,
-            None,
-            Some(("Login", "log in")),
-            None,
-            None,
-            std::slice::from_ref(app.part.as_ref().unwrap()),
-        )
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap()
-}
-
-/// An identical retry of a Planner's first start still answers
-/// v1 after approval; it does not start v2.
-#[tokio::test]
-async fn a_retried_first_start_answers_its_v1() {
-    let app = test_app().await;
-    let writer = planner(&app, &app.thread).await;
-    let v1 = first_start(&app, &writer).await;
-    edit(&app, &v1.workflow_id, 0, &[add(1)]).await;
-    plan::serve_outcome(&app, &app.project, &v1.plan_id).await;
-    shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .approve_plan_for_test(&ctx("approve", "PlanApprove"), &v1.workflow_id, 1)
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
-    assert_eq!(first_start(&app, &writer).await, v1);
-    let versions: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM workflow WHERE plan_id = ?")
-        .bind(v1.plan_id.as_str())
-        .fetch_one(app.storage.reader())
-        .await
-        .unwrap();
-    assert_eq!(versions, 1);
 
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

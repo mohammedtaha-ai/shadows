@@ -45,9 +45,6 @@ tokio-stream = "0.1"
 tokio-util = { version = "0.7", features = ["compat"] }
 tower-http = { version = "0.6", features = ["cors", "trace"] }
 tracing = "0.1"
-# The architecture test parses Rust sources to find SQL and constructors.
-tree-sitter = "=0.27.0"
-tree-sitter-rust = "=0.24.2"
 # Spec §15.4: the walk of a project's folder, honouring its `.gitignore`
 # files whether or not it is a Git repository.
 ignore = "0.4.33"
@@ -76,10 +73,7 @@ tempfile = "3"
 # own package (spec §14.3). An optional dependency of `shadows-core`, enabled
 # only by its `test-support`.
 escargot = "0.5"
-# `shadows-core`'s `tests/contracts.rs` reads each service's test and method names
-# from its Rust sources. Never a product dependency.
-syn = { version = "2", features = ["full", "parsing", "printing", "clone-impls"] }
-# Parses compiled-in base standards (§23.2) and service contracts in tests (§14.7):
+# Parses the compiled-in base standards (§23.2):
 # the maintained successor of the archived `serde_yaml` line.
 yaml-rust2 = "0.13"
 # `crates/shadows/tests/protocol.rs` drives the real router in-process with `oneshot`. Already
@@ -93,6 +87,32 @@ tower = { version = "0.5", features = ["util"] }
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
+debug = false
+
+# Compiling the OpenAPI schema that checks an API agreement took about a minute in a debug
+# build, for the person and for each agreement test.
+[profile.dev.package.jsonschema]
+opt-level = 3
+debug = false
+
+[profile.dev.package.referencing]
+opt-level = 3
+debug = false
+
+[profile.dev.package.fancy-regex]
+opt-level = 3
+debug = false
+
+[profile.dev.package.regex-automata]
+opt-level = 3
+debug = false
+
+[profile.dev.package.regex-syntax]
+opt-level = 3
+debug = false
+
+[profile.dev.package.aho-corasick]
+opt-level = 3
 debug = false
 
 [workspace.lints.rust]

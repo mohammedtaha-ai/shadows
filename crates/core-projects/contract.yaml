@@ -15,7 +15,7 @@
 # mode in `policy::allowed_modes` of its harness, and each list is
 # deduplicated and sorted. A harness not named keeps its modes.
 # A new project allows every policy mode, Codex's `read-only` included
-# (codex_new_projects_use_the_declared_mode_policy); existing projects get it
+#; existing projects get it
 # from migration 0050 only, never a write mode.
 #
 # Trap: a `ProjectDirectory` proves the check ran when it was built, not
@@ -329,7 +329,6 @@ obligations:
       the first project and creates nothing; another request under the id is
       CommandConflict and creates nothing.
     tested_by:
-      - project_create_replays_after_the_move
       - project_routes_create_list_replay_and_conflict
       - replaying_an_identical_command_returns_the_stored_outcome
       - the_same_command_id_with_a_different_request_is_a_conflict
@@ -341,7 +340,6 @@ obligations:
       The directory is resolved before the fingerprint: two spellings of one
       folder (here, with and without a trailing separator) replay one
       command.
-    tested_by: project_create_replays_after_the_move
     note: >
       Fingerprinting the raw text fails it with 409 COMMAND_CONFLICT (tried
       on 33ec030).
@@ -352,7 +350,6 @@ obligations:
       allowed_modes } with each list deduplicated and sorted, and
       "project.planner_claude_md" params { project, enabled }; principal
       User/local, schema version 1.
-    tested_by: project_thread_and_instructions_command_fingerprints_do_not_move
     note: >
       It reads the command log and compares each column with `fingerprint`
       of those literals; it passes on 33ec030 and fails there with the sort
@@ -456,15 +453,6 @@ tests:
     checks: >
       tests/project_assistant.rs: two calls give one `assistant` project over
       the home; an ordinary project is not marked.
-  - name: project_create_replays_after_the_move
-    checks: >
-      One body twice (the second with a trailing separator) answers one id
-      and two projects are listed; another name under the id is 409
-      COMMAND_CONFLICT.
-  - name: project_thread_and_instructions_command_fingerprints_do_not_move
-    checks: >
-      Six commands over HTTP leave command records whose principal, id, kind,
-      schema version and fingerprint equal those of the pinned literals.
   - name: project_routes_create_list_replay_and_conflict
     checks: A replay answers the first id, another name conflicts, one project is listed.
   - name: replaying_an_identical_command_returns_the_stored_outcome

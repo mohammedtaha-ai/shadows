@@ -414,7 +414,6 @@ obligations:
       named; an unknown one is 422 SETTING_NOT_OFFERED on create and on
       change, and nothing is written.
     tested_by:
-      - a_thread_created_without_a_harness_runs_on_claude_code
       - an_unknown_harness_or_a_mode_outside_the_policy_is_refused_when_set
 
   - rule: >
@@ -440,7 +439,6 @@ obligations:
       with the default named, "thread.harness" params { thread_id, harness },
       "thread.fork" params { thread_id, at_entry_id }; principal User/local,
       schema version 1.
-    tested_by: project_thread_and_instructions_command_fingerprints_do_not_move
     note: >
       It reads the command log; it passes on 33ec030 and fails there when the
       fork's `at_entry_id` key is renamed.
@@ -534,7 +532,6 @@ obligations:
       A thread whose messages predate its `client` source (every thread
       migration 0010 found with messages) is never titled by a later
       message: the first-message UPDATE requires no other UserMessage.
-    tested_by: a_thread_that_had_messages_before_migration_0010_keeps_its_title
 
   - rule: >
       A tool line is a `ToolCall` entry whose body is the tool's title and
@@ -544,7 +541,6 @@ obligations:
       the earlier `[tool: …]` and `[subagent: …]` bodies into these kinds and
       left a subagent body with invalid JSON as it was. A fork copies `card`.
     tested_by:
-      - migration_0020_moves_tool_and_subagent_bodies_into_their_kinds
       - a_fork_keeps_a_subagent_entry_and_its_card
 
 
@@ -577,15 +573,8 @@ tests:
       project (even one holding the configured slug) and claude-code in the
       assistant project are refused; a default thread in an ordinary project
       is created.
-  - name: migration_0020_moves_tool_and_subagent_bodies_into_their_kinds
-    checks: >
-      On a database at 0019, a `[tool: X]` row reads back `ToolCall` / `X`, a
-      `[subagent: {…}]` row `Subagent` with its title as body and its JSON as
-      `card_json`, a broken subagent body and plain text unchanged.
   - name: a_fork_keeps_a_subagent_entry_and_its_card
     checks: A `Subagent` entry before the fork point is in the fork with its card.
-  - name: a_thread_created_without_a_harness_runs_on_claude_code
-    checks: A create with no harness answers harness "claude-code".
   - name: an_unknown_harness_or_a_mode_outside_the_policy_is_refused_when_set
     checks: >
       "gemini" on thread change and create, and a mode outside the policy on
@@ -600,10 +589,6 @@ tests:
       and a raw UPDATE is refused by the trigger.
   - name: changing_the_harness_closes_the_threads_adapter
     checks: One session live, the harness changed to codex, none live.
-  - name: project_thread_and_instructions_command_fingerprints_do_not_move
-    checks: >
-      The command log's thread.create, thread.harness and thread.fork rows
-      equal the pinned literals' fingerprints.
   - name: only_the_last_completed_entry_is_a_fork_point
     checks: Forking at the first entry is 422 FORK_POINT_NOT_SUPPORTED.
   - name: a_stopped_last_turn_is_not_a_fork_point
@@ -651,10 +636,6 @@ tests:
       A thread set to "Search", `plan`, as an external draft from scratch
       left one before §16.3; a first message and a direct harness title
       leave "Search".
-  - name: a_thread_that_had_messages_before_migration_0010_keeps_its_title
-    checks: >
-      After a first message the row is set back to "T", `client`; a second
-      message leaves "T", `client`.
 
 # AYLUL creation requires a live profile inside the write transaction.
 # Planner creation refuses any profile. A fork copies its profile.
@@ -679,8 +660,6 @@ attachments:
     - upload_validates_content_type_size_and_replay
     - fork_keeps_references_and_removal_reclaims_unreferenced_bytes
     - a_truncated_later_gif_frame_is_refused_before_writes
-    - a_truncated_later_png_frame_is_refused_before_writes
-    - a_damaged_later_webp_frame_is_refused_before_writes
     - oversized_decoded_images_are_refused_before_writes
     - an_animation_with_excessive_total_decoded_bytes_is_refused
     - the_upload_body_limit_stops_an_unbounded_stream

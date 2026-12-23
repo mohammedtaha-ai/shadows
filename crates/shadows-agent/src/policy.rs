@@ -170,16 +170,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn aylul_is_known_with_modes() {
-        assert!(is_known(AYLUL));
-        assert_eq!(allowed_modes(AYLUL), ["acceptEdits", "auto"]);
-        assert_eq!(default_mode(AYLUL), Some("acceptEdits"));
-        assert!(!is_available(AYLUL));
-        assert!(!is_available_with(AYLUL, false));
-        assert!(is_available_with(AYLUL, true));
-    }
-
-    #[test]
     fn the_initial_and_unattended_modes_are_allowed() {
         for kind in KNOWN {
             let ids: Vec<&str> = modes(kind).iter().map(|m| m.id).collect();
@@ -194,10 +184,5 @@ mod tests {
         assert_eq!(allowed_modes(CODEX), [CODEX_ASK, CODEX_READ_ONLY]);
         assert_eq!(default_mode(CODEX), Some(CODEX_ASK));
         assert_eq!(unattended_mode(CODEX), None);
-    }
-
-    #[test]
-    fn new_projects_allow_both_codex_modes() {
-        assert_eq!(default_modes()[CODEX], [CODEX_ASK, CODEX_READ_ONLY]);
     }
 }

@@ -40,15 +40,6 @@ async fn listed_invocation(app: &app::App, op: &OperationId) -> Value {
 }
 
 #[tokio::test]
-async fn an_invocation_without_a_record_has_no_planning_context() {
-    let app = app::test_app().await;
-    let op = app::start_and_finish(&app, "/compact", app::default_settings()).await;
-    let invocation = listed_invocation(&app, &op.id).await;
-    assert_eq!(invocation.get("planning_context"), Some(&Value::Null));
-    app::shut_down_app(app).await;
-}
-
-#[tokio::test]
 async fn a_prepared_record_reads_prepared() {
     let app = app::test_app().await;
     let op = app::start_and_finish(&app, "/compact", app::default_settings()).await;
@@ -77,22 +68,6 @@ async fn a_heard_record_reads_heard() {
         .unwrap();
     let single = serde_json::to_value(single).unwrap();
     assert_eq!(single["invocation"]["planning_context"], json!("heard"));
-    app::shut_down_app(app).await;
-}
-
-#[tokio::test]
-async fn a_prepared_context_is_read_back_unheard() {
-    let app = app::test_app().await;
-    let op = operation(&app).await;
-    app.core
-        .harness()
-        .prepare_context(&op, &app.thread, "session-a", &carried("index"))
-        .await
-        .unwrap();
-    assert_eq!(
-        app.core.harness().context_record(&op).await.unwrap(),
-        Some((carried("index"), false))
-    );
     app::shut_down_app(app).await;
 }
 

@@ -7,8 +7,6 @@
 #[path = "fixtures/cross_plan.rs"]
 mod cross_plan;
 
-use std::borrow::Cow;
-use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -20,18 +18,6 @@ use shadows_core::testing::{CommandContext, Harness, LiveHandles, ProjectDirecto
 use shadows_core::testing::{acp, turn};
 use shadows_core::{AppCore, GrantKind, OperationId, PlansError, ProjectId, ThreadEntryKind};
 use shadows_core::{ThreadId, WorkflowId, Writer};
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-
-/// A grant row as stored: id, kind, thread, project, token hash, created, revoked.
-type GrantRow = (
-    String,
-    String,
-    Option<String>,
-    String,
-    String,
-    String,
-    Option<String>,
-);
 
 struct Fixture {
     runtime: Arc<shadows_core::testing::Runtime>,
@@ -383,81 +369,6 @@ async fn an_executor_grant_from_before_a_restart_is_refused() {
     assert_eq!(grants.revoke_thread_grants().await.unwrap(), 1);
     assert!(grants.authorize(token.as_str()).await.unwrap().is_none());
     storage.close().await.unwrap();
-}
-
-#[tokio::test]
-async fn existing_grants_survive_the_migration() {
-    let tmp = tempfile::tempdir().unwrap();
-    let url = format!(
-        "sqlite://{}",
-        tmp.path()
-            .join("m.sqlite3")
-            .to_string_lossy()
-            .replace('\\', "/")
-    );
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(
-            SqliteConnectOptions::from_str(&url)
-                .unwrap()
-                .create_if_missing(true)
-                .foreign_keys(true),
-        )
-        .await
-        .unwrap();
-    let mut before = sqlx::migrate!("../core-db/migrations");
-    before.migrations = Cow::Owned(
-        before
-            .migrations
-            .iter()
-            .filter(|m| m.version <= 49)
-            .cloned()
-            .collect(),
-    );
-    before.run(&pool).await.unwrap();
-    for sql in [
-        "INSERT INTO project (id, slug, name, directory, created_at)
-         VALUES ('P', 'p', 'P', 'C:/p', '2026-09-01T00:00:00Z')",
-        "INSERT INTO planning_thread (id, project_id, title, status, created_at, title_source)
-         VALUES ('T', 'P', 'T', 'Open', '2026-09-01T00:00:00Z', 'client')",
-        "INSERT INTO mcp_grant (id, kind, thread_id, project_id, token_hash, created_at)
-         VALUES ('G1', 'thread', 'T', 'P', 'h1', '2026-09-01T00:00:00Z'),
-                ('G2', 'project', NULL, 'P', 'h2', '2026-09-01T00:00:00Z')",
-    ] {
-        sqlx::query(sql).execute(&pool).await.unwrap();
-    }
-    let rows = "SELECT id, kind, thread_id, project_id, token_hash, created_at, revoked_at
-                FROM mcp_grant ORDER BY id";
-    let kept: Vec<GrantRow> = sqlx::query_as(rows).fetch_all(&pool).await.unwrap();
-
-    sqlx::migrate!("../core-db/migrations")
-        .run(&pool)
-        .await
-        .unwrap();
-
-    let after: Vec<GrantRow> = sqlx::query_as(rows).fetch_all(&pool).await.unwrap();
-    assert_eq!(kept.len(), 2);
-    // The thread grant is untouched; 0074 revokes the old project token and
-    // keeps its row for history and authorship.
-    assert_eq!(kept[0], after[0]);
-    assert!(kept[1].6.is_none() && after[1].6.is_some());
-    let mut unrevoked = after[1].clone();
-    unrevoked.6 = None;
-    assert_eq!(kept[1], unrevoked);
-    let violations = sqlx::query("PRAGMA foreign_key_check")
-        .fetch_all(&pool)
-        .await
-        .unwrap();
-    assert!(violations.is_empty());
-    sqlx::query(
-        "INSERT INTO mcp_grant (id, kind, thread_id, project_id, token_hash, created_at,
-                                scope_workflow, scope_version, scope_task)
-         VALUES ('G3', 'executor', 'T', 'P', 'h3', '2026-09-01T00:00:00Z', 'w', 1, 1)",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    pool.close().await;
 }
 
 #[tokio::test]

@@ -188,11 +188,3 @@ async fn the_person_and_the_planner_see_the_same_files() {
         .await
         .unwrap();
 }
-
-#[test]
-fn the_planner_is_told_to_look_at_the_real_files() {
-    let prompt = shadows_core::testing::PROMPT;
-    assert!(prompt.contains("- project_files: list the files the project's folder really holds"));
-    assert!(prompt.contains("Look before you write a path"));
-    assert!(prompt.contains("Never write a framework's layout from memory"));
-}

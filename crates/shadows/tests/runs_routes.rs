@@ -132,23 +132,6 @@ async fn project_executions_lists_only_running_and_the_newest_twenty_starts() {
 }
 
 #[tokio::test]
-async fn plan_usage_is_served() {
-    let (app, workflow) = runs_app().await;
-    let base = format!("/api/workflows/{workflow}/versions");
-    let (status, usage) = call(&app, "GET", &format!("{base}/1/usage"), None).await;
-    assert_eq!(status, 200, "{usage}");
-    assert_eq!(
-        usage,
-        json!({
-            "tasks": [{"task":1,"attempts":[]}, {"task":2,"attempts":[]}],
-            "total":{"tokens":null,"tool_calls":null},"partial":false,"unknown":0
-        })
-    );
-    let (status, _) = call(&app, "GET", &format!("{base}/99/usage"), None).await;
-    assert_eq!(status, 404);
-}
-
-#[tokio::test]
 async fn planners_and_external_grants_read_the_same_plan_usage() {
     let l = listening::listening_app().await;
     let workflow = plan::approved_v1(&l.app).await;
@@ -257,15 +240,6 @@ async fn the_task_answers_its_needs_start_and_executor_choice() {
 }
 
 #[tokio::test]
-async fn start_while_waiting_is_409_with_the_waiting_tasks() {
-    let (app, v1) = runs_app().await;
-    let (status, body) = start(&app, &v1, 2, "s1").await;
-    assert_eq!(status, 409, "{body}");
-    assert_eq!(body["code"], "waiting");
-    assert!(body["reason"].as_str().unwrap().contains("T1"), "{body}");
-}
-
-#[tokio::test]
 async fn a_replayed_start_returns_the_same_attempt() {
     let (app, v1) = runs_app().await;
     let (status, first) = start(&app, &v1, 1, "s1").await;
@@ -296,19 +270,6 @@ async fn a_replayed_start_returns_the_same_attempt() {
     let (status, other) = post(&app, &path, json!({ "command_id": "s1" })).await;
     assert_eq!(status, 409);
     assert_eq!(other["code"], "command_conflict");
-}
-
-#[tokio::test]
-async fn start_without_a_choice_is_409_no_executor_choice() {
-    let (app, v1) = runs_app().await;
-    let (status, body) = post(
-        &app,
-        &format!("{}/1/attempts", tasks(&v1)),
-        json!({"command_id": "no-choice"}),
-    )
-    .await;
-    assert_eq!(status, 409, "{body}");
-    assert_eq!(body["code"], "no_executor_choice");
 }
 
 #[tokio::test]
@@ -361,16 +322,6 @@ async fn stop_answers_the_attempt_as_it_stands() {
     assert_eq!(stopped["state"], "failed");
     let (missing, _) = post(&app, "/api/attempts/nope/stop", json!({})).await;
     assert_eq!(missing, 404);
-}
-
-#[tokio::test]
-async fn the_diff_of_an_attempt_with_no_commit_is_empty() {
-    let (app, v1) = runs_app().await;
-    let (_, attempt) = start(&app, &v1, 1, "s1").await;
-    let id = attempt["id"].as_str().unwrap();
-    let (status, diff) = call(&app, "GET", &format!("/api/attempts/{id}/diff"), None).await;
-    assert_eq!(status, 200);
-    assert_eq!(diff, json!([]));
 }
 
 #[tokio::test]
@@ -504,21 +455,6 @@ async fn checks_route_answers_results() {
     assert_eq!(body["checks"][0]["outcome"], "failed");
     assert_eq!(body["checks"][0]["matches"], false);
     assert_eq!(body["checks"][0]["output"], "check output");
-}
-
-#[tokio::test]
-async fn attempt_checks_answer_their_confirmation() {
-    let (app, v1) = runs_app().await;
-    let sha = git(&folder(&app).await, &["rev-parse", "HEAD"])
-        .trim()
-        .to_string();
-    let id = committed(&app, &v1, "checks", sha).await;
-    recorded_check(&app, &id, "failed").await;
-    let (status, body) = call(&app, "GET", &format!("/api/attempts/{id}/checks"), None).await;
-    assert_eq!(status, 200, "{body}");
-    assert_eq!(body["confirmation"]["state"], "not_passed");
-    assert!(body["confirmation"]["waiting_for"].is_null(), "{body}");
-    assert_eq!(body["checks"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]

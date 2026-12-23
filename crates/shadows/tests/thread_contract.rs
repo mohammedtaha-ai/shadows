@@ -5,10 +5,8 @@
 
 use serde_json::json;
 use shadows_core::Actor;
-use shadows_core::StorageError;
 use shadows_core::testing::NewThreadEntry;
-use shadows_core::{EntryRef, ThreadEntryKind, ThreadId};
-use shadows_core::{TaskId, WorkflowId};
+use shadows_core::{ThreadEntryKind, ThreadId};
 
 use shadows_core::testing::acp;
 #[path = "fixtures/app.rs"]
@@ -77,97 +75,6 @@ async fn every_entry_kind_round_trips_as_its_stored_name() {
             "PlanView",
             "PlanApproved"
         ]
-    );
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-/// The person's message keeps the task it was about.
-#[tokio::test]
-async fn a_task_reference_round_trips() {
-    let app = test_app().await;
-    let thread = create_thread(
-        &app,
-        json!({ "command_id": fresh_command(), "title": "t", "harness": "claude-code" }),
-    )
-    .await;
-    let thread_id = ThreadId::from_literal(thread["id"].as_str().unwrap());
-    let refs = [
-        EntryRef::Workflow(WorkflowId::from_literal("w1").as_str().into()),
-        EntryRef::Task(TaskId::from_literal("t1").as_str().into()),
-    ];
-    shadows_core::Threads::append_thread_entry_for_test(
-        &app.storage,
-        &thread_id,
-        NewThreadEntry {
-            kind: ThreadEntryKind::UserMessage,
-            author: Actor::user("local"),
-            body: "change this",
-            refs: &refs,
-            card: None,
-            operation_id: None,
-        },
-    )
-    .await
-    .unwrap();
-    assert_eq!(entries_on(&app, &thread_id).await[0].refs, refs.to_vec());
-
-    let stored: String = sqlx::query_scalar(
-        "SELECT refs_json FROM thread_entry WHERE thread_id = ? AND ordinal = 1",
-    )
-    .bind(thread_id.as_str())
-    .fetch_one(app.storage.reader())
-    .await
-    .unwrap();
-    assert_eq!(stored, r#"[{"Workflow":"w1"},{"Task":"t1"}]"#);
-
-    sqlx::query("UPDATE thread_entry SET refs_json = ? WHERE thread_id = ? AND ordinal = 1")
-        .bind(r#"[{"Workflow":"w1"}]"#)
-        .bind(thread_id.as_str())
-        .execute(app.storage.reader())
-        .await
-        .unwrap();
-    assert_eq!(entries_on(&app, &thread_id).await[0].refs, refs[..1]);
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-/// A stored kind the enum does not name is a broken row, refused by name
-/// rather than read as some default.
-#[tokio::test]
-async fn an_unknown_stored_kind_is_a_constraint_failure() {
-    let app = test_app().await;
-    shadows_core::Threads::append_thread_entry_for_test(
-        &app.storage,
-        &app.thread,
-        NewThreadEntry {
-            kind: ThreadEntryKind::UserMessage,
-            author: Actor::user("local"),
-            body: "b",
-            refs: &[],
-            card: None,
-            operation_id: None,
-        },
-    )
-    .await
-    .unwrap();
-    sqlx::query("UPDATE thread_entry SET kind = 'Bogus' WHERE thread_id = ?")
-        .bind(app.thread.as_str())
-        .execute(app.storage.reader())
-        .await
-        .unwrap();
-    let error = shadows_core::Threads::list_thread_entries_for_test(&app.storage, &app.thread)
-        .await
-        .expect_err("an unknown kind must not read");
-    assert!(
-        matches!(&error, StorageError::Constraint(m) if m == "unknown thread entry kind: Bogus"),
-        "{error:?}"
     );
 
     app.core

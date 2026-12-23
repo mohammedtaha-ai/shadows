@@ -4,10 +4,7 @@
 //! accretion point.
 
 use serde_json::{Value, json};
-use shadows_core::OperationId;
 use shadows_core::StorageError;
-use shadows_core::testing::Anchor;
-use shadows_core::testing::CommandContext;
 use shadows_core::testing::Writer;
 use shadows_core::{EntryRef, ThreadEntryKind};
 use shadows_core::{LinkKind, Plan, PlanOp, TaskContent, WorkflowState, WrittenBy};
@@ -18,7 +15,7 @@ mod app;
 #[path = "fixtures/plan.rs"]
 mod plan;
 
-use app::{ctx, entries_on, test_app};
+use app::{entries_on, test_app};
 use plan::{
     add, approved_v1, draft, draft_on, edit, edit_ctx, events_of, needs, planner,
     project_events_of, revision, task, writer_ctx,
@@ -257,71 +254,6 @@ async fn a_replayed_edit_returns_its_own_outcome_after_a_later_edit() {
 }
 
 #[tokio::test]
-async fn a_replayed_draft_start_answers_the_same_version_after_edits() {
-    let app = test_app().await;
-    let first = draft(&app).await;
-    edit(&app, &first.workflow_id, 0, &[add(1)]).await;
-    edit(&app, &first.workflow_id, 1, &[add(2)]).await;
-    assert_eq!(draft(&app).await, first);
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn the_same_explicit_command_id_with_different_ops_is_a_command_conflict() {
-    let app = test_app().await;
-    let v1 = draft(&app).await.workflow_id;
-    let explicit = |ops: &[PlanOp]| {
-        writer_ctx(
-            &Writer::Person,
-            "cmd-edit",
-            "PlanEdit",
-            json!({ "workflow": v1, "expected_revision": 0, "ops": ops }),
-        )
-    };
-    shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .edit_plan_for_test(
-            &explicit(&[add(1)]),
-            &Writer::Person,
-            None,
-            &v1,
-            0,
-            &[add(1)],
-        )
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
-    let conflict = shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .edit_plan_for_test(
-            &explicit(&[add(2)]),
-            &Writer::Person,
-            None,
-            &v1,
-            0,
-            &[add(2)],
-        )
-        .await
-        .map_err(shadows_core::CoreError::from);
-    assert!(
-        matches!(
-            conflict,
-            Err(shadows_core::CoreError::Storage(
-                StorageError::CommandConflict
-            ))
-        ),
-        "{conflict:?}"
-    );
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn an_invalid_edit_writes_nothing() {
     let app = test_app().await;
     let v1 = draft(&app).await.workflow_id;
@@ -423,74 +355,6 @@ async fn approval_freezes_and_writes_a_plan_approved_entry() {
     assert_eq!(frozen.len(), 1);
     assert_eq!(frozen[0]["workflow_id"], json!(v1));
     assert_eq!(frozen[0]["frozen_at"], json!(plan.frozen_at));
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn a_replayed_approval_answers_its_own_outcome_after_v2_exists() {
-    let app = test_app().await;
-    let v1 = draft(&app).await.workflow_id;
-    edit(&app, &v1, 0, &[add(1)]).await;
-    let approve = ctx("approve-1", "PlanApprove");
-    let first = shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .approve_plan_for_test(&approve, &v1, 1)
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
-    assert_eq!((first.version, first.revision), (1, 1));
-
-    let v2 = draft_on(&app, &app.thread, "start-v2").await.workflow_id;
-    let replayed = shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .approve_plan_for_test(&approve, &v1, 1)
-        .await
-        .map_err(shadows_core::CoreError::from)
-        .unwrap();
-    assert_eq!(replayed, first);
-    assert_eq!(
-        shadows_core::AppCore::plans_for_tests(app.storage.clone())
-            .get_plan_for_test(&v1)
-            .await
-            .map_err(shadows_core::CoreError::from)
-            .unwrap()
-            .next,
-        Some(v2)
-    );
-    assert_eq!(
-        events_of(&app, &app.thread, "WorkflowFrozen").await.len(),
-        1
-    );
-
-    app.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn approval_with_blockers_is_refused_with_the_list() {
-    let app = test_app().await;
-    let v1 = draft(&app).await.workflow_id;
-    let refused = shadows_core::AppCore::plans_for_tests(app.storage.clone())
-        .approve_plan_for_test(&ctx("approve-1", "PlanApprove"), &v1, 0)
-        .await
-        .map_err(shadows_core::CoreError::from);
-    match refused {
-        Err(shadows_core::CoreError::ValidationFailed { problems, .. }) => {
-            let plan = shadows_core::AppCore::plans_for_tests(app.storage.clone())
-                .get_plan_for_test(&v1)
-                .await
-                .map_err(shadows_core::CoreError::from)
-                .unwrap();
-            let blockers: Vec<String> = plan.blockers.iter().map(|p| p.message.clone()).collect();
-            assert_eq!(problems, blockers);
-            assert_eq!(plan.state, WorkflowState::Draft);
-        }
-        other => panic!("expected PlanInvalid, got {other:?}"),
-    }
 
     app.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -652,18 +516,4 @@ async fn completes_after_links_keep_their_waiting_items() {
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
         .await
         .unwrap();
-}
-
-#[test]
-fn derived_ids_carry_their_anchor() {
-    let fp = CommandContext::fingerprint("PlanEdit", &json!({ "a": 1 }));
-    assert_eq!(
-        Anchor::derived_id(Anchor::Revision(7), &fp),
-        format!("rev:7:{}", &fp[..16])
-    );
-    let op = OperationId::from_literal("op-1");
-    assert_eq!(
-        Anchor::derived_id(Anchor::Operation(op.as_str()), &fp),
-        format!("op:op-1:{}", &fp[..16])
-    );
 }

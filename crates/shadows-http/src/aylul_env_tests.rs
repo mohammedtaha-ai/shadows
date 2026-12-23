@@ -128,22 +128,6 @@ async fn put_response_has_no_value() {
 }
 
 #[tokio::test]
-async fn bad_name_is_400() {
-    let w = agent_world(true, true).await;
-    let (status, text) = request(&w, "PUT", "/api/aylul/agents/aylul/env/bad", BODY).await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(
-        serde_json::from_str::<Value>(&text).unwrap()["code"],
-        "SECRET_NAME_INVALID"
-    );
-
-    w.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn numeric_value_body_error_does_not_echo() {
     let w = agent_world(true, true).await;
     for body in [

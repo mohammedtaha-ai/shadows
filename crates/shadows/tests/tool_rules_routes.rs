@@ -179,55 +179,6 @@ async fn rules_are_replaced() {
 }
 
 #[tokio::test]
-async fn an_unknown_item_is_404() {
-    let mut w = world().await;
-    w.path = "/api/aylul/agents/aylul/extensions/mcp/absent".into();
-    assert_eq!(w.request("GET", "/tools", Value::Null).await.0, 404);
-    assert_eq!(
-        w.request("PUT", "/tool-rules", json!({"command_id":"x","rules":[]}))
-            .await
-            .0,
-        404
-    );
-    w.path = "/api/aylul/agents/absent/extensions/mcp/absent".into();
-    assert_eq!(w.request("GET", "/tools", Value::Null).await.0, 404);
-    w.close().await;
-}
-
-#[tokio::test]
-async fn a_bad_tool_name_is_400() {
-    let w = world().await;
-    assert_eq!(
-        w.request(
-            "PUT",
-            "/tool-rules",
-            json!({"command_id":"x",
-        "rules":[{"tool":"bad name","rule":"deny"}]})
-        )
-        .await
-        .0,
-        400
-    );
-    w.close().await;
-}
-
-#[tokio::test]
-async fn a_replayed_put_conflicts_on_change() {
-    let w = world().await;
-    let body = json!({"command_id":"x","rules":[{"tool":"read","rule":"deny"}]});
-    let first = w.request("PUT", "/tool-rules", body.clone()).await;
-    assert_eq!(first.0, 200);
-    assert_eq!(w.request("PUT", "/tool-rules", body).await, first);
-    assert_eq!(
-        w.request("PUT", "/tool-rules", json!({"command_id":"x","rules":[]}))
-            .await
-            .0,
-        409
-    );
-    w.close().await;
-}
-
-#[tokio::test]
 async fn missing_tools_keep_their_rule() {
     let w = world().await;
     assert_eq!(

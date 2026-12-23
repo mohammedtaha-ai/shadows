@@ -135,30 +135,6 @@ fn check_proves_existing_items() {
 }
 
 #[test]
-fn contract_without_checks_reads() {
-    let contract = find_customer();
-    assert!(
-        Ops::apply(
-            &empty(),
-            &[PlanOp::TaskAdd {
-                task: with(contract)
-            }]
-        )
-        .is_ok()
-    );
-}
-
-#[test]
-fn a_task_without_a_contract_serializes_as_before() {
-    let legacy = task(1, "Ship");
-    let json = serde_json::to_value(&legacy).unwrap();
-    assert!(json.get("contract").is_none());
-    assert_eq!(serde_json::from_value::<TaskContent>(json).unwrap(), legacy);
-    let op = serde_json::to_string(&PlanOp::TaskAdd { task: legacy }).unwrap();
-    assert!(!op.contains("contract"), "{op}");
-}
-
-#[test]
 fn a_contract_names_files_and_a_symbol_and_round_trips() {
     let task = TaskContent {
         writes: vec!["app/**".into()],

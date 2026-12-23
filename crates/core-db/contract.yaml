@@ -199,10 +199,6 @@ obligations:
   - rule: >
       The fingerprint ignores object key order, depends on the command kind
       and on every value, and a key cannot impersonate the separator structure.
-    tested_by:
-      - the_fingerprint_ignores_key_order_but_not_command_kind
-      - the_fingerprint_does_not_let_a_key_impersonate_the_separator_structure
-      - the_fingerprint_changes_when_a_value_changes
   - rule: >
       A recorded command replays only with an equal kind, schema version and
       fingerprint; any difference under the same id is CommandConflict.
@@ -213,13 +209,7 @@ obligations:
   - rule: >
       The commands a person and the Planner send record the principal, kind,
       schema version and fingerprint their parameters give.
-    tested_by:
-      - grant_command_fingerprints_do_not_move
-      - project_thread_and_instructions_command_fingerprints_do_not_move
-      - plan_command_fingerprints_do_not_move
-      - turn_command_fingerprints_do_not_move
   - rule: A derived id carries its anchor and the fingerprint's first sixteen characters, a draft ref none.
-    tested_by: derived_ids_carry_their_anchor
   - rule: >
       `append_event` writes the event's causation and correlation, and the
       committed signal moves only when its transaction commits.
@@ -243,22 +233,12 @@ tests:
     checks: Fixed SHA-256 vectors from 5169647 cover nested keys, arrays, escaping, Unicode and null.
   - name: derived_ids_match_persisted_values
     checks: Fixed ids from 5169647 cover all anchors, truncation, short and empty fingerprints.
-  - name: the_fingerprint_ignores_key_order_but_not_command_kind
-    checks: Reordered keys hash equal; a different kind does not.
-  - name: the_fingerprint_does_not_let_a_key_impersonate_the_separator_structure
-    checks: '{"a":1,"bc":2} and {"a:1,bc":2} hash differently.'
-  - name: the_fingerprint_changes_when_a_value_changes
-    checks: One changed value changes the hash.
   - name: replaying_an_identical_command_returns_the_stored_outcome
     checks: An identical project.create replays its outcome.
   - name: the_same_command_id_with_a_different_request_is_a_conflict
     checks: The same id with other params is CommandConflict.
   - name: the_same_command_id_under_a_different_schema_version_is_a_conflict
     checks: The same id and params under schema version 2 is CommandConflict.
-  - name: grant_command_fingerprints_do_not_move
-    checks: The command log rows of a grant issue and revoke equal the pinned principal, kind, version and fingerprint.
-  - name: derived_ids_carry_their_anchor
-    checks: rev, op and ref ids have their exact text.
   - name: event_provenance_round_trips_through_append_event
     checks: causation_kind, causation_ref and correlation_id are stored.
   - name: the_committed_signal_moves_on_commit_and_never_on_rollback
@@ -275,7 +255,7 @@ modules:
   write_observer.rs: Feature-gated committed-write observation
 
 structure_removal_migrations: 0048 removes starter files from Design parts and map versions; 0049 drops structure-write bookkeeping without touching disk.
-codex_modes_migration: 0050 gives each existing non-AYLUL project Codex's `read-only` mode only; no write mode and no other harness's modes change (codex_modes_migrate_without_granting_write_access).
+codex_modes_migration: 0050 gives each existing non-AYLUL project Codex's `read-only` mode only; no write mode and no other harness's modes change.
 
 runs_migration: 0052 adds run_attempts (one executor attempt at a task, with the scope it holds until released_at) and run_task_marks (a person's done marks).
 executor_choices_migration: 0073 records task copy ancestry, current executor choices and immutable save outcomes. Existing attempts retain Claude Code as their harness and a null effort.

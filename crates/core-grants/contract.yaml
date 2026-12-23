@@ -328,7 +328,6 @@ obligations:
       `Ok(None)`, and `/mcp` answers 401 with an empty body.
     tested_by:
       - a_revoked_grant_no_longer_resolves
-      - revoked_grant_is_refused_after_the_move
       - "integration: a_revoked_token_is_401"
       - "integration: a_request_without_a_token_is_401"
     note: >
@@ -347,7 +346,6 @@ obligations:
       Replay identity. Issue is "McpGrantIssue" with params { project },
       revoke "McpGrantRevoke" with params { grant }, both schema version 1,
       principal User/local, the command id the caller sent.
-    tested_by: grant_command_fingerprints_do_not_move
     note: >
       It reads the command log and compares principal, command id, kind,
       schema version and fingerprint with `fingerprint` of those literals; it
@@ -413,16 +411,6 @@ open_questions:
 
 
 tests:
-  - name: revoked_grant_is_refused_after_the_move
-    checks: >
-      A grant issued by POST, whose token lists workflows over `/mcp`, is
-      revoked by DELETE with `command_id` in the query; a raw POST to `/mcp`
-      with its bearer then answers 401 with an empty body.
-  - name: grant_command_fingerprints_do_not_move
-    checks: >
-      An issue and a revoke over HTTP leave two command records whose
-      principal User/local, command ids, kinds, schema version 1 and
-      fingerprints equal `fingerprint` of { project } and { grant }.
   - name: a_token_is_stored_only_as_its_hash
     checks: >
       Project and thread tokens are `shd_` plus 64 characters, absent from

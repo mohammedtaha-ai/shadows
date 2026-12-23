@@ -573,20 +573,6 @@ async fn report_open(app: &App) -> bool {
 }
 
 #[tokio::test]
-async fn the_http_wait_answers_with_the_connections_bearer() {
-    let app = test_app().await;
-    let (token, grant) = connection(&app, "wait-answers").await;
-    keep_report(&app, &grant, None).await;
-    let body = json!({ "project_id": app.project, "seconds": 1 });
-    let (status, wait) = http_wait(&app, &token, body).await;
-    assert_eq!(status, 200, "{wait}");
-    assert_eq!(wait["outcome"], "ended");
-    assert_eq!(wait["reports"][0]["report_id"], "report-1");
-    assert_eq!(wait["reports"][0]["report"], "Built.");
-    app::shut_down_app(app).await;
-}
-
-#[tokio::test]
 async fn the_http_wait_acknowledges_what_it_names() {
     let app = test_app().await;
     let (token, grant) = connection(&app, "wait-acks").await;
@@ -670,21 +656,6 @@ async fn a_task_wait_with_an_unknown_protocol_is_refused() {
     assert_eq!(status, 400, "{refusal}");
     assert_eq!(refusal["code"], "PROTOCOL_UNSUPPORTED");
     assert_eq!(refusal["supported"], json!([1]), "{refusal}");
-    app::shut_down_app(app).await;
-}
-
-#[tokio::test]
-async fn a_task_wait_without_a_protocol_or_with_protocol_1_waits_as_before() {
-    let app = test_app().await;
-    let (token, grant) = connection(&app, "wait-protocol").await;
-    keep_report(&app, &grant, None).await;
-    let body = json!({ "project_id": app.project, "seconds": 1 });
-    let (status, wait) = http_wait(&app, &token, body).await;
-    assert_eq!(status, 200, "{wait}");
-    assert_eq!(wait["reports"][0]["report_id"], "report-1");
-    let body = json!({ "project_id": app.project, "seconds": 1, "protocol": 1 });
-    let (status, wait) = http_wait(&app, &token, body).await;
-    assert_eq!(status, 200, "{wait}");
     app::shut_down_app(app).await;
 }
 

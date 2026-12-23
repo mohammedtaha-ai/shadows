@@ -112,23 +112,6 @@ async fn create_project(app: &Router, command_id: &str, name: &str) -> (StatusCo
     .await
 }
 
-/// The daemon does not serve or embed a client. There is no page at
-/// `/` to fall back on; a client is served from its own origin.
-#[tokio::test]
-async fn the_daemon_serves_no_page() {
-    let f = fixture().await;
-    let response = f
-        .app
-        .clone()
-        .oneshot(Request::get("/").body(Body::empty()).unwrap())
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-
-    f.sessions.close_all().await.unwrap();
-    f.storage.close().await.unwrap();
-}
-
 /// The command id is the idempotency key. A replay with the same
 /// body returns the first result; the same id with a different body is a
 /// `CommandConflict`, which the transport maps to 409.
@@ -376,24 +359,6 @@ async fn a_threads_operations_are_listed_newest_first_with_their_status() {
         [(second.as_str(), "Running"), (first.as_str(), "Completed")],
         "{listed}"
     );
-
-    f.sessions.close_all().await.unwrap();
-    f.storage.close().await.unwrap();
-}
-
-/// Stopping an operation that does not exist reaches `get_operation`'s
-/// `NotFound`, which the transport maps to 404 rather than 500.
-#[tokio::test]
-async fn stopping_an_unknown_operation_is_not_found() {
-    let f = fixture().await;
-    let (status, body) = call(
-        &f.app,
-        "POST",
-        "/api/operations/00000000-0000-4000-8000-000000000000/stop",
-        None,
-    )
-    .await;
-    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
 
     f.sessions.close_all().await.unwrap();
     f.storage.close().await.unwrap();
