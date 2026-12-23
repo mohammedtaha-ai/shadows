@@ -9,6 +9,18 @@ here and set its status. Task shape: [`AGENTS.md`](./AGENTS.md#a-task-in-stagesm
 
 - Status: open. Investigated on 2026-12-21, not reproduced. Its findings and task are in the [L2 plan](../backend/plans/2026-12-21-l2-waiting-for-you.md#f-196--an-assistant-line-is-drawn-once-f23-f29), which stays for it.
 
+### F-207 through F-210 · A usage limit, the compaction size and the Planner's cost in the web (L1)
+
+[Approved plan](../backend/plans/2026-12-23-l1-wake-the-planner-less.md), "Web" (Mohammed, 2026-12-23). Each task's section
+there is its full text, and its **Files** are its Touch list, with their `contract.yaml` and code-map rows. They start
+after B-330 to B-337 (`docs/backend/stages.md`), whose served types they read, and are built in this order:
+
+- F-207 · The conversation waits for the limit, and Continue. Status: blocked (backend). It first regenerates
+  `web/src/api/schema.d.ts` (`npm run gen:api`) and `transport/deadlines.generated.ts` (`node scripts/request-deadlines.mjs`).
+- F-208 · The task and the plan wait for the limit. Status: blocked (backend)
+- F-210 · Choose when to compact, in the Context panel and by `/autocompact`. Status: blocked (backend)
+- F-209 · Tell the Planner now, and what it cost. Status: blocked (backend)
+
 ### Project roles and independent design
 
 [Approved plan](plans/2026-12-12-project-agent-roles.md) · follow its file scopes and focused tests.
@@ -94,7 +106,7 @@ PRs #59 and #66 have no `F-` task. Two composer fixes in PR #61 have none either
 - NYLRA activity motion (F-177 to F-182, PR #85 at `1e566ff`): the manual acceptance in `docs/frontend/plans/2026-12-16-nylra-activity-motion.md` ("Manual acceptance and evidence") is not recorded: the seven states at 1.25×, the permission prompt's hourglass, and the long-stream profile. The plan stays until it is.
 - Jump to the latest reply (F-189, PR #85 at `1e566ff`): the manual acceptance in `docs/frontend/plans/2026-12-16-jump-to-latest.md` (390 px and 1030 px, RTL, the dock, a hash link) is not recorded. The plan stays until it is.
 - Performance (PR #85, `1e566ff`): the real `shadows serve` acceptance with a real provider and the installed desktop WebView fallback were not run (`docs/evidence/2026-12-16-performance-results.md`).
-- Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`); L4 is built in PR #88 (`7c3ad7c6`); L1 and L3 are backend and not built. Each needs its own approved plan before it enters this file.
+- Live-run fixes (`docs/backend/plans/2026-12-21-live-run-fixes.md` §3; decided by Mohammed on 2026-12-21): L2 is built in PR #87 (`e94efa9`); L4 is built in PR #88 (`7c3ad7c6`); L1 is approved and not built (F-207 to F-210, in Now). L3 is backend and not built; it needs its own approved plan before it enters this file.
 - L2's live checks were not run (PR #87, `e94efa9`): the 1440×900 state-bar check of F-198 with B-320 (`docs/backend/stages.md`, Known and left). F-196 (an assistant line drawn twice) is open, in Now.
 - L4 on Rasid, 2026-12-23 (PR #88, `7c3ad7c6`): the Run tab names an attempt's paths twice, in "Allowed writes" and in the list below it; Start on a done task asks nothing (`docs/backend/stages.md`, Known and left). No task yet.
 

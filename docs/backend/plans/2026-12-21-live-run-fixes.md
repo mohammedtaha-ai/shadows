@@ -2,7 +2,7 @@
 
 Status: §1 and §2 are **on `main`** in PR #86 (`a8b8610`) and no longer hold open tasks; their full text is in Git at
 `6830196`. In §3, L2 is **on `main`** in PR #87 (`e94efa9`). L4 is **on `main`** in PR #88 (`7c3ad7c6`).
-L1 and L3 were **decided** by Mohammed on 2026-12-21 and are **not built**: each Large fix needs its own plan, approved by Mohammed, before it enters
+L1's plan is approved and its tasks are in stages. L3 was **decided** by Mohammed on 2026-12-21 and is **not built**: each Large fix needs its own plan, approved by Mohammed, before it enters
 `docs/backend/stages.md`. This file stays until L1, L3 and L5 are built or replanned.
 
 **Source:** [the Nabd live run findings](../../evidence/2026-12-21-nabd-live-run.md),
@@ -43,7 +43,7 @@ Built, and removed from the stages files (their Shipped table row names this mer
 
 ### L1 · Wake the Planner less (F2, F9, F15, F29, F32, F46)
 
-Its plan is a draft: [L1](2026-12-23-l1-wake-the-planner-less.md).
+Its plan is approved (2026-12-23) and decides where it differs from this text: [L1](2026-12-23-l1-wake-the-planner-less.md).
 
 The Opus Planner thread was about 92% of the run's cache-read tokens (28.0M of 30.4M). Its
 context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
