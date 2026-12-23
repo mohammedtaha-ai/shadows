@@ -158,10 +158,11 @@ costs.
 **Files:**
 - Create: `crates/core-db/migrations/0105_account_limits.sql`, `crates/shadows-agent/src/account.rs`,
   `crates/core-harness/src/account.rs`
-- Modify: `crates/shadows-agent/src/{claude.rs,codex/session.rs}`,
+- Modify: `crates/shadows-agent/src/{lib.rs,claude.rs,codex.rs,connection.rs,codex/session.rs}`,
+  `crates/shadows-agent/Cargo.toml` and `Cargo.lock` (`sha2`, already a workspace dependency),
   `crates/core-harness/src/{access.rs,lib.rs,model.rs,sessions.rs,live.rs,store/limits.rs,store/invocations.rs}`,
   `crates/core-turns/src/{lib.rs,turn.rs,spawn.rs}`,
-  `crates/shadows-http/src/{harness.rs,deadline.rs}`
+  `crates/shadows-http/src/{harness.rs,routes/core.rs,deadline.rs}`
 - Test: `crates/shadows-agent/src/account.rs` (its test module), `crates/shadows-core/tests/sessions.rs`,
   `crates/shadows/tests/harness_observation.rs`
 
@@ -182,13 +183,18 @@ OpenSession { /* … */ pub account: Option<AccountKey> }
 // GET /api/harnesses/{kind}/account -> 200 { account: string | null }  (current_account)
 ```
 
-- **The key** is the SHA-256, in hex, of the CLI's kind and: for Claude `email` and `orgId`; for Codex `userId` and
-  `workspaceRouting.chatgptAccountId`. **Both parts or no key:** an API key, a cloud provider, a missing part,
+- **The key** is the SHA-256, in hex, of the CLI's kind and: for Claude `email` and `orgId`, when `authMethod` is
+  `claude.ai` and `apiProvider` is `firstParty`; for Codex `userId` and `workspaceRouting.chatgptAccountId`, both at the
+  top of `account/read`'s result. **Both parts or no key:** an API key, a cloud provider, a missing part,
   signed out, unreadable or late is `None`. A changed email makes a new key, which only starts new figures. An AYLUL thread's key is its provider's slug.
   The email is never stored, logged or served.
 - **The Claude check** runs the configured executable with `auth status --json` through `shadows-process`, with
-  the environment the adapter gets. Codex is asked on the thread's connection, or on a short probe one as
-  the model catalog does.
+  the environment the adapter gets.
+- **The Codex check** costs about 2.5 s on a new process, so a turn on an open session asks the thread's own
+  connection: that is the account its work runs on. A new process is asked only by `current_account` (the route and
+  `must_wait`), and when a turn starts on an open session whose account waits: a different answer closes the
+  session and resumes it under the new login. A login changed in a terminal is otherwise noticed when the session
+  next opens.
 - **The table** `harness_limit` is made again with the key `(harness_kind, account)`; its old rows are dropped.
   An unknown account has its own row, `''`. A new table `harness_account(harness_kind PRIMARY KEY, account,
   seen_at)` keeps the last one seen (every `current_account` writes it), whose limits `Harness::list` and `limits_of` answer.
@@ -222,7 +228,8 @@ OpenSession { /* … */ pub account: Option<AccountKey> }
   `codex/prompt.rs` (`dispatch`), `events/limits.rs`; `crates/core-operations/src/store/lifecycle.rs`
   (`failed_in`) and its reads; `crates/core-turns/src/{model.rs,lib.rs,turn.rs,queue.rs}`,
   `store/{operation.rs,turn.rs}`; `crates/core-harness/src/{access.rs,model.rs,store/limits.rs,store/invocations.rs}`;
-  the callers that name `BegunBy`: `crates/core-runs/src/{start.rs,message.rs,planner.rs,amend.rs,checks.rs}`,
+  `crates/core-harness/src/lib.rs`; `crates/shadows-agent/src/events.rs`; `crates/core-turns/src/{record.rs,testing.rs}`;
+  `crates/shadows-core/src/testing/{mod.rs,turn.rs}`; the callers that name `BegunBy`: `crates/core-runs/src/{start.rs,message.rs,planner.rs,amend.rs,checks.rs}`,
   `crates/core-messages/src/deliveries.rs`
 - Test: `crates/shadows-agent/src/acp_tests.rs`, the test modules of `codex/prompt.rs` and
   `events/limits.rs`, `crates/shadows-core/tests/operation_lifecycle.rs`
@@ -309,7 +316,8 @@ it. A new cut on the same account writes a later `cut_at`.
 **Files:** modify `crates/core-harness/src/wait.rs`,
 `crates/core-runs/src/{model.rs,watch.rs,notify.rs,checks.rs,message.rs,planner.rs,amend.rs}`,
 `crates/core-runs/src/store/{conflict.rs,mod.rs,recover.rs}`; `crates/core-operations/src/lib.rs`;
-`crates/core-turns/src/{queue.rs,lib.rs,error.rs,store/turn.rs}`. Test: `crates/shadows-core/tests/runs_attempts/stops.rs`,
+`crates/core-turns/src/{queue.rs,lib.rs,record.rs,error.rs,store/turn.rs}`; `crates/core-runs/src/error.rs`;
+`crates/shadows-core/src/error.rs`. Test: `crates/shadows-core/tests/runs_attempts/stops.rs`,
 `crates/shadows/tests/message_queue.rs`.
 
 **Produces:**
@@ -411,7 +419,9 @@ the task. Do not start it again unless the person asks: they continue it from it
 **Files:** create `crates/core-db/migrations/0107_answered_at.sql` (`approved_at TEXT` on
 `design_vision_proposal`, `design_map_proposal` and `design_roadmap_proposal`, set by the three approvals),
 `crates/core-design/src/answers.rs`, `crates/core-plans/src/answers.rs` and
-`crates/core-turns/src/answers.rs`; modify `crates/core-turns/src/{prompt.rs,spawn.rs,store/operation.rs}`.
+`crates/core-turns/src/answers.rs`; modify `crates/core-turns/src/{lib.rs,prompt.rs,spawn.rs,store/operation.rs}`,
+`crates/core-design/src/lib.rs`, `crates/core-design/src/store/{proposal_approval.rs,map_approval.rs,roadmap_approval.rs}`,
+`crates/core-plans/src/lib.rs`, `crates/core-harness/src/prompt.txt`.
 The migration also makes `turn_answer(operation_id, kind, id, version)`, keyed by all four.
 Test: create `crates/shadows-core/tests/planner_answers.rs`; `crates/core-turns/tests/prompt.rs`.
 
@@ -467,10 +477,10 @@ PromptParts { /* … */ pub answers: Option<String> }
 
 **Owner:** `Turns`. **Needs:** B-330, B-331, B-332.
 
-**Files:** create `crates/core-turns/src/wake.rs`; modify `queue.rs`, `lib.rs` (`Dequeued`, `send_inner`),
+**Files:** create `crates/core-turns/src/wake.rs`; modify `queue.rs`, `record.rs`, `lib.rs` (`Dequeued`, `send_inner`),
 `store/{turn.rs,queue.rs}`; `crates/shadows-agent/src/codex/{session.rs,connection.rs}`;
-`crates/core-harness/src/store/invocations.rs`; `crates/shadows-http/src/{queue.rs,deadline.rs,openapi.rs}`.
-Create `crates/core-db/migrations/0108_turn_request.sql` (`focus_json` and `plan_id` on `agent_invocation`).
+`crates/core-harness/src/store/invocations.rs`; `crates/shadows-http/src/{queue.rs,routes/core.rs,deadline.rs,openapi.rs}`;
+`crates/shadows-core/src/lib.rs`. Create `crates/core-db/migrations/0108_turn_request.sql` (`focus_json` and `plan_id` on `agent_invocation`).
 Test: `crates/shadows/tests/message_queue.rs`, `crates/shadows-core/tests/native_codex.rs`.
 
 **Produces:**
@@ -548,7 +558,7 @@ struct Dequeued { rows: Vec<(QueuedMessageId, Option<Notice>)>, also: Option<Com
 modify `crates/shadows-agent/src/{connection.rs,acp/session.rs}`,
 `crates/core-harness/src/{lib.rs,setup.rs,sessions.rs,live.rs,store/preferences.rs,model.rs}`,
 `crates/core-turns/src/{lib.rs,queue.rs}` (the refusal of `/autocompact`),
-`crates/shadows-http/src/{harness.rs,deadline.rs}`. Test: `crates/shadows-agent/src/acp_tests.rs`,
+`crates/shadows-http/src/{harness.rs,routes/core.rs,deadline.rs}`. Test: `crates/shadows-agent/src/acp_tests.rs`,
 `crates/shadows-core/tests/sessions.rs`, `crates/shadows/tests/harness_choices.rs`.
 
 **Produces:**

@@ -54,7 +54,11 @@ this file; `api/openapi.json` with `crates/shadows-http/src/openapi.rs` when a s
 `crates/core-db/tests/fixtures/base_migrations.sha384` with `crates/core-db/tests/migration_checksums.rs` for a
 migration; any test that asserts the behaviour the task changes or lists every table, route or tool; and the
 registries those read (`crates/shadows/tests/architecture/table-owners.txt` and its neighbours), only to add its own
-table or module. The report names each such file and why. A product file outside these: stop and report.
+table or module. And the lines that connect its own change, no other behaviour: a crate's `lib.rs` (modules, re-exports), its
+`Cargo.toml` with `Cargo.lock` for a crate already in the workspace, `crates/shadows-http/src/routes/core.rs` and
+`deadline.rs`, `crates/core-turns/src/record.rs`, `crates/shadows-core/src/{lib.rs,error.rs}`, a crate's `error.rs`,
+`crates/shadows-http/src/failure/`, `crates/shadows-mcp/src/refusal.rs`, and `testing` modules. The report names each
+such file and why. A product file outside these: stop and report.
 
 No new `fake-acp` or `fake-codex` scenario. Write a task's tests first and see them fail for the right reason.
 
