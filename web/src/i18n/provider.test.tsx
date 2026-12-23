@@ -2,7 +2,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, expect, it } from 'vitest'
+import { savePersonAnswer } from '@/api/person'
 import { defineMessages } from './messages'
 import { Ltr } from './ltr'
 import { I18nProvider, useLocale } from './provider'
@@ -14,13 +15,6 @@ const catalog = defineMessages({
   en: { hello: 'Hello {name}', empty: 'Only English', gone: '{missing} stays' },
   ar: { hello: 'مرحبا {name}', empty: '', gone: '{missing} stays' },
 })
-const saved = vi.hoisted(() => ({ language: null as string | null }))
-vi.mock('@/api/person', () => ({
-  personQuery: {
-    queryKey: ('person' + '').split(','),
-    queryFn: () => Promise.resolve({ name: null, aylul_calls_me: null, language: saved.language, theme: 'system', updated_at: null }),
-  },
-}))
 
 let root: Root | null = null
 let host: HTMLElement | null = null
@@ -30,10 +24,10 @@ afterEach(() => {
   document.documentElement.removeAttribute('lang'); document.documentElement.removeAttribute('dir')
 })
 
-/** Mounts the node and, when a language is given, waits for the person answer. */
+/** Mounts the node over a saved person with the given language. */
 async function mount(node: ReactNode, language: string | null = null): Promise<void> {
-  saved.language = language
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
+  await savePersonAnswer(client, { name: null, aylul_calls_me: null, language, theme: 'system', updated_at: null })
   host = document.createElement('div'); document.body.append(host)
   root = createRoot(host)
   await act(async () => { root!.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>) })
