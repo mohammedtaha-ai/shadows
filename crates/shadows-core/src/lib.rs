@@ -113,6 +113,10 @@ pub use core_providers::{
     ProviderPreset, ProviderTest, ProviderTestOutcome, Providers, SavedProviderTest, TestRefusal,
 };
 pub use core_runtime::{RuntimeInstanceId, StopKind};
+pub use core_speech::{
+    MAX_AUDIO_BYTES, Speech, SpeechAudio, SpeechChoice, SpeechError, SpeechLanguage,
+    SpeechProvider, SpeechProviderId, SpeechProviderInput, SpeechService, SpeechTest,
+};
 pub use core_secrets::{EnvEntry, KeySource, SecretKey, Secrets, SecretsError};
 pub use core_threads::{
     Attachment, AttachmentId, AttachmentRef, DesignOfferId, DesignScreenRef, DesignSessionOffer,

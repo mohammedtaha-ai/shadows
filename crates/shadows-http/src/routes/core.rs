@@ -20,6 +20,23 @@ pub(super) fn native(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
 }
 
 #[inline(never)]
+pub(super) fn speech(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    let audio = OpenApiRouter::new()
+        .routes(routes!(crate::speech::transcribe))
+        .layer(axum::extract::DefaultBodyLimit::max(
+            shadows_core::MAX_AUDIO_BYTES + 65536,
+        ));
+    table
+        .merge(audio)
+        .routes(routes!(crate::speech::speak))
+        .routes(routes!(crate::speech::speech))
+        .routes(routes!(crate::speech::save))
+        .routes(routes!(crate::speech::set_key, crate::speech::remove_key))
+        .routes(routes!(crate::speech::test))
+        .routes(routes!(crate::speech::choose))
+}
+
+#[inline(never)]
 pub(super) fn attachments(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::attachments::upload))

@@ -1,0 +1,168 @@
+//! Speech HTTP translation: audio in and out, never written to a log.
+use super::{AppState, Failure, failure::ErrorBody, transport::EnvJson};
+use axum::{
+    Json,
+    body::Body,
+    extract::{Multipart, Path, Query, State},
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+};
+use shadows_core::{
+    CoreError, ErrorCode, Speech, SpeechChoice, SpeechProviderId, SpeechProviderInput, SpeechTest,
+};
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct SpeechSave {
+    command_id: String,
+    #[serde(flatten)]
+    input: SpeechProviderInput,
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct SpeechKey {
+    command_id: String,
+    value: String,
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct SpeechChoose {
+    command_id: String,
+    #[serde(flatten)]
+    choice: SpeechChoice,
+}
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(super) struct SpeechKeyRemoval {
+    command_id: String,
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct Utterance {
+    text: String,
+    /// A provider to hear; without it the chosen one speaks.
+    provider: Option<SpeechProviderId>,
+}
+
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(super) struct Transcript {
+    text: String,
+}
+
+#[derive(utoipa::ToSchema)]
+#[allow(dead_code)]
+pub(super) struct Recording {
+    #[schema(value_type = String, format = Binary)]
+    file: Vec<u8>,
+}
+
+#[utoipa::path(get, path="/api/speech", tag="speech",
+    responses((status=200,body=Speech),(status=500,body=ErrorBody)))]
+pub(super) async fn speech(State(s): State<AppState>) -> Result<Json<Speech>, Failure> {
+    Ok(Json(s.core.speech().speech().await?))
+}
+
+#[utoipa::path(put, path="/api/speech/providers/{id}", tag="speech",
+    params(("id"=SpeechProviderId,Path)), request_body=SpeechSave,
+    responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
+pub(super) async fn save(
+    State(s): State<AppState>,
+    Path(id): Path<SpeechProviderId>,
+    EnvJson(b): EnvJson<SpeechSave>,
+) -> Result<Json<Speech>, Failure> {
+    Ok(Json(s.core.speech().save(b.command_id, id, b.input).await?))
+}
+
+#[utoipa::path(put, path="/api/speech/choice", tag="speech", request_body=SpeechChoose,
+    responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
+pub(super) async fn choose(
+    State(s): State<AppState>,
+    EnvJson(b): EnvJson<SpeechChoose>,
+) -> Result<Json<Speech>, Failure> {
+    Ok(Json(s.core.speech().choose(b.command_id, b.choice).await?))
+}
+
+#[utoipa::path(put, path="/api/speech/providers/{id}/key", tag="speech",
+    params(("id"=SpeechProviderId,Path)), request_body=SpeechKey,
+    responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=503,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn set_key(
+    State(s): State<AppState>,
+    Path(id): Path<SpeechProviderId>,
+    EnvJson(b): EnvJson<SpeechKey>,
+) -> Result<Json<Speech>, Failure> {
+    Ok(Json(
+        s.core.speech().set_key(b.command_id, id, &b.value).await?,
+    ))
+}
+
+#[utoipa::path(delete, path="/api/speech/providers/{id}/key", tag="speech",
+    params(("id"=SpeechProviderId,Path),SpeechKeyRemoval),
+    responses((status=204),(status=409,body=ErrorBody),(status=503,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
+pub(super) async fn remove_key(
+    State(s): State<AppState>,
+    Path(id): Path<SpeechProviderId>,
+    Query(q): Query<SpeechKeyRemoval>,
+) -> Result<StatusCode, Failure> {
+    s.core.speech().remove_key(q.command_id, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(post, path="/api/speech/providers/{id}/test", tag="speech",
+    params(("id"=SpeechProviderId,Path)),
+    responses((status=200,body=SpeechTest),(status=409,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn test(
+    State(s): State<AppState>,
+    Path(id): Path<SpeechProviderId>,
+) -> Result<Json<SpeechTest>, Failure> {
+    Ok(Json(s.core.speech().test(id).await?))
+}
+
+#[utoipa::path(post, path="/api/speech/transcribe", tag="speech",
+    request_body(content = Recording, content_type = "multipart/form-data"),
+    responses((status=200,body=Transcript),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=502,body=ErrorBody)))]
+pub(super) async fn transcribe(
+    State(s): State<AppState>,
+    mut multipart: Multipart,
+) -> Result<Json<Transcript>, Failure> {
+    let invalid = || CoreError::Refused {
+        code: ErrorCode::InvalidCommand,
+        message: "Expected one audio file of at most 10 MiB".into(),
+    };
+    let mut file = None;
+    while let Some(field) = multipart.next_field().await.map_err(|_| invalid())? {
+        if field.name() != Some("file") || file.is_some() {
+            return Err(invalid().into());
+        }
+        let media = field.content_type().unwrap_or("").to_owned();
+        let bytes = field.bytes().await.map_err(|_| invalid())?;
+        file = Some((media, bytes.to_vec()));
+    }
+    let (media, bytes) = file.ok_or_else(invalid)?;
+    Ok(Json(Transcript {
+        text: s.core.speech().transcribe(bytes, &media).await?,
+    }))
+}
+
+#[utoipa::path(post, path="/api/speech/speak", tag="speech", request_body=Utterance,
+    responses((status=200,content_type="application/octet-stream",body=Vec<u8>),
+        (status=400,body=ErrorBody),(status=409,body=ErrorBody),(status=502,body=ErrorBody)))]
+pub(super) async fn speak(
+    State(s): State<AppState>,
+    EnvJson(b): EnvJson<Utterance>,
+) -> Result<Response, Failure> {
+    let audio = s.core.speech().speak(&b.text, b.provider).await?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, audio.media_type),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff".into()),
+            (header::CACHE_CONTROL, "no-store".into()),
+        ],
+        Body::from_stream(audio.chunks),
+    )
+        .into_response())
+}
