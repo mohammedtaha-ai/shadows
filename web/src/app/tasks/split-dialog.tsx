@@ -70,7 +70,7 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
   const rows = (list: Piece[], from: number) => <ul className="space-y-1">
     {list.map(piece => <li key={`${piece.kind}-${piece.id}`} className="flex items-center gap-2 text-xs">
       <span className="w-16 shrink-0 text-faint-foreground">{KIND[piece.kind]}</span>
-      <span dir="auto" title={piece.text} className={`min-w-0 flex-1 truncate ${piece.kind === 'acceptance' ? '' : 'font-mono'}`}>{piece.text}</span>
+      <span dir="auto" title={piece.text} className={`min-w-0 flex-1 truncate max-sm:break-all max-sm:whitespace-normal ${piece.kind === 'acceptance' ? '' : 'font-mono'}`}>{piece.text}</span>
       <select aria-label={`Move ${piece.text}`} value={from} onChange={event => move(piece, Number(event.target.value))}
         className="shrink-0 rounded-md border border-input bg-input-background px-1 py-0.5 text-2xs text-muted-foreground">
         {parts.map((_, i) => <option key={i} value={i}>{label(i)}</option>)}
@@ -81,7 +81,7 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
 
   return <>
     <DialogHeader>
-      <DialogTitle dir="auto">Split {taskLabel(task.number)} · {task.title}</DialogTitle>
+      <DialogTitle dir="auto" className="pe-8">Split {taskLabel(task.number)} · {task.title}</DialogTitle>
       <DialogDescription>
         Everything it promised stays promised: each piece goes to one part, or stays with its closing step after them.
       </DialogDescription>
