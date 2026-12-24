@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { afterEach, expect, it } from 'vitest'
 import { act } from 'react'
 import { answers } from '@/test/fake-daemon'

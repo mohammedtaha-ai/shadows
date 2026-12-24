@@ -1,6 +1,6 @@
 // One job: where every body sits. Positions come from the hierarchy and sibling order
-// alone, so a project looks the same every day and a new item takes a free place
-// without moving the ones already there.
+// alone, so a project looks the same every day, and an item added after its siblings
+// takes a free place without moving them.
 
 import type { GalaxyNode } from '@/api/galaxy'
 import { CORE_ID, type Model } from './model'

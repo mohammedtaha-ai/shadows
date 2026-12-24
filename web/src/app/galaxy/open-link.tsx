@@ -20,7 +20,7 @@ export function OpenLink({ projectId, node, className, children }: {
   if (node.kind === 'outcome' && outcome_id) {
     return <Link {...shared} to="/projects/$projectId/workspace" params={params} search={{ view: 'roadmap', outcome: outcome_id }}>{children}</Link>
   }
-  if (node.kind === 'task' && workflow_id && version !== undefined && task !== undefined) {
+  if (node.kind === 'task' && workflow_id && version != null && task != null) {
     return <Link {...shared} to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
       params={{ projectId, workflowId: workflow_id, version: String(version), task: String(task) }}>{children}</Link>
   }

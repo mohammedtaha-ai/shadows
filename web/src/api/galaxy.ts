@@ -8,12 +8,12 @@ import { client, unwrap } from './transport'
 export type GalaxyState = 'idea' | 'draft' | 'approved' | 'ready' | 'running' | 'waiting' | 'done' | 'gap'
 
 export type GalaxyRef = {
-  part_id?: string
-  outcome_id?: string
-  workflow_id?: string
-  version?: number
-  task?: number
-  element_id?: string
+  part_id?: string | null
+  outcome_id?: string | null
+  workflow_id?: string | null
+  version?: number | null
+  task?: number | null
+  element_id?: string | null
 }
 
 export type GalaxyNode = {
@@ -33,7 +33,7 @@ export type GalaxyLink = { from: string; to: string; kind: GalaxyLinkKind }
 
 export type Galaxy = {
   project: { id: string; name: string }
-  /** Siblings come in the order they were made, so a new one is drawn after the ones already there. */
+  /** Siblings are placed in this order. */
   nodes: GalaxyNode[]
   links: GalaxyLink[]
   truncated: boolean

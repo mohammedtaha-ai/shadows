@@ -2,8 +2,8 @@
 # opened: parts are solar systems, what they hold are planets, tasks are moons.
 #
 # Trap: a body's place comes from the hierarchy and the order the daemon sends
-# siblings in. Nothing is simulated; do not sort siblings here, or an added item
-# moves the ones already drawn.
+# siblings in. Nothing is simulated; do not sort siblings here. Only an item listed
+# after its siblings is sure to move none of them.
 #
 # Trap: the canvas draws only when something changes (frameloop="demand"). Whatever
 # changes what is drawn must invalidate.

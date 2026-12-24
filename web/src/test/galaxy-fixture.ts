@@ -71,22 +71,22 @@ export function galaxyFixture(perPlan = 12): Galaxy {
   OUTCOMES.forEach(([part, title, state], i) => {
     nodes.push({ id: `outcome:O${i}`, kind: 'outcome', parent: `part:${part}`, title, state, progress: null, ref: { outcome_id: `O${i}` } })
   })
+  SCREENS.forEach(([part, title, state], i) => {
+    nodes.push({ id: `screen:S${i}`, kind: 'screen', parent: `part:${part}`, title, state, progress: null, ref: { element_id: `S${i}` } })
+  })
+  TABLES.forEach(([part, title, state], i) => {
+    nodes.push({ id: `table:T${i}`, kind: 'table', parent: `part:${part}`, title, state, progress: null, ref: { element_id: `T${i}` } })
+  })
   PLANS.forEach(([outcome, title, done12, state], p) => {
     const done = state === 'done' ? perPlan : Math.round((done12 / 12) * perPlan)
     const plan = `plan:W${p}`
-    nodes.push({ id: plan, kind: 'plan', parent: `outcome:O${outcome}`, title, state, progress: { done, total: perPlan }, ref: { workflow_id: `W${p}`, version: 1 } })
+    nodes.push({ id: plan, kind: 'plan', parent: `part:${OUTCOMES[outcome]![0]}`, title, state, progress: { done, total: perPlan }, ref: { workflow_id: `W${p}`, version: 1 } })
     links.push({ from: plan, to: `outcome:O${outcome}`, kind: 'serves' })
     for (let n = 1; n <= perPlan; n++) {
       const id = `task:W${p}:${n}`
       nodes.push({ id, kind: 'task', parent: plan, title: TASKS[(n - 1) % TASKS.length]! + (n > TASKS.length ? ` ${n}` : ''), state: taskState(n, done, state), progress: null, ref: { workflow_id: `W${p}`, version: 1, task: n } })
       if (n > 1 && n <= 12) links.push({ from: id, to: `task:W${p}:${n - 1}`, kind: 'needs' })
     }
-  })
-  SCREENS.forEach(([part, title, state], i) => {
-    nodes.push({ id: `screen:S${i}`, kind: 'screen', parent: `part:${part}`, title, state, progress: null, ref: { element_id: `S${i}` } })
-  })
-  TABLES.forEach(([part, title, state], i) => {
-    nodes.push({ id: `table:T${i}`, kind: 'table', parent: `part:${part}`, title, state, progress: null, ref: { element_id: `T${i}` } })
   })
   const link = (from: string, to: string, kind: GalaxyLink['kind']) => links.push({ from, to, kind })
   link('screen:S0', 'screen:S1', 'leads_to'); link('screen:S1', 'screen:S2', 'leads_to'); link('screen:S8', 'screen:S9', 'leads_to')
