@@ -1,0 +1,19 @@
+# The project drawn as a galaxy at /projects/$projectId/galaxy, loaded only when
+# opened: parts are solar systems, what they hold are planets, tasks are moons.
+#
+# Trap: a body's place comes from the hierarchy and the order the daemon sends
+# siblings in. Nothing is simulated; do not sort siblings here, or an added item
+# moves the ones already drawn.
+#
+# Trap: the canvas draws only when something changes (frameloop="demand"). Whatever
+# changes what is drawn must invalidate.
+#
+# Picking and labels work in screen space; labels are HTML so the browser shapes
+# Arabic. The outline is the same project for a keyboard, a screen reader, and a
+# browser without WebGL, and every node stays reachable through it.
+
+name: web-galaxy
+version: 1
+status: current
+source: web/src/app/galaxy
+data: "galaxyQuery reads GET /api/projects/{id}/galaxy under the project state's read keys, so the events that refresh state refetch it."

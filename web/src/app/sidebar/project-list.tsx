@@ -4,7 +4,7 @@
 import { cn } from 'cn'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from '@tanstack/react-router'
-import { ChevronRight, Clock, Folder, FolderOpen, Layers, Plus, Settings } from 'lucide-react'
+import { ChevronRight, Clock, Folder, FolderOpen, Layers, Orbit, Plus, Settings } from 'lucide-react'
 import { waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import { projectsQuery } from '@/api/projects'
@@ -61,6 +61,12 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
                     <Clock className="size-3.5 shrink-0" aria-hidden />
                     Waiting for you
                     {waiting > 0 && <span className="ml-auto rounded-full bg-warning/15 px-1.5 text-warning">{waiting}</span>}
+                  </Link>
+                  <Link to="/projects/$projectId/galaxy" params={{ projectId: project.id }}
+                    className="ml-6 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+                    activeProps={{ 'aria-current': 'page', className: 'pill-active font-medium text-sidebar-foreground' }}>
+                    <Orbit className="size-3.5 shrink-0 text-accent-line/80" aria-hidden />
+                    Galaxy
                   </Link>
                   <ThreadList
                     projectId={project.id}
