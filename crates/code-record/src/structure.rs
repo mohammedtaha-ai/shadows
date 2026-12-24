@@ -194,7 +194,11 @@ impl Rules {
             let (Some(Some(to)), true) = (to.first(), to.windows(2).all(|p| p[0] == p[1])) else {
                 continue;
             };
-            if self.layout.may_use(&from, to) {
+            // Asked of a layer it may use, which hands it on: that layer answers for it.
+            let through = used.through.as_deref().and_then(&mut layer);
+            if self.layout.may_use(&from, to)
+                || through.is_some_and(|named| self.layout.may_use(&from, &named))
+            {
                 continue;
             }
             let named = to.to_string();

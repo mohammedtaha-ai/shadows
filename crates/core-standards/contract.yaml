@@ -5,6 +5,9 @@
 # Invocation selection belongs to Turns; this service loads only its own versions.
 # A replay precedes validation and liveness so removal cannot change its result.
 # Saves append foundation JournalEntry values without depending on Events.
+# `exceptions.rs` owns the structure's exceptions: an agent's waits (`asked`), only the
+# person grants, and at most one stands for a path and a layer. `enforce_in` answers
+# whether a new violation refuses a report.
 name: standards
 version: 1
 status: current
@@ -15,6 +18,7 @@ modules:
   error.rs: standards refusals
   model.rs: public standards values
   base.rs: bundled base parsing
+  exceptions.rs: where a project may break its structure, and who allowed it
   standards.yaml: bundled standards definition
   validation.rs: additions validation
   store/mod.rs: immutable additions persistence

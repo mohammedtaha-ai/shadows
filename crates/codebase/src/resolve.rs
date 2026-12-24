@@ -147,8 +147,10 @@ impl Resolver {
     }
 
     /// The files `name` stands for in `from`: one, or for a whole package or
-    /// namespace one of each folder that holds it. Never `from` itself.
-    pub(super) fn targets(&self, from: &str, name: &str) -> Vec<String> {
+    /// namespace one of each folder that holds it, never `from` itself; and the file
+    /// the name was read from when that one only hands it on.
+    pub(super) fn targets(&self, from: &str, name: &str) -> (Vec<String>, Option<String>) {
+        let mut through = None;
         let one = |path: Option<String>| path.into_iter().collect::<Vec<_>>();
         let mut found = match Language::of(from).map(Language::name).unwrap_or_default() {
             "javascript" | "typescript" | "tsx" | "vue" | "svelte" | "astro" | "html" => {
@@ -156,7 +158,10 @@ impl Resolver {
             }
             "python" => one(self.python(from, name)),
             "go" => one(self.go(name)),
-            "rust" => one(self.rust(from, name)),
+            "rust" => one(self.rust(from, name).map(|(file, named)| {
+                through = (named != file && named != from).then_some(named);
+                file
+            })),
             "php" => match name.strip_prefix("./") {
                 Some(path) => one(self.at(folder(from), path)),
                 None => one(self.php(name)),
@@ -181,7 +186,7 @@ impl Resolver {
             _ => Vec::new(),
         };
         found.retain(|path| path != from);
-        found
+        (found, through)
     }
 
     /// The indexed file at `path` under `dir`, or `None`.
@@ -427,14 +432,15 @@ impl Resolver {
 
     // ---- Rust
 
-    fn rust(&self, from: &str, name: &str) -> Option<String> {
+    /// The file that defines `name`, and the one it is asked of.
+    fn rust(&self, from: &str, name: &str) -> Option<(String, String)> {
         let parts: Vec<&str> = name.split("::").filter(|p| !p.is_empty()).collect();
         self.rust_path(from, &parts, 0)
     }
 
     /// Where the thing `parts` name in `from` is defined, through what other
     /// modules hand on (`pub use`).
-    fn rust_path(&self, from: &str, parts: &[&str], depth: u8) -> Option<String> {
+    fn rust_path(&self, from: &str, parts: &[&str], depth: u8) -> Option<(String, String)> {
         if depth > REEXPORTS_MAX {
             return None;
         }
@@ -491,12 +497,12 @@ impl Resolver {
             (dir, file, rest, entered) = (below, module, after, true);
         }
         let name = match rest.first() {
-            None | Some(&"*") => return Some(file),
+            None | Some(&"*") => return Some((file.clone(), file)),
             Some(name) => *name,
         };
         let known = self.files.get(&file)?;
         if known.defined.contains(name) {
-            return Some(file);
+            return Some((file.clone(), file));
         }
         // Not here: the module hands it on from another, by name or all of it.
         let handed = |import: &&shadows_index::Import| {
@@ -504,8 +510,8 @@ impl Resolver {
         };
         for import in known.imports.iter().filter(handed) {
             let parts: Vec<&str> = import.name.split("::").collect();
-            if let Some(found) = self.rust_path(&file, &parts, depth + 1) {
-                return Some(found);
+            if let Some((found, _)) = self.rust_path(&file, &parts, depth + 1) {
+                return Some((found, file));
             }
         }
         for import in &known.imports {
@@ -514,15 +520,15 @@ impl Resolver {
             };
             let mut parts: Vec<&str> = module.split("::").collect();
             parts.push(name);
-            if let Some(found) = self.rust_path(&file, &parts, depth + 1)
+            if let Some((found, _)) = self.rust_path(&file, &parts, depth + 1)
                 && self.files[&found].defined.contains(name)
             {
-                return Some(found);
+                return Some((found, file));
             }
         }
         // A macro may write it. In a module of its own the module is the answer;
         // a crate's root only says that the name is somewhere.
-        entered.then_some(file)
+        entered.then(|| (file.clone(), file))
     }
 
     fn rust_module(&self, path: &str) -> Option<String> {

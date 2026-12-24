@@ -2,7 +2,7 @@
 //! for texts that are not on disk, and as the small survey a person or an agent
 //! reads in place of the code.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 
 use shadows_index::Language;
@@ -14,8 +14,8 @@ use crate::model::{FileUse, FolderUse, Imports, IndexState, Survey, SurveyFolder
 use core_projects::ProjectId;
 
 /// The most folders and the most pairs of them one survey names.
-const FOLDERS_MAX: usize = 150;
-const PAIRS_MAX: usize = 200;
+const FOLDERS_MAX: usize = 100;
+const PAIRS_MAX: usize = 120;
 /// Names a survey gives of one folder, and files of one pair.
 const NAMES: usize = 3;
 const PAIR_EXAMPLES: usize = 2;
@@ -103,15 +103,16 @@ impl Resolver {
         let mut unresolved = Vec::new();
         let mut found = Vec::new();
         for import in imports {
-            let targets = self.targets(path, &import.name);
+            let (targets, through) = self.targets(path, &import.name);
             if targets.is_empty() {
                 unresolved.push(import.name.clone());
-            } else if seen.insert(targets.clone()) {
+            } else if seen.insert((targets.clone(), through.clone())) {
                 found.push(FileUse {
                     path: path.to_string(),
                     line: import.line,
                     name: import.name.clone(),
                     targets,
+                    through,
                 });
             }
         }
@@ -132,28 +133,57 @@ impl Resolver {
     }
 }
 
+/// The folders a survey names, "" among them: the whole tree when it is small, else
+/// opened where the most files are until there are enough. True when some stay shut.
+fn named_folders<'p>(files: impl Iterator<Item = &'p str>) -> (HashSet<&'p str>, bool) {
+    // Each folder's files, those under it with them, and the folders right in it.
+    let mut held: HashMap<&str, (usize, BTreeSet<&str>)> = HashMap::new();
+    for path in files {
+        let mut at = folder(path);
+        held.entry(at).or_default().0 += 1;
+        while !at.is_empty() {
+            let up = folder(at);
+            let above = held.entry(up).or_default();
+            above.0 += 1;
+            above.1.insert(at);
+            at = up;
+        }
+    }
+    let mut named = HashSet::from([""]);
+    let mut shut = BTreeSet::from([(held.get("").map_or(0, |h| h.0), "")]);
+    let mut folded = false;
+    while let Some((_, at)) = shut.pop_last() {
+        let inside = held.get(at).map(|h| &h.1).into_iter().flatten();
+        let inside: Vec<&str> = inside.copied().collect();
+        if named.len() + inside.len() > FOLDERS_MAX {
+            folded = true;
+            continue;
+        }
+        for one in inside {
+            named.insert(one);
+            shut.insert((held[one].0, one));
+        }
+    }
+    (named, folded)
+}
+
 fn survey(
     index: IndexState,
     resolver: &Resolver,
     symbols: Vec<(String, String, String, bool)>,
 ) -> Survey {
-    let depth = |path: &str| folder(path).split('/').filter(|p| !p.is_empty()).count();
-    let deepest = resolver.files().keys().map(|p| depth(p)).max().unwrap_or(0);
-    let shown = |path: &str, levels: usize| {
-        let parts: Vec<&str> = folder(path).split('/').take(levels).collect();
-        parts.join("/")
+    let (named, folded) = named_folders(resolver.files().keys().map(String::as_str));
+    // The nearest named folder above a file.
+    let shown = |path: &str| {
+        let mut at = folder(path);
+        while !named.contains(at) {
+            at = folder(at);
+        }
+        at.to_string()
     };
-    let folders_at = |levels: usize| {
-        let all: BTreeSet<String> = resolver.files().keys().map(|p| shown(p, levels)).collect();
-        all.len()
-    };
-    let levels = (0..=deepest)
-        .rev()
-        .find(|levels| folders_at(*levels) <= FOLDERS_MAX)
-        .unwrap_or(0);
     let mut folders: BTreeMap<String, SurveyFolder> = BTreeMap::new();
     for path in resolver.files().keys() {
-        let at = shown(path, levels);
+        let at = shown(path);
         let folder = folders.entry(at.clone()).or_insert_with(|| SurveyFolder {
             path: at,
             files: 0,
@@ -164,7 +194,7 @@ fn survey(
         folder.files += 1;
     }
     for (path, name, kind, public) in symbols {
-        let Some(folder) = folders.get_mut(&shown(&path, levels)) else {
+        let Some(folder) = folders.get_mut(&shown(&path)) else {
             continue;
         };
         folder.symbols += 1;
@@ -176,8 +206,16 @@ fn survey(
     let (found, unresolved) = resolver.all();
     let mut pairs: HashMap<(String, String), FolderUse> = HashMap::new();
     for used in &found {
-        for target in &used.targets {
-            let (from, to) = (shown(&used.path, levels), shown(target, levels));
+        // A crate or a module that hands a name on is the one that is used.
+        let named = (used.through.iter()).filter(|file| shown(file) != shown(&used.path));
+        let named: Vec<&String> = named.collect();
+        let targets = if named.is_empty() {
+            used.targets.iter().collect()
+        } else {
+            named
+        };
+        for target in targets {
+            let (from, to) = (shown(&used.path), shown(target));
             if from == to {
                 continue;
             }
@@ -190,19 +228,17 @@ fn survey(
                     examples: Vec::new(),
                 });
             pair.count += 1;
-            if pair.examples.len() < PAIR_EXAMPLES {
-                pair.examples
-                    .push(format!("{}:{} uses {target}", used.path, used.line));
+            let example = format!("{}:{} uses {target}", used.path, used.line);
+            if pair.examples.len() < PAIR_EXAMPLES && !pair.examples.contains(&example) {
+                pair.examples.push(example);
             }
         }
     }
     let mut uses: Vec<FolderUse> = pairs.into_values().collect();
     uses.sort_by(|a, b| (b.count, &a.from, &a.to).cmp(&(a.count, &b.from, &b.to)));
     let mut notes = Vec::new();
-    if levels < deepest {
-        notes.push(format!(
-            "folders deeper than {levels} levels are counted in the one above"
-        ));
+    if folded {
+        notes.push("the smaller deep folders are counted in the one above them".to_string());
     }
     if uses.len() > PAIRS_MAX {
         notes.push(format!(

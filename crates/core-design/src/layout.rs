@@ -67,13 +67,14 @@ impl std::fmt::Display for LayerName {
 }
 
 impl ProjectLayout {
-    /// The layer whose place holds `path`: the deepest place wins. None for a file
+    /// The layer whose place holds `path`: the deepest place wins, and of two as deep
+    /// the one that names more of it without a `{module}`. None for a file
     /// that no layer holds, one that a deeper part owns, and one that two layers
     /// hold at the same place: nothing says which rule is its own.
     pub fn layer_of(&self, path: &str) -> Option<LayerName> {
         let path = segments(path)?;
-        let mut found: Option<(usize, Option<LayerName>)> = None;
-        let mut hold = |depth: usize, name: Option<LayerName>| match &mut found {
+        let mut found: Option<((usize, usize), Option<LayerName>)> = None;
+        let mut hold = |depth: (usize, usize), name: Option<LayerName>| match &mut found {
             Some((held, _)) if *held > depth => {}
             Some((held, at)) if *held == depth => {
                 if name.is_some() && *at != name {
@@ -86,7 +87,7 @@ impl ProjectLayout {
             if let Some(prefix) = segments(&part.folder)
                 && path.starts_with(&prefix)
             {
-                hold(prefix.len(), None);
+                hold((prefix.len(), 0), None);
             }
             let kind = part.kind.as_deref().unwrap_or_default().trim();
             for layer in &part.layers {
@@ -95,7 +96,10 @@ impl ProjectLayout {
                     && holds(&place, &path)
                 {
                     let (part, layer) = (kind.to_string(), layer.id.clone());
-                    hold(place.len(), Some(LayerName { part, layer }));
+                    let exact = (place.iter())
+                        .filter(|segment| !segment.contains(crate::map_rules::MODULE_MARKER))
+                        .count();
+                    hold((place.len(), exact), Some(LayerName { part, layer }));
                 }
             }
         }

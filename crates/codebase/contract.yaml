@@ -21,6 +21,14 @@
 # reader that read a file: raising `shadows_index::VERSION` reads every file once
 # more, and a database from before the index fills itself the same way.
 #
+# `code_import` holds what each file imports, by the names it writes, and
+# `code_file.package` the package it declares. Which file a name stands for is
+# found when it is asked (`resolve.rs`, with the project's own settings read by
+# `settings.rs`), since other files decide it; a name nothing places is
+# unresolved, never guessed. `imports`, `imports_of` and `survey` answer from it.
+# Trap: an import is not every use. A class of the same PHP, Java or C# namespace,
+# a Rails constant and a framework's injected class need none and are not seen.
+#
 # Two functions hold the indexing rules and every path that indexes goes
 # through them: `keeps` (the walk's filter) and `read_file` (one file checked,
 # read and parsed). The scan reads four files at a time and writes them in

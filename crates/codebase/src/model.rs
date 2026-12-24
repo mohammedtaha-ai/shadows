@@ -324,6 +324,8 @@ pub struct FileUse {
     pub name: String,
     /// One file, or for a whole package or namespace one of each folder holding it.
     pub targets: Vec<String>,
+    /// The file the name is asked of, when that one hands it on from the target.
+    pub through: Option<String>,
 }
 
 /// What one text imports.
