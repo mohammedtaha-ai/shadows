@@ -242,6 +242,11 @@ impl ServerHandler for Shadows {
                 router
             }
         };
+        if let (Some(tool), Some(arguments)) =
+            (router.get(&request.name), request.arguments.as_mut())
+        {
+            crate::lenient::read_as(&tool.input_schema, arguments);
+        }
         router
             .call(ToolCallContext::new(self, request, context))
             .await

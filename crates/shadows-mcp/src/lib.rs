@@ -21,6 +21,7 @@ mod environment_tools;
 mod external_tools;
 mod guide_tools;
 mod identity_tools;
+mod lenient;
 mod mockup_tools;
 mod plan_tools;
 mod record_tools;
