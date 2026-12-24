@@ -1,5 +1,5 @@
 //! One job: a project's code on disk — the `Codebase` service. It walks
-//! a project's folder into SQLite, keeps it current while the project is
+//! a project's folder into SQLite, with what each file defines, keeps it current while the project is
 //! active, runs the language servers its files want, and answers its
 //! questions through them.
 //!
@@ -7,7 +7,8 @@
 //! indexing of one file, `scope` who may read what, `watch` one active
 //! project's worker, `active` which projects have one, `links` the links as
 //! commands, `inventory` the paged file list, `inputs` the real-path check
-//! of a project path, `lsp` the language servers.
+//! of a project path, `symbols` the questions the symbol index answers, `lsp`
+//! the language servers.
 
 mod active;
 mod content;
@@ -20,6 +21,7 @@ mod scan;
 mod scope;
 mod source;
 mod store;
+mod symbols;
 mod watch;
 
 use std::path::PathBuf;
@@ -28,9 +30,10 @@ use std::time::Duration;
 
 pub use active::ActiveHold;
 pub use model::{
-    AddedServer, CodebaseConfig, IndexState, InventoryEntry, InventoryKind, InventoryPage,
-    InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion, ProjectLink,
-    ProjectStatus, ServerState, ServerStatus, Skipped,
+    AddedServer, CodeSymbol, CodebaseConfig, IndexState, InventoryEntry, InventoryKind,
+    InventoryPage, InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion,
+    ProjectLink, ProjectStatus, ServerState, ServerStatus, Skipped, SymbolHits, SymbolMatch,
+    SymbolQuery,
 };
 pub use scope::Asker;
 

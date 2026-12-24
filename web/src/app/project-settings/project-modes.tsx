@@ -11,10 +11,12 @@ import { saveProjectAnswer } from '@/api/projects'
 import { ErrorLine } from '../error-line'
 import { useMessages } from '@/i18n'
 import { projectSettingsMessages } from './messages'
+import { useSettingNames } from '@/app/setting-names'
 
 type Allowed = Record<string, string[]>
 
 export function ProjectModes({ project }: { project: Project }) {
+  const names = useSettingNames()
   const queryClient = useQueryClient()
   const t = useMessages(projectSettingsMessages)
   const harnesses = useQuery(harnessesQuery).data
@@ -71,7 +73,7 @@ export function ProjectModes({ project }: { project: Project }) {
               </p>
             ) : (
               <>
-                {h.modes.map((m) => (
+                {names.named('mode', h.modes).map((m) => (
                   <label key={m.id} className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"

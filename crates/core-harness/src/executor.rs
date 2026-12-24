@@ -144,32 +144,27 @@ impl Harness {
 
 #[cfg(test)]
 mod tests {
-    use super::{FILE, parse};
+    use super::parse;
 
     #[test]
     fn each_harness_gets_its_tools_section() {
-        use super::ExecutorSession;
+        use super::{CLAUDE_TOOLS, CODEX_TOOLS, ExecutorSession};
 
-        let claude = ExecutorSession::instructions("claude-code");
-        let codex = ExecutorSession::instructions("codex");
-        for instructions in [&claude, &codex] {
-            assert!(instructions.starts_with("[Shadows] You are an executor."));
-        }
-        assert!(claude.contains("Never use Python"));
-        assert!(claude.contains("MultiEdit"));
-        assert!(codex.contains("apply_patch"));
-        assert!(!codex.contains("MultiEdit"));
-    }
-
-    #[test]
-    fn the_executor_reports_commands_and_leaves_its_writes_clean() {
-        for text in [
-            "you ran (tests, build, lint) with its exit code",
-            "Do not paste file contents",
-            "not even a change of line endings",
-            "Shadows refuses an empty commit",
+        // The two sections name different tools, so a swapped file fails here.
+        assert!(CLAUDE_TOOLS.contains("Claude Code") && !CLAUDE_TOOLS.contains("apply_patch"));
+        assert!(CODEX_TOOLS.contains("apply_patch") && !CODEX_TOOLS.contains("Claude Code"));
+        for (harness, own, other) in [
+            ("claude-code", CLAUDE_TOOLS, CODEX_TOOLS),
+            ("codex", CODEX_TOOLS, CLAUDE_TOOLS),
         ] {
-            assert!(FILE.contains(text), "{text}");
+            let body = ExecutorSession::instructions(harness);
+            assert!(
+                body.starts_with("[Shadows] You are an executor."),
+                "{harness}: {body}"
+            );
+            assert_eq!(body.matches(own.trim()).count(), 1, "{harness}: {body}");
+            assert!(!body.contains(other.trim()), "{harness}: {body}");
+            assert!(!body.contains("{executor_tools}"), "{harness}: {body}");
         }
     }
 
@@ -192,7 +187,6 @@ mod tests {
         );
         assert!(body.starts_with("[Shadows] You are an executor."), "{body}");
         assert!(body.contains("## Tools"), "{body}");
-        assert!(body.contains("Never use Python"), "{body}");
         assert!(!body.contains("tools:"), "{body}");
     }
 

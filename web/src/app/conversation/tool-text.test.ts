@@ -17,6 +17,7 @@ describe('toolText', () => {
     }
     expect(toolText('mcp__shadows__plan_show')).toBeNull()
   })
+
   it('an unknown Shadows tool never shows its mcp__ prefix', () => {
     expect(toolText('mcp__shadows__brand_new')).toBe('Used Shadows: brand_new')
     expect(toolText('mcp__shadows__constructor')).toBe('Used Shadows: constructor')

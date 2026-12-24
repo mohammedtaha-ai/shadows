@@ -1,7 +1,7 @@
 //! Designer reads join recorded requirements with the current project on disk.
 use crate::{TargetFilter, Turns, TurnsError, design_targets::Evidence};
 use core_db::StorageError;
-use core_design::{DecisionState, Design, MockupQuery};
+use core_design::{DecisionState, Design, ElementContent, MockupQuery};
 use core_grants::{Grant, Grants};
 use core_threads::{DesignOrigin, DesignScreenRef, Threads};
 use serde_json::{Value, json};
@@ -51,7 +51,7 @@ impl Turns {
             let selection = row.targets.iter().find(|s| s.screen == target.screen);
             if let Some(selected) = selection {
                 target.tasks = ev.matches(&selected.screen, selected.task.as_ref(), linked);
-                target.eligible = !target.tasks.is_empty();
+                target.eligible = selected.task.is_none() || !target.tasks.is_empty();
                 if target.eligible {
                     target.reason = None
                 }
@@ -90,6 +90,7 @@ impl Turns {
                 }
                 item["source"] = json!(availability);
                 item["decisions"] = self.accepted_decisions(p).await?;
+                item["flows"] = self.screen_flows(p, &target.screen.id).await?;
                 item["approved_mockups"] = self.approved_mockups(p, &target.screen.id).await?;
                 return Ok(item);
             }
@@ -121,6 +122,27 @@ impl Turns {
                         "decision": d.decision,
                     })
                 })
+                .collect::<Vec<_>>()
+        ))
+    }
+
+    /// The business flows that pass through a Screen: what it must let a person do, and what can
+    /// go wrong there.
+    async fn screen_flows(
+        &self,
+        p: &core_projects::ProjectId,
+        screen: &str,
+    ) -> Result<Value, TurnsError> {
+        let elements = self.design.elements(p).await?;
+        Ok(json!(
+            elements
+                .iter()
+                .filter(|e| !e.deleted)
+                .filter(|e| match &e.content {
+                    ElementContent::Flow(flow) => flow.screens.iter().any(|s| s == screen),
+                    _ => false,
+                })
+                .map(|e| json!({"id": e.id, "content": e.content}))
                 .collect::<Vec<_>>()
         ))
     }

@@ -1,14 +1,10 @@
 //! A Planner reads the workspace a person wrote, and cannot write it.
-use serde_json::json;
-use shadows_core::testing::acp;
-use shadows_core::{DesignOp, PartContent, PartId, VisionField};
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::plan;
 use listening::{listening_app, ok, thread_client};
+use serde_json::json;
+use shadows_core::{DesignOp, PartContent, PartId, VisionField};
 #[path = "workspace_mcp/approval.rs"]
 mod approval;
 #[path = "workspace_mcp/delivery.rs"]
@@ -50,41 +46,6 @@ async fn map_propose_before_a_complete_vision_answers_stage_blocked() {
     assert!(text.starts_with("STAGE_BLOCKED:"), "{text}");
     l.app.core.turns().stop(&op).await.unwrap();
     client.cancel().await.unwrap();
-    app::shut_down_app(l.app).await;
-}
-
-#[tokio::test]
-async fn the_planner_proposes_vision_cards_but_an_external_agent_cannot() {
-    let l = listening_app().await;
-    shadows_core::AppCore::design_for_tests(l.app.storage.clone())
-        .seed_map_for_tests(&l.app.project)
-        .await
-        .unwrap();
-    let op = app::start_settled(&l.app, "hang").await;
-    for _ in 0..200 {
-        if l.app.handles.running_for(&l.app.thread).await.as_ref() == Some(&op) {
-            break;
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(25)).await;
-    }
-    let planner = thread_client(&l, &l.app.thread).await;
-    let result = ok(
-        &planner,
-        "vision_propose",
-        json!({"action":"add","field":"goals","text":"Ship"}),
-    )
-    .await;
-    assert_eq!(result["status"], "Pending");
-    assert_eq!(
-        l.app
-            .core
-            .design()
-            .vision(&l.app.project)
-            .await
-            .unwrap()
-            .revision,
-        0
-    );
     app::shut_down_app(l.app).await;
 }
 

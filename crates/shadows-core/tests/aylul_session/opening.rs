@@ -279,6 +279,28 @@ async fn reserved_variable_row_fails_opening() {
         .unwrap();
 }
 
+#[tokio::test]
+async fn a_projects_variables_never_reach_an_aylul_session() {
+    let w = world().await;
+    let project = w.core.agents().assistant_project().await.unwrap();
+    for name in ["CLAUDE_CODE_MAX_CONTEXT_TOKENS", "CLAUDE_CODE_EXECUTABLE"] {
+        w.core
+            .environment()
+            .set_secret(format!("set-{name}"), &project, name, "synthetic")
+            .await
+            .unwrap();
+    }
+    let report = reply(&w, &w.thread, "fake-large", "high").await;
+    assert_ne!(report["context_tokens"], "synthetic");
+    assert_ne!(report["claude"], "synthetic");
+    assert_eq!(report["has_token"], true);
+
+    w.core
+        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
+        .await
+        .unwrap();
+}
+
 async fn provider_window(w: &World, size: u32) {
     let input = serde_json::from_value(json!({"preset":"minimax","models":[
         {"id":"fake-large","context_window":1000},

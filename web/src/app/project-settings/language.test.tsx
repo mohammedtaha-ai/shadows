@@ -10,6 +10,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { savePersonAnswer, type Person } from '@/api/person'
 import { I18nProvider } from '@/i18n'
+import { heldProject, projectFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
 import { ConfirmPanel } from '../confirm-panel'
@@ -46,15 +47,15 @@ async function mount(node: ReactNode, language: string | null): Promise<void> {
 }
 
 /** Mounts the real routes at the project settings page under the real provider. */
-async function openPage(language: string): Promise<void> {
+async function openPage(language: string, page = PAGE, changed: Record<string, unknown> = {}): Promise<void> {
   vi.stubGlobal('EventSource', FakeSource)
-  const routes = answers({ person: person(language) })
+  const routes = { ...answers({ person: person(language) }), ...changed }
   vi.stubGlobal('fetch', async (request: Request) => {
     const answer = routes[`${request.method} ${new URL(request.url).pathname}`]
     if (answer === undefined) return new Response('no such route', { status: 404 })
     return typeof answer === 'function' ? (answer as (r: Request) => Response | Promise<Response>)(request) : Response.json(answer)
   })
-  window.history.replaceState(null, '', PAGE)
+  window.history.replaceState(null, '', page)
   const { I18nProvider: Provider } = await import('@/i18n')
   const router = await loadTestRouter()
   const { RouterProvider } = await import('@tanstack/react-router')
@@ -78,6 +79,18 @@ describe('project settings language', () => {
     expect(document.querySelector('nav[aria-label="أقسام إعدادات المشروع"]')).not.toBeNull()
     await until(() => text().includes('يحتوي هذا المشروع على محادثة واحدة. احذفها من الشريط الجانبي أولًا.'))
     expect(document.documentElement.dir).toBe('rtl')
+  })
+
+  it.each([['full', projectFixture], ['focused', heldProject]])('names and explains the agents’ tools switch in Arabic when they are %s', async (tools, saved) => {
+    const label = 'يحتفظ الوكلاء بكل ما يأتي مع سطر أوامرهم'
+    const toggle = () => document.querySelector<HTMLInputElement>(`input[role="switch"][aria-label="${label}"]`)
+    await openPage('ar', '/projects/p1/settings?section=agents', { 'GET /api/projects': [saved] })
+    await until(() => toggle() !== null)
+    expect(toggle()!.checked).toBe(tools === 'full')
+    const shown = toggle()!.closest('.surface-panel')!.textContent!
+    expect(shown.length).toBeGreaterThan(label.length)
+    // Product and protocol names stay as they are; nothing else is in Latin letters.
+    expect(shown.replace(/Claude Code|Codex|Shadows|MCP/g, '')).not.toMatch(/[A-Za-z]/)
   })
 
   it('keeps every English text and accessible name under en', async () => {

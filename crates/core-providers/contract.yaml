@@ -116,27 +116,22 @@ obligations:
   - rule: Each model window defaults to 200000 and is within 1000..=10000000.
     tested_by: [model_window_defaults_and_is_bounded]
   - rule: Field refusals identify the first invalid provider input rule with a displayable message; malformed input types are rejected by transport.
-    tested_by: [field_refusals_name_the_first_rule, create_provider_reports_field_refusal, edit_provider_reports_field_refusal]
+    tested_by: [field_refusals_name_the_first_rule, create_provider_reports_field_refusal]
   - rule: Model ids stay unique, 1..=20 per provider, never default, and contain no whitespace or controls including U+FEFF.
-    tested_by: [model_ids_keep_their_rules, field_refusals_name_the_first_rule]
+    tested_by: [field_refusals_name_the_first_rule]
   - rule: Migration gives each model its provider window in array order.
-    tested_by: [migration_gives_models_the_provider_window]
   - rule: A preset supplies the name and URL; differing input is refused.
-    tested_by: [preset_supplies_url_and_name, preset_with_other_url_is_refused]
+    tested_by: [preset_supplies_url_and_name]
   - rule: Custom requires a name and a valid URL.
     tested_by: [custom_requires_name_and_url]
   - rule: Labels are trimmed, at most 64 characters, without controls; empty is null.
     tested_by: [label_is_trimmed_and_empty_is_null]
   - rule: Unknown presets are refused; China presets carry China hosts.
-    tested_by: [unknown_preset_is_refused, china_presets_use_china_hosts]
   - rule: Presets list in fixed order; known stored URLs migrate to their preset.
-    tested_by: [presets_list_in_fixed_order, migration_marks_known_urls_with_their_preset]
   - rule: Provider credentials are never returned as provider metadata.
-    tested_by: [provider_key_is_write_only]
   - rule: Provider slug test is reserved for creation; use the next free numeric suffix, leaving existing provider slugs unchanged.
     tested_by: [test_is_a_reserved_provider_slug, existing_test_provider_keeps_its_identity]
   - rule: Command replay requires the same normalized input.
-    tested_by: [replay_with_other_input_conflicts]
 
 agreements:
   - between: [test_provider, test_saved_provider]

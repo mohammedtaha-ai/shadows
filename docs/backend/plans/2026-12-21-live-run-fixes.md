@@ -1,9 +1,9 @@
 # Fixes from the Nabd live run: Plan
 
 Status: §1 and §2 are **on `main`** in PR #86 (`a8b8610`) and no longer hold open tasks; their full text is in Git at
-`6830196`. In §3, L2 is **on `main`** in PR #87 (`e94efa9`). L4 is implemented on the local branch.
-L1 and L3 were **decided** by Mohammed on 2026-12-21 and are **not built**: each Large fix needs its own plan, approved by Mohammed, before it enters
-`docs/backend/stages.md`. This file stays until L1, L3, L4 and L5 are built or replanned.
+`6830196`. In §3, L2 is **on `main`** in PR #87 (`e94efa9`). L4 is **on `main`** in PR #88 (`7c3ad7c6`).
+L1's plan is approved and its tasks are in stages. L3 was **decided** by Mohammed on 2026-12-21 and is **not built**: each Large fix needs its own plan, approved by Mohammed, before it enters
+`docs/backend/stages.md`. This file stays until L1, L3 and L5 are built or replanned.
 
 **Source:** [the Nabd live run findings](../../evidence/2026-12-21-nabd-live-run.md),
 2026-12-19 → 21, items 1–58. Each task cites the findings it answers as `(F12)`.
@@ -42,6 +42,8 @@ Built, and removed from the stages files (their Shipped table row names this mer
 ## 3 · Large fixes (decided by Mohammed 2026-12-21; each gets its own plan before stages)
 
 ### L1 · Wake the Planner less (F2, F9, F15, F29, F32, F46)
+
+Its plan is approved (2026-12-23) and decides where it differs from this text: [L1](2026-12-23-l1-wake-the-planner-less.md).
 
 The Opus Planner thread was about 92% of the run's cache-read tokens (28.0M of 30.4M). Its
 context reached 365k and was compacted mid-plan. Each wake re-reads the thread.
@@ -129,8 +131,8 @@ tasks' checks then read "inconclusive". **Options:**
 (b) fits what we saw and is smaller. (a) also allows truly parallel work. Either way, Stop
 asks for confirmation and says what happens to the files.
 
-**Decided (2026-12-21):** (b), with the Stop confirmation. [Its plan](2026-12-21-l4-save-a-stopped-attempt.md)
-is implemented locally (B-321 to B-326, F-200, F-201), including the file list per attempt.
+**Decided (2026-12-21):** (b), with the Stop confirmation. Its plan `docs/backend/plans/2026-12-21-l4-save-a-stopped-attempt.md`
+at `7c3ad7c6` is on `main` (B-321 to B-326, F-200, F-201), including the file list per attempt.
 
 ### L5 · One map of the project, from its goals to its files (Mohammed, 2026-12-21)
 

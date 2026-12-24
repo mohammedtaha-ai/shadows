@@ -109,7 +109,7 @@ impl PlansStore {
                                 previous: Some(&frozen.id),
                                 reason: Some(reason),
                             };
-                            let before = frozen.content();
+                            let before = frozen.approved_content();
                             match insert_version(conn, &by, copy, &before, &ts).await {
                                 Err(StorageError::Constraint(m)) if m.contains(ONE_DRAFT) => {
                                     the_draft(conn, &frozen.plan_id).await?
@@ -308,7 +308,9 @@ async fn insert_version(
 ) -> Result<WorkflowId, StorageError> {
     let id = WorkflowId::generate();
     let (thread, operation, grant) = match by.writer {
-        Writer::Planner { thread, .. } => (Some(thread.as_str()), by.operation, None),
+        Writer::Planner { thread, .. } | Writer::Designer { thread, .. } => {
+            (Some(thread.as_str()), by.operation, None)
+        }
         Writer::External { grant } => (None, None, Some(grant.as_str())),
         Writer::Person => (None, None, None),
     };

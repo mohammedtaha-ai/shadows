@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { expect, it } from 'vitest'
-import { projectKeys, projectsQuery, instructionsQuery, saveProjectAnswer, saveRemovedProjectAnswer, saveInstructionsAnswer } from './projects'
+import { projectKeys, saveProjectAnswer, saveRemovedProjectAnswer, saveInstructionsAnswer, projectsQuery, instructionsQuery } from './projects'
 import type { InstructionsVersion } from './projects'
 import { projectWithModes } from '@/test/contract-fixtures'
 import { type ExternalConnection, connectionsQuery, saveConnectionAnswer } from './external-connections'
@@ -23,6 +23,7 @@ it.each(['modes', 'remove', 'instructions', 'revoke'])('%s answers survive a sta
   expect(client.getQueryData(key)).toEqual(kind === 'instructions' ? instructions : kind === 'remove' ? [] : kind === 'revoke' ? [grant] : [{ ...oldProject, allowed_modes: project.allowed_modes }])
   client.clear()
 })
+
 it('project reads retain polling identities', () => {
   expect(projectsQuery.queryKey).toEqual(['projects'])
   expect(instructionsQuery('p').queryKey).toEqual(['projects', 'p', 'instructions'])

@@ -8,7 +8,7 @@ public_api:
   useOpenSettings: "() => (section: SectionId, agent?: string) => void. Open a settings section; retain the agent only for Agents."
   useSettingsShortcut: "() => void. Ctrl+, (Cmd+, on a Mac) opens General over the current route, whatever the layout; a section already open stays."
   useCloseSettings: "() => () => void. Clear settings and agent search keys over the current route."
-  parseProjectSettingsSearch: "(search: Record<string, unknown>) => ProjectSettingsSearch. Keep only known section, agent_role, cli, panel and setup values."
+  parseProjectSettingsSearch: "(search: Record<string, unknown>) => ProjectSettingsSearch. Keep only known section, agent_role, cli and panel values."
   useChangeProjectSettings: "() => (change: Partial<ProjectSettingsSearch>) => void. Change project-settings choices over the current route."
 obligations:
   - rule: Settings actions preserve unrelated URL search values and use the current route.

@@ -21,9 +21,9 @@ use std::path::Path;
 
 use shadows_core::testing::SessionsConfig;
 
-use super::acp;
 use super::app::{App, test_app_unseeded_with, test_app_with};
 use super::plan::issue_grant;
+use shadows_core::testing::acp;
 
 /// A connected MCP client. On an external connection it also holds the
 /// connection and the project its tool calls select, as an agent would after

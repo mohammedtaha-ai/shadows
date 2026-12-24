@@ -162,6 +162,7 @@ impl Messages {
                     attachments: Vec::new(),
                     client_tab: None,
                 },
+                core_turns::BegunBy::Shadows,
             )
             .await;
         let settled = |busy| Ok(Started::Settled { busy });

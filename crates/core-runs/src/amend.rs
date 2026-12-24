@@ -15,7 +15,7 @@ use core_plans::WorkflowId;
 pub(crate) const ADDITIONS: u32 = 3;
 
 /// The turn an addition sends the executor.
-const ADDITION: &str = "The Planner reviewed your commit {sha} for task T{n} and asks for more:
+const ADDITION: &str = "The Planner reviewed your commit {sha} for task {n} and asks for more:
 
 {addition}
 
@@ -38,6 +38,8 @@ impl Runs {
         if addition.is_empty() {
             return Err(RunsError::EmptyAddition);
         }
+        let asked_by = self.asked_by(grant).await?;
+        let begun_by = self.inner.turns.begun_by(asked_by.as_ref()).await?;
         let thread = self
             .attempts(workflow, plan.version, task)
             .await?
@@ -96,9 +98,9 @@ impl Runs {
         let prompt = ADDITION
             .replace("{commit}", crate::COMMIT)
             .replace("{sha}", previous.commit.as_deref().unwrap_or_default())
-            .replace("{n}", &task.to_string())
+            .replace("{n}", &core_plans::TaskLabel(task).to_string())
             .replace("{addition}", &addition);
         drop(held);
-        self.run_turn(next, prompt).await
+        self.run_turn(next, prompt, begun_by).await
     }
 }

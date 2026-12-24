@@ -1,7 +1,5 @@
+use crate::app;
 use serde_json::json;
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
 #[tokio::test]
 async fn missing_revision_never_creates_a_planner() {
     let a = app::test_app().await;

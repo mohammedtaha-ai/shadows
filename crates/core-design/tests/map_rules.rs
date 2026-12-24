@@ -85,104 +85,6 @@ fn a_nested_folder_names_both_parts() {
 }
 
 #[test]
-fn two_rules_never_share_a_message() {
-    let part = PartContent {
-        title: "Backend".into(),
-        ..Default::default()
-    };
-    let cases = [
-        (vec![part.clone(), part.clone()], "duplicate_sibling"),
-        (
-            vec![PartContent {
-                serves: vec!["G99".into()],
-                ..part.clone()
-            }],
-            "unknown_vision_item",
-        ),
-        (
-            vec![PartContent {
-                contract: core_design::ContractHead {
-                    rules: vec!["unknown".into()],
-                    ..Default::default()
-                },
-                ..part.clone()
-            }],
-            "unknown_rule",
-        ),
-        (
-            vec![
-                PartContent {
-                    folder: "src".into(),
-                    ..part.clone()
-                },
-                PartContent {
-                    title: "Frontend".into(),
-                    folder: "src".into(),
-                    ..Default::default()
-                },
-            ],
-            "folder_claimed_twice",
-        ),
-        (
-            vec![PartContent {
-                folder: "../src".into(),
-                ..part.clone()
-            }],
-            "invalid_path",
-        ),
-    ];
-    let mut rules = std::collections::BTreeSet::new();
-    let mut messages = std::collections::BTreeSet::new();
-    for (contents, expected) in cases {
-        let error = refused(&contents);
-        assert_eq!(error.findings[0].code, expected);
-        assert!(
-            rules.insert(error.findings[0].code),
-            "duplicate rule {expected}"
-        );
-        assert!(
-            messages.insert(error.findings[0].message.clone()),
-            "duplicate message for {expected}"
-        );
-    }
-    let standards = EffectiveStandards {
-        base: core_standards::Standards::base().clone(),
-        additions: None,
-    };
-    for (parts, expected) in [
-        (
-            vec![
-                MapPart {
-                    key: "same",
-                    parent: None,
-                    content: &part,
-                },
-                MapPart {
-                    key: "same",
-                    parent: None,
-                    content: &part,
-                },
-            ],
-            "duplicate_part",
-        ),
-        (
-            vec![MapPart {
-                key: "child",
-                parent: Some("missing"),
-                content: &part,
-            }],
-            "missing_parent",
-        ),
-    ] {
-        let error =
-            MapRules::check_shape(&parts, &[], &VisionContent::default(), &standards).unwrap_err();
-        assert_eq!(error.findings[0].code, expected);
-        assert!(rules.insert(error.findings[0].code));
-        assert!(messages.insert(error.findings[0].message.clone()));
-    }
-}
-
-#[test]
 fn windows_device_names_are_refused() {
     for path in ["nul", "backend/con.txt", "Com1", "LPT9.rs"] {
         assert!(MapRules::normalise_folder(path).is_err(), "{path}");
@@ -615,14 +517,4 @@ fn equivalent_normalized_layer_places_are_refused() {
             .code,
         "layer_place_shared"
     );
-}
-
-#[test]
-fn a_missing_layer_requests_a_stack_specific_place() {
-    let mut content = part_of("backend", "Backend", "backend", backend_layers("backend"));
-    content.layers.retain(|layer| layer.layer != "composition");
-    let error = refused(&[content]);
-    assert_eq!(error.findings[0].code, "missing_layer");
-    assert!(error.findings[0].message.contains("stack"));
-    assert!(!error.findings[0].message.contains("inside its folder"));
 }

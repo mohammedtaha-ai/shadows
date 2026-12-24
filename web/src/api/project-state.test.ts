@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { ApiError, retryLost } from './error'
-import { elementRevisionsQuery, elementsQuery, projectStateQuery } from './project-state'
+import { projectStateQuery, elementsQuery, elementRevisionsQuery } from './project-state'
+import { retryLost, ApiError } from './error'
 
 afterEach(() => vi.unstubAllGlobals())
 

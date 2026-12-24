@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import type { components, paths } from './schema'
-import { client, unwrap } from './transport'
+import { client, DAEMON_URL, unwrap } from './transport'
 
 export type MockupRevision = components['schemas']['MockupRevision']
 type MockupQuery = NonNullable<paths['/api/projects/{id}/mockups']['get']['parameters']['query']>
@@ -25,16 +25,19 @@ export function mockupRevisionQuery(projectId: string, selection: MockupSelectio
   })
 }
 
-export function mockupPreviewQuery(projectId: string, selection: MockupSelection, file: string) {
-  const { mockup_id, revision } = selection
-  return queryOptions({
-    queryKey: ['mockups', projectId, 'preview', mockup_id, revision, file],
-    retry: false,
-    queryFn: ({ signal }) => unwrap(client.GET('/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview', {
-      params: { path: { id: projectId, mockup_id, revision }, query: { file } },
-      parseAs: 'text', signal,
-    })),
-  })
+/** Where one page of a revision is served: its own surface, with no origin and no network. */
+export function mockupPageUrl(projectId: string, { mockup_id, revision }: MockupSelection, file: string) {
+  return `${mockupRoot(projectId, { mockup_id, revision })}${file.split('/').map(encodeURIComponent).join('/')}`
+}
+
+export function mockupRoot(projectId: string, { mockup_id, revision }: MockupSelection) {
+  return `${DAEMON_URL}/mockup/${projectId}/${mockup_id}/${revision}/`
+}
+
+/** The design a link to a Screen opens: the approved one, or the newest draft. */
+export async function mockupOf(client: QueryClient, projectId: string, screenId: string): Promise<MockupSelection | null> {
+  const { items } = await client.fetchQuery(mockupsQuery(projectId, { screen_id: screenId, limit: 50 }))
+  return items.find(item => item.approved_at) ?? items[0] ?? null
 }
 
 export function approveMockup(projectId: string, selected: MockupRevision, commandId: string) {

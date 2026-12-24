@@ -33,7 +33,7 @@ vision item ◄── serves ── part ◄── planned in ── plan ──
                                                   │
                                                   ├── tasks ── needs ──► tasks (of any plan)
                                                   │     ├── contract files, writes
-                                                  │     └── attempts ── executor, commit, checks, files (B-325)
+                                                  │     └── attempts ── executor, commit, checks, files (B-325, `docs/backend/stages.md` at `7c3ad7c6`)
                                                   └── task links ──► other plans
 ```
 
@@ -59,7 +59,7 @@ vision item ◄── serves ── part ◄── planned in ── plan ──
 |---|---|---|
 | 1 · Project | Outcomes, the plans that serve them, the links between plans; or, by a switch, the project's parts and their plans. Each plan: tasks done of total, how many executors run, what is stuck. A part or a vision item chosen in the side list highlights its plans. | A plan |
 | 2 · Plan | The plan page's own graph, each task with its state, its executor and its count of changed files | A task |
-| 3 · Task | The task, the tasks it needs and those that wait for it, its files from B-325, its last checks, its commit | A file, or the task page |
+| 3 · Task | The task, the tasks it needs and those that wait for it, its files from B-325 (`docs/backend/stages.md` at `7c3ad7c6`), its last checks, its commit | A file, or the task page |
 | 4 · File | The part that owns its folder, the tasks that declare it, the attempts whose commits changed it, the attempt that may write it now | A task |
 
 **Stuck** at level 1 is one of these, each read from its owner: the task's latest attempt failed,
@@ -81,7 +81,7 @@ stopped or was interrupted; its checks failed or were inconclusive; it waits for
 
 ## Order
 
-L4 first: level 3 reads B-325. Then slice 1, used by Mohammed on Rasid before slice 2 starts.
+L4 first: level 3 reads B-325 (`docs/backend/stages.md` at `7c3ad7c6`). Then slice 1, used by Mohammed on Rasid before slice 2 starts.
 
 - **Slice 1, one path end to end:** B-327 → F-202 → F-203. Project → plan → task → its files.
 - **Slice 2, the file's side:** B-328 → F-204, then B-329 → F-206. F-205 when Mohammed accepts
@@ -129,7 +129,7 @@ a name; List is unchanged.
 ### F-203 · From a plan to a task to its files (levels 2 and 3)
 
 **Change:** a plan opens its graph in the same page, reusing `plan-graph.tsx` and `task-node.tsx`. A
-task opens its neighbours and its files (B-325), with a link to the task page. The level and the
+task opens its neighbours and its files (B-325, `docs/backend/stages.md` at `7c3ad7c6`), with a link to the task page. The level and the
 choice live in the URL, so a link and the Back button work.
 
 **Tests:** the breadcrumb returns to the same choice; a reload keeps the level; a task with no attempt

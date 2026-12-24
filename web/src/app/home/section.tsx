@@ -1,0 +1,27 @@
+import type { ReactNode } from 'react'
+
+/** One titled block of Home or a project's Overview; `aside` sits at the end of its heading. */
+export function Section({ title, count, aside, children }: { title: string; count?: number; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="space-y-2.5">
+      <header className="flex items-center gap-2">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {count !== undefined && count > 0 && <span className="text-xs text-muted-foreground tabular-nums">{count}</span>}
+        {aside !== undefined && <span className="ms-auto text-xs">{aside}</span>}
+      </header>
+      {children}
+    </section>
+  )
+}
+
+/** The rows of a section in one frame, divided by a line. */
+export function Rows({ children }: { children: ReactNode }) {
+  return <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card">{children}</ul>
+}
+
+/** What a section says when it holds nothing. */
+export function Nothing({ children }: { children: ReactNode }) {
+  return <p className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">{children}</p>
+}
+
+export const rowClass = 'flex w-full items-center gap-3 px-4 py-3 text-start outline-none transition-colors hover:bg-muted/70 focus-visible:bg-muted'

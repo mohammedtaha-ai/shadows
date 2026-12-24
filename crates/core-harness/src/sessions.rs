@@ -102,6 +102,8 @@ pub struct OpenSession {
     pub how: &'static str,
     pub(super) connection: ManagedConnection,
     pub(super) generation: u64,
+    /// The account the session was opened under; `None` when it is unknown.
+    pub account: Option<shadows_agent::AccountKey>,
 }
 
 impl OpenSession {
@@ -123,6 +125,9 @@ pub(super) struct Sessions {
     pub(super) generations: AtomicU64,
     pub(super) setups: Setups,
     pub(super) codex_check: super::codex_check::CodexCheck,
+    /// Accounts a test signed the CLIs in to, answered instead of asking them.
+    #[cfg(feature = "test-support")]
+    pub(super) signed_in: std::sync::Mutex<HashMap<String, Option<shadows_agent::AccountKey>>>,
     /// Adapter processes this Sessions has spawned, counted just before each spawn.
     #[cfg(feature = "test-support")]
     pub(super) spawned: std::sync::atomic::AtomicUsize,
@@ -137,12 +142,16 @@ impl Sessions {
         owners: crate::AylulOwners,
         instructions: core_instructions::Instructions,
         grants: core_grants::Grants,
-        projects: core_projects::Projects,
     ) -> Arc<Self> {
         let period = (config.idle_after / 4)
             .min(Duration::from_secs(60))
             .max(Duration::from_millis(1));
         let extensions = owners.extensions.clone();
+        let add_ons = crate::add_ons::AddOns {
+            extensions: extensions.clone(),
+            environment: owners.environment.clone(),
+            data: config.catalog_root.clone(),
+        };
         let sessions = Arc::new(Self {
             owners,
             homes: super::profile_home::Homes::default(),
@@ -151,9 +160,9 @@ impl Sessions {
                 instructions,
                 config.mcp_url.clone(),
                 grants,
-                projects,
                 extensions,
                 config.aylul.as_ref().map(|a| a.home_root.clone()),
+                add_ons,
             ),
             adapter,
             storage,
@@ -164,6 +173,8 @@ impl Sessions {
             tasks: Arc::new(super::tasks::Tasks::new()),
             generations: AtomicU64::new(0),
             codex_check: super::codex_check::CodexCheck::default(),
+            #[cfg(feature = "test-support")]
+            signed_in: std::sync::Mutex::default(),
             #[cfg(feature = "test-support")]
             spawned: std::sync::atomic::AtomicUsize::new(0),
         });

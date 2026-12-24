@@ -50,13 +50,13 @@ delivered, and a plan whose tasks are all done; its commit names the PR, and Git
 
 ### Rules for the builder and the fixer
 
-1. Read the side's `AGENTS.md`, then the task, then only what the task's `Read:` names.
-   Open a file only at the symbol you need. Do not crawl the tree.
-2. Change only the files in `Touch:`. If the work needs another file, stop and
-   report it: the lead updates the task, you do not widen it yourself.
-3. A changed module updates its `contract.yaml`, and a new or removed module its
-   code-map row, in the same commit.
-4. Checks: the side's own checks in its `AGENTS.md`. Never the whole suite while working.
+1. Read the side's `AGENTS.md`, then the task, then what its `Read:` names
+   and the code the work starts at.
+2. `Touch:` is where to look first, not a fence: change what the goal needs, and name
+   anything surprising in the report. Stop only for a decision that is Mohammed's.
+3. Correct a `contract.yaml` or a code-map row when the change makes it wrong.
+4. Checks: the side's own checks in its `AGENTS.md`. The tests follow "Tests" in the root
+   `CLAUDE.md`.
 5. Commit with `git add <each file>`, never `git add -A` or `git add .`:
    other sides may be committing to the same branch. Do not switch branches,
    stash, rebase or push.

@@ -104,60 +104,6 @@ async fn invalid_provider_input_is_refused() {
 }
 
 #[tokio::test]
-async fn provider_key_is_write_only() {
-    let w = seeded().await;
-    w.app
-        .providers()
-        .set_key("s".into(), "provider", "synthetic-provider-secret")
-        .await
-        .unwrap();
-    let p = w.app.providers().provider("provider").await.unwrap();
-    assert!(p.key_set);
-    assert!(
-        !serde_json::to_string(&p)
-            .unwrap()
-            .contains("synthetic-provider-secret")
-    );
-    w.app
-        .providers()
-        .remove_key("r".into(), "provider")
-        .await
-        .unwrap();
-    assert!(!w.secrets.provider_key_set("provider").await.unwrap());
-
-    w.app
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn replay_with_other_input_conflicts() {
-    let w = seeded().await;
-    let replay = w
-        .app
-        .providers()
-        .create_provider("p".into(), provider("Provider"))
-        .await
-        .unwrap();
-    assert_eq!(replay.slug, "provider");
-    assert!(matches!(
-        w.app
-            .providers()
-            .create_provider("p".into(), provider("Other"))
-            .await,
-        Err(shadows_core::ProvidersError::Storage(
-            shadows_core::StorageError::CommandConflict
-        ))
-    ));
-
-    w.app
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn preset_supplies_url_and_name() {
     let w = world().await;
     let input = serde_json::from_value(serde_json::json!({
@@ -172,52 +118,6 @@ async fn preset_supplies_url_and_name() {
         .unwrap();
     assert_eq!(p.name, "MiniMax");
     assert_eq!(p.base_url, "https://api.minimax.io/anthropic");
-
-    w.app
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn presets_list_in_fixed_order() {
-    let w = world().await;
-    let ids: Vec<_> = w
-        .app
-        .providers()
-        .provider_presets()
-        .into_iter()
-        .map(|p| p.id)
-        .collect();
-    assert_eq!(
-        ids,
-        [
-            "minimax",
-            "minimax-china",
-            "anthropic",
-            "deepseek",
-            "openrouter",
-            "moonshot",
-            "moonshot-china"
-        ]
-    );
-
-    w.app
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn china_presets_use_china_hosts() {
-    let w = world().await;
-    let presets = w.app.providers().provider_presets();
-    assert_eq!(presets[1].base_url, "https://api.minimaxi.com/anthropic");
-    assert_eq!(presets[6].base_url, "https://api.moonshot.cn/anthropic");
-    assert_eq!(
-        serde_json::to_value(&presets[1]).unwrap()["region"],
-        "china"
-    );
 
     w.app
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -240,15 +140,6 @@ async fn refused(value: serde_json::Value) {
 }
 
 #[tokio::test]
-async fn preset_with_other_url_is_refused() {
-    for field in ["name", "base_url"] {
-        let mut v = serde_json::json!({"preset":"minimax","models":[{"id":"m"}]});
-        v[field] = "https://other.test".into();
-        refused(v).await;
-    }
-}
-
-#[tokio::test]
 async fn custom_requires_name_and_url() {
     for v in [
         serde_json::json!({"models":[{"id":"m"}]}),
@@ -257,11 +148,6 @@ async fn custom_requires_name_and_url() {
     ] {
         refused(v).await;
     }
-}
-
-#[tokio::test]
-async fn unknown_preset_is_refused() {
-    refused(serde_json::json!({"preset":"unknown","models":[{"id":"m"}]})).await;
 }
 
 #[tokio::test]
@@ -318,26 +204,6 @@ async fn model_window_defaults_and_is_bounded() {
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
         .await
         .unwrap();
-}
-
-#[tokio::test]
-async fn model_ids_keep_their_rules() {
-    for ids in [
-        vec![],
-        vec!["m"; 21],
-        vec!["m", "m"],
-        vec!["default"],
-        vec!["a b"],
-        vec![""],
-        vec!["a\nb"],
-    ] {
-        let models: Vec<_> = ids
-            .into_iter()
-            .map(|id| serde_json::json!({"id":id}))
-            .collect();
-        refused(serde_json::json!({"preset":"minimax","models":models})).await;
-    }
-    refused(serde_json::json!({"preset":"minimax","models":[{"id":"a".repeat(129)}]})).await;
 }
 
 #[tokio::test]

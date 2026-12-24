@@ -1,8 +1,6 @@
 //! External project grants use the same task lifecycle as Planner grants.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -173,13 +171,6 @@ async fn an_executor_grant_is_still_refused() {
         .mark_done_for(&executor, &f.workflow, 1, true, None)
         .await;
     assert!(matches!(mark, Err(RunsError::NotFound)), "{mark:?}");
-}
-
-#[tokio::test]
-async fn an_external_grant_reaches_git_init() {
-    let f = fixture().await;
-    let result = f.core.runs().init_git(&f.grant).await;
-    assert!(matches!(result, Err(RunsError::AlreadyGit)), "{result:?}");
 }
 
 #[tokio::test]

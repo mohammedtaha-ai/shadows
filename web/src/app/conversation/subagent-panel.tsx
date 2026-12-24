@@ -1,5 +1,5 @@
 
-import { Bot, Wrench, X } from 'lucide-react'
+import { Bot, Wrench } from 'lucide-react'
 import { useMessages } from '@/i18n'
 import type { SubagentCard } from '@/stream'
 import { activityMessages } from './activity-messages'
@@ -8,16 +8,13 @@ import { conversationMessages } from './conversation-messages'
 import { ReplyText } from './entry'
 import { modelName, numbers } from './subagent-text'
 
-export function SubagentPanel({ card, onClose }: { card: SubagentCard; onClose: () => void }) {
+export function SubagentPanel({ card }: { card: SubagentCard }) {
   const t = useMessages(conversationMessages)
   const say = useMessages(activityMessages)
   const said = numbers(card, say)
   return (
-    <aside
-      aria-label={t('subagentBeside')}
-      className="flex w-[min(42rem,46%)] min-w-80 shrink-0 flex-col border-s border-border/80 bg-card shadow-[-12px_0_32px_-12px_var(--palette-overlay)] rtl:shadow-[12px_0_32px_-12px_var(--palette-overlay)]"
-    >
-      <header className="flex items-start justify-between gap-3 border-b border-border/70 bg-background/40 px-5 py-3.5 backdrop-blur-md">
+    <section aria-label={t('subagentBeside')} className="flex min-h-0 flex-1 flex-col">
+      <header className="flex items-start justify-between gap-3 border-b border-border/70 px-5 py-3.5">
         <div className="flex min-w-0 items-start gap-2.5">
           <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-lg border border-accent-line/40 bg-accent/25 text-accent-line">
             <Bot aria-hidden className="size-4" />
@@ -33,14 +30,6 @@ export function SubagentPanel({ card, onClose }: { card: SubagentCard; onClose: 
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('closeSubagent')}
-          className="rounded-lg border border-border/60 bg-card/60 p-1.5 text-muted-foreground transition-colors hover:border-accent-line/40 hover:bg-muted hover:text-foreground"
-        >
-          <X className="size-3.5" />
-        </button>
       </header>
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
         {card.prompt !== null && (
@@ -86,6 +75,6 @@ export function SubagentPanel({ card, onClose }: { card: SubagentCard; onClose: 
           </section>
         )}
       </div>
-    </aside>
+    </section>
   )
 }

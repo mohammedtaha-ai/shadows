@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, getRouteApi } from '@tanstack/react-router'
@@ -113,7 +114,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
       <nav aria-label={t('tasksNav')} className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4 py-1.5">
         {p.tasks.map(item => <Button key={item.id} size="sm" variant="ghost" title={item.title}
           ref={button => { if (button) taskButtons.current.set(item.number, button); else taskButtons.current.delete(item.number) }}
-          aria-pressed={selected === item.number} onClick={() => open(item.number)}>T{item.number}</Button>)}
+          aria-pressed={selected === item.number} onClick={() => open(item.number)}>{taskLabel(item.number)}</Button>)}
       </nav>
       <div className="relative min-h-0 flex-1">
         <div id="main-plan-graph" data-main-plan inert={opened} aria-hidden={opened || undefined}
@@ -127,7 +128,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
         {opened && <div className="absolute inset-0">
           {task ? <TaskView plan={p} task={task} onBack={back} onOpenTask={openForeign} />
             : <section role="alert" className="space-y-3 p-6">
-              <p>{search.task === undefined ? t('taskUnavailable') : t('taskUnavailableNamed', { task: search.task })}</p>
+              <p>{search.task === undefined ? t('taskUnavailable') : t('taskUnavailableNamed', { task: taskLabel(search.task) })}</p>
               <Button onClick={back}>{t('backToPlan')}</Button>
             </section>}
         </div>}
@@ -175,7 +176,6 @@ function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onTo
 
   return (
     <header
-      data-sidebar-toggle-space
       className="flex flex-wrap items-center justify-between gap-4 border-b border-accent-line/15 bg-background/85 px-6 py-3 backdrop-blur-xl max-sm:gap-3 max-sm:px-4"
     >
       <div className="flex min-w-0 items-center gap-3 max-sm:w-full">
@@ -348,7 +348,7 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
                 mark === 'done' && 'border-success/40 bg-success/10 text-success',
                 mark === 'running' && 'animate-pulse border-accent-line/50 bg-accent-line/10 text-accent-line',
                 mark !== 'done' && mark !== 'running' && 'border-border text-faint-foreground')}>
-              T{item.number}
+              {taskLabel(item.number)}
             </Link>
           )
         })}

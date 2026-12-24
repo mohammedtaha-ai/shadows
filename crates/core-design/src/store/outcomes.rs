@@ -97,6 +97,66 @@ impl DesignStore {
 }
 
 impl crate::Design {
+    /// When each part, outcome and element of `project` first stood in its design, by id. A
+    /// part and an outcome keep no time of their own: the journal tells which change added them.
+    pub async fn added_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<std::collections::HashMap<String, String>, StorageError> {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT named.value, MIN(e.created_at)
+               FROM durable_event e, json_each(json_array(
+                    json_extract(e.payload_json, '$.changed_parts'),
+                    json_extract(e.payload_json, '$.changed_outcomes'))) AS list,
+                    json_each(list.value) AS named
+              WHERE e.project_id = ?1 AND e.kind = 'ProjectDesignChanged'
+                AND list.value IS NOT NULL
+              GROUP BY named.value
+             UNION ALL
+             SELECT element_id, MIN(created_at) FROM design_elements
+              WHERE project_id = ?1 GROUP BY element_id",
+        )
+        .bind(project.as_str())
+        .fetch_all(conn)
+        .await?;
+        Ok(rows.into_iter().collect())
+    }
+
+    /// Every outcome of `project` in roadmap order, each with the parts it names.
+    pub async fn outcomes_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<(Outcome, Vec<PartId>)>, StorageError> {
+        let rows: Vec<OutcomeRow> = sqlx::query_as(
+            "SELECT id,parent_id,revision,ordinal,content_json FROM design_outcome \
+             WHERE project_id=? ORDER BY parent_id IS NOT NULL,ordinal,id",
+        )
+        .bind(project.as_str())
+        .fetch_all(&mut *conn)
+        .await?;
+        let named: Vec<(String, String)> = sqlx::query_as(
+            "SELECT outcome_id,part_id FROM design_outcome_part \
+             WHERE project_id=? ORDER BY outcome_id,part_id",
+        )
+        .bind(project.as_str())
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut parts: std::collections::HashMap<String, Vec<PartId>> =
+            std::collections::HashMap::new();
+        for (outcome, part) in named {
+            parts
+                .entry(outcome)
+                .or_default()
+                .push(PartId::from_recorded(part));
+        }
+        rows.into_iter()
+            .map(|row| {
+                let named = parts.remove(&row.id).unwrap_or_default();
+                Ok((row.domain()?, named))
+            })
+            .collect()
+    }
+
     /// `id` must be an outcome of `project`: a plan serves no other.
     pub async fn require_outcome_in(
         conn: &mut SqliteConnection,

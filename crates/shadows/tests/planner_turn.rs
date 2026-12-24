@@ -26,8 +26,7 @@ use tower::ServiceExt;
 
 use shadows_core::testing::acp;
 
-#[path = "fixtures/process_directory.rs"]
-mod process_directory;
+use crate::process_directory;
 
 type Bus = tokio::sync::broadcast::Sender<(ThreadId, OperationId, HarnessEvent)>;
 
@@ -474,7 +473,7 @@ async fn stop_without_a_live_turn_records_the_request_and_stays_non_terminal() {
 #[tokio::test]
 async fn unconfirmed_termination_keeps_the_registration_and_leaves_the_operation_non_terminal() {
     let Some(root) = process_directory::run(
-        "unconfirmed_termination_keeps_the_registration_and_leaves_the_operation_non_terminal",
+        "planner_turn::unconfirmed_termination_keeps_the_registration_and_leaves_the_operation_non_terminal",
     ) else {
         return;
     };

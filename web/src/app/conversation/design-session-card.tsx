@@ -11,6 +11,7 @@ import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { conversationMessages } from './conversation-messages'
 import { RoleIcon } from '../role-icon'
+import { useSettingNames } from '@/app/setting-names'
 
 export function DesignSessionCard({ projectId, entry }: { projectId: string; entry: ThreadEntry }) {
   const t = useMessages(conversationMessages)
@@ -27,6 +28,7 @@ function Offer({ projectId, parent, offerId, screens }: {
   projectId: string; parent: string; offerId: string; screens: unknown[]
 }) {
   const t = useMessages(conversationMessages)
+  const names = useSettingNames()
   const client = useQueryClient()
   const navigate = useNavigate()
   const attempt = useRef<Attempt | null>(null)
@@ -34,7 +36,8 @@ function Offer({ projectId, parent, offerId, screens }: {
   const harnesses = useQuery(harnessesQuery)
   const listing = useQuery(threadsQuery(projectId))
   const { data: catalog } = useQuery(conversationRolesQuery(projectId))
-  const role = roleAppearance(catalog, 'ui_ux', t('uiuxSession'))
+  const look = roleAppearance(catalog, 'ui_ux', t('uiuxSession'))
+  const role = { ...look, label: names.name('role', look.role, look.label) }
   const child = listing.data?.find(thread => thread.design_offer_id === offerId)
   const choices = (harnesses.data ?? []).filter(harness =>
     harness.kind === 'codex' || harness.kind === 'claude-code')
@@ -99,23 +102,19 @@ function Offer({ projectId, parent, offerId, screens }: {
       {!child && linked?.filter(h => !h.available).map(h =>
         <p key={h.kind} dir="auto" className="text-xs text-muted-foreground">{h.kind} · {h.reason}</p>)}
       {!child && roles.error && <ErrorLine error={roles.error} />}
-      {!child && linked?.some(h => h.recovery === 'settings') && (
-        <Link className="block text-xs text-primary underline" to="/projects/$projectId/settings"
-          params={{ projectId }} search={{ setup: 'ui-ux' }}>
-          {t('setupDesigner')}
-        </Link>
-      )}
       {start.error && <ErrorLine error={start.error} />}
     </section>
   )
 }
 
 export function DesignSessionMessage({ projectId, entry }: { projectId: string; entry: ThreadEntry }) {
+  const names = useSettingNames()
   const t = useMessages(conversationMessages)
   const card = entry.card
   const { data: catalog } = useQuery(conversationRolesQuery(projectId))
   const isPlanner = card?.sender === 'Planner'
-  const role = isPlanner ? roleAppearance(catalog, 'planner', t('planner')) : roleAppearance(catalog, 'ui_ux', t('uiuxDesigner'))
+  const look = isPlanner ? roleAppearance(catalog, 'planner', t('planner')) : roleAppearance(catalog, 'ui_ux', t('uiuxDesigner'))
+  const role = { ...look, label: names.name('role', look.role, look.label) }
   return (
     <div className="surface-panel space-y-1 rounded-lg p-3 text-sm">
       <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><RoleIcon {...role} />{role.label}</p>

@@ -1,8 +1,5 @@
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/native.rs"]
-mod native;
+use crate::app;
+use crate::native;
 const BASE: &str = "/api/extensions/native/codex";
 
 #[tokio::test]

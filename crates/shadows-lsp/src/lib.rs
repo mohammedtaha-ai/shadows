@@ -6,6 +6,7 @@ mod client;
 use std::path::PathBuf;
 
 pub use client::{Document, Server};
+pub use shadows_process::find_command;
 
 /// How to start one language server: its command and the folder it serves.
 #[derive(Debug, Clone)]

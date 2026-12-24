@@ -22,6 +22,7 @@ core-plans = { path = "../core-plans" }
 core-projects = { path = "../core-projects" }
 core-threads = { path = "../core-threads" }
 core-turns = { path = "../core-turns" }
+project-environment = { path = "../project-environment" }
 shadows-agent = { path = "../shadows-agent" }
 shadows-process = { path = "../shadows-process" }
 serde = { workspace = true }

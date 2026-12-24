@@ -3,7 +3,7 @@ use super::*;
 
 /// Version 1 with T3 (an attempt's commit) and T1 done; version 2 changes T1's goal
 /// and is approved. Answers version 2's workflow.
-async fn second_version(f: &Fixture) -> WorkflowId {
+pub(super) async fn second_version(f: &Fixture) -> WorkflowId {
     f.core
         .runs()
         .mark_done("done-one".into(), &f.workflow, 1, 1, true, None)

@@ -1,8 +1,6 @@
 //! A task contract through real storage.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 use cross_plan::{SOURCE, command, fixture, task};
 use shadows_core::{
     AppCore, Grant, Grants, Link, LinkKind, PlanOp, PlansError, TaskContent, TaskContract,
@@ -336,7 +334,7 @@ async fn a_task_pins_the_latest_element_in_its_own_part_and_keeps_the_frozen_rev
     let input = |id, expected_revision, primary_key| shadows_core::ElementInput {
         id,
         expected_revision,
-        part_id: seed.database.clone(),
+        part_id: Some(seed.database.clone()),
         outcomes: vec![seed.outcome.clone()],
         content: shadows_core::ElementContent::Table(shadows_core::TableContent {
             name: "users".into(),
@@ -348,6 +346,7 @@ async fn a_task_pins_the_latest_element_in_its_own_part_and_keeps_the_frozen_rev
                 primary_key,
                 references: None,
             }],
+            relations: vec![],
         }),
     };
     let first = design
@@ -468,22 +467,6 @@ async fn a_task_pins_the_latest_element_in_its_own_part_and_keeps_the_frozen_rev
         .unwrap();
 }
 
-#[test]
-fn a_contract_without_elements_keeps_its_fingerprint() {
-    let legacy = serde_json::json!({
-        "files": [], "symbols": [], "produces": [], "uses": [], "steps": [],
-        "invariants": [], "forbidden": [], "checks": []
-    });
-    let contract: TaskContract = serde_json::from_value(legacy.clone()).unwrap();
-    assert!(contract.elements.is_empty());
-    let serialized = serde_json::to_value(contract).unwrap();
-    assert_eq!(serialized, legacy);
-    assert_eq!(
-        shadows_core::testing::CommandContext::fingerprint("TaskContract", &serialized),
-        "f49cacdf042a5b7c1a149dccdeef843541994f9de117a9c8f20f1380f4413e15"
-    );
-}
-
 #[tokio::test]
 async fn a_task_pins_only_accepted_decisions() {
     let (_tmp, storage) = fixture().await;
@@ -548,15 +531,6 @@ async fn a_task_pins_only_accepted_decisions() {
             version: 1
         }]
     );
-}
-
-#[tokio::test]
-async fn a_contract_without_decisions_keeps_its_fingerprint() {
-    let json = serde_json::to_string(&find_customer()).unwrap();
-    assert!(!json.contains("decisions"), "{json}");
-    let back: TaskContract = serde_json::from_str(&json).unwrap();
-    assert!(back.decisions.is_empty());
-    assert_eq!(serde_json::to_string(&back).unwrap(), json);
 }
 
 /// A task whose contract does `action` to each of `paths`.

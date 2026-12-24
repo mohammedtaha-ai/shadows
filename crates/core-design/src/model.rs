@@ -407,6 +407,8 @@ pub struct DecisionRecord {
 pub enum ElementKind {
     Table,
     Screen,
+    Flow,
+    Technology,
 }
 
 impl ElementKind {
@@ -414,6 +416,18 @@ impl ElementKind {
         match self {
             Self::Table => "table",
             Self::Screen => "screen",
+            Self::Flow => "flow",
+            Self::Technology => "technology",
+        }
+    }
+
+    /// The kind of part that holds this element once the project has a map. A flow crosses
+    /// parts and a technology serves several, so neither needs one.
+    pub fn part_kind(&self) -> Option<&'static str> {
+        match self {
+            Self::Table => Some("database"),
+            Self::Screen => Some("frontend"),
+            Self::Flow | Self::Technology => None,
         }
     }
 }
@@ -432,6 +446,8 @@ impl ElementKind {
 pub enum ElementContent {
     Table(TableContent),
     Screen(ScreenContent),
+    Flow(FlowContent),
+    Technology(TechnologyContent),
 }
 
 impl ElementContent {
@@ -439,6 +455,8 @@ impl ElementContent {
         match self {
             Self::Table(_) => ElementKind::Table,
             Self::Screen(_) => ElementKind::Screen,
+            Self::Flow(_) => ElementKind::Flow,
+            Self::Technology(_) => ElementKind::Technology,
         }
     }
 
@@ -446,6 +464,17 @@ impl ElementContent {
         match self {
             Self::Table(table) => &table.name,
             Self::Screen(screen) => &screen.name,
+            Self::Flow(flow) => &flow.name,
+            Self::Technology(technology) => &technology.name,
+        }
+    }
+
+    pub fn purpose(&self) -> &str {
+        match self {
+            Self::Table(table) => &table.purpose,
+            Self::Screen(screen) => &screen.purpose,
+            Self::Flow(flow) => &flow.purpose,
+            Self::Technology(technology) => &technology.purpose,
         }
     }
 }
@@ -465,6 +494,52 @@ pub struct TableContent {
     pub name: String,
     pub purpose: String,
     pub columns: Vec<TableColumn>,
+    /// Relations no single column shows, such as many-to-many. A foreign key is said once, on
+    /// its column.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub relations: Vec<TableRelation>,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct TableRelation {
+    /// The other table: its element id, or its name.
+    pub to: String,
+    pub kind: Cardinality,
+    /// The table that joins the two, for many_to_many.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub through: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub meaning: String,
+}
+
+/// How many rows of the first table meet how many of the second.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Cardinality {
+    OneToOne,
+    OneToMany,
+    ManyToOne,
+    ManyToMany,
 }
 
 #[derive(
@@ -502,9 +577,12 @@ pub struct TableColumn {
 )]
 #[serde(deny_unknown_fields)]
 pub struct ColumnRef {
-    /// The target table's element id.
+    /// The target table: its element id, or its name.
     pub table: String,
     pub column: String,
+    /// One row here for each row there. Without it, many rows here point at one there.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub one_to_one: bool,
 }
 
 #[derive(
@@ -539,12 +617,111 @@ pub struct ScreenContent {
 )]
 #[serde(deny_unknown_fields)]
 pub struct ScreenLink {
-    /// The target screen's element id.
+    /// The target screen: its element id, or its name.
     pub screen: String,
     pub when: String,
 }
 
-/// One revision of a table or screen as Design holds it.
+/// One piece of business logic from its trigger to its result. Tables and screens are named by
+/// element id or by name; a name not written yet stays, and the analysis reports it.
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct FlowContent {
+    pub name: String,
+    pub purpose: String,
+    /// Who or what does it: a kind of user, a schedule, another system.
+    pub actor: String,
+    pub trigger: String,
+    /// What happens, in order, one step each.
+    pub steps: Vec<String>,
+    /// What must always hold: permissions, limits, how a value is worked out.
+    #[serde(default)]
+    pub rules: Vec<String>,
+    #[serde(default)]
+    pub errors: Vec<FlowError>,
+    #[serde(default)]
+    pub reads: Vec<String>,
+    #[serde(default)]
+    pub writes: Vec<String>,
+    #[serde(default)]
+    pub screens: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub result: String,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct FlowError {
+    pub when: String,
+    /// What the person sees and what the system does.
+    pub then: String,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct TechnologyContent {
+    /// The chosen technology, such as PostgreSQL.
+    pub name: String,
+    /// What it does in this project.
+    pub purpose: String,
+    /// Its place in the stack, such as database, backend framework or maps.
+    pub role: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub why: String,
+    #[serde(default)]
+    pub alternatives: Vec<Alternative>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub licence: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub link: Option<String>,
+}
+
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    schemars::JsonSchema,
+)]
+#[serde(deny_unknown_fields)]
+pub struct Alternative {
+    pub name: String,
+    pub why_not: String,
+}
+
+/// One revision of a table, screen, flow or technology as Design holds it.
 #[derive(
     Debug,
     Clone,
@@ -560,18 +737,26 @@ pub struct DesignElement {
     pub revision: i64,
     #[schemars(with = "String")]
     pub project_id: core_projects::ProjectId,
-    #[schemars(with = "String")]
-    pub part_id: PartId,
+    /// The part that holds it; none while the project has no map or nobody placed it.
+    #[serde(default)]
+    #[schema(required = true)]
+    #[schemars(with = "Option<String>")]
+    pub part_id: Option<PartId>,
     #[schemars(with = "Vec<String>")]
     pub outcomes: Vec<OutcomeId>,
     pub content: ElementContent,
     pub deleted: bool,
-    /// The Planner's thread id.
+    /// The writing conversation's thread id, or an external agent's grant id.
     pub written_by: String,
     pub created_at: String,
+    /// When the person approved this revision.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_at: Option<String>,
 }
 
-/// A new element, or a revision of an existing id with its expected revision.
+/// A new element, or a revision of an existing id with its expected revision. On a revision,
+/// no part and no outcomes keep the ones it has. The same content with another part or other
+/// outcomes places the element without a new revision, so its mockups and approval stay.
 #[derive(
     Debug,
     Clone,
@@ -588,8 +773,10 @@ pub struct ElementInput {
     pub id: Option<String>,
     #[serde(default)]
     pub expected_revision: Option<i64>,
-    #[schemars(with = "String")]
-    pub part_id: PartId,
+    #[serde(default)]
+    #[schemars(with = "Option<String>")]
+    pub part_id: Option<PartId>,
+    #[serde(default)]
     #[schemars(with = "Vec<String>")]
     pub outcomes: Vec<OutcomeId>,
     pub content: ElementContent,

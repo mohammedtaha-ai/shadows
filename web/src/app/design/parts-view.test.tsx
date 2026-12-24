@@ -15,10 +15,6 @@ it('shows mandatory kinds added after map approval', async () => {
   })
   await until(() => a.text().includes('Missing mandatory parts: billing'))
 })
-const answers = () => ({ ...baseAnswers(),
-  'GET /api/projects/p1/design/parts':{revision:1,items:[],next:null},
-  'GET /api/projects/p1/stage': {stage:'roadmap',missing:[],drift:[],map_revision:1} })
-afterEach(() => { app?.unmount(); app = null })
 
 it('the_part_form_has_no_starter_files', async () => {
   const a = app = await startApp('/projects/p1/workspace?view=map', {
@@ -58,6 +54,10 @@ it('the_place_hint_names_the_stack_layout', async () => {
   await until(() => a.container.querySelector('[aria-label="domain place"]') !== null)
   expect(a.text()).toContain("stack's own layout")
 })
+const answers = () => ({ ...baseAnswers(),
+  'GET /api/projects/p1/design/parts':{revision:1,items:[],next:null},
+  'GET /api/projects/p1/stage': {stage:'roadmap',missing:[],drift:[],map_revision:1} })
+afterEach(() => { app?.unmount(); app = null })
 const part = (id: string, title = id, parent: string | null = null) => ({ id, parent, ordinal: 0, revision: 1,
   content: { title, responsibility: 'مسؤولية', design: 'تصميم', kind: null, folder: id, layers: [] } })
 

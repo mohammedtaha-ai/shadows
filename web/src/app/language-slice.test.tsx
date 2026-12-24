@@ -118,3 +118,16 @@ it('keeps a typed name and folder when the language switches', async () => {
   expect(name().value).toBe('My draft')
   expect(folder().value).toBe('/work/draft')
 })
+
+it.each(['المجرّة', 'المجرة', 'مجره'])('Ctrl+K at / finds the galaxy of the session’s project in Arabic, typed as %s', async typed => {
+  await open('ar')
+  await until(() => placeholder() === 'صِف مهمة أو اطرح سؤالًا')
+  const input = () => document.querySelector<HTMLInputElement>('[role="dialog"] input')
+  const chosen = () => document.querySelector('[cmdk-item][data-selected="true"]')?.textContent
+  act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ن', code: 'KeyK', ctrlKey: true })) })
+  await until(() => input() !== null)
+  typeInto(input()!, typed)
+  await until(() => chosen() === 'المجرّة')
+  act(() => { input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+  await until(() => window.location.pathname === '/projects/p1/galaxy')
+})

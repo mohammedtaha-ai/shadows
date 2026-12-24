@@ -1,4 +1,5 @@
 // One agreement version's editor; refresh never overwrites unsaved fields.
+import { taskLabel } from '@/api/task-label'
 import { useMutation } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { type AgreementVersion, type AgreementContent, type AgreementReview, editAgreement, reviewAgreement, agreeAgreement } from '@/api/agreements'
@@ -92,7 +93,7 @@ export function AgreementEditor({ version, projectId, onSaved, onReload }: {
       <ul>{review.parties.map(p => <li key={`${p.party.part_id}:${p.party.role}`}>
         {p.title} · {roleText(t, p.party.role)} · {p.change} · {t('revision', { revision: p.revision })}</li>)}</ul>
       {review.participants.map((p, i) => <article key={i} className="rounded border border-border p-3">
-        <strong>{p.participant.title} · T{p.participant.binding.task}</strong>
+        <strong>{p.participant.title} · {taskLabel(p.participant.binding.task)}</strong>
         <p>{p.participant.current ? t('currentParticipant') : t('historicalParticipant')} · {t('pinned', { version: p.participant.binding.version })}
           · {p.affected ? t('affected') : t('noImpact')} · {p.execution}</p>
         <p>{p.next_action}</p><pre dir="ltr" className="overflow-x-auto text-xs">{JSON.stringify(p.changes, null, 2)}</pre>

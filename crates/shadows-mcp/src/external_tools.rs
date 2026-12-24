@@ -124,7 +124,7 @@ pub(super) fn external_schema(mut tool: Tool) -> Tool {
             "vision_approve" | "map_approve" | "roadmap_approve" => {
                 Some(format!("{APPROVE} {APPROVE_WAIVER}"))
             }
-            "decision_accept" => Some(APPROVE.into()),
+            "decision_accept" | "design_approve" => Some(APPROVE.into()),
             "proposal_withdraw" => Some(WITHDRAW.into()),
             _ => None,
         };
@@ -133,7 +133,11 @@ pub(super) fn external_schema(mut tool: Tool) -> Tool {
         }
         let approves = matches!(
             tool.name.as_ref(),
-            "vision_approve" | "map_approve" | "roadmap_approve" | "proposal_withdraw"
+            "vision_approve"
+                | "map_approve"
+                | "roadmap_approve"
+                | "design_approve"
+                | "proposal_withdraw"
         );
         let schema = Arc::make_mut(&mut tool.input_schema);
         let properties = schema.entry("properties").or_insert_with(|| json!({}));

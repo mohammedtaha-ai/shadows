@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use shadows_process::ProcessSpec;
 
+use crate::AccountKey;
 use crate::profile::{ClaudeProfile, ProfileError};
 
 /// The pinned Node ACP adapter launched with the configured Claude executable.
@@ -73,25 +74,38 @@ impl ClaudeAdapter {
             pipe_stdin: true,
         })
     }
+
+    /// The account the CLI is signed in to now, asked in the environment the adapter
+    /// gets. No model is called. The caller bounds the wait: dropping this ends the CLI.
+    pub async fn account(&self) -> Option<AccountKey> {
+        let mut handle = shadows_process::spawn(ProcessSpec {
+            executable: self.agent.clone(),
+            args: ["auth", "status", "--json"].map(str::to_owned).to_vec(),
+            cwd: std::env::current_dir().ok()?,
+            env: environment(&self.agent),
+            capture_stdout: true,
+            pipe_stdin: false,
+        })
+        .ok()?;
+        let mut lines = handle.take_stdout_lines()?;
+        let mut answer = String::new();
+        while let Ok(Some(line)) = lines.next_line().await {
+            answer.push_str(&line);
+            answer.push('\n');
+        }
+        let _ = handle.wait().await;
+        AccountKey::from_claude_status(&answer)
+    }
 }
 
-/// What the adapter's tree inherits from the daemon, by name.
+/// What the adapter's tree inherits from the daemon is [`crate::inherited`].
 /// The child environment is built explicitly, never cleared blindly.
 /// Claude runs the Planner's shell tools, which need `PATH` to find `git` or
 /// `ls`, and reads its own configuration and sign-in from the home directory.
 /// An isolation profile (`process_spec_with`) adds its home and provider after
 /// these, so its `CLAUDE_CONFIG_DIR` decides where Claude reads them instead.
-const INHERITED: &[&str] = &["PATH", "HOME", "TMPDIR", "LANG"];
-
 fn environment(agent: &Path) -> Vec<(String, String)> {
-    let mut env: Vec<(String, String)> = INHERITED
-        .iter()
-        .filter_map(|key| {
-            std::env::var(key)
-                .ok()
-                .map(|value| (key.to_string(), value))
-        })
-        .collect();
+    let mut env = crate::inherited();
     env.push((
         "CLAUDE_CODE_EXECUTABLE".into(),
         agent.to_string_lossy().into_owned(),

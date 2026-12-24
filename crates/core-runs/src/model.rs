@@ -16,6 +16,16 @@ pub enum Chooser {
     External,
 }
 
+impl Chooser {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Planner => "planner",
+            Self::External => "external",
+        }
+    }
+}
+
 #[derive(Debug, Clone, serde::Deserialize, utoipa::ToSchema)]
 pub struct ExecutorInput {
     pub harness: String,
@@ -486,6 +496,32 @@ pub struct TaskRun {
     /// Where Shadows' check of the latest attempt stands, while that attempt is committed.
     #[schema(required)]
     pub confirmation: Option<Confirmation>,
+    /// The checks Shadows runs itself once every part of a divided task is done; absent for
+    /// a task that was not divided, kept no check, or kept work for an executor too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub closing: Option<ClosingRun>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct ClosingRun {
+    /// `waiting` until the last part is done; `passed` marks the task done.
+    pub state: ConfirmationState,
+    pub checks: Vec<ClosingCheck>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct ClosingCheck {
+    pub id: String,
+    /// Null while it runs.
+    #[schema(required)]
+    pub outcome: Option<CheckOutcome>,
+    #[schema(required)]
+    pub exit_code: Option<i32>,
+    #[schema(required)]
+    pub output: Option<String>,
+    #[schema(required)]
+    pub finished_at: Option<String>,
 }
 
 /// Where Shadows' own check of a committed attempt stands.
@@ -587,6 +623,10 @@ pub struct TaskProgress {
 pub struct DoneMark {
     pub task: TaskRun,
     pub next: Vec<ReadyTask>,
+    /// The divided task this was the last part of: closed by Shadows when `done`, else what
+    /// it still needs is in its `closing` checks or left to an executor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub whole: Option<TaskRun>,
 }
 
 /// One task of a ready group: it never ran, is not done, and Start allows it now.

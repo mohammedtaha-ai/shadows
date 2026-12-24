@@ -119,12 +119,14 @@ impl Connection {
         let resume = |id: String| {
             ResumeSessionRequest::new(id, cwd)
                 .mcp_servers(servers.clone())
+                .additional_directories(setup.directories.clone())
                 .meta(meta.clone())
         };
         let (session_id, options) = match how {
             SessionStart::New => {
                 let request = NewSessionRequest::new(cwd)
                     .mcp_servers(servers.clone())
+                    .additional_directories(setup.directories.clone())
                     .meta(meta.clone());
                 let r = self
                     .cx
@@ -146,6 +148,7 @@ impl Connection {
             SessionStart::Fork(src) => {
                 let request = ForkSessionRequest::new(src, cwd)
                     .mcp_servers(servers.clone())
+                    .additional_directories(setup.directories.clone())
                     .meta(meta.clone());
                 let fork = self
                     .cx

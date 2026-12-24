@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { profileKeys, providerPresetsQuery, providersQuery, agentsQuery, agentThreadsQuery, agentEnvQuery } from './aylul-profiles'
-import { agentTemplateQuery, saveAgent } from './aylul-profiles'
+import { saveAgent, agentTemplateQuery, providerPresetsQuery, providersQuery, agentsQuery, agentThreadsQuery, agentEnvQuery, profileKeys } from './aylul-profiles'
 afterEach(() => vi.unstubAllGlobals())
 it('the instructions template uses the generated GET route', async () => {
   const fetcher = vi.fn(async (request: Request) => {
@@ -12,6 +11,7 @@ it('the instructions template uses the generated GET route', async () => {
   expect(await agentTemplateQuery.queryFn!({} as never)).toEqual({ instructions: 'Template' })
   expect(fetcher).toHaveBeenCalledTimes(1)
 })
+
 it('agent updates preserve absent instructions and send explicit edited text', async () => {
   const bodies: unknown[] = []
   vi.stubGlobal('fetch', async (request: Request) => {
@@ -25,6 +25,7 @@ it('agent updates preserve absent instructions and send explicit edited text', a
   expect(bodies[0]).toEqual({ command_id: 'cmd1', ...input })
   expect(bodies[1]).toEqual({ command_id: 'cmd2', ...input, instructions: '' })
 })
+
 it('profile queries and refresh factories retain their exact identities', () => {
   expect(providerPresetsQuery.queryKey).toEqual(['aylul-provider-presets'])
   expect(providersQuery.queryKey).toEqual(['aylul-providers'])
@@ -33,6 +34,7 @@ it('profile queries and refresh factories retain their exact identities', () => 
   expect(agentEnvQuery('ay').queryKey).toEqual(['aylul-agent', 'ay', 'env'])
   expect(profileKeys.threads('ay')).toEqual(agentThreadsQuery('ay').queryKey)
 })
+
 it('an agent\'s conversation list is not polled', () => {
   expect(agentThreadsQuery('ay')).not.toHaveProperty('refetchInterval')
 })

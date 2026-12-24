@@ -1,15 +1,13 @@
 //! Exercise the event handshake through the same HTTP router as the legacy stream.
+use crate::app;
 use axum::{
     body::{Body, BodyDataStream},
     http::Request,
 };
 use serde_json::{Value, json};
-use shadows_core::testing::acp;
 use std::time::Duration;
 use tokio_stream::StreamExt;
 use tower::ServiceExt;
-#[path = "fixtures/app.rs"]
-mod app;
 
 async fn get(app: &app::App, path: &str) -> BodyDataStream {
     let res = app

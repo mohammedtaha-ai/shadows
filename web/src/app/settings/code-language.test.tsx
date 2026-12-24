@@ -52,7 +52,7 @@ async function open(saved: Person, url: string) {
   await act(async () => { await router.load() })
 }
 const text = () => document.body.textContent ?? ''
-const title = () => document.querySelector('[role="dialog"] .text-base.font-semibold')?.textContent
+const title = () => document.querySelector('[data-slot="dialog-title"]')?.textContent
 
 it('shows Code in Arabic with names and commands left-to-right', async () => {
   await open(person('ar'), '/projects/p1/new?settings=code')
@@ -65,7 +65,7 @@ it('shows Code in Arabic with names and commands left-to-right', async () => {
   expect(text()).toContain('spawn gopls ENOENT')
   expect([...document.querySelectorAll('bdi[dir="ltr"]')].some(node => node.textContent === 'spawn gopls ENOENT')).toBe(true)
   expect(document.querySelector('button[aria-label="تشغيل Go"]')).not.toBeNull()
-  expect(document.querySelector('nav button[aria-current="page"]')!.textContent).toBe('الشيفرة')
+  expect(document.querySelector('nav button[aria-current="page"]')!.textContent).toBe('الفهرس وخوادم اللغة')
   expect(document.querySelector('nav[aria-label="أقسام الإعدادات"]')!.className).toContain('border-e')
   expect(document.querySelector('nav[aria-label="أقسام الإعدادات"]')!.className).not.toContain('border-r')
 })
@@ -96,7 +96,7 @@ it('keeps Code and Usage in English unchanged', async () => {
 it('shows the native preferences in Arabic', async () => {
   Object.assign(window, { __TAURI_INTERNALS__: {} })
   invoke.mockReset().mockResolvedValue({ launchAtLogin: false, closeToTray: true })
-  await open(person('ar'), '/?settings=general')
+  await open(person('ar'), '/?settings=window')
   await until(() => document.querySelector('section[aria-label="تفضيلات سطح المكتب"]') !== null)
   await until(() => document.querySelector('input[role="switch"][aria-label="تشغيل AYLUL مع بدء Windows"]') !== null)
   expect(text()).toContain('هذا الجهاز')

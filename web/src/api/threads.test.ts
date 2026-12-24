@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { expect, it } from 'vitest'
-import { threadKeys, threadsQuery, threadQuery, entriesQuery, queuedQuery, operationsQuery, saveThreadHarnessAnswer, saveRemovedThreadAnswer } from './threads'
+import { threadKeys, threadsQuery, threadQuery, saveThreadHarnessAnswer, saveRemovedThreadAnswer, entriesQuery, queuedQuery, operationsQuery } from './threads'
 import type { PlanningThread } from './threads'
 it.each(['harness', 'remove'])('%s answers survive stale list and detail reads', async kind => {
   const client = new QueryClient()
@@ -19,6 +19,7 @@ it.each(['harness', 'remove'])('%s answers survive stale list and detail reads',
   if (kind === 'remove') expect(client.getQueryData(threadKeys.detail('t'))).toEqual(saved)
   client.clear()
 })
+
 it('thread queries preserve the stream refresh arrays', () => {
   expect(threadsQuery('p').queryKey).toEqual(['projects', 'p', 'threads'])
   expect(threadQuery('t').queryKey).toEqual(['threads', 't', 'detail'])
@@ -26,6 +27,7 @@ it('thread queries preserve the stream refresh arrays', () => {
   expect(queuedQuery('t').queryKey).toEqual(['threads', 't', 'queue'])
   expect(operationsQuery('t').queryKey).toEqual(['threads', 't', 'operations'])
 })
+
 it('the thread list is not polled', () => {
   expect(threadsQuery('p')).not.toHaveProperty('refetchInterval')
 })

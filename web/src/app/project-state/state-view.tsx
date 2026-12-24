@@ -1,4 +1,5 @@
 // One job: show Core's project state (stage, parts, plans, gaps, one part in full) as Core gave it.
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { projectStateQuery, type ScopeAccess, type TaskLine, type ElementGap, type ElementView, type PartDetail, type PartState, type PlanProgress, type PlanTasks } from '@/api/project-state'
@@ -9,6 +10,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { projectStateMessages } from './messages'
 import { StateBadge } from './state-badge'
+import { useSettingNames } from '@/app/setting-names'
 
 const link = 'text-accent-line hover:underline'
 
@@ -78,6 +80,13 @@ function PartCard({ projectId, part, parts }: { projectId: string; part: PartSta
 
 function ElementLink({ projectId, id, kind, name }: { projectId: string; id: string; kind: string; name: string }) {
   const t = useMessages(projectStateMessages)
+  if (kind !== 'table' && kind !== 'screen') {
+    return (
+      <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'analysis' }} className={link}>
+        {id} · {kind} · <span dir="auto">{name}</span>
+      </Link>
+    )
+  }
   return (
     <Link to="/projects/$projectId/state" params={{ projectId }}
       search={{ view: kind === 'table' ? 'tables' : 'screens', element: id }} className={link}>
@@ -114,7 +123,7 @@ function PlanTasksBlock({ projectId, plan }: { projectId: string; plan: PlanTask
             <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
               params={{ projectId, workflowId: plan.workflow_id, version: String(plan.version), task: String(task.number) }}
               className={link}>
-              T{task.number} <span dir="auto">{task.title}</span>
+              {taskLabel(task.number)} <span dir="auto">{task.title}</span>
             </Link>
             <span className="text-muted-foreground">{t(statusKey(task))}</span>
             {task.access != null && <span className="text-muted-foreground">{t(ACCESS_KEYS[task.access])}</span>}
@@ -171,6 +180,7 @@ function PartDetailSection({ projectId, title, detail, removed }: {
 
 export function StateView({ projectId, part, removed }: { projectId: string; part?: string; removed: boolean }) {
   const t = useMessages(projectStateMessages)
+  const names = useSettingNames()
   const state = useQuery(projectStateQuery(projectId, part))
   if (state.isPending) return <SkeletonContent label={t('stateLoading')} layout="rows" />
   if (state.isError) {
@@ -188,9 +198,9 @@ export function StateView({ projectId, part, removed }: { projectId: string; par
   return (
     <div className="space-y-6">
       <Panel className="space-y-1 p-4 text-sm">
-        <p>{t('stage', { stage: data.stage })}</p>
+        <p>{t('stage', { stage: names.name('stage', data.stage) })}</p>
         <p>{t('mapRevision', { n: data.map_revision })}</p>
-        {data.missing.length > 0 && <p dir="auto">{t('missing', { items: data.missing.join(', ') })}</p>}
+        {data.missing.length > 0 && <p dir="auto">{t('missing', { items: names.lacking(data.missing) })}</p>}
       </Panel>
       {data.parts.length === 0 && data.unassigned.length === 0 && (
         <p className="text-sm text-muted-foreground">{t('noParts')}</p>

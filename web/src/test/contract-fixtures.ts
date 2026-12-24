@@ -132,10 +132,14 @@ export function projectWithModes(modes: Record<string, string[]>): Project {
     allowed_modes: modes,
     assistant: false,
     planner_reads_claude_md: false,
+    agent_tools: 'full',
   }
 }
 
 export const projectFixture: Project = projectWithModes({ 'claude-code': ['acceptEdits', 'auto'] })
+
+/** A project whose person holds its agents to a list: the access list shows only there. */
+export const heldProject: Project = { ...projectFixture, agent_tools: 'focused' }
 
 export const threadFixture: PlanningThread = {
   agent_role: 'planner',
@@ -189,6 +193,7 @@ function operation(status_kind: string, invocation: InvocationView | null): Oper
     runtime_instance_id: 'r1',
     created_at: '2026-09-24T00:00:00Z',
     invocation,
+    limit: null,
   }
 }
 

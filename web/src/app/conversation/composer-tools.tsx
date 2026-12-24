@@ -18,6 +18,7 @@ import { ErrorLine } from '../error-line'
 import { conversationMessages } from './conversation-messages'
 import { SettingMenu } from './setting-menu'
 import type { SessionView } from './use-session'
+import { useSettingNames } from '@/app/setting-names'
 
 export function ComposerTools({
   harness,
@@ -48,6 +49,7 @@ export function ComposerTools({
   messageBox: RefObject<HTMLTextAreaElement | null>
 }) {
   const t = useMessages(conversationMessages)
+  const names = useSettingNames()
   const openingPlugins = useRef(false)
   const choices = session.state === 'ready' ? session.choices : null
   const policy = policyOf(useQuery(harnessesQuery).data, harness)
@@ -98,10 +100,13 @@ export function ComposerTools({
       {choices !== null && settings !== null && (
         <SettingMenu
           title={t('mode')}
-          options={choices.modes}
+          options={names.named('mode', choices.modes)}
           value={settings.mode}
           disabled={changing}
-          describe={(mode) => modeDescription(policy, mode)}
+          describe={(mode) => {
+            const about = modeDescription(policy, mode)
+            return about === null ? null : names.name('modeAbout', mode, about)
+          }}
           onChange={(mode) => onSettings({ ...settings, mode })}
           quiet
         />

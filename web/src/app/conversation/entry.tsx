@@ -26,6 +26,7 @@ import { DesignSessionCard, DesignSessionMessage } from './design-session-card'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
+import { useSettingNames } from '@/app/setting-names'
 
 // Streamdown and its code highlighting are most of this app's weight, so they
 // are a chunk of their own, and not in the one every screen waits for. The
@@ -74,6 +75,7 @@ export function Entry({
   onOpenMockup?: (selection: MockupSelection) => void
 }) {
   const t = useMessages(conversationMessages)
+  const names = useSettingNames()
   if (entry.kind === 'UserMessage') {
     const notice = noticeOf(entry)
     if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} projectId={projectId} sender={notice.sender} />
@@ -191,9 +193,9 @@ export function Entry({
         <ShieldX aria-label={t('permissionRefused')} className="mt-px size-3.5 shrink-0" />
         <span>
           <code dir="ltr" className="font-mono break-all whitespace-pre-wrap">{entry.body}</code>
-          {refusedIn !== null && <> — {t('refusedIn', { mode: modeLabel(policy, refusedIn) })}</>}
+          {refusedIn !== null && <> — {t('refusedIn', { mode: names.name('mode', refusedIn, modeLabel(policy, refusedIn)) })}</>}
           {policy.unattended_mode !== null && refusedIn !== policy.unattended_mode && (
-            <>. {t('wouldAllow', { mode: modeLabel(policy, policy.unattended_mode) })}</>
+            <>. {t('wouldAllow', { mode: names.name('mode', policy.unattended_mode, modeLabel(policy, policy.unattended_mode)) })}</>
           )}
         </span>
       </p>

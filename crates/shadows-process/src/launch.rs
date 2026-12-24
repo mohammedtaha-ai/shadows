@@ -6,6 +6,32 @@ use std::process::{Command, Stdio};
 pub(super) struct Launch;
 
 impl Launch {
+    /// Whether any process of the group a managed child leads is still there.
+    #[cfg(unix)]
+    #[allow(unsafe_code)] // `kill` with signal 0 only asks, and takes integers.
+    pub(super) fn group_lives(pid: libc::pid_t) -> bool {
+        // SAFETY: no pointer is passed and no signal is sent.
+        unsafe { libc::kill(-pid, 0) == 0 }
+    }
+
+    #[cfg(unix)]
+    #[allow(unsafe_code)] // `kill` takes integers and borrows nothing.
+    pub(super) fn kill_group(pid: u32) {
+        let Ok(pid) = libc::pid_t::try_from(pid) else {
+            return;
+        };
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            if Self::group_lives(pid) {
+                // SAFETY: no pointer is passed. The group was led by the shell just hung up on,
+                // and a group's id is not given out again while a member lives.
+                unsafe {
+                    libc::kill(-pid, libc::SIGKILL);
+                }
+            }
+        });
+    }
+
     fn command(spec: &ProcessSpec, persistent: bool) -> Command {
         let mut command = Command::new(&spec.executable);
         command.args(&spec.args).current_dir(&spec.cwd).env_clear();

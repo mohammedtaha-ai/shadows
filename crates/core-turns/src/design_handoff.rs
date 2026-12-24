@@ -176,7 +176,8 @@ impl Turns {
                     let tasks = Self::saved_tasks(tx, &saved).await?;
                     let mut card = json!({"thread_id":thread_id,"mockup_id":id,"revision":revision,
                                 "screen":{"id":saved.screen_id,"revision":saved.screen_revision},
-                                "regions":saved.regions,
+                                "screen_name":saved.screen_name,
+                                "design":saved.digest(),
                                 "source_thread_id":saved.design_thread_id,
                                 "tasks":tasks,"note":note,"action":action});
                     let ask = if let Some(q) = question {
@@ -238,8 +239,8 @@ impl Turns {
                         let ask = HandoffAsk {
                             command_id: format!("handoff:{}", uuid::Uuid::new_v4()),
                             prompt: format!(
-                                "{}\n\n[Shadows] Approved design reference: {}",
-                                q.text, card
+                                "{}\n\n[Shadows] Approved design reference: {} v{} of {}",
+                                q.text, id, revision, saved.screen_id
                             ),
                             model: settings.model,
                             mode: settings.mode,

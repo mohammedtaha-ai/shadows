@@ -31,6 +31,37 @@ pub struct Project {
     pub assistant: bool,
     /// Whether the Planner on Claude Code receives the project directory's CLAUDE.md.
     pub planner_reads_claude_md: bool,
+    /// What the project's Planner, designer and executors open with.
+    pub agent_tools: ToolAccess,
+}
+
+/// How much of its CLI an agent keeps when Shadows opens it.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolAccess {
+    /// Everything the CLI comes with: its tools, skills and plugins, the person's settings
+    /// and their MCP servers.
+    Full,
+    /// Only the tools Shadows names, for a person who wants the agent held to them.
+    Focused,
+}
+
+impl ToolAccess {
+    pub(crate) fn as_str(self) -> &'static str {
+        match self {
+            Self::Full => "full",
+            Self::Focused => "focused",
+        }
+    }
+
+    pub(crate) fn from_stored(text: &str) -> Self {
+        match text {
+            "focused" => Self::Focused,
+            _ => Self::Full,
+        }
+    }
 }
 
 impl ProjectId {

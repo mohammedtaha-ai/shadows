@@ -102,15 +102,6 @@ async fn codex_not_configured_is_unavailable() {
 }
 
 #[tokio::test]
-async fn aylul_has_no_executor_catalog() {
-    let (_dir, harness) = fixture().await;
-    assert!(matches!(
-        harness.catalog("aylul").await,
-        Err(HarnessError::InvalidCommand(_))
-    ));
-}
-
-#[tokio::test]
 #[ignore = "live: needs a signed-in Claude Code install and SHADOWS_* executable paths"]
 async fn live_the_claude_code_catalog_lists_each_models_efforts() {
     live_catalog("claude-code", None, None).await;

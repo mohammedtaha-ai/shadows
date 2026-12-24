@@ -1,9 +1,7 @@
 use serde_json::json;
 use shadows_agent::events::TaskUpdate;
-use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 async fn stop(app: &app::App, id: &str) -> (u16, serde_json::Value) {
     app::post(

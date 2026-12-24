@@ -11,6 +11,9 @@ pub enum CodeRecordError {
     InvalidTopic(String),
     #[error(transparent)]
     Design(#[from] core_design::DesignError),
+    /// The symbol index could not answer.
+    #[error(transparent)]
+    Code(#[from] codebase::CodebaseError),
 }
 
 impl From<sqlx::Error> for CodeRecordError {

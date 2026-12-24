@@ -89,6 +89,7 @@ async fn node(conn: &mut SqliteConnection, plan: &PlanId) -> Result<MapPlan, Sto
     let row: NodeRow = sqlx::query_as(
         "SELECT p.project_id, p.state, w.id, w.title, w.goal, w.version, w.state,
                (SELECT COUNT(*) FROM task WHERE workflow_id=w.id)
+               + (SELECT COUNT(*) FROM task_split_part WHERE workflow_id=w.id)
                FROM plan p
                LEFT JOIN workflow w ON w.plan_id=p.id AND w.version=(
                  SELECT MAX(version) FROM workflow WHERE plan_id=p.id)

@@ -8,6 +8,22 @@ use crate::model::CreatedTitle;
 use crate::{DesignOfferId, DesignSessionOffer, OfferedScreen, PlanningThread, ThreadId, Threads};
 
 impl Threads {
+    /// The folder a design conversation builds in, made when it is missing. It is outside
+    /// the project, so neither its watcher nor its git ever sees a design's dependencies.
+    pub fn design_workspace(
+        data_dir: &std::path::Path,
+        project: &ProjectId,
+        thread: &ThreadId,
+    ) -> std::io::Result<std::path::PathBuf> {
+        let folder = std::path::absolute(data_dir)?
+            .join("projects")
+            .join(project.as_str())
+            .join("design")
+            .join(thread.as_str());
+        std::fs::create_dir_all(&folder)?;
+        Ok(folder)
+    }
+
     pub async fn handoff_planner_in(
         tx: &mut Tx,
         p: &ProjectId,
@@ -295,7 +311,121 @@ impl Threads {
     }
 }
 
+/// The most Screens one design conversation holds.
+const TARGETS_MAX: usize = 32;
+
 impl Threads {
+    /// A Screen chosen without a task follows its latest revision, in every live design
+    /// conversation and offer of the project; `None` drops a deleted Screen. Returns the
+    /// changed conversations with their new scope revision.
+    pub async fn follow_screen_in(
+        tx: &mut Tx,
+        project: &ProjectId,
+        screen: &str,
+        revision: Option<i64>,
+    ) -> Result<Vec<(ThreadId, i64)>, StorageError> {
+        let offers: Vec<(String, String)> = sqlx::query_as(
+            "SELECT o.id,o.screens_json FROM design_session_offer o
+               JOIN planning_thread t ON t.id=o.parent_thread_id
+              WHERE t.project_id=? AND instr(o.screens_json,?)>0 ORDER BY o.id",
+        )
+        .bind(project.as_str())
+        .bind(format!("\"{screen}\""))
+        .fetch_all(&mut *tx)
+        .await?;
+        let mut changed = Vec::new();
+        for (offer, json) in offers {
+            let mut screens: Vec<OfferedScreen> = serde_json::from_str(&json)?;
+            let before = screens.clone();
+            screens.retain(|s| s.id != screen || s.task.is_some() || revision.is_some());
+            for chosen in screens.iter_mut().filter(|s| s.id == screen) {
+                if let (None, Some(revision)) = (&chosen.task, revision) {
+                    chosen.revision = revision;
+                }
+            }
+            if screens != before {
+                changed.extend(Self::save_offer_in(tx, &offer, &screens).await?);
+            }
+        }
+        let threads: Vec<(String, String)> = sqlx::query_as(
+            "SELECT id,design_targets FROM planning_thread
+              WHERE project_id=? AND agent_role='ui_ux' AND design_offer_id IS NULL
+                AND removed_at IS NULL AND instr(design_targets,?)>0 ORDER BY id",
+        )
+        .bind(project.as_str())
+        .bind(format!("\"{screen}\""))
+        .fetch_all(&mut *tx)
+        .await?;
+        for (thread, json) in threads {
+            let mut targets: Vec<crate::ScreenScope> = serde_json::from_str(&json)?;
+            let before = targets.clone();
+            targets.retain(|t| t.screen.id != screen || t.task.is_some() || revision.is_some());
+            for target in targets.iter_mut().filter(|t| t.screen.id == screen) {
+                if let (None, Some(revision)) = (&target.task, revision) {
+                    target.screen.revision = revision;
+                }
+            }
+            if targets != before {
+                let id = ThreadId::from_stored(thread);
+                let row = Self::set_design_targets_in(tx, &id, &targets).await?;
+                changed.push((id, row.scope_revision.unwrap_or_default()));
+            }
+        }
+        Ok(changed)
+    }
+
+    /// A Screen a designer wrote joins what it designs, up to the limit. Returns the new
+    /// scope revision when the selection changed.
+    pub async fn add_design_target_in(
+        tx: &mut Tx,
+        thread: &ThreadId,
+        screen: crate::DesignScreenRef,
+    ) -> Result<Option<i64>, StorageError> {
+        let row = Self::get_in(tx, thread).await?;
+        if row.targets.len() >= TARGETS_MAX || row.targets.iter().any(|t| t.screen.id == screen.id)
+        {
+            return Ok(None);
+        }
+        if let Some(offer) = &row.design_offer_id {
+            let mut screens = Self::design_offer_in(tx, offer).await?.screens;
+            screens.push(OfferedScreen {
+                id: screen.id,
+                revision: screen.revision,
+                task: None,
+                workflow_revision: None,
+            });
+            let changed = Self::save_offer_in(tx, offer.as_str(), &screens).await?;
+            return Ok(changed.map(|(_, revision)| revision));
+        }
+        let mut targets = row.targets;
+        targets.push(crate::ScreenScope { screen, task: None });
+        targets.sort_by(|a, b| a.screen.id.cmp(&b.screen.id));
+        Ok(Self::set_design_targets_in(tx, thread, &targets)
+            .await?
+            .scope_revision)
+    }
+
+    /// The offer's Screens are its conversation's selection, so that one's scope moves too.
+    async fn save_offer_in(
+        tx: &mut Tx,
+        offer: &str,
+        screens: &[OfferedScreen],
+    ) -> Result<Option<(ThreadId, i64)>, StorageError> {
+        sqlx::query("UPDATE design_session_offer SET screens_json=? WHERE id=?")
+            .bind(serde_json::to_string(screens)?)
+            .bind(offer)
+            .execute(&mut *tx)
+            .await?;
+        let child: Option<(String, i64)> = sqlx::query_as(
+            "UPDATE planning_thread SET scope_revision=scope_revision+1
+              WHERE design_offer_id=? AND removed_at IS NULL RETURNING id,scope_revision",
+        )
+        .bind(offer)
+        .fetch_optional(&mut *tx)
+        .await?;
+        Ok(child.map(|(id, revision)| (ThreadId::from_stored(id), revision)))
+    }
+
     pub async fn set_design_targets_in(
         tx: &mut Tx,
         id: &ThreadId,

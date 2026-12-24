@@ -288,22 +288,35 @@ impl Codebase {
         project: &ProjectId,
         id: &str,
     ) -> Option<(Wanted, Arc<shadows_lsp::Server>)> {
+        Codebase::once_running(
+            move || self.running_server(project, id),
+            move || async move {
+                let active = self.inner.active.lock().await;
+                active.worker(project).map(|worker| worker.server_state(id))
+            },
+        )
+        .await
+    }
+
+    /// What `lookup` finds, waiting up to `START_WAIT` while the server starts. `state`
+    /// is `None` with no worker, and holds `None` while the worker has not said yet.
+    async fn once_running<T, L, S>(lookup: impl Fn() -> L, state: impl Fn() -> S) -> Option<T>
+    where
+        L: Future<Output = Option<T>>,
+        S: Future<Output = Option<Option<ServerState>>>,
+    {
         let started = Instant::now();
         loop {
-            if let Some(running) = self.running_server(project, id).await {
+            if let Some(running) = lookup().await {
                 return Some(running);
             }
-            let starting = {
-                let active = self.inner.active.lock().await;
-                match active.worker(project) {
-                    Some(worker) => {
-                        matches!(worker.server_state(id), Some(ServerState::Starting) | None)
-                    }
-                    None => false,
-                }
-            };
-            if !starting || started.elapsed() >= START_WAIT {
-                return None;
+            match state().await {
+                // The server came up between the lookup and this reading. The worker holds
+                // a server before it says `Running`, so one more lookup finds it, unless
+                // it has stopped since.
+                Some(Some(ServerState::Running)) => return lookup().await,
+                Some(Some(ServerState::Starting) | None) if started.elapsed() < START_WAIT => {}
+                _ => return None,
             }
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
@@ -519,7 +532,50 @@ impl Codebase {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+
     use super::Codebase;
+    use crate::model::ServerState;
+
+    /// What `once_running` finds when `state` is read after each empty lookup and the
+    /// server is there from lookup `up_at` on, with how many lookups it made.
+    async fn looked_up(
+        up_at: usize,
+        state: Option<Option<ServerState>>,
+    ) -> (Option<&'static str>, usize) {
+        let lookups = Cell::new(0_usize);
+        let found = Codebase::once_running(
+            || {
+                lookups.set(lookups.get() + 1);
+                std::future::ready((lookups.get() >= up_at).then_some("server"))
+            },
+            || std::future::ready(state.clone()),
+        )
+        .await;
+        (found, lookups.get())
+    }
+
+    /// The worker answers a lookup, takes in the server's start, and says `Running`
+    /// before its state is read: the question must reach that server.
+    #[tokio::test]
+    async fn a_server_up_right_after_the_lookup_is_found() {
+        let running = Some(Some(ServerState::Running));
+        assert_eq!(looked_up(2, running.clone()).await, (Some("server"), 2));
+        // Stopped again meanwhile: one more lookup, not a loop.
+        assert_eq!(looked_up(usize::MAX, running).await, (None, 2));
+    }
+
+    #[tokio::test]
+    async fn a_server_that_is_not_coming_up_is_not_waited_for() {
+        let failed = ServerState::Failed { error: None };
+        for state in [None, Some(Some(failed)), Some(Some(ServerState::Idle))] {
+            assert_eq!(looked_up(2, state).await, (None, 1));
+        }
+        // Starting, or not decided yet, is waited for.
+        for state in [Some(Some(ServerState::Starting)), Some(None)] {
+            assert_eq!(looked_up(3, state).await, (Some("server"), 3));
+        }
+    }
 
     #[test]
     fn a_percent_encoded_drive_is_decoded() {

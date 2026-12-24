@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { attemptChangesQuery, type Attempt, type AttemptChanges } from '@/api/runs'
 import { useMessages } from '@/i18n'
@@ -31,7 +32,7 @@ export function SavedAttempts({ attempts, onOpen }: {
           onClick={() => onOpen(item.id)}>{t('savedAttempt', { n: item.number, label })}</button>
         {!save.restored_at && !save.skipped && !left && <span className="text-muted-foreground">
           {item.id === attempts[0]?.id
-            ? t('savedRestoreNext', { task: item.task })
+            ? t('savedRestoreNext', { task: taskLabel(item.task) })
             : t('savedAvailable')}
         </span>}
       </div>

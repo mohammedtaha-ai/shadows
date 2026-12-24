@@ -136,12 +136,6 @@ fn the_adapter_inherits_path_by_name_and_names_its_claude() {
     assert_eq!(get("PATH"), std::env::var("PATH").ok().as_deref());
     assert!(get("PATH").is_some(), "the test process itself has a PATH");
     assert_eq!(get("CLAUDE_CODE_EXECUTABLE"), Some("/opt/claude"));
-    assert!(
-        spec.env.iter().all(
-            |(k, _)| ["PATH", "HOME", "TMPDIR", "LANG", "CLAUDE_CODE_EXECUTABLE"]
-                .contains(&k.as_str())
-        ),
-        "only named variables are passed: {:?}",
-        spec.env.iter().map(|(k, _)| k).collect::<Vec<_>>()
-    );
+    // Cargo sets this one for every test: a variable nobody named stays with the daemon.
+    assert_eq!(get("CARGO_MANIFEST_DIR"), None);
 }

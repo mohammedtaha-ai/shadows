@@ -1,31 +1,24 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
-import { X } from 'lucide-react'
 import { carriedContextQuery } from '@/api/planning-context'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { conversationMessages } from './conversation-messages'
 import { ContextState, type PlanningContextState } from './context-mark'
 
-export function ContextRecordPanel({ operationId, state, onClose }: {
+export function ContextRecordPanel({ operationId, state }: {
   operationId: string
   state: PlanningContextState
-  onClose: () => void
 }) {
   const t = useMessages(conversationMessages)
   const record = useQuery(carriedContextQuery(operationId))
   const carried = record.data?.carried
-  return <aside aria-label={t('planningContextBeside')}
-    className="flex w-[min(40rem,55%)] min-w-0 shrink-0 flex-col border-s border-border/80 bg-card">
-    <header className="flex items-start justify-between gap-2 border-b border-border/70 px-4 py-3">
+  return <section aria-label={t('planningContextBeside')} className="flex min-h-0 flex-1 flex-col">
+    <header className="border-b border-border/70 px-4 py-3">
       <div>
         <h2 className="text-sm font-semibold">{t('planningContext')}</h2>
         <p role="status" className="mt-0.5 text-xs text-muted-foreground"><ContextState state={state} /></p>
       </div>
-      <button type="button" onClick={onClose} aria-label={t('closePlanningContext')}
-        className="rounded-lg border border-border/60 p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground">
-        <X aria-hidden className="size-3.5" />
-      </button>
     </header>
     <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 text-xs">
       {record.isPending && <SkeletonContent label={t('readingContext')} layout="detail" />}
@@ -58,5 +51,5 @@ export function ContextRecordPanel({ operationId, state, onClose }: {
         </section>
       </>}
     </div>
-  </aside>
+  </section>
 }

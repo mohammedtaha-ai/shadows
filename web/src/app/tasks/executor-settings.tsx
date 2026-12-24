@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { tasksMessages } from '../tasks-messages'
+import { useSettingNames } from '@/app/setting-names'
 
 const SELECT = 'w-full min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-foreground'
 const CHOSEN_BY = {
@@ -21,6 +22,7 @@ export function ExecutorSettings({ saved, pending, error, save }: {
   error: Error | null
   save: (input: ExecutorInput) => Promise<ExecutorChoice>
 }) {
+  const names = useSettingNames()
   const t = useMessages(tasksMessages)
   const [edits, setEdits] = useState<ExecutorInput | null>(null)
   const selection = edits ?? saved ?? EMPTY
@@ -43,7 +45,7 @@ export function ExecutorSettings({ saved, pending, error, save }: {
       {saved === null ? <p className="text-xs text-muted-foreground">{t('execNone')}</p> : (
         <p className="break-words text-xs text-muted-foreground">
           {t('execSaved', { cli: choices.find(item => item.kind === saved.harness)?.label ?? saved.harness, model: saved.model })}
-          {saved.effort === null ? '' : ` · ${saved.effort}`}{t('execChosenBy', { who: t(CHOSEN_BY[saved.chosen_by]) })}
+          {saved.effort === null ? '' : ` · ${names.name('effort', saved.effort)}`}{t('execChosenBy', { who: t(CHOSEN_BY[saved.chosen_by]) })}
         </p>
       )}
       {harnesses.error && <ErrorLine error={harnesses.error} />}
@@ -85,8 +87,8 @@ export function ExecutorSettings({ saved, pending, error, save }: {
                 onChange={(event) => setEdits({ harness, model, effort: event.target.value || null })}>
                 <option value="">{t('chooseEffort')}</option>
                 {effort !== null && !efforts.some(item => item.id === effort) &&
-                  <option disabled value={effort}>{effort}</option>}
-                {efforts.map(item => <option key={item.id} value={item.id} disabled={!item.enabled}>
+                  <option disabled value={effort}>{names.name('effort', effort)}</option>}
+                {names.named('effort', efforts).map(item => <option key={item.id} value={item.id} disabled={!item.enabled}>
                   {item.label}{!item.enabled && item.reason ? ` · ${item.reason}` : ''}
                 </option>)}
               </select>

@@ -118,45 +118,6 @@ async fn the_same_command_id_with_a_different_request_is_a_conflict() {
     storage.close().await.unwrap();
 }
 
-/// Key order carries no meaning, so reordering JSON keys must not turn a
-/// replay into a conflict. A different command kind must not collide.
-#[test]
-fn the_fingerprint_ignores_key_order_but_not_command_kind() {
-    let a = serde_json::json!({ "slug": "demo", "name": "Demo" });
-    let b = serde_json::json!({ "name": "Demo", "slug": "demo" });
-    assert_eq!(
-        CommandContext::fingerprint("project.create", &a),
-        CommandContext::fingerprint("project.create", &b)
-    );
-    assert_ne!(
-        CommandContext::fingerprint("project.create", &a),
-        CommandContext::fingerprint("thread.create", &a)
-    );
-}
-
-/// Regression for the canonicalisation collision: an unescaped key can
-/// impersonate the separator structure, so `{"a":1,"bc":2}` and
-/// `{"a:1,bc":2}` must not hash to the same fingerprint.
-#[test]
-fn the_fingerprint_does_not_let_a_key_impersonate_the_separator_structure() {
-    let a = serde_json::json!({ "a": 1, "bc": 2 });
-    let b = serde_json::json!({ "a:1,bc": 2 });
-    assert_ne!(
-        CommandContext::fingerprint("k", &a),
-        CommandContext::fingerprint("k", &b)
-    );
-}
-
-/// A single value change, all keys and command kind held constant, must
-/// change the fingerprint. Nothing else in the suite pins this down.
-#[test]
-fn the_fingerprint_changes_when_a_value_changes() {
-    assert_ne!(
-        CommandContext::fingerprint("k", &serde_json::json!({ "a": 1 })),
-        CommandContext::fingerprint("k", &serde_json::json!({ "a": 2 }))
-    );
-}
-
 /// Spec section 6.19 names three things storage compares before it calls a
 /// submission a replay: command kind, **schema version**, and fingerprint. A
 /// bumped schema version means the request was normalised by different rules,

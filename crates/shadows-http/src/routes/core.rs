@@ -48,15 +48,24 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::design::decline_vision_proposal))
         .routes(routes!(crate::design::waiting))
         .routes(routes!(crate::design::decisions))
+        .routes(routes!(crate::analysis::analysis))
+        .routes(routes!(crate::analysis::approve))
+        .routes(routes!(
+            crate::analysis::identity,
+            crate::analysis::save_identity
+        ))
+        .routes(routes!(crate::analysis::theme_css))
         .routes(routes!(crate::design::accept_decision))
         .routes(routes!(crate::design::decline_decision))
         .routes(routes!(crate::project_state::state))
         .routes(routes!(crate::project_state::elements))
+        .routes(routes!(crate::project_state::galaxy))
         .routes(routes!(crate::code_record::code_where))
+        .routes(routes!(crate::code_record::symbols))
+        .routes(routes!(crate::code_record::outline))
         .routes(routes!(crate::design::element_revisions))
         .routes(routes!(crate::mockups::list))
         .routes(routes!(crate::mockups::revision))
-        .routes(routes!(crate::mockups::preview))
         .routes(routes!(crate::mockups::approve))
         .routes(routes!(crate::mockups::handoff))
 }
@@ -80,15 +89,31 @@ pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppStat
 }
 
 #[inline(never)]
+pub(super) fn environment(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::environment::get, crate::environment::save))
+        .routes(routes!(crate::environment::suggestion))
+        .routes(routes!(crate::environment::write_file))
+        .routes(routes!(
+            crate::environment::set_secret,
+            crate::environment::remove_secret
+        ))
+        .routes(routes!(crate::environment::start))
+        .routes(routes!(crate::environment::stop))
+        .routes(routes!(crate::environment::output))
+        .routes(routes!(crate::terminals::list, crate::terminals::open))
+        .routes(routes!(crate::terminals::close))
+        .routes(routes!(crate::terminals::socket))
+        .routes(routes!(crate::add_ons::list))
+        .routes(routes!(crate::add_ons::set))
+}
+
+#[inline(never)]
 pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(
             crate::project::update_project,
             crate::project::remove_project
-        ))
-        .routes(routes!(
-            crate::project::get_agent_setup,
-            crate::project::set_agent_setup
         ))
         .routes(routes!(
             crate::project::list_threads,
@@ -100,6 +125,7 @@ pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppS
         .routes(routes!(crate::planner_switches::extensions))
         .routes(routes!(crate::planner_switches::set_extension))
         .routes(routes!(crate::planner_switches::set_claude_md))
+        .routes(routes!(crate::planner_switches::set_agent_tools))
         .routes(routes!(crate::planner_switches::designer_extensions))
         .routes(routes!(crate::planner_switches::set_designer_extension))
         .routes(routes!(crate::conversation::list_entries))
@@ -118,6 +144,7 @@ pub(super) fn session(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
     table
         .routes(routes!(crate::harness::list_harnesses))
         .routes(routes!(crate::harness::catalog))
+        .routes(routes!(crate::harness::account))
         .routes(routes!(
             crate::harness::waiting_permissions,
             crate::harness::answer_permission
@@ -166,6 +193,9 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::runs::plan_usage))
         .routes(routes!(crate::runs::set_executor))
         .routes(routes!(crate::runs::attempts, crate::runs::start))
+        .routes(routes!(crate::runs::propose_split, crate::runs::split))
+        .routes(routes!(crate::runs::unsplit))
+        .routes(routes!(crate::runs::close_split))
         .routes(routes!(crate::runs::mark_done))
         .routes(routes!(crate::runs::recheck, crate::runs::last_recheck))
         .routes(routes!(crate::runs::recheck_rows))

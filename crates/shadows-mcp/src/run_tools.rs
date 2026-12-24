@@ -94,6 +94,24 @@ struct TaskStopArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+struct TaskSplitArgs {
+    /// The approved plan version.
+    #[schemars(with = "String")]
+    workflow_id: WorkflowId,
+    /// The task's number: 4 for T4.
+    task_number: u32,
+    /// Let Shadows divide it by rule into this many parts; leave out for as many as fit.
+    #[serde(default)]
+    count: Option<u32>,
+    /// Your own division instead of the rule's.
+    #[serde(default)]
+    parts: Vec<shadows_core::SplitPart>,
+    /// true puts a divided task back together, while none of its parts has begun.
+    #[serde(default)]
+    undo: bool,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct TaskDiffArgs {
     /// The approved plan version.
     #[schemars(with = "String")]
@@ -188,6 +206,42 @@ impl Shadows {
                 .map_err(Refusal::from),
         )
     }
+    #[tool(
+        description = "Divide a task of an approved version into smaller ones, with no new \
+                       version and while other tasks run. Refused once work on it began. Shadows \
+                       divides it by rule, or as your parts say: each part takes acceptance \
+                       items, files, symbols and checks of the task by their ids, each once. \
+                       What no part takes stays with the task, which keeps its number, waits \
+                       for its parts and then closes. A part is a task like any other: part 1 \
+                       of T12 is T12.1, and the number the answer gives it is what the other \
+                       tools take. links in the answer says what each waits for."
+    )]
+    async fn task_split(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<TaskSplitArgs>,
+    ) -> CallToolResult {
+        let runs = self.core.runs();
+        let (workflow, task) = (&args.workflow_id, args.task_number);
+        let plan = if args.undo {
+            runs.unsplit_for(&grant, workflow, task).await
+        } else {
+            runs.split_for(&grant, workflow, task, args.count, args.parts)
+                .await
+        };
+        answer(
+            plan.map(|plan| {
+                let divided: Vec<_> = (plan.tasks.iter())
+                    .filter(|t| t.content.number == task || t.part_of == Some(task))
+                    .collect();
+                let own = |number: &u32| divided.iter().any(|t| t.content.number == *number);
+                let links: Vec<_> = plan.links.iter().filter(|link| own(&link.task)).collect();
+                json!({ "tasks": divided, "links": links })
+            })
+            .map_err(Refusal::from),
+        )
+    }
+
     #[tool(description = "List attempts still holding a scope in this plan, across all versions.")]
     async fn task_runs(
         &self,
@@ -278,6 +332,7 @@ impl Shadows {
                 .runs()
                 .brief_for(&grant)
                 .await
+                .and_then(|brief| brief.for_agent())
                 .map_err(Refusal::from),
         )
     }

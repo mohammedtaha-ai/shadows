@@ -1,5 +1,4 @@
 import { ChevronDown } from 'lucide-react'
-import { Link } from '@tanstack/react-router'
 import type { ProjectRole } from '@/api/conversation-roles'
 import { Button } from '@/components/ui/button'
 import {
@@ -8,16 +7,17 @@ import {
 import { useMessages } from '@/i18n'
 import { RoleIcon } from '../role-icon'
 import { conversationMessages } from './conversation-messages'
+import { useSettingNames } from '@/app/setting-names'
 
-export function RolePicker({ projectId, role, roles, harness, onPick }: {
-  projectId: string; role: string; roles: ProjectRole[]; harness: string; onPick: (value: string) => void
+export function RolePicker({ role, roles, harness, onPick }: {
+  role: string; roles: ProjectRole[]; harness: string; onPick: (value: string) => void
 }) {
+  const names = useSettingNames()
   const t = useMessages(conversationMessages)
-  const options = roles.filter(r => r.entry_modes.includes('standalone'))
+  const options = names.named('role', roles.filter(r => r.entry_modes.includes('standalone')))
   const selected = options.find(r => r.id === role)
   const forCli = (item: typeof options[number]) =>
     item.harnesses.find(h => h.kind === harness && h.entry_mode === 'standalone')
-  const setup = options.some(item => forCli(item)?.recovery === 'settings')
   return <DropdownMenu>
     <DropdownMenuTrigger render={<Button variant="ghost" size="sm" title={t('agentRole')} aria-label={selected?.label ?? role} disabled={!options.length} className="text-sm font-normal" />}>
       <RoleIcon role={role} label={selected?.label ?? role} iconKey={selected?.icon_key} tone={selected?.tone} />
@@ -36,10 +36,6 @@ export function RolePicker({ projectId, role, roles, harness, onPick }: {
           </DropdownMenuRadioItem>
         })}
       </DropdownMenuRadioGroup>
-      {setup && <Link to="/projects/$projectId/settings" params={{ projectId }}
-        search={{ setup: 'ui-ux' }} target="_blank" rel="noopener" className="block p-2 text-xs text-primary underline">
-        {t('setupDesignerTab')}
-      </Link>}
     </DropdownMenuContent>
   </DropdownMenu>
 }

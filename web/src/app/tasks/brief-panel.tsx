@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // One job: an attempt's saved context drawn as Core recorded it, from the plan version the attempt began on.
@@ -41,7 +42,7 @@ function symbolText(symbol: SymbolWork, t: T): string {
  */
 function sourceText(source: ContractSource, t: T, producer?: string | null): string {
   if (source.kind === 'existing') return t('sourceExisting', { target: `${source.path}${source.symbol !== undefined ? ` ${source.symbol}` : ''}` })
-  return t('sourceOutput', { output: source.output, producer: producer ?? `T${source.target.task}` })
+  return t('sourceOutput', { output: source.output, producer: producer ?? taskLabel(source.target.task) })
 }
 
 /** A resolved use: its source, then the symbol or artifact its producer promises, when there is one. */
@@ -185,7 +186,7 @@ function Brief({ brief }: { brief: AttemptBrief }) {
           <ul className="list-disc ps-5">
             {brief.consumers.map((c) => (
               <li key={`${c.task}:${c.use_index}`} dir="auto">
-                T{c.task} {c.title}{c.output !== null && t('consumerUses', { output: c.output })}: {c.purpose}
+                {taskLabel(c.task)} {c.title}{c.output !== null && t('consumerUses', { output: c.output })}: {c.purpose}
               </li>
             ))}
           </ul>

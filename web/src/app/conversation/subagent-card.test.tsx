@@ -56,7 +56,7 @@ it('a click opens what it did beside the conversation', async () => {
   expect(panel?.textContent).toContain('List the files and read each one.')
   expect(panel?.textContent).toContain('Read alpha.txt')
   await until(() => (panel?.textContent ?? '').includes('Two files'))
-  act(() => a.button('Close subagent')?.click())
+  act(() => a.button('Close Subagent tab')?.click())
   expect(document.querySelector('[aria-label="Subagent beside the conversation"]')).toBeNull()
 })
 

@@ -779,6 +779,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/harnesses/{kind}/account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asks the CLI now which account it is signed in to, for at most 5 seconds. An API key,
+         *     a cloud provider, a CLI that is signed out or did not answer is null.
+         */
+        get: operations["account"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/harnesses/{kind}/catalog": {
         parameters: {
             query?: never;
@@ -971,17 +991,56 @@ export interface paths {
         patch: operations["update_project"];
         trace?: never;
     };
-    "/api/projects/{id}/agent-setup": {
+    "/api/projects/{id}/add-ons": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Reports the Claude designer agent setup for this project. */
-        get: operations["get_agent_setup"];
-        /** Installs or skips the Claude designer agent with the person's consent. */
-        put: operations["set_agent_setup"];
+        /**
+         * The add-ons Shadows ships, each with the roles of this project that have it and what this
+         *     machine lacks to run it.
+         */
+        get: operations["project_add_ons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/add-ons/{add_on}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Chooses the roles that have an add-on, and its settings. No role turns it off. */
+        put: operations["set_project_add_on"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/agent-tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Chooses what the project's agents open with: everything their CLI comes with, or only the
+         *     tools Shadows names. An open conversation keeps what it opened with.
+         */
+        put: operations["set_project_agent_tools"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1047,6 +1106,38 @@ export interface paths {
         get: operations["agreement_review"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["analysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1128,6 +1219,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/code/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What one file or folder holds, without a body: every symbol of a file, what each file
+         *     of a folder shares, and a count for each folder of a big one.
+         */
+        get: operations["outline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/code/refresh": {
         parameters: {
             query?: never;
@@ -1174,6 +1285,26 @@ export interface paths {
         };
         /** How the project's index stands. Asking does not make it active. */
         get: operations["status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/code/symbols": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the project's files define, from Shadows' index: best match first. A symbol of
+         *     kind `file` is the file itself.
+         */
+        get: operations["symbols"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1438,6 +1569,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/environment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the project needs to run: variables, secret names, setup, commands, and what runs.
+         *     No secret's value is ever answered.
+         */
+        get: operations["project_environment"];
+        /** Replaces the environment's content whole. */
+        put: operations["save_project_environment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/environment/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Writes the content to `.shadows/environment.json` for the repository to carry, without
+         *     any secret's value.
+         */
+        post: operations["write_project_environment_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/environment/runs/{command}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Starts a command, or the setup script as `setup`, with the project's variables and
+         *     secrets. Follow it on the `environment` stream.
+         */
+        post: operations["start_project_command"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/environment/runs/{command}/output": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last lines a command printed in its latest run. */
+        get: operations["project_command_output"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/environment/runs/{command}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stops a command and everything it started. */
+        post: operations["stop_project_command"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/environment/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Sets a secret. Its value is never answered again. */
+        put: operations["set_project_secret"];
+        post?: never;
+        delete: operations["remove_project_secret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/environment/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the project's own files suggest; nothing is saved. */
+        get: operations["suggest_project_environment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/events": {
         parameters: {
             query?: never;
@@ -1475,6 +1735,55 @@ export interface paths {
         };
         /** The project's running and recently ended attempts. */
         get: operations["project_executions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/galaxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole project as nodes and links, in one consistent read. */
+        get: operations["galaxy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_identity"];
+        put?: never;
+        post: operations["save_identity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/identity/theme.css": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_theme_css"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1589,22 +1898,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["handoff"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["preview_mockup_revision"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1825,6 +2118,65 @@ export interface paths {
             cookie?: never;
         };
         get: operations["state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/terminals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The project's open terminals, oldest first. */
+        get: operations["project_terminals"];
+        put?: never;
+        /**
+         * Opens the person's shell in the project's folder. It stays open until it is closed, its
+         *     shell ends, or the daemon stops, whether or not a page shows it.
+         */
+        post: operations["open_project_terminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/terminals/{terminal}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Closes a terminal and what runs in it. */
+        delete: operations["close_project_terminal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/terminals/{terminal}/socket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A WebSocket. Core sends the terminal's last output and then what it prints as binary
+         *     messages, and `{"type":"ended","code":n}` as text at the end; the page sends what is typed as
+         *     binary and `{"type":"resize","cols":n,"rows":n}` as text.
+         */
+        get: operations["project_terminal_socket"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2735,6 +3087,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the task would divide by rule, for the person to adjust. It writes nothing. */
+        get: operations["propose_split"];
+        put?: never;
+        /**
+         * Divides the parts off a task of the approved version that nothing has begun. The task keeps
+         *     its number and what no part took, and closes after them.
+         */
+        post: operations["split"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Runs the checks a divided task kept again, once its parts are done. Asking while they run
+         *     or after the task is done changes nothing.
+         */
+        post: operations["close_split"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts a divided task back together while none of its parts has begun. */
+        post: operations["unsplit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workflows/{workflow}/versions/{version}/usage": {
         parameters: {
             query?: never;
@@ -2782,6 +3192,8 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
+        /** @description An opaque key of one account of one CLI. */
+        AccountKey: string;
         /**
          * @description The account's limits as last reported by the harness. A
          *     window the harness did not report is `None`, never estimated.
@@ -2795,6 +3207,52 @@ export interface components {
         Actor: {
             id: string;
             kind: string;
+        };
+        /** @description One add-on as a project sees it. */
+        AddOn: {
+            asks: boolean;
+            /** @description What Shadows runs, as a person would type it. */
+            command: string;
+            gives: string;
+            id: string;
+            installs_on_machine: boolean;
+            license: string;
+            missing: components["schemas"]["AddOnMissing"][];
+            name: string;
+            /** @description The roles of this project that have it now. */
+            roles: components["schemas"]["AddOnRole"][];
+            secrets: components["schemas"]["AddOnSecret"][];
+            settings: components["schemas"]["AddOnSetting"][];
+            source: string;
+            /** @description The roles of this project it suits; another role may still be switched on. */
+            suits: components["schemas"]["AddOnRole"][];
+        };
+        /** @description A project's whole choice for one add-on; no role turns it off. */
+        AddOnChoice: {
+            roles: components["schemas"]["AddOnRole"][];
+            /** @description Settings that differ from their default, by id. */
+            settings?: {
+                [key: string]: boolean;
+            };
+        };
+        /** @description A program the add-on needs and this machine lacks. */
+        AddOnMissing: {
+            /** @description A command, or where to get it. */
+            install: string;
+            program: string;
+        };
+        /** @enum {string} */
+        AddOnRole: "planner" | "designer" | "executor" | "aylul";
+        /** @description A project secret the add-on is given when it is set. */
+        AddOnSecret: {
+            about: string;
+            name: string;
+            required: boolean;
+        };
+        AddOnSetting: {
+            id: string;
+            label: string;
+            on: boolean;
         };
         /** @description A server the person adds beside the catalog, on their own responsibility. */
         AddedServer: {
@@ -2868,14 +3326,6 @@ export interface components {
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
         };
-        AgentSetup: {
-            path: string;
-            status: components["schemas"]["AgentSetupStatus"];
-        };
-        /** @enum {string} */
-        AgentSetupAction: "install" | "update" | "skip";
-        /** @enum {string} */
-        AgentSetupStatus: "pending" | "installed" | "update_available" | "skipped" | "conflict";
         AgentTemplate: {
             instructions: string;
         };
@@ -2975,6 +3425,23 @@ export interface components {
             kind: string;
             operation_id?: null | components["schemas"]["OperationId"];
         };
+        Alternative: {
+            name: string;
+            why_not: string;
+        };
+        Analysis: {
+            areas: components["schemas"]["AreaReadiness"][];
+            /** @description The live tables, screens, flows and technologies. */
+            elements: components["schemas"]["DesignElement"][];
+            identity: components["schemas"]["IdentityView"];
+            /** @description How many things are missing or do not agree, over every area. */
+            open: number;
+            pending: components["schemas"]["PendingApproval"][];
+            relations: components["schemas"]["Relation"][];
+            stage: components["schemas"]["Stage"];
+        };
+        /** @enum {string} */
+        AnalysisArea: "vision" | "technologies" | "tables" | "flows" | "screens" | "identity" | "decisions" | "map";
         AnchorResponse: {
             anchor: null | components["schemas"]["ThreadPlanningAnchor"];
         };
@@ -2994,11 +3461,52 @@ export interface components {
         };
         /** @enum {string} */
         AnsweredOutcome: "approved" | "declined" | "superseded" | "outdated" | "withdrawn";
+        ApprovalItem: {
+            id: string;
+            /** @enum {string} */
+            kind: "vision";
+        } | {
+            id: string;
+            /** @enum {string} */
+            kind: "map";
+        } | {
+            id: string;
+            /** @enum {string} */
+            kind: "decision";
+            /** Format: int64 */
+            version: number;
+        } | {
+            id: string;
+            /** @enum {string} */
+            kind: "element";
+            /** Format: int64 */
+            revision: number;
+        } | {
+            /** @enum {string} */
+            kind: "identity";
+            /** Format: int64 */
+            version: number;
+        };
+        ApprovalOutcome: {
+            approved: boolean;
+            /** @description Why it was refused. */
+            error: string | null;
+            item: components["schemas"]["ApprovalItem"];
+        };
         ApprovalRequest: {
             entry_id: components["schemas"]["ThreadEntryId"];
             /** Format: int64 */
             ordinal: number;
             thread_id: components["schemas"]["ThreadId"];
+        };
+        ApprovalResults: {
+            /** @description One for each item, in order; a refused item stops no other. */
+            results: components["schemas"]["ApprovalOutcome"][];
+        };
+        ApproveMany: {
+            command_id: string;
+            /** @description 1 to 600 items, as the analysis lists them in `pending`. */
+            items: components["schemas"]["ApprovalItem"][];
         };
         ApproveMockup: {
             command_id: string;
@@ -3028,6 +3536,17 @@ export interface components {
             principal: string;
             request?: null | components["schemas"]["ApprovalRequest"];
         };
+        AreaReadiness: {
+            approved: number;
+            area: components["schemas"]["AnalysisArea"];
+            /** @description What does not agree with the rest of the design. */
+            conflicts: string[];
+            missing: string[];
+            state: components["schemas"]["AreaState"];
+            written: number;
+        };
+        /** @enum {string} */
+        AreaState: "empty" | "open" | "agreed";
         /** @description What a project recheck takes. */
         AskRecheck: {
             /** @description The idempotency key: the same key and plan answer the first batch. */
@@ -3236,6 +3755,11 @@ export interface components {
         CallKind: "read" | "edit" | "delete" | "move" | "search" | "execute" | "think" | "fetch" | "switch_mode" | "other";
         /** @enum {string} */
         CallStatus: "pending" | "in_progress" | "completed" | "failed" | "stopped";
+        /**
+         * @description How many rows of the first table meet how many of the second.
+         * @enum {string}
+         */
+        Cardinality: "one_to_one" | "one_to_many" | "many_to_one" | "many_to_many";
         /** @description Planning material prepared for one invocation. */
         CarriedContext: {
             cuts: string[];
@@ -3323,10 +3847,108 @@ export interface components {
         Chooser: "person" | "planner" | "external";
         /** @enum {string} */
         ClashReason: "changed" | "committed" | "outside_writes";
+        ClosingCheck: {
+            /** Format: int32 */
+            exit_code: number | null;
+            finished_at: string | null;
+            id: string;
+            outcome: null | components["schemas"]["CheckOutcome"];
+            output: string | null;
+        };
+        ClosingRun: {
+            checks: components["schemas"]["ClosingCheck"][];
+            /** @description `waiting` until the last part is done; `passed` marks the task done. */
+            state: components["schemas"]["ConfirmationState"];
+        };
+        /** @description One file the index found for a topic. */
+        CodeFile: {
+            /** @description The first line of what the file says of itself. */
+            doc?: string | null;
+            /** @description How its best hit matched. */
+            matched: components["schemas"]["SymbolMatch"];
+            note?: string | null;
+            owner?: null | components["schemas"]["Owner"];
+            path: string;
+            recorded?: null | components["schemas"]["FileTask"];
+            /** @description The symbols that matched, best first; empty when only the file did. */
+            symbols: components["schemas"]["CodeHit"][];
+            /** Format: int32 */
+            symbols_more: number;
+        };
+        CodeHit: {
+            doc?: string | null;
+            /** Format: int32 */
+            end_line: number;
+            kind: string;
+            /**
+             * Format: int32
+             * @description One-based, first and last.
+             */
+            line: number;
+            /** @description With what it is inside: `ReportService.send`. */
+            name: string;
+            /** @description The declaration without its body. */
+            signature: string;
+        };
+        /** @description What a file or a folder holds, without a body. */
+        CodeOutline: {
+            /** @description In path order. */
+            files: components["schemas"]["OutlineFile"][];
+            /** @description The folders of a big folder, counted instead of listed. */
+            folders: components["schemas"]["FolderCount"][];
+            index: components["schemas"]["IndexState"];
+            note?: string | null;
+            path: string;
+        };
+        /** @description One definition the index holds, or a whole file (`kind` is `file`). */
+        CodeSymbol: {
+            /** @description The first line of its doc comment. */
+            doc?: string | null;
+            /** Format: int32 */
+            end_line: number;
+            /** @description `file`, `function`, `method`, `class`, `struct`, `table`, `route`, … */
+            kind: string;
+            /**
+             * Format: int32
+             * @description One-based.
+             */
+            line: number;
+            name: string;
+            /** @description The definitions it is inside, outermost first, joined with a dot. */
+            parent?: string | null;
+            /** @description Relative to the project's folder, with '/'. */
+            path: string;
+            /** @description Other files may use it, as its language says it. */
+            public: boolean;
+            /** @description The declaration without its body; empty for a file. */
+            signature: string;
+            /** @description It is a test, or stands in a test file. */
+            test: boolean;
+        };
+        /** @description The index's symbols for a query or a prefix, best first. */
+        CodeSymbols: {
+            index: components["schemas"]["IndexState"];
+            more: boolean;
+            symbols: components["schemas"]["OwnedSymbol"][];
+        };
         ColumnRef: {
             column: string;
-            /** @description The target table's element id. */
+            /** @description One row here for each row there. Without it, many rows here point at one there. */
+            one_to_one?: boolean;
+            /** @description The target table: its element id, or its name. */
             table: string;
+        };
+        /** @enum {string} */
+        CommandKind: "dev" | "test" | "build" | "other";
+        CommandLine: {
+            args?: string[];
+            program: string;
+            /** @enum {string} */
+            type: "program";
+        } | {
+            line: string;
+            /** @enum {string} */
+            type: "shell";
         };
         /** @enum {string} */
         Confirmation: "file_and_symbol" | "file_only";
@@ -3548,6 +4170,8 @@ export interface components {
          * @enum {string}
          */
         DeliveryRequirement: "part" | "outcome";
+        /** @enum {string} */
+        Density: "compact" | "comfortable" | "spacious";
         DesignAnchor: {
             id: components["schemas"]["PartId"];
             /** @enum {string} */
@@ -3567,18 +4191,20 @@ export interface components {
             expected_revision: number;
             ops: components["schemas"]["DesignOp"][];
         };
-        /** @description One revision of a table or screen as Design holds it. */
+        /** @description One revision of a table, screen, flow or technology as Design holds it. */
         DesignElement: {
+            /** @description When the person approved this revision. */
+            approved_at?: string | null;
             content: components["schemas"]["ElementContent"];
             created_at: string;
             deleted: boolean;
             id: string;
             outcomes: components["schemas"]["OutcomeId"][];
-            part_id: components["schemas"]["PartId"];
+            part_id: null | components["schemas"]["PartId"];
             project_id: components["schemas"]["ProjectId"];
             /** Format: int64 */
             revision: number;
-            /** @description The Planner's thread id. */
+            /** @description The writing conversation's thread id, or an external agent's grant id. */
             written_by: string;
         };
         DesignHandoff: {
@@ -3789,6 +4415,12 @@ export interface components {
         }) | (components["schemas"]["ScreenContent"] & {
             /** @enum {string} */
             kind: "screen";
+        }) | (components["schemas"]["FlowContent"] & {
+            /** @enum {string} */
+            kind: "flow";
+        }) | (components["schemas"]["TechnologyContent"] & {
+            /** @enum {string} */
+            kind: "technology";
         });
         ElementEntry: {
             element: components["schemas"]["DesignElement"];
@@ -3800,12 +4432,12 @@ export interface components {
             element_id: string;
             kind: components["schemas"]["ElementKind"];
             name: string;
-            part_id: components["schemas"]["PartId"];
+            part_id: null | components["schemas"]["PartId"];
             state: components["schemas"]["BuildState"];
             why: string;
         };
         /** @enum {string} */
-        ElementKind: "table" | "screen";
+        ElementKind: "table" | "screen" | "flow" | "technology";
         /** @description One exact revision of a table or screen the task builds, changes or deletes. */
         ElementPin: {
             action: components["schemas"]["ElementAction"];
@@ -3875,6 +4507,98 @@ export interface components {
         EnvEntry: {
             name: string;
             updated_at: string;
+        };
+        /**
+         * @description The environment as the person or an agent writes it, and as `.shadows/environment.json`
+         *     holds it. It never carries a secret's value, only the names a project needs.
+         */
+        EnvironmentContent: {
+            /** @default [] */
+            commands: components["schemas"]["RunCommand"][];
+            /**
+             * @description Where the running app answers, when it is not a command's own address.
+             * @default null
+             */
+            dev_url: string | null;
+            /**
+             * @description Secrets the project needs by name, set or not: what a person is asked to fill in.
+             * @default []
+             */
+            secret_names: string[];
+            /**
+             * @default {
+             *       "linux": null,
+             *       "macos": null,
+             *       "windows": null
+             *     }
+             */
+            setup: components["schemas"]["SetupScripts"];
+            /**
+             * @description Plain values, given to the commands and to the agents' shells.
+             * @default []
+             */
+            variables: components["schemas"]["Variable"][];
+        };
+        /** @description What a watcher of one project's environment hears. */
+        EnvironmentEvent: {
+            /** Format: int64 */
+            revision: number;
+            /** @enum {string} */
+            type: "changed";
+        } | {
+            run: components["schemas"]["RunView"];
+            /** @enum {string} */
+            type: "run";
+        } | {
+            command_id: string;
+            /** Format: int64 */
+            first: number;
+            lines: string[];
+            /** @enum {string} */
+            type: "lines";
+        } | {
+            /** @enum {string} */
+            type: "lagged";
+        };
+        EnvironmentFile: {
+            /** @description Relative to the project. */
+            path: string;
+        };
+        /**
+         * @description Where the content a reader sees comes from.
+         * @enum {string}
+         */
+        EnvironmentSource: "saved" | "file" | "empty";
+        /** @description What the project's files suggest. Nothing is saved. */
+        EnvironmentSuggestion: {
+            content: components["schemas"]["EnvironmentContent"];
+            /** @description The files it was read from, relative to the project. */
+            from: string[];
+        };
+        EnvironmentView: {
+            content: components["schemas"]["EnvironmentContent"];
+            /** @description Why `.shadows/environment.json` could not be read. */
+            file_error?: string | null;
+            /**
+             * @description Set names the commands get and the agents' own sessions do not, because they would
+             *     redirect the agent itself.
+             */
+            kept_from_agents: string[];
+            /** @description Named by the content and not set. */
+            missing_secrets: string[];
+            /** @description `linux`, `macos` or `windows`: which setup script runs here. */
+            platform: string;
+            /**
+             * Format: int64
+             * @description 0 until the first save; the next save names it.
+             */
+            revision: number;
+            runs: components["schemas"]["RunView"][];
+            /** @description Names and dates only. */
+            secrets: components["schemas"]["EnvEntry"][];
+            /** @description Whether this machine can keep secrets. */
+            secrets_available: boolean;
+            source: components["schemas"]["EnvironmentSource"];
         };
         /**
          * @description The body of every error this API answers: the stable code a client
@@ -3992,6 +4716,31 @@ export interface components {
             purpose: string;
         };
         /**
+         * @description One piece of business logic from its trigger to its result. Tables and screens are named by
+         *     element id or by name; a name not written yet stays, and the analysis reports it.
+         */
+        FlowContent: {
+            /** @description Who or what does it: a kind of user, a schedule, another system. */
+            actor: string;
+            errors?: components["schemas"]["FlowError"][];
+            name: string;
+            purpose: string;
+            reads?: string[];
+            result?: string;
+            /** @description What must always hold: permissions, limits, how a value is worked out. */
+            rules?: string[];
+            screens?: string[];
+            /** @description What happens, in order, one step each. */
+            steps: string[];
+            trigger: string;
+            writes?: string[];
+        };
+        FlowError: {
+            /** @description What the person sees and what the system does. */
+            then: string;
+            when: string;
+        };
+        /**
          * @description The task a person points at when they send a turn: the task's id, in the
          *     plan version and at the revision they were looking at. It is checked to
          *     belong to that version and kept with their message.
@@ -4002,11 +4751,66 @@ export interface components {
             task_id: components["schemas"]["TaskId"];
             workflow_id: components["schemas"]["WorkflowId"];
         };
+        FolderCount: {
+            /** Format: int32 */
+            files: number;
+            path: string;
+            /** Format: int32 */
+            symbols: number;
+        };
         /** @description Forks the thread from its last completed entry. */
         ForkThread: {
             at_entry_id: components["schemas"]["ThreadEntryId"];
             /** @description The idempotency key, scoped to the source thread. */
             command_id: string;
+        };
+        /** @description The project drawn as a galaxy: its parts are suns, and everything else orbits one. */
+        Galaxy: {
+            /** @description Both ends of every link are in `nodes`. */
+            links: components["schemas"]["GalaxyLink"][];
+            /**
+             * @description Oldest first, whatever its kind, then every plan's tasks in order: something added later
+             *     comes after its siblings, so a drawing that places them by order moves none.
+             */
+            nodes: components["schemas"]["GalaxyNode"][];
+            project: components["schemas"]["GalaxyProject"];
+            /** @description Some nodes were left out. */
+            truncated: boolean;
+        };
+        GalaxyLink: {
+            from: string;
+            kind: components["schemas"]["LinkRole"];
+            to: string;
+        };
+        GalaxyNode: {
+            /** @description `<kind>:<id>`, and `task:<plan id>/<number>`: the same from one plan version to the next. */
+            id: string;
+            /**
+             * @description `part`, `outcome`, `plan`, `task`, `screen` or `table`. More kinds may come: a reader
+             *     draws one it does not know as a plain node.
+             */
+            kind: string;
+            /** @description The node this one orbits; null for one at the galaxy's centre. */
+            parent: string | null;
+            progress: null | components["schemas"]["Progress"];
+            /** @description What the node's page is opened with. */
+            ref: components["schemas"]["GalaxyRef"];
+            state: components["schemas"]["NodeState"];
+            title: string;
+        };
+        GalaxyProject: {
+            id: components["schemas"]["ProjectId"];
+            name: string;
+        };
+        GalaxyRef: {
+            element_id?: string | null;
+            outcome_id?: null | components["schemas"]["OutcomeId"];
+            part_id?: null | components["schemas"]["PartId"];
+            /** Format: int32 */
+            task?: number | null;
+            /** Format: int64 */
+            version?: number | null;
+            workflow_id?: null | components["schemas"]["WorkflowId"];
         };
         /** Format: uuid */
         GrantId: string;
@@ -4073,6 +4877,100 @@ export interface components {
             description: string;
             id: string;
             label: string;
+        };
+        /** @description One version of the identity as Design holds it. */
+        Identity: {
+            approved_at: string | null;
+            approved_by: null | components["schemas"]["ApprovedBy"];
+            content: components["schemas"]["IdentityContent"];
+            /** @description Pairs of text and background that are hard to read. */
+            contrast: components["schemas"]["LowContrast"][];
+            created_at: string;
+            /** @description The name of this direction, such as "Calm green". */
+            label: string;
+            /** Format: int64 */
+            version: number;
+            written_by: string;
+        };
+        /** @description The approved identity as an executor reads it. */
+        IdentityBrief: {
+            /** @description The theme's CSS variables. */
+            css: string;
+            text: string;
+            /** Format: int64 */
+            version: number;
+        };
+        /** @description Everything has a default, so a direction can start from three colours and grow. */
+        IdentityContent: {
+            /** @description The component library the interface is built with, such as shadcn/ui. */
+            components?: string | null;
+            /** @description The same roles for the dark scheme; empty when the product has none. */
+            dark?: {
+                [key: string]: string;
+            };
+            density?: components["schemas"]["Density"];
+            /** @description Logos and reference images: a project path or a link, and what each is for. */
+            images?: components["schemas"]["IdentityImage"][];
+            /**
+             * @description Colours of the light scheme by role: background, surface, text, muted, border, primary,
+             *     on_primary, secondary, on_secondary, accent, success, warning, danger, and any role of
+             *     your own. Values are CSS colours (hex, rgb, hsl, oklch).
+             */
+            light?: {
+                [key: string]: string;
+            };
+            /** @description The product's name as people see it. */
+            name: string;
+            /** @description Anything else to follow: icon style, motion, when to use which colour. */
+            notes?: string;
+            /**
+             * Format: double
+             * @description Corner radius in px.
+             */
+            radius?: number | null;
+            /** @description A CSS box-shadow for raised surfaces. */
+            shadow?: string | null;
+            /**
+             * Format: double
+             * @description The spacing unit in px that every gap is a multiple of.
+             */
+            spacing?: number | null;
+            typography?: components["schemas"]["IdentityType"];
+            /** @description How the product speaks, and what it should feel like. */
+            voice?: string;
+        };
+        IdentityImage: {
+            label: string;
+            source: string;
+        };
+        /** @description What a write of the identity carries. */
+        IdentityInput: {
+            content: components["schemas"]["IdentityContent"];
+            label?: string;
+        };
+        IdentityType: {
+            /** @description The font family for Arabic text. */
+            arabic?: string | null;
+            /**
+             * Format: double
+             * @description Body text size in px.
+             */
+            base_size?: number | null;
+            /** @description The family of headings, when it differs from the text's. */
+            heading?: string | null;
+            /** @description The font family for Latin text. */
+            latin?: string | null;
+            mono?: string | null;
+            /**
+             * Format: double
+             * @description The ratio from one text size to the next, such as 1.2.
+             */
+            scale?: number | null;
+        };
+        IdentityView: {
+            current: null | components["schemas"]["Identity"];
+            /** @description Every version, newest first. Drafts newer than the approved one are the open directions. */
+            versions: components["schemas"]["Identity"][];
         };
         Import: {
             command_id: string;
@@ -4197,6 +5095,10 @@ export interface components {
             id: string;
             /** @enum {string} */
             kind: "recheck";
+        } | {
+            id: components["schemas"]["ProjectId"];
+            /** @enum {string} */
+            kind: "environment";
         };
         KeyCommand: {
             command_id: string;
@@ -4247,6 +5149,17 @@ export interface components {
             rules: components["schemas"]["RuleText"][];
             title: string;
         };
+        /** @description A usage limit that cut a turn. */
+        LimitCut: {
+            account: null | components["schemas"]["AccountKey"];
+            /** @description The provider gave this time for this cut; false when it is an estimate. */
+            reported: boolean;
+            /**
+             * Format: int64
+             * @description When the account may work again, in Unix seconds; null when nothing said.
+             */
+            resets_at: number | null;
+        };
         /**
          * @description One account limit window as the harness reported it: `utilization` from 0
          *     to 1, `resets_at` in Unix seconds.
@@ -4273,6 +5186,11 @@ export interface components {
          * @enum {string}
          */
         LinkKind: "needs" | "completes_after";
+        /**
+         * @description What `from` is to `to`.
+         * @enum {string}
+         */
+        LinkRole: "needs" | "serves" | "leads_to" | "references" | "builds";
         LinkedPhase: {
             broken?: string | null;
             reference: components["schemas"]["PhaseRef"];
@@ -4315,6 +5233,14 @@ export interface components {
             /** @enum {string} */
             state: "unchecked";
             why: string;
+        };
+        LowContrast: {
+            background: string;
+            /** Format: double */
+            ratio: number;
+            /** @description `light` or `dark`. */
+            scheme: string;
+            text: string;
         };
         /** @enum {string} */
         MapAction: "first" | "add" | "change";
@@ -4442,6 +5368,11 @@ export interface components {
         MessageId: string;
         /** @enum {string} */
         MessageKind: "chat" | "notice";
+        MockupAction: {
+            label: string;
+            /** @description The Screen id or page it opens, or what it does. */
+            leads_to?: string;
+        };
         MockupFile: {
             /** Format: int32 */
             bytes: number;
@@ -4449,10 +5380,47 @@ export interface components {
             path: string;
             sha256: string;
         };
+        /** @description The designer's part of the summary. */
+        MockupNotes: {
+            /** @default [] */
+            actions: components["schemas"]["MockupAction"][];
+            /**
+             * @description The components it is built from, with the library when there is one, such as
+             *     "DataTable (shadcn/ui)".
+             * @default []
+             */
+            components: string[];
+            /**
+             * @description The data shown, such as "reports: title, status, sent date".
+             * @default []
+             */
+            data: string[];
+            /**
+             * @description Anything a builder must keep: typography, motion, responsive rules, accessibility.
+             * @default
+             */
+            notes: string;
+            /**
+             * @description What the person does on this Screen, and the idea behind the design.
+             * @default
+             */
+            purpose: string;
+            /**
+             * @description The states drawn and how to see each, such as "empty: empty.html".
+             * @default []
+             */
+            states: string[];
+        };
         MockupPage: {
             items: components["schemas"]["MockupRevision"][];
             /** Format: int64 */
             next?: number | null;
+        };
+        /** @description The words a page shows before its scripts run. */
+        MockupPageText: {
+            page: string;
+            text: string;
+            title: string;
         };
         MockupPin: {
             mockup_id: string;
@@ -4463,10 +5431,12 @@ export interface components {
             /** Format: int64 */
             screen_revision: number;
         };
+        /** @description One named area of the Screen, which a task can be asked to build. */
         MockupRegion: {
             id: string;
             label: string;
-            page: string;
+            /** @description The page it is on; index.html unless given. */
+            page?: string;
         };
         MockupRevision: {
             approved_at?: string | null;
@@ -4480,8 +5450,30 @@ export interface components {
             /** Format: int64 */
             revision: number;
             screen_id: string;
+            /** @description The Screen's name now. */
+            screen_name?: string | null;
             /** Format: int64 */
             screen_revision: number;
+            /** @description What the design is, in a few lines. */
+            summary?: components["schemas"]["MockupSummary"];
+        };
+        MockupSummary: components["schemas"]["MockupNotes"] & {
+            /**
+             * @description The Screens its `data-screen` marks open.
+             * @default []
+             */
+            opens: string[];
+            /** @default [] */
+            pages: components["schemas"]["MockupPageText"][];
+            /** @default [] */
+            tokens: components["schemas"]["MockupToken"][];
+        };
+        /** @description A CSS custom property of the design. */
+        MockupToken: {
+            /** @description The value belongs to the dark theme. */
+            dark?: boolean;
+            name: string;
+            value: string;
         };
         ModelUsage: {
             /** Format: double */
@@ -4623,6 +5615,11 @@ export interface components {
             title: string;
         };
         /**
+         * @description How far a node's work is.
+         * @enum {string}
+         */
+        NodeState: "idea" | "draft" | "approved" | "ready" | "running" | "waiting" | "done" | "gap";
+        /**
          * @description A message sent to the Planner in another's name: an executor's attempt's,
          *     or Shadows' own. The turn it starts is recorded in that name, with its card.
          */
@@ -4642,6 +5639,7 @@ export interface components {
             interrupt_reason?: string | null;
             invocation: null | components["schemas"]["InvocationView"];
             kind: string;
+            limit: null | components["schemas"]["LimitCut"];
             outcome_json?: string | null;
             runtime_instance_id: components["schemas"]["RuntimeInstanceId"];
             /**
@@ -4703,6 +5701,24 @@ export interface components {
             parts: components["schemas"]["PartId"][];
             plans: components["schemas"]["PlanId"][];
             revision: components["schemas"]["i64"];
+        };
+        OutlineFile: {
+            doc?: string | null;
+            /** Format: int32 */
+            lines: number;
+            owner?: null | components["schemas"]["Owner"];
+            path: string;
+            /** @description In file order: all of them for one file, the shared ones for a folder's. */
+            symbols: components["schemas"]["CodeSymbol"][];
+            /**
+             * Format: int32
+             * @description Private, test or cut symbols not listed.
+             */
+            symbols_more: number;
+        };
+        OwnedSymbol: components["schemas"]["CodeSymbol"] & {
+            matched: components["schemas"]["SymbolMatch"];
+            owner?: null | components["schemas"]["Owner"];
         };
         OwnedVia: "Folder" | {
             Layer: string;
@@ -4785,6 +5801,11 @@ export interface components {
             part: components["schemas"]["Part"];
             plans: components["schemas"]["PlanId"][];
             revision: components["schemas"]["i64"];
+        };
+        /** @description Something the person can approve now. */
+        PendingApproval: {
+            item: components["schemas"]["ApprovalItem"];
+            title: string;
         };
         PermissionAnswer: {
             answered_at: string;
@@ -4899,6 +5920,8 @@ export interface components {
             project_id: components["schemas"]["ProjectId"];
             /** Format: int64 */
             revision: number;
+            /** @description The tasks divided after approval. `tasks` and `links` already show their parts. */
+            splits?: components["schemas"]["TaskSplit"][];
             state: components["schemas"]["WorkflowState"];
             tasks: components["schemas"]["PlanTask"][];
             title: string;
@@ -5021,6 +6044,11 @@ export interface components {
         /** @description One task of a stored version: its storage id beside its content. */
         PlanTask: components["schemas"]["TaskContent"] & {
             id: components["schemas"]["TaskId"];
+            /**
+             * Format: int32
+             * @description The task this one is a part of, when that task was divided after approval.
+             */
+            part_of?: number | null;
         };
         /** @description A plan's live version with each task's line. */
         PlanTasks: {
@@ -5109,7 +6137,15 @@ export interface components {
             id: string;
             symbol_id?: string | null;
         };
+        Progress: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            total: number;
+        };
         Project: {
+            /** @description What the project's Planner, designer and executors open with. */
+            agent_tools: components["schemas"]["ToolAccess"];
             /**
              * @description Per harness kind, the modes this project's turns may use.
              *     Each list is a set: its order carries no meaning. Every known harness
@@ -5136,6 +6172,11 @@ export interface components {
             /** @description Whether the Planner on Claude Code receives the project directory's CLAUDE.md. */
             planner_reads_claude_md: boolean;
             slug: string;
+        };
+        ProjectAddOns: {
+            add_ons: components["schemas"]["AddOn"][];
+            /** @description The roles this project's agents have. */
+            roles: components["schemas"]["AddOnRole"][];
         };
         /** @description The recorded identity and display fields needed to inspect an executor. */
         ProjectExecution: {
@@ -5464,6 +6505,16 @@ export interface components {
         ReconcileNative: {
             command_id: string;
         };
+        /** @description One line of a diagram of the tables. `from` holds the first side of `kind`. */
+        Relation: {
+            /** @description The foreign key columns of the table that holds them. */
+            columns: string[];
+            from: string;
+            kind: components["schemas"]["Cardinality"];
+            meaning: string;
+            through?: string | null;
+            to: string;
+        };
         /** @description The model and effort last chosen for this harness. */
         RememberedSettings: {
             effort: string | null;
@@ -5527,6 +6578,33 @@ export interface components {
             id: string;
             text: string;
         };
+        RunCommand: {
+            /**
+             * @description Starts with Shadows. Honoured only once the environment is saved in Shadows, never from
+             *     a file a repository brought.
+             */
+            auto_start?: boolean;
+            /** @description Inside the project; the project's own folder when absent. */
+            folder?: string | null;
+            /** @description Lowercase letters, digits, `-` and `_`: what a person and an agent call it by. */
+            id: string;
+            kind?: components["schemas"]["CommandKind"];
+            name: string;
+            /** Format: int32 */
+            port?: number | null;
+            run: components["schemas"]["CommandLine"];
+            url?: string | null;
+        };
+        /** @description The last lines a command printed. */
+        RunOutput: {
+            /**
+             * Format: int64
+             * @description The number of `lines`' first line, counted from 0 at the start of this run.
+             */
+            first: number;
+            lines: string[];
+            run: components["schemas"]["RunView"];
+        };
         /**
          * @description A run Core refused. `code` is Core's opaque id (`waiting`, `task_busy`,
          *     `overlap`, `not_git`, `dirty_scope`, `saved_clash`, `not_frozen`, `superseded`,
@@ -5537,12 +6615,39 @@ export interface components {
             code: string;
             reason: string;
         };
+        /** @enum {string} */
+        RunState: "running" | "exited" | "stopped";
+        RunView: {
+            command_id: string;
+            ended_at?: string | null;
+            /** Format: int32 */
+            exit_code?: number | null;
+            name: string;
+            /** Format: int32 */
+            pid?: number | null;
+            started_at: string;
+            state: components["schemas"]["RunState"];
+            /** @description The address the command answers on: the one it printed, else the one it was given. */
+            url?: string | null;
+        };
         RuntimeIdentity: {
             configuration_id: string;
             runtime_id: string;
         };
         /** Format: uuid */
         RuntimeInstanceId: string;
+        SaveEnvironment: {
+            command_id: string;
+            content: components["schemas"]["EnvironmentContent"];
+            /**
+             * Format: int64
+             * @description The revision this was edited from; 0 before the first save.
+             */
+            expected_revision: number;
+        };
+        SaveIdentity: components["schemas"]["IdentityInput"] & {
+            command_id: string;
+        };
         SaveInstructions: {
             /** @description The instructions, as the person wrote them. */
             body: string;
@@ -5603,7 +6708,7 @@ export interface components {
             route?: string | null;
         };
         ScreenLink: {
-            /** @description The target screen's element id. */
+            /** @description The target screen: its element id, or its name. */
             screen: string;
             when: string;
         };
@@ -5676,8 +6781,7 @@ export interface components {
             models: components["schemas"]["Choice"][];
             modes: components["schemas"]["Choice"][];
         };
-        SetAgentSetup: {
-            action: components["schemas"]["AgentSetupAction"];
+        SetAddOn: components["schemas"]["AddOnChoice"] & {
             command_id: string;
         };
         SetAnchor: {
@@ -5697,6 +6801,23 @@ export interface components {
         };
         SetExecutor: components["schemas"]["ExecutorInput"] & {
             command_id: string;
+        };
+        SetSecret: {
+            command_id: string;
+            value: string;
+        };
+        /** @description The script that prepares a fresh checkout, one per operating system. */
+        SetupScripts: {
+            /** @default null */
+            linux: string | null;
+            /** @default null */
+            macos: string | null;
+            /** @default null */
+            windows: string | null;
+        };
+        /** @description The account a CLI is signed in to. */
+        SignedInAccount: {
+            account: null | components["schemas"]["AccountKey"];
         };
         /** @description Files not parsed, for one reason: `too_large`, `binary` or `not_utf8`. */
         Skipped: {
@@ -5720,6 +6841,49 @@ export interface components {
             tokens: null | components["schemas"]["Tokens"];
             /** Format: int32 */
             tool_calls: number | null;
+        };
+        /**
+         * @description What the parts of a proposal follow.
+         * @enum {string}
+         */
+        SplitBy: "phases" | "files" | "symbols" | "acceptance";
+        SplitCommand: {
+            command_id: string;
+        };
+        /** @description One part to divide off a task: the pieces of the task's contract it takes. */
+        SplitPart: {
+            /** @description Numbers of the task's acceptance items this part meets. */
+            acceptance?: number[];
+            /** @description Ids of the task's checks. */
+            checks?: string[];
+            /** @description Paths of the task's create, modify or delete files. */
+            files?: string[];
+            /** @description What this part is for, when its title does not say enough. */
+            goal?: string;
+            /**
+             * @description The parts that must be done before this one starts, by their place in the list: [1, 3]
+             *     for the first and the third.
+             */
+            needs?: number[];
+            /** @description Ids of the task's symbols. */
+            symbols?: string[];
+            title: string;
+        };
+        /** @description A task divided by rule, for a person to adjust before it is saved. */
+        SplitProposal: {
+            by: components["schemas"]["SplitBy"];
+            /** @description What stays with the task's closing step. */
+            left: components["schemas"]["SplitPart"];
+            /**
+             * Format: int32
+             * @description The most parts this rule can make of the task.
+             */
+            most: number;
+            parts: components["schemas"]["SplitPart"][];
+        };
+        SplitTask: {
+            command_id: string;
+            parts: components["schemas"]["SplitPart"][];
         };
         /** @enum {string} */
         Stage: "idea" | "vision" | "map" | "roadmap" | "plans";
@@ -5790,6 +6954,10 @@ export interface components {
             command_id: string;
             designer_harness: string;
             offer_id: components["schemas"]["DesignOfferId"];
+        };
+        StartRun: {
+            /** @description Stops a running one first; without it a running one is left alone and answered. */
+            restart?: boolean;
         };
         /** @description Starts a turn as one command. */
         StartTurn: {
@@ -5880,6 +7048,11 @@ export interface components {
          */
         SymbolKind: "function" | "method" | "class";
         /**
+         * @description How a search of the index matched, best first.
+         * @enum {string}
+         */
+        SymbolMatch: "exact" | "name" | "place" | "text" | "some";
+        /**
          * @description Whether the code holds one promised symbol.
          * @enum {string}
          */
@@ -5914,6 +7087,19 @@ export interface components {
             columns: components["schemas"]["TableColumn"][];
             name: string;
             purpose: string;
+            /**
+             * @description Relations no single column shows, such as many-to-many. A foreign key is said once, on
+             *     its column.
+             */
+            relations?: components["schemas"]["TableRelation"][];
+        };
+        TableRelation: {
+            kind: components["schemas"]["Cardinality"];
+            meaning?: string;
+            /** @description The table that joins the two, for many_to_many. */
+            through?: string | null;
+            /** @description The other table: its element id, or its name. */
+            to: string;
         };
         Target: components["schemas"]["Key"] & {
             /** Format: int64 */
@@ -5983,8 +7169,9 @@ export interface components {
             contracts?: components["schemas"]["ResolvedContract"][];
             /** @description The task contract's pinned decision revisions as Design holds them now. */
             decisions?: components["schemas"]["DecisionRecord"][];
-            /** @description The task contract's pinned table and screen revisions in contract order. */
+            /** @description The task contract's pinned design elements in contract order. */
             elements?: components["schemas"]["DesignElement"][];
+            identity?: null | components["schemas"]["IdentityBrief"];
             /** Format: int64 */
             map_revision: number;
             /** @description Manifests of the exact approved designs captured with the task. */
@@ -6125,6 +7312,7 @@ export interface components {
         TaskRun: {
             /** @description Whether the latest attempt has a report its external author has not yet acknowledged. */
             author_waiting: boolean;
+            closing?: null | components["schemas"]["ClosingRun"];
             confirmation: null | components["schemas"]["AttemptConfirmation"];
             done: boolean;
             done_at: string | null;
@@ -6135,6 +7323,18 @@ export interface components {
             needs: components["schemas"]["Need"][];
             start: components["schemas"]["StartAnswer"];
             /** Format: int32 */
+            task: number;
+        };
+        /** @description A task divided into parts, as the version shows it now. */
+        TaskSplit: {
+            /** @description The task as it was approved. */
+            original: components["schemas"]["TaskContent"];
+            /** @description The parts' task numbers, in order. */
+            parts: number[];
+            /**
+             * Format: int32
+             * @description The task that was divided. It keeps what no part took and closes after them.
+             */
             task: number;
         };
         TaskStopped: {
@@ -6159,6 +7359,35 @@ export interface components {
              * @description How long to wait; 300 when absent, at most 540.
              */
             seconds?: number | null;
+        };
+        TechnologyContent: {
+            alternatives?: components["schemas"]["Alternative"][];
+            licence?: string | null;
+            link?: string | null;
+            /** @description The chosen technology, such as PostgreSQL. */
+            name: string;
+            /** @description What it does in this project. */
+            purpose: string;
+            /** @description Its place in the stack, such as database, backend framework or maps. */
+            role: string;
+            version?: string | null;
+            why?: string;
+        };
+        TerminalSize: {
+            /** Format: int32 */
+            cols: number;
+            /** Format: int32 */
+            rows: number;
+        };
+        /** @description One open terminal of a project. */
+        TerminalView: {
+            id: string;
+            /**
+             * Format: int32
+             * @description What a person tells it apart by: Terminal 1, Terminal 2.
+             */
+            number: number;
+            opened_at: string;
         };
         /** @enum {string} */
         TestRefusal: "key_refused" | "unreachable" | "unexpected";
@@ -6232,6 +7461,15 @@ export interface components {
             /** Format: int64 */
             output: number;
         };
+        /**
+         * @description How much of its CLI an agent keeps when Shadows opens it.
+         * @enum {string}
+         */
+        ToolAccess: "full" | "focused";
+        ToolAccessBody: {
+            command_id: string;
+            tools: components["schemas"]["ToolAccess"];
+        };
         ToolCallCard: {
             /** Format: int32 */
             added?: number | null;
@@ -6291,17 +7529,6 @@ export interface components {
         };
         TurnStarted: {
             operation_id: components["schemas"]["OperationId"];
-        };
-        /** @description A file that matches the topic and that no done task's contract names. */
-        UnrecordedFile: {
-            owner?: null | components["schemas"]["Owner"];
-            path: string;
-            symbols: components["schemas"]["UnrecordedSymbol"][];
-        };
-        UnrecordedSymbol: {
-            /** Format: int32 */
-            line: number;
-            name: string;
         };
         UnsupportedDesignerExtension: {
             id: string;
@@ -6370,6 +7597,10 @@ export interface components {
             /** @enum {string} */
             state: "skipped";
             why: string;
+        };
+        Variable: {
+            name: string;
+            value: string;
         };
         Version: {
             /** @description This Core's own version. */
@@ -6473,7 +7704,7 @@ export interface components {
             thread_id: components["schemas"]["ThreadId"];
             title: string;
         };
-        /** @description The answer to one question, record first. */
+        /** @description The answer to one question: the code as it is now, then the record. */
         WhereAnswer: {
             /**
              * Format: int32
@@ -6482,13 +7713,18 @@ export interface components {
             asked: number;
             /** @description Why the live half stopped early, when it did. */
             budget?: string | null;
-            /** @description Ranked, at most 20. */
+            /** @description What the files hold now, from the symbol index, best file first, at most 12. */
+            code: components["schemas"]["CodeFile"][];
+            /** @description More matched than `code` lists. */
+            code_more: boolean;
+            /** @description What done tasks recorded, and the designed elements: ranked, at most 20. */
             entries: components["schemas"]["WhereEntry"][];
             /** Format: int32 */
             entries_more: number;
-            not_in_record: components["schemas"]["UnrecordedFile"][];
-            /** Format: int32 */
-            not_in_record_more: number;
+            /** @description How complete the index is. */
+            index: components["schemas"]["IndexState"];
+            /** @description What a reader must know of an index that is not whole. */
+            index_note?: string | null;
             topic: string;
         };
         WhereEntry: (components["schemas"]["FileEntry"] & {
@@ -9957,6 +11193,37 @@ export interface operations {
             };
         };
     };
+    account: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CLI id */
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedInAccount"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     catalog: {
         parameters: {
             query?: never;
@@ -10710,7 +11977,7 @@ export interface operations {
             };
         };
     };
-    get_agent_setup: {
+    project_add_ons: {
         parameters: {
             query?: never;
             header?: never;
@@ -10726,7 +11993,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentSetup"];
+                    "application/json": components["schemas"]["ProjectAddOns"];
                 };
             };
             404: {
@@ -10756,7 +12023,83 @@ export interface operations {
             };
         };
     };
-    set_agent_setup: {
+    set_project_add_on: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                add_on: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAddOn"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOn"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_project_agent_tools: {
         parameters: {
             query?: never;
             header?: never;
@@ -10767,7 +12110,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SetAgentSetup"];
+                "application/json": components["schemas"]["ToolAccessBody"];
             };
         };
         responses: {
@@ -10776,15 +12119,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AgentSetup"];
-                };
-            };
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
+                    "application/json": components["schemas"]["Project"];
                 };
             };
             404: {
@@ -11200,6 +12535,121 @@ export interface operations {
             };
         };
     };
+    analysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analysis"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveMany"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResults"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     code_where: {
         parameters: {
             query: {
@@ -11535,6 +12985,64 @@ export interface operations {
             };
         };
     };
+    outline: {
+        parameters: {
+            query?: {
+                /** @description A file or a folder; none for the whole project. */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeOutline"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     refresh: {
         parameters: {
             query?: never;
@@ -11672,6 +13180,68 @@ export interface operations {
                 };
             };
             /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    symbols: {
+        parameters: {
+            query?: {
+                /** @description Words, a symbol or a path; none for every symbol under `prefix`, in path order. */
+                query?: string;
+                /** @description Only files at or under this path of the project. */
+                prefix?: string;
+                /** @description 1 to 200; 50 when absent. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSymbols"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -12631,6 +14201,596 @@ export interface operations {
             };
         };
     };
+    project_environment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_project_environment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveEnvironment"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentView"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    write_project_environment_file: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentFile"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    start_project_command: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                command: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRun"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    project_command_output: {
+        parameters: {
+            query?: {
+                /** @description How many of the last lines, up to 2000; 500 when left out. */
+                lines?: number;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                command: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOutput"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    stop_project_command: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                command: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_project_secret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSecret"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvEntry"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    remove_project_secret: {
+        parameters: {
+            query: {
+                command_id: string;
+            };
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    suggest_project_environment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentSuggestion"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     subscribe_project: {
         parameters: {
             query?: {
@@ -12695,6 +14855,228 @@ export interface operations {
                 };
             };
             /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    galaxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Galaxy"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_identity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_identity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveIdentity"];
+            };
+        };
+        responses: {
+            /** @description The new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Identity"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_theme_css: {
+        parameters: {
+            query?: {
+                /** @description A version of the identity; the current one when left out. */
+                version?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSS variables; a neutral theme while the project has no identity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/css": string;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -13112,56 +15494,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The request ran past its deadline */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    preview_mockup_revision: {
-        parameters: {
-            query?: {
-                file?: string;
-            };
-            header?: never;
-            path: {
-                id: components["schemas"]["ProjectId"];
-                mockup_id: string;
-                revision: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
-                };
-            };
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
                 };
             };
             /** @description The request ran past its deadline */
@@ -14059,6 +16391,203 @@ export interface operations {
                 };
             };
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    project_terminals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalView"][];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    open_project_terminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalSize"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalView"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_project_terminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                terminal: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    project_terminal_socket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                terminal: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switching to the WebSocket */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -17337,6 +19866,280 @@ export interface operations {
                 };
             };
             /** @description executor choice refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propose_split: {
+        parameters: {
+            query?: {
+                /** @description How many parts to propose; as many as fit when left out, at most the rule's `most`. */
+                count?: number;
+            };
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitProposal"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    split: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitTask"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused, superseded or command_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_split: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unsplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitCommand"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused, superseded or command_conflict */
             409: {
                 headers: {
                     [name: string]: unknown;

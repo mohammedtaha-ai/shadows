@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
-import { extensionKeys, invalidateLibraryViews, projectExtensionsQuery, removeExtension, saveMcp, saveProjectExtensionAnswer, setProjectExtension, type AgentExtensions } from './extensions'
+import { extensionKeys, invalidateLibraryViews, saveMcp, saveProjectExtensionAnswer, type AgentExtensions, removeExtension, projectExtensionsQuery, setProjectExtension } from './extensions'
 afterEach(() => vi.unstubAllGlobals())
 it('MCP creation and editing use generated routes and preserve absent secret values', async () => {
   const calls: { method: string; path: string; body: unknown }[] = []
@@ -13,6 +13,7 @@ it('MCP creation and editing use generated routes and preserve absent secret val
   expect(calls[0]).toMatchObject({ method: 'POST', path: '/api/aylul/extensions/mcp', body: { command_id: 'create' } })
   expect(calls[1]).toEqual({ method: 'PUT', path: '/api/aylul/extensions/mcp/m1', body: { command_id: 'edit', name: 'tools', transport: { type: 'http', url: 'https://example.com/new', headers: [{ name: 'Authorization' }] } } })
 })
+
 it('MCP deletion uses the existing kind route', async () => {
   vi.stubGlobal('fetch', async (request: Request) => {
     expect(request.method).toBe('DELETE')
@@ -22,6 +23,7 @@ it('MCP deletion uses the existing kind route', async () => {
   })
   await removeExtension('remove', 'mcp', 'm1')
 })
+
 it("project switches use the project routes with the caller's command id", async () => {
   const calls: { method: string; path: string; body: unknown }[] = []
   vi.stubGlobal('fetch', async (request: Request) => {

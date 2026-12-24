@@ -181,65 +181,6 @@ async fn threads_list_by_profile_only() {
 }
 
 #[tokio::test]
-async fn legacy_aylul_threads_map_to_aylul() {
-    let tmp = tempfile::tempdir().unwrap();
-    let prior = tempfile::tempdir().unwrap();
-    for entry in std::fs::read_dir(testing::migrations_dir()).unwrap() {
-        let path = entry.unwrap().path();
-        if path
-            .file_name()
-            .unwrap()
-            .to_string_lossy()
-            .get(..4)
-            .is_some_and(|version| version >= "0029")
-        {
-            continue;
-        }
-        std::fs::copy(&path, prior.path().join(path.file_name().unwrap())).unwrap();
-    }
-    let db = tmp.path().join("legacy.db");
-    let pool = sqlx::SqlitePool::connect_with(
-        sqlx::sqlite::SqliteConnectOptions::new()
-            .filename(&db)
-            .create_if_missing(true),
-    )
-    .await
-    .unwrap();
-    sqlx::migrate::Migrator::new(prior.path())
-        .await
-        .unwrap()
-        .run(&pool)
-        .await
-        .unwrap();
-    sqlx::query(
-        "INSERT INTO project(id,slug,name,created_at,directory)
-        VALUES('p','aylul','AYLUL','old',?)",
-    )
-    .bind(tmp.path().to_str().unwrap())
-    .execute(&pool)
-    .await
-    .unwrap();
-    sqlx::query(
-        "INSERT INTO planning_thread(id,project_id,title,status,created_at,harness_kind)
-        VALUES('t','p','Legacy','Open','old','aylul')",
-    )
-    .execute(&pool)
-    .await
-    .unwrap();
-    pool.close().await;
-    let storage = testing::Storage::open(&db).await.unwrap();
-    let t = shadows_core::Threads::get_thread_for_test(
-        &storage,
-        &shadows_core::ThreadId::from_literal("t"),
-    )
-    .await
-    .unwrap();
-    assert_eq!(t.profile.as_deref(), Some("aylul"));
-
-    storage.close().await.unwrap();
-}
-
-#[tokio::test]
 async fn fork_keeps_profile() {
     let w = seeded().await;
     let core = core(&w).await;

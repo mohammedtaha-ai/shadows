@@ -6,9 +6,7 @@
 //! executor may write. The executor runs on `fake_acp`: `hang` holds its turn
 //! until it is stopped, `wait-for-release` until a `release` file appears.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

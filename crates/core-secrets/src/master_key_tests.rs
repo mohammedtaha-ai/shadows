@@ -82,3 +82,18 @@ fn absent_master_key_is_created_once() {
         "the returned key is stored"
     );
 }
+
+#[cfg(not(windows))]
+#[test]
+fn a_key_file_is_private_kept_and_refused_when_others_can_read_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("shadows");
+    let first = super::read_or_create_file(&folder).unwrap();
+    assert!(super::read_or_create_file(&folder).unwrap() == first);
+    let path = folder.join("secrets-master-key");
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(super::read_or_create_file(&folder).is_err());
+}

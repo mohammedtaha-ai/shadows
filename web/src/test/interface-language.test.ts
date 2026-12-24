@@ -17,27 +17,39 @@ const exceptions = new Set<string>([
   'app/agreements/binding-editor.tsx | v', // Stable reference identifier
   'app/agreements/binding-editor.tsx | · v', // Stable reference identifier
   'app/check-row.tsx | T', // Stable reference identifier
+  'app/command-palette/command-palette.tsx | AYLUL', // Product name
+  'app/command-palette/command-palette.tsx | Esc', // Shortcut
   'app/conversation/design-session-card.tsx | · r', // Stable reference identifier
   'app/conversation/design-target-suggestion.tsx | · r', // Stable reference identifier
   'app/conversation/design-targets.tsx | · r', // Stable reference identifier
-  'app/conversation/dock-executors.tsx | · v', // Stable reference identifier
   'app/conversation/focus-chip.tsx | T', // Stable reference identifier
   'app/conversation/recheck-notice.tsx | T', // Stable reference identifier
   'app/daemon-status.tsx | --allow-origin', // Command syntax
   'app/daemon-status.tsx | shadows serve --harness &lt;path to claude.exe&gt;', // Command syntax
   'app/design-handoff.tsx | T', // Stable reference identifier
   'app/design-handoff.tsx | · v', // Stable reference identifier
+  'app/design/identity-board.tsx | Cancel', // Sample of the project's own look, shown in both scripts
+  'app/design/identity-board.tsx | New field report', // Sample of the project's own look, shown in both scripts
+  'app/design/identity-board.tsx | Report 124 was sent and waits for review.', // Sample of the project's own look, shown in both scripts
+  'app/design/identity-board.tsx | Send report', // Sample of the project's own look, shown in both scripts
   'app/design/part-editor.tsx | · T', // Stable reference identifier
   'app/design/parts-view.tsx | T', // Stable reference identifier
   'app/design/roadmap-view.tsx | T', // Stable reference identifier
+  'app/environment/environment-settings.tsx | .shadows/environment.json', // Protocol or configuration example
+  'app/environment/environment-settings.tsx | NAME', // Protocol or configuration example
+  'app/environment/environment-settings.tsx | npm run dev', // Command syntax
+  'app/environment/secrets.tsx | STRIPE_SECRET_KEY', // Protocol or configuration example
+  'app/extensions/mcp-form.tsx | HTTP', // Protocol or configuration example
+  'app/extensions/mcp-form.tsx | stdio', // Protocol or configuration example
+  'app/mockup-browser.tsx | v', // Stable reference identifier
+  'app/panels/changes-panel.tsx | · v', // Stable reference identifier
+  'app/panels/executors-panel.tsx | · v', // Stable reference identifier
   'app/project-settings/designer-settings.tsx | · v', // Stable reference identifier
   'app/project-state/element-panel.tsx | T', // Stable reference identifier
   'app/project-state/element-panel.tsx | r', // Stable reference identifier
   'app/project-state/element-panel.tsx | · r', // Stable reference identifier
   'app/project-state/element-panel.tsx | · v', // Stable reference identifier
   'app/project-state/state-view.tsx | T', // Stable reference identifier
-  'app/settings/mcp-form.tsx | HTTP', // Protocol or configuration example
-  'app/settings/mcp-form.tsx | stdio', // Protocol or configuration example
   'app/settings/sections/code.tsx | .ts, .tsx', // Protocol or configuration example
   'app/settings/sections/external-agents.tsx | Authorization', // Protocol or configuration example
   'app/settings/sections/external-agents.tsx | Bearer &lt;token&gt;', // Protocol or configuration example
@@ -46,7 +58,9 @@ const exceptions = new Set<string>([
   'app/settings/sections/external-agents.tsx | SHADOWS_TOKEN', // Protocol or configuration example
   'app/settings/sections/external-agents.tsx | Windows', // Product name
   'app/settings/sections/external-agents.tsx | shadows', // Protocol or configuration example
+  'app/shell/top-bar.tsx | Ctrl+Alt+B', // Shortcut
   'app/sidebar/account-menu.tsx | Ctrl+,', // Shortcut
+  'app/sidebar/nav-rows.tsx | Ctrl+K', // Shortcut
   'app/sidebar/sidebar-toggle.tsx | (Ctrl+B)', // Shortcut
   'app/tasks/attempt-files.tsx | :./&lt;path&gt;', // Command syntax
   'app/tasks/attempt-files.tsx | git show refs/shadows/saved/', // Command syntax

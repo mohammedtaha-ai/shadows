@@ -9,8 +9,8 @@ use std::time::Duration;
 use shadows_agent::claude::ClaudeAdapter;
 use shadows_core::testing::{CommandContext, ProjectDirectory, Storage, acp};
 use shadows_core::{
-    AddedServer, AppCore, Asker, Codebase, CodebaseConfig, CoreParts, LspAnswer, LspOperation,
-    LspQuestion, ProjectId,
+    AddedServer, AppCore, Asker, CodebaseConfig, CoreParts, LspAnswer, LspOperation, LspQuestion,
+    ProjectId,
 };
 
 const A_GO: &str = "package demo\n\nfunc Hello() string {\n\treturn \"hi\"\n}\n";
@@ -120,14 +120,6 @@ async fn active(core: &AppCore, project: &ProjectId) {
 
 fn write(dir: &Path, path: &str, text: &str) {
     std::fs::write(dir.join(path), text).unwrap();
-}
-
-#[test]
-fn the_catalog_has_the_twelve_servers() {
-    let catalog = Codebase::catalog_for_test();
-    assert_eq!(catalog.len(), 12);
-    let clangd = &catalog.iter().find(|(id, _)| id == "clangd").unwrap().1;
-    assert!(clangd.contains(&".C".to_string()) && clangd.contains(&".c".to_string()));
 }
 
 #[tokio::test]
@@ -533,7 +525,7 @@ fn a_cmd_shim_on_path_is_found() {
     let shim = bin.path().join("fake-ls.cmd");
     std::fs::write(&shim, "@echo off\r\n").unwrap();
     let path = std::env::join_paths([bin.path()]).unwrap();
-    let found = Codebase::find_command("fake-ls", &path).expect("found");
+    let found = codebase::Codebase::find_command("fake-ls", &path).expect("found");
     assert_eq!(
         found.to_string_lossy().to_lowercase(),
         shim.to_string_lossy().to_lowercase()

@@ -27,7 +27,11 @@ pub(super) fn build(
                     let mut policy: HashMap<String, CspDirectiveSources> =
                         Csp::Policy(value.to_owned()).into();
                     if let Some(origin) = configured_origin() {
-                        policy.entry("connect-src".into()).or_default().push(origin);
+                        // A terminal's socket goes to the same daemon.
+                        let socket = origin.replacen("http", "ws", 1);
+                        let connect = policy.entry("connect-src".into()).or_default();
+                        connect.push(origin);
+                        connect.push(socket);
                     }
                     policy
                         .entry("style-src-attr".into())

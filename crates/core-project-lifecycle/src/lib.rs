@@ -6,6 +6,7 @@ use codebase::Codebase;
 use core_db::{CommandContext, Storage};
 use core_projects::{Project, ProjectId, Projects};
 pub use error::ProjectLifecycleError;
+use project_environment::Environment;
 use std::sync::Arc;
 use store::ProjectLifecycleStore;
 
@@ -14,14 +15,21 @@ pub struct ProjectLifecycle {
     store: ProjectLifecycleStore,
     projects: Projects,
     code: Codebase,
+    environment: Environment,
 }
 
 impl ProjectLifecycle {
-    pub fn new(storage: Arc<Storage>, projects: Projects, code: Codebase) -> Self {
+    pub fn new(
+        storage: Arc<Storage>,
+        projects: Projects,
+        code: Codebase,
+        environment: Environment,
+    ) -> Self {
         Self {
             store: ProjectLifecycleStore::with_storage(storage),
             projects,
             code,
+            environment,
         }
     }
 
@@ -52,10 +60,14 @@ impl ProjectLifecycle {
             serde_json::json!({ "project": project }),
         );
         let removed = self.store.remove(&ctx, project).await?;
-        let code = self.code.clone();
+        let (code, environment) = (self.code.clone(), self.environment.clone());
         let gone = project.clone();
-        // A client disconnect after commit must not leave the worker running.
-        let _ = tokio::spawn(async move { code.forget(&gone).await }).await;
+        // A client disconnect after commit must not leave the worker or a command running.
+        let _ = tokio::spawn(async move {
+            code.forget(&gone).await;
+            environment.forget(&gone).await;
+        })
+        .await;
         Ok(removed)
     }
 }

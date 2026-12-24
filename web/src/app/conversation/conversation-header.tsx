@@ -1,58 +1,49 @@
+// One job: the open conversation's name, state and controls, in the shell's bar.
 import { ChevronDown } from 'lucide-react'
-import type { ReactNode, Ref } from 'react'
+import type { ReactNode } from 'react'
 import type { RoleAppearance } from '@/api/conversation-roles'
+import { TopBarContent } from '@/app/shell/top-bar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { useMessages } from '@/i18n'
 import { RoleIcon } from '../role-icon'
+import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
-import { DockToggle } from './dock-toggle'
 
-export function ConversationHeader({
-  title, role, details, status, controls, dockOpen, onToggleDock, dockButtonRef,
-}: {
+export function ConversationHeader({ title, agent, role, details, status, controls }: {
   title: string
+  /** Who answers, for a conversation that has no role to show. */
+  agent?: string
   role?: RoleAppearance
   details: ReactNode
   status: ReactNode
   controls: ReactNode
-  dockOpen: boolean
-  onToggleDock?: () => void
-  dockButtonRef?: Ref<HTMLButtonElement>
 }) {
   const t = useMessages(conversationMessages)
-  const heading = role ? `${title} · ${role.label}` : title
-  const icon = role && <RoleIcon {...role} size={20} />
   return (
-    <header data-conversation-header className="flex min-h-11.25 shrink-0 items-center justify-between gap-2 bg-background ps-2.75 pe-2.5">
-      {onToggleDock ? <Popover>
-        <h1 aria-label={heading} className="min-w-0">
-          <PopoverTrigger
-            aria-label={t('conversationDetails')}
-            className="flex max-w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-muted"
-          >
-            {icon}
-            <bdi className="truncate">{title}</bdi>
-            <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          </PopoverTrigger>
-        </h1>
-        <PopoverContent keepMounted align="start" aria-label={t('conversationDetails')} className="space-y-2"
-          render={(props, state) => <div {...props} role={state.open ? 'dialog' : undefined} />}
-        >
-          {details}
-        </PopoverContent>
-      </Popover> : (
-        <div className="min-w-0">
-          <h1 aria-label={role ? heading : undefined} className="flex items-center gap-1.5 text-sm font-medium">
-            {icon}<bdi className="truncate">{title}</bdi>
+    <TopBarContent>
+      <header data-conversation-header className="flex min-w-0 flex-1 items-center gap-2">
+        <Popover>
+          <h1 aria-label={role ? `${title} · ${role.label}` : title} className="min-w-0">
+            <PopoverTrigger
+              aria-label={t('conversationDetails')}
+              className="-ms-2 flex max-w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {role && <RoleIcon {...role} size={20} />}
+              <bdi className="truncate">{title}</bdi>
+              <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+            </PopoverTrigger>
           </h1>
-          {details}
+          {agent !== undefined && <bdi className="min-w-0 shrink truncate text-xs text-muted-foreground">{agent}</bdi>}
+          <PopoverContent keepMounted align="start" aria-label={t('conversationDetails')} className="space-y-2"
+            render={(props, state) => <div {...props} role={state.open ? 'dialog' : undefined} />}
+          >
+            {details}
+          </PopoverContent>
+        </Popover>
+        <div className="ms-auto flex shrink-0 items-center justify-end gap-2">
+          {controls}
+          {status}
         </div>
-      )}
-      <div className="flex min-w-0 items-center justify-end gap-2">
-        {controls}
-        {status}
-        {onToggleDock && <DockToggle open={dockOpen} onToggle={onToggleDock} buttonRef={dockButtonRef} />}
-      </div>
-    </header>
+      </header>
+    </TopBarContent>
   )
 }

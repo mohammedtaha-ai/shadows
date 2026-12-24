@@ -29,16 +29,10 @@ impl Turns {
         tx: &mut Tx,
         p: &ProjectId,
         targets: &[ScreenScope],
-        creating: bool,
     ) -> Result<(), TurnsError> {
         let evidence = Evidence::load(tx, p).await?;
         for s in targets {
             evidence.require(tx, p, s, false).await?;
-        }
-        if creating && targets.is_empty() && !evidence.standalone_available(tx, p).await? {
-            return Err(TurnsError::InvalidCommand(
-                "A designer needs a matching approved task".into(),
-            ));
         }
         Ok(())
     }
@@ -89,13 +83,6 @@ impl Turns {
             return Ok(Threads::get_in(&mut read, &ThreadId::from_recorded(id)).await?);
         }
         read.commit().await?;
-        if harness == policy::CLAUDE_CODE
-            && !self.projects.agent_setup(p).await?.status.runs_designer()
-        {
-            return Err(TurnsError::InvalidCommand(
-                "Install the Claude UI/UX agent in Project settings".into(),
-            ));
-        }
         if !self.sessions.harness_available(&harness).await? {
             return Err(TurnsError::HarnessStartFailed("CLI unavailable".into()));
         }
@@ -109,7 +96,7 @@ impl Turns {
                         return Ok(Threads::get_in(tx, &ThreadId::from_recorded(id)).await?);
                     }
                     Projects::harness_fits_in(tx, &p, &harness).await?;
-                    Self::validate_targets(tx, &p, &input.targets, true).await?;
+                    Self::validate_targets(tx, &p, &input.targets).await?;
                     let thread = Threads::create_designer_in(
                         tx,
                         &p,

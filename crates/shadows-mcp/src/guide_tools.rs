@@ -1,0 +1,26 @@
+//! Shadows' guides: how to do one kind of work here, read when the work starts rather than
+//! carried by every session.
+use super::{refusal::answer, server::Shadows};
+use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult, tool, tool_router};
+use shadows_core::GuideTopic;
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct GuideArgs {
+    #[schemars(with = "String")]
+    topic: GuideTopic,
+}
+
+#[tool_router(router = guide_tool_router, vis = "pub(super)")]
+impl Shadows {
+    #[tool(
+        description = "How one kind of work is done in Shadows. Read a topic once, when you first \
+            do that work. topic: analysis (vision, technologies, tables, flows, screens, identity, \
+            the designer), map (parts, layers, roadmap), plan (writing the plan, tasks, links, \
+            acceptance), contracts (what an executor builds from), running (starting, judging, \
+            correcting)."
+    )]
+    async fn guide(&self, Parameters(args): Parameters<GuideArgs>) -> CallToolResult {
+        answer(Ok(args.topic.text()))
+    }
+}

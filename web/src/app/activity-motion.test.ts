@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it, vi } from 'vitest'
-import { durationMs, sampleActivity, startClock, isResult, type ActivityState } from './activity-motion'
+import { startClock, durationMs, sampleActivity, isResult, type ActivityState } from './activity-motion'
 
 const states: ActivityState[] = ['thinking', 'tool', 'writing', 'waiting', 'completed', 'error', 'idle']
+
 afterEach(() => vi.restoreAllMocks())
 
 it('samples seven states at the selected rate', () => {

@@ -1,9 +1,10 @@
 # Extensions may prefill the current project for a visible choice without selecting a role.
 # Owns the left pane (spec §13.11): its bar, the main destinations, the pinned conversations,
 # the projects (Shadows) or the agents (AYLUL, brain spec §11) as groups of conversations,
-# the account menu, and deleting a conversation from its row. It keeps three things per
+# the account menu, and deleting a conversation from its row. It keeps four things per
 # browser in localStorage: which projects are open (open-projects), which conversations are
-# pinned (pinned-threads) and which project was opened last (current-project).
+# pinned (pinned-threads), which are put away (archived-threads) and which project was opened
+# last (current-project).
 #
 # Trap 1: the project in the URL opens by itself whenever the URL comes to it. Folding
 # it afterwards leaves the URL alone, so the open conversation stays on screen.
@@ -57,6 +58,13 @@ shapes:
     # Core knows nothing of a pin. Each change reads the key first, so another tab's pin is kept.
     key: "'shadows.sidebar.pinned'"
     value: "{ project: string; thread: string; profile?: string }[]"
+  Marks:
+    # localStorage key "shadows.threads.marks". `archived` is what this browser put away. `pinned`
+    # is what another build of this app pinned there by conversation id alone, with no project or
+    # agent named. Every write keeps both lists; an id leaves `pinned` when it is placed (below),
+    # unpinned or put away. An id no opened list has held waits there for good.
+    key: "'shadows.threads.marks'"
+    value: "{ archived: string[]; pinned: string[] }"
   LastProjectStore:
     # localStorage key "shadows.last-project": the id of the project whose page was open last.
     key: "'shadows.last-project'"
@@ -107,7 +115,8 @@ components:
   ProjectTools:
     signature: "({ projectId: string, waiting: number, workflow?: string, startOpen: boolean }) => JSX.Element"
     private: true
-    # The project's plans, workspace and settings under one fold, open for the URL's project.
+    # The project's overview, galaxy, design and plan pages (project/pages.ts), plans, executor runs,
+    # environment and settings under one fold, open for the URL's project.
   SidebarToggle:
     signature: "({ shown: boolean, onToggle: () => void, className?: string }) => JSX.Element"
     # Accessible toggle with the Ctrl+B tooltip.
@@ -159,6 +168,14 @@ hooks:
   usePinnedThreads:
     signature: "() -> { pins: readonly PinnedThread[]; isPinned: (thread: string) => boolean; togglePin: (pin: PinnedThread) => void }"
     private: true
+  usePlacedPins:
+    signature: "(project: string, profile: string | undefined, threads: readonly PlanningThread[] | undefined) -> void"
+    private: true
+    # When a list is read, moves the ids of Marks.pinned it holds into the pins, under that project
+    # or agent. The pins are written first and the ids forgotten after, so a refused write loses none.
+  useArchivedThreads:
+    signature: "() -> { isArchived: (thread: string) => boolean; archive: (thread: string) => void; restore: (thread: string) => void }"
+    private: true
   useSidebarState:
     signature: "() -> { shown: boolean; narrow: boolean; toggle: () => void; hide: () => void }"
     # Wide visibility is stored per browser; narrow visibility starts hidden and is temporary.
@@ -204,6 +221,16 @@ obligations:
       - "a pinned conversation moves to the Pinned group, stays after a reload, and goes back"
       - "a pin whose conversation is gone shows no group"
       - "stored text that is no list of pins reads as none"
+  - rule: A conversation pinned by id alone becomes an ordinary pin of its project or agent the first time that list is read, beside the pins already here and never twice. Ids of lists not read yet are kept through every write. Unpinned or put away, it does not come back.
+    tested_by:
+      - "pins kept by conversation alone are placed when their list is read, beside the ones already here"
+      - "a placed pin that is taken off does not come back after a reload"
+      - "putting a placed pin away unpins it for good and keeps the pins of other projects"
+      - "a full storage keeps the unplaced pins where they are"
+      - "a design conversation’s own mark waits, since it shows under its parent"
+      - "an agent’s conversation is placed with its agent, and shows in that workspace"
+  - rule: A conversation is pinned or put away, never both. Its row is drawn anew in the other group, and the focus goes with it, or to the button of the folded group that now holds it. A project's section, its tools and its archive are groups named for assistive technology.
+    tested_by: ["the focus follows a conversation into the archive and back out of it"]
   - rule: The account menu offers only what this app has, rises from the pane's foot over its own button, and gives the focus back when it closes on Escape.
     tested_by:
       - "opens, lists only what this app has, and closes on Escape with the focus back"
@@ -251,7 +278,7 @@ obligations:
       writes; the name says "creates nothing" more widely than the assertion proves.
 
   - rule: >
-      X
+      An open project's conversations are not polled; the project's stream refreshes them.
     tested_by:
       - "an open project’s conversations are not polled; its stream refreshes them"
 

@@ -21,6 +21,9 @@ pub enum ConnectionError {
     /// open a new one on the same connection.
     #[error("harness session {0} does not exist")]
     SessionNotFound(String),
+    /// The account's usage limit refused the turn, in the provider's words.
+    #[error("{0}")]
+    UsageLimit(String),
 }
 
 impl From<crate::acp::AcpError> for ConnectionError {
@@ -29,6 +32,7 @@ impl From<crate::acp::AcpError> for ConnectionError {
             crate::acp::AcpError::Closed => Self::Closed,
             crate::acp::AcpError::Rpc(message) => Self::Rpc(message),
             crate::acp::AcpError::SessionNotFound(session) => Self::SessionNotFound(session),
+            crate::acp::AcpError::UsageLimit(message) => Self::UsageLimit(message),
         }
     }
 }
@@ -42,8 +46,13 @@ pub enum SessionStart {
 
 #[derive(Debug, Clone, Default)]
 pub struct SessionSetup {
+    /// The CLI keeps everything it comes with: its tools, skills and plugins, and the
+    /// person's own settings and MCP servers. `tools` is then left out.
+    pub full: bool,
     pub mcp: Vec<McpServerSpec>,
     pub append: Option<String>,
+    /// Folders outside the project the session also works in, each an absolute path.
+    pub directories: Vec<std::path::PathBuf>,
     pub allowed_tools: Vec<String>,
     pub tools: Option<Vec<String>>,
     pub setting_sources: Option<Vec<String>>,
@@ -59,6 +68,9 @@ pub struct SessionSetup {
     /// A named project agent chosen for the managed Claude designer.
     pub claude_agent: Option<&'static str>,
     pub codex_designer: bool,
+    /// Servers of `mcp` the session opens without when they do not start: a person's add-on
+    /// that fails must not cost them the conversation.
+    pub optional_servers: Vec<String>,
     /// Codex's native plugins for this session: every installed plugin named,
     /// the selected ones enabled. Empty keeps plugins off.
     pub codex_plugins: Vec<CodexPlugin>,
@@ -88,6 +100,14 @@ pub enum McpServerSpec {
         args: Vec<String>,
         env: Vec<(String, String)>,
     },
+}
+
+impl McpServerSpec {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Http { name, .. } | Self::Stdio { name, .. } => name,
+        }
+    }
 }
 
 impl std::fmt::Debug for McpServerSpec {
@@ -200,6 +220,15 @@ impl ManagedConnection {
         match self {
             Self::Acp(connection) => Ok(connection.set_option(session, id, value).await?),
             Self::Codex(connection) => connection.set_option(session, id, value),
+        }
+    }
+
+    /// The account this open connection's work runs on, asked of the CLI itself. The ACP
+    /// adapter has no such question: `ClaudeAdapter::account` asks its CLI.
+    pub async fn account(&self) -> Option<crate::AccountKey> {
+        match self {
+            Self::Acp(_) => None,
+            Self::Codex(connection) => connection.account().await,
         }
     }
 

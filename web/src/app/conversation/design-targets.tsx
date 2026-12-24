@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -16,7 +17,7 @@ export function ScopeList({ targets, remove }: { targets: ScreenScope[]; remove?
     {targets.length === 0 && <span className="text-muted-foreground">{t('noTargets')}</span>}
     {targets.map(({ screen, task }) => <span key={screen.id} className="inline-flex items-center gap-1 rounded-md bg-accent/20 px-2 py-1">
       <bdi>{screen.id} · r{screen.revision}</bdi>
-      {task && <span title={task.workflow_id}> · {t('versionTask', { version: task.version, task: task.task })}</span>}
+      {task && <span title={task.workflow_id}> · {t('versionTask', { version: task.version, task: taskLabel(task.task) })}</span>}
       {remove && <button type="button" className="px-1 text-base" aria-label={t('removeScreen', { id: screen.id })} onClick={() => remove(screen.id)}>×</button>}
     </span>)}
   </div>
@@ -107,8 +108,8 @@ export function DesignTargets({ projectId, thread, selected, onChange, onEditing
               {t(exact ? 'removeButton' : current ? 'reselect' : 'add')} {target.screen.id}
             </Button> : <p>{target.reason} <Link to="/projects/$projectId/new" params={{ projectId }} className="underline">{t('openPlanner')}</Link></p>}
             {target.tasks.map(task => <div key={JSON.stringify(task.ref)} className="flex flex-wrap items-center gap-2">
-              <span>{task.state} · {t('versionTask', { version: task.ref.version, task: task.ref.task })} · <bdi>{task.title}</bdi> · <Ltr>{task.file}</Ltr> {task.symbol_id}</span>
-              <Button size="sm" variant="ghost" disabled={!target.eligible || full} onClick={() => choose({ screen: target.screen, task: task.ref })}>{t('useTask', { task: task.ref.task })}</Button>
+              <span>{task.state} · {t('versionTask', { version: task.ref.version, task: taskLabel(task.ref.task) })} · <bdi>{task.title}</bdi> · <Ltr>{task.file}</Ltr> {task.symbol_id}</span>
+              <Button size="sm" variant="ghost" disabled={!target.eligible || full} onClick={() => choose({ screen: target.screen, task: task.ref })}>{t('useTask', { task: taskLabel(task.ref.task) })}</Button>
             </div>)}
           </article>
         })}

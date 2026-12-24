@@ -27,10 +27,7 @@ export function PlanMapPage() {
   const { projectId } = route.useParams()
   const query = useQuery(planMapQuery(projectId))
   return <section className="flex h-full flex-col" aria-label={t('mapLabel')}>
-    <header data-sidebar-toggle-space className="border-b border-border px-6 py-4">
-      <h1 className="text-lg font-semibold">{t('mapLabel')}</h1>
-      <p className="mt-1 text-xs text-muted-foreground">{t('mapSubtitle')}</p>
-    </header>
+    <h1 className="sr-only">{t('mapLabel')}</h1>
     {query.data === undefined ? <div className="p-6 text-sm text-faint-foreground">
       {query.isError ? <ErrorLine error={query.error} /> : <SkeletonContent label={t('mapReading')} layout="graph" />}
     </div> : query.data.plans.length === 0 ? <p className="p-6 text-sm text-faint-foreground">{t('mapEmpty')}</p> :

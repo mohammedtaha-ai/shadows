@@ -1,5 +1,6 @@
-export { useCurrentProject } from './current-project'
-export { storedWorkspace } from './workspace'
 export { Sidebar } from './sidebar'
+export { useCurrentProject } from './current-project'
+export { ProjectSwitcher } from './project-switcher'
+export { storedWorkspace } from './workspace'
 export { useSidebarState } from './sidebar-state'
 export { SidebarToggle } from './sidebar-toggle'

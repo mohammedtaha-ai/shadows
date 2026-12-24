@@ -29,7 +29,7 @@ impl CodeRecord {
             .filter(|(_, s)| matches!(s.state, BuildState::Gap | BuildState::Unchecked))
             .map(|(element, state)| {
                 let place = (layout.parts.iter())
-                    .position(|p| p.id == element.part_id)
+                    .position(|p| Some(&p.id) == element.part_id.as_ref())
                     .unwrap_or(usize::MAX);
                 let gap = DigestGap {
                     element_id: element.id.clone(),

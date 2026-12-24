@@ -20,6 +20,7 @@ pub(super) struct Turn<'a> {
     pub(super) settings: &'a TurnSettings,
     pub(super) focus: Option<&'a Focus>,
     pub(super) dequeue: Option<Dequeue<'a>>,
+    pub(super) begun_by: core_harness::BegunBy,
 }
 
 impl Turns {
@@ -32,14 +33,7 @@ impl Turns {
         turn: Turn<'_>,
         offered: &Offered,
     ) -> Result<StartedTurn, TurnsError> {
-        self.start(
-            thread_id,
-            context,
-            turn,
-            offered,
-            opened.aylul_usage.as_ref(),
-        )
-        .await
+        self.start(thread_id, context, turn, offered, opened).await
     }
 
     /// The offer's checks on the turn's settings, then `start_turn`.
@@ -49,7 +43,7 @@ impl Turns {
         context: &TurnContext,
         turn: Turn<'_>,
         offered: &Offered,
-        snapshot: Option<&crate::AylulUsageSnapshot>,
+        opened: &OpenSession,
     ) -> Result<StartedTurn, TurnsError> {
         let Turn {
             command,
@@ -58,6 +52,7 @@ impl Turns {
             settings,
             focus,
             dequeue,
+            begun_by,
         } = turn;
         if let Some((what, id)) = offered.refusal(&context.harness, settings) {
             return Err(TurnsError::SettingNotOffered {
@@ -96,7 +91,8 @@ impl Turns {
             .start_turn(
                 command,
                 NewTurn {
-                    aylul_usage: snapshot,
+                    aylul_usage: opened.aylul_usage.as_ref(),
+                    account: opened.account.as_ref(),
                     thread_id,
                     runtime: self.runtime.instance_id(),
                     prompt,
@@ -118,6 +114,7 @@ impl Turns {
                     standards_additions_version: additions.as_ref().map(|v| v.id.as_str()),
                     focus,
                     dequeue,
+                    begun_by,
                 },
             )
             .await;

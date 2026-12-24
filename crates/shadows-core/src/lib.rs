@@ -36,7 +36,8 @@ pub use core_grants::{ApprovalRequest, ApprovedBy, Approver, PlannerApprover, Wr
 pub use app::CoreParts;
 pub use app::{AppCore, StartConfig};
 pub use codebase::{
-    ActiveHold, Asker, Codebase, CodebaseConfig, IndexState, ProjectLink, ProjectStatus, Skipped,
+    ActiveHold, Asker, CodeSymbol, Codebase, CodebaseConfig, IndexState, ProjectLink,
+    ProjectStatus, Skipped, SymbolMatch, SymbolQuery,
 };
 // `StorageError`, `StartError` and `DirectoryError` are what `CoreError`
 // carries, which each adapter maps.
@@ -54,17 +55,27 @@ pub use core_design::{
     VisionItem, VisionView, WorkspaceView,
 };
 pub use core_design::{
+    Alternative, Cardinality, ColumnRef, DesignElement, ElementContent, ElementDelete,
+    ElementInput, ElementKind, FlowContent, FlowError, ScreenContent, ScreenLink, TableColumn,
+    TableContent, TableRelation, TechnologyContent,
+};
+pub use core_design::{
+    Analysis, AnalysisArea, ApprovalItem, ApprovalOutcome, AreaReadiness, AreaState,
+    PendingApproval, Relation,
+};
+pub use core_design::{
     AnsweredItem, AnsweredOutcome, DecisionInput, DecisionRecord, DecisionState, Waiting,
     WaitingItem,
 };
-pub use core_design::{
-    ColumnRef, DesignElement, ElementContent, ElementDelete, ElementInput, ElementKind,
-    ScreenContent, ScreenLink, TableColumn, TableContent,
-};
 pub use core_design::{DeclineOutcome, DeclineTarget, Finding, MapRefusal};
 pub use core_design::{
-    MockupFile, MockupFileContent, MockupFileInput, MockupPage, MockupQuery, MockupRegion,
-    MockupRevision, SaveMockup,
+    Density, Identity, IdentityBrief, IdentityContent, IdentityImage, IdentityInput, IdentityType,
+    IdentityView, LowContrast,
+};
+pub use core_design::{
+    FileLines, MockupAction, MockupDigest, MockupFile, MockupFileContent, MockupFileInput,
+    MockupNotes, MockupPage, MockupPageText, MockupQuery, MockupRegion, MockupRevision,
+    MockupSaved, MockupSummary, MockupToken, RevisionDigest, SaveMockup,
 };
 pub use core_design::{ProposalStatus, VisionAction, VisionProposal, VisionPropose};
 pub use core_design::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
@@ -79,9 +90,9 @@ pub use core_extensions::{
 pub use core_grants::{ExternalConnection, ExternalConnectionId, IssuedExternalConnection};
 pub use core_grants::{Grant, GrantId, GrantKind, Grants, GrantsError};
 pub use core_harness::{
-    AylulConfig, AylulUsageSnapshot, CarriedContext, CatalogModel, ContextSource, Forget, Harness,
-    HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError, OpenSession,
-    PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
+    AylulConfig, AylulUsageSnapshot, CarriedContext, CatalogModel, ContextSource, Forget,
+    GuideTopic, Harness, HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError,
+    OpenSession, PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
 };
 pub use core_instructions::{DesignerInstructions, Instructions, InstructionsVersion};
 pub use core_messages::{
@@ -106,8 +117,7 @@ pub use core_plans::{
     ElementAction, ElementPin, ProducedOutput, ResolvedContract,
 };
 pub use core_projects::{
-    AgentSetup, AgentSetupAction, DirectoryEntry, DirectoryError, DirectoryListing, Project,
-    ProjectId, Projects,
+    DirectoryEntry, DirectoryError, DirectoryListing, Project, ProjectId, Projects, ToolAccess,
 };
 pub use core_providers::{
     ListedModel, PresetRegion, Provider, ProviderInput, ProviderModel, ProviderModelInput,
@@ -121,19 +131,20 @@ pub use core_threads::{
     ThreadEntryKind, ThreadId, Threads, WorkflowRef,
 };
 pub use core_turns::{
-    Asked, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption, Queued,
-    QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
+    Asked, BegunBy, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption,
+    Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
 };
 pub use core_usage::{ModelUsage, ProviderUsage, Usage, UsageReport};
 pub use error::{CoreError, ErrorCode};
 // `Harness`'s session methods answer `shadows-agent`'s `SessionChoices`, which
 // `shadows-http` serializes. Re-exported so no adapter depends on
 // `shadows-agent`; adapters serialize the same schema name.
-pub use shadows_agent::ToolCallDetail;
 pub use shadows_agent::choices::SessionChoices;
+pub use shadows_agent::events::LimitCut;
 pub use shadows_agent::events::{CallKind, CallStatus, DiffHunk, DiffLine, DiffOp, ToolCallCard};
 pub use shadows_agent::events::{TodoItem, TodoListCard, TodoStatus, ToolLive};
 pub use shadows_agent::profile::ClaudeProfile;
+pub use shadows_agent::{AccountKey, ToolCallDetail};
 
 pub use core_standards::{
     AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, PartKind, Presence,
@@ -175,16 +186,16 @@ pub use core_project_lifecycle::ProjectLifecycleError;
 pub use core_events::EventsError;
 
 pub use project_state::{
-    Actor as NextActor, AgentStateView, ElementGap, ElementView, NextStep, OutcomeDelivery,
-    OutcomePlanProgress, OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks,
-    ProjectState, ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts,
-    TaskLine,
+    Actor as NextActor, AgentStateView, ElementGap, ElementView, Galaxy, GalaxyLink, GalaxyNode,
+    GalaxyProject, GalaxyRef, LinkRole, NextStep, NodeState, OutcomeDelivery, OutcomePlanProgress,
+    OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectState,
+    ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts, TaskLine,
 };
 
 pub use code_record::{
-    BuildState, CodeRecord, CodeRecordError, Confirmation, ElementEntry, ElementState, ElementTask,
-    FileEntry, FileTask, Live, Owner, Rank, SymbolEntry, UnrecordedFile, UnrecordedSymbol, UseLine,
-    UsesLive, WhereAnswer, WhereEntry,
+    BuildState, CodeFile, CodeHit, CodeOutline, CodeRecord, CodeRecordError, CodeSymbols,
+    Confirmation, ElementEntry, ElementState, ElementTask, FileEntry, FileTask, FolderCount, Live,
+    OutlineFile, OwnedSymbol, Owner, Rank, SymbolEntry, UseLine, UsesLive, WhereAnswer, WhereEntry,
 };
 
 pub use core_design::{LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText};
@@ -196,16 +207,24 @@ pub use core_plans::PhaseDependency;
 pub use core_plans::{LinkedPhase, PhaseEndpoint};
 pub use core_plans::{Phase, PhaseId, PhaseInput, PhaseRef};
 
+pub use core_plans::{SplitBy, SplitPart, SplitProposal, TaskLabel, TaskSplit};
 pub use core_runs::AttemptChanges;
 pub use core_runs::{
     Attempt, AttemptId, AttemptState, RecoverReport, Runs, RunsError, TaskProgress, TaskRun,
 };
 pub use core_runs::{AttemptBrief, ReportedCheck, ReportedOutcome, StartAnswer};
 pub use core_runs::{AttemptFile, AttemptNotice, DoneMark, FileDiff, Need, ReadyGroup, ReadyTask};
+pub use core_runs::{ClosingCheck, ClosingRun};
 pub use core_runs::{ConflictDelivery, ConflictEvidence, ConflictInput, TaskConflict};
 pub use core_runs::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 
 pub use core_runs::AttemptChecks;
 pub use core_runs::{AttemptOrigin, CheckOutcome, CheckResult};
 
+pub use core_extensions::{AddOn, AddOnChoice, AddOnRole, ProjectAddOns};
 pub use core_runs::{AgentMessage, AgentMessageId, AgentMessageState, AgentReplyNotice};
+pub use project_environment::{
+    CommandKind, CommandLine, Environment, EnvironmentContent, EnvironmentError, EnvironmentEvent,
+    EnvironmentSource, EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState,
+    RunView, SetupScripts, TerminalFrame, TerminalView, TerminalViewer, Variable,
+};

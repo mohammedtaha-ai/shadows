@@ -1,7 +1,8 @@
 # Unconfirmed access changes retain their retry key on a client timeout.
-# Owns the project settings page, organized in four sections: Agents (a Planner / UI/UX Designer
-# chooser with a CLI choice, each role's instructions and access), General (project removal), allowed modes and code links.
-# Each mounted section is keyed by project. Search keys: section, agent_role, cli, panel, setup (see navigation).
+# Owns the project settings page, organized in five sections: Agents (a Planner / UI/UX Designer
+# chooser with a CLI choice, each role's instructions and access), Environment (app/environment), General
+# (project removal), allowed modes and code links.
+# Each mounted section is keyed by project. Search keys: section, agent_role, cli, panel (see navigation).
 
 name: web-project-settings
 version: 1
@@ -47,30 +48,19 @@ components:
     # render only once the project list has answered.
   SettingsNav:
     signature: "({ section: SettingsSection }) => JSX.Element"
-    # The four section buttons; the open one carries aria-current.
+    # The five section buttons; the open one carries aria-current.
   AgentSettings:
-    signature: "({ projectId, role?, cli?, panel?, focusSetup? }: AgentSettingsProps) => JSX.Element"
+    signature: "({ projectId, role?, cli?, panel? }: AgentSettingsProps) => JSX.Element"
     # Defaults to the Planner on its supported CLI (Claude Code; the designer falls back to Codex). A CLI the
     # catalog does not list for the role falls back to one it lists. A listed CLI Core marks unavailable
     # stays choosable (its reason is the button's title); the default prefers an available one. A role
-    # absent from the catalog shows a notice and no controls. The Claude designer setup shows on the
-    # designer's Claude tab, and on any of its tabs while Core's setup status is not `installed`.
-    # Native access is separate from local switches and Claude designer setup.
+    # absent from the catalog shows a notice and no controls.
   DraftsContext:
     signature: "React context carrying a Map of drafts"
     # The page provides one store; it holds each instruction owner's unsaved text and last save attempt, per project, while the page is open.
   InstructionsEditor:
     signature: "({ projectId: string, open: boolean, onOpen: (open: boolean) => void }) => JSX.Element"
     # Renders its Editor only once the saved version has loaded.
-  AgentSetup:
-    signature: "({ projectId: string, focused: boolean }) => JSX.Element"
-    # Offers install or skip with a replayable command; the install prompt shows only
-    # while Core's status is known and neither `installed` nor `update_available`.
-    # `update_available` (an earlier shipped copy that still runs) asks to update the
-    # local copy: Update sends the `update` action; Later only hides the question for
-    # this visit and sends nothing, since Skip would stop the designer. `conflict` (an
-    # edited file) offers no update. A refused action refetches Core's status. A focused
-    # onboarding visit continues to the new conversation once the answer is installed or skipped.
   DesignerSettings:
     signature: "({ projectId: string, instructionsOpen: boolean, onInstructions: (open: boolean) => void }) => JSX.Element"
     # Shows the compiled role and skill defaults with isolated project
@@ -236,18 +226,10 @@ obligations:
       - "keeps_each_instruction_draft_in_its_scope"
 
   - rule: >
-      The designer's CLI buttons stay usable while Core says the designer cannot start, and the
-      Claude designer setup (Install agent) shows until Core reports it installed.
+      The designer's CLI buttons stay usable while Core says the designer cannot start; Core's
+      reason is the button's title. Core gives both CLIs the designer's instructions, so nothing is installed.
     tested_by:
-      - "keeps the CLIs choosable and offers the Claude setup while the designer cannot start"
-
-  - rule: >
-      An earlier shipped Claude designer asks to update the local copy and keeps describing the
-      designer as working; Later sends nothing, Update sends the `update` action. A conflict never
-      offers an update.
-    tested_by:
-      - "an earlier shipped designer offers an update that can wait"
-      - "an edited agent file offers no update"
+      - "keeps the CLIs choosable while the designer cannot start"
 
   - rule: >
       Agent access says a reason shared by several rows once, above those rows, and keeps a
@@ -370,17 +352,6 @@ tests:
     checks: "See planner-switches.test.tsx."
   - name: "a late answer stays with its project"
     checks: "See planner-switches.test.tsx."
-  - name: "keeps the CLIs choosable and offers the Claude setup while the designer cannot start"
-    checks: >
-      With every designer harness unavailable and setup pending, the designer opens on Codex with
-      Install agent shown, Claude Code is enabled with Core's reason as its title, and Install agent
-      stays after choosing Claude Code.
-  - name: "an earlier shipped designer offers an update that can wait"
-    checks: >
-      With `update_available`, the question and the working description show with no Install agent
-      or Skip; Later hides the question without a request; Update sends `update` and the card shows installed.
-  - name: "an edited agent file offers no update"
-    checks: "With `conflict`, the existing-path line shows and neither the question nor Update does."
   - name: "says a reason several access rows share once, and keeps a different one on its row"
     checks: "Two rows sharing a reason show it once; the third row shows its own reason."
 

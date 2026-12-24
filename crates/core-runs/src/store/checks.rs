@@ -21,7 +21,7 @@ pub(crate) struct Finished {
 #[derive(sqlx::FromRow)]
 pub(crate) struct CheckScope {
     pub workflow_id: String,
-    pub task: i64,
+    pub task: u32,
     pub number: i64,
     pub state: String,
     pub writes_json: String,

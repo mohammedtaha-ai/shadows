@@ -14,7 +14,7 @@ it('previews and approves the exact linked mockup after a newer revision appears
   const base = '/api/projects/p1/mockups'
   const exact = `${base}/m1/revisions/1`
   const saved = {
-    project_id: 'p1', mockup_id: 'm1', revision: 1, screen_id: 'E1', screen_revision: 2,
+    project_id: 'p1', mockup_id: 'm1', revision: 1, screen_id: 'E1', screen_name: 'Sign in', screen_revision: 2,
     design_thread_id: 'd1', created_at: '2026-12-11', approved_at: null, entry_file: 'index.html',
     regions: [], files: ['index.html', 'add-error.html'].map(path => ({
       path, media_type: 'text/html', bytes: 12, sha256: 'fixture',
@@ -22,46 +22,29 @@ it('previews and approves the exact linked mockup after a newer revision appears
   }
   table[`GET ${base}`] = { items: [{ ...saved, revision: 2 }, saved], next: null }
   table[`GET ${exact}`] = saved
-  const html = '<!doctype html><p title="a &amp; b">Saved design version 1</p><script>let v=1</script>'
-  table[`GET ${exact}/preview`] = () => new Response(html, {
-    headers: { 'Content-Type': 'text/html' },
-  })
   table[`POST ${exact}/approve`] = () => {
     const approved = { ...saved, approved_at: '2026-12-11T00:00:00Z' }
     table[`GET ${exact}`] = approved
     return Response.json(approved)
   }
   const view = (app = await startApp('/projects/p1/state?view=mockups&mockup_id=m1&revision=1', table))
-  await until(() => document.querySelector('iframe')?.getAttribute('srcdoc') === html)
-  const preview = document.querySelector('iframe')
-  expect(preview?.getAttribute('sandbox')).toBe('')
-  expect(preview?.getAttribute('src')).toBeNull()
-  await act(async () => view.button('Run JavaScript')!.click())
-  const interactive = document.querySelector('iframe')
-  expect(interactive?.getAttribute('sandbox')).toBe('allow-scripts')
-  expect(interactive?.getAttribute('srcdoc')).toContain('frame-src about:')
-  expect(interactive?.getAttribute('srcdoc')).toContain('Saved design version 1')
-  expect(interactive?.getAttribute('srcdoc')).not.toContain('<script>')
-  expect(interactive?.getAttribute('srcdoc')).not.toContain('allow-same-origin')
-  await act(async () => view.button('Stop JavaScript')!.click())
-  expect(document.querySelector('iframe')?.getAttribute('sandbox')).toBe('')
-  expect(document.querySelector('iframe')?.getAttribute('srcdoc')).toBe(html)
-  await act(async () => view.button('Run JavaScript')!.click())
-  const page = view.container.querySelector<HTMLSelectElement>('select[aria-label="Mockup page"]')!
+  const page = (file: string) => `/mockup/p1/m1/1/${file}"></iframe>`
+  await until(() => document.querySelector('iframe')?.getAttribute('srcdoc')?.includes(page('index.html')) === true)
+  const preview = document.querySelector('iframe')!
+  expect(preview.getAttribute('sandbox')).toBe('allow-scripts allow-forms')
+  expect(preview.getAttribute('srcdoc')).toMatch(/frame-src \S+\/mockup\/p1\/m1\/1\/;/)
+  expect(preview.getAttribute('srcdoc')).not.toContain('allow-same-origin')
+  const pages = view.container.querySelector<HTMLSelectElement>('select[aria-label="Mockup page"]')!
   await act(async () => {
-    page.value = 'add-error.html'
-    page.dispatchEvent(new Event('change', { bubbles: true }))
+    pages.value = 'add-error.html'
+    pages.dispatchEvent(new Event('change', { bubbles: true }))
   })
-  await until(() => document.querySelector('iframe')?.getAttribute('sandbox') === '')
-  expect(view.button('Run JavaScript')).toBeTruthy()
-  expect(view.calls).toContain(`GET ${exact}/preview`)
-  expect(view.container.querySelector('a[href*="view=screens"][href*="element=E1"]')?.getAttribute('href'))
-    .toContain('revision=2')
+  await until(() => document.querySelector('iframe')?.getAttribute('srcdoc')?.includes(page('add-error.html')) === true)
   const screen = view.container.querySelector('a[href*="view=screens"][href*="element=E1"]')
-  expect(screen?.textContent).toBe('Screen E1 · r2')
-  expect(screen?.getAttribute('title')).toBe('Screen revision 2')
+  expect(screen?.getAttribute('href')).toContain('revision=2')
+  expect(screen?.textContent).toBe('Sign in')
   const frame = document.querySelector('iframe')
-  expect(frame?.getAttribute('title')).toBe('Mockup E1 v1')
+  expect(frame?.getAttribute('title')).toBe('Mockup of Sign in, v1')
   // The frame takes the pane's remaining height; jsdom has no layout, so read the class.
   expect(frame?.className).toContain('flex-1')
   await act(async () => view.button('Approve mockup v1')!.click())
@@ -82,7 +65,6 @@ it('returns a stale design to the Planner that offered it', async () => {
   }
   table[`GET ${base}`] = { items: [draft], next: null }
   table[`GET ${exact}`] = draft
-  table[`GET ${exact}/preview`] = () => new Response('<p>Draft</p>')
   table[`POST ${exact}/approve`] = () => Response.json({
     code: 'REVISION_CONFLICT', message: 'Screen changed', current_revision: 3,
   }, { status: 409 })

@@ -225,7 +225,7 @@ impl Runs {
             .collect::<Vec<_>>()
             .join("\n");
         format!(
-            "[Shadows] T{task} \"{title}\" of plan version {workflow}: attempt {number} \
+            "[Shadows] {task} \"{title}\" of plan version {workflow}: attempt {number} \
              ({id}) reported a contract conflict. Its executor was told to stop work and end \
              its turn; that it ended is not confirmed yet.\nExpected: {expected}\n\
              Observed: {observed}\nEvidence:\n{evidence}\n\
@@ -233,7 +233,7 @@ impl Runs {
              executor has not ended, stop it with task_stop; leave independent work running. \
              Tell the person, and correct the plan in a new version for them to approve; never \
              start this task again on your own.",
-            task = attempt.task,
+            task = core_plans::TaskLabel(attempt.task),
             workflow = attempt.workflow_id,
             number = attempt.number,
             id = attempt.id,
@@ -248,7 +248,7 @@ impl Runs {
             .iter()
             .find(|t| t.content.number == attempt.task)
             .map(|t| t.content.title.clone())
-            .unwrap_or_else(|| format!("T{}", attempt.task))
+            .unwrap_or_else(|| format!("{}", core_plans::TaskLabel(attempt.task)))
     }
 
     /// `check` as a conversation card carries it, the attempt's and the recheck's alike: a
@@ -338,8 +338,10 @@ impl Runs {
             conflict: None,
         };
         let head = format!(
-            "[Shadows] T{} \"{title}\" of plan version {}: attempt {}",
-            attempt.task, attempt.workflow_id, attempt.number
+            "[Shadows] {} \"{title}\" of plan version {}: attempt {}",
+            core_plans::TaskLabel(attempt.task),
+            attempt.workflow_id,
+            attempt.number
         );
         if matches!(
             attempt.state,
@@ -443,9 +445,9 @@ impl Runs {
                 card.last_addition = last;
                 let last = if last {
                     format!(
-                        "This attempt carried T{}'s third and last addition: mark it done, or \
+                        "This attempt carried {}'s third and last addition: mark it done, or \
                          the task stops and goes back to the person.\n",
-                        attempt.task
+                        core_plans::TaskLabel(attempt.task)
                     )
                 } else {
                     String::new()
@@ -453,9 +455,9 @@ impl Runs {
                 format!(
                     "{head} committed {}.\nFiles: {files}\nThe executor's report:\n{report}\n\
                      {last}{checks}Read its change with task_diff and task_file, then judge \
-                     it against T{}'s acceptance items before you mark it done.",
+                     it against {}'s acceptance items before you mark it done.",
                     attempt.commit.as_deref().unwrap_or_default(),
-                    attempt.task
+                    core_plans::TaskLabel(attempt.task)
                 )
             }
             AttemptState::Interrupted | AttemptState::Stopped => {
@@ -514,10 +516,10 @@ impl Runs {
         }
         if !card.saved_files.is_empty() {
             prompt.push_str(&format!(
-                "\nIts uncommitted files ({}) were set aside and will be put back when T{} \
+                "\nIts uncommitted files ({}) were set aside and will be put back when {} \
                  starts again.",
                 card.saved_files.len(),
-                attempt.task
+                core_plans::TaskLabel(attempt.task)
             ));
         }
         Ok((prompt, card))
@@ -551,12 +553,12 @@ impl Runs {
     ) -> String {
         match &message.reason {
             Some(reason) => format!(
-                "[Shadows] No reply from task agent · T{}: {reason}",
-                attempt.task
+                "[Shadows] No reply from task agent · {}: {reason}",
+                core_plans::TaskLabel(attempt.task)
             ),
             None => format!(
-                "[Shadows] Reply from task agent · T{} \"{title}\":\n{}",
-                attempt.task,
+                "[Shadows] Reply from task agent · {} \"{title}\":\n{}",
+                core_plans::TaskLabel(attempt.task),
                 message.reply.as_deref().unwrap_or_default()
             ),
         }

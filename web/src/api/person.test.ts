@@ -24,6 +24,7 @@ it('a stale person read cannot overwrite the owner saved answer', async () => {
   expect(personQuery.queryKey).toEqual(['person'])
   client.clear()
 })
+
 it('the fake person patch keeps absent fields and clears explicit nulls', async () => {
   const person = { name: 'Mo', aylul_calls_me: 'Taha', language: 'en', theme: 'dark', updated_at: null }
   const routes = answers({ person })
@@ -35,6 +36,7 @@ it('the fake person patch keeps absent fields and clears explicit nulls', async 
   expect(await response.json()).toEqual(saved)
   expect(await get().json()).toEqual(saved)
 })
+
 it.each([{}, { theme: null }])('the fake person patch rejects %j without changing storage', async input => {
   const person = { name: 'Mo', aylul_calls_me: null, language: 'en', theme: 'dark', updated_at: null }
   const routes = answers({ person })

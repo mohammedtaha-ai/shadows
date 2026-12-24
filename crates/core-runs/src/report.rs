@@ -159,9 +159,14 @@ impl Runs {
             .filter(|c| c.binary)
             .map(|c| c.path)
             .collect();
-        // A setup brings a scaffold, whose icons and images are binary.
-        if !binary.is_empty() && !Self::is_setup(&self.read_plan(&attempt.workflow_id).await?) {
-            return Err(RunsError::BinaryFiles { paths: binary });
+        if !binary.is_empty() {
+            let plan = self.read_plan(&attempt.workflow_id).await?;
+            let refused: Vec<String> = (binary.into_iter())
+                .filter(|path| !Self::brings_binary(&plan, attempt.task, &prefix, path))
+                .collect();
+            if !refused.is_empty() {
+                return Err(RunsError::BinaryFiles { paths: refused });
+            }
         }
         // Left over, such a change would refuse the next Start of a task
         // with these writes.
@@ -172,8 +177,22 @@ impl Runs {
         Ok(sha)
     }
 
-    /// Whether `plan` is the project's setup plan, the one titled "Setup".
-    fn is_setup(plan: &core_plans::Plan) -> bool {
+    /// Whether `task` may commit the binary file `path`: a setup brings a scaffold, whose
+    /// icons and images are binary, and a contract may name one, such as a font. A setup is a
+    /// task titled "Setup" or "Setup: ...", or any task of a plan titled "Setup".
+    fn brings_binary(plan: &core_plans::Plan, task: u32, prefix: &str, path: &str) -> bool {
+        let setup = |title: &str| {
+            let title = title.trim();
+            let word = title.split(':').next().unwrap_or(title).trim();
+            word.eq_ignore_ascii_case("Setup")
+        };
+        let whole = core_plans::TaskLabel(task).whole();
         plan.title.trim().eq_ignore_ascii_case("Setup")
+            || (plan.tasks.iter().map(|t| &t.content)).any(|content| {
+                (content.number == whole && setup(&content.title))
+                    || (content.number == task
+                        && (content.contract.iter().flat_map(|c| &c.files))
+                            .any(|file| path.strip_prefix(prefix) == Some(file.path.as_str())))
+            })
     }
 }

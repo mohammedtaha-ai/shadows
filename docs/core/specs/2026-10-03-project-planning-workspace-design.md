@@ -448,11 +448,12 @@ The Planner pins that exact approved design and optional regions in a matching
 task. An attempt retains the pin and can read its manifest files on demand.
 New drafts never move an existing pin.
 
-The shared web client opens previews with scripts off. The person can run local
-JavaScript in an isolated frame with sample data and reset it by stopping the
-preview. Source in any language may accompany a browser-ready export. The
-preview does not build or execute arbitrary project source. Inspecting a
-running application belongs to the [desktop browser proposal](../../aylul/future.md#embedded-desktop-browser).
+A mockup is a built web page of any size a person can use: its scripts run in an isolated
+frame with no network, no storage and no access to the app. The designer builds it with its own
+tools in a folder of its own, outside the project, and Shadows reads the result from there. Each
+revision carries a summary, so the Planner and the builders read what a design is instead of its
+files. Inspecting a running application belongs to the
+[desktop browser proposal](../../aylul/future.md#embedded-desktop-browser).
 
 ### Designer eligibility and scope
 

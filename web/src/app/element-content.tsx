@@ -1,4 +1,4 @@
-// One job: one revision of a table or screen as text, its columns or its links.
+// One job: one revision of a design element as text: columns, links, steps or reasons.
 import type { DesignElement } from '@/api/project-state'
 import { Ltr, useMessages } from '@/i18n'
 import { designMessages } from './design-messages'
@@ -40,6 +40,22 @@ export function ElementContent({ element, names }: {
             ))}
           </tbody>
         </table>
+      ) : content.kind === 'flow' ? (
+        <>
+          <p dir="auto">{content.actor}: {content.trigger}</p>
+          <ol aria-label={t('flowSteps')} className="list-decimal ps-4">
+            {content.steps.map((step, index) => <li key={index} dir="auto">{step}</li>)}
+          </ol>
+          {(content.rules ?? []).map(rule => <p key={rule} dir="auto">{t('flowRule', { rule })}</p>)}
+          {(content.errors ?? []).map(error => <p key={error.when} dir="auto">{error.when}: {error.then}</p>)}
+          {([['flowReads', content.reads], ['flowWrites', content.writes], ['areaScreens', content.screens]] as const).map(([label, ids]) =>
+            ids !== undefined && ids.length > 0 && <p key={label}>{t(label)}: <bdi>{ids.map(name).join(', ')}</bdi></p>)}
+        </>
+      ) : content.kind === 'technology' ? (
+        <>
+          <p dir="auto">{content.role}{content.version != null && ` · ${content.version}`}{content.licence != null && ` · ${content.licence}`}</p>
+          {(content.why ?? '') !== '' && <p dir="auto">{content.why}</p>}
+        </>
       ) : (
         <>
           {content.route != null && <p dir="auto">{t('route', { route: '' })}<Ltr>{content.route}</Ltr></p>}

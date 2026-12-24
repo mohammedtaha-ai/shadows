@@ -6,7 +6,11 @@ replaces the palette, radius, type and surface effects of the Google AI Studio d
 (approved by Mohammed; `docs/frontend/plans/2026-11-02-ai-studio-ui-migration.md` at
 `a7b4009c`), whose screens for plans, design, tasks and settings stay.
 
-Every existing page and Core behavior stays reachable. The look makes
+The app is laid out as a complete environment: the sidebar, the page under one top bar, and a side
+panel beside it on every project page ([code map](../codebase/README.md#the-shell)). The sidebar is
+the only list of places, so no rail of parts stands beside it. Every existing page and Core
+behavior stays reachable: the day's dashboard is a page of its own at `/today`, and `/` is a new
+session. The look makes
 controls, selected items, section headings and real operation states easy to tell apart.
 Light mode keeps the same hierarchy. Color never replaces the text or icon of an operation
 state.
@@ -29,9 +33,11 @@ state.
 - Sidebar: 270 px wide. A bar with the workspace menu, history and the workspace switch; the
   main destinations; the pinned conversations; a group per project or agent; and the person's
   menu at the foot. A reference app's row appears only where this app has the function itself.
-- Hidden sidebar: the button that brings it back floats over the page's start corner. A page
-  whose heading stands there marks it `data-sidebar-toggle-space`, and the shell makes room
-  for the button at every width, in both directions, only while the sidebar is hidden.
+- Hidden sidebar: the button that brings it back is the first thing in the top bar, so no page
+  makes room for it.
+- Side panel: project tools (the map, files, changes, terminal, environment) open beside the page
+  and mirror in Arabic; code, paths and terminal output stay left to right. Where the window is too
+  narrow for both, the panel covers the page, which stays alive under it.
 - Narrow windows: under 768 px the sidebar is a temporary overlay. Under 640 px the settings
   sections stand over their content and a page's header actions wrap; neither changes a wider
   window. Arabic mirrors every layout.

@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+autotests = false
 
 [lib]
 doctest = false
@@ -27,6 +28,7 @@ core-extensions = { path = "../core-extensions" }
 core-agents = { path = "../core-agents" }
 codebase = { path = "../codebase" }
 code-record = { path = "../code-record" }
+project-environment = { path = "../project-environment" }
 project-state = { path = "../project-state" }
 core-standards = { path = "../core-standards" }
 core-instructions = { path = "../core-instructions" }
@@ -68,13 +70,14 @@ ignore = { workspace = true }
 notify = { workspace = true }
 sha2 = { workspace = true }
 uuid = { workspace = true }
-yaml-rust2 = { workspace = true }
 axum = { workspace = true }
 tower = { workspace = true }
 shadows-mcp = { path = "../shadows-mcp" }
 tempfile = { workspace = true }
-# `tests/contracts.rs` (spec §14.7): the contracts are YAML, the sources Rust.
-syn = { workspace = true }
 # Enables `test-support` for integration tests (tests/*.rs) without turning
 # it on for `cargo build` or `cargo run`.
 shadows-core = { path = ".", features = ["test-support"] }
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

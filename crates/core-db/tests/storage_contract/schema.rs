@@ -37,6 +37,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
     assert_eq!(
         tables,
         vec![
+            "account_wait",
             "agent_invocation",
             "agreement",
             "agreement_operation_identity",
@@ -62,6 +63,12 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "code_record_verdict",
             "code_server_added",
             "code_server_off",
+            "code_symbol",
+            "code_symbol_search",
+            "code_symbol_search_config",
+            "code_symbol_search_data",
+            "code_symbol_search_docsize",
+            "code_symbol_search_idx",
             "codex_designer_extension",
             "codex_designer_instructions_version",
             "codex_designer_mcp",
@@ -70,6 +77,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "design_command_result",
             "design_decisions",
             "design_elements",
+            "design_identity",
             "design_map_proposal",
             "design_map_version",
             "design_outcome",
@@ -86,8 +94,10 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "design_vision_version",
             "design_workspace",
             "durable_event",
+            "environment_process",
             "external_connection",
             "external_connection_project",
+            "harness_account",
             "harness_limit",
             "harness_model_effort",
             "harness_preference",
@@ -111,7 +121,9 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "planner_instructions_version",
             "planning_thread",
             "project",
+            "project_add_on",
             "project_agent_setup",
+            "project_environment",
             "project_extension",
             "project_link",
             "project_mcp",
@@ -123,6 +135,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "run_attempts",
             "run_author_report",
             "run_checks",
+            "run_closing_checks",
             "run_executor_saves",
             "run_lessons",
             "run_recheck_results",
@@ -137,6 +150,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "task_agreement_binding",
             "task_parent",
             "task_plan_parent",
+            "task_split_part",
             "thread_attachment",
             "thread_entry",
             "workflow",
@@ -162,7 +176,11 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0080 the project's Planner switches, 0090 project agent setup, \
          0091 Codex designer settings, 0092 design session offers, \
          0093 mockup revisions, 0096 design target suggestion resolutions, \
-         0104 the files an ended attempt left)"
+         0104 the files an ended attempt left, 0105 the account each CLI is on, \
+         0106 the accounts that wait for a limit, \
+         0116 the parts of a divided task, 0117 the checks a divided task kept, \
+         0118 the project's environment and its running commands, \
+         0119 the project's add-ons)"
     );
 
     storage.close().await.unwrap();

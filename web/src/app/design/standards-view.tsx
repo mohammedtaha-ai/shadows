@@ -32,7 +32,6 @@ export function StandardsView({ projectId }: { projectId: string }) {
     value === 'waivable' ? t('presenceWaivable') : value === 'required' ? t('presenceRequired')
       : value === 'optional' ? t('presenceOptional') : value
   return <section className="space-y-5">
-    <h2 className="text-lg font-medium">{t('standards')}</h2>
     {saved.isPending && <SkeletonContent label={t('loadingStandards')} layout="form" />}
     {saved.error !== null && <ErrorLine error={saved.error} />}
     {saved.data !== undefined && <>

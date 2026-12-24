@@ -3,7 +3,7 @@ use super::{Harness, LeaseError, OpenError, OpenSession};
 use crate::HarnessError;
 use core_threads::ThreadId;
 use shadows_agent::{
-    TurnSettings,
+    AccountKey, TurnSettings,
     choices::Offered,
     connection::{ConnectionError, ManagedConnection},
     events::HarnessEvent,
@@ -124,15 +124,17 @@ impl Harness {
     pub async fn latest_limits(
         &self,
         kind: &str,
+        account: Option<&AccountKey>,
     ) -> Result<Option<shadows_agent::events::AccountLimits>, core_db::StorageError> {
-        self.store.latest_limits(kind).await
+        self.store.latest_limits(kind, account).await
     }
     pub async fn record_limits(
         &self,
         kind: &str,
+        account: Option<&AccountKey>,
         limits: &shadows_agent::events::AccountLimits,
     ) -> Result<(), core_db::StorageError> {
-        self.store.record_limits(kind, limits).await
+        self.store.record_limits(kind, account, limits).await
     }
     #[cfg(feature = "test-support")]
     pub async fn remember_for_test(&self, kind: &str, model: &str, effort: Option<&str>) {
@@ -178,11 +180,12 @@ impl super::Harness {
 }
 
 impl Harness {
+    /// The session a turn runs on, under the account its CLI is signed in to now.
     pub async fn open_for_images(
         &self,
         thread: &ThreadId,
         has_images: bool,
     ) -> Result<OpenSession, HarnessError> {
-        Ok(self.sessions.open_with_images(thread, has_images).await?)
+        Ok(self.sessions.open_for_turn(thread, has_images).await?)
     }
 }

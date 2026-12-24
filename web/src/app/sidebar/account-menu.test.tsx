@@ -43,9 +43,9 @@ it('opens, lists only what this app has, and closes on Escape with the focus bac
 it.each([
   ['Your profile', 'Account'],
   ['Usage', 'Usage'],
-  ['AYLUL agents', 'Agents'],
+  ['AYLUL agents', 'AYLUL agents'],
   ['External agents', 'External agents'],
-  ['Code languages', 'Code'],
+  ['Code languages', 'Index & language servers'],
   ['Providers and API keys', 'Providers'],
 ])('%s opens its section over the page', async (row, section) => {
   const app = open = await startApp('/projects/p1/new', answers())

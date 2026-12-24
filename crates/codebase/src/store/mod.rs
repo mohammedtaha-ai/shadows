@@ -4,6 +4,7 @@ mod inventory;
 mod links;
 mod reach;
 mod servers;
+mod symbols;
 
 pub(crate) use inventory::InventoryRow;
 pub(crate) use servers::{AddedRow, ServerChange};
@@ -27,6 +28,8 @@ pub(super) struct FileRow {
     pub(super) modified_ms: i64,
     pub(super) language: &'static str,
     pub(super) skipped: Option<&'static str>,
+    /// What it defines; empty for a file not parsed.
+    pub(super) outline: shadows_index::Outline,
 }
 
 /// A project in a question's scope: its id, slug and folder.
@@ -42,31 +45,37 @@ impl CodeStore {
         Self { storage }
     }
 
-    /// A file's stored path, size and modified time, or `None` before its first index.
+    /// A file's stored path, size and modified time, or `None` before today's
+    /// reader read it.
     pub(super) async fn code_file_stamp(
         &self,
         project: &ProjectId,
         path_key: &str,
     ) -> Result<Option<(String, i64, i64)>, StorageError> {
         Ok(sqlx::query_as(
-            "SELECT path, size, modified_ms FROM code_file WHERE project_id = ? AND path_key = ?",
+            "SELECT path, size, modified_ms FROM code_file
+              WHERE project_id = ? AND path_key = ? AND outline_version = ?",
         )
         .bind(project.as_str())
         .bind(path_key)
+        .bind(shadows_index::VERSION)
         .fetch_optional(self.storage.reader())
         .await?)
     }
 
     /// Every stored stamp of the project, by file key: what one scan compares
-    /// its whole walk against.
+    /// its whole walk against. A file an older reader read has none, so it is
+    /// read again once.
     pub(super) async fn code_file_stamps(
         &self,
         project: &ProjectId,
     ) -> Result<HashMap<String, (String, i64, i64)>, StorageError> {
         let rows: Vec<(String, String, i64, i64)> = sqlx::query_as(
-            "SELECT path_key, path, size, modified_ms FROM code_file WHERE project_id = ?",
+            "SELECT path_key, path, size, modified_ms FROM code_file
+              WHERE project_id = ? AND outline_version = ?",
         )
         .bind(project.as_str())
+        .bind(shadows_index::VERSION)
         .fetch_all(self.storage.reader())
         .await?;
         Ok(rows
@@ -108,11 +117,11 @@ impl CodeStore {
         .await?)
     }
 
-    /// One write: the file's row is upserted.
-    pub(super) async fn write_code_file(
+    /// One write: each file's row is upserted and what it defines replaced.
+    pub(super) async fn write_code_files(
         &self,
         project: &ProjectId,
-        file: FileRow,
+        files: Vec<FileRow>,
     ) -> Result<(), StorageError> {
         let project = project.clone();
         self.storage
@@ -125,28 +134,43 @@ impl CodeStore {
                         Err(StorageError::NotFound(_)) => return Ok(()),
                         Err(error) => return Err(error),
                     }
-                    sqlx::query(
-                        "INSERT INTO code_file
-                       (project_id, path_key, path, size, modified_ms, language, skipped_reason)
-                     VALUES (?,?,?,?,?,?,?)
-                     ON CONFLICT (project_id, path_key) DO UPDATE SET
-                       path = excluded.path, size = excluded.size,
-                       modified_ms = excluded.modified_ms, language = excluded.language,
-                       skipped_reason = excluded.skipped_reason",
-                    )
-                    .bind(project.as_str())
-                    .bind(&file.path_key)
-                    .bind(&file.path)
-                    .bind(file.size)
-                    .bind(file.modified_ms)
-                    .bind(file.language)
-                    .bind(file.skipped)
-                    .execute(&mut *conn)
-                    .await?;
+                    for file in &files {
+                        Self::write_file_in(conn, &project, file).await?;
+                        Self::write_symbols_in(conn, &project, file).await?;
+                    }
                     Ok(())
                 })
             })
             .await
+    }
+
+    async fn write_file_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        file: &FileRow,
+    ) -> Result<(), StorageError> {
+        sqlx::query(
+            "INSERT INTO code_file
+               (project_id, path_key, path, size, modified_ms, language, skipped_reason,
+                outline_version)
+             VALUES (?,?,?,?,?,?,?,?)
+             ON CONFLICT (project_id, path_key) DO UPDATE SET
+               path = excluded.path, size = excluded.size,
+               modified_ms = excluded.modified_ms, language = excluded.language,
+               skipped_reason = excluded.skipped_reason,
+               outline_version = excluded.outline_version",
+        )
+        .bind(project.as_str())
+        .bind(&file.path_key)
+        .bind(&file.path)
+        .bind(file.size)
+        .bind(file.modified_ms)
+        .bind(file.language)
+        .bind(file.skipped)
+        .bind(shadows_index::VERSION)
+        .execute(&mut *conn)
+        .await?;
+        Ok(())
     }
 
     /// One write: a file's row goes.
@@ -232,6 +256,7 @@ impl Codebase {
         conn: &mut SqliteConnection,
         project: &ProjectId,
     ) -> Result<(), StorageError> {
+        // Its symbols and their searched words go with it.
         sqlx::query("DELETE FROM code_file WHERE project_id = ?")
             .bind(project.as_str())
             .execute(&mut *conn)

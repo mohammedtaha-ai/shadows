@@ -10,13 +10,9 @@ use shadows_core::OperationId;
 use shadows_core::{EntryRef, ThreadEntryKind};
 use shadows_core::{TaskId, WorkflowId};
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::plan;
 
 use app::{
     App, default_settings, entries, frames_until, fresh_command, http_start, last_agent_entry,
@@ -113,7 +109,7 @@ async fn a_focused_turn_stores_the_task_with_the_message_and_tells_the_planner()
     assert_eq!(blocks[0], "report");
     assert!(blocks[1].starts_with("## Planning context index"));
     assert_eq!(blocks[2], told);
-    assert!(blocks[3].starts_with("[Shadows] Stage: idea."));
+    assert!(blocks[3].starts_with("[Shadows] Stage: analysis and design."));
 
     let message = entries(&l.app)
         .await

@@ -34,19 +34,13 @@ conversation_roles:
   appearance: roleAppearance resolves the saved role ID through the returned label, icon key and tone. Missing metadata leaves the identity available for neutral artwork.
   thread: PlanningThread carries Core's role and design origin independently of CLI and parent link.
 mockup_queries: >
-  Metadata, approval and preview use the generated mockup endpoints. Preview
-  fetches the exact saved revision and page for a sandboxed iframe. The shared
-  browser opens it with scripts disabled. Explicit activation runs that page
-  in a nested allow-scripts sandbox with an opaque origin. Stop, reload, page
-  and revision changes reset activation. One project prefix invalidates its
-  lists, metadata and previews.
+  Metadata and approval use the generated mockup endpoints. mockupPageUrl names the page of a
+  revision as Core serves it. The browser shows it in a sandboxed frame inside an outer document
+  whose policy allows that revision's pages only. A design's data-screen links arrive as messages
+  from that inner frame and open the target Screen's approved design, or its newest draft.
 mockup_labels: >
-  The browser names the mockup version it approves ("Approve mockup v1",
-  "Approved mockup v1", frame title "Mockup E1 v1") apart from the Screen's
-  revision ("Screen E1 · r2", titled "Screen revision 2"). The preview frame
-  takes the pane's remaining height, at least 28rem; a state bar inside a
-  mockup is the designer's own HTML (the designer instructions keep it out of
-  the screen). Tested by mockups-view.test.tsx.
+  Screens are named, with the id in the title. Versions are one menu. The preview frame takes the
+  pane's remaining height, at least 28rem. Tested by mockups-view.test.tsx.
 project_thread_order: "threadsQuery preserves Core's latest-assistant-reply order; unanswered conversations follow by newest creation sequence."
 part_layers: 'PartContent carries folder and layers through the existing design operations.'
 version: 1
@@ -435,11 +429,9 @@ obligations:
   - rule: >
       setThreadHarness, setProjectModes and forkThread each send the caller's command id on
       their own route (PATCH thread, PATCH project, POST fork).
-    tested_by: "changes a thread, a project and forks, each with the given command id"
 
   - rule: >
       openSession posts to the thread's session route with no body.
-    tested_by: "openSession posts to the thread session route"
 
   - rule: >
       changeModel and changeEffort send their value and no command id, because they write
@@ -459,7 +451,6 @@ obligations:
 
   - rule: >
       design reads (vision, part, outcome) go through the one client to the daemon's origin.
-    tested_by: "reads each route through the shared client"
 
   - rule: >
       Design reads not named in that test (getOutcomes, getParts, getStage, the proposals
@@ -625,14 +616,7 @@ tests:
       focus null when absent, a focus object when given, and client_tab. The returned value
       is the operation id.
 
-  - name: openSession posts to the thread session route
-    checks: >
-      Exactly one request, POST /api/threads/t1/session.
 
-  - name: changes a thread, a project and forks, each with the given command id
-    checks: >
-      PATCH thread (harness), PATCH project (allowed_modes) and POST fork (at_entry_id), in
-      that order, each body carrying the given command_id.
 
   # command-id.test.ts
   - name: reuses the key when the same request is sent again
@@ -664,10 +648,6 @@ tests:
       whose answer lands.
 
   # design.test.ts
-  - name: reads each route through the shared client
-    checks: >
-      getVision, getPart and getOutcome request the full daemon URL for their route, which
-      shows they go through the one client. Responses are minimal stubs.
 
   # transport/error.test.ts
   - name: maps the daemon's ErrorBody to a daemon problem carrying its code
@@ -891,7 +871,7 @@ aylul_profiles_transport:
 
 person_transport:
   owner: person.ts
-  tested_by: ["patches only supplied person fields with the caller command id", "the fake person patch keeps absent fields and clears explicit nulls", "the fake person patch rejects %j without changing storage"]
+  tested_by: ["patches only supplied person fields with the caller command id"]
   transport: "HTTP operations use the shared generated client and error mapping in transport/index.ts"
 
 native_extensions:

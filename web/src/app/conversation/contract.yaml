@@ -62,7 +62,7 @@ design_session_cards: >
   turn (chooses the designer model before its first message). A model chosen
   at start, and a designer default, wait for a Core setting.
 mockups_dock: >
-  The existing dock lists mockup revisions and retains the person's selection.
+  The side panel lists mockup revisions and retains the person's selection.
   A design child filters the list to revisions saved in that conversation.
 version: 1
 status: current
@@ -76,7 +76,7 @@ start_screen:
   owner: draft.tsx, over the shared start-screen.tsx
   frame: "A draft stands in the start screen: New session in the bar, the greeting a fixed share down the page, the message box under it. What loads or fails is told under the box, so the box never moves."
   row: "The project, the CLI and the role sit at the start of the row under the box, the model and effort at its end. ProjectPicker opens the picked project's own draft and offers New project."
-  side_panel: "The draft opens the same dock as a conversation (DraftDock). A plan opens on its own page, since no conversation is there to point its tasks at."
+  side_panel: "A draft has the project's own side panel, as every project page does. A plan opens on its own page, since no conversation is there to point its tasks at."
   tested_by: ["greets inside the same frame while the projects are read, then holds the draft", "opens the side panel beside a session that has not started", "the project menu offers a new project"]
 kept_drafts:
   owner: kept-drafts.ts
@@ -94,16 +94,10 @@ loading: Initial content reads use labelled SkeletonContent regions; placeholder
 planning_context_record:
   mark: A Planner user message shows its operation's heard or prepared state. A missing record has no mark.
   panel: Fetch the selected operation's immutable record only on open. Read acknowledgement from the refreshed operations list.
-  side_panels: Context, subagent, and background tasks share the side area with the conversation dock. A deleted conversation can inspect its context record.
-conversation_dock:
-  header: The compact Planner header exposes Conversation details and Side panel. Details keeps the existing stage, planning anchor and context resend controls mounted so a lost resend reply keeps its command ID across closing the popover. The AYLUL agent name remains visible in its conversation header.
-  header_controls: The shell reserves space in the header for the collapsed sidebar's reveal button. The Side panel control displays an icon with an accessible name and a tooltip on hover.
-  launcher: A Planner conversation opens the dock on demand. With no tabs open the dock centers Plans and Executors. Tabs and active selection survive collapse or a temporary auxiliary panel.
-  plans: Plans reads the project index before a user selects a workflow version. The selected version's graph lives in that tab and its camera survives switching tabs. A live targeted side plan-show opens the same tab, and replay leaves it alone. Selecting a graph task on a narrow view closes the dock and focuses the composer.
-  executions: Executors reads the project's running and recent attempts while visible. RunTab shows the selected attempt's read-only thread. A retry or list refresh keeps the selected attempt open, using its last summary if it leaves the list.
-  width: The dock width defaults to 46 percent. The divider clamps width to 320 through 760 pixels while reserving 360 pixels for the conversation and 8 for the divider. Below 736 pixels the dock occupies the body. Closing returns focus to the toggle; the desktop width survives.
-  mode: The Planner mode switch is gated off by SHOW_PLANNER_MODE_SWITCH. The Chat and Agent view handlers and the board remain available for enabling it.
-  tested_by: [opens the launcher and remembers a tab across collapse, shows the messages while the mode switch is hidden]
+side_panel: >
+  The panel belongs to the shell (app/panels). The conversation opens tabs in it, points its next message at a task
+  picked there, and draws the tabs only it can fill: Details, its own edits in Changes, a subagent, and the planning
+  context of a turn. On a narrow page the panel covers the conversation, which stays mounted under it.
 planning_anchor:
   AnchorChip: Shows the Planner thread's selected, absent or removed anchor.
   AnchorPicker: Browses paginated design parts or outcomes by parent.
@@ -1538,8 +1532,6 @@ tests:
     checks: "422 on model: error shows; fake-large is restored in the menu."
 
   # composer-surface.test.tsx
-  - name: "the textarea takes its direction from its text and aligns to it"
-    checks: "dir=auto and text-start on the textarea, even when the caller passes dir."
 
   # composer-bar.test.tsx
   - name: "says it is connecting, then builds every menu from the session"
@@ -1743,4 +1735,4 @@ agent_reply_cards: Executor-authored question replies render as Reply from task 
 decision_approval_attribution: "The decision card passes Core's connection id to ApprovedBy."
 decision_decline: "The decision card declines a proposed latest revision with Decline beside Accept, and displays Core's declined state with neither action."
 
-executor_stop: The dock confirms Stop for the selected running executor. Its notice separates saved files from remaining paths. Session background tasks use their own controls.
+executor_stop: The side panel's Executors confirm Stop for the selected running executor. Its notice separates saved files from remaining paths. Session background tasks use their own controls.

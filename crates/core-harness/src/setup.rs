@@ -11,13 +11,14 @@ use std::sync::{Arc, Mutex, OnceLock};
 use sha2::{Digest, Sha256};
 
 use super::Harness;
+use crate::add_ons::AddOns;
 use crate::error::HarnessError;
 use crate::executor::ExecutorSession;
 use core_db::{Storage, StorageError};
-use core_extensions::{NativeCli, NativeOpening, NativeRole};
+use core_extensions::{AddOnRole, NativeCli, NativeOpening, NativeRole};
 use core_grants::GrantId;
 use core_instructions::{Instructions, InstructionsVersion};
-use core_projects::{ProjectId, Projects};
+use core_projects::{ProjectId, Projects, ToolAccess};
 use core_standards::{EffectiveStandards, Standards};
 use core_threads::{DesignOrigin, ThreadId, ThreadKind};
 use shadows_agent::connection::{CodexPlugin, McpServerSpec, SessionSetup};
@@ -95,7 +96,6 @@ pub struct ContextFacts {
 pub(crate) struct Setups {
     storage: Arc<Storage>,
     instructions: Instructions,
-    projects: Projects,
     grants: core_grants::Grants,
     mcp_url: Option<String>,
     /// The library a Planner's switched-on skills and servers come from.
@@ -103,6 +103,7 @@ pub(crate) struct Setups {
     /// Where the library lives and Planner skills folders are written; `None`
     /// without AYLUL, when a Planner gets no library item.
     pub(super) aylul_root: Option<PathBuf>,
+    pub(super) add_ons: AddOns,
     held: Mutex<HashMap<ThreadId, Held>>,
     /// Threads that are executor sessions: what their next opening is built from.
     executors: Mutex<HashMap<ThreadId, ExecutorSession>>,
@@ -114,18 +115,18 @@ impl Setups {
         instructions: Instructions,
         mcp_url: Option<String>,
         grants: core_grants::Grants,
-        projects: Projects,
         extensions: Arc<core_extensions::Extensions>,
         aylul_root: Option<PathBuf>,
+        add_ons: AddOns,
     ) -> Self {
         Self {
             storage,
             instructions,
-            projects,
             grants,
             mcp_url,
             extensions,
             aylul_root,
+            add_ons,
             held: Mutex::new(HashMap::new()),
             executors: Mutex::new(HashMap::new()),
         }
@@ -181,6 +182,27 @@ impl Setups {
         harness: &str,
         cwd: &Path,
     ) -> Result<SessionSetup, String> {
+        let mut setup = self
+            .for_role(thread, project, kind, design_offer, harness, cwd)
+            .await?;
+        let role = match (kind, design_offer) {
+            (ThreadKind::Executor, _) => AddOnRole::Executor,
+            (_, Some(_)) => AddOnRole::Designer,
+            _ => AddOnRole::Planner,
+        };
+        self.add_ons.join(&mut setup, project, role, cwd).await;
+        Ok(setup)
+    }
+
+    async fn for_role(
+        &self,
+        thread: &ThreadId,
+        project: &ProjectId,
+        kind: ThreadKind,
+        design_offer: Option<&DesignOrigin>,
+        harness: &str,
+        cwd: &Path,
+    ) -> Result<SessionSetup, String> {
         self.forget(thread).await;
         // Checked again here: the attempt may have been withdrawn since the opening began.
         if let Some(executor) = self.executor_for_open(thread, kind)? {
@@ -204,7 +226,13 @@ impl Setups {
             .await
             .map_err(|e| e.to_string())?;
         let claude = harness == policy::CLAUDE_CODE;
+        let full = Projects::agent_tools_in(&mut snapshot, project)
+            .await
+            .map_err(|e| e.to_string())?
+            == ToolAccess::Full;
+        // A full session reads the project's CLAUDE.md itself, as the CLI does.
         let reads_claude_md = claude
+            && !full
             && Projects::planner_reads_claude_md_in(&mut snapshot, project)
                 .await
                 .map_err(|e| e.to_string())?;
@@ -222,7 +250,9 @@ impl Setups {
             ),
             _ => None,
         };
+        // What the person installed in the CLI is already in a full session.
         let native = match harness {
+            _ if full => None,
             policy::CLAUDE_CODE => Some(
                 self.native_inputs(project, NativeCli::ClaudeCode, NativeRole::Planner)
                     .await,
@@ -306,14 +336,17 @@ impl Setups {
         Ok(SessionSetup {
             mcp,
             append: Some(append),
+            directories: vec![],
             allowed_tools: vec![ALLOWED.to_string()],
-            tools: Some(tools),
+            full,
+            tools: (!full).then_some(tools),
             setting_sources: None,
             permissions: vec![],
             plugins,
-            skills,
+            skills: skills.filter(|_| !full),
             claude_agent: None,
             codex_designer: false,
+            optional_servers: vec![],
             codex_plugins,
             codex_disabled_skills,
         })
@@ -332,46 +365,47 @@ impl Setups {
             .begin()
             .await
             .map_err(|e| e.to_string())?;
-        let scope = core_threads::Threads::design_targets_in(&mut snapshot, thread)
+        let full = Projects::agent_tools_in(&mut snapshot, project)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| e.to_string())?
+            == ToolAccess::Full;
         snapshot.commit().await.map_err(|e| e.to_string())?;
-        let mut append = format!(
-            concat!(
-                "You are the UI/UX designer in a Shadows conversation. ",
-                "Selected Screen revisions: {}. Read them using mockup_targets. ",
-                "Save mockup drafts with mockup_save. Keep product sources untouched. ",
-                "{}"
-            ),
-            serde_json::to_string(&scope).map_err(|e| e.to_string())?,
-            if *offer == DesignOrigin::Linked {
-                "Use design_session_transcript for follow-ups and design_session_report to reply."
-            } else {
-                "Discuss design directly with the person."
-            },
-        );
         let mut extra_mcp = Vec::new();
         let mut setup = SessionSetup {
             allowed_tools: vec![ALLOWED.into()],
+            full,
             ..SessionSetup::default()
         };
+        let workspace =
+            core_threads::Threads::design_workspace(&self.storage.data_dir(), project, thread)
+                .map_err(|e| format!("the design workspace cannot be made: {e}"))?;
+        if harness == policy::CLAUDE_CODE {
+            setup.permissions = vec![format!("Edit(/{}/**)", workspace.display())];
+        }
+        setup.directories = vec![workspace];
+        let instructions = self
+            .instructions
+            .designer_instructions(project)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut append = instructions.base_prompt.trim_end().to_owned();
+        if *offer == DesignOrigin::Linked {
+            append.push_str(
+                "\n\nThe project's Planner opened this conversation and reads what comes of it. \
+                 design_session_report answers it; design_session_transcript shows what was said.",
+            );
+        }
+        for skill in instructions.starter_skills {
+            append.push_str(&format!("\n\n## {}\n{}", skill.name, skill.body));
+        }
+        if let Some(project) = instructions.project {
+            append.push_str(&format!(
+                "\n\n## Project design instructions\n{}",
+                project.body
+            ));
+        }
         if harness == policy::CODEX {
             setup.codex_designer = true;
-            let instructions = self
-                .instructions
-                .designer_instructions(project)
-                .await
-                .map_err(|e| e.to_string())?;
-            append.push_str(&format!("\n\n{}", instructions.base_prompt));
-            for skill in instructions.starter_skills {
-                append.push_str(&format!("\n\n## {}\n{}", skill.name, skill.body));
-            }
-            if let Some(project) = instructions.project {
-                append.push_str(&format!(
-                    "\n\n## Project design instructions\n{}",
-                    project.body
-                ));
-            }
             let library = self
                 .extensions
                 .designer_snapshot(project)
@@ -397,21 +431,7 @@ impl Setups {
                     .into_iter()
                     .map(super::profile_home::Homes::mcp_spec),
             );
-        } else {
-            let agent = self
-                .projects
-                .agent_setup(project)
-                .await
-                .map_err(|error| error.to_string())?;
-            if !agent.status.runs_designer() {
-                return Err(
-                    "Install the Claude designer agent in Project settings before opening this \
-                     session."
-                        .into(),
-                );
-            }
-            setup.claude_agent = Some("ui-ux");
-            setup.setting_sources = Some(vec!["project".into()]);
+        } else if !full {
             setup.tools = Some(
                 ["Read", "Grep", "Glob", "Skill"]
                     .map(str::to_owned)
@@ -466,6 +486,18 @@ impl Setups {
         executor: ExecutorSession,
         harness: &str,
     ) -> Result<SessionSetup, String> {
+        let full = {
+            let mut read = self
+                .storage
+                .reader()
+                .begin()
+                .await
+                .map_err(|e| e.to_string())?;
+            Projects::agent_tools_in(&mut read, project)
+                .await
+                .map_err(|e| e.to_string())?
+                == ToolAccess::Full
+        };
         let (grant, mcp) = match &self.mcp_url {
             Some(url) => {
                 let (thread, project) = (thread.clone(), project.clone());
@@ -505,14 +537,19 @@ impl Setups {
         Ok(SessionSetup {
             mcp,
             append: Some(ExecutorSession::instructions(harness)),
+            directories: vec![],
             allowed_tools: vec![ALLOWED.to_string()],
-            tools: ExecutorSession::tools(harness),
-            setting_sources: None,
+            full,
+            tools: ExecutorSession::tools(harness).filter(|_| !full),
+            // The project's settings and not the person's: an executor carries out one task,
+            // and every plugin the person has would ride in each task's context.
+            setting_sources: full.then(|| vec!["project".into(), "local".into()]),
             permissions: vec![],
             plugins: vec![],
             skills: None,
             claude_agent: None,
             codex_designer: false,
+            optional_servers: vec![],
             codex_plugins: vec![],
             codex_disabled_skills: vec![],
         })

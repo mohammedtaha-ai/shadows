@@ -1,11 +1,9 @@
 //! Conversation permission choices survive session and daemon lifetimes.
+use crate::app;
+use app::{App, call, default_settings, get_json, post, test_app};
 use serde_json::{Value, json};
 use shadows_agent::events::HarnessEvent;
 use shadows_core::ThreadId;
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-use app::{App, call, default_settings, get_json, post, test_app};
 
 async fn pick(app: &App, command: &str, mode: &str) -> (u16, Value) {
     call(

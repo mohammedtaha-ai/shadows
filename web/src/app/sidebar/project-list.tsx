@@ -59,12 +59,12 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
               current={inUrl}
               controls={sectionId}
               onToggle={() => toggle(project.id)}
-              mark={waiting > 0 && <span role="img" aria-label={t('waitingForYou')} className="size-2 shrink-0 rounded-full bg-warning" />}
+              mark={waiting > 0 && !open && <span role="img" aria-label={t('waitingForYou')} className="size-2 shrink-0 rounded-full bg-warning" />}
               action={<NewConversationLink project={project} />}
             />
             {/* Always present, so `aria-controls` names an element; filled
                 only while open, so a folded project reads nothing. */}
-            <div id={sectionId}>
+            <div id={sectionId} role="group" aria-label={project.name}>
               {open && (
                 <OpenProject
                   project={project}

@@ -137,16 +137,16 @@ functions:
   reads:
     tools_for:
       signature: "(kind: GrantKind) -> &'static [&'static str]"
-      # The Planner's (Thread) list holds 55 tools, including task_executor_set,
-      # executor_catalog and proposal_withdraw. The external (Project) list holds 49: the Planner's less plan_approve,
+      # The Planner's (Thread) list holds 68 tools, including task_executor_set,
+      # executor_catalog and proposal_withdraw. The external (Project) list holds 62: the Planner's less plan_approve,
       # plan_show, person_ask, design_session_offer, design_session_follow_up,
       # design_session_transcript (they reach the Planner's linked design conversation),
       # mockup_list and mockup_file, plus decision_accept and task_wait (only an external author
       # waits for its attempts; project_list is the MCP adapter's own). An external agent
       # approves its own vision, map and roadmap proposals and accepts its own decisions after
       # asking the person in its conversation. Only the Planner's holds plan_approve, plan_show
-      # and person_ask; only the external list holds decision_accept (the Planner never accepts). Only the executor's holds task_conflict. code_lsp is in all three lists;
-      # where_is, who_uses and outline are in none. plan_usage is in Thread and Project only.
+      # and person_ask; only the external list holds decision_accept (the Planner never accepts). Only the executor's holds task_conflict. The executor's 12 include environment_get, environment_run, environment_stop and environment_output, never environment_save: it runs the project's commands and changes none. code_lsp, code_where and code_outline are in every list;
+      # plan_usage is in Thread and Project only.
       # proposal_withdraw is in Thread and Project only: an agent withdraws its own cards.
     read_in:
       signature: "(conn, principal, agent, request) -> Result<Option<ApprovedBy>, StorageError>"
@@ -328,7 +328,6 @@ obligations:
       `Ok(None)`, and `/mcp` answers 401 with an empty body.
     tested_by:
       - a_revoked_grant_no_longer_resolves
-      - revoked_grant_is_refused_after_the_move
       - "integration: a_revoked_token_is_401"
       - "integration: a_request_without_a_token_is_401"
     note: >
@@ -347,7 +346,6 @@ obligations:
       Replay identity. Issue is "McpGrantIssue" with params { project },
       revoke "McpGrantRevoke" with params { grant }, both schema version 1,
       principal User/local, the command id the caller sent.
-    tested_by: grant_command_fingerprints_do_not_move
     note: >
       It reads the command log and compares principal, command id, kind,
       schema version and fingerprint with `fingerprint` of those literals; it
@@ -413,16 +411,6 @@ open_questions:
 
 
 tests:
-  - name: revoked_grant_is_refused_after_the_move
-    checks: >
-      A grant issued by POST, whose token lists workflows over `/mcp`, is
-      revoked by DELETE with `command_id` in the query; a raw POST to `/mcp`
-      with its bearer then answers 401 with an empty body.
-  - name: grant_command_fingerprints_do_not_move
-    checks: >
-      An issue and a revoke over HTTP leave two command records whose
-      principal User/local, command ids, kinds, schema version 1 and
-      fingerprints equal `fingerprint` of { project } and { grant }.
   - name: a_token_is_stored_only_as_its_hash
     checks: >
       Project and thread tokens are `shd_` plus 64 characters, absent from

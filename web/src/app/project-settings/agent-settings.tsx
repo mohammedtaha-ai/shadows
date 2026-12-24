@@ -1,16 +1,17 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
-import { agentSetupQuery, projectsQuery } from '@/api/projects'
+import { projectsQuery, saveProjectAnswer, setAgentTools } from '@/api/projects'
 import { type ProjectSettingsSearch, useChangeProjectSettings } from '@/app/navigation'
 import { RoleIcon } from '../role-icon'
-import { AgentSetup } from './agent-setup'
+import { SavingSwitch } from '../saving-switch'
 import { DesignerSettings } from './designer-settings'
 import { InstructionsEditor } from './instructions-editor'
 import { PlannerSwitches } from './planner-switches'
 import { AgentExtensions } from './agent-extensions'
 import { useMessages } from '@/i18n'
 import { projectSettingsMessages } from './messages'
+import { useSettingNames } from '@/app/setting-names'
 
 type Role = NonNullable<ProjectSettingsSearch['agent_role']>
 type Cli = NonNullable<ProjectSettingsSearch['cli']>
@@ -20,8 +21,6 @@ export interface AgentSettingsProps {
   role?: Role
   cli?: Cli
   panel?: NonNullable<ProjectSettingsSearch['panel']>
-  /** The onboarding link: focus the Claude designer setup. */
-  focusSetup?: boolean
 }
 
 const ROLES: { id: Role; fallback: 'rolePlanner' | 'roleDesigner' }[] = [
@@ -35,8 +34,9 @@ const CLIS: { id: Cli; label: string }[] = [
 // Used only when a role names no CLI of its own: the Planner has long worked in Claude Code and the designer in Codex.
 const FALLBACK_CLI: Record<Role, Cli> = { planner: 'claude-code', ui_ux: 'codex' }
 
-export function AgentSettings({ projectId, role = 'planner', cli, panel = 'access', focusSetup = false }: AgentSettingsProps) {
+export function AgentSettings({ projectId, role = 'planner', cli, panel = 'access' }: AgentSettingsProps) {
   const t = useMessages(projectSettingsMessages)
+  const names = useSettingNames()
   const catalog = useQuery(conversationRolesQuery(projectId)).data
   const project = useQuery(projectsQuery).data?.find(p => p.id === projectId)
   const change = useChangeProjectSettings()
@@ -51,9 +51,8 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
     ? cli
     : order.find(startable) ?? order.find(supported)
   const unknownRole = catalog !== undefined && listed === undefined
-  const setup = useQuery({ ...agentSetupQuery(projectId), enabled: role === 'ui_ux' && !unknownRole })
-  const showSetup = !unknownRole && role === 'ui_ux'
-    && (chosen === 'claude-code' || (setup.data !== undefined && setup.data.status !== 'installed'))
+  const client = useQueryClient()
+  const full = project?.agent_tools !== 'focused'
   const instructionsOpen = panel === 'instructions'
   const onInstructions = (open: boolean) => change({ panel: open ? 'instructions' : 'access' })
 
@@ -74,7 +73,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
               )}
             >
               <RoleIcon {...look} />
-              {look.label}
+              {names.name('role', id, look.label)}
             </button>
           )
         })}
@@ -102,11 +101,17 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
           {t('unknownRole')}
         </p>
       )}
-      {/* Setup comes first: until the Claude agent is installed it is the next thing to do. */}
-      {showSetup && (
-        <AgentSetup key={projectId} projectId={projectId} focused={focusSetup} />
+      {project && (
+        <SavingSwitch
+          name={t('keepCliTools')}
+          description={t(full ? 'keepCliToolsOn' : 'keepCliToolsOff')}
+          enabled={full}
+          request={{ project: project.id, setting: 'agent_tools' }}
+          send={(enabled, commandId) => setAgentTools(project.id, commandId, enabled ? 'full' : 'focused')}
+          onSaved={saved => saveProjectAnswer(client, saved, 'agent_tools')}
+        />
       )}
-      {!unknownRole && project && chosen && <AgentExtensions key={`${projectId}:${chosen}:${role}`}
+      {!unknownRole && project && chosen && !full && <AgentExtensions key={`${projectId}:${chosen}:${role}`}
         projectId={projectId} cli={chosen} role={role} />}
       {!unknownRole && role === 'planner' && (
         <>
@@ -117,7 +122,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
           </>}
         </>
       )}
-      {!unknownRole && role === 'ui_ux' && chosen === 'codex' && (
+      {!unknownRole && role === 'ui_ux' && (
         <DesignerSettings key={`designer-${projectId}`} projectId={projectId} instructionsOpen={instructionsOpen} onInstructions={onInstructions} />
       )}
     </div>

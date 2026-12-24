@@ -316,8 +316,4 @@ async fn an_executor_cannot_ask() {
     assert!(Grants::tools_for(GrantKind::Thread).contains(&"person_ask"));
     assert!(!Grants::tools_for(GrantKind::Executor).contains(&"person_ask"));
     assert!(!Grants::tools_for(GrantKind::Project).contains(&"person_ask"));
-    assert!(shadows_core::testing::PROMPT.contains(
-        "When the person must choose, ask with `person_ask` and wait for the answer; do not ask \
-         the same thing in text."
-    ));
 }

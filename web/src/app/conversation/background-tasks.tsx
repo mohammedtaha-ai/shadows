@@ -1,7 +1,5 @@
-// One job: the open session's background tasks beside the conversation, each
-// running one with its own stop.
+// One job: the open session's background tasks, each running one with its own stop.
 
-import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { stopTask } from '@/api/sessions'
 import { Button } from '@/components/ui/button'
@@ -12,7 +10,7 @@ import { ErrorLine } from '../error-line'
 import { conversationMessages } from './conversation-messages'
 import { statusText } from './status-text'
 
-export function BackgroundTasks({ threadId, tasks, onClose }: { threadId: string; tasks: readonly BackgroundTask[]; onClose: () => void }) {
+export function BackgroundTasks({ threadId, tasks }: { threadId: string; tasks: readonly BackgroundTask[] }) {
   const t = useMessages(conversationMessages)
   const [now, setNow] = useState(() => Date.now())
   const [pending, setPending] = useState<readonly string[]>([])
@@ -40,7 +38,7 @@ export function BackgroundTasks({ threadId, tasks, onClose }: { threadId: string
     const seconds = Math.max(0, Math.floor(((task.ended_at ?? now) - task.started_at) / 1000))
     const stopping = pending.includes(task.id)
     return <li key={task.id}>
-      <Panel size="sm">
+      <Panel tone="inset" size="sm">
         <p dir="auto" className="text-sm text-foreground">{title}</p>
         <p className="text-xs text-muted-foreground">{statusText(task.state, t)} · {t('minutesSeconds', { m: Math.floor(seconds / 60), s: seconds % 60 })}</p>
         {task.summary && <p dir="auto" className="text-xs text-muted-foreground">{task.summary}</p>}
@@ -53,23 +51,15 @@ export function BackgroundTasks({ threadId, tasks, onClose }: { threadId: string
       </Panel>
     </li>
   }
-  return <aside aria-label={t('backgroundTasks')} className="flex w-80 shrink-0 flex-col border-s border-border bg-card">
-    <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-      <h2 className="text-sm font-semibold text-foreground">{t('backgroundTasks')}</h2>
-      <Button type="button" variant="ghost" size="icon-xs" aria-label={t('closeBackgroundTasks')} onClick={onClose}>
-        <X aria-hidden />
-      </Button>
-    </header>
-    <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
-      {error && <ErrorLine error={error} />}
-      {running.length > 0 && <section aria-label={t('running')}>
-        <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{t('running')}</h3>
-        <ul className="space-y-2">{running.map(item)}</ul>
-      </section>}
-      {finished.length > 0 && <section aria-label={t('finished')}>
-        <h3 className="mb-2 text-xs font-semibold text-muted-foreground">{t('finished')}</h3>
-        <ul className="space-y-2">{finished.map(item)}</ul>
-      </section>}
-    </div>
-  </aside>
+  return <div className="space-y-3">
+    {error && <ErrorLine error={error} />}
+    {running.length > 0 && <section aria-label={t('running')}>
+      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">{t('running')}</h4>
+      <ul className="space-y-1.5">{running.map(item)}</ul>
+    </section>}
+    {finished.length > 0 && <section aria-label={t('finished')}>
+      <h4 className="mb-1.5 text-2xs font-medium text-faint-foreground">{t('finished')}</h4>
+      <ul className="space-y-1.5">{finished.map(item)}</ul>
+    </section>}
+  </div>
 }

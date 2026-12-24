@@ -1,3 +1,4 @@
+// One job: the desktop's own actions at the foot of the sidebar.
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { capabilities, hideToTray } from '@/desktop'

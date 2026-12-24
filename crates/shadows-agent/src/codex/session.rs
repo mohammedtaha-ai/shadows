@@ -209,6 +209,8 @@ impl Connection {
             )
             .await?;
         match preflight.pointer("/config/mcp_servers") {
+            // The person's own servers in their Codex home, when the session keeps them.
+            Some(Value::Object(_)) if setup.full => {}
             Some(Value::Object(servers)) if servers.is_empty() => {}
             None if preflight["config"].is_object() => {}
             _ => {
@@ -241,9 +243,9 @@ impl Connection {
             }
         });
         let mut designer_servers = std::collections::BTreeSet::new();
-        if setup.codex_designer {
+        if setup.codex_designer || setup.full || !setup.optional_servers.is_empty() {
             for server in setup.mcp.iter().skip(1) {
-                let (name, config) = match server {
+                let (name, mut config) = match server {
                     McpServerSpec::Http { name, url, headers } => {
                         let headers: std::collections::BTreeMap<_, _> = headers
                             .iter()
@@ -270,8 +272,20 @@ impl Connection {
                         )
                     }
                 };
-                if name == "shadows" || !designer_servers.insert(name.as_str()) {
+                let twice = params["config"]
+                    .get(format!("mcp_servers.{name}"))
+                    .is_some();
+                if name == "shadows" || twice {
                     return Err(ConnectionError::Protocol("duplicate designer MCP server"));
+                }
+                if setup.optional_servers.contains(name) {
+                    config["required"] = json!(false);
+                    let approved = format!("mcp__{name}__*");
+                    if setup.allowed_tools.contains(&approved) {
+                        config["default_tools_approval_mode"] = json!("approve");
+                    }
+                } else {
+                    designer_servers.insert(name.as_str());
                 }
                 params["config"][format!("mcp_servers.{name}")] = config;
             }
@@ -334,7 +348,7 @@ impl Connection {
                 "Codex did not accept the Planner sandbox policy",
             ));
         }
-        self.verify_tools(thread, permitted_tools, designer_servers)
+        self.verify_tools(thread, permitted_tools, designer_servers, setup)
             .await?;
         let catalog = self.catalog().await?;
         let model = opened["model"].as_str().ok_or(ConnectionError::Protocol(
@@ -372,6 +386,7 @@ impl Connection {
         thread: &str,
         permitted: &[&str],
         mut designer_servers: std::collections::BTreeSet<&str>,
+        setup: &SessionSetup,
     ) -> Result<(), ConnectionError> {
         let inventory: Value = self
             .rpc
@@ -404,6 +419,13 @@ impl Connection {
                 .as_str()
                 .is_some_and(|name| designer_servers.remove(name))
             {
+                continue;
+            }
+            // An add-on, or in a full session a server the person has in their Codex home.
+            if server["name"].as_str().is_some_and(|name| {
+                name != "shadows"
+                    && (setup.full || setup.optional_servers.iter().any(|n| n == name))
+            }) {
                 continue;
             }
             if !empty("resources") || !empty("resourceTemplates") {
@@ -439,11 +461,18 @@ impl Connection {
         Ok(())
     }
 
-    async fn require_account(&self) -> Result<(), ConnectionError> {
-        let account: Value = self
-            .rpc
+    async fn read_account(&self) -> Result<Value, ConnectionError> {
+        self.rpc
             .request("account/read", json!({"refreshToken": false}))
-            .await?;
+            .await
+    }
+
+    pub async fn account(&self) -> Option<crate::AccountKey> {
+        crate::AccountKey::from_codex_account(&self.read_account().await.ok()?)
+    }
+
+    async fn require_account(&self) -> Result<(), ConnectionError> {
+        let account = self.read_account().await?;
         if account.pointer("/account/type").and_then(Value::as_str) != Some("chatgpt") {
             return Err(ConnectionError::Rpc(
                 "Sign in to Codex in the dedicated Shadows home".into(),

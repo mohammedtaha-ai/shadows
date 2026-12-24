@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { type Confirmation, attemptChecksQuery } from '@/api/runs'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -35,6 +36,6 @@ function confirmationLabel({ state, head, waiting_for: wait }: Confirmation, t: 
     case 'waiting':
       if (wait?.kind === 'recheck') return t('confWaitRecheck')
       if (wait?.task == null) return t('confWaitQuiet')
-      return t('confWaitTask', { task: wait.task, kind: wait.kind })
+      return t('confWaitTask', { task: taskLabel(wait.task), kind: wait.kind })
   }
 }

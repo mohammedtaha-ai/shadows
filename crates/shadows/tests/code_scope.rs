@@ -6,15 +6,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use shadows_agent::policy;
 use shadows_core::testing::ProjectDirectory;
-use shadows_core::testing::acp;
 use shadows_core::{CodebaseConfig, IndexState, ProjectId};
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
 
 use app::{ctx, fresh_command};
 use listening::{Listening, listening_app, ok, project_client, refused, thread_client};
@@ -187,12 +182,4 @@ async fn the_person_and_the_planner_see_the_same_files() {
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
         .await
         .unwrap();
-}
-
-#[test]
-fn the_planner_is_told_to_look_at_the_real_files() {
-    let prompt = shadows_core::testing::PROMPT;
-    assert!(prompt.contains("- project_files: list the files the project's folder really holds"));
-    assert!(prompt.contains("Look before you write a path"));
-    assert!(prompt.contains("Never write a framework's layout from memory"));
 }

@@ -67,7 +67,8 @@ impl Shadows {
 
     #[tool(
         description = "Propose a project decision (a library, a data shape, a layout rule) or \
-            a new revision of one. It appears as a card the person accepts; you never accept it. \
+            a new revision of one. It appears as a card the person accepts; design_approve accepts it \
+            only when they tell you to. \
             Pin accepted revisions in a task contract's `decisions`."
     )]
     async fn decision_propose(

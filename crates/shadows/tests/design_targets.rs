@@ -1,8 +1,4 @@
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
 #[tokio::test]
 async fn roles_differ_by_entry_mode() {
     let a = app::test_app().await;
@@ -17,7 +13,7 @@ async fn roles_differ_by_entry_mode() {
             .as_array()
             .unwrap()
             .iter()
-            .all(|h| h["available"] == false)
+            .any(|h| h["kind"] == "claude-code" && h["available"] == true)
     );
     app::shut_down_app(a).await;
 }

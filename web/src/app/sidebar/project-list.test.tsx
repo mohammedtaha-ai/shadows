@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 //
-// The sidebar's projects as a tree: each folds on its own, several stay open,
+// The projects as a tree on Home: each folds on its own, several stay open,
 // the open set outlives a reload, and a row's `+` opens a new conversation's
 // draft, which makes nothing on the daemon.
 
@@ -87,12 +87,13 @@ it('a_folded_project_shows_the_dot_and_the_open_sidebar_link_comes_first', async
   const dot = () => a.container.querySelector('#app-sidebar [role="img"][aria-label="Waiting for you"]')
   await until(() => dot() !== null)
   expect(expanded('Second')).toBe(false)
-  expect(a.container.querySelector('a[href="/projects/p2/waiting"]')).toBeNull()
+  expect(a.container.querySelector('#app-sidebar a[href="/projects/p2/waiting"]')).toBeNull()
   act(() => toggleOf('Second')?.click())
   const section = a.container.querySelector('#project-p2-section')!
   await until(() => section.querySelector('a')?.getAttribute('href') === '/projects/p2/waiting')
   expect(section.querySelector('a')?.textContent).toContain('1')
-  expect(a.container.querySelectorAll('#app-sidebar [role="img"][aria-label="Waiting for you"]')).toHaveLength(1)
+  // Open, the project says it in words; the dot is for the folded one.
+  expect(dot()).toBeNull()
 })
 
 it('a_decline_elsewhere_removes_the_card_and_counts_down', async () => {
@@ -189,8 +190,27 @@ describe('the project tree', () => {
     expect(expanded('Second')).toBe(true)
   })
 
+  it('folds each project on its own and remembers across a reload', async () => {
+    const a = (app = await startApp('/', twoProjects()))
+    await until(() => toggleOf('Demo') !== undefined)
+    const demo = toggleOf('Demo')
+    expect(document.getElementById(demo?.getAttribute('aria-controls') ?? '')).not.toBeNull()
+
+    // Two open at once.
+    act(() => toggleOf('Second')?.click())
+    act(() => toggleOf('Demo')?.click())
+    await until(() => link('Other talk') !== undefined && link('Conversation 1') !== undefined)
+    a.unmount()
+
+    // After a reload elsewhere, both are still open.
+    app = await startApp('/', twoProjects())
+    await until(() => link('Other talk') !== undefined)
+    expect(expanded('Demo')).toBe(true)
+    expect(expanded('Second')).toBe(true)
+  })
+
   it('a row’s + opens a draft in that project and creates nothing', async () => {
-    const a = (app = await startApp('/projects/p1/threads/t1', twoProjects()))
+    const a = (app = await startApp('/', twoProjects()))
     // The folded project's + works without opening it.
     const plus = () =>
       document.querySelector<HTMLAnchorElement>('a[aria-label="New conversation in Second"]')
@@ -221,7 +241,7 @@ describe('the project tree', () => {
     expect(toggleOf('Demo')).toBeDefined()
     expect(toggleOf('Second')).toBeUndefined()
     typeFilter('zzz')
-    expect(document.querySelector('nav')?.textContent).toContain('No matching projects.')
+    expect(document.querySelector('#app-sidebar')?.textContent).toContain('No matching projects.')
   })
 
   it('the search finds a conversation by title inside a folded project', async () => {

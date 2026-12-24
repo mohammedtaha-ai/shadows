@@ -7,7 +7,7 @@
 import { setDaemonOrigin } from '@/api/daemon-origin'
 import { MAX_VIEWS, StreamConnection, TAB_SILENCE_MS, streamApi, type FromWorker, type Kind, type ToWorker } from './shared-connection'
 
-const KINDS: readonly string[] = ['thread', 'project', 'recheck']
+const KINDS: readonly string[] = ['thread', 'project', 'recheck', 'environment']
 
 interface Tab {
   port: MessagePort

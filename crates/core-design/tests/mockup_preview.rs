@@ -1,233 +1,128 @@
-use core_design::{MockupFileInput, MockupRegion, SaveMockup};
+use core_design::{DesignError, MockupFileInput, MockupSummary, SaveMockup};
 
-const PNG: &str =
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
-
-#[test]
-fn css_backgrounds_resolve_against_their_source_file() {
-    let file = |path: &str, encoding: &str, content: &str| MockupFileInput {
-        path: path.into(),
-        encoding: encoding.into(),
-        content: content.into(),
-    };
-    let mut input = SaveMockup {
-        screen: core_threads::DesignScreenRef {
-            id: "E1".into(),
-            revision: 1,
-        },
-        expected_revision: 0,
-        files: vec![
-            file(
-                "index.html",
-                "utf8",
-                concat!(
-                    r#"<link rel="stylesheet" href="css/main.css">"#,
-                    r#"<style>aside { background-image: url(css/cover.png) }</style>"#,
-                    r#"<main style="background-image: url(css/cover.png)">Login</main>"#,
-                ),
-            ),
-            file(
-                "css/main.css",
-                "utf8",
-                r#"main { background-image: URL("cover.png") }"#,
-            ),
-            file("css/cover.png", "base64", PNG),
-        ],
-        regions: vec![],
-    };
-    let preview = input.preview_for_test().unwrap();
-    assert_eq!(
-        preview
-            .matches(&format!("data:image/png;base64,{PNG}"))
-            .count(),
-        3
-    );
-    for (name, header) in [
-        ("cover.png", "iVBORw0KGgo="),
-        ("cover.jpg", "/9j/"),
-        ("cover.webp", "UklGRgAAAABXRUJQ"),
-    ] {
-        input.files.push(file(name, "base64", header));
-        assert!(
-            input.preview_for_test().is_err(),
-            "{name} header is not an image"
-        );
-        input.files.pop();
-    }
-    input.files[1].content = "main { background-image: url(missing.png) }".into();
-    assert!(
-        input
-            .preview_for_test()
-            .unwrap_err()
-            .to_string()
-            .contains("css/missing.png")
-    );
-}
-
-#[test]
-fn portable_preview_inlines_styles_and_keeps_external_effects_out() {
-    let input = SaveMockup {
-        screen: core_threads::DesignScreenRef {
-            id: "E1".into(),
-            revision: 1,
-        },
-        expected_revision: 0,
-        files: vec![
-            MockupFileInput {
-                path: "index.html".into(),
-                encoding: "utf8".into(),
-                content: concat!(
-                    r#"<link rel="stylesheet" href="main.css">"#,
-                    r#"<main data-mockup-region="login"><h1>Login</h1>"#,
-                    r#"<iframe src="https://example.invalid"></iframe></main>"#,
-                )
-                .into(),
-            },
-            MockupFileInput {
-                path: "main.css".into(),
-                encoding: "utf8".into(),
-                content: "h1 { color: #145c9e }".into(),
-            },
-        ],
-        regions: vec![MockupRegion {
-            id: "login".into(),
-            label: "Login".into(),
-            page: "index.html".into(),
-        }],
-    };
-    assert!(input.preview_for_test().is_err());
-    let mut valid = input;
-    valid.files[0].content = concat!(
-        r#"<link rel="stylesheet" href="main.css">"#,
-        r#"<main data-mockup-region="login"><h1>Login</h1></main>"#,
-    )
-    .into();
-    let preview = valid.preview_for_test().unwrap();
-    assert!(preview.contains("h1 { color: #145c9e }"));
-    assert!(preview.contains("<h1>Login</h1>"));
-    assert!(!preview.contains("href="));
-    valid.files[0].path = "../index.html".into();
-    assert!(valid.preview_for_test().is_err());
-}
-
-fn draft(files: &[(&str, &str)]) -> SaveMockup {
+fn save(files: &[(&str, &str)]) -> Result<(String, MockupSummary, Vec<String>), DesignError> {
+    let workspace = tempfile::tempdir().unwrap();
     SaveMockup {
-        screen: core_threads::DesignScreenRef {
-            id: "E1".into(),
-            revision: 1,
-        },
-        expected_revision: 0,
+        screen: "E1".into(),
         files: files
             .iter()
             .map(|&(path, content)| MockupFileInput {
                 path: path.into(),
-                encoding: "utf8".into(),
                 content: content.into(),
+                encoding: None,
             })
             .collect(),
-        regions: vec![],
+        ..SaveMockup::default()
     }
+    .preview_for_test(workspace.path())
 }
 
 #[test]
-fn forms_vectors_and_local_scripts_survive_preview_with_source_files() {
-    let page = r##"<form action="/submit" onsubmit="return false"><input>
-        <button formaction="/other" onclick="toggle()">راوتر</button></form>
-        <svg viewBox="0 0 40 40"><defs><path id="port" d="M1 2h8"/></defs>
-        <use href="#port" style="fill:url(#ink)"/></svg>
-        <img src="router.svg"><script>let count=0</script>
-        <script defer src="js/app.js"></script>"##;
-    let preview = draft(&[
-        ("index.html", page),
-        ("add-error.html", page),
+fn a_page_that_could_only_show_blank_is_refused_with_the_fix() {
+    for (page, fix) in [
         (
-            "router.svg",
-            r#"<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>"#,
+            r#"<script src="https://cdn.example/app.js"></script>"#,
+            "no network",
         ),
-        ("js/app.js", "function toggle(){count++}"),
-        ("src/Screen.dart", "class Screen {}"),
-        ("src/Router.tsx", "export default () => <div />"),
-    ])
-    .preview_for_test()
-    .unwrap();
-    for expected in [
-        "<form",
-        "راوتر",
-        "onclick=",
-        "href=\"#port\"",
-        "url(#ink)",
-        "data:image/svg+xml;base64,",
-        "let count=0",
-        "data:text/javascript;base64,",
+        (
+            r#"<script type="module" src="/src/main.tsx"></script>"#,
+            "base: './'",
+        ),
+        (
+            r#"<script type="module" src="src/main.tsx"></script>"#,
+            "Build it",
+        ),
+        (r#"<link rel="stylesheet" href="missing.css">"#, "absent"),
+        (r#"<base href="https://example.invalid/">"#, "<base>"),
     ] {
-        assert!(preview.contains(expected), "{expected}: {preview}");
+        let refused = save(&[("index.html", page), ("src/main.tsx", "source")]).unwrap_err();
+        assert!(refused.to_string().contains(fix), "{refused}");
     }
-    assert!(!preview.contains("action="));
-    assert!(!preview.contains("class Screen"));
+    let refused = save(&[("screen.dart", "class Demo {}")]).unwrap_err();
+    assert!(refused.to_string().contains("index.html"), "{refused}");
 }
 
 #[test]
-fn external_content_and_uncompiled_script_sources_are_refused_with_context() {
-    for (page, reason) in [
+fn what_the_preview_only_misses_is_a_warning() {
+    let (_, _, warnings) = save(&[
         (
-            r#"<script src="https://example.invalid/app.js"></script>"#,
+            "index.html",
+            r##"<a href="next.html">Next</a><a href="#top">Top</a><img src="data:x">"##,
+        ),
+        (
+            "css/main.css",
+            "@import 'https://fonts.example/a.css'; main { background: url(cover.png) }",
+        ),
+    ])
+    .unwrap();
+    assert_eq!(warnings.len(), 3, "{warnings:?}");
+    assert!(warnings.iter().any(|w| w.contains("css/cover.png")));
+    assert!(warnings.iter().any(|w| w.contains("next.html")));
+}
+
+#[test]
+fn a_page_starts_with_its_storage_and_keeps_its_doctype_first() {
+    for (page, start) in [
+        (
+            "<!DOCTYPE html><html><head><title>a</title>",
+            "<!DOCTYPE html><html><head><script>",
+        ),
+        (
+            "<!doctype html><header>a</header>",
+            "<!doctype html><script>",
+        ),
+        ("<main>a</main>", "<!doctype html><script>"),
+    ] {
+        let (served, _, _) = save(&[("index.html", page)]).unwrap();
+        assert!(served.starts_with(start), "{served}");
+    }
+}
+
+#[test]
+fn the_summary_carries_the_design_tokens_the_words_and_the_links() {
+    let css = "@layer theme{:root,:host{--color-brand:oklch(.6 .2 250);--tw-ring:0}}\
+        :root{--radius:.5rem}.dark{--color-brand:#fff}.card{--inner:1px}\
+        @media (prefers-color-scheme:dark){:root{--radius:1rem}}";
+    let (_, summary, _) = save(&[
+        (
+            "index.html",
+            "<title>Sign in</title><style>:root{--gap:4px}</style><h1>Welcome</h1>\
+             <script>let hidden=1</script><a data-screen='E7'>Go</a>",
+        ),
+        (
             "app.js",
+            r#"jsx("button",{"data-screen":"E12",children:"x"})"#,
         ),
-        (r#"<script src="app.tsx"></script>"#, "app.tsx"),
-        (r#"<script src="../app.js"></script>"#, "inside"),
-        (r#"<iframe></iframe>"#, "iframe"),
-        (r#"<object></object>"#, "object"),
-        (r#"<meta http-equiv="refresh" content="1">"#, "metadata"),
-    ] {
-        let err = draft(&[
-            ("index.html", "<main/>"),
-            ("add-error.html", page),
-            ("app.tsx", "source"),
-        ])
-        .preview_for_test()
-        .unwrap_err()
-        .to_string();
-        assert!(
-            err.contains("add-error.html") && err.contains(reason),
-            "{err}"
-        );
-    }
-}
-
-#[test]
-fn a_vector_export_can_accompany_any_language_without_handwritten_html() {
-    let preview = draft(&[
-        ("chart.py", "print('source only')"),
-        (
-            "chart.svg",
-            r#"<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="5"/></svg>"#,
-        ),
+        ("main.css", css),
     ])
-    .preview_for_test()
     .unwrap();
-    assert!(preview.contains("data:image/svg+xml;base64,"));
-    assert!(!preview.contains("print("));
+    let tokens: Vec<_> = summary
+        .tokens
+        .iter()
+        .map(|t| (t.name.as_str(), t.value.as_str(), t.dark))
+        .collect();
+    assert_eq!(
+        tokens,
+        [
+            ("--gap", "4px", false),
+            ("--color-brand", "oklch(.6 .2 250)", false),
+            ("--radius", ".5rem", false),
+            ("--color-brand", "#fff", true),
+            ("--radius", "1rem", true),
+        ]
+    );
+    assert_eq!(summary.pages[0].title, "Sign in");
+    assert_eq!(summary.pages[0].text, "Welcome Go");
+    assert_eq!(summary.opens, ["E12", "E7"]);
 }
 
 #[test]
-fn reject_broken_exports_and_source_only_bundles() {
-    for body in [
-        "",
-        "<html/>",
-        "<svg><path></svg>",
-        "<svg/>",
-        r#"<svg xmlns="http://www.w3.org/2000/svg">"#,
-    ] {
-        let err = draft(&[("router.svg", body)])
-            .preview_for_test()
-            .unwrap_err();
-        assert!(err.to_string().contains("router.svg"), "{err}");
+fn a_vector_export_stands_alone_and_a_broken_one_is_refused() {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>"#;
+    let (served, _, _) = save(&[("chart.py", "print(1)"), ("chart.svg", svg)]).unwrap();
+    assert!(served.contains("<img src=\"chart.svg\""));
+    for body in ["", "<html/>", "<svg><path></svg>", "<svg/>"] {
+        let refused = save(&[("router.svg", body)]).unwrap_err();
+        assert!(refused.to_string().contains("router.svg"), "{refused}");
     }
-    assert!(
-        draft(&[("screen.dart", "class Demo {}")])
-            .preview_for_test()
-            .unwrap_err()
-            .to_string()
-            .contains("index.html")
-    );
 }

@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 code-record = { path = "../code-record" }
+core-db = { path = "../core-db" }
 core-grants = { path = "../core-grants" }
 core-design = { path = "../core-design" }
 core-plans = { path = "../core-plans" }

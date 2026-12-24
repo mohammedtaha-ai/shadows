@@ -1,5 +1,6 @@
 // One job: one check's reported and confirmed result, as the task page and the recheck card draw it.
 
+import { taskLabel } from '@/api/task-label'
 import { useId, useState } from 'react'
 import type { CheckResult } from '@/api/runs'
 import { useMessages } from '@/i18n'
@@ -27,7 +28,7 @@ export function CheckRow({ check, reported: reportedByExecutor = true, showHeadR
   }
   return <li className="space-y-2 rounded-lg border border-border p-3">
     <div className="flex flex-wrap items-center gap-2">
-      <h4 className="font-semibold" dir={own ? undefined : 'ltr'}>T{check.for_task} · {title}</h4>
+      <h4 className="font-semibold" dir={own ? undefined : 'ltr'}>{taskLabel(check.for_task)} · {title}</h4>
       {reported && check.matches === false && <span className="rounded bg-warning/15 px-2 py-0.5 text-xs text-warning">{t('checkMismatch')}</span>}
     </div>
     {!own && <p dir="ltr" className="break-words font-mono text-xs">{check.run.join(' ')}</p>}
@@ -46,7 +47,7 @@ export function CheckRow({ check, reported: reportedByExecutor = true, showHeadR
     </>}
     {check.output != null && <div>
       <button type="button" aria-expanded={open} aria-controls={outputId}
-        aria-label={t(open ? 'checkHideOutputFor' : 'checkShowOutputFor', { task: check.for_task, title })} onClick={() => setOpen(!open)}
+        aria-label={t(open ? 'checkHideOutputFor' : 'checkShowOutputFor', { task: taskLabel(check.for_task), title })} onClick={() => setOpen(!open)}
         className="cursor-pointer text-xs text-accent-line underline underline-offset-2">{open ? t('checkHideOutput') : t('checkShowOutput')}</button>
       {open && <div id={outputId} className="mt-2">
         {check.truncated && <p className="text-xs text-warning">{t('checkTruncated')}</p>}

@@ -1,10 +1,10 @@
 // Stub fetch to verify routes and preserve caller-owned command ids.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fakeChoices, projectFixture, threadFixture } from '@/test/contract-fixtures'
-import { setPlannerClaudeMd, setProjectModes } from './projects'
+import { attachmentUrl, uploadAttachment, startTurn, setThreadHarness, forkThread } from './threads'
+import { fakeChoices, threadFixture, projectFixture } from '@/test/contract-fixtures'
 import { openSession } from './sessions'
-import { attachmentUrl, uploadAttachment, forkThread, setThreadHarness, startTurn } from './threads'
+import { setProjectModes, setPlannerClaudeMd } from './projects'
 
 afterEach(() => vi.unstubAllGlobals())
 

@@ -9,6 +9,7 @@ import { conversationMessages } from './conversation-messages'
 import { SettingMenu } from './setting-menu'
 import { effortsKnown, withModel } from './turn-settings'
 import type { SessionView } from './use-session'
+import { useSettingNames } from '@/app/setting-names'
 
 export function ComposerBar({
   harnessLabel,
@@ -47,6 +48,7 @@ export function ComposerBar({
   onOpened?: (opened: 'model' | 'effort' | null) => void
 }) {
   const t = useMessages(conversationMessages)
+  const names = useSettingNames()
   // Without `onOpened` the menus open on their own.
   const openAs = (setting: 'model' | 'effort') =>
     onOpened === undefined
@@ -85,7 +87,7 @@ export function ComposerBar({
               {settings.effort !== null && (
                 <SettingMenu
                   title={t('effort')}
-                  options={choices.efforts}
+                  options={names.named('effort', choices.efforts)}
                   value={settings.effort}
                   disabled={changingModel || !effortsKnown(choices, settings.model)}
                   onChange={(effort) => onSettings({ ...settings, effort })}

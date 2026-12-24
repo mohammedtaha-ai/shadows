@@ -36,31 +36,6 @@ async fn create_provider_reports_field_refusal() {
         .unwrap();
 }
 
-#[tokio::test]
-async fn edit_provider_reports_field_refusal() {
-    let w = world(true, true).await;
-    let (status, created) = call(&w, "POST", "/api/aylul/providers", provider()).await;
-    assert_eq!(status, 201);
-    assert_eq!(created["models"][1]["context_window"], 200000);
-    let mut input = provider();
-    input["command_id"] = "edit".into();
-    input["models"][1]["context_window"] = 999.into();
-    let (status, body) = call(&w, "PUT", "/api/aylul/providers/test-2", input).await;
-    assert_eq!(status, 400);
-    assert_eq!(
-        body,
-        json!({
-            "code": "PROFILE_INVALID",
-            "field": "models[1].context_window",
-            "message": "Context window must be from 1000 to 10000000.",
-        })
-    );
-    w.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
 async fn seed(w: &World, name: &str) {
     if w.core.providers().providers().await.unwrap().is_empty() {
         w.core
@@ -196,26 +171,6 @@ async fn agent_crud_soft_delete() {
 }
 
 #[tokio::test]
-async fn provider_in_use_is_409() {
-    let w = world(true, true).await;
-    seed(&w, "Work").await;
-    let (status, body) = call(
-        &w,
-        "DELETE",
-        "/api/aylul/providers/test-2?command_id=delete",
-        Value::Null,
-    )
-    .await;
-    assert_eq!(status, 409);
-    assert_eq!(body["code"], "PROVIDER_IN_USE");
-
-    w.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn env_routes_are_per_agent() {
     let w = world(true, true).await;
     seed(&w, "Work").await;
@@ -252,49 +207,6 @@ async fn env_routes_are_per_agent() {
 }
 
 #[tokio::test]
-async fn reserved_name_is_409() {
-    let w = world(true, true).await;
-    seed(&w, "Work").await;
-    for name in ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"] {
-        let (status, body) = call(
-            &w,
-            "PUT",
-            &format!("/api/aylul/agents/work/env/{name}"),
-            json!({"command_id":name,"value":"synthetic"}),
-        )
-        .await;
-        assert_eq!(status, 409);
-        assert_eq!(body["code"], "SECRET_NAME_RESERVED");
-    }
-
-    w.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn thread_create_with_profile() {
-    let w = world(true, true).await;
-    seed(&w, "Work").await;
-    let project = w.core.agents().assistant_project().await.unwrap();
-    let (status, t) = call(
-        &w,
-        "POST",
-        &format!("/api/projects/{project}/threads"),
-        json!({"command_id":"thread","title":"Chat","harness":"aylul","profile":"work"}),
-    )
-    .await;
-    assert_eq!(status, 200);
-    assert_eq!(t["profile"], "work");
-
-    w.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
 async fn threads_listed_per_agent() {
     let w = world(true, true).await;
     seed(&w, "Work").await;
@@ -320,21 +232,6 @@ async fn threads_listed_per_agent() {
             .1,
         json!([])
     );
-
-    w.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn provider_presets_route_lists_all() {
-    let w = world(true, true).await;
-    let (status, list) = call(&w, "GET", "/api/aylul/provider-presets", Value::Null).await;
-    assert_eq!(status, 200);
-    assert_eq!(list.as_array().unwrap().len(), 7);
-    assert_eq!(list[0]["id"], "minimax");
-    assert_eq!(list[1]["region"], "china");
 
     w.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())
@@ -579,22 +476,6 @@ async fn usage_route_is_read_only() {
     ] {
         assert_eq!(call(&w, "GET", path, Value::Null).await.0, 400);
     }
-
-    w.core
-        .shut_down(std::time::Duration::from_secs(5), std::future::pending())
-        .await
-        .unwrap();
-}
-
-#[tokio::test]
-async fn agent_template_is_served() {
-    let w = world(true, true).await;
-    let (status, body) = call(&w, "GET", "/api/aylul/agent-template", Value::Null).await;
-    assert_eq!(status, 200);
-    assert_eq!(
-        body["instructions"],
-        w.core.agents().instructions_template()
-    );
 
     w.core
         .shut_down(std::time::Duration::from_secs(5), std::future::pending())

@@ -24,23 +24,23 @@ describe('settings', () => {
     await openSettings(app)
     await until(() => general() !== null)
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
-    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('General')
+    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Appearance & language')
     expect(app.path()).toBe('/')
     expect(window.location.search).toContain('settings=general')
   })
 
-  it('the dialog lists its sections in three groups', async () => {
+  it('the dialog lists its sections in groups', async () => {
     const app = (open = await startApp('/', answers()))
     fixture.desktop = true
     await openSettings(app)
     await until(() => document.querySelector('[role="dialog"]') !== null)
     const nav = document.querySelector('nav[aria-label="Settings sections"]')
-    expect([...nav!.querySelectorAll('h2, button')].map(element => element.textContent).join(' ')).toBe('You Account General AI Providers Agents External agents Plugins & Skills Code Usage This machine AYLUL character Local Core')
+    expect([...nav!.querySelectorAll('h2, button')].map(element => element.textContent).join(' ')).toBe('General Appearance & language Account Agents & models Providers Claude Code & Codex AYLUL agents External agents Code Index & language servers Desktop Window & startup AYLUL character Local Core More Usage Advanced')
   })
 
   it('Escape closes the dialog and keeps the page', async () => {
     const app = (open = await startApp('/projects/p1', answers()))
-    await until(() => app.path() === '/projects/p1/new')
+    await until(() => app.path() === '/projects/p1')
     const path = app.path()
     const trigger = await openSettings(app)
     await until(() => general() !== null)
@@ -88,21 +88,29 @@ describe('settings', () => {
     const app = (open = await startApp('/settings', answers()))
     await until(() => general() !== null)
     expect(app.path()).toBe('/')
-    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('General')
+    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Appearance & language')
   })
 
   it('a desktop-only section in the browser falls back to General', async () => {
     open = await startApp('/?settings=character', answers())
     await until(() => general() !== null)
-    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('General')
-    expect(document.querySelector('nav[aria-label="Settings sections"]')?.textContent).not.toContain('This machine')
+    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Appearance & language')
+    expect(document.querySelector('nav[aria-label="Settings sections"]')?.textContent).not.toContain('Desktop')
     expect(document.querySelector('nav[aria-label="Settings sections"]')?.textContent).toContain('Account')
+  })
+
+  it('the window and startup section stays out of the browser', async () => {
+    open = await startApp('/?settings=window', answers())
+    await until(() => general() !== null)
+    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Appearance & language')
+    expect(open.button('Window & startup')).toBeUndefined()
+    expect(document.querySelector('section[aria-label="Desktop preferences"]')).toBeNull()
   })
 
   it('an unknown or hidden section falls back to General', async () => {
     open = await startApp('/?settings=unknown-section', answers())
     await until(() => general() !== null)
-    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('General')
+    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Appearance & language')
   })
 
   it('opening_code_shows_its_servers', async () => {
@@ -112,6 +120,6 @@ describe('settings', () => {
     await until(() => open!.button('Language servers') !== undefined)
     act(() => open!.button('Language servers')!.click())
     expect(document.querySelector('ul[aria-label="Language servers"]')?.textContent).toContain('Go')
-    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Code')
+    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Index & language servers')
   })
 })

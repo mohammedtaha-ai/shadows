@@ -98,12 +98,7 @@ impl CodeRecord {
                 }
                 Some(RecordedAnswer::Absent) => return FileAnswer::Absent,
                 Some(RecordedAnswer::Failed(why)) => return FileAnswer::Unchecked(why),
-                Some(
-                    RecordedAnswer::References { .. }
-                    | RecordedAnswer::Workspace(_)
-                    | RecordedAnswer::Starting,
-                )
-                | None => {}
+                Some(RecordedAnswer::References { .. } | RecordedAnswer::Starting) | None => {}
             }
         }
         match self

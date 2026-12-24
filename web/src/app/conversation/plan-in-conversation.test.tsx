@@ -109,13 +109,12 @@ describe('the plan in the conversation', () => {
     await until(ready(a))
     const click = async (label: string) => {
       await until(() => a.button(label) !== undefined)
-      await act(async () => a.button(label)?.click())
+      await act(async () => a.buttons(label).at(-1)?.click())
     }
 
+    await act(async () => resize(a.container.querySelector('[data-shell-body]')!, 700, 620))
     await click('Side panel')
-    const layout = a.container.querySelector('[aria-label="Conversation side panel"]')!.parentElement!
-    await act(async () => resize(layout, 700, 620))
-    await click('Plans')
+    await click('Plan')
     expect(a.calls).not.toContain('GET /api/workflows/w2')
     await click('Router Onboarding')
     const panel = () => a.container.querySelector(PANEL)

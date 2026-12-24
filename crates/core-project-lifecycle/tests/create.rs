@@ -10,7 +10,16 @@ async fn creation_and_replay_leave_the_project_inactive() {
     let storage = Arc::new(Storage::open(&tmp.path().join("core.db")).await.unwrap());
     let projects = Projects::new(storage.clone());
     let code = Codebase::new(storage.clone(), projects.clone());
-    let lifecycle = ProjectLifecycle::new(storage.clone(), projects, code.clone());
+    let lifecycle = ProjectLifecycle::new(
+        storage.clone(),
+        projects.clone(),
+        code.clone(),
+        project_environment::Environment::new(
+            storage.clone(),
+            projects,
+            core_secrets::Secrets::new(storage.clone(), None),
+        ),
+    );
     code.start(CodebaseConfig::default()).await.unwrap();
     let directory = tmp.path().join("project");
     std::fs::create_dir(&directory).unwrap();

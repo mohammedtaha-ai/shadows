@@ -101,9 +101,9 @@ impl EventsStore {
                                 'RoadmapProposalDeclined', 'DecisionDeclined',
                                 'ProposalWithdrawn',
                                'PermissionsChanged',
-                               'MessageAdded', 'DesignElementChanged', 'CodeRecordChanged',
+                               'MessageAdded', 'DesignElementChanged', 'IdentityChanged', 'CodeRecordChanged',
                                'MockupSaved', 'MockupApproved',
-                               'TaskProgressChanged', 'ThreadRetitled', 'ThreadRemoved',
+                               'TaskProgressChanged', 'TaskSplitChanged', 'ThreadRetitled', 'ThreadRemoved',
                                'OperationCompleted', 'OperationFailed',
                                'OperationCancelled', 'OperationInterrupted',
                                'RecheckStarted', 'RecheckFinished', 'ProjectChangeNoted')

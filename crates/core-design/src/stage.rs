@@ -1,6 +1,6 @@
 //! Project stage computed from persisted workspace inputs.
 
-use super::VisionContent;
+use super::{Analysis, VisionContent};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -74,30 +74,69 @@ impl StageRules {
 }
 
 impl StageRules {
-    pub fn line(view: &StageView) -> String {
+    /// What a Planner is told of the project each turn. Before the plan the whole period is one:
+    /// analysis and design, for as long as the person wants it.
+    pub(crate) fn line(view: &StageView, analysis: &Analysis) -> String {
         let missing = view.missing.join(", ");
         let mut line = match view.stage {
-            Stage::Roadmap => "[Shadows] Stage: roadmap. The map is approved; \
-            propose the roadmap with roadmap_propose."
-                .into(),
-            Stage::Plans => "[Shadows] Stage: plans. The roadmap is approved; plan work for \
-            its outcomes, each plan tied to the parts it changes."
-                .into(),
-            Stage::Idea => "[Shadows] Stage: idea. Nothing is written yet: discuss the idea; \
-                        when the person asks how to start, walk the vision fields one at a time."
-                .into(),
-            Stage::Vision => format!("[Shadows] Stage: vision. Missing vision fields: {missing}."),
-            Stage::Map => format!("[Shadows] Stage: map. Missing mandatory parts: {missing}."),
+            Stage::Plans => "[Shadows] Stage: plans. The roadmap is approved: plan work for its \
+                 outcomes, each plan tied to the parts it changes. The design stays open to change."
+                .to_owned(),
+            Stage::Roadmap => "[Shadows] Stage: analysis and design, with an approved map. Keep \
+                 designing while the person wants to; when they call the design settled, propose \
+                 the roadmap with roadmap_propose, then one detailed plan."
+                .to_owned(),
+            Stage::Idea | Stage::Vision | Stage::Map => {
+                "[Shadows] Stage: analysis and design. Settle with the person the vision, \
+                 technologies, tables, flows, screens and identity, in whatever order the talk \
+                 takes; design_analysis shows what is open. The map, the roadmap and one detailed \
+                 plan come only when they call the design settled."
+                    .to_owned()
+            }
         };
-        if matches!(view.stage, Stage::Roadmap | Stage::Plans) && !view.missing.is_empty() {
-            line.push_str(&format!(
+        if view.stage != Stage::Plans {
+            line.push_str(&format!(" Written: {}.", analysis.summary()));
+            if !analysis.elements.is_empty() && analysis.open > 0 {
+                line.push_str(&format!(" Open: {}.", analysis.first_open(3)));
+            }
+        }
+        match view.stage {
+            Stage::Vision => line.push_str(&format!(" Missing vision fields: {missing}.")),
+            Stage::Roadmap | Stage::Plans if !missing.is_empty() => line.push_str(&format!(
                 " Missing mandatory parts: {missing}; propose them as map changes."
+            )),
+            _ => {}
+        }
+        if let Some(identity) = &analysis.identity.current {
+            line.push_str(&format!(
+                " Identity: v{} {}, read it with identity_get.",
+                identity.version,
+                if identity.approved_at.is_some() {
+                    "approved"
+                } else {
+                    "draft"
+                }
             ));
         }
         if !view.drift.is_empty() {
             line.push_str(&format!(" Drift: {}.", view.drift.join("; ")));
         }
         line
+    }
+
+    /// What a designer is told of the project each turn: the identity to follow, and what is
+    /// written.
+    pub(crate) fn designer_line(analysis: &Analysis) -> String {
+        let identity = match &analysis.identity.current {
+            Some(current) => current.text(),
+            None => "No identity yet: propose directions with identity_put, one version each, \
+                     and the person picks one."
+                .into(),
+        };
+        format!(
+            "[Shadows] Project design: {}. {identity}",
+            analysis.summary()
+        )
     }
 }
 

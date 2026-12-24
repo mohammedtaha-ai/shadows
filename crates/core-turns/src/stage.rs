@@ -1,4 +1,4 @@
-//! Stage facts supplied to both normal and steered Planner prompts.
+//! The project fact that ends both normal and steered prompts.
 use crate::Turns;
 use core_db::{Storage, StorageError};
 use core_threads::{ThreadId, Threads};
@@ -16,6 +16,12 @@ impl Turns {
         {
             return Ok(String::new());
         }
-        core_design::Design::stage_line_in(&mut conn, &context.project_id).await
+        let designer = Threads::is_designer_in(&mut conn, thread).await?;
+        core_design::Design::stage_line_in(&mut conn, &context.project_id, designer)
+            .await
+            .map_err(|error| match error {
+                core_design::DesignError::Storage(error) => error,
+                other => StorageError::Unavailable(other.to_string()),
+            })
     }
 }

@@ -131,6 +131,9 @@ pub struct Operation {
     pub created_at: String,
     pub started_at: Option<String>,
     pub finished_at: Option<String>,
+    /// The usage limit that cut a `Failed` turn; `None` for any other failure.
+    #[schema(required)]
+    pub limit: Option<shadows_agent::events::LimitCut>,
     /// Journal sequence of the operation's latest lifecycle event.
     pub seq: i64,
     /// What the turn asked of the harness and what it reported.

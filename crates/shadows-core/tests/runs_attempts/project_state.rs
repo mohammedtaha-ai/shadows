@@ -53,7 +53,7 @@ fn users(seed: &ElementSeed) -> ElementInput {
     ElementInput {
         id: None,
         expected_revision: None,
-        part_id: seed.database.clone(),
+        part_id: Some(seed.database.clone()),
         outcomes: vec![seed.outcome.clone()],
         content: ElementContent::Table(TableContent {
             name: "users".into(),
@@ -65,6 +65,7 @@ fn users(seed: &ElementSeed) -> ElementInput {
                 primary_key: true,
                 references: None,
             }],
+            relations: vec![],
         }),
     }
 }
@@ -73,7 +74,7 @@ fn sign_in(seed: &ElementSeed) -> ElementInput {
     ElementInput {
         id: None,
         expected_revision: None,
-        part_id: seed.frontend.clone(),
+        part_id: Some(seed.frontend.clone()),
         outcomes: vec![seed.outcome.clone()],
         content: ElementContent::Screen(ScreenContent {
             name: "Sign in".into(),
@@ -286,7 +287,7 @@ async fn an_absent_file_is_a_gap_in_the_state() {
     let gap = &view.gaps[0];
     assert_eq!(gap.element_id, "E1");
     assert_eq!(gap.name, "users");
-    assert_eq!(gap.part_id, seed.database);
+    assert_eq!(gap.part_id.as_ref(), Some(&seed.database));
     assert_eq!(gap.state, shadows_core::BuildState::Gap);
     assert_eq!(
         gap.why,
@@ -308,6 +309,9 @@ async fn a_newer_revision_is_behind() {
     let mut next = users(&seed);
     next.id = Some("E1".into());
     next.expected_revision = Some(1);
+    if let shadows_core::ElementContent::Table(table) = &mut next.content {
+        table.purpose = "Users and their roles".into();
+    }
     f.core
         .design()
         .put_element_for(&grant, "users-2".into(), next)

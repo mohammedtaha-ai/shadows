@@ -1,9 +1,5 @@
+use crate::app;
 use serde_json::json;
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
 #[tokio::test]
 async fn planner_cannot_acquire_designer_scope() {
     let a = app::test_app().await;

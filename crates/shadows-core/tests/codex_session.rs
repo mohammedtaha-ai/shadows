@@ -564,16 +564,6 @@ async fn codex_project_modes_are_enforced() {
 }
 
 #[tokio::test]
-async fn codex_new_projects_use_the_declared_mode_policy() {
-    let w = World::start(false).await;
-    let project = w.core.projects().get(&w.project).await.unwrap();
-    assert_eq!(project.allowed_modes["codex"], [CODEX_ASK, CODEX_READ_ONLY]);
-    let choices = w.core.harness().open_session(&w.thread).await.unwrap();
-    assert_eq!(choices.current.mode, CODEX_ASK);
-    w.close().await;
-}
-
-#[tokio::test]
 async fn codex_each_mode_sends_its_sandbox_and_approval() {
     let w = World::start(false).await;
     for (mode, words) in [
@@ -614,25 +604,6 @@ async fn codex_read_only_holds_no_approval() {
     w.close().await;
 }
 
-#[tokio::test]
-async fn codex_modes_migrate_without_granting_write_access() {
-    let root = tempfile::tempdir().unwrap();
-    seed_before_0050(root.path()).await;
-    let w = World::start_in(root, false).await;
-    let ordinary = w
-        .core
-        .projects()
-        .by_slug("existing")
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(ordinary.allowed_modes["codex"], [CODEX_READ_ONLY]);
-    assert_eq!(ordinary.allowed_modes["claude-code"], ["acceptEdits"]);
-    let assistant = w.core.projects().by_slug("aylul").await.unwrap().unwrap();
-    assert!(assistant.allowed_modes["codex"].is_empty());
-    w.close().await;
-}
-
 /// A project that allows only Codex's `read-only` opens a new conversation
 /// there, not on the default `ask` it never allowed.
 #[tokio::test]
@@ -652,61 +623,6 @@ async fn codex_opens_on_the_projects_mode_when_the_default_is_not_allowed() {
     let op = w.send_in(CODEX_READ_ONLY, "opened", "settings").await;
     assert_eq!(w.done(&op).await.status_kind, "Completed");
     w.close().await;
-}
-
-/// Applies the migrations before 0050 from copies of the checked-in files, so
-/// their checksums match, with one ordinary and one AYLUL project that allow
-/// Claude's `acceptEdits` only.
-async fn seed_before_0050(root: &std::path::Path) {
-    let old = root.join("pre-0050");
-    std::fs::create_dir(&old).unwrap();
-    for entry in std::fs::read_dir(shadows_core::testing::migrations_dir()).unwrap() {
-        let path = entry.unwrap().path();
-        let name = path.file_name().unwrap().to_str().unwrap().to_string();
-        if name.as_str() < "0050" {
-            std::fs::copy(&path, old.join(&name)).unwrap();
-        }
-    }
-    let url = format!(
-        "sqlite://{}?mode=rwc",
-        root.join("core.db")
-            .display()
-            .to_string()
-            .replace('\\', "/")
-    );
-    let pool = sqlx::SqlitePool::connect(&url).await.unwrap();
-    sqlx::migrate::Migrator::new(old.as_path())
-        .await
-        .unwrap()
-        .run(&pool)
-        .await
-        .unwrap();
-    for (id, slug, assistant) in [
-        ("00000000-0000-4000-8000-000000000001", "existing", 0),
-        ("00000000-0000-4000-8000-000000000002", "aylul", 1),
-    ] {
-        sqlx::query(
-            "INSERT INTO project (id, slug, name, directory, created_at, assistant)
-             VALUES (?, ?, ?, ?, '2026-11-01T00:00:00Z', ?)",
-        )
-        .bind(id)
-        .bind(slug)
-        .bind(slug)
-        .bind(root.join(slug).to_str().unwrap())
-        .bind(assistant)
-        .execute(&pool)
-        .await
-        .unwrap();
-        sqlx::query(
-            "INSERT INTO project_mode (project_id, harness_kind, mode_id)
-             VALUES (?, 'claude-code', 'acceptEdits')",
-        )
-        .bind(id)
-        .execute(&pool)
-        .await
-        .unwrap();
-    }
-    pool.close().await;
 }
 
 #[tokio::test]

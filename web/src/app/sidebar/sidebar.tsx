@@ -4,12 +4,13 @@
 import { cn } from 'cn'
 import { motion, useReducedMotion } from 'motion/react'
 import { useState } from 'react'
-import { useParams } from '@tanstack/react-router'
+import { useLocation, useParams } from '@tanstack/react-router'
 import { DesktopSidebarActions } from '@/app/desktop'
 import { useLocale, useMessages } from '@/i18n'
 import { ConnectionIndicator } from '../daemon-status'
 import { AccountMenu } from './account-menu'
 import { AgentList } from './agent-list'
+import { CapabilitiesNav } from './capabilities-nav'
 import { GroupList } from './group-list'
 import { sidebarMessages } from './messages'
 import { NavRows } from './nav-rows'
@@ -27,6 +28,7 @@ export function Sidebar({ narrow, onToggle, onHide }: { narrow: boolean; onToggl
   const hiddenX = rtl ? '100%' : '-100%'
   const { workspace, switchTo } = useWorkspace()
   const { projectId, threadId } = useParams({ strict: false })
+  const onExtensions = useLocation().pathname.startsWith('/extensions')
   // Display only: the lists narrow to it. It belongs to the workspace it was typed in.
   const [search, setSearch] = useState({ workspace, text: '' })
   const filter = search.workspace === workspace ? search.text : ''
@@ -67,6 +69,7 @@ export function Sidebar({ narrow, onToggle, onHide }: { narrow: boolean; onToggl
       >
         <NavRows key={workspace} workspace={workspace} filter={filter} onFilter={text => setSearch({ workspace, text })} onExtensions={() => { if (narrow) onHide() }} />
         <div className="-mx-2 mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto px-2 pb-3">
+          {onExtensions && <CapabilitiesNav filter={filter} />}
           {filter.trim() === '' && <PinnedList workspace={workspace} selected={threadId} />}
           {workspace === 'aylul'
             ? <><GroupList filter={filter} /><AgentList filter={filter} /></>

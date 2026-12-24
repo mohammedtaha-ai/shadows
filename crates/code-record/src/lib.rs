@@ -3,8 +3,10 @@
 //!
 //! Runs owns its check rows and calls `verify`; this service never calls Runs.
 //! It asks Design for elements and the layout when answering `code_where`
-//! and when writing the record's `digest`.
+//! and when writing the record's `digest`, and Codebase's symbol index for what
+//! the files hold now.
 
+mod code_index;
 mod code_where;
 mod digest;
 mod elements;
@@ -23,11 +25,11 @@ use store::CodeRecordStore;
 
 pub use error::CodeRecordError;
 pub use model::{
-    BuildState, Confirmation, DigestFile, DigestGap, DigestPart, DigestSymbol, DoneRecord,
-    ElementEntry, ElementState, ElementTask, FileEntry, FileTask, Live, Owner, PlannedPin,
-    PromisedSymbol, Rank, RecordDigest, SymbolEntry, SymbolState, UncheckedFile, Unpromised,
-    UnrecordedFile, UnrecordedSymbol, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer,
-    WhereEntry,
+    BuildState, CodeFile, CodeHit, CodeMap, CodeOutline, CodeSymbols, Confirmation, DigestFile,
+    DigestGap, DigestPart, DigestSymbol, DoneRecord, ElementEntry, ElementState, ElementTask,
+    FileEntry, FileTask, FolderCount, Live, MapFile, MapGroup, MapSymbol, OutlineFile, OwnedSymbol,
+    Owner, PlannedPin, PromisedSymbol, Rank, RecordDigest, SymbolEntry, SymbolState, UncheckedFile,
+    Unpromised, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer, WhereEntry,
 };
 
 /// What a test records as one file's answer, in place of a language server's.
@@ -50,8 +52,6 @@ pub enum RecordedAnswer {
     Failed(String),
     /// The file's language server stays `Starting`: the start wait runs on a real clock.
     Starting,
-    /// A `workspaceSymbol` result, under `"#workspace:{query}"`.
-    Workspace(serde_json::Value),
 }
 
 /// Cheap to clone: its private store, the `Codebase` it asks and the `Design` it reads.
@@ -87,7 +87,7 @@ impl CodeRecord {
     }
 
     /// Answers `key` with `answer` from now on, in place of asking a server: a
-    /// path for `documentSymbol`, `"{path}#references@{line}"` or `"#workspace:{query}"`.
+    /// path for `documentSymbol`, or `"{path}#references@{line}"`.
     #[cfg(feature = "test-support")]
     pub fn record_answer_for_tests(&self, key: &str, answer: RecordedAnswer) {
         self.recorded

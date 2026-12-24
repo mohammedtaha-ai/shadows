@@ -180,7 +180,7 @@ it('the_workspace_links_to_the_state', async () => {
   const a = app = await startApp('/projects/p1/workspace', answers())
   await until(() => [...a.container.querySelectorAll('a')].some(link => link.textContent === 'State'))
   const link = [...a.container.querySelectorAll('a')].find(item => item.textContent === 'State')!
-  expect(link.getAttribute('href')!.endsWith('/projects/p1/state')).toBe(true)
+  expect(link.getAttribute('href')!.endsWith('/projects/p1/state?view=state')).toBe(true)
 })
 
 it('the_overview_shows_the_unique_task_total_and_the_outcomes_with_roadmap_links', async () => {

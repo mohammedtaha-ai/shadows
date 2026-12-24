@@ -128,23 +128,23 @@ async function openState(language: string) {
 it('shows the project state in Arabic and leaves the plan title as the person wrote it', async () => {
   const a = await openState('ar')
   const web = a.container.querySelector('[data-state-part="web"]')!
-  expect(a.text()).toContain('حالة المشروع')
+  expect(a.container.querySelector('main h1')?.textContent).toBe('الحالة')
   expect(a.text()).toContain('مراجعة الخريطة 5')
   expect(web.textContent).toContain('بلا نوع')
   expect(web.textContent).toContain('1 مخطَّط · 2 مبني · 3 فجوة · 4 غير مفحوص')
   expect(web.textContent).toContain('اكتمل 1 من 4 · بدأ 2 · لم يبدأ 1')
   expect(web.querySelector('a[href="/projects/p1/workflows/w1"]')?.textContent).toBe('Login plan')
-  expect(a.container.querySelector('nav[aria-label="أقسام حالة المشروع"]')).not.toBeNull()
+  expect(a.container.querySelector('#app-sidebar a[aria-current="page"][href="/projects/p1/state?view=state"]')?.textContent).toBe('الحالة')
   expect(a.text()).not.toContain('Map revision')
 })
 
 it('keeps the project state wording unchanged in English', async () => {
   const a = await openState('en')
   const web = a.container.querySelector('[data-state-part="web"]')!
-  expect(a.text()).toContain('Project state')
+  expect(a.container.querySelector('main h1')?.textContent).toBe('State')
   expect(a.text()).toContain('Map revision 5')
   expect(web.textContent).toContain('No kind')
   expect(web.textContent).toContain('1 planned · 2 built · 3 gap · 4 unchecked')
   expect(web.textContent).toContain('1 of 4 done · 2 started · 1 not started')
-  expect(a.container.querySelector('nav[aria-label="Project state sections"]')).not.toBeNull()
+  expect(a.container.querySelector('#app-sidebar a[aria-current="page"][href="/projects/p1/state?view=state"]')?.textContent).toBe('State')
 })

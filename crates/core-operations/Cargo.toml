@@ -16,6 +16,7 @@ core-db = { path = "../core-db" }
 core-runtime = { path = "../core-runtime" }
 core-threads = { path = "../core-threads" }
 serde = { workspace = true }
+shadows-agent = { path = "../shadows-agent" }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }

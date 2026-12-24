@@ -80,7 +80,7 @@ pub struct DesignScreenRef {
     pub revision: i64,
 }
 
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct OfferedScreen {
     pub id: String,
     pub revision: i64,

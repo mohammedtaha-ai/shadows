@@ -2,6 +2,7 @@
 use super::{GrantKind, Grants};
 /// Only the Planner may show a plan in a person's conversation.
 const THREAD_TOOLS: &[&str] = &[
+    "guide",
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -27,6 +28,11 @@ const THREAD_TOOLS: &[&str] = &[
     "design_element_put",
     "design_element_delete",
     "design_elements",
+    "design_elements_put",
+    "design_analysis",
+    "design_approve",
+    "identity_put",
+    "identity_get",
     "design_session_offer",
     "design_session_follow_up",
     "design_session_transcript",
@@ -34,6 +40,7 @@ const THREAD_TOOLS: &[&str] = &[
     "mockup_file",
     "project_state",
     "code_where",
+    "code_outline",
     "workspace_get",
     "project_files",
     "project_refresh",
@@ -47,6 +54,7 @@ const THREAD_TOOLS: &[&str] = &[
     "executor_catalog",
     "task_stop",
     "task_done",
+    "task_split",
     "task_amend",
     "task_lessons",
     "task_diff",
@@ -57,6 +65,11 @@ const THREAD_TOOLS: &[&str] = &[
     "message_agent",
     "person_ask",
     "project_change_note",
+    "environment_get",
+    "environment_save",
+    "environment_run",
+    "environment_stop",
+    "environment_output",
 ];
 
 /// External agents work a project as the Planner does, less plan approval and
@@ -64,7 +77,8 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 49] = [
+const PROJECT_TOOLS: [&str; 62] = [
+    "guide",
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -91,8 +105,14 @@ const PROJECT_TOOLS: [&str; 49] = [
     "design_element_put",
     "design_element_delete",
     "design_elements",
+    "design_elements_put",
+    "design_analysis",
+    "design_approve",
+    "identity_put",
+    "identity_get",
     "project_state",
     "code_where",
+    "code_outline",
     "project_files",
     "project_refresh",
     "task_ready",
@@ -103,6 +123,7 @@ const PROJECT_TOOLS: [&str; 49] = [
     "executor_catalog",
     "task_stop",
     "task_done",
+    "task_split",
     "task_amend",
     "task_lessons",
     "task_diff",
@@ -114,19 +135,30 @@ const PROJECT_TOOLS: [&str; 49] = [
     "message_agent",
     "project_change_note",
     "task_wait",
+    "environment_get",
+    "environment_save",
+    "environment_run",
+    "environment_stop",
+    "environment_output",
 ];
 
 /// An executor reads the brief its attempt was given, asks about its task's
 /// contract and the code it needs, and reports the commit it made or the
-/// contract conflict that stops it. It has no fresh `task_context`, so it
+/// contract conflict that stops it. It runs the project's commands and changes none. It has no fresh `task_context`, so it
 /// never reads a layout its attempt was not given.
-const EXECUTOR_TOOLS: [&str; 6] = [
+const EXECUTOR_TOOLS: [&str; 12] = [
     "task_brief",
     "task_question",
+    "code_where",
+    "code_outline",
     "code_lsp",
     "task_report",
     "task_conflict",
     "task_mockup_file",
+    "environment_get",
+    "environment_run",
+    "environment_stop",
+    "environment_output",
 ];
 
 impl Grants {
@@ -136,13 +168,28 @@ impl Grants {
                 "design_target_suggest",
                 "design_screens",
                 "design_screen_context",
+                "design_elements",
+                "design_element_put",
+                "design_elements_put",
+                "design_element_delete",
+                "design_analysis",
+                "identity_put",
+                "identity_get",
+                "decision_propose",
+                "decision_list",
                 "project_files",
+                "code_where",
+                "code_outline",
                 "code_read",
                 "code_lsp",
                 "mockup_targets",
                 "mockup_save",
                 "mockup_list",
                 "mockup_file",
+                "environment_get",
+                "environment_run",
+                "environment_stop",
+                "environment_output",
             ],
             core_threads::DesignOrigin::Linked => Self::tools_for(GrantKind::Designer),
         }
@@ -158,13 +205,28 @@ impl Grants {
                 "design_session_transcript",
                 "design_screens",
                 "design_screen_context",
+                "design_elements",
+                "design_element_put",
+                "design_elements_put",
+                "design_element_delete",
+                "design_analysis",
+                "identity_put",
+                "identity_get",
+                "decision_propose",
+                "decision_list",
                 "project_files",
+                "code_where",
+                "code_outline",
                 "code_read",
                 "code_lsp",
                 "mockup_targets",
                 "mockup_save",
                 "mockup_list",
                 "mockup_file",
+                "environment_get",
+                "environment_run",
+                "environment_stop",
+                "environment_output",
             ],
         }
     }

@@ -24,7 +24,9 @@ import { usageNote } from './usage-note'
 import type { Workspace } from './workspace'
 
 const SHORTCUTS = [
+  ['shortcutEverything', 'Ctrl+K'],
   ['shortcutSidebar', 'Ctrl+B'],
+  ['shortcutPanel', 'Ctrl+Alt+B'],
   ['shortcutSettings', 'Ctrl+,'],
   ['shortcutPhotos', 'Ctrl+U'],
   ['shortcutSend', 'Enter'],

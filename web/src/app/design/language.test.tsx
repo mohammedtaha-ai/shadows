@@ -105,9 +105,11 @@ it('shows the waiting page unchanged in English', async () => {
 
 it('shows the workspace sections and the mockup list in Arabic', async () => {
   const host = await open('/projects/p1/workspace?view=plans', 'ar')
-  await until(() => host.textContent!.includes('خطط المشروع'))
-  expect(host.querySelector('nav[aria-label="أقسام مساحة العمل"]')).not.toBeNull()
-  expect(host.querySelector('h1')?.textContent).toBe('مكتبتك')
+  await until(() => host.querySelector('main h1')?.textContent === 'كل الخطط')
+  expect(host.querySelector('main')?.textContent).toContain('كل خطة في أحدث إصداراتها')
+  // The sections are the open project's page groups, beside its conversations.
+  const groups = [...host.querySelectorAll('#app-sidebar button')].map(button => button.textContent)
+  expect(groups).toEqual(expect.arrayContaining(['التحليل والتصميم', 'الخطة']))
 })
 
 const table = {

@@ -5,16 +5,11 @@
 use std::path::{Path, PathBuf};
 
 use shadows_core::ThreadEntryKind;
-use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/live.rs"]
-mod live;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::live;
+use crate::plan;
 
 fn git(root: &Path, args: &[&str]) -> String {
     let out = std::process::Command::new("git")

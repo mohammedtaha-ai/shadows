@@ -1,13 +1,10 @@
 //! The project map captures latest plans with aggregated cross-plan edges.
 
 use serde_json::{Value, json};
-use shadows_core::testing::acp;
 use shadows_core::{Link, LinkKind, PlanOp, TaskParent};
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::plan;
 
 use app::{get_json, other_project, test_app};
 use plan::{add, draft, draft_on, edit};

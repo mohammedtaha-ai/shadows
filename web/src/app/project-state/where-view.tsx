@@ -1,15 +1,16 @@
 // One job: ask Core where a topic is, and show its answer as Core ordered it.
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import {
   codeWhereQuery,
+  type CodeFile,
   type FileEntry,
   type Live,
   type Owner,
   type Rank,
   type SymbolEntry,
-  type UnrecordedFile,
   type UseLine,
 } from '@/api/code-record'
 import { ElementContent } from '@/app/element-content'
@@ -122,7 +123,7 @@ function FileCard({ projectId, file }: { projectId: string; file: FileEntry }) {
               <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
                 params={{ projectId, workflowId: task.workflow_id, version: String(task.version), task: String(task.task) }}
                 className={link}>
-                {t('fileTask', { task: task.task, version: task.version, action: task.action, purpose: task.purpose })}
+                {t('fileTask', { task: taskLabel(task.task), version: task.version, action: task.action, purpose: task.purpose })}
                 {task.commit != null ? ` · ${task.commit.slice(0, 8)}` : ''}
               </Link>
             </li>
@@ -138,16 +139,26 @@ function FileCard({ projectId, file }: { projectId: string; file: FileEntry }) {
   )
 }
 
-function Unrecorded({ file }: { file: UnrecordedFile }) {
+function CodeCard({ file }: { file: CodeFile }) {
+  const t = useMessages(projectStateMessages)
   return (
-    <li className="space-y-0.5">
-      <p dir="ltr" className="font-mono">{file.path}</p>
-      {file.owner != null && <p dir="auto">{ownerText(file.owner)}</p>}
+    <li data-where-code={file.path} className="space-y-1 rounded-xl border border-border p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span dir="ltr" className="font-mono text-sm">{file.path}</span>
+        {file.owner != null && <span dir="auto" className="text-muted-foreground">{ownerText(file.owner)}</span>}
+      </div>
+      {(file.recorded?.purpose ?? file.doc) != null && <p dir="auto">{file.recorded?.purpose ?? file.doc}</p>}
       {file.symbols.length > 0 && (
-        <ul>
-          {file.symbols.map((symbol, index) => <li key={index} dir="auto">{symbol.name}:{symbol.line}</li>)}
+        <ul className="space-y-1">
+          {file.symbols.map(symbol => (
+            <li key={`${symbol.name}:${symbol.line}`}>
+              <p dir="ltr" className="font-mono">{symbol.name}:{symbol.line} <span className="text-muted-foreground">{symbol.kind}</span></p>
+              {symbol.doc != null && <p dir="auto" className="text-muted-foreground">{symbol.doc}</p>}
+            </li>
+          ))}
         </ul>
       )}
+      {file.symbols_more > 0 && <p>{t('symbolsMore', { n: file.symbols_more })}</p>}
     </li>
   )
 }
@@ -176,9 +187,17 @@ export function WhereView({ projectId, topic }: { projectId: string; topic?: str
       {answer.isError && <ErrorLine error={answer.error} />}
       {data !== undefined && (
         <div className="space-y-3">
-          <p>{t('questionsAsked', { n: data.asked })}</p>
+          {data.index_note != null && <p role="status">{data.index_note}</p>}
+          {data.code.length === 0 && data.entries.length === 0 && <p>{t('whereNothing')}</p>}
+          {data.code.length > 0 && (
+            <section aria-label={t('inTheCode')} className="space-y-2 text-xs">
+              <h2 className="text-sm font-medium">{t('inTheCode')}</h2>
+              <ul className="space-y-2">{data.code.map(file => <CodeCard key={file.path} file={file} />)}</ul>
+              {data.code_more && <p>{t('whereMore')}</p>}
+            </section>
+          )}
+          {data.entries.length > 0 && <h2 className="font-medium">{t('inTheRecord')}</h2>}
           {data.budget != null && <p role="status" dir="auto">{data.budget}</p>}
-          {data.entries.length === 0 && <p>{t('noRecord')}</p>}
           {data.entries.map((entry, index) => entry.kind === 'file' ? (
             <FileCard key={`file:${entry.path}`} projectId={projectId} file={entry} />
           ) : (
@@ -195,15 +214,7 @@ export function WhereView({ projectId, topic }: { projectId: string; topic?: str
             </article>
           ))}
           {data.entries_more > 0 && <p>{t('entriesMore', { n: data.entries_more })}</p>}
-          {data.not_in_record.length > 0 && (
-            <section aria-label={t('notInRecord')} className="space-y-1 text-xs">
-              <h2 className="font-medium">{t('notInRecord')}</h2>
-              <ul className="space-y-2">
-                {data.not_in_record.map(file => <Unrecorded key={file.path} file={file} />)}
-              </ul>
-              {data.not_in_record_more > 0 && <p>{t('filesMore', { n: data.not_in_record_more })}</p>}
-            </section>
-          )}
+          <p className="text-xs text-muted-foreground">{t('questionsAsked', { n: data.asked })}</p>
         </div>
       )}
     </div>

@@ -3,16 +3,12 @@
 use axum::{
     Json,
     extract::{Path, Query, State},
-    http::{StatusCode, header},
-    response::{Html, IntoResponse, Response},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
 };
 use shadows_core::{MockupPage, MockupQuery, MockupRevision, ProjectId};
 
 use super::{AppState, Failure, failure::ErrorBody};
-
-const PREVIEW_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; \
-    img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; \
-    frame-src 'none'; worker-src 'none'; object-src 'none'";
 
 #[utoipa::path(
     get, path="/api/projects/{id}/mockups", tag="design", operation_id="list_mockups",
@@ -78,63 +74,67 @@ pub(super) async fn approve(
     ))
 }
 
-#[derive(serde::Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in=Query)]
-pub(super) struct PreviewQuery {
-    file: Option<String>,
+/// Where a mockup's own pages are served, apart from the API: a page here runs its scripts
+/// with no origin, and the guard lets that page ask for its own files.
+pub(super) const PAGES: &str = "/mockup/";
+
+pub(super) fn pages() -> axum::Router<AppState> {
+    axum::Router::new().route(
+        "/mockup/{project}/{mockup}/{revision}/{*file}",
+        axum::routing::get(page),
+    )
 }
 
-#[utoipa::path(
-    get, path="/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview", tag="design",
-    operation_id="preview_mockup_revision",
-    params(("id"=ProjectId, Path),("mockup_id"=String,Path),("revision"=i64,Path), PreviewQuery),
-    responses(
-        (status=200,body=String,content_type="text/html"),
-        (status=404,body=String,content_type="text/html"),
-        (status=500,body=String,content_type="text/html")
-    )
-)]
-pub(super) async fn preview(
+/// One file of a revision, as its preview asks for it. A page may load only files under its
+/// own revision: no network, no API, no form target, and no origin of its own.
+async fn page(
     State(s): State<AppState>,
-    Path((project, mockup, revision)): Path<(ProjectId, String, i64)>,
-    Query(query): Query<PreviewQuery>,
+    Path((project, mockup, revision, file)): Path<(ProjectId, String, i64, String)>,
+    headers: HeaderMap,
 ) -> Response {
-    let prepared = s
+    let found = s
         .core
         .design()
-        .mockup_preview(
-            &project,
-            &mockup,
-            revision,
-            query.file.as_deref().unwrap_or("index.html"),
-        )
+        .mockup_asset(&project, &mockup, revision, &file)
         .await;
-    let (status, body) = match prepared {
-        Ok(html) => (StatusCode::OK, html),
-        Err(error) => {
-            let status = Failure::from(error).into_response().status();
-            (
-                status,
-                "<p>The saved mockup preview could not be opened.</p>".into(),
-            )
-        }
+    let (status, media, body) = match found {
+        Ok((media, bytes)) => (StatusCode::OK, media, bytes),
+        Err(error) => (
+            Failure::from(error).into_response().status(),
+            "text/html".into(),
+            b"<p>This page of the mockup could not be opened.</p>".to_vec(),
+        ),
     };
-    // Direct navigation stays inert. The client must explicitly enable scripts in its sandbox.
-    let document = format!(
-        "<!doctype html><meta charset=utf-8>\
-         <meta http-equiv=\"Content-Security-Policy\" content=\"{PREVIEW_POLICY}; script-src \
-         'unsafe-inline' data:\">{body}"
+    let media = match media.as_str() {
+        text if text.starts_with("text/") => format!("{text}; charset=utf-8"),
+        other => other.to_owned(),
+    };
+    // The guard has already checked that this names this machine or an address.
+    let host = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok())
+        .unwrap_or("127.0.0.1");
+    let own = format!("http://{host}{PAGES}{project}/{mockup}/{revision}/");
+    let policy = format!(
+        "sandbox allow-scripts allow-forms; default-src 'none'; \
+         script-src {own} data: blob: 'unsafe-inline' 'unsafe-eval'; \
+         style-src {own} data: 'unsafe-inline'; img-src {own} data: blob:; \
+         font-src {own} data:; media-src {own} data: blob:; connect-src {own} data: blob:; \
+         frame-src {own}; worker-src blob:; object-src 'none'; base-uri 'none'; \
+         form-action 'none'"
     );
-    let policy = format!("sandbox; script-src 'none'; {PREVIEW_POLICY}");
     (
         status,
         [
+            (header::CONTENT_TYPE, media.as_str()),
             (header::CONTENT_SECURITY_POLICY, policy.as_str()),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
             (header::CACHE_CONTROL, "no-store"),
             (header::REFERRER_POLICY, "no-referrer"),
+            // Module scripts and fonts of a page without an origin are read across origins.
+            (header::ACCESS_CONTROL_ALLOW_ORIGIN, "null"),
         ],
-        Html(document),
+        body,
     )
         .into_response()
 }

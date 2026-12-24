@@ -12,6 +12,11 @@ pub enum Writer {
         thread: ThreadId,
         grant: GrantId,
     },
+    /// The designer of `thread`: it writes the project's design, never its map, roadmap or plans.
+    Designer {
+        thread: ThreadId,
+        grant: GrantId,
+    },
     /// An external agent holding a project grant.
     External {
         grant: GrantId,
@@ -23,7 +28,9 @@ impl Writer {
     pub fn principal(&self) -> (&'static str, String) {
         match self {
             Writer::Person => ("User", "local".to_string()),
-            Writer::Planner { thread, .. } => ("Thread", thread.to_string()),
+            Writer::Planner { thread, .. } | Writer::Designer { thread, .. } => {
+                ("Thread", thread.to_string())
+            }
             Writer::External { grant } => ("Grant", grant.to_string()),
         }
     }
@@ -39,12 +46,25 @@ impl Writer {
     pub fn grant(&self) -> Option<&GrantId> {
         match self {
             Writer::Person => None,
-            Writer::Planner { grant, .. } | Writer::External { grant } => Some(grant),
+            Writer::Planner { grant, .. }
+            | Writer::Designer { grant, .. }
+            | Writer::External { grant } => Some(grant),
         }
     }
 }
 
 impl Writer {
+    /// The writer of the project's design: the designer too, beside the agents that plan.
+    pub fn of_design(grant: &super::Grant) -> Result<Self, crate::GrantsError> {
+        match (&grant.kind, &grant.thread_id) {
+            (super::GrantKind::Designer, Some(thread)) => Ok(Self::Designer {
+                thread: thread.clone(),
+                grant: grant.id.clone(),
+            }),
+            _ => Self::from_grant(grant, Some("thread grant needs its conversation")),
+        }
+    }
+
     pub fn from_grant(
         grant: &super::Grant,
         missing_thread_message: Option<&str>,

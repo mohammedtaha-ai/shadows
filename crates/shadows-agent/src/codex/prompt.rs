@@ -28,6 +28,30 @@ mod tests {
         live_and_transcript_agree(&[&[19, 19, 38]], &[2]).await;
     }
 
+    #[tokio::test]
+    async fn a_usage_limit_failure_is_a_usage_limit() {
+        let ended = async |info: Value| {
+            let prompts = Prompts::new(|_| {});
+            let (_lease, end) = prompts.begin("session", "model").unwrap();
+            prompts.bind("turn-1".into());
+            prompts.notification(
+                "turn/completed",
+                json!({"threadId":"session", "turn":{"id":"turn-1", "status":"failed",
+                    "error":{"message":"You've hit your usage limit.", "codexErrorInfo":info}}}),
+            );
+            end.await.unwrap()
+        };
+        let said = "You've hit your usage limit.";
+        assert!(matches!(
+            ended(json!("usageLimitExceeded")).await,
+            Err(ConnectionError::UsageLimit(words)) if words == said
+        ));
+        for info in [json!("rateLimitExceeded"), Value::Null] {
+            let end = ended(info).await.unwrap().end;
+            assert_eq!(end, TurnEnd::Refused(said.into()));
+        }
+    }
+
     async fn live_and_transcript_agree(totals: &[&[u64]], counts: &[u64]) {
         const EPOCH: i128 = 1_767_225_600_000_000_000;
         const SECOND: i128 = 1_000_000_000;
@@ -158,10 +182,14 @@ impl Active {
                             .pointer("/turn/error/message")
                             .and_then(Value::as_str)
                             .map(mapping::public_message)
-                            .filter(|reason| !reason.is_empty());
-                        Ok(TurnEnd::Refused(
-                            reason.unwrap_or_else(|| "Codex turn failed".into()),
-                        ))
+                            .filter(|reason| !reason.is_empty())
+                            .unwrap_or_else(|| "Codex turn failed".into());
+                        let info = params.pointer("/turn/error/codexErrorInfo");
+                        if info.and_then(Value::as_str) == Some("usageLimitExceeded") {
+                            Err(ConnectionError::UsageLimit(reason))
+                        } else {
+                            Ok(TurnEnd::Refused(reason))
+                        }
                     }
                     _ => Err(ConnectionError::Protocol("invalid Codex terminal status")),
                 };

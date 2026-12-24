@@ -1,15 +1,10 @@
 //! Design element writes and reads through the Planner's MCP tools.
 
 use serde_json::json;
-use shadows_core::testing::acp;
 use shadows_core::{ElementSeed, OperationId};
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
 
 use listening::{Client, Listening, call, listening_app, ok, thread_client};
 

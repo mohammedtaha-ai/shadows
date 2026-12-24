@@ -145,6 +145,26 @@ async fn moved_row_is_unreadable() {
 }
 
 #[tokio::test]
+async fn a_row_moved_onto_a_reserved_name_is_refused_as_reserved() {
+    let w = world().await;
+    set(&w, "a", "API_KEY", VALUE).await;
+    set(&w, "b", "Z", VALUE).await;
+    // Neither row decrypts, and the first in order is only unreadable.
+    for (from, to) in [("API_KEY", "ANTHROPIC_API"), ("Z", "ANTHROPIC_BASE_URL")] {
+        sqlx::query("UPDATE secret_env SET name = ? WHERE name = ?")
+            .bind(to)
+            .bind(from)
+            .execute(w.storage.reader())
+            .await
+            .unwrap();
+    }
+    assert!(matches!(w.secrets.resolve_env("aylul").await,
+        Err(SecretsError::NameReserved(name)) if name == "ANTHROPIC_BASE_URL"));
+
+    w.storage.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn other_master_key_lists_but_cannot_resolve() {
     let w = world().await;
     set(&w, "a", "API_KEY", VALUE).await;

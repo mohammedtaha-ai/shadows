@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, useLocation } from '@tanstack/react-router'
@@ -13,6 +14,7 @@ import { DiffTab } from './diff-tab'
 import { ExecutorSettings } from './executor-settings'
 import { ReportTab } from './report-tab'
 import { RunTab } from './run-tab'
+import { SplitPanel } from './split-panel'
 import { TaskHeader } from './task-header'
 import { useTaskRun } from './use-task-run'
 
@@ -48,7 +50,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
     )
   }
   const planTask = plan.data.tasks.find((t) => t.number === taskNumber)
-  if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">{t('taskMissing', { task: taskNumber })}</div>
+  if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">{t('taskMissing', { task: taskLabel(taskNumber) })}</div>
   const latest = run.data.latest
   const history = (attempts.data ?? []).filter(item => item.id !== latest?.id)
   const all = latest ? [latest, ...history] : history
@@ -64,6 +66,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
         title={planTask.title} run={run.data} error={actionError} busy={busy}
         onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }} />
+      <SplitPanel projectId={projectId} plan={plan.data} task={planTask} run={run.data} />
       <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab('Run') }} />
       <div role="tablist" className="flex gap-1 border-b border-border px-6">
         {TABS.map((name) => (

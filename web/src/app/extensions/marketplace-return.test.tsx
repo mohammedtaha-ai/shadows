@@ -15,7 +15,7 @@ const params = () => new URLSearchParams(location.search)
 it.each(['removed','retained','role'])('return_never_substitutes_a_removed_destination %s', async mode => {
   const other = { ...projectFixture, id: 'p2' }
   const table = answers()
-  table['GET /api/projects'] = [projectFixture,other]
+  table['GET /api/projects'] = [{ ...projectFixture, agent_tools: 'focused' },other]
   table['GET /api/projects/p1/codex-designer-instructions'] = { base_prompt:'Built in', starter_skills:[], project:null }
   table['GET /api/projects/p1/codex-designer-extensions'] = { skills:[],mcp:[],unsupported:[] }
   app = await startApp(page + '?agent_role=ui_ux&cli=codex&panel=instructions',table)

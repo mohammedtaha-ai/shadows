@@ -1,6 +1,11 @@
+mod find;
 mod launch;
+mod leftover;
 mod persistent;
+mod terminal;
+pub use find::find_command;
 pub use persistent::{ProcessIdentity, inspect_process, spawn_persistent};
+pub use terminal::{Terminal, TerminalOutput, open_terminal};
 
 use std::io;
 use std::path::PathBuf;
@@ -126,6 +131,30 @@ impl ProcessHandle {
     /// and asking is only useful if it answers immediately.
     pub fn has_exited(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(Some(_)))
+    }
+
+    /// Asks the whole tree to end, so a server can close what it holds (`docker compose`
+    /// stops its containers), and kills what is left after `bound`. Windows has no such
+    /// request for a tree without a console: there the tree is killed at once.
+    pub async fn end_tree(&mut self, bound: std::time::Duration) {
+        #[cfg(unix)]
+        if let Some(pid) = self
+            .child
+            .id()
+            .and_then(|id| libc::pid_t::try_from(id).ok())
+            && self.child.signal(libc::SIGTERM).is_ok()
+        {
+            let deadline = tokio::time::Instant::now() + bound;
+            while tokio::time::Instant::now() < deadline {
+                if self.has_exited() && !launch::Launch::group_lives(pid) {
+                    return;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = bound;
+        let _ = self.terminate_tree();
     }
 
     /// Terminates the whole managed tree through the containment handle that

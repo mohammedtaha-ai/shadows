@@ -9,9 +9,9 @@ import { sharedMessages } from '../shared-messages'
 import { StartScreen } from '../start-screen'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQuery } from '@tanstack/react-query'
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
+import { getRouteApi, useNavigate } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { harnessCatalogQuery, harnessesQuery, policyOf } from '@/api/harnesses'
 import { outcomeQuery, partQuery } from '@/api/design'
 import type { ThreadPlanningAnchor } from '@/api/planning-context'
@@ -26,13 +26,9 @@ import { useFirstSend } from './first-send'
 import { AYLUL_HARNESS, CliMenu } from './cli-picker'
 import { Composer } from './composer'
 import { DEFAULT_HARNESS } from './conversation'
-import type { ConversationDockState } from './conversation-dock'
-import { DockToggle } from './dock-toggle'
-import { DraftDock } from './draft-dock'
 import { keepChoices, keptDraft, moveDraft, useReturnedDrafts } from './kept-drafts'
 import { ProjectPicker } from './project-picker'
 import { StageChip } from './stage-chip'
-import { useContainerWidth } from './use-container-width'
 import type { SessionView } from './use-session'
 
 const route = getRouteApi('/projects/$projectId/new')
@@ -102,9 +98,6 @@ function DraftPage({ initialDesign, projectId, planId, profile, provider, defaul
   const newSession = useMessages(sharedMessages)('newSession')
   const navigate = useNavigate()
   const [kept] = useState(() => keptDraft(place)?.choices)
-  const [dock, setDock] = useState<ConversationDockState>({ open: false, tabs: [], active: null })
-  const dockButton = useRef<HTMLButtonElement>(null)
-  const row = useContainerWidth()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
   const [picked, setHarness] = useState(kept?.harness ?? DEFAULT_HARNESS)
   // AYLUL's project runs on `aylul` alone.
@@ -192,15 +185,6 @@ function DraftPage({ initialDesign, projectId, planId, profile, provider, defaul
     <StartScreen
       title={<>{newSession}{agentName !== undefined && <> · <bdi>{agentName}</bdi></>}</>}
       status={projectDraft && <StageChip projectId={projectId} />}
-      rowRef={row.ref}
-      asideOnly={projectDraft && dock.open && row.narrow}
-      actions={projectDraft && <DockToggle open={dock.open} buttonRef={dockButton}
-        onToggle={() => setDock(now => ({ ...now, open: !now.open }))} />}
-      beside={projectDraft && <DraftDock projectId={projectId} state={dock} onStateChange={setDock}
-        containerWidth={row.width} narrow={row.narrow} mockupsOnly={role !== 'planner'} onClose={() => {
-          setDock(now => ({ ...now, open: false }))
-          dockButton.current?.focus()
-        }} />}
       above={projectDraft && role === 'ui_ux' && <>
         <DesignTargets projectId={projectId} selected={targets} onChange={setTargets} onEditing={setEditing} filters={filters} />
         {problem && <div role="status" className="px-4 py-2 text-xs">{problem}{' '}
@@ -247,7 +231,7 @@ function DraftPage({ initialDesign, projectId, planId, profile, provider, defaul
           lead={<>
             {projectDraft && <ProjectPicker projectId={projectId} />}
             <CliMenu harness={harness} label={label} onPick={setHarness} assistant={project?.assistant === true} />
-            {projectDraft && <RolePicker projectId={projectId} role={role} roles={roles.data?.roles ?? []} harness={harness} onPick={chooseRole} />}
+            {projectDraft && <RolePicker role={role} roles={roles.data?.roles ?? []} harness={harness} onPick={chooseRole} />}
           </>}
           onStarted={() => {}}
           pointed={null}
@@ -259,8 +243,6 @@ function DraftPage({ initialDesign, projectId, planId, profile, provider, defaul
         {projectDraft && !availability?.available && !roles.isPending && (
           <div role="status" className="flex flex-wrap items-center justify-center gap-2">
             {availability?.reason ?? t('roleUnavailable')}
-            {availability?.recovery === 'settings' && <Link to="/projects/$projectId/settings" params={{ projectId }}
-              search={{ setup: 'ui-ux' }} target="_blank" rel="noopener" className="text-primary underline">{t('setupDesignerTab')}</Link>}
             {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>{t('switchToPlanner')}</button>}
             <button className="text-primary underline" onClick={() => void roles.refetch()}>{t('refreshRoles')}</button>
           </div>

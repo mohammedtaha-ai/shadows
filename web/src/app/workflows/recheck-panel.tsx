@@ -1,6 +1,7 @@
 // One job: the plan page's terminal panel for the project's newest recheck batch: its checks on the
 // left, the selected check's output on the right, live while the batch runs.
 
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { Check, ChevronDown, CircleDashed, Loader, Minus, X } from 'lucide-react'
@@ -42,7 +43,7 @@ function StateIcon({ state }: { state: RowState }) {
 export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onClose: () => void }) {
   const t = useMessages(workflowsMessages)
   const whoBegan = (began: LastRecheck['began']): string => began.kind === 'person' ? t('beganPerson')
-    : began.kind === 'planner' ? t('beganPlanner') : t('beganTask', { task: began.task, plan: began.plan_title })
+    : began.kind === 'planner' ? t('beganPlanner') : t('beganTask', { task: taskLabel(began.task), plan: began.plan_title })
   const { data: last } = useQuery(lastRecheckQuery(workflowId))
   const recheckId = last?.recheck_id
   const rows = useQuery({ ...recheckRowsQuery(recheckId ?? ''), enabled: recheckId !== undefined })
@@ -99,7 +100,7 @@ export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onCl
                     rowId === key && 'bg-accent/60')}>
                   <StateIcon state={state} />
                   <span className="sr-only">{t(ROW_KEYS[state])}</span>
-                  <span className="shrink-0 font-mono text-2xs text-muted-foreground">T{row.task}</span>
+                  <span className="shrink-0 font-mono text-2xs text-muted-foreground">{taskLabel(row.task)}</span>
                   <span className="truncate font-mono">{row.command === '' ? row.check_id : row.command}</span>
                 </button>
               </li>

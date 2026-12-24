@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -17,6 +18,7 @@ import { ErrorLine } from './error-line'
 import { RoleIcon } from './role-icon'
 import { useMessages } from '@/i18n'
 import { designMessages } from './design-messages'
+import { useSettingNames } from '@/app/setting-names'
 
 function useQuestion() {
   const cache = useQueryClient()
@@ -34,11 +36,12 @@ function useQuestion() {
 
 function QuestionReceipt({ thread, ask, send }: { thread: string; ask: HandoffAsk; send: ReturnType<typeof useQuestion> }) {
   const t = useMessages(designMessages)
+  const names = useSettingNames()
   if (send.isPending) return <span role="status">{t('sendingQuestion')}</span>
   if (send.data) return <strong role="status">{send.data.status === 'started' ? t('questionStarted') : t('questionQueued')}</strong>
   const contextStart = ask.prompt.lastIndexOf('\n\n[Shadows] Approved design reference:')
   return <div className="space-y-1">
-    <p>{t('deliveryUnconfirmed', { model: ask.model, mode: ask.mode, effort: ask.effort ?? t('defaultEffort') })}</p>
+    <p>{t('deliveryUnconfirmed', { model: ask.model, mode: names.name('mode', ask.mode), effort: ask.effort === null ? t('defaultEffort') : names.name('effort', ask.effort) })}</p>
     <p dir="auto" className="whitespace-pre-wrap">{contextStart < 0 ? ask.prompt : ask.prompt.slice(0, contextStart)}</p>
     {send.error && <ErrorLine error={send.error} />}
     <Button size="sm" variant="outline" onClick={() => send.mutate({ thread, ask })}>{t('retryMessage')}</Button>
@@ -63,6 +66,7 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
   projectId: string; revision: MockupRevision; commandIdFor: (input: unknown) => string; clearAttempt: () => void; close: () => void
 }) {
   const t = useMessages(designMessages)
+  const names = useSettingNames()
   const cache = useQueryClient()
   const [pick, choose] = useState<string>()
   const [note, setNote] = useState('')
@@ -162,10 +166,10 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
           {models.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
         <select className={field} aria-label={t('plannerMode')} value={currentMode?.id ?? ''} onChange={e => setMode(e.target.value)}>
-          {modes.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+          {names.named('mode', modes).map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
         {efforts.length > 0 && <select className={field} aria-label={t('plannerEffort')} value={currentEffort?.id ?? ''} onChange={e => setEffort(e.target.value)}>
-          {efforts.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
+          {names.named('effort', efforts).map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
         </select>}
         {!cli && <p>{t('chooseCli')}</p>}
         {session.isFetching && <p role="status">{t('loadingPlannerSettings')}</p>}
@@ -214,7 +218,7 @@ export function HandoffCard({ projectId, entry, readOnly }: { projectId: string;
     {typeof card.note === 'string' && <p dir="auto">{card.note}</p>}
     {Array.isArray(card.tasks) && card.tasks.map(task => task?.ref &&
       <p key={`${task.ref.workflow_id}:${task.ref.version}:${task.ref.task}`}>
-        T{task.ref.task} · v{task.ref.version} · <bdi>{task.title}</bdi>
+        {taskLabel(task.ref.task)} · v{task.ref.version} · <bdi>{task.title}</bdi>
       </p>)}
     <Link className="text-primary underline" to="/projects/$projectId/state" params={{ projectId }}
       search={{ view: 'mockups', mockup_id: card.mockup_id, revision: card.revision }}>{t('openDesign', { n: card.revision })}</Link>

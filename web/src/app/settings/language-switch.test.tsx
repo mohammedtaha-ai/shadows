@@ -62,11 +62,11 @@ it('offers Default, English and Arabic and sends ar, then null', async () => {
 it('Arabic shows before the save answers and stays after it', async () => {
   let finish!: (response: Response) => void
   const { bodies, client } = await open(person, { 'PATCH /api/me': () => new Promise<Response>(resolve => { finish = resolve }) })
-  expect(title()).toBe('General')
+  expect(title()).toBe('Appearance & language')
   choose('ar')
   await until(() => bodies.length === 1)
   expect(select().getAttribute('aria-label')).toBe('اللغة')
-  expect(title()).toBe('عام')
+  expect(title()).toBe('المظهر واللغة')
   expect(document.documentElement.dir).toBe('rtl')
   await act(async () => finish(Response.json({ ...person, language: 'ar' })))
   await until(() => client.getQueryData<Person>(personKeys.record())?.language === 'ar')
@@ -79,12 +79,12 @@ it('Arabic shows before the save answers and stays after it', async () => {
 it('a saved Arabic person sees Arabic and Default returns to English', async () => {
   const { bodies, client } = await open({ ...person, language: 'ar' })
   expect(select().value).toBe('ar')
-  expect(title()).toBe('عام')
+  expect(title()).toBe('المظهر واللغة')
   choose('')
   await until(() => bodies.length === 1)
   expect(bodies[0]).toEqual({ command_id: expect.any(String), language: null })
   await until(() => client.getQueryData<Person>(personQuery.queryKey)?.language === null)
-  await until(() => title() === 'General')
+  await until(() => title() === 'Appearance & language')
   expect(select().getAttribute('aria-label')).toBe('Language')
 })
 
@@ -94,6 +94,6 @@ it('an unsupported saved language keeps its Saved option and is not overwritten'
   expect(saved.textContent).toBe('Saved (fr)')
   expect(saved.disabled).toBe(true)
   expect(select().value).toBe('fr')
-  expect(title()).toBe('General')
+  expect(title()).toBe('Appearance & language')
   expect(bodies).toEqual([])
 })

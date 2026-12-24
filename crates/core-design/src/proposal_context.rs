@@ -11,8 +11,32 @@ impl Design {
         running_message: &str,
     ) -> Result<(Writer, Option<OperationId>), DesignError> {
         let writer = Writer::from_grant(grant, Some("thread grant needs its conversation"))?;
+        self.with_turn(writer, scope_message, running_message).await
+    }
+
+    /// Who writes elements, decisions and the identity: the Planner, the designer or an
+    /// external agent, with its running turn.
+    pub(super) async fn design_writer(
+        &self,
+        grant: &Grant,
+        tool: &str,
+    ) -> Result<(Writer, Option<OperationId>), DesignError> {
+        self.with_turn(
+            Writer::of_design(grant)?,
+            &format!("{tool} needs a Planner's or a designer's conversation"),
+            "no turn is running for this conversation",
+        )
+        .await
+    }
+
+    async fn with_turn(
+        &self,
+        writer: Writer,
+        scope_message: &str,
+        running_message: &str,
+    ) -> Result<(Writer, Option<OperationId>), DesignError> {
         let turn = match &writer {
-            Writer::Planner { thread, .. } => Some(
+            Writer::Planner { thread, .. } | Writer::Designer { thread, .. } => Some(
                 self.operations
                     .running_for(thread)
                     .await?

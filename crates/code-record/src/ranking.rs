@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use core_design::{DesignElement, ElementContent, LayoutPart, ProjectLayout};
+use core_design::{DesignElement, LayoutPart, ProjectLayout};
 
 use crate::Rank;
 
@@ -95,10 +95,7 @@ impl Ranking {
             })
             .collect();
         for (index, element) in elements.iter().enumerate() {
-            let (name, purpose) = match &element.content {
-                ElementContent::Table(t) => (&t.name, &t.purpose),
-                ElementContent::Screen(s) => (&s.name, &s.purpose),
-            };
+            let (name, purpose) = (element.content.name(), element.content.purpose());
             let pinned = matches.pinned.get(&element.id);
             let rank = if element.id.to_lowercase() == lowered || name.to_lowercase() == lowered {
                 Some(Rank::Exact)
@@ -106,7 +103,7 @@ impl Ranking {
                 .is_some_and(|files| files.iter().any(|f| matches.path_paths.contains(f)))
             {
                 Some(Rank::Path)
-            } else if parts.contains(&element.part_id) {
+            } else if element.part_id.as_ref().is_some_and(|p| parts.contains(p)) {
                 Some(Rank::Part)
             } else if !words.is_empty() && {
                 let (name, purpose) = (name.to_lowercase(), purpose.to_lowercase());
@@ -180,9 +177,11 @@ mod tests {
             id: id.into(),
             revision: 1,
             project_id: ProjectId::from_recorded("p".into()),
-            part_id: PartId::from_recorded("db".into()),
+            part_id: Some(PartId::from_recorded("db".into())),
+            approved_at: None,
             outcomes: vec![],
             content: ElementContent::Table(TableContent {
+                relations: vec![],
                 name: name.into(),
                 purpose: purpose.into(),
                 columns: vec![],

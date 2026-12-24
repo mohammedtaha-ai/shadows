@@ -2,6 +2,7 @@
 // One job: an executor's notice drawn as an item of the Planner's activity,
 // the look of a tool group, with its report under a header that opens and closes.
 
+import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Bell, ChevronRight } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
@@ -38,8 +39,8 @@ function outcomeWord(outcome: AttemptNotice['outcome'], say: Say<ActivityKey>): 
 /** The header's line, from the card alone. */
 export function noticeTitle(card: AgentNotice | null, say: Say<ActivityKey> = english): string {
   if (card === null) return say('executor')
-  if ('message' in card) return say(card.reason != null ? 'noReplyFrom' : 'replyFrom', { task: card.task })
-  return say('noticeTitle', { name: noticeName(card, say), task: card.task, attempt: card.attempt, outcome: outcomeWord(card.outcome, say) })
+  if ('message' in card) return say(card.reason != null ? 'noReplyFrom' : 'replyFrom', { task: taskLabel(card.task) })
+  return say('noticeTitle', { name: noticeName(card, say), task: taskLabel(card.task), attempt: card.attempt, outcome: outcomeWord(card.outcome, say) })
 }
 
 function AgentReplyItem({ card }: { card: AgentReplyNotice }) {
@@ -126,7 +127,7 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
       <span dir="auto" className={cn('font-medium text-foreground')}>
         {card === null ? sender : (
           <>
-            {say('noticeHead', { name: noticeName(card, say), task: card.task, attempt: card.attempt })}{' '}
+            {say('noticeHead', { name: noticeName(card, say), task: taskLabel(card.task), attempt: card.attempt })}{' '}
             <span className={cn(card.outcome === 'failed' && 'text-destructive', card.outcome === 'interrupted' && 'text-warning',
               card.outcome === 'stopped' && 'text-muted-foreground')}>{outcomeWord(card.outcome, say)}</span>
           </>

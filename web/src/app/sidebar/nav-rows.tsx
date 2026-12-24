@@ -4,17 +4,23 @@ import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams } from '@tanstack/react-router'
 import {
-  Activity, Archive, Bot, Clock, Ellipsis, Handshake, LibraryBig, Map, Plug, Plus, Search, Settings, X,
+  Activity, Archive, Blocks, Bot, Clock, Ellipsis, Handshake, LayoutDashboard, LibraryBig, Map, Orbit, PencilRuler, Plug, Plus,
+  Route, Search, Settings, Sun, X,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem,
+  DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useOpenPalette } from '@/app/command-palette'
+import { useWaitingTotal } from '@/app/home'
 import { useOpenSettings } from '@/app/navigation'
 import { useOpenNewProject } from '@/app/new-project'
-import { useMessages } from '@/i18n'
+import { projectMessages } from '@/app/project/messages'
+import { PAGE_GROUPS } from '@/app/project/pages'
+import { Ltr, useMessages } from '@/i18n'
 import { useCurrentProject } from './current-project'
 import { sidebarMessages } from './messages'
 import { navRow } from './row-style'
@@ -80,12 +86,12 @@ export function NavRows({ workspace, filter, onFilter, onExtensions }: {
           to="/extensions"
           search={prev => ({ settings: prev.settings, agent: prev.agent, project: projectId })}
           onClick={onExtensions}
-          {...row(path === '/extensions')}
+          {...row(path.startsWith('/extensions'))}
         >
           <Plug aria-hidden className="size-4.5" />{t('extensions')}
         </Link>
       </li>
-      {workspace === 'shadows' && project !== undefined && <li><MoreMenu project={project} /></li>}
+      <li><MoreMenu project={workspace === 'shadows' ? project : undefined} /></li>
     </ul>
   )
 }
@@ -139,37 +145,89 @@ function SearchRow({ workspace, filter, onFilter }: { workspace: Workspace; filt
   )
 }
 
-/** The current project's other pages, which have no row of their own. */
-function MoreMenu({ project }: { project: Project }) {
+/** What has no row of its own: the day's page, the search over everything, and the current project's other pages. */
+function MoreMenu({ project }: { project: Project | undefined }) {
   const t = useMessages(sidebarMessages)
-  const waiting = useQuery(waitingQuery(project.id)).data?.items.length ?? 0
-  const params = { projectId: project.id }
+  const openPalette = useOpenPalette()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(navRow(false), 'data-popup-open:bg-foreground/6')}>
         <Ellipsis aria-hidden className="size-4.5" />{t('more')}
       </DropdownMenuTrigger>
       <DropdownMenuContent side="inline-end" className="min-w-52">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel><bdi>{project.name}</bdi></DropdownMenuLabel>
-          <DropdownMenuLinkItem render={<Link to="/projects/$projectId/waiting" params={params} />}>
-            <Clock aria-hidden />{t('waitingForYou')}
-            {waiting > 0 && <span className="ms-auto text-xs text-warning">{waiting}</span>}
-          </DropdownMenuLinkItem>
-          <DropdownMenuLinkItem render={<Link to="/projects/$projectId/map" params={params} />}>
-            <Map aria-hidden />{t('map')}
-          </DropdownMenuLinkItem>
-          <DropdownMenuLinkItem render={<Link to="/projects/$projectId/agreements" params={params} />}>
-            <Handshake aria-hidden />{t('agreements')}
-          </DropdownMenuLinkItem>
-          <DropdownMenuLinkItem render={<Link to="/projects/$projectId/state" params={params} />}>
-            <Activity aria-hidden />{t('projectState')}
-          </DropdownMenuLinkItem>
-          <DropdownMenuLinkItem render={<Link to="/projects/$projectId/settings" params={params} />}>
-            <Settings aria-hidden />{t('projectSettings')}
-          </DropdownMenuLinkItem>
-        </DropdownMenuGroup>
+        <TodayItem />
+        <DropdownMenuItem onClick={openPalette}>
+          <Search aria-hidden />{t('searchEverything')}
+          <span className="ms-auto text-xs text-muted-foreground"><Ltr>Ctrl+K</Ltr></span>
+        </DropdownMenuItem>
+        {project !== undefined && <><DropdownMenuSeparator /><ProjectPages project={project} /></>}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** Read when the menu opens: what waits in every project together. */
+function TodayItem() {
+  const t = useMessages(sidebarMessages)
+  const waiting = useWaitingTotal()
+  return (
+    <DropdownMenuLinkItem render={<Link to="/today" />}>
+      <Sun aria-hidden />{t('today')}
+      {waiting > 0 && <span className="ms-auto text-xs text-warning">{waiting}</span>}
+    </DropdownMenuLinkItem>
+  )
+}
+
+const GROUP_ICONS = { design: PencilRuler, plan: Route } as const
+
+function ProjectPages({ project }: { project: Project }) {
+  const t = useMessages(sidebarMessages)
+  const page = useMessages(projectMessages)
+  const waiting = useQuery(waitingQuery(project.id)).data?.items.length ?? 0
+  const params = { projectId: project.id }
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel><bdi>{project.name}</bdi></DropdownMenuLabel>
+      <DropdownMenuLinkItem render={<Link to="/projects/$projectId" params={params} />}>
+        <LayoutDashboard aria-hidden />{t('overview')}
+      </DropdownMenuLinkItem>
+      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/galaxy" params={params} />}>
+        <Orbit aria-hidden />{t('galaxy')}
+      </DropdownMenuLinkItem>
+      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/waiting" params={params} />}>
+        <Clock aria-hidden />{t('waitingForYou')}
+        {waiting > 0 && <span className="ms-auto text-xs text-warning">{waiting}</span>}
+      </DropdownMenuLinkItem>
+      {PAGE_GROUPS.map(group => {
+        const Icon = GROUP_ICONS[group.id]
+        return (
+          <DropdownMenuSub key={group.id}>
+            <DropdownMenuSubTrigger><Icon aria-hidden />{page(group.label)}</DropdownMenuSubTrigger>
+            <DropdownMenuContent side="inline-end" alignOffset={-6}>
+              {group.pages.map(entry => (
+                <DropdownMenuLinkItem key={entry.id} render={<Link to={entry.address.to} params={params} search={entry.address.search as never} />}>
+                  <entry.icon aria-hidden />{page(entry.label)}
+                </DropdownMenuLinkItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenuSub>
+        )
+      })}
+      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/map" params={params} />}>
+        <Map aria-hidden />{t('map')}
+      </DropdownMenuLinkItem>
+      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/agreements" params={params} />}>
+        <Handshake aria-hidden />{t('agreements')}
+      </DropdownMenuLinkItem>
+      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/state" params={params} />}>
+        <Activity aria-hidden />{t('projectState')}
+      </DropdownMenuLinkItem>
+      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/settings" params={params} search={{ section: 'environment' }} />}>
+        <Blocks aria-hidden />{t('environment')}
+      </DropdownMenuLinkItem>
+      <DropdownMenuLinkItem render={<Link to="/projects/$projectId/settings" params={params} />}>
+        <Settings aria-hidden />{t('projectSettings')}
+      </DropdownMenuLinkItem>
+    </DropdownMenuGroup>
   )
 }

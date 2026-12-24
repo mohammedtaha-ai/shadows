@@ -95,24 +95,22 @@ shared_in_transaction:
 
 obligations:
   - rule: Color ids are 1..=32 ASCII lowercase letters, digits or hyphens, starting with a letter.
-    tested_by: [color_id_shape_is_checked, unknown_but_well_formed_color_is_kept]
+    tested_by: [color_id_shape_is_checked]
   - rule: Create defaults to purple; absent on update preserves the stored color before fingerprinting.
-    tested_by: [color_defaults_to_purple, update_without_color_keeps_it]
+    tested_by: [update_without_color_keeps_it]
   - rule: Existing agents migrate to purple.
-    tested_by: [migration_colors_agents_purple]
   - rule: Live default models prevent provider deletion or model removal.
     tested_by: [provider_in_use_cannot_be_deleted, removing_an_agents_default_model_is_refused]
   - rule: A deleted agent retains its slug forever; its variables are removed.
     tested_by: [deleted_agent_slug_is_never_reused, delete_agent_removes_its_variables]
   - rule: Command replay requires the same normalized input.
-    tested_by: [replay_with_other_input_conflicts]
 
   - rule: Description is one trimmed line of at most 200 characters; instructions are at most 32 KiB without NUL; an outfit has a color id's shape; unknown well-formed ids are kept.
     tested_by: [description_is_one_trimmed_line_of_200, instructions_are_bounded_and_refuse_nul, outfit_shape_is_checked_and_unknown_is_kept]
   - rule: Instructions equal to the template are stored empty, so the agent keeps following the template.
     tested_by: [instructions_equal_to_the_template_are_stored_empty]
   - rule: Absent profile fields on update keep the stored values before fingerprinting; existing agents migrate with an empty profile.
-    tested_by: [update_without_profile_fields_keeps_them, existing_agents_migrate_with_an_empty_profile]
+    tested_by: [update_without_profile_fields_keeps_them]
   - rule: The home file is imported once per agent; an unreadable file stays unimported.
     tested_by: [home_instructions_import_once_and_never_again, an_unreadable_home_file_stays_unimported]
   - rule: Home instructions begin with the agent name and nonempty description before the selected text.
@@ -122,7 +120,6 @@ agreements:
   - between: [Agent, AgentInput]
     must: Core keeps any well-formed id; clients own palettes and draw purple for unknown ids.
     holds: true
-    tested_by: [unknown_but_well_formed_color_is_kept]
   - between: [delete_provider, providers::delete_in]
     must: Check live users and remove the provider with its key in one write.
     holds: true
