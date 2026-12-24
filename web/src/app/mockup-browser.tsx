@@ -1,7 +1,9 @@
 import { SendDesign } from './design-handoff'
+import { Nothing } from './home/section'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, CircleCheck, Info, Monitor, RotateCw, Smartphone, Tablet } from 'lucide-react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import {
   approveMockup, invalidateMockups, mockupOf, mockupPageUrl, mockupRevisionQuery, mockupRoot, mockupsQuery,
@@ -44,55 +46,61 @@ export function MockupBrowser({ projectId, screenId, designThreadId, selection, 
     setTrail(trail => [...trail, selection])
     onSelect({ mockup_id: next.mockup_id, revision: next.revision })
   }
+  const versionPicker = selection && versions.length > 1 && (
+    <select aria-label="Mockup version" className={select} value={selection.revision}
+      onChange={event => pick({ mockup_id: selection.mockup_id, revision: Number(event.target.value) })}>
+      {!versions.some(item => item.revision === selection.revision) && <option value={selection.revision}>v{selection.revision}</option>}
+      {versions.map(item => (
+        <option key={item.revision} value={item.revision}>v{item.revision} · {item.approved_at ? 'Approved' : 'Draft'}</option>
+      ))}
+    </select>
+  )
   return (
-    <section className="flex h-full min-h-0 flex-col gap-3 p-4" aria-label="Mockup revisions">
+    <section className="@container flex h-full min-h-0 flex-col gap-3" aria-label="Mockup revisions">
       {list.isError && <ErrorLine error={list.error} />}
       {list.isPending && <SkeletonContent label="Loading mockups…" />}
-      {list.data && items.length === 0 && <p className="text-sm text-muted-foreground">No mockups saved yet.</p>}
+      {list.data && items.length === 0 && <Nothing>No mockups saved yet. Ask the designer to draw a screen.</Nothing>}
       {items.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          {screens.map(item => (
-            <Button key={item.mockup_id} size="sm" variant="outline" title={item.screen_id}
-              aria-pressed={selection?.mockup_id === item.mockup_id} onClick={() => pick(item)}>
-              <bdi>{item.screen_name ?? item.screen_id}</bdi>
-              {items.some(other => other.mockup_id === item.mockup_id && other.approved_at) && <span aria-label="approved">✓</span>}
-            </Button>
-          ))}
-          {cursor !== undefined && <Button size="sm" variant="ghost" onClick={() => setCursor(undefined)}>First page</Button>}
-          {list.data?.next != null && (
-            <Button size="sm" variant="ghost" onClick={() => setCursor(list.data?.next ?? undefined)}>Next page</Button>
-          )}
-          {selection && versions.length > 1 && (
-            <select aria-label="Mockup version" className={select} value={selection.revision}
-              onChange={event => pick({ mockup_id: selection.mockup_id, revision: Number(event.target.value) })}>
-              {!versions.some(item => item.revision === selection.revision) && <option value={selection.revision}>v{selection.revision}</option>}
-              {versions.map(item => (
-                <option key={item.revision} value={item.revision}>v{item.revision} · {item.approved_at ? 'Approved' : 'Draft'}</option>
-              ))}
-            </select>
-          )}
+          <div className="flex max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-0.5">
+            {screens.map(item => {
+              const shown = selection?.mockup_id === item.mockup_id
+              return (
+                <Button key={item.mockup_id} size="sm" variant="ghost" title={item.screen_id} aria-pressed={shown}
+                  className={shown ? 'bg-card shadow-sm hover:bg-card' : 'text-muted-foreground'} onClick={() => pick(item)}>
+                  <bdi>{item.screen_name ?? item.screen_id}</bdi>
+                  {items.some(other => other.mockup_id === item.mockup_id && other.approved_at) && <Check aria-label="approved" className="text-success" />}
+                </Button>
+              )
+            })}
+          </div>
           {trail.length > 0 && <Button size="sm" variant="ghost" onClick={() => {
             const back = trail.at(-1)!
             setTrail(trail.slice(0, -1))
             setMissing(undefined)
             onSelect(back)
-          }}>Back</Button>}
+          }}><ArrowLeft aria-hidden className="rtl:rotate-180" />Back</Button>}
+          {cursor !== undefined && <Button size="sm" variant="ghost" onClick={() => setCursor(undefined)}>First page</Button>}
+          {list.data?.next != null && (
+            <Button size="sm" variant="ghost" onClick={() => setCursor(list.data?.next ?? undefined)}>Next page</Button>
+          )}
         </div>
       )}
-      {missing && <p role="status" className="text-sm">{missing} has no mockup yet.</p>}
+      {missing && <p role="status" className="text-sm text-warning">{missing} has no mockup yet.</p>}
+      {items.length > 0 && !selection && <Nothing>Pick a screen to see its design.</Nothing>}
       {selection && exact.isPending && <SkeletonContent label="Loading mockup revision…" />}
       {exact.isError && <ErrorLine error={exact.error} />}
       {revision && <RevisionPreview key={`${projectId}:${revision.mockup_id}:${revision.revision}`} projectId={projectId}
-        revision={revision} parentId={parentId} onOpenScreen={screen => void openScreen(screen)} />}
+        versionPicker={versionPicker} revision={revision} parentId={parentId} onOpenScreen={screen => void openScreen(screen)} />}
     </section>
   )
 }
 
-const select = 'max-w-full rounded-md border border-input bg-card p-1.5 text-sm'
+const select = 'h-7 max-w-full rounded-lg border border-input bg-input-background px-2 text-xs'
 const widths = { Desktop: '100%', Tablet: '820px', Phone: '390px' } as const
 
-function RevisionPreview({ projectId, revision, parentId, onOpenScreen }: {
-  projectId: string; revision: MockupRevision; parentId?: string; onOpenScreen: (screen: string) => void
+function RevisionPreview({ projectId, revision, versionPicker, parentId, onOpenScreen }: {
+  projectId: string; revision: MockupRevision; versionPicker: ReactNode; parentId?: string; onOpenScreen: (screen: string) => void
 }) {
   const client = useQueryClient()
   const [file, setFile] = useState(revision.entry_file)
@@ -141,19 +149,41 @@ function RevisionPreview({ projectId, revision, parentId, onOpenScreen }: {
   const name = revision.screen_name ?? `Screen ${revision.screen_id}`
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2 text-sm">
         <Link to="/projects/$projectId/state" params={{ projectId }}
           search={{ view: 'screens', element: revision.screen_id, revision: revision.screen_revision }}
-          className="text-primary underline" title={`Screen ${revision.screen_id}, revision ${revision.screen_revision}`}>
+          className="px-1.5 font-semibold hover:underline" title={`Screen ${revision.screen_id}, revision ${revision.screen_revision}`}>
           <bdi>{name}</bdi>
         </Link>
-        {revision.approved_at ? <p className="text-success">Approved mockup v{revision.revision}</p> : (
-          <Button size="sm" disabled={approve.isPending || stale} onClick={() => approve.mutate()}>
-            Approve mockup v{revision.revision}
-          </Button>
+        {versionPicker}
+        {pages.length > 1 && (
+          <select aria-label="Mockup page" value={file} className={select} onChange={event => open(event.target.value)}>
+            {pages.map(page => <option key={page.path} value={page.path}>{page.path}</option>)}
+          </select>
         )}
+        <div role="group" aria-label="Preview width" className="flex gap-0.5 rounded-lg bg-muted p-0.5">
+          {(Object.keys(widths) as (keyof typeof widths)[]).map(option => {
+            const Icon = DEVICES[option]
+            return (
+              <Button key={option} size="sm" variant="ghost" aria-pressed={option === width} title={option}
+                className={option === width ? 'bg-card shadow-sm hover:bg-card' : 'text-muted-foreground'}
+                onClick={() => setWidth(option)}><Icon aria-hidden /><span className="sr-only @xl:not-sr-only">{option}</span></Button>
+            )
+          })}
+        </div>
+        <Button size="icon-sm" variant="ghost" title="Reload" onClick={() => open(file)}><RotateCw aria-hidden /><span className="sr-only">Reload</span></Button>
+        <About summary={revision.summary} />
+        <div className="ms-auto flex items-center gap-2">
+          {revision.approved_at ? (
+            <p className="inline-flex items-center gap-1.5 px-1.5 text-success"><CircleCheck aria-hidden className="size-4" />Approved mockup v{revision.revision}</p>
+          ) : (
+            <Button size="lg" disabled={approve.isPending || stale} onClick={() => approve.mutate()}>
+              Approve mockup v{revision.revision}
+            </Button>
+          )}
+        </div>
+        {revision.approved_at && <SendDesign projectId={projectId} revision={revision} />}
       </div>
-      {revision.approved_at && <SendDesign projectId={projectId} revision={revision} />}
       {approve.error && <ErrorLine error={approve.error} />}
       {stale && (
         <p className="text-sm">
@@ -169,29 +199,18 @@ function RevisionPreview({ projectId, revision, parentId, onOpenScreen }: {
           )}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        {pages.length > 1 && (
-          <select aria-label="Mockup page" value={file} className={select} onChange={event => open(event.target.value)}>
-            {pages.map(page => <option key={page.path} value={page.path}>{page.path}</option>)}
-          </select>
-        )}
-        <div role="group" aria-label="Preview width" className="flex gap-1">
-          {(Object.keys(widths) as (keyof typeof widths)[]).map(option => (
-            <Button key={option} size="sm" variant={option === width ? 'outline' : 'ghost'} aria-pressed={option === width}
-              onClick={() => setWidth(option)}>{option}</Button>
-          ))}
-        </div>
-        <Button size="sm" variant="ghost" onClick={() => open(file)}>Reload</Button>
+      <div className="flex min-h-[max(30rem,76dvh)] flex-1 flex-col rounded-xl border border-border bg-muted/40 p-2 sm:p-3">
+        <iframe key={`${opened.file}:${opened.load}`} ref={frame} title={`Mockup of ${name}, v${revision.revision}`}
+          sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer"
+          srcDoc={frameDocument(mockupRoot(projectId, revision), mockupPageUrl(projectId, revision, opened.file))}
+          style={{ maxWidth: widths[width] }}
+          className="mx-auto w-full flex-1 rounded-lg border border-border bg-white shadow-lg" />
       </div>
-      <About summary={revision.summary} />
-      <iframe key={`${opened.file}:${opened.load}`} ref={frame} title={`Mockup of ${name}, v${revision.revision}`}
-        sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer"
-        srcDoc={frameDocument(mockupRoot(projectId, revision), mockupPageUrl(projectId, revision, opened.file))}
-        style={{ maxWidth: widths[width] }}
-        className="mx-auto min-h-[max(28rem,72dvh)] w-full flex-1 rounded-lg border border-border bg-white" />
     </div>
   )
 }
+
+const DEVICES = { Desktop: Monitor, Tablet, Phone: Smartphone } as const
 
 function About({ summary }: { summary: MockupRevision['summary'] }) {
   if (!summary?.purpose && !summary?.tokens?.length) return null
@@ -201,9 +220,11 @@ function About({ summary }: { summary: MockupRevision['summary'] }) {
   ] as const
   const colors = summary.tokens?.filter(token => !token.dark && CSS.supports('color', token.value)) ?? []
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-muted-foreground">About this design</summary>
-      <div className="mt-2 max-h-48 space-y-1 overflow-auto">
+    <details className="relative">
+      <summary className="flex h-7 cursor-pointer list-none items-center gap-1 rounded-lg px-2 text-[0.8rem] text-muted-foreground hover:bg-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <Info aria-hidden className="size-3.5" />About this design
+      </summary>
+      <div className="absolute start-0 top-full z-20 mt-2 max-h-72 w-[min(24rem,80vw)] space-y-1.5 overflow-auto rounded-xl border border-border bg-popover p-3 text-sm shadow-xl">
         {summary.purpose && <p dir="auto">{summary.purpose}</p>}
         {facts.map(([label, values]) => values?.length ? (
           <p key={label} dir="auto"><span className="text-muted-foreground">{label}:</span> {values.join(' · ')}</p>
