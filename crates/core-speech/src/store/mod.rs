@@ -1,5 +1,8 @@
 //! SQL for the saved speech settings and the person's choice.
-use super::{SpeechChoice, SpeechError, SpeechLanguage, SpeechProvider, SpeechProviderId, SpeechProviderInput};
+use super::{
+    SpeechChoice, SpeechError, SpeechLanguage, SpeechProvider, SpeechProviderId,
+    SpeechProviderInput,
+};
 use core_db::{CommandContext, Storage};
 use sqlx::Row;
 use std::sync::Arc;

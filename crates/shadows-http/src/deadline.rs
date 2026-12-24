@@ -170,8 +170,9 @@ pub(crate) enum Deadline {
 /// order they are matched. Each names a real operation; a test holds that.
 const EXCEPTIONS: &[(&str, &str, Deadline)] = &[
     ("GET", "/api/streams", Deadline::Managed),
-    // Nothing is written; the provider's own limit (60 s) is the shorter one.
-    ("POST", "/api/speech/transcribe", Deadline::Read(65)),
+    // Nothing is written; the provider's own limit (60 s, 180 s for a local server) is
+    // the shorter one.
+    ("POST", "/api/speech/transcribe", Deadline::Read(185)),
     ("POST", "/api/speech/speak", Deadline::Read(65)),
     ("GET", "/api/subscribe", Deadline::Managed),
     ("GET", "/api/projects/{id}/events", Deadline::Managed),

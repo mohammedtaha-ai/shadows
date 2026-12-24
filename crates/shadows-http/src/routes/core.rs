@@ -31,7 +31,10 @@ pub(super) fn speech(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::speech::speak_text))
         .routes(routes!(crate::speech::speech_state))
         .routes(routes!(crate::speech::save_speech_provider))
-        .routes(routes!(crate::speech::set_speech_key, crate::speech::remove_speech_key))
+        .routes(routes!(
+            crate::speech::set_speech_key,
+            crate::speech::remove_speech_key
+        ))
         .routes(routes!(crate::speech::test_speech_provider))
         .routes(routes!(crate::speech::choose_speech))
 }

@@ -3,7 +3,10 @@ use super::*;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// Answers one request with `reply` and returns what it was sent.
-async fn server(content_type: &'static str, reply: &'static str) -> (String, tokio::task::JoinHandle<String>) {
+async fn server(
+    content_type: &'static str,
+    reply: &'static str,
+) -> (String, tokio::task::JoinHandle<String>) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/v1", listener.local_addr().unwrap());
     let seen = tokio::spawn(async move {
@@ -19,7 +22,12 @@ async fn server(content_type: &'static str, reply: &'static str) -> (String, tok
             };
             let length = head
                 .lines()
-                .find_map(|l| l.to_lowercase().strip_prefix("content-length: ")?.parse::<usize>().ok())
+                .find_map(|l| {
+                    l.to_lowercase()
+                        .strip_prefix("content-length: ")?
+                        .parse::<usize>()
+                        .ok()
+                })
                 .unwrap_or(0);
             if n == 0 || body.len() >= length {
                 break;

@@ -150,7 +150,7 @@ export const deadlines: [string,string,number|null][] = [
   ["POST","/api/projects/{id}/vision-proposals/{proposal_id}/decline",35000],
   ["POST","/api/speech/providers/{id}/test",35000],
   ["POST","/api/speech/speak",70000],
-  ["POST","/api/speech/transcribe",70000],
+  ["POST","/api/speech/transcribe",190000],
   ["POST","/api/threads/{id}/attachments",35000],
   ["POST","/api/threads/{id}/context/resend",35000],
   ["POST","/api/threads/{id}/design-target-suggestions/{entry_id}/dismiss",35000],

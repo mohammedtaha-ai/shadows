@@ -27332,7 +27332,7 @@
         "tags": [
           "speech"
         ],
-        "x-shadows-timeout-ms": 70000
+        "x-shadows-timeout-ms": 190000
       }
     },
     "/api/streams": {

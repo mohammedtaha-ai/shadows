@@ -13,7 +13,9 @@ pub enum SpeechProviderId {
     Local,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
 #[serde(rename_all = "lowercase")]
 pub enum SpeechLanguage {
     Auto,
@@ -212,10 +214,7 @@ fn local_url(url: &str) -> Result<String, SpeechError> {
         )
     };
     let parsed = reqwest::Url::parse(url).map_err(|_| refused())?;
-    let loopback = matches!(
-        parsed.host_str(),
-        Some("localhost" | "127.0.0.1" | "[::1]")
-    );
+    let loopback = matches!(parsed.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
     let secure = parsed.scheme() == "https" || (parsed.scheme() == "http" && loopback);
     if !secure
         || !parsed.username().is_empty()

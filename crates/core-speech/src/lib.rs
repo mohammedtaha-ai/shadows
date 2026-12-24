@@ -52,10 +52,7 @@ impl SpeechService {
         let choice = self.store.choice().await?;
         let ready = |id: &SpeechProviderId| providers.iter().any(|p| p.id == *id && p.ready);
         let first = SpeechProviderId::ALL.into_iter().find(|id| ready(id));
-        let listen = choice
-            .listen
-            .filter(|id| ready(id))
-            .or(first);
+        let listen = choice.listen.filter(|id| ready(id)).or(first);
         // `browser` is a choice too: it keeps the system's voice with a provider set up.
         let speak = match choice.speak.as_deref() {
             Some("browser") => None,
@@ -99,8 +96,7 @@ impl SpeechService {
         {
             return Err(SpeechError::Invalid("unknown speech provider".into()));
         }
-        let command =
-            CommandContext::user(command_id, "speech.choose", serde_json::json!(choice));
+        let command = CommandContext::user(command_id, "speech.choose", serde_json::json!(choice));
         self.store.choose(command, choice).await?;
         self.speech().await
     }

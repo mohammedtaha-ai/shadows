@@ -38,8 +38,9 @@ impl Endpoint {
             return Ok(request);
         };
         if self.settings.id == SpeechProviderId::Elevenlabs {
-            let mut header = reqwest::header::HeaderValue::from_str(key)
-                .map_err(|_| SpeechError::Invalid("The key holds characters a header cannot.".into()))?;
+            let mut header = reqwest::header::HeaderValue::from_str(key).map_err(|_| {
+                SpeechError::Invalid("The key holds characters a header cannot.".into())
+            })?;
             header.set_sensitive(true);
             Ok(request.header("xi-api-key", header))
         } else {
@@ -70,10 +71,14 @@ impl Endpoint {
     }
 
     pub(super) async fn test(&self) -> SpeechTest {
-        let url = format!("{}/{}", self.settings.base_url, match self.settings.id {
-            SpeechProviderId::Elevenlabs => "voices",
-            _ => "models",
-        });
+        let url = format!(
+            "{}/{}",
+            self.settings.base_url,
+            match self.settings.id {
+                SpeechProviderId::Elevenlabs => "voices",
+                _ => "models",
+            }
+        );
         let answer = match Self::client(10) {
             Ok(client) => self.send(client.get(url)).await,
             Err(error) => Err(error),
@@ -131,7 +136,11 @@ impl Endpoint {
         );
         if self.settings.language != super::SpeechLanguage::Auto {
             form = form.text(
-                if elevenlabs { "language_code" } else { "language" },
+                if elevenlabs {
+                    "language_code"
+                } else {
+                    "language"
+                },
                 self.settings.language.as_str(),
             );
         }
@@ -142,7 +151,16 @@ impl Endpoint {
         };
         let url = format!("{}/{path}", self.settings.base_url);
         let mut response = self
-            .send(Self::client(60)?.post(url).multipart(form))
+            // A small machine of the person's own transcribes slower than a hosted one.
+            .send(
+                Self::client(if self.settings.id == SpeechProviderId::Local {
+                    180
+                } else {
+                    60
+                })?
+                .post(url)
+                .multipart(form),
+            )
             .await?;
         let mut body = Vec::new();
         while let Some(chunk) = response.chunk().await.map_err(|_| unreachable_provider())? {
