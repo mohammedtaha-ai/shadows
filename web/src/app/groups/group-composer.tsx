@@ -4,9 +4,12 @@ import { attemptFor, type Attempt } from '@/api/command-id'
 import { groupKeys, sendToGroup } from '@/api/groups'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from '@/app/conversation'
 import { ErrorLine } from '../error-line'
+import { useMessages } from '@/i18n'
+import { groupsMessages } from './messages'
 import { MentionMenu, type Mentionable } from './mention-menu'
 
 export function GroupComposer({ groupId, members }: { groupId: string; members: readonly Mentionable[] }) {
+  const t = useMessages(groupsMessages)
   const client = useQueryClient()
   const [text, setText] = useState('')
   const [caret, setCaret] = useState(0)
@@ -57,7 +60,7 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
     <form onSubmit={event => { event.preventDefault(); submit() }}>
       <ComposerFrame>
         <ComposerInput input={{
-          ref: input, 'aria-label': 'Group message', placeholder: 'Write to the group…',
+          ref: input, 'aria-label': t('groupMessage'), placeholder: t('writePlaceholder'),
           value: text, readOnly: send.isPending,
           onChange: event => { setText(event.target.value); setCaret(event.target.selectionStart); setDismissed(false) },
           onSelect: event => setCaret(event.currentTarget.selectionStart),
@@ -70,7 +73,7 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
           <div className="absolute inset-x-0 bottom-full z-10 mb-3">
             <MentionMenu members={options} onPick={pick} />
           </div>
-        )} action={<ComposerSendButton type="submit" label="Send message" disabled={send.isPending || text.trim() === ''} />} />
+        )} action={<ComposerSendButton type="submit" label={t('sendMessage')} disabled={send.isPending || text.trim() === ''} />} />
         {send.error && <ErrorLine error={send.error} />}
       </ComposerFrame>
     </form>

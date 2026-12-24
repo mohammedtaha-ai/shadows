@@ -12,12 +12,15 @@ import { holdThreadRefresh, useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
 import { GroupComposer } from './group-composer'
 import { GroupLog } from './group-log'
+import { useMessages } from '@/i18n'
+import { groupsMessages } from './messages'
 
 export function GroupPage() {
+  const t = useMessages(groupsMessages)
   const { groupId } = useParams({ from: '/aylul/groups/$groupId' })
   const group = useQuery(groupQuery(groupId))
   if (group.error) return <div className="p-6"><ErrorLine error={group.error} /></div>
-  if (!group.data) return <SkeletonContent label="Loading group…" layout="conversation" className="p-6" />
+  if (!group.data) return <SkeletonContent label={t('groupLoading')} layout="conversation" className="p-6" />
   return <OpenGroup key={groupId} group={group.data} />
 }
 
@@ -28,6 +31,7 @@ function running(operations: readonly Operation[] | undefined) {
 }
 
 function OpenGroup({ group }: { group: Group }) {
+  const t = useMessages(groupsMessages)
   const agents = useQuery(agentsQuery)
   const log = useQuery(groupMessagesQuery(group.id))
   const permissions = useQuery(waitingPermissionsQuery)
@@ -50,14 +54,14 @@ function OpenGroup({ group }: { group: Group }) {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="border-b border-border px-5 py-4">
         <h1 dir="auto" className="text-lg font-semibold">{group.name}</h1>
-        {group.needs_you && <p className="text-sm text-warning">Needs you</p>}
-        {thinking.map(member => <p key={member.slug} role="status" className="text-sm text-muted-foreground">{member.name} is thinking</p>)}
+        {group.needs_you && <p className="text-sm text-warning">{t('needsYou')}</p>}
+        {thinking.map(member => <p key={member.slug} role="status" className="text-sm text-muted-foreground">{t('isThinking', { name: member.name })}</p>)}
       </header>
       {log.error && <div className="px-5 pt-3"><ErrorLine error={log.error} /></div>}
       <GroupLog messages={log.data ?? []} colors={colors} />
       {permissions.error
         ? <div className="px-4"><ErrorLine error={permissions.error} /></div>
-        : <section aria-label="Group permission requests" className="max-h-[35%] space-y-2 overflow-y-auto px-4">
+        : <section aria-label={t('permissionRequests')} className="max-h-[35%] space-y-2 overflow-y-auto px-4">
           {permissions.data?.map(request => {
             const member = members.find(value => value.thread_id === request.thread_id)
             if (!member) return null

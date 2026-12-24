@@ -1,8 +1,9 @@
 import type { ProviderTestOutcome } from '@/api/aylul-profiles'
+import type { AgentsText } from './messages'
 
-export function testLine(outcome: ProviderTestOutcome, providerName: string): { kind: 'ok' | 'error'; text: string } {
-  if (outcome.ok) return { kind: 'ok', text: outcome.listed ? 'Key works. Choose the models to add.' : 'Key works. This provider does not list its models: add them by id.' }
-  const text = outcome.reason === 'key_refused' ? 'The provider refused this key.' :
-    outcome.reason === 'unreachable' ? `Could not reach ${providerName}. Check your connection and retry.` : outcome.message || 'The test failed.'
+export function testLine(outcome: ProviderTestOutcome, providerName: string, t: AgentsText): { kind: 'ok' | 'error'; text: string } {
+  if (outcome.ok) return { kind: 'ok', text: outcome.listed ? t('testOkListed') : t('testOkUnlisted') }
+  const text = outcome.reason === 'key_refused' ? t('testRefused') :
+    outcome.reason === 'unreachable' ? t('testUnreachable', { name: providerName }) : outcome.message || t('testFailed')
   return { kind: 'error', text }
 }
