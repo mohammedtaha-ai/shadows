@@ -810,11 +810,11 @@ async fn verify_task_mockup(
         .core
         .plans()
         .edit_plan_for_test(
-            &plan::edit_ctx(&writer, &workflow, 1, &draft),
+            &plan::edit_ctx(&writer, &workflow, 2, &draft),
             &writer,
             None,
             &workflow,
-            1,
+            2,
             &draft,
         )
         .await
@@ -825,7 +825,7 @@ async fn verify_task_mockup(
     let next = plan::edit(
         app,
         &workflow,
-        1,
+        2,
         &[shadows_core::PlanOp::TaskUpdate { task }],
     )
     .await;
