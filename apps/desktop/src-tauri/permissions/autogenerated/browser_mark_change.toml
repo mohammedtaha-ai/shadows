@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-mark-change"
+description = "Enables the browser_mark_change command without any pre-configured scope."
+commands.allow = ["browser_mark_change"]
+
+[[permission]]
+identifier = "deny-browser-mark-change"
+description = "Denies the browser_mark_change command without any pre-configured scope."
+commands.deny = ["browser_mark_change"]

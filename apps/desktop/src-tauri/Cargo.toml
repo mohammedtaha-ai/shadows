@@ -34,7 +34,8 @@ serde = { version = "1.0.229", features = ["derive"] }
 
 # The browser pane's own view: its history and its picture. Tauri has no call for either.
 [target.'cfg(target_os = "linux")'.dependencies]
-webkit2gtk = "3.1"
+webkit2gtk = { version = "3.1", features = ["v2_40"] }
+javascriptcore-rs = "2.1"
 cairo-rs = { version = "0.22", features = ["png"] }
 
 [target.'cfg(windows)'.dependencies]
@@ -46,7 +47,7 @@ block2 = "0.6"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", features = ["NSBitmapImageRep", "NSImage", "NSImageRep"] }
 objc2-foundation = { version = "0.3", features = ["NSData", "NSDictionary", "NSError", "NSString"] }
-objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKSnapshotConfiguration", "WKNavigation", "block2", "objc2-app-kit"] }
+objc2-web-kit = { version = "0.3", features = ["WKWebView", "WKContentWorld", "WKFrameInfo", "WKSnapshotConfiguration", "WKNavigation", "block2", "objc2-app-kit"] }
 
 [workspace]
 

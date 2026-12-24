@@ -11,6 +11,7 @@ import { useCompanionSendProblem } from '@/desktop'
 import { RequestWait } from '../request-wait'
 import { ErrorLine } from '../error-line'
 import { useOpenSettings } from '@/app/navigation'
+import { MarkChips, marksSent, prepareMarks, usePageMarks, type PreparedMarks } from '@/app/page-marks'
 import { type HeardReply, TalkButton, TalkStrip, useDictation, useTalk } from '@/app/voice'
 import { type CarriedSend } from './carried-send'
 import { type PendingImage } from './upload-images'
@@ -121,12 +122,20 @@ export function Composer({
   const [continuedPlan, setContinuedPlan] = useState(carried?.planId)
   const planId = 'draft' in to ? to.planId : continuedPlan
 
+  const marked = usePageMarks()
+  const sentMarks = useRef<PreparedMarks | null>(null)
+  const [preparing, setPreparing] = useState(false)
+
   // Image callbacks run on delivery, after the selection hook has been composed.
   const { deliver, clearAttempt, sending, inFlight, error: sendError, anchorRecovery } = useSend({
     to, threadId, running, initialAttempt: carried?.attempt,
     imagesChanged: () => imagesChanged(),
     dropImages: sent => dropImages(sent),
-    clearPrompt: () => setPrompt(''),
+    clearPrompt: () => {
+      setPrompt('')
+      if (sentMarks.current !== null) marksSent(sentMarks.current)
+      sentMarks.current = null
+    },
     clearContinuedPlan: () => setContinuedPlan(undefined),
     onStarted,
   })
@@ -179,12 +188,6 @@ export function Composer({
   const { images, imageReason, filePicker, add: addImages, pick: pickPhotos, retry, remove, drop: dropImages, imagesChanged } = useImages(
     choices, threadId, inFlight, clearAttempt, setCarriedError, carried?.images,
   )
-  useComposerInbox(({ text, images: offered }) => {
-    clearAttempt()
-    setPrompt(now => now.trim() === '' ? text : `${now.trimEnd()}\n\n${text}`)
-    if (offered.length > 0) addImages(offered)
-    messageBox.current?.focus()
-  })
   const busy = sending || running !== null
   const { settings, note, choose: chooseSetting, switching, error: settingsError, resetError: resetSettingsError } =
     useSessionSettings(choices, busy, threadId, clearAttempt, threadId === null ? harness : undefined)
@@ -208,7 +211,7 @@ export function Composer({
     settings !== null &&
     (('draft' in to && to.selectableModels === true) || effortsKnown(choices, settings.model)) &&
     sendable(choices, settings)
-  const canSendText = (text: string) => ready && !inFlight && (text.trim() !== '' || images.length > 0) &&
+  const canSendText = (text: string) => ready && !inFlight && !preparing && (text.trim() !== '' || images.length > 0 || marked.length > 0) &&
     !images.some(image => image.error !== undefined) && (anchorRecovery === null || running === null)
   const canSend = canSendText(prompt)
 
@@ -223,9 +226,30 @@ export function Composer({
     setSlashFromMenu(false)
     setCarriedError(null)
     resetSettingsError()
-    deliver({ text, settings, pointed, planId, images }, withoutAnchor)
+    if (marked.length === 0) {
+      sentMarks.current = null
+      deliver({ text, settings, pointed, planId, images }, withoutAnchor)
+      return true
+    }
+    // The page's marks go with the person's words: their picture is taken now, as they stand.
+    setPreparing(true)
+    void prepareMarks().then(marks => {
+      sentMarks.current = marks
+      const words = [text, marks?.text].filter(Boolean).join('\n\n')
+      const pictures = imageReason === null ? marks?.images ?? [] : []
+      deliver({ text: words, settings, pointed, planId, images: [...images, ...pictures] }, withoutAnchor)
+    }).catch(setCarriedError).finally(() => setPreparing(false))
     return true
   }
+  useComposerInbox({
+    receive: ({ text, images: offered }) => {
+      clearAttempt()
+      if (text !== '') setPrompt(now => now.trim() === '' ? text : `${now.trimEnd()}\n\n${text}`)
+      if (offered.length > 0) addImages(offered)
+      messageBox.current?.focus()
+    },
+    send: () => { if (!submit()) messageBox.current?.focus() },
+  })
 
   const dictation = useDictation((words, send) => {
     const text = prompt.trim() === '' ? words : `${prompt.trimEnd()} ${words}`
@@ -265,6 +289,7 @@ export function Composer({
           onChange={e => { addImages(Array.from(e.target.files ?? [])); e.target.value = '' }}
         />
         <RequestWait pending={inFlight || switching || stopping} requestKey={stopping?'stop':switching?'settings':'send'} />
+        <MarkChips disabled={inFlight || preparing} />
         <PendingImages
           images={images}
           threadId={threadId}

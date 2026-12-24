@@ -3473,6 +3473,7 @@ dependencies = [
  "eventsource-stream",
  "futures-util",
  "getrandom 0.3.4",
+ "javascriptcore-rs",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",

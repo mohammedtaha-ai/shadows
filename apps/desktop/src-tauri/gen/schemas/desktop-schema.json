@@ -207,6 +207,24 @@
           "markdownDescription": "Enables the browser_act command without any pre-configured scope."
         },
         {
+          "description": "Enables the browser_mark command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-mark",
+          "markdownDescription": "Enables the browser_mark command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_mark_change command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-mark-change",
+          "markdownDescription": "Enables the browser_mark_change command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_mark_picture command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-mark-picture",
+          "markdownDescription": "Enables the browser_mark_picture command without any pre-configured scope."
+        },
+        {
           "description": "Enables the browser_navigate command without any pre-configured scope.",
           "type": "string",
           "const": "allow-browser-navigate",
@@ -217,18 +235,6 @@
           "type": "string",
           "const": "allow-browser-open",
           "markdownDescription": "Enables the browser_open command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the browser_pick command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-browser-pick",
-          "markdownDescription": "Enables the browser_pick command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the browser_pick_stop command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-browser-pick-stop",
-          "markdownDescription": "Enables the browser_pick_stop command without any pre-configured scope."
         },
         {
           "description": "Enables the browser_picture command without any pre-configured scope.",
@@ -453,6 +459,24 @@
           "markdownDescription": "Denies the browser_act command without any pre-configured scope."
         },
         {
+          "description": "Denies the browser_mark command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-mark",
+          "markdownDescription": "Denies the browser_mark command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_mark_change command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-mark-change",
+          "markdownDescription": "Denies the browser_mark_change command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_mark_picture command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-mark-picture",
+          "markdownDescription": "Denies the browser_mark_picture command without any pre-configured scope."
+        },
+        {
           "description": "Denies the browser_navigate command without any pre-configured scope.",
           "type": "string",
           "const": "deny-browser-navigate",
@@ -463,18 +487,6 @@
           "type": "string",
           "const": "deny-browser-open",
           "markdownDescription": "Denies the browser_open command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the browser_pick command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-browser-pick",
-          "markdownDescription": "Denies the browser_pick command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the browser_pick_stop command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-browser-pick-stop",
-          "markdownDescription": "Denies the browser_pick_stop command without any pre-configured scope."
         },
         {
           "description": "Denies the browser_picture command without any pre-configured scope.",

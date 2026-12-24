@@ -1,6 +1,6 @@
 //! The browser pane's commands. Only the main page has them; a page in the pane has none.
-use crate::browser::{Act, Browser, Picture, Place, View};
-use std::sync::Arc;
+use crate::browser::{Act, Browser, MarkChange, Picture, Place, View};
+use std::{collections::HashMap, sync::Arc};
 use tauri::Manager;
 
 type Desktop<'a> = tauri::State<'a, Arc<crate::app::DesktopApp>>;
@@ -64,20 +64,36 @@ pub async fn browser_picture(
     let browser = owned(&webview, &desktop)?;
     browser.picture(webview.app_handle(), tab).await
 }
+/// Starts marking the page. `theme` is the shell's own colours, `next` the first number.
 #[tauri::command]
-pub async fn browser_pick(
+pub async fn browser_mark(
     webview: tauri::Webview,
     desktop: Desktop<'_>,
     tab: u32,
-) -> Result<Option<Picture>, String> {
+    theme: HashMap<String, String>,
+    next: u32,
+) -> Result<(), String> {
     let browser = owned(&webview, &desktop)?;
-    browser.pick(webview.app_handle(), tab).await
+    browser.mark(webview.app_handle(), tab, theme, next).await
 }
 #[tauri::command]
-pub async fn browser_pick_stop(
+pub async fn browser_mark_change(
     webview: tauri::Webview,
     desktop: Desktop<'_>,
+    tab: u32,
+    change: MarkChange,
 ) -> Result<(), String> {
-    owned(&webview, &desktop)?.stop_picking();
-    Ok(())
+    let browser = owned(&webview, &desktop)?;
+    let app = webview.app_handle();
+    browser.change_marks(app, tab, change).await
+}
+#[tauri::command]
+pub async fn browser_mark_picture(
+    webview: tauri::Webview,
+    desktop: Desktop<'_>,
+    tab: u32,
+    last: bool,
+) -> Result<Picture, String> {
+    let browser = owned(&webview, &desktop)?;
+    browser.marks_picture(webview.app_handle(), tab, last).await
 }

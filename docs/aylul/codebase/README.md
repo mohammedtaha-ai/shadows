@@ -12,6 +12,7 @@ Mobile and semantic project-context integration remain future paths.
 | --- | --- | --- |
 | `.github/workflows/aylul.yml` | Desktop automated gate | Desktop job runs test typechecking (`apps/desktop/tsconfig.test.json`), top-level Node tests, companion unit/source-boundary and production-boundary suites plus native/hook/sidecar checks; separate Windows companion browser job installs Chrome; `RECORD_PURPLE`, `EXPORT_COLORS` and native acceptance scripts stay opt-in; shared-main native parity runs in the root web CI job |
 | `apps/desktop/src-tauri/src/browser/` | The browser pane: web pages in web views of their own over the place the web panel leaves; which addresses they reach, their picture, and sharing them with the agent on Windows | Pages have no capability (`tests/native-acl.test.mjs`) |
+| `apps/desktop/src-tauri/src/browser/marks.js`, `marks.rs` | The marks a person draws on a page: drawn beside it in a world it cannot see, read back within limits | `web/src/app/page-marks/` holds them until they are sent |
 | `apps/desktop/src-tauri/src/core_connection/programs.rs` | First run: the programs found on this machine and the configuration made of them | `crates/shadows-setup` finds them |
 | `apps/desktop/src-tauri/src/presence/appearance_tests.rs` | Opaque companion appearance regressions | Presence contract |
 | `apps/desktop/src-tauri/src/presence/core_client/` | The companion's only Core HTTP client: blocking binding reads and submission writes, async observer reads and SSE | Presence contract |

@@ -3,22 +3,29 @@
 import { useEffect, useRef } from 'react'
 
 export interface ComposerOffer { readonly text: string; readonly images: File[] }
-type Receive = (offer: ComposerOffer) => void
+interface Box { readonly receive: (offer: ComposerOffer) => void; readonly send: () => void }
 
-const boxes: Receive[] = []
+const boxes: Box[] = []
 
 /** Answers whether a message box took it. */
 export function offerToComposer(offer: ComposerOffer): boolean {
   const box = boxes.at(-1)
-  box?.(offer)
+  box?.receive(offer)
   return box !== undefined
 }
 
-export function useComposerInbox(receive: Receive): void {
-  const latest = useRef(receive)
-  useEffect(() => { latest.current = receive })
+/** Presses the open message box's Send; answers whether there is one. */
+export function sendComposer(): boolean {
+  const box = boxes.at(-1)
+  box?.send()
+  return box !== undefined
+}
+
+export function useComposerInbox(open: Box): void {
+  const latest = useRef(open)
+  useEffect(() => { latest.current = open })
   useEffect(() => {
-    const box: Receive = offer => latest.current(offer)
+    const box: Box = { receive: offer => latest.current.receive(offer), send: () => latest.current.send() }
     boxes.push(box)
     return () => { boxes.splice(boxes.indexOf(box), 1) }
   }, [])
