@@ -114,6 +114,7 @@ describe('the plan in the conversation', () => {
 
     await act(async () => resize(a.container.querySelector('[data-shell-body]')!, 700, 620))
     await click('Side panel')
+    await click('Close Activity tab')
     await click('Plan')
     expect(a.calls).not.toContain('GET /api/workflows/w2')
     await click('Router Onboarding')
