@@ -75,7 +75,7 @@ impl Codebase {
         if words.is_empty() {
             return Ok(found.answer(index, limit));
         }
-        let all = Self::terms(&words, " AND ");
+        let all = Self::terms(&words, " AND ", false);
         let tiers = [
             (SymbolMatch::Name, format!("{{name}} : ({all})")),
             (
@@ -97,10 +97,20 @@ impl Codebase {
                     .await?;
                 found.add(*how, rows);
             }
+            if !tests && found.hits.is_empty() {
+                // "login" where the code says `sign_in`: a word's neighbours, never
+                // mixed into an answer its own words gave.
+                let said = Self::terms(&words, " AND ", true);
+                let expression = format!("{{name parent path}} : ({said})");
+                let rows = store
+                    .symbols_matching(project, &expression, &prefix, false, room)
+                    .await?;
+                found.add(SymbolMatch::Some, rows);
+            }
             if !tests && words.len() > 1 && found.hits.len() < ENOUGH {
                 let some = format!(
                     "{{name parent path doc}} : ({})",
-                    Self::terms(&words, " OR ")
+                    Self::terms(&words, " OR ", false)
                 );
                 let rows = store
                     .symbols_matching(project, &some, &prefix, false, room)
@@ -138,15 +148,23 @@ impl Codebase {
 
     /// The words as an FTS5 expression: each by its stem, a word of four letters
     /// or more also as the start of a longer one (`auth` finds `authenticate`).
-    fn terms(words: &[String], joined: &str) -> String {
+    /// With `neighbours`, a word also stands for the others that mean the same.
+    fn terms(words: &[String], joined: &str, neighbours: bool) -> String {
         let terms: Vec<String> = words
             .iter()
-            .map(|w| {
-                if w.chars().count() >= 4 {
-                    format!("(\"{w}\" OR \"{w}\" *)")
-                } else {
-                    format!("\"{w}\"")
+            .map(|word| {
+                let mut said = vec![word.as_str()];
+                if neighbours {
+                    said.extend(Words::same_as(word).iter().filter(|w| *w != word));
                 }
+                let said: Vec<String> = said
+                    .into_iter()
+                    .map(|w| match w.chars().count() {
+                        ..4 => format!("\"{w}\""),
+                        _ => format!("\"{w}\" OR \"{w}\" *"),
+                    })
+                    .collect();
+                format!("({})", said.join(" OR "))
             })
             .collect();
         terms.join(joined)

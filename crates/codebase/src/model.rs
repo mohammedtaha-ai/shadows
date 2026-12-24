@@ -292,7 +292,7 @@ pub enum SymbolMatch {
     Place,
     /// Every word is in one of those, its signature or its doc.
     Text,
-    /// Some of the words are.
+    /// Some of the words are, or words that mean the same: a guess.
     Some,
 }
 

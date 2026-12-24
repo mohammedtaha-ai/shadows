@@ -763,6 +763,9 @@ async fn words_find_code_no_task_recorded_and_follow_the_file_as_it_changes() {
         assert_eq!(hit.signature, "def send_report(self, id)");
         assert!(first.owner.is_some());
     }
+    // The code never says "deliver": its neighbour does.
+    let answer = f.ask("deliver report").await;
+    assert_eq!(answer.code[0].path, "db/mail/service.py");
     f.write("db/mail/service.py", "def renamed():\n    pass\n");
     f.core.codebase().scan_for_test(&f.project).await.unwrap();
     let answer = f.ask("ReportMailer").await;

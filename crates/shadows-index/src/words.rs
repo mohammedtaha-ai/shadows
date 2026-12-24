@@ -56,7 +56,46 @@ const EMPTY: &[&str] = &[
     "with",
 ];
 
+/// Words one project writes for what another calls by a neighbour's name. Each row
+/// is one meaning a person asks for and code names in several ways.
+const SAME: &[&[&str]] = &[
+    &["login", "signin", "auth", "authenticate", "session"],
+    &["logout", "signout"],
+    &["signup", "register", "registration"],
+    &["send", "deliver", "dispatch", "notify"],
+    &["mail", "email", "smtp"],
+    &["delete", "remove", "destroy"],
+    &["create", "add", "insert", "new"],
+    &["edit", "update", "change", "modify"],
+    &["search", "find", "lookup", "query", "filter"],
+    &["image", "picture", "photo", "avatar"],
+    &[
+        "settings",
+        "preferences",
+        "config",
+        "configuration",
+        "options",
+    ],
+    &["color", "colour", "theme", "palette"],
+    &["payment", "pay", "checkout", "billing", "invoice"],
+    &["upload", "attach", "attachment"],
+    &["permission", "role", "access", "policy"],
+    &["user", "account", "member", "profile"],
+    &["home", "dashboard", "landing"],
+    &["menu", "nav", "navigation", "sidebar"],
+    &["popup", "modal", "dialog"],
+];
+
 impl Words {
+    /// The other words code may use for `word`, for a question its own words do not
+    /// answer.
+    pub fn same_as(word: &str) -> &'static [&'static str] {
+        SAME.iter()
+            .find(|row| row.contains(&word))
+            .copied()
+            .unwrap_or_default()
+    }
+
     /// `HTTPServer2.sendReport` is `http server2 send report`.
     pub fn of(text: &str) -> Vec<String> {
         let mut words = Vec::new();
