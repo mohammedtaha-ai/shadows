@@ -103,7 +103,7 @@ impl EventsStore {
                                'PermissionsChanged',
                                'MessageAdded', 'DesignElementChanged', 'CodeRecordChanged',
                                'MockupSaved', 'MockupApproved',
-                               'TaskProgressChanged', 'ThreadRetitled', 'ThreadRemoved',
+                               'TaskProgressChanged', 'TaskSplitChanged', 'ThreadRetitled', 'ThreadRemoved',
                                'OperationCompleted', 'OperationFailed',
                                'OperationCancelled', 'OperationInterrupted',
                                'RecheckStarted', 'RecheckFinished', 'ProjectChangeNoted')

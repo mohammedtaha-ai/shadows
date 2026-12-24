@@ -5,7 +5,7 @@
 //! plan and no source code enters it. A consumer is a planned reference to a
 //! use, never a place in source.
 use crate::task_contract::{ContractRules, ContractSource, ContractTarget, ResolvedContract};
-use crate::{Plans, PlansError, TaskContract, WorkflowId, WorkflowState};
+use crate::{TaskLabel, Plans, PlansError, TaskContract, WorkflowId, WorkflowState};
 
 /// Which part of a task's contract a question is about. Symbols and outputs
 /// are the task's own; a use is one source the task declares.
@@ -77,7 +77,9 @@ impl Plans {
         if plan.state != WorkflowState::Frozen {
             return Err(core_db::StorageError::NotFound("workflow").into());
         }
-        let content = plan.content();
+        let (content, approved) = (plan.content(), plan.approved_content());
+        // Others use a divided task's outputs by its own number, whichever part makes them.
+        let whole = TaskLabel(task).whole();
         let own = content
             .tasks
             .get(&task)
@@ -87,7 +89,7 @@ impl Plans {
         let outputs = |ids: Vec<&String>| -> Vec<ContractSource> {
             ids.into_iter()
                 .map(|id| ContractSource::Task {
-                    target: ContractTarget::Local { task },
+                    target: ContractTarget::Local { task: whole },
                     output: id.clone(),
                 })
                 .collect()
@@ -105,7 +107,7 @@ impl Plans {
                 let ids = contract
                     .map(|c| c.produces.iter().map(|o| &o.id).collect())
                     .unwrap_or_default();
-                let resolved = ContractRules::resolved(&content, task);
+                let resolved = ContractRules::resolved(contract, &approved);
                 (contract.cloned(), resolved, producers, outputs(ids))
             }
             ContractSelector::Symbol { symbol_id } => {
@@ -150,7 +152,7 @@ impl Plans {
                 if !c.uses.iter().any(|u| &u.source == source) {
                     return Err(invalid(format!("T{task} declares no such use")));
                 }
-                let resolved = ContractRules::resolved(&content, task)
+                let resolved = ContractRules::resolved(contract, &approved)
                     .into_iter()
                     .filter(|r| &r.reference == source)
                     .collect();
@@ -161,7 +163,7 @@ impl Plans {
                 (None, resolved, producers, vec![source.clone()])
             }
         };
-        let all = ContractRules::consumers(&content, task, &wanted);
+        let all = ContractRules::consumers(&approved, whole, &wanted);
         let from = after.unwrap_or(0) as usize;
         if from > all.len() {
             return Err(invalid(format!(

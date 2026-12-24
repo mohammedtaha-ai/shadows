@@ -89,11 +89,15 @@ impl ContractRules {
         out
     }
 
-    /// The uses of `task`, in their stored order, each with what its producer
+    /// The uses of `contract`, in their stored order, each with what its producer
     /// promises. A use that does not resolve keeps its reference and has no
     /// title, symbol or artifact.
-    pub(super) fn resolved(content: &PlanContent, task: u32) -> Vec<ResolvedContract> {
-        let Some(contract) = content.tasks.get(&task).and_then(|t| t.contract.as_ref()) else {
+    /// `approved` is where a producer promised it: dividing a task moves none of its outputs.
+    pub(super) fn resolved(
+        contract: Option<&TaskContract>,
+        approved: &PlanContent,
+    ) -> Vec<ResolvedContract> {
+        let Some(contract) = contract else {
             return Vec::new();
         };
         contract
@@ -110,7 +114,7 @@ impl ContractRules {
                     target: ContractTarget::Local { task: p },
                     output,
                 } = &u.source
-                    && let Some(producer) = content.tasks.get(p)
+                    && let Some(producer) = approved.tasks.get(p)
                     && let Some(made) = producer.contract.as_ref()
                     && let Some(out) = made.produces.iter().find(|x| &x.id == output)
                 {

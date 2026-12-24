@@ -65,8 +65,8 @@ async fn live_versions_in(
         let live = match frozen {
             Some((id, version, _)) => {
                 let workflow_id = WorkflowId::from_recorded(id);
-                let tasks = TaskRows::tasks_of(conn, &workflow_id)
-                    .await?
+                let (tasks, _) = TaskRows::working(conn, &workflow_id).await?;
+                let tasks = tasks
                     .into_iter()
                     .map(|task| LiveTask {
                         ownership: crate::TaskOwnership::resolve(layout, &task.content),

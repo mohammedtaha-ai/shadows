@@ -66,7 +66,10 @@ impl PlansStore {
             })?
             .content
             .clone();
-        let contracts = crate::task_contract::ContractRules::resolved(&plan.content(), number);
+        let contracts = crate::task_contract::ContractRules::resolved(
+            task.contract.as_ref(),
+            &plan.approved_content(),
+        );
         let phase = phase_id
             .map(|id| {
                 task.phases

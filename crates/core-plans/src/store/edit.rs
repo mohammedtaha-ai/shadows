@@ -292,6 +292,7 @@ impl PlansStore {
                     .bind(workflow.as_str())
                     .execute(&mut *conn)
                     .await?;
+                    crate::Plans::carry_splits_in(conn, &plan, &ts).await?;
                     let actor = approver.actor();
                     let thread = match &plan.written_by {
                         WrittenBy::Planner {

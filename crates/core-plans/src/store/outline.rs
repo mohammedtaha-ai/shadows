@@ -37,20 +37,21 @@ impl Plans {
             );
             let mut needs: std::collections::HashMap<u32, Vec<_>> =
                 std::collections::HashMap::new();
-            for link in TaskRows::links_of(conn, &workflow_id).await? {
+            let (tasks, links) = TaskRows::working(conn, &workflow_id).await?;
+            for link in links {
                 if link.kind == crate::LinkKind::Needs {
                     needs.entry(link.task).or_default().push(link.after);
                 }
             }
             let mut ownership = Vec::new();
-            let tasks = TaskRows::tasks_of(conn, &workflow_id)
-                .await?
+            let tasks = tasks
                 .into_iter()
                 .map(|task| {
                     ownership.push(TaskOwnership::resolve(layout, &task.content));
                     let number = task.content.number;
                     TaskOutline {
                         number,
+                        part_of: task.part_of,
                         title: task.content.title,
                         needs: needs.remove(&number).unwrap_or_default(),
                         elements: task
