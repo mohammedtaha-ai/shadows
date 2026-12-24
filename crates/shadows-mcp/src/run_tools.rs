@@ -214,7 +214,7 @@ impl Shadows {
                        What no part takes stays with the task, which keeps its number, waits \
                        for its parts and then closes. A part is a task like any other: part 1 \
                        of T12 is T12.1, and the number the answer gives it is what the other \
-                       tools take."
+                       tools take. links in the answer says what each waits for."
     )]
     async fn task_split(
         &self,
@@ -234,7 +234,9 @@ impl Shadows {
                 let divided: Vec<_> = (plan.tasks.iter())
                     .filter(|t| t.content.number == task || t.part_of == Some(task))
                     .collect();
-                json!({ "tasks": divided })
+                let own = |number: &u32| divided.iter().any(|t| t.content.number == *number);
+                let links: Vec<_> = plan.links.iter().filter(|link| own(&link.task)).collect();
+                json!({ "tasks": divided, "links": links })
             })
             .map_err(Refusal::from),
         )

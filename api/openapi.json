@@ -11635,7 +11635,7 @@
             "type": "string"
           },
           "needs": {
-            "description": "The parts that must be done before this one, by their place in the list: 1 for the first.",
+            "description": "The parts that must be done before this one starts, by their place in the list: [1, 3]\nfor the first and the third.",
             "items": {
               "format": "int32",
               "minimum": 0,

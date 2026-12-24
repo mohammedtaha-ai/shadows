@@ -84,7 +84,8 @@ pub struct SplitPart {
     /// Ids of the task's checks.
     #[serde(default)]
     pub checks: Vec<String>,
-    /// The parts that must be done before this one, by their place in the list: 1 for the first.
+    /// The parts that must be done before this one starts, by their place in the list: [1, 3]
+    /// for the first and the third.
     #[serde(default)]
     pub needs: Vec<u32>,
 }

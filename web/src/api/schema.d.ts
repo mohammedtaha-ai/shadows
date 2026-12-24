@@ -5928,7 +5928,10 @@ export interface components {
             files?: string[];
             /** @description What this part is for, when its title does not say enough. */
             goal?: string;
-            /** @description The parts that must be done before this one, by their place in the list: 1 for the first. */
+            /**
+             * @description The parts that must be done before this one starts, by their place in the list: [1, 3]
+             *     for the first and the third.
+             */
             needs?: number[];
             /** @description Ids of the task's symbols. */
             symbols?: string[];
