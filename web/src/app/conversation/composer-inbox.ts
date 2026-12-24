@@ -14,12 +14,20 @@ export function offerToComposer(offer: ComposerOffer): boolean {
   return box !== undefined
 }
 
+/** Words for the message box of the page being opened; the first box to appear takes them. */
+let next: ComposerOffer | undefined
+export function offerToNextComposer(offer: ComposerOffer): void {
+  next = offer
+}
+
 export function useComposerInbox(receive: Receive): void {
   const latest = useRef(receive)
   useEffect(() => { latest.current = receive })
   useEffect(() => {
     const box: Receive = offer => latest.current(offer)
     boxes.push(box)
+    if (next !== undefined) box(next)
+    next = undefined
     return () => { boxes.splice(boxes.indexOf(box), 1) }
   }, [])
 }
