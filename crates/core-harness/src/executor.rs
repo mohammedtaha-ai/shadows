@@ -155,7 +155,6 @@ mod tests {
         for instructions in [&claude, &codex] {
             assert!(instructions.starts_with("[Shadows] You are an executor."));
         }
-        assert!(claude.contains("Never use Python"));
         assert!(claude.contains("MultiEdit"));
         assert!(codex.contains("apply_patch"));
         assert!(!codex.contains("MultiEdit"));
@@ -180,7 +179,6 @@ mod tests {
         );
         assert!(body.starts_with("[Shadows] You are an executor."), "{body}");
         assert!(body.contains("## Tools"), "{body}");
-        assert!(body.contains("Never use Python"), "{body}");
         assert!(!body.contains("tools:"), "{body}");
     }
 

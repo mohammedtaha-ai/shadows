@@ -40,7 +40,7 @@ async fn a_designer_settles_the_identity_and_draws_its_own_screen_with_no_plan()
     let saved = listening::ok(
         &designer,
         "mockup_save",
-        json!({"command_id":"draw","mockups":[{"screen":screen,"files":[
+        json!({"command_id":"draw","mockups":[{"screen":screen["id"],"files":[
             {"path":"index.html","encoding":"utf8","content":"<main>Home</main>"}]}]}),
     )
     .await;

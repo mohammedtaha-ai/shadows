@@ -119,7 +119,7 @@ async fn indexing_follows_the_files() {
     w("sub/.gitignore", "gen.rs\n"); // no .git anywhere
     w("sub/gen.rs", "fn hidden_by_nested_ignore() {}\n");
     w("big.rs", &"// x\n".repeat(300_000)); // > 1 MB
-    w("notes.md", "not code\n"); // no language
+    w("notes.xyz", "not code\n"); // no language
 
     core.codebase().scan_for_test(&project).await.unwrap();
     let s = core.codebase().status(&project).await.unwrap();
