@@ -81,7 +81,13 @@ impl Found {
     }
 
     /// The configuration of these programs, with a database and settings of its own in `root`.
-    pub fn configuration(&self, root: &Path) -> Result<LaunchConfig, Failure> {
+    /// `origin` is the address used so far: a Core that still runs there has this database, and
+    /// a second one beside it, on another port, would write to it too.
+    pub fn configuration(
+        &self,
+        root: &Path,
+        origin: Option<String>,
+    ) -> Result<LaunchConfig, Failure> {
         let needed = |id| self.path(id).ok_or("core_programs_missing");
         fs::create_dir_all(root).map_err(|_| "core_config_unavailable")?;
         let db = root.join("shadows.sqlite3");
@@ -105,7 +111,7 @@ impl Found {
             adapter: needed("adapter")?,
             harness: needed("claude")?,
             aylul_config,
-            origin: format!("http://127.0.0.1:{}", port()),
+            origin: origin.unwrap_or_else(|| format!("http://127.0.0.1:{}", port())),
             codex: self.path("codex").filter(|_| self.codex_signed_in),
             codex_home: self.codex_signed_in.then(|| self.codex_home.clone()),
         })
@@ -236,11 +242,11 @@ mod tests {
             codex_home: root.path().join("codex-home"),
             codex_signed_in: false,
         };
-        let made = all.configuration(root.path()).unwrap();
+        let made = all.configuration(root.path(), None).unwrap();
         assert!(made.normalized().is_ok());
         all.programs[2].path = None;
         assert_eq!(
-            all.configuration(root.path()).err(),
+            all.configuration(root.path(), None).err(),
             Some("core_programs_missing")
         );
     }

@@ -73,7 +73,8 @@ pub async fn use_found_programs(
     main_only(&window)?;
     let connection = desktop.connection().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let config = Found::look(connection.root()).configuration(connection.root())?;
+        let origin = connection.configured().map(|config| config.origin);
+        let config = Found::look(connection.root()).configuration(connection.root(), origin)?;
         let changed = connection.save(config)?;
         tauri::async_runtime::spawn_blocking(move || connection.retry());
         Ok(changed)
