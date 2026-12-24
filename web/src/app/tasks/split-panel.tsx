@@ -28,13 +28,14 @@ export function SplitPanel({ projectId, plan, task, run }: {
   const begun = run.done || run.latest?.state === 'running' || run.latest?.state === 'committed'
   const current = plan.state === 'Frozen' && plan.next === null && plan.plan_state === 'Active'
   if (task.part_of != null) {
-    return <p className="border-b border-border px-6 py-2 text-xs text-muted-foreground">
+    return <p className="mx-auto w-full max-w-5xl px-4 sm:px-8 pb-3 text-xs text-muted-foreground">
       One part of <TaskLink projectId={projectId} plan={plan} task={task.part_of} />
     </p>
   }
   if (split === undefined && (begun || !current)) return null
   return (
-    <section aria-label="Parts" className="border-b border-border px-6 py-3 text-sm">
+    <section aria-label="Parts" className="mx-auto w-full max-w-5xl px-4 sm:px-8 pb-4 text-sm">
+      <div className="rounded-xl border border-border bg-card px-4 py-3">
       {split === undefined ? (
         <div className="flex flex-wrap items-center gap-3">
           <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Split aria-hidden className="size-3.5" />Split</Button>
@@ -42,6 +43,7 @@ export function SplitPanel({ projectId, plan, task, run }: {
         </div>
       ) : <Parts projectId={projectId} plan={plan} task={task.number} parts={split.parts} run={run}
         onSplitMore={current && !begun ? () => setOpen(true) : undefined} />}
+      </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="flex max-h-[85vh] w-full max-w-3xl flex-col sm:max-w-3xl">
           {open && <SplitDialog plan={plan} task={task} onDone={() => setOpen(false)} />}
@@ -84,7 +86,7 @@ function Parts({ projectId, plan, task, parts, run, onSplitMore }: {
   }
   return <>
     <div className="flex flex-wrap items-center gap-2">
-      <h3 className="mr-auto text-2xs font-semibold tracking-wider text-faint-foreground uppercase">Its parts</h3>
+      <h3 className="me-auto text-sm font-semibold">Its parts</h3>
       {onSplitMore && <Button size="sm" variant="ghost" onClick={onSplitMore}>Split what is left</Button>}
       {untouched && <Button size="sm" variant="ghost" onClick={() => setAsking(true)}>Put back together</Button>}
     </div>

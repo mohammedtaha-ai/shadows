@@ -36,10 +36,10 @@ export function MapPartDetails({content,projectId,groups=[]}: {
       title:`${content.title} contract`,text:`${content.contract?.header ?? ''}\n${content.contract?.rules.join('\n') ?? ''}`,
     })}>View contract</Button>}
     {panel && <aside role="dialog" aria-label={panel.title}
-      className="fixed right-0 top-0 z-50 h-screen w-[min(40rem,90vw)] overflow-auto border-l bg-card p-5 shadow-xl">
+      className="fixed end-0 top-0 z-50 h-screen w-[min(40rem,90vw)] overflow-auto border-s border-border bg-card p-5 text-foreground shadow-xl">
       <Button size="sm" onClick={() => setPanel(null)}>Close inspection</Button>
       <h3 className="my-3 font-medium" dir="auto">{panel.title}</h3>
-      <pre dir="auto" className="whitespace-pre-wrap break-words">{panel.text}</pre>
+      <pre dir="auto" className="font-mono text-xs whitespace-pre-wrap break-words">{panel.text}</pre>
     </aside>}
   </div>
 }

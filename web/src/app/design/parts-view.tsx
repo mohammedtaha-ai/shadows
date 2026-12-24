@@ -15,6 +15,9 @@ import { PartEditor } from './part-editor'
 import { usePartPages } from '@/api/design'
 import { MapPartDetails } from './map-part-details'
 import { MapCanvas } from './map-canvas'
+import { ChevronRight, CornerDownRight, Plus } from 'lucide-react'
+import { cn } from 'cn'
+import { Nothing, Section } from '../home/section'
 
 export function PartsView({ projectId, selected }: { projectId: string; selected?: string }) {
   const [destination, setDestination] = useState<Part | null>(null)
@@ -30,37 +33,40 @@ export function PartsView({ projectId, selected }: { projectId: string; selected
   for (const p of pending) if (p.thread_id !== null) counts.set(p.thread_id,(counts.get(p.thread_id) ?? 0)+1)
   const detail = useQuery({ ...partQuery(projectId, selected ?? ''), enabled: selected !== undefined })
   const tasks = useQuery({ ...projectStateQuery(projectId, selected), enabled: selected !== undefined })
-  return <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+  const side = selected !== undefined || (creating && approved === true)
+  return <div className={cn('grid min-w-0 gap-6', side && 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
     <section className="min-w-0 space-y-3" aria-label="Project parts">
       {!approved && !stage.isPending && !proposals.isPending && stage.error === null && proposals.error === null &&
-        <p>The first map comes from the Planner or an external agent. Ask for it in a conversation or from your agent.</p>}
-      {pending.length > 0 && <aside role="status" className="rounded border p-3 text-sm">
-        {pending.length} map {pending.length === 1 ? 'proposal awaits' : 'proposals await'} your approval
-        <ul>{[...counts].map(([threadId,count]) => <li key={threadId}><Link
-          to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}>
+        <Nothing>The first map comes from the Planner or an external agent. Ask for it in a conversation or from your agent.</Nothing>}
+      {pending.length > 0 && <aside role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+        <p className="font-medium">{pending.length} map {pending.length === 1 ? 'proposal awaits' : 'proposals await'} your approval</p>
+        <ul className="mt-1 text-xs text-muted-foreground">{[...counts].map(([threadId,count]) => <li key={threadId}><Link
+          to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}} className="hover:text-foreground hover:underline">
           {threads.data?.find(t => t.id === threadId)?.title ?? 'a conversation'} · {count} pending</Link></li>)}</ul>
       </aside>}
       <WaitingLink projectId={projectId} kind="map" />
-      {(stage.data?.drift?.length ?? 0) > 0 && <aside aria-label="Map drift" className="rounded border p-3">
-        <h3>Drift</h3><ul>{stage.data?.drift?.map(d => <li key={d} dir="auto">{d}</li>)}</ul></aside>}
-      {stage.data && stage.data.map_revision > 0 && stage.data.missing.length > 0 && <aside role="status" className="rounded border p-3">
+      {(stage.data?.drift?.length ?? 0) > 0 && <aside aria-label="Map drift" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+        <h3 className="font-medium">Drift</h3><ul className="mt-1 text-xs">{stage.data?.drift?.map(d => <li key={d} dir="auto">{d}</li>)}</ul></aside>}
+      {stage.data && stage.data.map_revision > 0 && stage.data.missing.length > 0 && <aside role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
         Missing mandatory parts: {stage.data?.missing.join(', ')}
       </aside>}
       {stage.error && <ErrorLine error={stage.error} />}{proposals.error && <ErrorLine error={proposals.error} />}
-      <div className="flex flex-wrap gap-2">{approved && <Button size="sm" onClick={() => setCreating(true)}>Create part</Button>}
-        <Button size="sm" variant="secondary" onClick={() => setDestination(null)}>Use project root</Button></div>
-      <p className="text-sm text-muted-foreground">Destination: {destination?.content.title ?? 'Project root'}. Choose a part in the tree to create or move inside it.</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" onClick={() => setCanvas(!canvas)}>{canvas ? 'Show list' : 'Show canvas'}</Button>
+        {approved && <Button size="lg" onClick={() => setCreating(true)}><Plus aria-hidden />Create part</Button>}
+        <Button size="lg" variant="outline" onClick={() => setCanvas(!canvas)}>{canvas ? 'Show list' : 'Show canvas'}</Button>
         {selected && <Link to="/projects/$projectId/workspace" params={{projectId}} search={{view:'map'}}
           className="text-sm text-accent-line hover:underline">Project root</Link>}
+        {destination !== null && <span className="ms-auto flex items-center gap-2 text-xs text-muted-foreground">
+          Destination: {destination.content.title}
+          <Button size="xs" variant="ghost" onClick={() => setDestination(null)}>Use project root</Button>
+        </span>}
       </div>
       {canvas ? detail.data?.part && selected
         ? <MapBranch key={selected} projectId={projectId} selected={detail.data.part} />
         : <MapScope projectId={projectId} branch={roots} />
         : <BranchRows projectId={projectId} branch={roots} choose={setDestination} />}
     </section>
-    <section className="min-w-0 space-y-4">
+    {side && <section className="min-w-0 space-y-4">
       {creating && approved && <PartEditor key="create" projectId={projectId} destination={destination} onCreated={() => setCreating(false)} />}
       {selected !== undefined && detail.isPending && <SkeletonContent label="Loading part…" layout="form" />}
       {detail.error !== null && <ErrorLine error={detail.error} />}
@@ -69,12 +75,10 @@ export function PartsView({ projectId, selected }: { projectId: string; selected
         className="inline-flex text-sm text-accent-line hover:underline">Plan from here</Link>}
       {selected !== undefined && detail.data !== undefined && <PartTasks projectId={projectId} read={tasks} />}
       {detail.data !== undefined && <PartEditor key={selected} projectId={projectId} saved={detail.data} destination={destination} />}
-      {selected !== undefined && detail.data !== undefined && <section aria-label="Selected part children" className="space-y-2">
-        <h3 className="text-sm font-medium">Children</h3>
-        <Branch key={selected} projectId={projectId} parent={selected} choose={setDestination} />
+      {selected !== undefined && detail.data !== undefined && <section aria-label="Selected part children">
+        <Section title="Children"><Branch key={selected} projectId={projectId} parent={selected} choose={setDestination} /></Section>
       </section>}
-      {!creating && selected === undefined && <p className="text-sm text-muted-foreground">Open a part to inspect its design and linked plans.</p>}
-    </section>
+    </section>}
   </div>
 }
 
@@ -114,8 +118,8 @@ function MapScope({projectId,branch,selected}: {
   return <div className="space-y-2">
     {branch.pending && <SkeletonContent label="Loading map parts…" layout="graph" />}
     {branch.error && <ErrorLine error={branch.error} />}
-    {!branch.pending && !branch.error && parts.length === 0 && <p>No parts recorded yet.</p>}
-    {parts.length > 0 && <Button size="sm" variant="secondary" aria-pressed={overlay}
+    {!branch.pending && !branch.error && parts.length === 0 && <Nothing>No parts recorded yet.</Nothing>}
+    {parts.length > 0 && <Button size="sm" variant="ghost" className="text-muted-foreground" aria-pressed={overlay}
       onClick={() => setOverlay(!overlay)}>{overlay ? 'Hide allowed dependencies' : 'Show allowed dependencies'}</Button>}
     {overlay && standards.isPending && <SkeletonContent label="Loading allowed dependencies…" />}
     {overlay && standards.error && <ErrorLine error={standards.error} />}
@@ -134,7 +138,7 @@ function Branch({ projectId, parent, choose }: { projectId: string; parent?: str
 function BranchRows({projectId,branch,choose}: {
   projectId:string;branch:ReturnType<typeof usePartPages>;choose:(part:Part) => void
 }) {
-  return <div className="space-y-1">
+  return <div className="space-y-2">
     {branch.pending && <SkeletonContent label="Loading parts…" />}
     {branch.items.map(part => <TreeRow key={part.id} projectId={projectId} part={part} choose={choose} />)}
     {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>Load more</Button>}
@@ -145,12 +149,15 @@ function BranchRows({projectId,branch,choose}: {
 function TreeRow({ projectId, part, choose }: { projectId: string; part: Part; choose: (part: Part) => void }) {
   const [expanded, setExpanded] = useState(false)
   return <div>
-    <div data-part-id={part.id} className="flex items-center gap-2 rounded border p-2 text-sm">
-      <button aria-label={`${expanded ? 'Collapse' : 'Expand'} ${part.content.title}`} onClick={() => setExpanded(!expanded)}>{expanded ? '−' : '+'}</button>
-      <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'map', part: part.id }} className="flex-1" dir="auto">{part.content.title}</Link>
-      <button aria-label={`Destination ${part.content.title}`} title="Use as destination" onClick={() => choose(part)}>↳</button>
+    <div className="rounded-xl border border-border bg-card">
+      <div data-part-id={part.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+        <Button size="icon-sm" variant="ghost" aria-label={`${expanded ? 'Collapse' : 'Expand'} ${part.content.title}`} onClick={() => setExpanded(!expanded)}>
+          <ChevronRight aria-hidden className={cn('rtl:rotate-180', expanded && 'rotate-90 rtl:rotate-90')} /></Button>
+        <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'map', part: part.id }} className="flex-1 font-medium hover:underline" dir="auto">{part.content.title}</Link>
+        <Button size="icon-sm" variant="ghost" aria-label={`Destination ${part.content.title}`} title="Use as destination" onClick={() => choose(part)}><CornerDownRight aria-hidden /></Button>
+      </div>
+      <div className="border-t border-border/70 px-4 py-3 text-muted-foreground"><MapPartDetails content={part.content} projectId={projectId} /></div>
     </div>
-    <div className="ml-5 border-l pl-3 py-2"><MapPartDetails content={part.content} projectId={projectId} /></div>
-    {expanded && <div className="ml-4 border-l pl-2"><Branch projectId={projectId} parent={part.id} choose={choose} /></div>}
+    {expanded && <div className="ms-4 mt-1 border-s border-border ps-2"><Branch projectId={projectId} parent={part.id} choose={choose} /></div>}
   </div>
 }

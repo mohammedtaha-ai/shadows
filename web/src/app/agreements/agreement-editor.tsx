@@ -3,7 +3,9 @@ import { taskLabel } from '@/api/task-label'
 import { useMutation } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { type AgreementVersion, type AgreementContent, type AgreementReview, editAgreement, reviewAgreement, agreeAgreement } from '@/api/agreements'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
+import { fieldClass } from '@/components/ui/input'
 import { ErrorLine } from '../error-line'
 import { WriterName } from './names'
 import { PartyPicker } from './party-picker'
@@ -41,16 +43,16 @@ export function AgreementEditor({ version, projectId, onSaved, onReload }: {
   const changed = JSON.stringify(content) !== JSON.stringify(version.content)
   const locked = readonly || save.isPending || save.isError
   const fieldsLocked = locked || json !== null
-  const field = (label: string, key: 'purpose' | 'behavior' | 'capability') => <label className="block">{label}
-    <textarea className="block w-full rounded border border-border p-2" aria-label={label}
+  const field = (label: string, key: 'purpose' | 'behavior' | 'capability') => <label className="block text-sm font-medium">{label}
+    <textarea dir="auto" rows={key === 'capability' ? 1 : 2} className={cn(fieldClass, 'mt-1 block font-normal')} aria-label={label}
       disabled={fieldsLocked} value={content[key]} onChange={e => setContent({ ...content, [key]: e.target.value })} /></label>
-  return <section className="space-y-4 rounded-xl border border-border p-5">
-    <h2 className="text-lg">{version.content.capability} · v{version.version} · {version.state}</h2>
+  return <section className="space-y-4 rounded-xl border border-border bg-card p-4">
+    <h2 dir="auto" className="text-sm font-semibold">{version.content.capability} · v{version.version} · {version.state}</h2>
     <p className="text-xs text-faint-foreground">Written by <WriterName writer={version.writer} />
       {version.reason && ` · ${version.reason}`}</p>
     {version.revision !== revision && <p>Server revision changed. Reload to inspect it; your text is retained.</p>}
     {field('Capability', 'capability')}{field('Purpose', 'purpose')}{field('Shared behavior', 'behavior')}
-    <label className="block">Acceptance items<textarea className="block w-full rounded border border-border p-2"
+    <label className="block text-sm font-medium">Acceptance items<textarea dir="auto" rows={3} className={cn(fieldClass, 'mt-1 block font-normal')}
       aria-label="Acceptance items" disabled={fieldsLocked} value={content.acceptance.join('\n')}
       onChange={e => setContent({ ...content, acceptance: e.target.value.split('\n') })} /></label>
     <PartyPicker projectId={projectId} parties={content.parties} disabled={fieldsLocked}
@@ -60,8 +62,8 @@ export function AgreementEditor({ version, projectId, onSaved, onReload }: {
     }}>{json === null ? 'JSON view' : 'Structured view'}</Button>
     {json === null ? <OperationsEditor value={content.openapi} readOnly={locked}
       onValidity={(label, invalid) => setInvalidFields(fields => ({ ...fields, [label]: invalid }))}
-      onChange={openapi => setContent({ ...content, openapi })} /> : <label className="block">Canonical contract JSON
-      <textarea className="min-h-80 w-full rounded border border-border p-3 font-mono text-xs"
+      onChange={openapi => setContent({ ...content, openapi })} /> : <label className="block text-sm font-medium">Canonical contract JSON
+      <textarea className={cn(fieldClass, 'mt-1 min-h-80 font-mono text-xs font-normal')}
         aria-label="Canonical contract JSON" disabled={locked} value={json} onChange={e => {
           setJson(e.target.value)
           try {
@@ -72,18 +74,18 @@ export function AgreementEditor({ version, projectId, onSaved, onReload }: {
           catch { setJsonError('Invalid JSON; fix it before saving') }
         }} /></label>}
     {jsonError && <p role="alert">{jsonError}</p>}
-    {version.issues.length > 0 && <ul className="text-sm text-danger">{version.issues.map((p, i) =>
+    {version.issues.length > 0 && <ul className="space-y-0.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">{version.issues.map((p, i) =>
       <li key={i}>{p.path}: {p.message}</li>)}</ul>}
     {save.isError && <ErrorLine error={save.error} />}
     {inspect.isError && <ErrorLine error={inspect.error} />}
     {agree.isError && <ErrorLine error={agree.error} />}
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {!readonly && <Button disabled={save.isPending || !!jsonError || Object.values(invalidFields).some(Boolean)} onClick={() => save.mutate()}>Save Draft</Button>}
       <Button variant="outline" onClick={onReload}>Reload</Button>
       {!readonly && <Button variant="outline" disabled={changed || save.isPending || save.isError}
         onClick={() => inspect.mutate()}>Review impact</Button>}
     </div>
-    {review && <section className="space-y-3 rounded border border-border p-4">
+    {review && <section className="space-y-3 rounded-lg border border-border p-4 text-sm">
       <h3>Impact review · {review.compatibility}</h3>
       <p>{review.limits.join('. ')}</p>
       <pre className="overflow-x-auto text-xs">{JSON.stringify(review.changes, null, 2)}</pre>

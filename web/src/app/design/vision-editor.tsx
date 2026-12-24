@@ -1,6 +1,7 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { Link } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { cn } from 'cn'
 import { useRef, useState } from 'react'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { editDesign, type DesignEdit, type VisionContent, type VisionItem, type VisionView } from '@/api/design'
@@ -9,12 +10,14 @@ import { visionProposalsQuery, visionQuery } from '@/api/design'
 import { threadsQuery } from '@/api/threads'
 import { designKeys } from '@/api/design'
 import { Button } from '@/components/ui/button'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Section } from '../home/section'
 import { ErrorLine } from '../error-line'
 import { WaitingLink } from './waiting-link'
 import { VISION_FIELDS, fieldLabel } from './vision-fields'
 function ItemOrigin({projectId,item,titles}: {projectId:string;item:VisionItem;titles:Map<string,string>}) {
   const threadId = item.approved_from
-  return <small className="text-muted-foreground">{threadId === null || threadId === undefined ? 'added by hand' : <span>from <Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}><bdi>{titles.get(threadId) ?? 'a conversation'}</bdi></Link></span>}</small>
+  return <small className="text-xs text-muted-foreground">{threadId === null || threadId === undefined ? 'added by hand' : <span>from <Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}><bdi>{titles.get(threadId) ?? 'a conversation'}</bdi></Link></span>}</small>
 }
 export function VisionEditor({projectId}: {projectId:string}) {
   const vision = useQuery(visionQuery(projectId))
@@ -24,10 +27,10 @@ export function VisionEditor({projectId}: {projectId:string}) {
   const counts = new Map<string,number>()
   for (const p of pending) if (p.thread_id !== null) counts.set(p.thread_id,(counts.get(p.thread_id) ?? 0)+1)
   const titles = new Map(threads.data?.map(t => [t.id,t.title]))
-  return <section className="space-y-4">
-    {pending.length > 0 && <aside role="status" className="rounded-md border p-3 text-sm">
-      {pending.length === 1 ? '1 proposal awaits your approval' : `${pending.length} proposals await your approval`}
-      <ul>{[...counts].map(([threadId,count]) => <li key={threadId}><Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}><bdi>{titles.get(threadId) ?? 'a conversation'}</bdi> · {count} pending</Link></li>)}</ul>
+  return <section className="space-y-6">
+    {pending.length > 0 && <aside role="status" className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+      <p className="font-medium">{pending.length === 1 ? '1 proposal awaits your approval' : `${pending.length} proposals await your approval`}</p>
+      <ul className="mt-1 text-xs text-muted-foreground">{[...counts].map(([threadId,count]) => <li key={threadId}><Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}} className="hover:text-foreground hover:underline"><bdi>{titles.get(threadId) ?? 'a conversation'}</bdi> · {count} pending</Link></li>)}</ul>
     </aside>}
     <WaitingLink projectId={projectId} kind="vision" />
     {proposals.error !== null && <ErrorLine error={proposals.error} />}
@@ -37,6 +40,9 @@ export function VisionEditor({projectId}: {projectId:string}) {
   </section>
 }
 type ItemOp = Extract<DesignEdit['ops'][number],{kind:'VisionItemAdd'|'VisionItemPut'|'VisionItemRemove'}>
+const PROMPTS: Record<keyof VisionContent,string> = {
+  purpose:'What is this for?', users:'Who uses it?', goals:'What must it do?', boundaries:'What is it not?', technical_direction:'What should it be built with?',
+}
 const emptyDrafts = (): Record<keyof VisionContent,string> => ({purpose:'',users:'',goals:'',boundaries:'',technical_direction:''})
 function Editor({projectId,saved,titles}: {projectId:string;saved:VisionView;titles:Map<string,string>}) {
   const client = useQueryClient()
@@ -83,29 +89,42 @@ function Editor({projectId,saved,titles}: {projectId:string;saved:VisionView;tit
   }
   const busy = save.isPending || refreshing
   const needsReload = conflict || saved.revision > base.revision || refreshError !== null
-  return <div className="space-y-5">
-    {needsReload && <div role="status" className="rounded-md border p-3 text-sm">
-      Changed elsewhere or refresh needed. Your unsaved text is kept. Reload replaces it with the saved vision.
-      <Button size="sm" variant="secondary" className="ml-3" onClick={() => void reload(true)} disabled={busy}>Reload</Button>
+  const locked = busy || editing !== null || conflict || refreshError !== null
+  return <div className="space-y-8">
+    {needsReload && <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+      <span className="min-w-0 flex-1">Changed elsewhere or refresh needed. Your unsaved text is kept. Reload replaces it with the saved vision.</span>
+      <Button size="sm" variant="secondary" onClick={() => void reload(true)} disabled={busy}>Reload</Button>
     </div>}
-    {VISION_FIELDS.map(field => <section key={field} className="space-y-2">
-      <h3 className="text-sm font-medium">{fieldLabel(field)}</h3>
-      <ul className="space-y-2">{base.content[field].map(item => <li key={item.id} className="rounded-md border p-3 space-y-2">
-        {editing?.id === item.id ? <div className="space-y-2">
-          <textarea dir="auto" aria-label={`Edit ${item.id}`} value={editing.text} disabled={busy}
-            onChange={e => setEditing({...editing,text:e.target.value})} className="w-full rounded-md border p-2" />
-          <Button size="sm" onClick={() => submit({kind:'VisionItemPut',id:item.id,text:editing.text})} disabled={busy || conflict || refreshError !== null || editing.text.trim() === ''}>Save {item.id}</Button>
-          <Button size="sm" variant="secondary" onClick={() => {setEditing(null);attempt.current=null;save.reset()}} disabled={busy}>Cancel</Button>
-        </div> : <div>
-          <p className="flex gap-2"><span className="shrink-0 font-medium">{item.id}</span><span dir="auto" className="min-w-0 flex-1 whitespace-pre-wrap">{item.text}</span></p>
-          <div className="flex gap-2 mt-2"><Button size="sm" variant="secondary" onClick={() => {setEditing({id:item.id,text:item.text});attempt.current=null;save.reset()}} disabled={busy || editing !== null || conflict || refreshError !== null}>Edit {item.id}</Button>
-            <Button size="sm" variant="secondary" onClick={() => submit({kind:'VisionItemRemove',id:item.id})} disabled={busy || editing !== null || conflict || refreshError !== null}>Remove {item.id}</Button></div>
-        </div>}
-        <ItemOrigin projectId={projectId} item={item} titles={titles} />
-      </li>)}</ul>
-      <div className="flex gap-2"><input dir="auto" aria-label={`Add ${fieldLabel(field).toLowerCase()}`} value={drafts[field]} onChange={e => setDrafts({...drafts,[field]:e.target.value})} disabled={busy} className="min-w-0 flex-1 rounded-md border p-2 text-sm" />
-        <Button size="sm" onClick={() => submit({kind:'VisionItemAdd',field,text:drafts[field]})} disabled={busy || editing !== null || conflict || refreshError !== null || drafts[field].trim() === ''}>Add {fieldLabel(field)}</Button></div>
-    </section>)}
+    {VISION_FIELDS.map(field => <Section key={field} title={fieldLabel(field)} count={base.content[field].length}>
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <ul className="divide-y divide-border/70">{base.content[field].map(item => <li key={item.id} className="px-4 py-3">
+          {editing?.id === item.id ? <div className="space-y-2">
+            <textarea dir="auto" aria-label={`Edit ${item.id}`} value={editing.text} disabled={busy} rows={3}
+              onChange={e => setEditing({...editing,text:e.target.value})} className="w-full rounded-lg border border-border bg-input-background p-2.5 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50" />
+            <div className="flex gap-2">
+              <Button size="sm" onClick={() => submit({kind:'VisionItemPut',id:item.id,text:editing.text})} disabled={busy || conflict || refreshError !== null || editing.text.trim() === ''}>Save {item.id}</Button>
+              <Button size="sm" variant="ghost" onClick={() => {setEditing(null);attempt.current=null;save.reset()}} disabled={busy}>Cancel</Button>
+            </div>
+          </div> : <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="flex gap-3 text-sm"><span className="w-8 shrink-0 pt-0.5 font-mono text-2xs text-faint-foreground">{item.id}</span><span dir="auto" className="min-w-0 flex-1 whitespace-pre-wrap">{item.text}</span></p>
+              <p className="ps-11 leading-none"><ItemOrigin projectId={projectId} item={item} titles={titles} /></p>
+            </div>
+            <div className="flex shrink-0 gap-0.5">
+              <Button size="icon-sm" variant="ghost" title="Edit" className="text-muted-foreground" onClick={() => {setEditing({id:item.id,text:item.text});attempt.current=null;save.reset()}} disabled={locked}><Pencil aria-hidden /><span className="sr-only">Edit {item.id}</span></Button>
+              <Button size="icon-sm" variant="ghost" title="Remove" className="text-muted-foreground hover:text-destructive-foreground" onClick={() => submit({kind:'VisionItemRemove',id:item.id})} disabled={locked}><Trash2 aria-hidden /><span className="sr-only">Remove {item.id}</span></Button>
+            </div>
+          </div>}
+        </li>)}</ul>
+        <div className={cn('flex items-center gap-2 bg-muted/30 py-1.5 ps-4 pe-2', base.content[field].length > 0 && 'border-t border-border/70')}>
+          <Plus aria-hidden className="size-4 shrink-0 text-faint-foreground" />
+          <input dir="auto" aria-label={`Add ${fieldLabel(field).toLowerCase()}`} value={drafts[field]} onChange={e => setDrafts({...drafts,[field]:e.target.value})} disabled={busy}
+            onKeyDown={e => {if (e.key === 'Enter' && !e.nativeEvent.isComposing && !locked && drafts[field].trim() !== '') submit({kind:'VisionItemAdd',field,text:drafts[field]})}}
+            placeholder={PROMPTS[field]} className="h-8 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint-foreground" />
+          <Button size="sm" variant="ghost" className={drafts[field].trim() === '' ? 'invisible' : ''} aria-label={`Add ${fieldLabel(field)}`} onClick={() => submit({kind:'VisionItemAdd',field,text:drafts[field]})} disabled={locked || drafts[field].trim() === ''}>Add</Button>
+        </div>
+      </div>
+    </Section>)}
     {save.error !== null && <ErrorLine error={save.error} />}
     {refreshError !== null && <ErrorLine error={refreshError} />}
   </div>

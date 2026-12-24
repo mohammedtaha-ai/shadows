@@ -70,9 +70,9 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
   const rows = (list: Piece[], from: number) => <ul className="space-y-1">
     {list.map(piece => <li key={`${piece.kind}-${piece.id}`} className="flex items-center gap-2 text-xs">
       <span className="w-16 shrink-0 text-faint-foreground">{KIND[piece.kind]}</span>
-      <span dir="auto" title={piece.text} className={`min-w-0 flex-1 truncate ${piece.kind === 'acceptance' ? '' : 'font-mono'}`}>{piece.text}</span>
+      <span dir="auto" title={piece.text} className={`min-w-0 flex-1 truncate max-sm:break-all max-sm:whitespace-normal ${piece.kind === 'acceptance' ? '' : 'font-mono'}`}>{piece.text}</span>
       <select aria-label={`Move ${piece.text}`} value={from} onChange={event => move(piece, Number(event.target.value))}
-        className="shrink-0 rounded-md border border-border bg-background px-1 py-0.5 text-2xs text-muted-foreground">
+        className="shrink-0 rounded-md border border-input bg-input-background px-1 py-0.5 text-2xs text-muted-foreground">
         {parts.map((_, i) => <option key={i} value={i}>{label(i)}</option>)}
         <option value={-1}>Closing step</option>
       </select>
@@ -81,7 +81,7 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
 
   return <>
     <DialogHeader>
-      <DialogTitle dir="auto">Split {taskLabel(task.number)} · {task.title}</DialogTitle>
+      <DialogTitle dir="auto" className="pe-8">Split {taskLabel(task.number)} · {task.title}</DialogTitle>
       <DialogDescription>
         Everything it promised stays promised: each piece goes to one part, or stays with its closing step after them.
       </DialogDescription>
@@ -95,10 +95,10 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
         <Button size="icon-sm" variant="outline" aria-label="More parts" disabled={edited !== null || parts.length >= proposal.data.most} onClick={() => recount(parts.length + 1)}><Plus aria-hidden /></Button>
         <span className="text-xs text-muted-foreground">Divided {BY[proposal.data.by]}{edited !== null && ', then changed by you'}</span>
         {edited !== null && <Button size="sm" variant="ghost" onClick={() => setEdited(null)}>Undo my changes</Button>}
-        <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setEdited([...parts, draft({ title: '' })])}>Add a part</Button>
+        <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setEdited([...parts, draft({ title: '' })])}>Add a part</Button>
       </div>
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
-        {parts.map((part, at) => <section key={at} aria-label={label(at)} className="rounded-lg border border-border p-3">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pe-1">
+        {parts.map((part, at) => <section key={at} aria-label={label(at)} className="rounded-xl border border-border bg-muted/40 p-3">
           <div className="mb-2 flex items-center gap-2">
             <span className="font-mono text-xs font-semibold text-accent-line">{label(at)}</span>
             <Input dir="auto" aria-label={`Name of ${label(at)}`} placeholder="Name this part" value={part.title} onChange={event => change(at, { title: event.target.value })} className="h-8" />
@@ -117,7 +117,7 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
             </label>)}
           </fieldset>}
         </section>)}
-        <section aria-label="Closing step" className="rounded-lg border border-dashed border-border p-3">
+        <section aria-label="Closing step" className="rounded-xl border border-dashed border-border p-3">
           <h3 className="mb-1 text-xs font-semibold">{taskLabel(task.number)} · closing step</h3>
           <p className="mb-2 text-xs text-muted-foreground">Runs after its parts. With nothing left, or only checks, Shadows closes it by itself.</p>
           {rows(all.filter(piece => !parts.some(part => holds(part, piece))), -1)}

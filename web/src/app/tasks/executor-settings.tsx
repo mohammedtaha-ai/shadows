@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { catalogUnavailable, harnessCatalogQuery, harnessesQuery } from '@/api/harnesses'
 import type { ExecutorChoice, ExecutorInput } from '@/api/runs'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
+import { fieldClass } from '@/components/ui/input'
 import { ErrorLine } from '../error-line'
 
-const SELECT = 'w-full min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-foreground'
+const SELECT = cn(fieldClass, 'min-w-0 text-xs')
 const CHOSEN_BY: Record<ExecutorChoice['chosen_by'], string> = {
   person: 'you',
   planner: 'the Planner',
@@ -35,8 +37,8 @@ export function ExecutorSettings({ saved, pending, error, save }: {
     (efforts.length === 0 || efforts.some(item => item.enabled && item.id === effort))
 
   return (
-    <section aria-label="Executor settings" className="space-y-3 border-t border-border pt-4">
-      <h3 className="font-semibold">Executor</h3>
+    <section aria-label="Executor settings" className="space-y-3">
+      <h3 className="text-sm font-semibold">Executor</h3>
       {saved === null ? <p className="text-xs text-muted-foreground">No executor chosen yet</p> : (
         <p className="break-words text-xs text-muted-foreground">
           Saved: {choices.find(item => item.kind === saved.harness)?.label ?? saved.harness} · {saved.model}
@@ -51,7 +53,7 @@ export function ExecutorSettings({ saved, pending, error, save }: {
           () => setEdits(null), () => {},
         )
       }}>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3">
           <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
             <span>Executor CLI</span>
             <select aria-label="Executor CLI" className={SELECT} value={harness} disabled={pending || harnesses.data === undefined}

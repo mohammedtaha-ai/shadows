@@ -75,13 +75,13 @@ export function MapCanvas({parts,projectId,selected,allowed}: {
     style:{stroke:'var(--muted-foreground)',strokeDasharray:DASH}, markerEnd:ARROW,
   })),[permissions])
   return <section aria-label="Project map canvas" data-project-map className="space-y-3">
-    <div className="hidden h-[32rem] min-w-0 overflow-hidden rounded-2xl border border-border bg-background sm:block">
+    <div className="hidden h-[32rem] min-w-0 overflow-hidden rounded-xl border border-border bg-card/40 sm:block">
       <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} nodesDraggable={false} nodesConnectable={false}
         edgesFocusable={false} colorMode="dark" fitView fitViewOptions={FIT} minZoom={0.15}
         style={THEME}>
         <FitOnLayout ready={laidOut} />
         <Controls showInteractive={false} />
-        <MiniMap pannable zoomable />
+        {parts.length > 8 && <MiniMap pannable zoomable />}
         {allowed && <Panel position="top-right"><Legend /></Panel>}
       </ReactFlow>
     </div>
@@ -94,12 +94,12 @@ export function MapCanvas({parts,projectId,selected,allowed}: {
         </li>)}</ul>}
     </section>}
     <nav aria-label="Map parts list">
-      <ul className="space-y-1 text-sm">{parts.map(part => <li key={part.id} className="flex flex-wrap items-baseline gap-x-2">
+      <ul className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card">{parts.map(part => <li key={part.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
         <Link to="/projects/$projectId/workspace" params={{projectId}} search={{view:'map',part:part.id}}
           aria-current={part.id === selected ? 'page' : undefined}
-          className="rounded px-1 text-accent-line hover:underline" dir="auto">{part.content.title}</Link>
-        <span className="text-xs text-muted-foreground">{part.content.kind || 'No kind'}</span>
-        <span className="break-all font-mono text-xs">{part.content.folder || 'No folder'}</span>
+          className="font-medium hover:underline aria-[current=page]:text-accent-line" dir="auto">{part.content.title}</Link>
+        <span className="rounded-md bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">{part.content.kind || 'No kind'}</span>
+        <span className="ms-auto break-all font-mono text-xs text-muted-foreground">{part.content.folder || 'No folder'}</span>
       </li>)}</ul>
     </nav>
   </section>

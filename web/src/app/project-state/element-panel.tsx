@@ -1,6 +1,7 @@
 // One job: one table or screen opened in full: its state, its part, its tasks and its revisions.
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { elementRevisionsQuery, projectStateQuery, type ElementTask, type ElementView } from '@/api/project-state'
 import { ElementContent } from '@/app/element-content'
@@ -47,14 +48,16 @@ export function ElementPanel({ projectId, view, revision, names, onClose }: {
   const latest = all.find(item => item.revision === element.revision)
   return (
     <aside aria-label={`Element ${element.id}`}>
-      <Panel className="space-y-3 p-4 text-xs">
+      <Panel className="space-y-3 rounded-xl p-4 text-xs">
+        <div className="flex items-start gap-2">
+          <h2 dir="auto" className="min-w-0 flex-1 text-sm font-semibold">{element.id} · {element.content.kind} · {element.content.name}</h2>
+          <Button variant="ghost" size="icon-sm" title="Close" onClick={onClose}><X aria-hidden /><span className="sr-only">Close</span></Button>
+        </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 dir="auto" className="text-sm font-semibold">{element.id} · {element.content.kind} · {element.content.name}</h2>
           <StateBadge state={state.state} />
           {element.content.kind === 'screen' && !element.deleted && <Link className={link}
             to="/projects/$projectId/new" params={{ projectId }}
             search={{ role: 'ui_ux', screen_id: element.id, screen_revision: revision ?? element.revision }}>Design</Link>}
-          <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
         </div>
         {state.why != null && <p dir="auto" className="text-muted-foreground">{state.why}</p>}
         <p>

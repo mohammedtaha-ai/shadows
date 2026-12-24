@@ -43,7 +43,7 @@ function QuestionReceipt({ thread, ask, send }: { thread: string; ask: HandoffAs
   </div>
 }
 
-const field = 'min-w-0 max-w-full rounded-md border border-border bg-background p-2 text-xs'
+const field = 'min-w-0 max-w-full rounded-lg border border-input bg-input-background p-2 text-xs'
 export function SendDesign({ projectId, revision }: { projectId: string; revision: MockupRevision }) {
   const [open, setOpen] = useState(false)
   const attempt = useRef<Attempt | null>(null)
@@ -53,7 +53,7 @@ export function SendDesign({ projectId, revision }: { projectId: string; revisio
   }
   return open ? <HandoffForm projectId={projectId} revision={revision} commandIdFor={commandIdFor}
     clearAttempt={() => { attempt.current = null }} close={() => setOpen(false)} /> :
-    <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Send to Planner</Button>
+    <Button size="lg" variant="outline" onClick={() => setOpen(true)}>Send to Planner</Button>
 }
 
 function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }: {
@@ -126,7 +126,7 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
   }
   const receipt = delivery.data
   const lost = delivery.error instanceof ApiError && delivery.error.problem.kind === 'unreachable'
-  return <section className="space-y-2 rounded-lg border border-accent-line/40 bg-card p-3 text-xs" aria-label="Planner handoff">
+  return <section className="basis-full space-y-2 rounded-lg border border-accent-line/40 bg-muted/40 p-3 text-xs" aria-label="Planner handoff">
     <strong>Screen {revision.screen_id} · r{revision.screen_revision} · Design v{revision.revision}</strong>
     {revision.regions?.map(region => <p key={region.id}>{region.page} · <bdi>{region.label}</bdi></p>)}
     <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: revision.design_thread_id }}

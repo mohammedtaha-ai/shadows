@@ -1,31 +1,41 @@
-// The analysis and design period at a glance: what each area holds, what is open, and one
+// The analysis and design period at a glance: how far each area is, what is open, and one
 // approval for everything that waits.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
+import { cn } from 'cn'
+import { Cpu, Gavel, type LucideIcon, Network, Palette, PanelsTopLeft, Route, Table2, Target, TriangleAlert } from 'lucide-react'
 import { useRef } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import {
-  analysisQuery, approveMany, designKeys, type Analysis, type AnalysisElement, type ApprovalItem,
-  type AreaReadiness,
+  analysisQuery, approveMany, designKeys, type Analysis, type ApprovalItem, type AreaReadiness,
 } from '@/api/design'
 import { Button } from '@/components/ui/button'
-import { Panel } from '@/components/ui/panel'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useProjectEvents } from '@/stream'
+import { Rows, Section } from '../home/section'
 import { ErrorLine } from '../error-line'
+import { Flows, Technologies } from './analysis-cards'
 import { IdentityBoard } from './identity-board'
 
-const AREAS: Record<AreaReadiness['area'], string> = {
-  vision: 'Vision', technologies: 'Technologies', tables: 'Tables', flows: 'Business flows',
-  screens: 'Screens', identity: 'Identity', decisions: 'Decisions', map: 'Project map',
+type Area = AreaReadiness['area']
+/** How each area is named, drawn and, when its content has a place, where it opens. */
+const AREAS: Record<Area, { label: string; icon: LucideIcon; view?: 'vision' | 'map' | 'decisions'; state?: 'tables' | 'screens'; anchor?: string }> = {
+  vision: { label: 'Vision', icon: Target, view: 'vision' },
+  technologies: { label: 'Technologies', icon: Cpu, anchor: 'technologies' },
+  flows: { label: 'Business flows', icon: Route, anchor: 'flows' },
+  tables: { label: 'Tables', icon: Table2, state: 'tables' },
+  screens: { label: 'Screens', icon: PanelsTopLeft, state: 'screens' },
+  identity: { label: 'Identity', icon: Palette, anchor: 'identity' },
+  decisions: { label: 'Decisions', icon: Gavel, view: 'decisions' },
+  map: { label: 'Project map', icon: Network, view: 'map' },
 }
-const STATES: Record<AreaReadiness['state'], { label: string; dot: string }> = {
-  empty: { label: 'Not started', dot: 'border border-muted-foreground' },
-  open: { label: 'In progress', dot: 'bg-warning' },
-  agreed: { label: 'Agreed', dot: 'bg-success' },
+const STATES: Record<AreaReadiness['state'], { label: string; tone: string; fill: string }> = {
+  empty: { label: 'Not started', tone: 'text-faint-foreground', fill: 'bg-border' },
+  open: { label: 'In progress', tone: 'text-warning', fill: 'bg-warning' },
+  agreed: { label: 'Agreed', tone: 'text-success', fill: 'bg-success' },
 }
-/** Points shown before the rest fold away. */
-const POINTS = 3
+/** Open points shown before the rest fold away. */
+const POINTS = 4
 
 export function AnalysisView({ projectId }: { projectId: string }) {
   useProjectEvents(projectId)
@@ -46,30 +56,36 @@ export function AnalysisView({ projectId }: { projectId: string }) {
   const names = (id: string) => data.elements.find(e => e.id === id)?.content.name ?? id
   const refused = approve.data?.filter(outcome => !outcome.approved) ?? []
   const act = { busy: approve.isPending, approve: (items: ApprovalItem[]) => approve.mutate(items) }
+  const agreed = data.areas.filter(area => area.state === 'agreed').length
   return (
     <div className="space-y-8">
-      <section aria-labelledby="readiness" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section aria-label="Readiness" className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div>
-            <h2 id="readiness" className="text-base font-semibold">Analysis and design</h2>
-            <p className="text-sm text-muted-foreground">{summary(data)}</p>
+            <p className="text-sm font-semibold">{agreed} of {data.areas.length} areas agreed</p>
+            <p className="text-xs text-muted-foreground">{summary(data)}</p>
           </div>
           {data.pending.length > 0 && (
-            <Button disabled={act.busy} onClick={() => act.approve(data.pending.map(p => p.item))}>
+            <Button size="lg" disabled={act.busy} onClick={() => act.approve(data.pending.map(p => p.item))}>
               {act.busy ? 'Approving…' : `Approve all ${data.pending.length}`}
             </Button>
           )}
         </div>
-        {approve.error && <ErrorLine error={approve.error} />}
-        {refused.length > 0 && (
-          <ul role="alert" className="text-sm text-destructive-foreground">
-            {refused.map(outcome => <li key={JSON.stringify(outcome.item)} dir="auto">{outcome.error}</li>)}
-          </ul>
+        {(approve.error !== null || refused.length > 0) && (
+          <div className="space-y-1 border-t border-border px-4 py-3">
+            {approve.error && <ErrorLine error={approve.error} />}
+            {refused.length > 0 && (
+              <ul role="alert" className="text-sm text-destructive-foreground">
+                {refused.map(outcome => <li key={JSON.stringify(outcome.item)} dir="auto">{outcome.error}</li>)}
+              </ul>
+            )}
+          </div>
         )}
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {data.areas.map(area => <AreaCard key={area.area} area={area} projectId={projectId} />)}
+        <ul className="grid grid-cols-2 gap-px border-t border-border bg-border/70 sm:grid-cols-4">
+          {data.areas.map(area => <AreaStep key={area.area} area={area} projectId={projectId} />)}
         </ul>
       </section>
+      <OpenPoints areas={data.areas} />
       <IdentityBoard view={data.identity} busy={act.busy}
         onApprove={version => act.approve([{ kind: 'identity', version }])} />
       <Technologies elements={data.elements} {...act} />
@@ -84,150 +100,64 @@ function summary(data: Analysis) {
   return `${open} · ${waiting}`
 }
 
-function AreaCard({ area, projectId }: { area: AreaReadiness; projectId: string }) {
+/** One area of the period: its state, how much of it is approved, and the way to it. */
+function AreaStep({ area, projectId }: { area: AreaReadiness; projectId: string }) {
+  const { label, icon: Icon, view, state: diagram, anchor } = AREAS[area.area]
   const state = STATES[area.state]
-  const points = [...area.conflicts.map(text => ({ text, conflict: true })), ...area.missing.map(text => ({ text, conflict: false }))]
-  const view = area.area === 'tables' ? 'tables' : area.area === 'screens' ? 'screens' : undefined
+  const share = area.state === 'agreed' ? 1 : area.written === 0 ? 0 : area.approved / area.written
+  const body = <>
+    <span className="flex items-center gap-2">
+      <Icon aria-hidden className={cn('size-4 shrink-0', state.tone)} />
+      <span className="truncate text-[13px] font-medium">{label}</span>
+    </span>
+    <span className="flex items-baseline justify-between gap-2 text-2xs text-muted-foreground">
+      <span>{state.label}</span>
+      {area.written > 0 && area.area !== 'map' && <span className="tabular-nums" title="Approved of written">{area.approved}/{area.written}</span>}
+    </span>
+    <span aria-hidden className="h-1 overflow-hidden rounded-full bg-border">
+      <span className={cn('block h-full rounded-full', state.fill)} style={{ width: `${share * 100}%` }} />
+    </span>
+  </>
+  const look = 'flex h-full flex-col gap-1.5 bg-card px-4 py-3 outline-none'
+  const press = cn(look, 'transition-colors hover:bg-muted focus-visible:bg-muted')
   return (
     <li>
-      <Panel size="sm" className="h-full space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-medium">{AREAS[area.area]}</h3>
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span aria-hidden className={`size-2 rounded-full ${state.dot}`} />{state.label}
-          </span>
-        </div>
-        {area.written > 0 && area.area !== 'map' && (
-          <p className="text-xs text-muted-foreground">
-            {area.written} written, {area.approved} approved
-            {view !== undefined && <> · <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view }}
-              className="text-accent-line hover:underline">Open diagram</Link></>}
-          </p>
-        )}
-        <Points points={points.slice(0, POINTS)} />
-        {points.length > POINTS && (
-          <details className="text-xs">
-            <summary className="cursor-pointer text-muted-foreground">{points.length - POINTS} more</summary>
-            <Points points={points.slice(POINTS)} />
-          </details>
-        )}
-      </Panel>
+      {view !== undefined ? <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view }} className={press}>{body}</Link>
+        : diagram !== undefined ? <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: diagram }} className={press}>{body}</Link>
+          : anchor !== undefined ? <a href={`#${anchor}`} onClick={event => {
+            // The page scrolls in its own frame, and the address belongs to the router.
+            event.preventDefault()
+            document.getElementById(anchor)?.scrollIntoView({ behavior: 'smooth' })
+          }} className={press}>{body}</a>
+            : <div className={look}>{body}</div>}
     </li>
   )
 }
 
-function Points({ points }: { points: { text: string; conflict: boolean }[] }) {
+/** Everything that is missing or does not agree, conflicts first. */
+function OpenPoints({ areas }: { areas: AreaReadiness[] }) {
+  const points = [
+    ...areas.flatMap(area => area.conflicts.map(text => ({ area: area.area, text, conflict: true }))),
+    ...areas.flatMap(area => area.missing.map(text => ({ area: area.area, text, conflict: false }))),
+  ]
   if (points.length === 0) return null
-  return (
-    <ul className="space-y-1 text-xs">
-      {points.map(({ text, conflict }) => (
-        <li key={text} dir="auto" className={conflict ? 'text-destructive-foreground' : 'text-foreground'}>{text}</li>
-      ))}
-    </ul>
+  const row = ({ area, text, conflict }: typeof points[number]) => (
+    <li key={`${area}:${text}`} className="flex items-center gap-3 px-4 py-2.5">
+      <TriangleAlert aria-label={conflict ? 'Conflict' : 'Missing'}
+        className={cn('size-4 shrink-0', conflict ? 'text-destructive-foreground' : 'text-warning')} />
+      <span dir="auto" className="min-w-0 flex-1 text-sm break-words">{text}</span>
+      <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">{AREAS[area].label}</span>
+    </li>
   )
-}
-
-interface Act { busy: boolean; approve: (items: ApprovalItem[]) => void }
-
-function ApproveElement({ element, busy, approve }: { element: AnalysisElement } & Act) {
-  if (element.approved_at != null) return <span className="text-xs text-muted-foreground">Approved</span>
   return (
-    <Button size="sm" variant="outline" disabled={busy} aria-label={`Approve ${element.content.name}`}
-      onClick={() => approve([{ kind: 'element', id: element.id, revision: element.revision }])}>
-      Approve
-    </Button>
+    <Section title="Still open" count={points.length}>
+      <Rows>{points.slice(0, POINTS).map(row)}</Rows>
+      {points.length > POINTS && (
+        <details className="group">
+          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground group-open:mb-2.5">{points.length - POINTS} more</summary>
+          <Rows>{points.slice(POINTS).map(row)}</Rows>
+        </details>
+      )}
+    </Section>
   )
-}
-
-function Technologies({ elements, ...act }: { elements: AnalysisElement[] } & Act) {
-  const found = elements.flatMap(element => element.content.kind === 'technology' ? [{ element, tech: element.content }] : [])
-  return (
-    <section aria-labelledby="technologies" className="space-y-3">
-      <h2 id="technologies" className="text-base font-semibold">Technologies</h2>
-      {found.length === 0 && <Empty>None chosen yet. Ask the Planner to compare options for each part of the stack.</Empty>}
-      <ul className="divide-y divide-border">
-        {found.map(({ element, tech }) => (
-          <li key={element.id} className="grid gap-x-6 gap-y-1 py-3 text-sm sm:grid-cols-[14rem_minmax(0,1fr)_auto]">
-            <div>
-              <p className="font-medium">
-                {tech.link != null && /^https?:\/\//.test(tech.link)
-                  ? <a href={tech.link} target="_blank" rel="noreferrer" className="hover:underline">{tech.name}</a>
-                  : tech.name}
-                {tech.version != null && <span className="font-normal text-muted-foreground"> {tech.version}</span>}
-              </p>
-              <p className="text-xs text-muted-foreground">{tech.role}{tech.licence != null && ` · ${tech.licence}`}</p>
-            </div>
-            <div className="max-w-prose space-y-1">
-              <p dir="auto">{tech.why || tech.purpose}</p>
-              {(tech.alternatives ?? []).map(other => (
-                <p key={other.name} dir="auto" className="text-xs text-muted-foreground">
-                  Instead of {other.name}: {other.why_not}
-                </p>
-              ))}
-            </div>
-            <ApproveElement element={element} {...act} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function Flows({ elements, names, ...act }: { elements: AnalysisElement[]; names: (id: string) => string } & Act) {
-  const found = elements.flatMap(element => element.content.kind === 'flow' ? [{ element, flow: element.content }] : [])
-  const list = (ids: string[] | undefined) => (ids ?? []).map(names).join(', ')
-  return (
-    <section aria-labelledby="flows" className="space-y-3">
-      <h2 id="flows" className="text-base font-semibold">Business flows</h2>
-      {found.length === 0 && <Empty>None written yet. Walk the Planner through what a user does, step by step.</Empty>}
-      <ul className="grid items-start gap-3 lg:grid-cols-2">
-        {found.map(({ element, flow }) => (
-          <li key={element.id}>
-            <Panel size="md" className="space-y-3 text-sm">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 dir="auto" className="font-medium">{flow.name}</h3>
-                  <p dir="auto" className="text-xs text-muted-foreground">{flow.actor}: {flow.trigger}</p>
-                </div>
-                <ApproveElement element={element} {...act} />
-              </div>
-              <ol className="list-decimal space-y-1 ps-5 marker:text-muted-foreground">
-                {flow.steps.map((step, index) => <li key={index} dir="auto">{step}</li>)}
-              </ol>
-              {(flow.rules ?? []).length > 0 && (
-                <Named title="Rules">{(flow.rules ?? []).map(rule => <li key={rule} dir="auto">{rule}</li>)}</Named>
-              )}
-              {(flow.errors ?? []).length > 0 && (
-                <Named title="When it fails">
-                  {(flow.errors ?? []).map(error => <li key={error.when} dir="auto">{error.when}: {error.then}</li>)}
-                </Named>
-              )}
-              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-xs">
-                {([['Screens', list(flow.screens)], ['Reads', list(flow.reads)], ['Writes', list(flow.writes)], ['Result', flow.result ?? '']] as const)
-                  .filter(([, text]) => text !== '')
-                  .map(([term, text]) => (
-                    <div key={term} className="contents">
-                      <dt className="text-muted-foreground">{term}</dt><dd dir="auto">{text}</dd>
-                    </div>
-                  ))}
-              </dl>
-            </Panel>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function Named({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="text-xs text-muted-foreground">{title}</p>
-      <ul className="list-disc space-y-0.5 ps-5 marker:text-muted-foreground">{children}</ul>
-    </div>
-  )
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-sm text-muted-foreground">{children}</p>
 }
