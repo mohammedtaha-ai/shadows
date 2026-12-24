@@ -17,7 +17,8 @@ async function openConversation() {
 }
 
 async function click(view: TestApp, label: string) {
-  const button = view.button(label)
+  // The sidebar comes first in the page and may use the same word.
+  const button = view.buttons(label).at(-1)
   expect(button, label).toBeDefined()
   await act(async () => button!.click())
 }
@@ -56,7 +57,7 @@ it('resizes with pointer and keyboard and restores the desktop width after a nar
   vi.stubGlobal('ResizeObserver', FakeResizeObserver)
   const view = await openConversation()
   await click(view, 'Side panel')
-  const layout = view.container.querySelector('[aria-label="Side panel"]')!.parentElement!
+  const layout = view.container.querySelector('[data-shell-body]')!
   const separator = () => view.container.querySelector('[role="separator"][aria-label="Resize side panel"]')
   const width = () => separator()?.getAttribute('aria-valuenow')
   const pointer = (type: string, clientX: number) => separator()?.dispatchEvent(
@@ -84,11 +85,14 @@ it('resizes with pointer and keyboard and restores the desktop width after a nar
   expect(width()).toBe('344')
   await act(async () => key('End'))
 
+  // Too narrow for two panes: the panel steps aside, and covers the page only when asked for.
   await act(async () => resize(layout, 735, 620))
-  expect(separator()).toBeNull()
-  await click(view, 'Close side panel')
-  expect(document.activeElement).toBe(view.button('Side panel'))
+  expect(view.container.querySelector('aside[aria-label="Side panel"]')).toBeNull()
   await click(view, 'Side panel')
+  expect(separator()).toBeNull()
+  expect(view.container.querySelector('main')?.hidden).toBe(true)
+  await click(view, 'Close side panel')
+  await until(() => document.activeElement === view.button('Side panel'))
   await act(async () => resize(layout, 1000, 620))
   expect(width()).toBe('580')
 })

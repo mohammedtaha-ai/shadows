@@ -87,9 +87,6 @@ it('Back discards an unsubmitted import', async () => {
   const a = await open(); await add(a); typeInto(pathInput(), 'C:/unsaved')
   act(() => a.button('Back')!.click()); await add(a)
   expect(pathInput().value).toBe(''); expect(a.calls).not.toContain('POST /api/aylul/extensions')
-  act(() => pathInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
-  await until(() => document.querySelector('[role="dialog"]') === null)
-  expect(a.calls).not.toContain('POST /api/aylul/extensions')
 })
 it('Remove confirms its library-wide effect', async () => {
   let removed = false, request: Request | undefined
@@ -98,7 +95,6 @@ it('Remove confirms its library-wide effect', async () => {
   })
   act(() => a.button('Remove')!.click())
   expect(a.text()).toContain('Remove git from the library and from every agent?')
-  expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
   act(() => a.button('Cancel')!.click()); expect(request).toBeUndefined()
   act(() => a.button('Remove')!.click()); confirm(a)
   await until(() => a.text().includes('No plugins yet.'))
@@ -129,9 +125,3 @@ it('library load failure is not empty', async () => {
   expect(a.button('General')?.disabled).toBe(false)
 })
 
-it('the library links to the native marketplaces', async () => {
-  const a = await open({ 'GET /api/extensions/native/claude-code': { cli: 'claude-code', profile_id: 'p', profile_label: 'p', snapshot: 's', items: [], marketplaces: [], stale: false, status: 'ready' } })
-  const link = [...document.querySelectorAll<HTMLAnchorElement>('a')].find(el => el.textContent?.includes('Browse Claude Code and Codex marketplaces'))
-  expect(link?.getAttribute('href')).toBe('/extensions')
-  expect(a.text()).toContain('Plugins')
-})

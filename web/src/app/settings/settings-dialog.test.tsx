@@ -96,6 +96,6 @@ describe('settings', () => {
     await until(() => open!.button('Language servers') !== undefined)
     act(() => open!.button('Language servers')!.click())
     expect(document.querySelector('ul[aria-label="Language servers"]')?.textContent).toContain('Go')
-    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Code')
+    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Index & language servers')
   })
 })

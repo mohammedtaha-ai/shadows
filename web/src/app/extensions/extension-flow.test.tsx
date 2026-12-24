@@ -27,6 +27,8 @@ const rowButton = (key: string) => document.querySelector<HTMLElement>(`[data-ro
 /** A synthetic project p1 with a two-page catalog for `cli`. The second page holds the row the journey opens. */
 function daemon(cli: NativeCli) {
   const table = answers()
+  // Access is chosen item by item only where the project holds its agents to a list.
+  table['GET /api/projects'] = [{ ...projectFixture, agent_tools: 'focused' }]
   const first = row('First'), second = row('Second page item', { key: 'k-second' })
   const root = `/api/extensions/native/${cli}`
   table['GET ' + root] = (request: Request) => Response.json(

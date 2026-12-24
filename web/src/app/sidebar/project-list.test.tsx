@@ -87,12 +87,13 @@ it('a_folded_project_shows_the_dot_and_the_open_sidebar_link_comes_first', async
   const dot = () => a.container.querySelector('#app-sidebar [role="img"][aria-label="Waiting for you"]')
   await until(() => dot() !== null)
   expect(expanded('Second')).toBe(false)
-  expect(a.container.querySelector('a[href="/projects/p2/waiting"]')).toBeNull()
+  expect(a.container.querySelector('#app-sidebar a[href="/projects/p2/waiting"]')).toBeNull()
   act(() => toggleOf('Second')?.click())
   const section = a.container.querySelector('#project-p2-section')!
   await until(() => section.querySelector('a')?.getAttribute('href') === '/projects/p2/waiting')
   expect(section.querySelector('a')?.textContent).toContain('1')
-  expect(a.container.querySelectorAll('#app-sidebar [role="img"][aria-label="Waiting for you"]')).toHaveLength(1)
+  // Open, the project says it in words; the dot is for the folded one.
+  expect(dot()).toBeNull()
 })
 
 it('a_decline_elsewhere_removes_the_card_and_counts_down', async () => {

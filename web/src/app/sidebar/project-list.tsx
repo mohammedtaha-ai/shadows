@@ -7,6 +7,7 @@ import { ChevronRight, Clock, Plus } from 'lucide-react'
 import { waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import { projectsQuery } from '@/api/projects'
+import { useProjectEvents } from '@/stream'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { navIcon, navLink } from './nav-row'
 import { useOpenProjects } from './open-projects'
@@ -45,6 +46,7 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
             <div id={sectionId} className={cn(open && 'ms-[17px] mb-1.5 border-s border-sidebar-border/80 ps-1.5')}>
               {open && (
                 <>
+                  <Follow projectId={project.id} />
                   {waiting > 0 && <Link to="/projects/$projectId/waiting" params={{ projectId: project.id }} className={navLink}>
                     <Clock className={cn(navIcon, 'text-warning')} aria-hidden />
                     Waiting for you
@@ -59,6 +61,12 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
       })}
     </ul>
   )
+}
+
+/** An open project's list follows the daemon while it shows. */
+function Follow({ projectId }: { projectId: string }) {
+  useProjectEvents(projectId)
+  return null
 }
 
 /** The arrow folds; the name goes into the project; the plus starts a conversation there. */

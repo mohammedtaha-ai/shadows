@@ -10,7 +10,7 @@ import { PlanSidePanel, type SideShown } from './plan-side-panel'
 const viewports = new Map<string, Viewport>()
 
 export function PlanPanel({ context, state: shown, onState }: PanelProps<SideShown>) {
-  const { conversation, narrow, close } = usePanels()
+  const { conversation, narrow, toggle } = usePanels()
   const navigate = useNavigate()
   const { projectId } = context
   if (shown === undefined) return <PlanList projectId={projectId} onOpenPlan={onState} />
@@ -25,7 +25,8 @@ export function PlanPanel({ context, state: shown, onState }: PanelProps<SideSho
           return
         }
         conversation.current.pointAt(plan, task)
-        if (narrow) close()
+        // The conversation takes the focus itself, so the panel only steps aside.
+        if (narrow) toggle()
       }} />
   )
 }

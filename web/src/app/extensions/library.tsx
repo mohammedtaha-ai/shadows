@@ -14,9 +14,13 @@ const route = getRouteApi('/extensions/library')
 
 export function PluginsSection() {
   const library = useQuery(extensionsQuery)
-  const { kind = 'plugin' } = route.useSearch()
+  const { kind: asked = 'plugin' } = route.useSearch()
   const navigate = route.useNavigate()
-  const setKind = (next: ExtensionKind) => { void navigate({ search: previous => ({ ...previous, kind: next }), replace: true }) }
+  // Shown at once; the address follows, and an address opened from the sidebar leads.
+  const [kind, show] = useState<ExtensionKind>(asked)
+  const [seen, setSeen] = useState<ExtensionKind>(asked)
+  if (seen !== asked) { setSeen(asked); show(asked) }
+  const setKind = (next: ExtensionKind) => { show(next); void navigate({ search: previous => ({ ...previous, kind: next }), replace: true }) }
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<McpItem | null>(null)
   const id = useId()
