@@ -5,9 +5,7 @@ import type { ReactNode } from 'react'
 import type { AnalysisElement, ApprovalItem } from '@/api/design'
 import { Button } from '@/components/ui/button'
 import { Nothing, Section } from '../home/section'
-
-/** The way a whole card reads, from its title; `dir="auto"` would not look past the parts that set their own. */
-const directionOf = (text: string) => /^[^\p{L}]*[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(text) ? 'rtl' : 'ltr'
+import { directionOf } from '../text-direction'
 
 export interface Act { busy: boolean; approve: (items: ApprovalItem[]) => void }
 

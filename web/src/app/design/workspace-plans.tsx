@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Workflow } from 'lucide-react'
 import { plansQuery } from '@/api/workflows'
-import { Rows, rowClass } from '@/app/home/section'
+import { Nothing, Rows, rowClass } from '@/app/home/section'
 import { PlanProgressBar } from '@/app/project/plan-progress'
 import { stateLabel } from '@/app/workflows/plan-state'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -16,7 +16,7 @@ export function WorkspacePlans({ projectId }: { projectId: string }) {
   return <div className="space-y-3">
     <label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} /> Include archived</label>
     {plans.isPending && <SkeletonContent label="Loading plans…" />}{plans.error && <ErrorLine error={plans.error} />}
-    {plans.data?.length === 0 && <p className="text-sm text-muted-foreground">No plans yet. Ask the Planner for one in a conversation.</p>}
+    {plans.data?.length === 0 && <Nothing>No plans yet. Ask the Planner for one in a conversation.</Nothing>}
     {plans.data !== undefined && plans.data.length > 0 && <Rows>{plans.data.map(p => <li key={p.plan_id}>
       <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: p.id }} className={rowClass}>
         <Workflow aria-hidden className="size-4 shrink-0 text-muted-foreground" />
