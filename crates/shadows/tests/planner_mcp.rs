@@ -12,15 +12,11 @@ use shadows_core::testing::SessionsConfig;
 use shadows_core::testing::Storage;
 use shadows_core::{PlanId, ThreadId, WorkflowId, WrittenBy};
 
+use crate::app;
+use crate::listening;
+use crate::plan;
+use crate::serve;
 use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
-#[path = "fixtures/serve.rs"]
-mod serve;
 
 use app::{
     App, call, default_settings, last_agent_entry, last_agent_entry_on, post, shut_down_app,
@@ -33,7 +29,7 @@ use serve::serve;
 const PROMPT: &str = shadows_core::testing::PROMPT;
 const CHANGED: &str = "[Shadows] The project's Planner instructions changed.";
 const OURS: &str = "[Shadows] Shadows' instructions for you:";
-const STAGE_IDEA: &str = "[Shadows] Stage: idea.";
+const STAGE_IDEA: &str = "[Shadows] Stage: analysis and design.";
 
 #[tokio::test]
 async fn task_checks_reads_latest_commit() {

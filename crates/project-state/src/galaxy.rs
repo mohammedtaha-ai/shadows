@@ -1,6 +1,6 @@
 //! One job: the whole project as nodes and links, for one drawing of it.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use code_record::{BuildState, CodeRecord, PlannedPin};
 use core_design::{Design, DesignElement, ElementContent, OutcomeId, PartId};
@@ -19,8 +19,8 @@ const NODES_MAX: usize = 6000;
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct Galaxy {
     pub project: GalaxyProject,
-    /// Parts, outcomes, elements, plans, then tasks; a node comes after the one it orbits,
-    /// except that a part may come before its parent.
+    /// Oldest first, whatever its kind, then every plan's tasks in order: something added later
+    /// comes after its siblings, so a drawing that places them by order moves none.
     pub nodes: Vec<GalaxyNode>,
     /// Both ends of every link are in `nodes`.
     pub links: Vec<GalaxyLink>,
@@ -152,6 +152,7 @@ impl ProjectState {
             orbits.push(Orbit { plan, progress });
         }
         let pins = CodeRecord::element_pins_in(&mut read, project).await?;
+        let added = Design::added_in(&mut read, project).await?;
         read.commit().await.map_err(core_db::StorageError::from)?;
 
         let planned = Self::planned(&orbits);
@@ -212,23 +213,26 @@ impl ProjectState {
                 BuildState::Gap => NodeState::Gap,
                 BuildState::Built | BuildState::Unchecked => NodeState::Done,
                 BuildState::Planned => {
-                    (working.get(&element.id).copied()).unwrap_or(NodeState::Idea)
+                    (working.get(&element.id).copied()).unwrap_or(match element.approved_at {
+                        Some(_) => NodeState::Approved,
+                        None => NodeState::Idea,
+                    })
                 }
             };
-            if known.contains(&element.part_id) {
-                (under.entry(element.part_id.clone()).or_default()).add(state, None);
+            // Before the map, or until a plan places it, an element orbits the project itself.
+            let part = element.part_id.as_ref().filter(|id| known.contains(id));
+            if let Some(part) = part {
+                (under.entry(part.clone()).or_default()).add(state, None);
             }
             element_nodes.push(GalaxyNode {
                 id: Sky::element_id(element),
                 kind: Sky::element_kind(element).into(),
-                parent: known
-                    .contains(&element.part_id)
-                    .then(|| Sky::part_id(&element.part_id)),
+                parent: part.map(Sky::part_id),
                 title: element.content.name().to_string(),
                 state,
                 progress: None,
                 reference: GalaxyRef {
-                    part_id: Some(element.part_id.clone()),
+                    part_id: element.part_id.clone(),
                     element_id: Some(element.id.clone()),
                     ..GalaxyRef::default()
                 },
@@ -288,6 +292,19 @@ impl ProjectState {
         }
         sky.nodes.append(&mut element_nodes);
         sky.nodes.append(&mut plan_nodes);
+        let mut born: HashMap<String, i128> = HashMap::new();
+        for orbit in &orbits {
+            let at = core_db::Storage::instant(&orbit.plan.created_at)?;
+            born.insert(Sky::plan_id(&orbit.plan.plan_id), at);
+        }
+        for (id, at) in &added {
+            let at = core_db::Storage::instant(at)?;
+            for kind in ["part", "outcome", "screen", "table"] {
+                born.insert(format!("{kind}:{id}"), at);
+            }
+        }
+        // Stable: nodes of one change keep the map's, the roadmap's and the elements' order.
+        (sky.nodes).sort_by_key(|node| born.get(&node.id).copied().unwrap_or_default());
         for (orbit, states) in orbits.iter().zip(&states) {
             sky.nodes.extend(
                 (orbit.plan.tasks.iter().zip(states))
@@ -428,6 +445,8 @@ impl Sky {
         match element.content {
             ElementContent::Screen(_) => "screen",
             ElementContent::Table(_) => "table",
+            ElementContent::Flow(_) => "flow",
+            ElementContent::Technology(_) => "technology",
         }
     }
 
@@ -443,7 +462,8 @@ impl Sky {
         });
     }
 
-    /// A screen leads to screens only, and a table references tables only.
+    /// A screen leads to screens only, a table references tables only, and a flow passes through
+    /// both.
     fn element_links(&mut self, element: &DesignElement) {
         let from = Self::element_id(element);
         match &element.content {
@@ -461,6 +481,16 @@ impl Sky {
                     );
                 }
             }
+            ElementContent::Flow(flow) => {
+                for screen in &flow.screens {
+                    self.link(&from, &format!("screen:{screen}"), LinkRole::References);
+                }
+                let tables: BTreeSet<_> = flow.reads.iter().chain(&flow.writes).collect();
+                for table in tables {
+                    self.link(&from, &format!("table:{table}"), LinkRole::References);
+                }
+            }
+            ElementContent::Technology(_) => {}
         }
     }
 
@@ -490,7 +520,7 @@ impl Sky {
                 }
                 for pin in &task.elements {
                     // The pin holds no kind; the link that names no node is dropped later.
-                    for kind in ["screen", "table"] {
+                    for kind in ["screen", "table", "flow", "technology"] {
                         self.link(&from, &format!("{kind}:{}", pin.id), LinkRole::Builds);
                     }
                 }
@@ -515,7 +545,10 @@ impl Sky {
         GalaxyNode {
             id: Self::task_id(&plan.plan_id, task.number),
             kind: "task".into(),
-            parent: Some(Self::plan_id(&plan.plan_id)),
+            parent: Some(match task.part_of {
+                Some(whole) => Self::task_id(&plan.plan_id, whole),
+                None => Self::plan_id(&plan.plan_id),
+            }),
             title: task.title.clone(),
             state,
             progress: None,

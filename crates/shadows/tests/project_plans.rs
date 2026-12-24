@@ -5,11 +5,8 @@ use serde_json::json;
 use shadows_core::testing::Writer;
 use shadows_core::{CoreError, DraftStart, ErrorCode, WorkflowState, WrittenBy};
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::plan;
 
 use app::{ctx, test_app};
 use plan::{add, approved_v1, draft_on, edit_ctx, insert_grant, writer_ctx};

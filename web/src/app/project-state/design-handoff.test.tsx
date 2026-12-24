@@ -19,7 +19,6 @@ async function open(overrides: Record<string, Answer> = {}) {
   const table = answers()
   table['GET /api/projects/p1/mockups'] = { items: [{ ...saved, revision: 3, approved_at: null }, saved] }
   table['GET ' + path] = saved
-  table['GET ' + path + '/preview'] = () => new Response('<main>Design</main>')
   table['POST ' + path + '/handoff'] = async (r: Request) => {
     const { action } = await r.json()
     return Response.json({ action, entry_id: 'hand', thread_id: 't1', mockup_id: 'm1', revision: 2, ask: action === 'ask' ? ask : null })

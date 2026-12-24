@@ -79,6 +79,7 @@ impl TaskRows {
                 let scope: Scope = serde_json::from_str(&scope)?;
                 Ok(PlanTask {
                     id: TaskId::from_stored(id),
+                    part_of: None,
                     content: TaskContent {
                         number,
                         title: contract.title,

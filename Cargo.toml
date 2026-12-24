@@ -117,6 +117,15 @@ debug = false
 opt-level = 3
 debug = false
 
+# Reading a project's files into the symbol index: a debug daemon would take a minute
+# over a few thousand of them.
+[profile.dev.package.tree-sitter]
+opt-level = 3
+debug = false
+
+[profile.dev.package.shadows-index]
+opt-level = 2
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 # Spec §14.6: a public method that answers a type from a private module is

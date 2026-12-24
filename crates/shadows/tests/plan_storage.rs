@@ -9,11 +9,8 @@ use shadows_core::testing::Writer;
 use shadows_core::{EntryRef, ThreadEntryKind};
 use shadows_core::{LinkKind, Plan, PlanOp, TaskContent, WorkflowState, WrittenBy};
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::plan;
 
 use app::{entries_on, test_app};
 use plan::{

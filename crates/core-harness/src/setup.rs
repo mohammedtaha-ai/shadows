@@ -336,6 +336,7 @@ impl Setups {
         Ok(SessionSetup {
             mcp,
             append: Some(append),
+            directories: vec![],
             allowed_tools: vec![ALLOWED.to_string()],
             full,
             tools: (!full).then_some(tools),
@@ -364,40 +365,36 @@ impl Setups {
             .begin()
             .await
             .map_err(|e| e.to_string())?;
-        let scope = core_threads::Threads::design_targets_in(&mut snapshot, thread)
-            .await
-            .map_err(|e| e.to_string())?;
         let full = Projects::agent_tools_in(&mut snapshot, project)
             .await
             .map_err(|e| e.to_string())?
             == ToolAccess::Full;
         snapshot.commit().await.map_err(|e| e.to_string())?;
-        let mut append = format!(
-            concat!(
-                "You are the UI/UX designer in a Shadows conversation. ",
-                "Selected Screen revisions: {}. Read them using mockup_targets. ",
-                "Save mockup drafts with mockup_save. Keep product sources untouched. ",
-                "{}"
-            ),
-            serde_json::to_string(&scope).map_err(|e| e.to_string())?,
-            if *offer == DesignOrigin::Linked {
-                "Use design_session_transcript for follow-ups and design_session_report to reply."
-            } else {
-                "Discuss design directly with the person."
-            },
-        );
         let mut extra_mcp = Vec::new();
         let mut setup = SessionSetup {
             allowed_tools: vec![ALLOWED.into()],
             full,
             ..SessionSetup::default()
         };
+        let workspace =
+            core_threads::Threads::design_workspace(&self.storage.data_dir(), project, thread)
+                .map_err(|e| format!("the design workspace cannot be made: {e}"))?;
+        if harness == policy::CLAUDE_CODE {
+            setup.permissions = vec![format!("Edit(/{}/**)", workspace.display())];
+        }
+        setup.directories = vec![workspace];
         let instructions = self
             .instructions
             .designer_instructions(project)
             .await
             .map_err(|e| e.to_string())?;
-        append.push_str(&format!("\n\n{}", instructions.base_prompt));
+        let mut append = instructions.base_prompt.trim_end().to_owned();
+        if *offer == DesignOrigin::Linked {
+            append.push_str(
+                "\n\nThe project's Planner opened this conversation and reads what comes of it. \
+                 design_session_report answers it; design_session_transcript shows what was said.",
+            );
+        }
         for skill in instructions.starter_skills {
             append.push_str(&format!("\n\n## {}\n{}", skill.name, skill.body));
         }
@@ -540,6 +537,7 @@ impl Setups {
         Ok(SessionSetup {
             mcp,
             append: Some(ExecutorSession::instructions(harness)),
+            directories: vec![],
             allowed_tools: vec![ALLOWED.to_string()],
             full,
             tools: ExecutorSession::tools(harness).filter(|_| !full),

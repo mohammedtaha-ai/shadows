@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
+autotests = false
 
 [lib]
 doctest = false
@@ -76,3 +77,7 @@ tempfile = { workspace = true }
 # Enables `test-support` for integration tests (tests/*.rs) without turning
 # it on for `cargo build` or `cargo run`.
 shadows-core = { path = ".", features = ["test-support"] }
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

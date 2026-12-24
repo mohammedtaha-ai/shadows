@@ -1,8 +1,6 @@
 //! A task contract through real storage.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 use cross_plan::{SOURCE, command, fixture, task};
 use shadows_core::{
     AppCore, Grant, Grants, Link, LinkKind, PlanOp, PlansError, TaskContent, TaskContract,
@@ -336,7 +334,7 @@ async fn a_task_pins_the_latest_element_in_its_own_part_and_keeps_the_frozen_rev
     let input = |id, expected_revision, primary_key| shadows_core::ElementInput {
         id,
         expected_revision,
-        part_id: seed.database.clone(),
+        part_id: Some(seed.database.clone()),
         outcomes: vec![seed.outcome.clone()],
         content: shadows_core::ElementContent::Table(shadows_core::TableContent {
             name: "users".into(),
@@ -348,6 +346,7 @@ async fn a_task_pins_the_latest_element_in_its_own_part_and_keeps_the_frozen_rev
                 primary_key,
                 references: None,
             }],
+            relations: vec![],
         }),
     };
     let first = design

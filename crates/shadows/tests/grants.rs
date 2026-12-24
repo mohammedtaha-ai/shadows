@@ -7,11 +7,8 @@ use serde_json::{Value, json};
 use shadows_core::testing::Token;
 use shadows_core::testing::Writer;
 
+use crate::app;
 use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
 
 use app::{App, call, ctx, get_json, other_project, post, test_app};
 

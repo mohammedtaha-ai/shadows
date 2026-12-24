@@ -9,12 +9,7 @@ use serde_json::json;
 use shadows_core::testing::acp;
 use shadows_core::{AddedServer, CodebaseConfig};
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::listening;
 
 use listening::{Listening, call, listening_app, ok, project_client, refused};
 

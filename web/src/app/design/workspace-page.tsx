@@ -2,6 +2,7 @@
 import { useParams, useSearch } from '@tanstack/react-router'
 import { ProjectPageFrame } from '@/app/project/page-frame'
 import { DecisionsView } from './decisions-view'
+import { AnalysisView } from './analysis-view'
 import { VisionEditor } from './vision-editor'
 import { PartsView } from './parts-view'
 import { RoadmapView } from './roadmap-view'
@@ -13,7 +14,9 @@ export function WorkspacePage() {
   const { view, part, outcome } = useSearch({ from: '/projects/$projectId/workspace' })
   return (
     <ProjectPageFrame projectId={projectId} page={view ?? 'vision'}>
-      {view === 'standards' ? (
+      {view === 'analysis' ? (
+        <AnalysisView key={projectId} projectId={projectId} />
+      ) : view === 'standards' ? (
         <StandardsView key={projectId} projectId={projectId} />
       ) : view === 'map' ? (
         <PartsView key={projectId} projectId={projectId} selected={part} />

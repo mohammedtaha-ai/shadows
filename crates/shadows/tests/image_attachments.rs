@@ -1,21 +1,21 @@
 //! Images cross the real HTTP, command, storage and ACP boundaries.
+use crate::app;
+use app::{App, call, default_settings, get_json, post, test_app, wait_terminal};
 use axum::{
     body::{Body, to_bytes},
     http::Request,
 };
 use base64::Engine;
 use serde_json::{Value, json};
-use shadows_core::testing::acp;
 use shadows_core::{OperationId, ThreadId};
 use tokio_stream::StreamExt;
 use tower::ServiceExt;
-#[path = "fixtures/app.rs"]
-mod app;
-use app::{App, call, default_settings, get_json, post, test_app, wait_terminal};
 
 const STAGE: &str = concat!(
-    "[Shadows] Stage: idea. Nothing is written yet: discuss the idea; ",
-    "when the person asks how to start, walk the vision fields one at a time."
+    "[Shadows] Stage: analysis and design. Settle with the person the vision, technologies, ",
+    "tables, flows, screens and identity, in whatever order the talk takes; design_analysis ",
+    "shows what is open. The map, the roadmap and one detailed plan come only when they call ",
+    "the design settled. Written: nothing yet."
 );
 const RED: &[u8] = include_bytes!("fixtures/red.png");
 const BLUE: &[u8] = include_bytes!("fixtures/blue.png");

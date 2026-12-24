@@ -1,8 +1,5 @@
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/native.rs"]
-mod native;
+use crate::app;
+use crate::native;
 
 #[tokio::test]
 async fn stalled_codex_does_not_hide_installed_or_claude() {

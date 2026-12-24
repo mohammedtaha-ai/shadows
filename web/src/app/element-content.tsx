@@ -1,4 +1,4 @@
-// One job: one revision of a table or screen as text, its columns or its links.
+// One job: one revision of a design element as text: columns, links, steps or reasons.
 import type { DesignElement } from '@/api/project-state'
 
 export function ElementContent({ element, names }: {
@@ -37,6 +37,22 @@ export function ElementContent({ element, names }: {
             ))}
           </tbody>
         </table>
+      ) : content.kind === 'flow' ? (
+        <>
+          <p dir="auto">{content.actor}: {content.trigger}</p>
+          <ol aria-label="Steps" className="list-decimal pl-4">
+            {content.steps.map((step, index) => <li key={index} dir="auto">{step}</li>)}
+          </ol>
+          {(content.rules ?? []).map(rule => <p key={rule} dir="auto">Rule: {rule}</p>)}
+          {(content.errors ?? []).map(error => <p key={error.when} dir="auto">{error.when}: {error.then}</p>)}
+          {[['Reads', content.reads], ['Writes', content.writes], ['Screens', content.screens]].map(([label, ids]) =>
+            Array.isArray(ids) && ids.length > 0 && <p key={String(label)} dir="auto">{label}: {ids.map(name).join(', ')}</p>)}
+        </>
+      ) : content.kind === 'technology' ? (
+        <>
+          <p dir="auto">{content.role}{content.version != null && ` · ${content.version}`}{content.licence != null && ` · ${content.licence}`}</p>
+          {(content.why ?? '') !== '' && <p dir="auto">{content.why}</p>}
+        </>
       ) : (
         <>
           {content.route != null && <p dir="auto">Route: {content.route}</p>}

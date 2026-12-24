@@ -1,4 +1,5 @@
 // One job: the project's executor runs in the side panel, and the one that is open.
+import { taskLabel } from '@/api/task-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, SquareTerminal } from 'lucide-react'
 import { invalidateRuns, stopAttempt, projectExecutionsQuery, type AttemptState, type ProjectExecution } from '@/api/runs'
@@ -12,7 +13,7 @@ const STATE_LABELS: Record<AttemptState, string> = {
 }
 
 function executionLabel(row: ProjectExecution): string {
-  const task = `T${row.task}`
+  const task = taskLabel(row.task)
   return `${row.task_title ? `${task} · ${row.task_title}` : task} · Attempt ${row.number}`
 }
 

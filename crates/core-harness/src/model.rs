@@ -216,7 +216,9 @@ pub struct CarriedContext {
     pub cuts: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
+)]
 pub struct ContextSource {
     pub kind: String,
     pub id: String,

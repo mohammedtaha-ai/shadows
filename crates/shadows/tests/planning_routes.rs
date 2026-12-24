@@ -1,7 +1,5 @@
+use crate::app;
 use serde_json::json;
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
 
 #[tokio::test]
 async fn an_anchor_is_set_over_http_and_read_back() {

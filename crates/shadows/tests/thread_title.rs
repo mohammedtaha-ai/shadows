@@ -5,12 +5,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::app;
 use shadows_core::ThreadId;
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
 
 use app::{App, ctx, default_settings, start_and_finish, start_and_finish_on, test_app};
 

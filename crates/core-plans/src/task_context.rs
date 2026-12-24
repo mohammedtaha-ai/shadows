@@ -22,7 +22,7 @@ pub struct TaskContext {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub decisions: Vec<core_design::DecisionRecord>,
-    /// The task contract's pinned table and screen revisions in contract order.
+    /// The task contract's pinned design elements in contract order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub elements: Vec<core_design::DesignElement>,
@@ -30,6 +30,10 @@ pub struct TaskContext {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub mockup_revisions: Vec<core_design::MockupRevision>,
+    /// The project's approved identity, for a task that builds an interface.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub identity: Option<core_design::IdentityBrief>,
     pub parts: Vec<TaskPart>,
     pub unowned_paths: Vec<String>,
     pub standards: ContextStandards,
@@ -52,6 +56,7 @@ impl Plans {
         mockup_id: &str,
         revision: i64,
         path: &str,
+        lines: core_design::FileLines,
     ) -> Result<core_design::MockupFileContent, PlansError> {
         let pin = context
             .task
@@ -77,7 +82,10 @@ impl Plans {
                     && captured.files.iter().any(|file| file.path == path)
             })
             .ok_or(PlansError::OutsideGrant)?;
-        Ok(self.design.read_mockup_file(captured.clone(), path).await?)
+        Ok(self
+            .design
+            .read_mockup_file(captured.clone(), path, lines)
+            .await?)
     }
 }
 

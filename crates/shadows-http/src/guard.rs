@@ -26,7 +26,7 @@
 use std::net::IpAddr;
 
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, header};
+use axum::http::{HeaderMap, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
@@ -37,7 +37,7 @@ pub(super) async fn refuse_foreign_pages(
     request: Request,
     next: Next,
 ) -> Response {
-    match foreign(request.headers(), &state.allowed_origins) {
+    match foreign(&request, &state.allowed_origins) {
         Some(why) => {
             tracing::warn!(why, "http.refused");
             Failure::origin_refused(why).into_response()
@@ -47,11 +47,19 @@ pub(super) async fn refuse_foreign_pages(
 }
 
 /// Why this request is refused, or `None` to let it through.
-fn foreign(headers: &HeaderMap, allowed: &[String]) -> Option<&'static str> {
+fn foreign(request: &Request, allowed: &[String]) -> Option<&'static str> {
+    let headers = request.headers();
     if let Some(host) = headers.get(header::HOST)
         && !host.to_str().is_ok_and(local_or_literal)
     {
         return Some("the Host header names neither this machine nor an IP address");
+    }
+    // A mockup's page is sandboxed without an origin, so its own scripts, fonts and images are
+    // asked for as another site's would be. They are files to read, named by an id no other
+    // page knows.
+    let reads = matches!(*request.method(), Method::GET | Method::HEAD);
+    if reads && request.uri().path().starts_with(crate::mockups::PAGES) {
+        return None;
     }
     match headers.get(header::ORIGIN) {
         Some(origin) if !allowed.iter().any(|a| a.as_bytes() == origin.as_bytes()) => {

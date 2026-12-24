@@ -298,6 +298,8 @@ impl ReadRows {
             });
         let mut plan = Plan {
             delivery: None,
+            splits: Vec::new(),
+            approved: None,
             linked_phases: Vec::new(),
             approved_by: {
                 let (principal, agent, request): (Option<String>, Option<String>, Option<String>) =
@@ -332,6 +334,7 @@ impl ReadRows {
             frozen_at,
             created_at,
         };
+        ReadRows::lay_splits(conn, &mut plan).await?;
         if plan.state == WorkflowState::Draft {
             plan.blockers = Rules::approval_problems(&plan.content());
             plan.blockers

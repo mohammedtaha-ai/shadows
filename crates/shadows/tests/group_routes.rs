@@ -10,8 +10,7 @@ use std::{path::Path, time::Duration};
 use tokio_stream::StreamExt;
 use tower::ServiceExt;
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 async fn world(dir: &Path) -> app::App {
     let root = dir.join("home");

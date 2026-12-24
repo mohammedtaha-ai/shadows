@@ -293,8 +293,9 @@ impl Runs {
     ) -> Result<(), RunsError> {
         let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
         let message = format!(
-            "Shadows: files T{} attempt {} left uncommitted",
-            attempt.task, attempt.number
+            "Shadows: files {} attempt {} left uncommitted",
+            core_plans::TaskLabel(attempt.task),
+            attempt.number
         );
         let commit = git
             .copy_paths(attempt.id.as_str(), &paths, &message)

@@ -1,10 +1,7 @@
 use serde_json::{Value, json};
-use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/native.rs"]
-mod native;
+use crate::app;
+use crate::native;
 
 const MARKET: &str = "/api/extensions/native/codex";
 

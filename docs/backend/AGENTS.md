@@ -43,7 +43,7 @@ client is Masada's side.
    surprising in the report. Stop and ask only when the work needs a decision that is
    Mohammed's: a new service, a new route family, or a change to what was approved.
 2. A changed route or served type changes what the web sees. Regenerate the document
-   (`UPDATE_OPENAPI=1 cargo test -p shadows --test openapi`) and tell Masada in the report.
+   (`UPDATE_OPENAPI=1 cargo test -p shadows --test all openapi::`) and tell Masada in the report.
 3. Run the tests your change touches, `cargo fmt --all --check`, and clippy for the crates
    you changed. The full checks run once, before the PR.
 4. Commit your own files by name: another builder may be committing to the same branch.

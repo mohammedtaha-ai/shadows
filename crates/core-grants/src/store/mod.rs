@@ -470,6 +470,13 @@ impl Grants {
                     && row.thread_id.as_deref() == Some(own_thread.as_str())
                     && row.project_id == project.as_str()
             }
+            Writer::Designer {
+                thread: own_thread, ..
+            } => {
+                row.designer
+                    && row.thread_id.as_deref() == Some(own_thread.as_str())
+                    && row.project_id == project.as_str()
+            }
             Writer::External { .. } => row.kind == "project" && row.project_id == project.as_str(),
             Writer::Person => true,
         };

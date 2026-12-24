@@ -1,7 +1,6 @@
+use crate::app;
 use serde_json::{Value, json};
-use shadows_core::testing::{EventCursor, acp};
-#[path = "fixtures/app.rs"]
-mod app;
+use shadows_core::testing::EventCursor;
 
 #[tokio::test]
 async fn proposals_are_declined_over_http() {
@@ -1188,7 +1187,7 @@ async fn element_routes_list_states_and_revisions() {
     let table = |id: Option<&str>, expected: Option<i64>| shadows_core::ElementInput {
         id: id.map(str::to_string),
         expected_revision: expected,
-        part_id: seed.database.clone(),
+        part_id: Some(seed.database.clone()),
         outcomes: vec![seed.outcome.clone()],
         content: shadows_core::ElementContent::Table(shadows_core::TableContent {
             name: "users".into(),
@@ -1200,6 +1199,7 @@ async fn element_routes_list_states_and_revisions() {
                 primary_key: expected.is_some(),
                 references: None,
             }],
+            relations: vec![],
         }),
     };
     let design = app.core.design();

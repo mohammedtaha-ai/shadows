@@ -1,6 +1,6 @@
 //! Why a run command was refused.
 use core_db::StorageError;
-use core_plans::TaskParent;
+use core_plans::{TaskLabel, TaskParent};
 
 use crate::model::{ClashReason, SavedClash};
 
@@ -14,7 +14,7 @@ pub enum RunsError {
     CatalogUnavailable(String),
     #[error("a message says something; it cannot be empty")]
     EmptyMessage,
-    #[error("T{task}'s agent is answering a message; send the addition after its reply")]
+    #[error("{}'s agent is answering a message; send the addition after its reply", TaskLabel(*task))]
     AgentAnswering { task: u32 },
     #[error(
         "checks did not pass {head}: {}; mark it done only with a reason",
@@ -39,7 +39,7 @@ pub enum RunsError {
     Waiting { tasks: Vec<TaskParent> },
     #[error("the task already has an attempt that can still write")]
     TaskBusy,
-    #[error("task {task} is running and may write the same files")]
+    #[error("{} is running and may write the same files", TaskLabel(*task))]
     Overlap { task: u32 },
     #[error("the project folder is not a git repository")]
     NotGit,
@@ -95,17 +95,18 @@ pub enum RunsError {
     NoFolder,
     #[error("the folder's file listing is not complete yet; call project_git_init again")]
     NotListed,
-    #[error("T{task} has no committed attempt waiting for your judgment")]
+    #[error("{} has no committed attempt waiting for your judgment", TaskLabel(*task))]
     NotAwaiting { task: u32 },
     #[error("an addition says what is missing or must be extended; it cannot be empty")]
     EmptyAddition,
     #[error(
-        "T{task} had its 3 additions: it is stopped and goes back to the person; tell them \
+        "{} had its 3 additions: it is stopped and goes back to the person; tell them \
          what is still missing; then call task_lessons with what stopped the work and what \
-         the plan should have said"
+         the plan should have said",
+        TaskLabel(*task)
     )]
     AdditionsSpent { task: u32 },
-    #[error("T{task} has no record of a stop on the cap")]
+    #[error("{} has no record of a stop on the cap", TaskLabel(*task))]
     NoLesson { task: u32 },
     #[error("stopped_by and plan_should_have_said must both say something")]
     EmptyLesson,
@@ -130,6 +131,8 @@ pub enum RunsError {
          the Planner decides what happens next"
     )]
     ContractConflict,
+    #[error("{0}")]
+    SplitRefused(String),
     #[error("not found")]
     NotFound,
     #[error("the task's writes are not valid patterns: {0}")]
@@ -191,6 +194,7 @@ impl RunsError {
             Self::QuestionTooLarge => "question_too_large",
             Self::InvalidConflict(_) => "invalid_conflict",
             Self::ContractConflict => "contract_conflict",
+            Self::SplitRefused(_) => "split_refused",
             Self::NotFound => "not_found",
             Self::BadScope(_) => "bad_scope",
             Self::Unavailable(_) => "unavailable",
@@ -219,6 +223,22 @@ impl RunsError {
                 | Self::InputUnavailable(_)
                 | Self::BadScope(_)
         )
+    }
+
+    /// A division Plans refused, with its reasons as Plans says them.
+    pub(crate) fn from_split(error: core_plans::PlansError) -> Self {
+        use core_plans::PlansError;
+        match error {
+            PlansError::PlanInvalid(problems) => Self::SplitRefused(
+                (problems.into_iter().map(|p| p.message))
+                    .collect::<Vec<_>>()
+                    .join("; "),
+            ),
+            PlansError::InvalidCommand(_) | PlansError::TaskNotInPlan(_) => {
+                Self::SplitRefused(error.to_string())
+            }
+            other => Self::from_plans(other),
+        }
     }
 
     /// A plan read that failed: an unknown version is not found, anything else

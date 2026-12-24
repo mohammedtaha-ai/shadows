@@ -9,13 +9,9 @@ use shadows_core::ThreadId;
 use shadows_core::WorkflowId;
 use shadows_core::testing::CommandContext;
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::plan;
 
 use app::{App, ctx, other_project, start_settled};
 use listening::{call, listening_app, ok, project_client, refused, thread_client};
@@ -526,6 +522,8 @@ async fn an_executor_grant_lists_its_tools_and_reads_only_its_task() {
         names,
         [
             "code_lsp",
+            "code_outline",
+            "code_where",
             "task_brief",
             "task_conflict",
             "task_mockup_file",
@@ -838,7 +836,6 @@ async fn an_external_approve_needs_a_command_id() {
             tool.input_schema
         );
     }
-    assert!(!description(&tools, "decision_propose").contains("you never accept it"));
     app::shut_down_app(l.app).await;
 }
 

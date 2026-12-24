@@ -1,10 +1,7 @@
 //! The project's state over HTTP: the route answers ProjectState's method.
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::plan;
 
 #[tokio::test]
 async fn the_state_route_answers_the_method() {

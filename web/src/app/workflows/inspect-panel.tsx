@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Circle, FileCode2, FilePenLine, X } from 'lucide-react'
@@ -26,7 +27,7 @@ export function InspectPanel({
 
   return (
     <aside
-      aria-label={`T${task.number}`}
+      aria-label={taskLabel(task.number)}
       className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-sidebar/95 px-4 py-3 text-sm shadow-lg backdrop-blur-xl"
     >
       <header className="mb-3 flex items-start justify-between gap-2 border-b border-border/50 pb-2.5">
@@ -35,7 +36,7 @@ export function InspectPanel({
             dir="auto"
             className="inline-block rounded bg-accent-line/15 px-1.5 py-0.5 font-mono text-2xs font-semibold text-accent-line"
           >
-            T{task.number}
+            {taskLabel(task.number)}
           </span>
           <h2 dir="auto" className="mt-1 font-semibold leading-snug">
             {task.title}

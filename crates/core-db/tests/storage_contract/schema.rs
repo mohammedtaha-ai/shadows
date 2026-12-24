@@ -63,6 +63,12 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "code_record_verdict",
             "code_server_added",
             "code_server_off",
+            "code_symbol",
+            "code_symbol_search",
+            "code_symbol_search_config",
+            "code_symbol_search_data",
+            "code_symbol_search_docsize",
+            "code_symbol_search_idx",
             "codex_designer_extension",
             "codex_designer_instructions_version",
             "codex_designer_mcp",
@@ -71,6 +77,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "design_command_result",
             "design_decisions",
             "design_elements",
+            "design_identity",
             "design_map_proposal",
             "design_map_version",
             "design_outcome",
@@ -128,6 +135,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "run_attempts",
             "run_author_report",
             "run_checks",
+            "run_closing_checks",
             "run_executor_saves",
             "run_lessons",
             "run_recheck_results",
@@ -142,6 +150,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "task_agreement_binding",
             "task_parent",
             "task_plan_parent",
+            "task_split_part",
             "thread_attachment",
             "thread_entry",
             "workflow",
@@ -169,6 +178,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0093 mockup revisions, 0096 design target suggestion resolutions, \
          0104 the files an ended attempt left, 0105 the account each CLI is on, \
          0106 the accounts that wait for a limit, \
+         0116 the parts of a divided task, 0117 the checks a divided task kept, \
          0118 the project's environment and its running commands, \
          0119 the project's add-ons)"
     );

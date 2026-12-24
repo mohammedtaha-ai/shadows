@@ -193,11 +193,7 @@ impl RunsStore {
                         }
                     }
                     let (first, _) = targets.first().ok_or(RunsError::NotFound)?;
-                    let by = match chosen_by {
-                        Chooser::Person => "person",
-                        Chooser::Planner => "planner",
-                        Chooser::External => "external",
-                    };
+                    let by = chosen_by.as_str();
                     let chosen_at = Storage::now();
                     let choice = ExecutorChoice {
                         harness: input.harness,

@@ -6,15 +6,10 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use shadows_agent::policy;
 use shadows_core::testing::ProjectDirectory;
-use shadows_core::testing::acp;
 use shadows_core::{CodebaseConfig, IndexState, ProjectId};
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
 
 use app::{ctx, fresh_command};
 use listening::{Listening, listening_app, ok, project_client, refused, thread_client};

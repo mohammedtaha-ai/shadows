@@ -8,12 +8,8 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::plan;
 
 use app::{App, call, post};
 

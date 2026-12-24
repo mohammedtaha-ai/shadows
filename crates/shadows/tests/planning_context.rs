@@ -1,11 +1,8 @@
 use serde_json::Value;
-use shadows_core::testing::acp;
 use shadows_core::{DesignAnchor, OperationId};
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::plan;
 
 async fn heard(app: &app::App, op: &OperationId) -> Option<(Value, bool)> {
     app.core

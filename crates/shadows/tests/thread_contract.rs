@@ -8,9 +8,7 @@ use shadows_core::Actor;
 use shadows_core::testing::NewThreadEntry;
 use shadows_core::{ThreadEntryKind, ThreadId};
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{create_thread, entries_on, fresh_command, test_app};
 

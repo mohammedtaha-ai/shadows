@@ -422,11 +422,14 @@ impl ProjectState {
             Some(ConfirmationWait {
                 kind: WaitKind::Executor,
                 task: Some(task),
-            }) => format!("once T{task}'s executor has finished"),
+            }) => format!(
+                "once {}'s executor has finished",
+                core_plans::TaskLabel(task)
+            ),
             Some(ConfirmationWait {
                 kind: WaitKind::Check,
                 task: Some(task),
-            }) => format!("once T{task}'s check has run"),
+            }) => format!("once {}'s check has run", core_plans::TaskLabel(task)),
             Some(ConfirmationWait {
                 kind: WaitKind::Recheck,
                 ..

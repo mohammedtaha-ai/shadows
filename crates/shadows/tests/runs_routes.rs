@@ -9,16 +9,12 @@ use serde_json::{Value, json};
 use shadows_core::WorkflowId;
 use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
+use crate::app;
+use crate::listening;
 #[path = "runs_routes/live.rs"]
 mod live;
-#[path = "fixtures/plan.rs"]
-mod plan;
-#[path = "fixtures/stream.rs"]
-mod stream;
+use crate::plan;
+use crate::stream;
 
 use app::{App, call, post};
 

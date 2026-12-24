@@ -14,6 +14,7 @@ use crate::rules::Problem;
 #[derive(
     Debug,
     Clone,
+    Default,
     PartialEq,
     serde::Serialize,
     serde::Deserialize,

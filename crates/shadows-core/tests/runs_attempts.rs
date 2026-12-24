@@ -11,9 +11,7 @@ mod changes;
 mod checks;
 #[path = "runs_attempts/contract_check.rs"]
 mod contract_check;
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 #[path = "runs_attempts/executor_choice.rs"]
 mod executor_choice;
 #[path = "runs_attempts/init.rs"]
@@ -38,6 +36,8 @@ mod rechecks;
 mod report;
 #[path = "runs_attempts/saved_work.rs"]
 mod saved_work;
+#[path = "runs_attempts/split.rs"]
+mod split;
 #[path = "runs_attempts/stops.rs"]
 mod stops;
 #[path = "runs_attempts/usage.rs"]
@@ -811,10 +811,9 @@ async fn a_released_executor_thread_does_not_open_again() {
     f.settled(&attempt).await;
     let executor = reply_of(&f, &attempt.thread_id).await;
     assert!(
-        executor["options"]["tools"]
-            .as_array()
-            .unwrap()
-            .contains(&Value::from("Edit"))
+        // No list: it keeps every tool its CLI has.
+        (executor["options"]["tools"].as_array())
+            .is_none_or(|tools| tools.contains(&Value::from("Edit")))
     );
     // Once released, the thread opens neither as an executor nor as a
     // Planner, whose grant could write the plan.

@@ -2,9 +2,7 @@
 //! the context, written into the turn's invocation when it completes; the
 //! account limits, kept per harness; a `usage` frame as each report arrives.
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{entries, start_settled, test_app, test_app_at, wait_terminal};
 

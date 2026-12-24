@@ -5,9 +5,7 @@ use rmcp::{
     model::CallToolResult,
     tool, tool_router,
 };
-use shadows_core::{
-    DesignScreenRef, Grant, MockupFileInput, MockupQuery, MockupRegion, SaveMockup,
-};
+use shadows_core::{DesignScreenRef, FileLines, Grant, SaveMockup};
 
 use super::{
     refusal::{Refusal, answer},
@@ -22,13 +20,14 @@ struct ScreenRef {
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
 struct SaveArgs {
+    /// A new id for each save.
     command_id: String,
-    screen: ScreenRef,
-    expected_revision: i64,
-    expected_workflow_revision: Option<i64>,
-    files: Vec<MockupFileInput>,
-    #[serde(default)]
-    regions: Vec<MockupRegion>,
+    mockups: Vec<SaveMockup>,
+}
+
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+struct ListArgs {
+    screen_id: Option<String>,
 }
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
@@ -36,6 +35,8 @@ struct FileArgs {
     mockup_id: String,
     revision: i64,
     path: String,
+    #[serde(flatten)]
+    lines: FileLines,
 }
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
@@ -100,8 +101,9 @@ impl Shadows {
         )
     }
     #[tool(
-        description = "Read one source file from the exact approved mockup pinned in your saved \
-                       task_brief. Use the manifest paths from the brief."
+        description = "Read one file of the approved mockup pinned in your task_brief, whole or \
+                       from_line to to_line. The brief's summary already says what the design \
+                       is: read a file, `source/` first, for the exact pixels you build."
     )]
     async fn task_mockup_file(
         &self,
@@ -111,14 +113,20 @@ impl Shadows {
         answer(
             self.core
                 .runs()
-                .task_mockup_file(&grant, &args.mockup_id, args.revision, &args.path)
+                .task_mockup_file(
+                    &grant,
+                    &args.mockup_id,
+                    args.revision,
+                    &args.path,
+                    args.lines,
+                )
                 .await
                 .map_err(Refusal::from),
         )
     }
     #[tool(
-        description = "Read the offered Screens and each Screen's expected_revision for \
-                       mockup_save. Refresh after a draft conflict."
+        description = "Your Screens as they stand now. Shadows already told you them at the \
+                       start and tells you what changes, so this is for when you lost track."
     )]
     async fn mockup_targets(&self, Extension(grant): Extension<Grant>) -> CallToolResult {
         answer(
@@ -131,67 +139,51 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Save a Screen draft using expected_revision from mockup_targets and \
-                       passing workflow_revision as expected_workflow_revision if present. Supply \
-                       index.html with local CSS, inline SVG, forms and optional inline or \
-                       bundled .js/.mjs scripts. JavaScript runs on demand with sample data only. \
-                       No remote dependencies, form submissions or nested frames. Or supply one \
-                       SVG/PNG/JPEG/WebP export and leave room for generated index.html. Attach \
-                       source in any language as UTF-8 text. Use encoding utf8 for text and SVG, \
-                       base64 for raster images. Max 16 files and 512 KiB decoded including \
-                       index.html. Optional named regions must match data-mockup-region markers."
+        description = "Publish designs for the person to open: one or more Screens, all of them \
+                       or none. Give `folder`, the folder of your workspace a browser opens \
+                       (index.html inside), and `source`, the readable code behind it; Shadows \
+                       reads them from disk. Or give `files` inline; with `update` they change \
+                       the latest revision and the rest of it stays. Up to 200 files and 10 MiB \
+                       each. Answers each Screen's new revision and what the preview will miss."
     )]
     async fn mockup_save(
         &self,
         Extension(grant): Extension<Grant>,
         Parameters(args): Parameters<SaveArgs>,
     ) -> CallToolResult {
-        let input = SaveMockup {
-            screen: DesignScreenRef {
-                id: args.screen.id,
-                revision: args.screen.revision,
-            },
-            expected_revision: args.expected_revision,
-            files: args.files,
-            regions: args.regions,
-        };
         answer(
             self.core
                 .turns()
-                .save_mockup_for(
-                    &grant,
-                    args.command_id,
-                    input,
-                    args.expected_workflow_revision,
-                )
+                .save_mockups_for(&grant, args.command_id, args.mockups)
                 .await
                 .map_err(Refusal::from),
         )
     }
 
     #[tool(
-        description = "List saved mockup metadata for your project or offered Screens without \
-                       loading file contents. A designer also sees every approved mockup of the \
-                       project, to follow the style already approved."
+        description = "The project's designs, one entry for each Screen: its approved revision \
+                       and a newer draft, each with its summary (purpose, components, states, \
+                       actions, data, design tokens, words on the page) and its files' names. \
+                       A designer sees its own Screens and everything approved."
     )]
     async fn mockup_list(
         &self,
         Extension(grant): Extension<Grant>,
-        Parameters(args): Parameters<MockupQuery>,
+        Parameters(args): Parameters<ListArgs>,
     ) -> CallToolResult {
         answer(
             self.core
                 .design()
-                .mockups_for(&grant, args)
+                .mockups_for(&grant, args.screen_id)
                 .await
                 .map_err(Refusal::from),
         )
     }
 
     #[tool(
-        description = "Read one verified source file from the manifest of an exact mockup \
-                       revision: one of your offered Screens, or any approved mockup of the \
-                       project."
+        description = "Read one file of a mockup revision, whole or from_line to to_line. \
+                       mockup_list says what a design is without reading files; `source/` holds \
+                       the readable code when there is any."
     )]
     async fn mockup_file(
         &self,
@@ -201,7 +193,13 @@ impl Shadows {
         answer(
             self.core
                 .design()
-                .mockup_file_for(&grant, &args.mockup_id, args.revision, &args.path)
+                .mockup_file_for(
+                    &grant,
+                    &args.mockup_id,
+                    args.revision,
+                    &args.path,
+                    args.lines,
+                )
                 .await
                 .map_err(Refusal::from),
         )

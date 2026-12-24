@@ -51,6 +51,8 @@ pub struct SessionSetup {
     pub full: bool,
     pub mcp: Vec<McpServerSpec>,
     pub append: Option<String>,
+    /// Folders outside the project the session also works in, each an absolute path.
+    pub directories: Vec<std::path::PathBuf>,
     pub allowed_tools: Vec<String>,
     pub tools: Option<Vec<String>>,
     pub setting_sources: Option<Vec<String>>,

@@ -2,10 +2,8 @@
 //! answered in every mode, and the same numbers in the OpenAPI document.
 
 use serde_json::json;
-use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{call, test_app};
 
