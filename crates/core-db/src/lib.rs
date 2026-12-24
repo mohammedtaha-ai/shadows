@@ -65,6 +65,17 @@ impl Storage {
             .map_err(|_| StorageError::Unavailable(format!("stored time is unreadable: {text}")))
     }
 
+    /// The folder that holds the database, and the files services keep beside it.
+    pub fn data_dir(&self) -> std::path::PathBuf {
+        self.reader()
+            .connect_options()
+            .get_filename()
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf()
+    }
+
     pub async fn open(db_path: &Path) -> Result<Self, StorageError> {
         // The path as given: a URL would percent-decode it and stop at a `?`.
         let opts = SqliteConnectOptions::new()

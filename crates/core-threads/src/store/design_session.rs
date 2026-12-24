@@ -8,6 +8,22 @@ use crate::model::CreatedTitle;
 use crate::{DesignOfferId, DesignSessionOffer, OfferedScreen, PlanningThread, ThreadId, Threads};
 
 impl Threads {
+    /// The folder a design conversation builds in, made when it is missing. It is outside
+    /// the project, so neither its watcher nor its git ever sees a design's dependencies.
+    pub fn design_workspace(
+        data_dir: &std::path::Path,
+        project: &ProjectId,
+        thread: &ThreadId,
+    ) -> std::io::Result<std::path::PathBuf> {
+        let folder = std::path::absolute(data_dir)?
+            .join("projects")
+            .join(project.as_str())
+            .join("design")
+            .join(thread.as_str());
+        std::fs::create_dir_all(&folder)?;
+        Ok(folder)
+    }
+
     pub async fn handoff_planner_in(
         tx: &mut Tx,
         p: &ProjectId,

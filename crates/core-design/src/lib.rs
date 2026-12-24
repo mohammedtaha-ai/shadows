@@ -13,10 +13,12 @@ pub use decline::{DeclineOutcome, DeclineTarget};
 mod elements;
 mod mockup_bundle;
 mod mockup_preview;
+mod mockup_summary;
 mod mockups;
+pub use mockup_summary::{MockupAction, MockupNotes, MockupPageText, MockupSummary, MockupToken};
 pub use mockups::{
-    MockupFile, MockupFileContent, MockupFileInput, MockupPage, MockupQuery, MockupRegion,
-    MockupRevision, MockupTarget, SaveMockup,
+    FileLines, MockupDigest, MockupFile, MockupFileContent, MockupFileInput, MockupPage,
+    MockupQuery, MockupRegion, MockupRevision, MockupSaved, RevisionDigest, SaveMockup,
 };
 mod map_proposals;
 mod map_rules;
@@ -34,7 +36,7 @@ pub use proposals::{ProposalStatus, VisionAction, VisionProposal, VisionPropose}
 pub use roadmap_proposals::{ProposedOutcome, RoadmapAction, RoadmapProposal, RoadmapPropose};
 pub mod stage;
 mod store;
-pub use store::{Preparation, PreparedApproval, PreparedMockup};
+pub use store::{Preparation, PreparedApproval, PreparedMockups};
 mod vision_items;
 mod waiting;
 mod withdraw;

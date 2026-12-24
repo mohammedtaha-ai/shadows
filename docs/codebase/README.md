@@ -57,7 +57,8 @@ pattern to follow, not merely an example.
 | `crates/shadows-mcp/src/design_session_tools.rs` | design conversation MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/core-design/src/mockups.rs` | mockup revision boundary | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/mockup_bundle.rs` | immutable mockup file storage | `crates/core-design/contract.yaml` |
-| `crates/core-design/src/mockup_preview.rs` | static preview rendering | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/mockup_preview.rs` | what a mockup page needs to run | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/mockup_summary.rs` | mockup summary | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/mockups.rs` | mockup revision persistence | `crates/core-design/contract.yaml` |
 | `crates/shadows-http/src/mockups.rs` | mockup HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-mcp/src/mockup_tools.rs` | mockup MCP translation | `crates/shadows-mcp/src/contract.yaml` |
@@ -680,6 +681,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-plans/src/store/design_targets.rs` | task pin evidence for project design | `crates/core-plans/contract.yaml` |
 | `crates/core-turns/src/design_targets.rs` | design eligibility per conversation origin | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/project_conversation.rs` | project conversation creation | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/design_brief.rs` | what a designer's session is told | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/design_publication.rs` | design task revalidation at mockup publication | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/design_selection.rs` | person-confirmed design scope changes | `crates/core-turns/contract.yaml` |
 | `crates/codebase/src/source.rs` | Read bounded UTF-8 source through the current inventory | `crates/codebase/contract.yaml` |

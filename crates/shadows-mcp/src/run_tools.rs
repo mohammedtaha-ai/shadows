@@ -278,6 +278,7 @@ impl Shadows {
                 .runs()
                 .brief_for(&grant)
                 .await
+                .and_then(|brief| brief.for_agent())
                 .map_err(Refusal::from),
         )
     }

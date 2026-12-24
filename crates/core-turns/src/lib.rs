@@ -21,6 +21,7 @@ mod changes;
 mod design_context;
 mod design_handoff;
 pub use design_handoff::{DesignHandoff, HandoffResult};
+mod design_brief;
 mod design_publication;
 mod design_selection;
 mod design_session;
@@ -391,7 +392,7 @@ impl Turns {
             return Err(TurnsError::ThreadBusy);
         }
         let planning = if context.design_origin.is_some() {
-            self.designer_context(&thread_id)
+            self.designer_context(&thread_id, &opened.session_id)
                 .await
                 .map_err(|error| error.to_string())
         } else {
