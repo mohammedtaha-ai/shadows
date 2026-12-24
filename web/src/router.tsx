@@ -30,6 +30,7 @@ const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), '
 const PlanMapPage = lazyRouteComponent(() => import('./app/workflows/plan-map'), 'PlanMapPage')
 const TaskPage = lazyRouteComponent(() => import('./app/tasks/task-page'), 'TaskPage')
 const AgreementsPage = lazyRouteComponent(() => import('./app/agreements/agreements-page'), 'AgreementsPage')
+const GalaxyPage = lazyRouteComponent(() => import('./app/galaxy/galaxy-page'), 'GalaxyPage')
 const ProjectStatePage = lazyRouteComponent(() => import('./app/project-state/state-page'), 'ProjectStatePage')
 
 const Activity = lazyRouteComponent(() => import('./app/desktop/activity'), 'Activity')
@@ -196,6 +197,16 @@ const stateRoute = createRoute({
   component: ProjectStatePage,
 })
 
+const galaxyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/projects/$projectId/galaxy',
+  validateSearch: (search: Record<string, unknown>): { node?: string; view?: 'list' } => ({
+    node: typeof search.node === 'string' && search.node !== '' ? search.node : undefined,
+    view: search.view === 'list' ? 'list' : undefined,
+  }),
+  component: GalaxyPage,
+})
+
 const appSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
@@ -229,6 +240,7 @@ export const router = createRouter({
     waitingRoute,
     agreementsRoute,
     stateRoute,
+    galaxyRoute,
     appSettingsRoute,
   ]),
 })
