@@ -34,6 +34,10 @@ and a project may only add to it. Nothing checks it: agents read it and are trus
   person and blocks nothing. An import Shadows cannot resolve is never a violation.
 - **An exception** is the person's: a file or folder, the layer it may use, and why. An agent asks for one;
   only the person grants it. It is shown with the structure and can be withdrawn.
+- After three refusals in a row of one import, Shadows asks the person in the agent's stead. While
+  a request waits, the report is accepted: the question is the person's, not the agent's to repeat.
+- A name handed on by a module of an allowed layer is that layer's: the check follows a re-export
+  only to excuse an import, or when the module that hands it on is in no layer.
 - A project may be set to warn instead of refuse. The default is refuse.
 
 ## Shape
@@ -58,13 +62,16 @@ POST   /api/structures/import                {command_id, yaml} -> Structure
 GET    /api/projects/{id}/structure          {structure:{id,name}, number, latest, newer?:{number, changes:[text]}, enforce:"refuse"|"warn", violations:{count, checked_at}}
                                              misfits:[{part_id|null, title, problems:[text]}]: what in the approved map does not fit
 PUT    /api/projects/{id}/structure          {command_id, structure_id, number, enforce} -> the same
-GET    /api/projects/{id}/structure/violations   [{path, line, imports, from:{part,layer}, to:{part,layer}, allowed:[..], exception?}]
+GET    /api/projects/{id}/structure/violations   [{path, line, imports, target, from:{part,layer}, to:{part,layer}, allowed:["part.layer"], exception}]
 GET    /api/projects/{id}/structure/exceptions   [{id, path, to_layer, reason, state:"asked"|"granted", asked_by, created_at}]
 POST   /api/projects/{id}/structure/exceptions        {command_id, path, to_layer, reason}   (the person's: granted at once)
 POST   /api/projects/{id}/structure/exceptions/{x}/answer   {command_id, grant}
 DELETE /api/projects/{id}/structure/exceptions/{x}
-GET    /api/projects/{id}/structure/survey   {folders:[{path, files, symbols, kinds, examples}], uses:[{from, to, count, examples}], unresolved}
+GET    /api/projects/{id}/structure/survey   {index, folders:[{path, files, symbols, kinds:{kind:count}, examples}], uses:[{from, to, count, examples}], unresolved, note}
 ```
+
+In a violation, `part` is the part's kind and `exception` is the granted one or null. `to_layer`
+is `part.layer`.
 
 A proposal is a card in the Planner's conversation, as a map proposal is:
 `GET /api/projects/{id}/structure/proposals`, `GET …/{p}` and `POST …/{p}/approve|decline {command_id}`,

@@ -20,10 +20,7 @@ fn files(root: &Path, path: &Path, out: &mut Vec<(String, String)>) {
                     .unwrap()
                     .to_string_lossy()
                     .replace('\\', "/"),
-                std::fs::canonicalize(entry)
-                    .unwrap()
-                    .to_string_lossy()
-                    .into_owned(),
+                entry.to_string_lossy().replace('\\', "/"),
             ));
         }
     }
@@ -36,7 +33,11 @@ fn main() {
     files(root, root, &mut entries);
     let mut generated = String::from("const FILES: &[(&str, &[u8])] = &[\n");
     for (relative, source) in entries {
-        generated.push_str(&format!("({relative:?}, include_bytes!({source:?})),\n"));
+        // From the crate's own folder, so a build cache copied to another checkout still works.
+        generated.push_str(&format!(
+            "({relative:?}, include_bytes!(concat!(env!(\"CARGO_MANIFEST_DIR\"), {:?}))),\n",
+            format!("/{source}")
+        ));
     }
     generated.push_str("];\n");
     let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());

@@ -992,6 +992,15 @@ impl RunsStore {
             .await
     }
 
+    pub async fn work_begun(&self, project: &ProjectId) -> Result<bool, StorageError> {
+        Ok(
+            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM run_attempts WHERE project_id=?)")
+                .bind(project.as_str())
+                .fetch_one(self.storage.reader())
+                .await?,
+        )
+    }
+
     pub async fn project_executions(
         &self,
         project: &ProjectId,

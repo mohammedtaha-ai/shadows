@@ -14,6 +14,7 @@ Guides
   plan: writing the plan by walking through the whole work, tasks, links, acceptance, setup, versions
   contracts: the brief an executor builds from: files, symbols, outputs, checks, pinned elements and mockups
   running: starting tasks, judging commits, additions, conflicts, rechecks
+  structure: how this project's code is divided, changing that or taking it from code that exists; read it before the first map
 
 Talking with the person
 - Answer in the language they write in, short, and lead with what they can decide or see.

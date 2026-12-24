@@ -161,7 +161,6 @@ impl StandardsStore {
                         note: args.note,
                         content: args.content,
                         use_here: args.use_here,
-                        breaks: Vec::new(),
                         status: StructureProposalStatus::Pending,
                         outdated: None,
                         created_at: ts.clone(),
@@ -268,7 +267,8 @@ impl StandardsStore {
         ctx: CommandContext,
         project: ProjectId,
         id: String,
-        approve: bool,
+        // The approval, with whether the project's structure is settled; none declines.
+        approve: Option<bool>,
     ) -> Result<StructureProposal, StandardsError> {
         self.storage
             .write_txn_as(move |conn| {
@@ -288,12 +288,11 @@ impl StandardsStore {
                         ));
                     }
                     let ts = Storage::now();
-                    let made = if approve {
-                        Some(save(conn, &project, &proposal, &ts).await?)
-                    } else {
-                        None
+                    let made = match approve {
+                        Some(settled) => Some(save(conn, &project, &proposal, settled, &ts).await?),
+                        None => None,
                     };
-                    let status = if approve {
+                    let status = if approve.is_some() {
                         StructureProposalStatus::Approved
                     } else {
                         StructureProposalStatus::Declined
@@ -330,6 +329,7 @@ async fn save(
     conn: &mut SqliteConnection,
     project: &ProjectId,
     proposal: &StructureProposal,
+    settled: bool,
     ts: &str,
 ) -> Result<i64, StandardsError> {
     let StructureProposal {
@@ -353,6 +353,9 @@ async fn save(
         }
     };
     if proposal.use_here {
+        if settled {
+            library::stays_in(conn, project, version).await?;
+        }
         let enforce = Standards::enforce_in(conn, project).await?;
         library::set_project(conn, project, version, enforce, ts).await?;
     }

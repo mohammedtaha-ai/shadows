@@ -48,6 +48,7 @@ impl Design {
                     place: (!layer.place.is_empty()).then(|| layer.place.clone()),
                     not_used: layer.not_used.clone(),
                     may_use: spec.map(|spec| spec.may_use.clone()).unwrap_or_default(),
+                    foreign: spec.is_none(),
                 });
             }
             let rules = effective

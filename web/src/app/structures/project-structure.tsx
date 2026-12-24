@@ -86,7 +86,9 @@ function Change({ current, busy, onUse }: { current: ProjectStructure; busy: boo
   const list = useQuery(structuresQuery)
   const [id, setId] = useState(current.structure.id)
   const [picked, setNumber] = useState<number | undefined>(current.number)
-  const options = list.data?.filter(item => !item.archived || item.id === current.structure.id) ?? []
+  const own = current.structure.id
+  // Once work has begun Core takes only this structure and copies of it.
+  const options = list.data?.filter(item => item.id === own || (!item.archived && (!current.settled || item.made_from === own))) ?? []
   const latest = options.find(item => item.id === id)?.latest ?? current.latest
   const number = picked ?? latest
   return <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3">
@@ -99,6 +101,9 @@ function Change({ current, busy, onUse }: { current: ProjectStructure; busy: boo
         {Array.from({ length: latest }, (_, i) => latest - i).map(n => <option key={n} value={n}>v{n}</option>)}
       </select></label>
     <Button size="sm" disabled={busy || (id === current.structure.id && number === current.number)} onClick={() => onUse(id, number)}>Use it</Button>
+    <p className="basis-full text-xs text-muted-foreground">{current.settled
+      ? 'Work has begun, so the project keeps this structure. Change it, or a copy of it, and choose that version here.'
+      : 'You can choose another until the first task starts. The map is then made again on it.'}</p>
     {list.error && <ErrorLine error={list.error} />}
   </div>
 }

@@ -44,6 +44,8 @@ const THREAD_TOOLS: &[&str] = &[
     "project_state",
     "code_where",
     "code_outline",
+    "structure_survey",
+    "structure_exception_ask",
     "workspace_get",
     "project_files",
     "project_refresh",
@@ -80,7 +82,7 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 64] = [
+const PROJECT_TOOLS: [&str; 66] = [
     "guide",
     "structure_list",
     "structure_get",
@@ -118,6 +120,8 @@ const PROJECT_TOOLS: [&str; 64] = [
     "project_state",
     "code_where",
     "code_outline",
+    "structure_survey",
+    "structure_exception_ask",
     "project_files",
     "project_refresh",
     "task_ready",
@@ -151,7 +155,7 @@ const PROJECT_TOOLS: [&str; 64] = [
 /// contract and the code it needs, and reports the commit it made or the
 /// contract conflict that stops it. It runs the project's commands and changes none. It has no fresh `task_context`, so it
 /// never reads a layout its attempt was not given.
-const EXECUTOR_TOOLS: [&str; 12] = [
+const EXECUTOR_TOOLS: [&str; 13] = [
     "task_brief",
     "task_question",
     "code_where",
@@ -159,6 +163,7 @@ const EXECUTOR_TOOLS: [&str; 12] = [
     "code_lsp",
     "task_report",
     "task_conflict",
+    "structure_exception_ask",
     "task_mockup_file",
     "environment_get",
     "environment_run",

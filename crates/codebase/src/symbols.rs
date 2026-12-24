@@ -146,6 +146,11 @@ impl Codebase {
         Language::of(path).is_some_and(Language::has_symbols)
     }
 
+    /// Whether a path names a test, by the folders and names projects use.
+    pub fn is_test(path: &str) -> bool {
+        Language::test_path(path)
+    }
+
     /// The words as an FTS5 expression: each by its stem, a word of four letters
     /// or more also as the start of a longer one (`auth` finds `authenticate`).
     /// With `neighbours`, a word also stands for the others that mean the same.
@@ -173,7 +178,10 @@ impl Codebase {
     /// How complete the index is for a question, which is a use of the project.
     /// Only the worker's first scan is waited for: a later one finds the stored
     /// rows already true but for the last moments.
-    async fn index_state(&self, project: &ProjectId) -> Result<IndexState, CodebaseError> {
+    pub(super) async fn index_state(
+        &self,
+        project: &ProjectId,
+    ) -> Result<IndexState, CodebaseError> {
         let directory = self.inner.projects.get(project).await?.directory;
         self.touch(project).await;
         let Some(directory) = directory else {

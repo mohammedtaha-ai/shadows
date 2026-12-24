@@ -1,6 +1,8 @@
 # Project identities come from core-projects, the running turn from core-operations, the
 # Planner's authority from core-grants and the conversation's card from core-threads.
 # Design: docs/backend/specs/2026-12-24-project-structures-design.md
+# `exceptions.rs` owns the structure's exceptions: an agent's waits (`asked`), only the
+# person grants, and at most one stands for a path and a layer.
 name: standards
 version: 2
 status: current
@@ -10,6 +12,7 @@ modules:
   lib.rs: a project's effective standards and its additions
   model.rs: what a structure says, and the standards a project reads
   library.rs: structures, versions and a project's choice
+  exceptions.rs: where a project may break its structure, and who allowed it
   proposals.rs: a structure the Planner proposes and the person approves
   shipped.rs: the structures that come with Shadows, and Full as the default
   shipped/*.yaml: one file a shipped version

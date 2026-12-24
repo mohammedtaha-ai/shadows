@@ -2,11 +2,11 @@
 // external connection that proposed it.
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
-import type { WaitingItem } from '@/api/design'
+import type { WaitingProposal } from '@/api/design'
 import { connectionsQuery } from '@/api/external-connections'
 import { threadsQuery } from '@/api/threads'
 
-export function ProposedBy({ item, projectId }: { item: WaitingItem; projectId: string }) {
+export function ProposedBy({ item, projectId }: { item: WaitingProposal; projectId: string }) {
   return <p className="text-sm text-muted-foreground">From {item.thread_id
     ? <PlannerSource threadId={item.thread_id} ordinal={item.entry_ordinal} projectId={projectId} />
     : <bdi><ConnectionName connectionId={item.connection_id} /></bdi>}</p>

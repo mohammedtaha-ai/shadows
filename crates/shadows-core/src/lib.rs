@@ -151,12 +151,12 @@ pub use shadows_agent::profile::ClaudeProfile;
 pub use shadows_agent::{AccountKey, ToolCallDetail};
 
 pub use core_standards::{
-    AdditionalPart, BaseStandards, EffectiveStandards, Enforce, Held, LayerRef, LayerSpec,
-    NewerVersion, PartKind, Presence, ProjectStructure, StandardRule, Standards,
-    StandardsAdditions, StandardsAdditionsVersion, Structure, StructureChange, StructureChoice,
-    StructureContent, StructureCreate, StructureName, StructureProposal, StructureProposalStatus,
-    StructurePropose, StructureRef, StructureSave, StructureSummary, StructureUser,
-    StructureVersion, VersionRef,
+    AdditionalPart, BaseStandards, EffectiveStandards, Enforce, ExceptionInput, ExceptionState,
+    Held, LayerRef, LayerSpec, NewerVersion, PartKind, Presence, ProjectStructure, StandardRule,
+    Standards, StandardsAdditions, StandardsAdditionsVersion, Structure, StructureChange,
+    StructureChoice, StructureContent, StructureCreate, StructureException, StructureName,
+    StructureProposal, StructureProposalStatus, StructurePropose, StructureRef, StructureSave,
+    StructureSummary, StructureUser, StructureVersion, VersionRef,
 };
 
 /// Application error translation for the existing validation entry point.
@@ -178,7 +178,7 @@ pub use core_standards::StandardsError;
 
 pub use codebase::{
     AddedServer, CodebaseError, InventoryEntry, InventoryKind, InventoryPage, InventoryQuery,
-    InventoryState, LspAnswer, LspOperation, LspQuestion, ServerState, ServerStatus,
+    InventoryState, LspAnswer, LspOperation, LspQuestion, ServerState, ServerStatus, Survey,
 };
 
 pub use core_threads::{EntryPage, EntryWindow, ThreadsError};
@@ -203,10 +203,13 @@ pub use project_state::{
 pub use code_record::{
     BuildState, CodeFile, CodeHit, CodeOutline, CodeRecord, CodeRecordError, CodeSymbols,
     Confirmation, ElementEntry, ElementState, ElementTask, FileEntry, FileTask, FolderCount, Live,
-    OutlineFile, OwnedSymbol, Owner, Rank, SymbolEntry, UseLine, UsesLive, WhereAnswer, WhereEntry,
+    OutlineFile, OwnedSymbol, Owner, Rank, SymbolEntry, UseLine, UsesLive, Violation, Violations,
+    WhereAnswer, WhereEntry,
 };
 
-pub use core_design::{LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText};
+pub use core_design::{
+    LayerName, LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText,
+};
 
 pub use core_plans::{ContextPlan, ContextStandards, TaskContext, TaskPart, TaskPath};
 

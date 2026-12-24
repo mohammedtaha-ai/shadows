@@ -19,6 +19,7 @@ core-grants = { path = "../core-grants" }
 core-operations = { path = "../core-operations" }
 core-standards = { path = "../core-standards" }
 core-projects = { path = "../core-projects" }
+# Whether a use its structure forbids stops approval, and the person's exceptions.
 core-threads = { path = "../core-threads" }
 core-harness = { path = "../core-harness" }
 globset = "0.4"

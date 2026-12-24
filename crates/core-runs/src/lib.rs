@@ -46,6 +46,7 @@ mod split;
 mod start;
 mod stop;
 mod store;
+mod structure;
 mod transcript;
 mod usage;
 mod watch;
@@ -77,7 +78,7 @@ pub use recheck_live::RecheckWatch;
 
 use code_record::CodeRecord;
 use codebase::Codebase;
-use core_db::{CommandContext, Storage};
+use core_db::{CommandContext, Storage, StorageError};
 use core_harness::Harness;
 use core_plans::{Plans, PlansError, WorkflowId};
 use core_projects::{ProjectId, Projects, ProjectsError};
@@ -134,6 +135,9 @@ struct Inner {
     checking: tokio::sync::Mutex<std::collections::HashMap<ProjectId, Arc<tokio::sync::Mutex<()>>>>,
     /// Where each confirmation in progress stands, by attempt; never stored.
     confirming: Mutex<std::collections::HashMap<AttemptId, checks::Live>>,
+    /// The structure refusals of each attempt now reporting. An attempt ends with the
+    /// daemon, so nothing of them is stored.
+    refused: Mutex<std::collections::HashMap<AttemptId, structure::Refused>>,
     /// Who holds each project's checking lock now; never stored.
     check_holders: Mutex<std::collections::HashMap<ProjectId, checks::Holder>>,
     /// The running recheck batches' live output, by batch id; never stored.
@@ -187,6 +191,7 @@ impl Runs {
                 askers: Mutex::new(std::collections::HashMap::new()),
                 checking: tokio::sync::Mutex::new(std::collections::HashMap::new()),
                 confirming: Mutex::new(std::collections::HashMap::new()),
+                refused: Mutex::new(std::collections::HashMap::new()),
                 check_holders: Mutex::new(std::collections::HashMap::new()),
                 author_reports: tokio::sync::Notify::new(),
                 live_rechecks: recheck_live::LiveRechecks::default(),
@@ -308,6 +313,12 @@ impl Runs {
     }
 
     /// All running attempts and the 20 most recent ended attempts in this project.
+    /// Whether work on the project has begun: a task was started. From then on its
+    /// structure is added to, never swapped for another.
+    pub async fn structure_settled(&self, project: &ProjectId) -> Result<bool, StorageError> {
+        self.inner.store.work_begun(project).await
+    }
+
     pub async fn project_executions(
         &self,
         project: &ProjectId,
@@ -506,7 +517,7 @@ impl Runs {
             .get(workflow)
             .await
             .map_err(|error| match error {
-                PlansError::Storage(core_db::StorageError::NotFound(_)) => RunsError::NotFound,
+                PlansError::Storage(StorageError::NotFound(_)) => RunsError::NotFound,
                 other => RunsError::Unavailable(other.to_string()),
             })
     }

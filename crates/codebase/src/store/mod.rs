@@ -1,5 +1,6 @@
 //! The code index SQL over the shared storage handle.
 
+mod imports;
 mod inventory;
 mod links;
 mod reach;
@@ -137,6 +138,7 @@ impl CodeStore {
                     for file in &files {
                         Self::write_file_in(conn, &project, file).await?;
                         Self::write_symbols_in(conn, &project, file).await?;
+                        Self::write_imports_in(conn, &project, file).await?;
                     }
                     Ok(())
                 })
@@ -152,13 +154,13 @@ impl CodeStore {
         sqlx::query(
             "INSERT INTO code_file
                (project_id, path_key, path, size, modified_ms, language, skipped_reason,
-                outline_version)
-             VALUES (?,?,?,?,?,?,?,?)
+                outline_version, package)
+             VALUES (?,?,?,?,?,?,?,?,?)
              ON CONFLICT (project_id, path_key) DO UPDATE SET
                path = excluded.path, size = excluded.size,
                modified_ms = excluded.modified_ms, language = excluded.language,
                skipped_reason = excluded.skipped_reason,
-               outline_version = excluded.outline_version",
+               outline_version = excluded.outline_version, package = excluded.package",
         )
         .bind(project.as_str())
         .bind(&file.path_key)
@@ -168,6 +170,7 @@ impl CodeStore {
         .bind(file.language)
         .bind(file.skipped)
         .bind(shadows_index::VERSION)
+        .bind(&file.outline.package)
         .execute(&mut *conn)
         .await?;
         Ok(())

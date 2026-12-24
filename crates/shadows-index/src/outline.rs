@@ -6,8 +6,8 @@ use std::collections::{HashMap, HashSet};
 
 use tree_sitter::{Node, Parser, QueryCursor, StreamingIterator};
 
-use crate::Symbol;
 use crate::language::Language;
+use crate::{Outline, Symbol, imports};
 
 /// The most symbols one file gives: a file past it is data, not code to find.
 pub(crate) const SYMBOLS_MAX: usize = 3_000;
@@ -36,20 +36,35 @@ struct Open {
     wrapped: bool,
 }
 
-pub(crate) fn symbols(
+/// What one parse of `text` gives, into `out`: its symbols, its imports and the
+/// package it declares.
+pub(crate) fn read(
     language: &Language,
     grammar: &tree_sitter::Language,
     text: &str,
-) -> Vec<Symbol> {
+    out: &mut Outline,
+) {
     let mut parser = Parser::new();
     if parser.set_language(grammar).is_err() {
-        return Vec::new();
+        return;
     }
-    let (Some(tree), Some(query)) = (parser.parse(text, None), language.query(grammar)) else {
-        return Vec::new();
+    let Some(tree) = parser.parse(text, None) else {
+        return;
     };
+    if let Some(query) = language.query(grammar) {
+        out.symbols = symbols(language, query, tree.root_node(), text);
+    }
+    (out.imports, out.package) = imports::read(language.name(), tree.root_node(), text);
+}
+
+fn symbols(
+    language: &Language,
+    query: &tree_sitter::Query,
+    root: Node<'_>,
+    text: &str,
+) -> Vec<Symbol> {
     let lines: Vec<&str> = text.lines().collect();
-    let mut found = matched(query, tree.root_node(), text);
+    let mut found = matched(query, root, text);
     found.sort_by_key(|f| {
         let start = if f.kind == "route" {
             f.name_at.start_byte()

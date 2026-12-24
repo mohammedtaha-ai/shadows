@@ -282,7 +282,9 @@ impl From<shadows_core::CodeRecordError> for Refusal {
             CodeRecordError::InvalidTopic(message) => Self::new(ErrorCode::InvalidCommand, message),
             CodeRecordError::Design(error) => error.into(),
             CodeRecordError::Code(error) => error.into(),
-            other @ CodeRecordError::Storage(_) => CoreError::from(other).into(),
+            other @ (CodeRecordError::Storage(_) | CodeRecordError::Standards(_)) => {
+                CoreError::from(other).into()
+            }
         }
     }
 }

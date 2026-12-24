@@ -27,7 +27,10 @@ parts:
         role: "Builds every module once and wires ports to implementations"
         required: true
         may_use:
-          [domain, application, interface, infrastructure, integration.adapters]
+          [
+            domain, application, interface, infrastructure, integration.adapters,
+            database.connection, api.contract,
+          ]
   - name: database
     owns: >-
       The schema and storage: the only part that touches the database;

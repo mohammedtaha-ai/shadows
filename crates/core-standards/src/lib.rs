@@ -2,6 +2,7 @@
 //! project's own additions on top.
 
 mod diff;
+mod exceptions;
 mod file;
 mod library;
 mod model;
@@ -14,6 +15,7 @@ use core_projects::ProjectId;
 mod error;
 use core_db::{CommandContext, Storage};
 pub use error::StandardsError;
+pub use exceptions::{ExceptionInput, ExceptionState, StructureException};
 pub use library::{
     NewerVersion, ProjectStructure, Structure, StructureChange, StructureChoice, StructureCreate,
     StructureName, StructureSave, StructureSummary, StructureUser, StructureVersion, VersionRef,

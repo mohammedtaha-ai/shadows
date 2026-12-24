@@ -31,7 +31,7 @@ type RefreshEvent = DurableEvent & { projectId?: string }
 
 const PLAN_EVENTS = new Set(['WorkflowDraftStarted', 'WorkflowEdited', 'WorkflowFrozen', 'PlanArchived', 'PlanUnarchived'])
 const DESIGN_EVENTS = new Set([
-  'ProjectDesignChanged', 'ProjectStandardsSaved', 'VisionProposed', 'MapProposed',
+  'ProjectDesignChanged', 'ProjectStandardsSaved', 'StructureExceptionChanged', 'StructureProposed', 'StructureProposalAnswered', 'ProjectStructureChanged', 'VisionProposed', 'MapProposed',
   'RoadmapProposed', 'RoadmapApproved', 'DecisionProposed', 'DecisionAccepted',
   'VisionProposalDeclined', 'MapProposalDeclined', 'RoadmapProposalDeclined', 'DecisionDeclined',
   'ProposalWithdrawn', 'DesignElementChanged', 'IdentityChanged', 'MockupApproved',

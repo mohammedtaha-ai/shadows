@@ -153,7 +153,7 @@ export function Entry({
     )
   }
   // Not yet one of the served entry kinds.
-  if ((entry.kind as string) === 'StructureProposal' && typeof entry.card?.id === 'string') {
+  if (entry.kind === 'StructureProposal' && typeof entry.card?.id === 'string') {
     return <StructureProposalCard projectId={projectId} proposalId={entry.card.id} fallback={entry.body ?? ''} />
   }
   if (entry.kind === 'VisionProposal') {

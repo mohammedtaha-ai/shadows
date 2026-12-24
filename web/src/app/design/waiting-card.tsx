@@ -1,4 +1,4 @@
-import type { WaitingItem } from '@/api/design'
+import type { WaitingProposal } from '@/api/design'
 import { Button } from '@/components/ui/button'
 import { DecisionCard } from './decision-card'
 import { MapProposalCard } from './map-proposal-card'
@@ -9,7 +9,7 @@ import { ProposedBy } from './proposed-by'
 import { waitingLabel } from './waiting-item'
 
 export function WaitingCard({ item, projectId, busy, onAccept, onDecline, onSkip }: {
-  item: WaitingItem
+  item: WaitingProposal
   projectId: string
   busy: boolean
   onAccept: () => void

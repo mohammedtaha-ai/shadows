@@ -2,23 +2,27 @@
 //! the TypeScript it is, at the lines it stands on.
 
 use crate::language::{Language, Reader};
-use crate::{Symbol, outline};
+use crate::{Outline, outline};
 
-pub(crate) fn symbols(text: &str) -> Vec<Symbol> {
+pub(crate) fn read(text: &str, out: &mut Outline) {
     let language = Language::typescript();
     let Reader::Grammar(grammar, _) = language.reader else {
-        return Vec::new();
+        return;
     };
-    let mut found = Vec::new();
     for (start, end) in scripts(text) {
         let above = text[..start].matches('\n').count() as u32;
-        for mut symbol in outline::symbols(language, &grammar(), &text[start..end]) {
+        let mut read = Outline::default();
+        outline::read(language, &grammar(), &text[start..end], &mut read);
+        for mut symbol in read.symbols {
             symbol.line += above;
             symbol.end_line += above;
-            found.push(symbol);
+            out.symbols.push(symbol);
+        }
+        for mut import in read.imports {
+            import.line += above;
+            out.imports.push(import);
         }
     }
-    found
 }
 
 /// Where each script's text starts and ends: `<script>` blocks, and the fenced

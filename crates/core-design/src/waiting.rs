@@ -4,6 +4,7 @@ use crate::{
     AnsweredItem, AnsweredOutcome, DecisionState, Design, DesignError, ProjectId, ProposalStatus,
     Waiting, WaitingItem,
 };
+use core_standards::ExceptionState;
 use std::collections::BTreeMap;
 
 impl Design {
@@ -41,6 +42,15 @@ impl Design {
                 DecisionState::Declined => Some(AnsweredOutcome::Declined),
             };
             waiting.push(WaitingItem::Decision(row), outcome);
+        }
+        for row in rows.exceptions.into_iter().filter(|e| e.asked()) {
+            let outcome = match row.state {
+                ExceptionState::Asked => None,
+                ExceptionState::Granted => Some(AnsweredOutcome::Approved),
+                ExceptionState::Declined => Some(AnsweredOutcome::Declined),
+                ExceptionState::Withdrawn => Some(AnsweredOutcome::Withdrawn),
+            };
+            waiting.push(WaitingItem::Exception(row), outcome);
         }
         waiting.items.sort_by(|a, b| a.order().cmp(&b.order()));
         waiting
@@ -81,6 +91,7 @@ impl WaitingItem {
             Self::Map(row) => (&row.created_at, &row.id, 0),
             Self::Roadmap(row) => (&row.created_at, &row.id, 0),
             Self::Decision(row) => (&row.created_at, &row.id, row.version),
+            Self::Exception(row) => (&row.created_at, &row.id, 0),
         }
     }
 }

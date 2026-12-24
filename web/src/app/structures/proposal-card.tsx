@@ -27,13 +27,13 @@ export function StructureProposalCard({ projectId, proposalId, fallback }: { pro
         <p dir="auto" className="text-sm text-muted-foreground">{proposal.about}</p>
       </header>
       <StructurePicture content={proposal.content} label={`${proposal.name} picture`} />
-      <section aria-label="What breaks it" className="space-y-1.5 text-sm">
+      {proposal.breaks && <section aria-label="What breaks it" className="space-y-1.5 text-sm">
         <h4 className="font-medium">{proposal.breaks.length === 0 ? 'Nothing in the code breaks it' : `${proposal.breaks.length} ${proposal.breaks.length === 1 ? 'place breaks' : 'places break'} it`}</h4>
         <ul className="max-h-56 space-y-1.5 overflow-y-auto">{proposal.breaks.map(item => <li key={`${item.path}:${item.line}:${item.imports}`} className="rounded-lg border border-border bg-background/60 px-3 py-2">
           <p className="break-all font-mono text-xs"><bdi dir="auto">{item.path}</bdi>:{item.line}</p>
           <p className="text-xs text-muted-foreground"><bdi>{layerName(`${item.from.part}.${item.from.layer}`)}</bdi> uses <bdi className="text-warning">{layerName(`${item.to.part}.${item.to.layer}`)}</bdi></p>
         </li>)}</ul>
-      </section>
+      </section>}
       {proposal.status === 'Pending' ? <div className="flex gap-2">
         <Button size="sm" disabled={answer.isPending} onClick={() => answer.mutate({ answer: 'approve' })}>Approve</Button>
         <Button size="sm" variant="outline" disabled={answer.isPending} onClick={() => answer.mutate({ answer: 'decline' })}>Decline</Button>

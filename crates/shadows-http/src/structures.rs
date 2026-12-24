@@ -8,7 +8,7 @@ use axum::{
 };
 use shadows_core::{
     MapMisfit, ProjectId, ProjectStructure, Structure, StructureChange, StructureChoice,
-    StructureCreate, StructureProposal, StructureSave, StructureSummary,
+    StructureCreate, StructureProposal, StructureSave, StructureSummary, Violation,
 };
 
 /// A write's body: the command's id beside what it writes.
@@ -43,6 +43,45 @@ pub(super) struct ProjectStructureView {
     #[serde(flatten)]
     structure: ProjectStructure,
     misfits: Vec<MapMisfit>,
+    violations: ViolationCount,
+    /// Work has begun: the structure may be added to, not swapped for another.
+    settled: bool,
+}
+
+/// A proposed structure, and what the project's code already breaks of it.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(super) struct StructureProposalView {
+    #[serde(flatten)]
+    proposal: StructureProposal,
+    /// Read at the places the map has now; null where it places none of its layers.
+    #[schema(required)]
+    breaks: Option<Vec<Violation>>,
+}
+
+/// How much of the project's code goes against its structure, those the person allowed left out.
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub(super) struct ViolationCount {
+    count: u32,
+    checked_at: String,
+}
+
+impl ProjectStructureView {
+    async fn of(
+        s: &AppState,
+        project: &ProjectId,
+        structure: ProjectStructure,
+    ) -> Result<Self, Failure> {
+        let found = s.core.code_record().violations(project).await?;
+        Ok(Self {
+            structure,
+            settled: s.core.runs().structure_settled(project).await?,
+            misfits: s.core.design().map_misfits(project).await?,
+            violations: ViolationCount {
+                count: found.count,
+                checked_at: found.checked_at,
+            },
+        })
+    }
 }
 
 #[utoipa::path(get, path = "/api/structures", tag = "structures",
@@ -169,10 +208,10 @@ pub(super) async fn project_structure(
     State(s): State<AppState>,
     Path(project): Path<ProjectId>,
 ) -> Result<Json<ProjectStructureView>, Failure> {
-    Ok(Json(ProjectStructureView {
-        structure: s.core.standards().project_structure(&project).await?,
-        misfits: s.core.design().map_misfits(&project).await?,
-    }))
+    let structure = s.core.standards().project_structure(&project).await?;
+    Ok(Json(
+        ProjectStructureView::of(&s, &project, structure).await?,
+    ))
 }
 
 #[utoipa::path(put, path = "/api/projects/{id}/structure", tag = "structures",
@@ -186,13 +225,13 @@ pub(super) async fn choose_project_structure(
     Json(command): Json<Command<StructureChoice>>,
 ) -> Result<Json<ProjectStructureView>, Failure> {
     let standards = s.core.standards();
+    let settled = s.core.runs().structure_settled(&project).await?;
     let structure = standards
-        .choose_structure(command.command_id, &project, command.body)
+        .choose_structure(command.command_id, &project, command.body, settled)
         .await?;
-    Ok(Json(ProjectStructureView {
-        structure,
-        misfits: s.core.design().map_misfits(&project).await?,
-    }))
+    Ok(Json(
+        ProjectStructureView::of(&s, &project, structure).await?,
+    ))
 }
 
 #[utoipa::path(get, path = "/api/projects/{id}/structure/proposals", tag = "structures",
@@ -209,14 +248,16 @@ pub(super) async fn structure_proposals(
 
 #[utoipa::path(get, path = "/api/projects/{id}/structure/proposals/{proposal_id}",
     tag = "structures", params(("id" = ProjectId, Path), ("proposal_id" = String, Path)),
-    responses((status = 200, body = StructureProposal), (status = 404, body = ErrorBody),
+    responses((status = 200, body = StructureProposalView), (status = 404, body = ErrorBody),
         (status = 500, body = ErrorBody)))]
 pub(super) async fn structure_proposal(
     State(s): State<AppState>,
     Path((project, id)): Path<(ProjectId, String)>,
-) -> Result<Json<StructureProposal>, Failure> {
-    let standards = s.core.standards();
-    Ok(Json(standards.structure_proposal(&project, &id).await?))
+) -> Result<Json<StructureProposalView>, Failure> {
+    let proposal = s.core.standards().structure_proposal(&project, &id).await?;
+    let record = s.core.code_record();
+    let breaks = record.violations_under(&project, &proposal.content).await?;
+    Ok(Json(StructureProposalView { proposal, breaks }))
 }
 
 #[utoipa::path(post, path = "/api/projects/{id}/structure/proposals/{proposal_id}/approve",
@@ -231,9 +272,10 @@ pub(super) async fn approve_structure_proposal(
     Json(body): Json<ProposalAnswer>,
 ) -> Result<Json<StructureProposal>, Failure> {
     let standards = s.core.standards();
+    let settled = s.core.runs().structure_settled(&project).await?;
     Ok(Json(
         standards
-            .approve_structure_proposal(body.command_id, &project, &id)
+            .approve_structure_proposal(body.command_id, &project, &id, settled)
             .await?,
     ))
 }

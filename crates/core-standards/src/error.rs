@@ -8,6 +8,8 @@ pub enum StandardsError {
     Invalid(String),
     #[error(transparent)]
     Grants(#[from] core_grants::GrantsError),
+    #[error("{0}")]
+    InvalidException(String),
     #[error(transparent)]
     Storage(#[from] core_db::StorageError),
 }

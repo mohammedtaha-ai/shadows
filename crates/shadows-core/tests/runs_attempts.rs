@@ -40,6 +40,8 @@ mod saved_work;
 mod split;
 #[path = "runs_attempts/stops.rs"]
 mod stops;
+#[path = "runs_attempts/structure.rs"]
+mod structure;
 #[path = "runs_attempts/usage.rs"]
 mod usage;
 

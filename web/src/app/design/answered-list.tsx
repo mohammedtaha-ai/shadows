@@ -1,9 +1,9 @@
-import type { AnsweredItem, WaitingItem } from '@/api/design'
+import type { AnsweredItem, WaitingProposal } from '@/api/design'
 import { ApprovedBy } from './approved-by'
 import { ConnectionName, ProposedBy } from './proposed-by'
-import { waitingIdentity, waitingLabel } from './waiting-item'
+import { isProposal, waitingIdentity, waitingLabel } from './waiting-item'
 
-function outcomeText(outcome: Exclude<AnsweredItem['outcome'], 'approved'>, item: WaitingItem) {
+function outcomeText(outcome: Exclude<AnsweredItem['outcome'], 'approved'>, item: WaitingProposal) {
   const planner = item.thread_id != null
   switch (outcome) {
     case 'declined': return 'Declined'
@@ -17,7 +17,7 @@ function outcomeText(outcome: Exclude<AnsweredItem['outcome'], 'approved'>, item
   }
 }
 
-function title(item: WaitingItem) {
+function title(item: WaitingProposal) {
   switch (item.kind) {
     case 'decision': return item.title
     case 'vision': return item.text ?? item.old_text ?? item.item_id
@@ -26,7 +26,10 @@ function title(item: WaitingItem) {
   }
 }
 
-export function AnsweredList({ answered, projectId }: { answered: AnsweredItem[]; projectId: string }) {
+type AnsweredProposal = AnsweredItem & { item: WaitingProposal }
+
+export function AnsweredList({ answered: all, projectId }: { answered: AnsweredItem[]; projectId: string }) {
+  const answered = all.filter((one): one is AnsweredProposal => isProposal(one.item))
   if (answered.length === 0) return null
   return <details className="rounded-xl border border-border p-4">
     <summary className="cursor-pointer text-sm font-medium">No longer waiting · {answered.length}</summary>

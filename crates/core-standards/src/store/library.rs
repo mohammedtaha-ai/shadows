@@ -107,6 +107,36 @@ impl Standards {
     }
 }
 
+/// Refuses `version` for a project whose work has begun, unless it is of the project's own structure or
+/// of one made from it: a project does not change its structure halfway, it adds to it.
+pub(super) async fn stays_in(
+    conn: &mut SqliteConnection,
+    project: &ProjectId,
+    version: i64,
+) -> Result<(), StandardsError> {
+    let now = Standards::effective_in(conn, project).await?.base.structure;
+    let own: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM structure_version chosen
+           JOIN structure_version first ON first.structure_id=chosen.structure_id
+           LEFT JOIN structure_version origin ON origin.version=first.made_from
+         WHERE chosen.version=? AND (chosen.structure_id=? OR origin.structure_id=?))",
+    )
+    .bind(version)
+    .bind(&now.id)
+    .bind(&now.id)
+    .fetch_one(conn)
+    .await
+    .map_err(StorageError::from)?;
+    if own {
+        return Ok(());
+    }
+    Err(refuse(format!(
+        "This project is already being built on {}. A structure is chosen before the first task \
+         starts; now change {} itself, or a copy of it",
+        now.name, now.name
+    )))
+}
+
 async fn chosen(
     conn: &mut SqliteConnection,
     project: &ProjectId,
@@ -422,7 +452,17 @@ impl StandardsStore {
         for row in structure_rows(&mut tx).await? {
             let (version, latest) = find_version(&mut tx, &row.id, None).await?;
             let base = Standards::version_in(&mut tx, version).await?;
+            let made_from = sqlx::query_scalar(
+                "SELECT origin.structure_id FROM structure_version first
+                   JOIN structure_version origin ON origin.version=first.made_from
+                 WHERE first.structure_id=? ORDER BY first.number LIMIT 1",
+            )
+            .bind(&row.id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(StorageError::from)?;
             summaries.push(StructureSummary {
+                made_from,
                 latest,
                 parts: base.parts.len(),
                 layers: base.parts.iter().map(|part| part.layers.len()).sum(),
@@ -586,6 +626,7 @@ impl StandardsStore {
         ctx: CommandContext,
         project: ProjectId,
         choice: StructureChoice,
+        settled: bool,
     ) -> Result<ProjectStructure, StandardsError> {
         self.storage
             .write_txn_as(move |conn| {
@@ -606,6 +647,9 @@ impl StandardsStore {
                             "{} is archived. Bring it back before a project uses it",
                             row.name
                         )));
+                    }
+                    if settled {
+                        stays_in(conn, &project, version).await?;
                     }
                     let ts = Storage::now();
                     set_project(conn, &project, version, choice.enforce, &ts).await?;

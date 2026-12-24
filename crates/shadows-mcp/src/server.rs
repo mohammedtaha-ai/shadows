@@ -58,6 +58,7 @@ impl Tools {
     pub(super) fn new() -> Self {
         let every = Shadows::plan_tool_router()
             + Shadows::code_tool_router()
+            + Shadows::layer_tool_router()
             + Shadows::turn_tool_router()
             + Shadows::design_session_tool_router()
             + Shadows::mockup_tool_router()

@@ -66,11 +66,6 @@ pub struct StructureProposal {
     pub note: String,
     pub content: StructureContent,
     pub use_here: bool,
-    /// The files that break it, when it was taken from a project's own code. The layer check
-    /// fills it; without one it is empty.
-    #[serde(default)]
-    #[schema(value_type = Vec<Object>, required = true)]
-    pub breaks: Vec<serde_json::Value>,
     pub status: StructureProposalStatus,
     /// Why a pending proposal can no longer be approved.
     #[serde(default)]
@@ -155,13 +150,15 @@ impl Standards {
 
     /// The person's approval: the structure joins the library and, when the card says so, the
     /// project moves to it.
+    /// `settled` (`Runs::structure_settled`): the project may only move within its own structure.
     pub async fn approve_structure_proposal(
         &self,
         command_id: String,
         project: &ProjectId,
         id: &str,
+        settled: bool,
     ) -> Result<StructureProposal, StandardsError> {
-        self.answer(command_id, project, id, true).await
+        self.answer(command_id, project, id, Some(settled)).await
     }
 
     pub async fn decline_structure_proposal(
@@ -170,7 +167,7 @@ impl Standards {
         project: &ProjectId,
         id: &str,
     ) -> Result<StructureProposal, StandardsError> {
-        self.answer(command_id, project, id, false).await
+        self.answer(command_id, project, id, None).await
     }
 
     async fn answer(
@@ -178,9 +175,9 @@ impl Standards {
         command_id: String,
         project: &ProjectId,
         id: &str,
-        approve: bool,
+        approve: Option<bool>,
     ) -> Result<StructureProposal, StandardsError> {
-        let kind = if approve {
+        let kind = if approve.is_some() {
             "StructureProposalApprove"
         } else {
             "StructureProposalDecline"

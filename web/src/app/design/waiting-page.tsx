@@ -5,7 +5,7 @@ import { attemptFor, type Attempt } from '@/api/command-id'
 import {
   acceptDecision, approveMapProposal, approveRoadmapProposal, approveVisionProposal,
   declineDecision, declineMapProposal, declineRoadmapProposal, declineVisionProposal,
-  designKeys, waitingQuery, type WaitingItem,
+  designKeys, waitingQuery, type WaitingProposal,
 } from '@/api/design'
 import { ApiError } from '@/api/error'
 import { useProjectEvents } from '@/stream'
@@ -15,11 +15,11 @@ import { ExceptionRequest } from '@/app/structures/exception-request'
 import { Rows, Section } from '../home/section'
 import { AnsweredList } from './answered-list'
 import { WaitingCard } from './waiting-card'
-import { kindLabels, waitingIdentity } from './waiting-item'
+import { isProposal, kindLabels, waitingIdentity } from './waiting-item'
 
 type Answer = 'accept' | 'decline'
 
-async function answerItem(projectId: string, item: WaitingItem, answer: Answer, commandId: string) {
+async function answerItem(projectId: string, item: WaitingProposal, answer: Answer, commandId: string) {
   switch (item.kind) {
     case 'decision':
       await (answer === 'accept' ? acceptDecision : declineDecision)(projectId, item.id, item.version, commandId)
@@ -36,8 +36,8 @@ async function answerItem(projectId: string, item: WaitingItem, answer: Answer, 
   }
 }
 
-function nextKinds(items: WaitingItem[], active: WaitingItem) {
-  return (Object.keys(kindLabels) as WaitingItem['kind'][]).flatMap(kind => {
+function nextKinds(items: WaitingProposal[], active: WaitingProposal) {
+  return (Object.keys(kindLabels) as WaitingProposal['kind'][]).flatMap(kind => {
     const count = items.filter(item => item !== active && item.kind === kind).length
     return count ? [`${count} ${kindLabels[kind][count === 1 ? 0 : 1]}`] : []
   }).join(', ')
@@ -52,7 +52,7 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
   useProjectEvents(projectId)
   const client = useQueryClient()
   const query = useQuery(waitingQuery(projectId))
-  const items = query.data?.items ?? []
+  const items = query.data?.items.filter(isProposal) ?? []
   const exceptions = useQuery(exceptionsQuery(projectId))
   const asked = exceptions.data?.filter(item => item.state === 'asked') ?? []
   const [selected, setSelected] = useState<{ key: string; index: number }>()
@@ -61,12 +61,12 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
   const current = items[index]
   const attempt = useRef<Attempt | null>(null)
   const respond = useMutation({
-    mutationFn: ({ item, answer, commandId }: { item: WaitingItem; answer: Answer; commandId: string }) =>
+    mutationFn: ({ item, answer, commandId }: { item: WaitingProposal; answer: Answer; commandId: string }) =>
       answerItem(projectId, item, answer, commandId),
     onSuccess: () => { attempt.current = null },
     onSettled: () => client.invalidateQueries({ queryKey: designKeys.all(projectId) }),
   })
-  const select = (item: WaitingItem, position: number) => setSelected({ key: waitingIdentity(item), index: position })
+  const select = (item: WaitingProposal, position: number) => setSelected({ key: waitingIdentity(item), index: position })
   const submit = (answer: Answer) => {
     if (!current || respond.isPending) return
     select(current, index)

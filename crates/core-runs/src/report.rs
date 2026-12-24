@@ -17,7 +17,8 @@ impl Runs {
     /// to, with `report`, the executor's account of it. The commit must be
     /// on the checked-out branch, new since Start, change only paths inside
     /// `writes`, change at least one file, bring no binary file (unless its
-    /// plan is the setup plan), and leave nothing uncommitted inside `writes`.
+    /// plan is the setup plan), leave nothing uncommitted inside `writes`, and bring
+    /// no import the project's structure forbids (`keeps_structure`).
     /// One accepted report per attempt, and none after its contract conflict:
     /// the record's write decides which of the two came first.
     pub async fn report(
@@ -173,6 +174,11 @@ impl Runs {
         let dirty = self.dirty(git, &prefix, &matcher).await?;
         if !dirty.is_empty() {
             return Err(RunsError::DirtyScope { paths: dirty });
+        }
+        // Last: the executor fixes what is wrong with the commit itself first.
+        if !repeated {
+            self.keeps_structure(git, attempt, &sha, &prefix, &matcher)
+                .await?;
         }
         Ok(sha)
     }

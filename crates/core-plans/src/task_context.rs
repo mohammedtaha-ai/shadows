@@ -242,6 +242,7 @@ mod tests {
             place: Some("water/internal/store".into()),
             not_used: None,
             may_use: Vec::new(),
+            foreign: false,
         };
         let layout = ProjectLayout {
             map_revision: 1,

@@ -29,6 +29,9 @@ pub struct StructureSummary {
     pub layers: usize,
     pub used_by: Vec<StructureUser>,
     pub archived: bool,
+    /// The structure it was copied from. A project whose work has begun may move only to a copy
+    /// of its own.
+    pub made_from: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -252,12 +255,15 @@ impl Standards {
         self.store.project_structure(project).await
     }
 
-    /// Moves a project to a structure version, or changes how strictly it is held.
+    /// Chooses a project's structure version, or how strictly it is held. A structure is chosen
+    /// at the start: once the project is `settled` (`Runs::structure_settled`), only versions of its own structure, and
+    /// structures made from it, are taken.
     pub async fn choose_structure(
         &self,
         command_id: String,
         project: &ProjectId,
         choice: StructureChoice,
+        settled: bool,
     ) -> Result<ProjectStructure, StandardsError> {
         self.ship().await?;
         let ctx = CommandContext::user(
@@ -265,6 +271,8 @@ impl Standards {
             "ProjectStructureChoose",
             json!({"project": project, "choice": choice}),
         );
-        self.store.choose(ctx, project.clone(), choice).await
+        self.store
+            .choose(ctx, project.clone(), choice, settled)
+            .await
     }
 }

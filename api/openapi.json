@@ -4715,7 +4715,7 @@
             "type": "integer"
           },
           "warnings": {
-            "description": "Exact reads that were absent from the project at edit time and that no task writes.",
+            "description": "Exact reads that were absent from the project at edit time and that no task writes,\nand uses the project's structure does not allow: those also stop approval.",
             "items": {
               "type": "string"
             },
@@ -5562,6 +5562,55 @@
         ],
         "type": "string"
       },
+      "ExceptionAllow": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "path": {
+            "description": "A file, or a folder with everything under it.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "to_layer": {
+            "description": "`kind.layer`, as a violation's `to` names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "path",
+          "to_layer",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ExceptionAnswer": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "grant": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "command_id",
+          "grant"
+        ],
+        "type": "object"
+      },
+      "ExceptionState": {
+        "enum": [
+          "asked",
+          "granted",
+          "declined",
+          "withdrawn"
+        ],
+        "type": "string"
+      },
       "ExecutorChoice": {
         "properties": {
           "chosen_at": {
@@ -5993,6 +6042,35 @@
           "path",
           "files",
           "symbols"
+        ],
+        "type": "object"
+      },
+      "FolderUse": {
+        "description": "One folder's files using another's.",
+        "properties": {
+          "count": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "count",
+          "examples"
         ],
         "type": "object"
       },
@@ -7244,6 +7322,23 @@
         ],
         "type": "object"
       },
+      "LayerName": {
+        "description": "One layer of the structure, named by its part kind: `frontend.data_access`.",
+        "properties": {
+          "layer": {
+            "type": "string"
+          },
+          "part": {
+            "description": "The part's kind.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "layer"
+        ],
+        "type": "object"
+      },
       "LayerRef": {
         "description": "A layer another layer may depend on. No kind means the same part.\nIt is read from `{part_kind, layer}` or from its short form, `layer` or `kind.layer`.",
         "properties": {
@@ -7296,6 +7391,10 @@
       },
       "LayoutLayer": {
         "properties": {
+          "foreign": {
+            "description": "The project's structure has no such layer: the map kept it from the one it moved from.\nIts files are judged by nobody until the map is corrected.",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -7324,7 +7423,8 @@
         "required": [
           "id",
           "role",
-          "may_use"
+          "may_use",
+          "foreign"
         ],
         "type": "object"
       },
@@ -11750,10 +11850,19 @@
                   "$ref": "#/components/schemas/MapMisfit"
                 },
                 "type": "array"
+              },
+              "settled": {
+                "description": "Work has begun: the structure may be added to, not swapped for another.",
+                "type": "boolean"
+              },
+              "violations": {
+                "$ref": "#/components/schemas/ViolationCount"
               }
             },
             "required": [
-              "misfits"
+              "misfits",
+              "violations",
+              "settled"
             ],
             "type": "object"
           }
@@ -14911,6 +15020,45 @@
         ],
         "type": "object"
       },
+      "StructureException": {
+        "description": "One file or folder that may use a layer its own layer may not.",
+        "properties": {
+          "asked_by": {
+            "description": "`you`, or the agent that asked.",
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "path": {
+            "description": "A file, or a folder with everything under it, relative to the project.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ExceptionState"
+          },
+          "to_layer": {
+            "description": "`kind.layer`: `frontend.data_access`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "to_layer",
+          "reason",
+          "state",
+          "asked_by",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "StructureImport": {
         "properties": {
           "command_id": {
@@ -14956,13 +15104,6 @@
                 "description": "The version it started from, and what differs from it."
               }
             ]
-          },
-          "breaks": {
-            "description": "The files that break it, when it was taken from a project's own code. The layer check\nfills it; without one it is empty.",
-            "items": {
-              "type": "object"
-            },
-            "type": "array"
           },
           "changes": {
             "items": {
@@ -15036,7 +15177,6 @@
           "note",
           "content",
           "use_here",
-          "breaks",
           "status",
           "outdated",
           "created_at",
@@ -15053,6 +15193,32 @@
           "Superseded"
         ],
         "type": "string"
+      },
+      "StructureProposalView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/StructureProposal"
+          },
+          {
+            "properties": {
+              "breaks": {
+                "description": "Read at the places the map has now; null where it places none of its layers.",
+                "items": {
+                  "$ref": "#/components/schemas/Violation"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "breaks"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A proposed structure, and what the project's code already breaks of it."
       },
       "StructureRef": {
         "description": "One version of one structure, as a person names it.",
@@ -15112,6 +15278,13 @@
           "layers": {
             "minimum": 0,
             "type": "integer"
+          },
+          "made_from": {
+            "description": "The structure it was copied from. A project whose work has begun may move only to a copy\nof its own.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
             "type": "string"
@@ -15181,6 +15354,94 @@
           "number",
           "note",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "Survey": {
+        "description": "A project's folders and which uses which, small enough to read at once.",
+        "properties": {
+          "folders": {
+            "description": "In path order; \"\" is the project's own folder.",
+            "items": {
+              "$ref": "#/components/schemas/SurveyFolder"
+            },
+            "type": "array"
+          },
+          "index": {
+            "$ref": "#/components/schemas/IndexState"
+          },
+          "note": {
+            "description": "What was left out to keep it small, or why it may be incomplete.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unresolved": {
+            "description": "Imports that name no file of the project.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "uses": {
+            "description": "In path order.",
+            "items": {
+              "$ref": "#/components/schemas/FolderUse"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "folders",
+          "uses",
+          "unresolved",
+          "note"
+        ],
+        "type": "object"
+      },
+      "SurveyFolder": {
+        "properties": {
+          "examples": {
+            "description": "A few of its public names.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "files": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "description": "How many of each kind: `{\"class\": 4}`.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "path": {
+            "type": "string"
+          },
+          "symbols": {
+            "description": "What its files define at their top.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "files",
+          "symbols",
+          "kinds",
+          "examples"
         ],
         "type": "object"
       },
@@ -17370,6 +17631,80 @@
         ],
         "type": "object"
       },
+      "Violation": {
+        "description": "One import that goes where its layer may not.",
+        "properties": {
+          "allowed": {
+            "description": "The layers `from` may use, as `kind.layer`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "exception": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StructureException",
+                "description": "The person's exception that allows it; null for none."
+              }
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/LayerName"
+          },
+          "imports": {
+            "description": "The name the file imports, as it writes it.",
+            "type": "string"
+          },
+          "line": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "target": {
+            "description": "The file that name stands for.",
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/LayerName"
+          }
+        },
+        "required": [
+          "path",
+          "line",
+          "imports",
+          "target",
+          "from",
+          "to",
+          "allowed",
+          "exception"
+        ],
+        "type": "object"
+      },
+      "ViolationCount": {
+        "description": "How much of the project's code goes against its structure, those the person allowed left out.",
+        "properties": {
+          "checked_at": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "checked_at"
+        ],
+        "type": "object"
+      },
       "VisionAction": {
         "enum": [
           "add",
@@ -17724,6 +18059,29 @@
                 "type": "object"
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StructureException",
+                "description": "An agent asks that one place may use a layer its own may not."
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "exception"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ],
+            "description": "An agent asks that one place may use a layer its own may not."
           }
         ]
       },
@@ -30025,6 +30383,376 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/structure/exceptions": {
+      "get": {
+        "operationId": "exceptions",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StructureException"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "post": {
+        "operationId": "allow",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExceptionAllow"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureException"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The person's own exception: granted at once.",
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/structure/exceptions/{x}": {
+      "delete": {
+        "operationId": "withdraw",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "The exception",
+            "in": "path",
+            "name": "x",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureException"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Takes an exception back; one already taken back answers as it is.",
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/structure/exceptions/{x}/answer": {
+      "post": {
+        "operationId": "answer",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "The exception",
+            "in": "path",
+            "name": "x",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExceptionAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureException"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The person's answer to an exception an agent asked for.",
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/structure/proposals": {
       "get": {
         "operationId": "structure_proposals",
@@ -30115,7 +30843,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StructureProposal"
+                  "$ref": "#/components/schemas/StructureProposalView"
                 }
               }
             },
@@ -30358,6 +31086,133 @@
               }
             },
             "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/structure/survey": {
+      "get": {
+        "operationId": "survey",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Survey"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/structure/violations": {
+      "get": {
+        "operationId": "violations",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Violation"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
           },
           "504": {
             "content": {

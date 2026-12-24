@@ -1,7 +1,7 @@
 // One job: a waiting item and an executor run, each as a row that opens where it is dealt with.
 import { cn } from 'cn'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, CircleAlert, CircleCheck, CircleStop, Flag, Gavel, LoaderCircle, Network, Target } from 'lucide-react'
+import { ChevronRight, CircleAlert, CircleCheck, CircleStop, Flag, Gavel, Layers, LoaderCircle, Network, Target } from 'lucide-react'
 import type { WaitingItem } from '@/api/design'
 import type { AttemptState } from '@/api/runs'
 import { waitingLabel } from '@/app/design/waiting-item'
@@ -10,7 +10,7 @@ import type { InProject } from './feed'
 import type { ProjectExecution } from '@/api/runs'
 import { rowClass } from './section'
 
-const KIND_ICONS = { vision: Target, decision: Gavel, map: Network, roadmap: Flag } as const
+const KIND_ICONS = { vision: Target, decision: Gavel, map: Network, roadmap: Flag, exception: Layers } as const
 
 function said(item: WaitingItem): string {
   switch (item.kind) {
@@ -18,6 +18,7 @@ function said(item: WaitingItem): string {
     case 'vision': return item.text ?? item.old_text ?? ''
     case 'roadmap': return item.outcomes.map(outcome => outcome.content.title).join(' · ')
     case 'map': return ''
+    case 'exception': return `${item.path} asks to use ${item.to_layer}`
   }
 }
 

@@ -2162,6 +2162,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/structure/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exceptions"];
+        put?: never;
+        /** The person's own exception: granted at once. */
+        post: operations["allow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/structure/exceptions/{x}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Takes an exception back; one already taken back answers as it is. */
+        delete: operations["withdraw"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/structure/exceptions/{x}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The person's answer to an exception an agent asked for. */
+        post: operations["answer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/structure/proposals": {
         parameters: {
             query?: never;
@@ -2220,6 +2271,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["decline_structure_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/structure/survey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["survey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/structure/violations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["violations"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4742,7 +4825,10 @@ export interface components {
             summary: string;
             /** Format: int64 */
             version: number;
-            /** @description Exact reads that were absent from the project at edit time and that no task writes. */
+            /**
+             * @description Exact reads that were absent from the project at edit time and that no task writes,
+             *     and uses the project's structure does not allow: those also stop approval.
+             */
             warnings?: string[];
             workflow_id: components["schemas"]["WorkflowId"];
         };
@@ -4978,6 +5064,20 @@ export interface components {
          * @enum {string}
          */
         ErrorCode: "CONTEXT_NOT_CARRIED" | "MAP_REFUSED" | "PERMISSION_NOT_FOUND" | "PERMISSION_SETTLED" | "PERMISSION_OPTION_NOT_OFFERED" | "EXTENSION_NOT_FOUND" | "EXTENSION_NAME_CONFLICT" | "RUNTIME_NOT_CONFIGURED" | "AYLUL_PROFILE_NOT_FOUND" | "AYLUL_PROVIDER_NOT_FOUND" | "PROVIDER_IN_USE" | "PROFILE_INVALID" | "SECRET_NAME_RESERVED" | "SECRET_NAME_INVALID" | "SECRET_VALUE_INVALID" | "SECRET_UNREADABLE" | "SECRETS_UNAVAILABLE" | "AYLUL_KEY_MISSING" | "AYLUL_NOT_CONFIGURED" | "SPEECH_NOT_CONFIGURED" | "SPEECH_PROVIDER_FAILED" | "STAGE_BLOCKED" | "DECISION_STALE" | "INVALID_DECISION" | "HARNESS_START_FAILED" | "PROCESS_SPAWN_FAILED" | "PROCESS_TERMINATED" | "PROCESS_TERMINATION_FAILED" | "RUNTIME_STOPPING" | "STORAGE_UNAVAILABLE" | "STORAGE_MIGRATION_FAILED" | "STORAGE_CONSTRAINT_VIOLATION" | "COMMAND_CONFLICT" | "IDEMPOTENCY_KEY_REQUIRED" | "INVALID_COMMAND" | "INVALID_CURSOR" | "INVENTORY_STALE" | "AGENT_AUTH_FAILED" | "AGENT_UNSUPPORTED_PROFILE" | "PATH_INVALID" | "PATH_NOT_FOUND" | "PATH_NOT_A_DIRECTORY" | "PATH_ACCESS_DENIED" | "PATH_ALREADY_EXISTS" | "PATH_UNAVAILABLE" | "ORIGIN_REFUSED" | "HARNESS_UNAVAILABLE" | "LANGUAGE_SERVER_UNAVAILABLE" | "SETTING_NOT_OFFERED" | "MODE_NOT_ALLOWED" | "HARNESS_LOCKED" | "THREAD_BUSY" | "QUEUED_MESSAGE_GONE" | "QUEUED_NOTICE_KEPT" | "FORK_POINT_NOT_SUPPORTED" | "WORKFLOW_FROZEN_IMMUTABLE" | "WORKFLOW_VALIDATION_FAILED" | "REVISION_CONFLICT" | "PROJECT_HAS_THREADS" | "GRANT_SCOPE" | "GRANT_INVALID" | "PROTOCOL_UNSUPPORTED" | "REQUEST_TIMEOUT" | "REQUEST_BUSY";
+        ExceptionAllow: {
+            command_id: string;
+            /** @description A file, or a folder with everything under it. */
+            path: string;
+            reason: string;
+            /** @description `kind.layer`, as a violation's `to` names it. */
+            to_layer: string;
+        };
+        ExceptionAnswer: {
+            command_id: string;
+            grant: boolean;
+        };
+        /** @enum {string} */
+        ExceptionState: "asked" | "granted" | "declined" | "withdrawn";
         ExecutorChoice: {
             chosen_at: string;
             chosen_by: components["schemas"]["Chooser"];
@@ -5105,6 +5205,14 @@ export interface components {
             path: string;
             /** Format: int32 */
             symbols: number;
+        };
+        /** @description One folder's files using another's. */
+        FolderUse: {
+            /** Format: int32 */
+            count: number;
+            examples: string[];
+            from: string;
+            to: string;
         };
         /** @description Forks the thread from its last completed entry. */
         ForkThread: {
@@ -5473,6 +5581,12 @@ export interface components {
             finished_at: string | null;
             recheck_id: string;
         };
+        /** @description One layer of the structure, named by its part kind: `frontend.data_access`. */
+        LayerName: {
+            layer: string;
+            /** @description The part's kind. */
+            part: string;
+        };
         /**
          * @description A layer another layer may depend on. No kind means the same part.
          *     It is read from `{part_kind, layer}` or from its short form, `layer` or `kind.layer`.
@@ -5493,6 +5607,11 @@ export interface components {
             role: string;
         };
         LayoutLayer: {
+            /**
+             * @description The project's structure has no such layer: the map kept it from the one it moved from.
+             *     Its files are judged by nobody until the map is corrected.
+             */
+            foreign: boolean;
             id: string;
             may_use: components["schemas"]["LayerRef"][];
             not_used?: string | null;
@@ -6667,6 +6786,9 @@ export interface components {
         /** @description The structure a project uses, and where its map does not fit it. */
         ProjectStructureView: components["schemas"]["ProjectStructure"] & {
             misfits: components["schemas"]["MapMisfit"][];
+            /** @description Work has begun: the structure may be added to, not swapped for another. */
+            settled: boolean;
+            violations: components["schemas"]["ViolationCount"];
         };
         PromptCapabilities: {
             image: boolean;
@@ -7517,6 +7639,19 @@ export interface components {
             from?: null | components["schemas"]["VersionRef"];
             name: string;
         };
+        /** @description One file or folder that may use a layer its own layer may not. */
+        StructureException: {
+            /** @description `you`, or the agent that asked. */
+            asked_by: string;
+            created_at: string;
+            id: string;
+            /** @description A file, or a folder with everything under it, relative to the project. */
+            path: string;
+            reason: string;
+            state: components["schemas"]["ExceptionState"];
+            /** @description `kind.layer`: `frontend.data_access`. */
+            to_layer: string;
+        };
         StructureImport: {
             command_id: string;
             yaml: string;
@@ -7528,11 +7663,6 @@ export interface components {
         StructureProposal: {
             about: string;
             base: null | components["schemas"]["StructureRef"];
-            /**
-             * @description The files that break it, when it was taken from a project's own code. The layer check
-             *     fills it; without one it is empty.
-             */
-            breaks: Record<string, never>[];
             changes: string[];
             content: components["schemas"]["StructureContent"];
             created_at: string;
@@ -7555,6 +7685,11 @@ export interface components {
         };
         /** @enum {string} */
         StructureProposalStatus: "Pending" | "Approved" | "Declined" | "Superseded";
+        /** @description A proposed structure, and what the project's code already breaks of it. */
+        StructureProposalView: components["schemas"]["StructureProposal"] & {
+            /** @description Read at the places the map has now; null where it places none of its layers. */
+            breaks: components["schemas"]["Violation"][] | null;
+        };
         /** @description One version of one structure, as a person names it. */
         StructureRef: {
             id: string;
@@ -7575,6 +7710,11 @@ export interface components {
             /** Format: int64 */
             latest: number;
             layers: number;
+            /**
+             * @description The structure it was copied from. A project whose work has begun may move only to a copy
+             *     of its own.
+             */
+            made_from?: string | null;
             name: string;
             /** @description How many part kinds and layers its latest version has. */
             parts: number;
@@ -7592,6 +7732,37 @@ export interface components {
             note: string;
             /** Format: int64 */
             number: number;
+        };
+        /** @description A project's folders and which uses which, small enough to read at once. */
+        Survey: {
+            /** @description In path order; "" is the project's own folder. */
+            folders: components["schemas"]["SurveyFolder"][];
+            index: components["schemas"]["IndexState"];
+            /** @description What was left out to keep it small, or why it may be incomplete. */
+            note: string | null;
+            /**
+             * Format: int32
+             * @description Imports that name no file of the project.
+             */
+            unresolved: number;
+            /** @description In path order. */
+            uses: components["schemas"]["FolderUse"][];
+        };
+        SurveyFolder: {
+            /** @description A few of its public names. */
+            examples: string[];
+            /** Format: int32 */
+            files: number;
+            /** @description How many of each kind: `{"class": 4}`. */
+            kinds: {
+                [key: string]: number;
+            };
+            path: string;
+            /**
+             * Format: int32
+             * @description What its files define at their top.
+             */
+            symbols: number;
         };
         SymbolEntry: {
             /** @description The state recorded when its task was marked done. */
@@ -8217,6 +8388,27 @@ export interface components {
             /** Format: int64 */
             number: number;
         };
+        /** @description One import that goes where its layer may not. */
+        Violation: {
+            /** @description The layers `from` may use, as `kind.layer`. */
+            allowed: string[];
+            exception: null | components["schemas"]["StructureException"];
+            from: components["schemas"]["LayerName"];
+            /** @description The name the file imports, as it writes it. */
+            imports: string;
+            /** Format: int32 */
+            line: number;
+            path: string;
+            /** @description The file that name stands for. */
+            target: string;
+            to: components["schemas"]["LayerName"];
+        };
+        /** @description How much of the project's code goes against its structure, those the person allowed left out. */
+        ViolationCount: {
+            checked_at: string;
+            /** Format: int32 */
+            count: number;
+        };
         /** @enum {string} */
         VisionAction: "add" | "edit" | "remove";
         VisionApprove: {
@@ -8294,6 +8486,9 @@ export interface components {
         }) | (components["schemas"]["DecisionRecord"] & {
             /** @enum {string} */
             kind: "decision";
+        }) | (components["schemas"]["StructureException"] & {
+            /** @enum {string} */
+            kind: "exception";
         });
         WaitingPermission: {
             agent: string;
@@ -17195,6 +17390,273 @@ export interface operations {
             };
         };
     };
+    exceptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureException"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    allow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExceptionAllow"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureException"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+                /** @description The exception */
+                x: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureException"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    answer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+                /** @description The exception */
+                x: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExceptionAnswer"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureException"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     structure_proposals: {
         parameters: {
             query?: never;
@@ -17258,7 +17720,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StructureProposal"];
+                    "application/json": components["schemas"]["StructureProposalView"];
                 };
             };
             404: {
@@ -17422,6 +17884,100 @@ export interface operations {
             };
             /** @description Shadows is busy; retry after Retry-After */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    survey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Survey"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    violations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Violation"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

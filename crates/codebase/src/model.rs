@@ -314,3 +314,69 @@ pub struct SymbolHits {
     pub hits: Vec<(SymbolMatch, CodeSymbol)>,
     pub more: bool,
 }
+
+/// One import that names a file of the project.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileUse {
+    pub path: String,
+    pub line: u32,
+    /// As the file writes it.
+    pub name: String,
+    /// One file, or for a whole package or namespace one of each folder holding it.
+    pub targets: Vec<String>,
+    /// The file the name is asked of, when that one hands it on from the target.
+    pub through: Option<String>,
+}
+
+/// What one text imports.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TextImports {
+    pub found: Vec<FileUse>,
+    /// The names that stand for no file here, as written.
+    pub unresolved: Vec<String>,
+}
+
+/// Which file uses which, in one project.
+#[derive(Debug, Clone)]
+pub struct Imports {
+    pub index: IndexState,
+    pub found: Vec<FileUse>,
+    /// Imports that name no file here: a library, or a name nothing places.
+    pub unresolved: u32,
+}
+
+/// A project's folders and which uses which, small enough to read at once.
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct Survey {
+    pub index: IndexState,
+    /// In path order; "" is the project's own folder.
+    pub folders: Vec<SurveyFolder>,
+    /// In path order.
+    pub uses: Vec<FolderUse>,
+    /// Imports that name no file of the project.
+    pub unresolved: u32,
+    /// What was left out to keep it small, or why it may be incomplete.
+    #[schema(required)]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct SurveyFolder {
+    pub path: String,
+    pub files: u32,
+    /// What its files define at their top.
+    pub symbols: u32,
+    /// How many of each kind: `{"class": 4}`.
+    pub kinds: std::collections::BTreeMap<String, u32>,
+    /// A few of its public names.
+    pub examples: Vec<String>,
+}
+
+/// One folder's files using another's.
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct FolderUse {
+    pub from: String,
+    pub to: String,
+    pub count: u32,
+    pub examples: Vec<String>,
+}
