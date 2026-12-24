@@ -9,7 +9,7 @@ components:
   ConnectionSettings: Revisioned native Core state above a closed Advanced configuration disclosure; save or explicit Retry; fixed native errors. No HTTP consumer, including at bootstrap.
   CompanionSettings: Explicit live agent selection with provider titles (Core preset/region/label) and model IDs; independent preview preference; stale replies ignored; explicit Local Core retry also restarts the native observer.
   UseWithCompanion: Explicitly target an existing selected-agent thread; never send a turn or change the selected agent.
-  CompanionControls: Subscribe before snapshot; revisioned visibility and motion switches; explicit Retry after rendering failure.
+  CompanionControls: Subscribe before snapshot; revisioned visibility and motion switches; explicit Retry after rendering failure. Holds the companion character choice (AYLUL, Laughing, Fuming, or Automatic with a line saying what it follows), kept in this origin's storage under shadows.companion.persona; the companion window follows the storage event, with no native call.
   Activity: Desktop-only local sessions and approval controls.
   CharacterSection: Companion switches followed by companion agent settings in the shared settings dialog.
   CoreSection: Native Core connection settings in the shared settings dialog.
@@ -29,6 +29,8 @@ obligations:
     tested_by:
       - web/src/app/desktop/companion-binding.test.tsx
       - web/src/app/settings/core.test.tsx
+  - rule: The companion character is AYLUL until one is chosen; a missing or unknown stored value reads as AYLUL, and a choice that cannot be stored is reported and not shown as chosen.
+    tested_by: web/src/app/desktop/native-sections.test.tsx
   - rule: Project and session context precede approval; a missing sidecar needs no login.
     tested_by: web/src/app/desktop/native-sections.test.tsx
   - rule: Rule edits discard in-flight previews; settings_changed and preview_mismatch force a fresh preview.

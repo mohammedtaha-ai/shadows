@@ -126,8 +126,48 @@ section. Default tracking changes gaze within that area; free movement following
 the pointer is a studio scene. Give the poke interaction a keyboard-equivalent,
 named control. Local interaction does not overwrite a controlled operational
 expression. Provide pause/resume and sound controls; sound starts off and is
-enabled only by an explicit user gesture. Preferences are in memory for this
-slice, with no persistence or new settings service.
+enabled only by an explicit user gesture. These controls are in memory, with no
+persistence or new settings service; the character choice below is kept.
+
+### The companion character
+
+Rashad asked on 2026-12-24 for two more characters beside AYLUL, which stays the
+default and is drawn exactly as before, and for a mode that picks between the three
+by how the work goes. The person chooses in the settings page:
+
+| Stored id | Name | What it does |
+| --- | --- | --- |
+| `aylul` | AYLUL | The character of this document |
+| `laughing` | Laughing / ضحكة | Squinting eyes and an open smile; bounces from side to side while tears fly off |
+| `fuming` | Fuming / عصبي | Red, with low brows and gritted teeth; pressure builds, then it shakes and lets out steam |
+| `automatic` | Automatic / تلقائي | One of the three above, by the bound agent's native state |
+
+Automatic follows the presence native already sends to the companion window. It reads
+no conversation text and makes no request:
+
+| Native state | Face |
+| --- | --- |
+| `success` (a reply is ready; native holds it for two seconds) | Laughing |
+| `blocked` because a turn failed or was interrupted, or Core, the agent, its provider or the conversation is unavailable | Fuming, until the state changes |
+| Everything else: working, idle, stopped by the person, no agent chosen, and `blocked` for "Connecting", "Reconnecting", "Waiting for you" or a missing provider key | AYLUL, with its usual expressions |
+
+- `blocked` alone does not mean failure, so a failure is recognised by native's fixed
+  status text. A text that is not listed is AYLUL.
+- Native also says "Core unavailable" while Core is starting. That one is a failure only
+  after 35 seconds, since a start is given 30. A Core lost while in use has its own text.
+- A character picked by hand never changes with the work.
+
+- Both faces are our own Canvas drawings: no image, font glyph, sound or download.
+- They share the frame loop, the pointer look, the poke, the gestures, pause and
+  reduced motion. Their motion is computed from the frame's time alone. Under
+  reduced motion time stays at zero, so that frame already shows the tears or steam.
+- A face has one mood: it does not take the nine expressions or wear an outfit. The
+  status text and the ring on the ground still report the work: the ring keeps the
+  agent's colour, rose when blocked and gold on success.
+- The panel's agent previews stay AYLUL, since they show each agent's colour and outfit.
+- The choice is a local preference of this computer (`shadows.companion.persona` in
+  the storage both windows share), not of the agent or the account. The companion
+  follows the browser's `storage` event. Missing, unknown or refused storage is AYLUL.
 
 Move speech text out of the Canvas drawing routine into an HTML bubble. Use text
 nodes, `dir="auto"` and suitable bidi isolation; do not render supplied text as
