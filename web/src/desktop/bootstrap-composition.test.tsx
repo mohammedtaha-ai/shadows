@@ -12,11 +12,11 @@ vi.mock('../api/daemon-origin',()=>({setDaemonOrigin:setOrigin}))
 
 it('renders injected connection UI while waiting, then fixes origin before mounting the application',async()=>{
   document.body.innerHTML='<div id="root"></div>'
-  const starting:ConnectionView={revision:1,state:'starting',configurationId:'config',origin:null,error:null}
+  const failed:ConnectionView={revision:1,state:'failed',configurationId:'config',origin:null,error:'core_start_failed'}
   let receive!:(view:ConnectionView)=>void
   const order:string[]=[]
   listen.mockImplementation(async(callback)=>{receive=callback;return()=>{}})
-  snapshot.mockResolvedValue(starting)
+  snapshot.mockResolvedValue(failed)
   setOrigin.mockImplementation(()=>{order.push('origin')})
   unmount.mockImplementation(()=>{order.push('unmount')})
   const controls=<div>Injected controls</div>
@@ -24,7 +24,7 @@ it('renders injected connection UI while waiting, then fixes origin before mount
   await vi.waitFor(()=>expect(render).toHaveBeenCalled())
   expect(render.mock.calls[0]![0].props.children).toContain(controls)
   expect(order).toEqual([])
-  const ready:ConnectionView={...starting,revision:2,state:'ready',origin:'http://127.0.0.1:43381'}
+  const ready:ConnectionView={...failed,error:null,revision:2,state:'ready',origin:'http://127.0.0.1:43381'}
   snapshot.mockResolvedValue(ready)
   receive(ready)
   await boot

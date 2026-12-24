@@ -67,7 +67,7 @@ export function DaemonProblem({
         {isUnreachable(error) ? (
           <>
             <p>Start it in a terminal:</p>
-            <Command>shadows serve --harness &lt;path to claude.exe&gt;</Command>
+            <Command>shadows serve</Command>
             <p>
               Already running? It must allow this page's origin, which it does by default for
               Vite's dev server; otherwise start it with:

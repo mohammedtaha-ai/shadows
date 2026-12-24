@@ -1,6 +1,7 @@
 //! One job: the daemon's entry point — bind, start the application, serve it.
 
 pub mod args;
+mod programs;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -65,7 +66,9 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
     let mut routes = with_deadlines(state, pool.clone());
     if let Some(desktop) = &desktop {
         desktop.publish(addr, &config.db_path)?;
-        routes = routes.layer(axum::Extension(desktop.identity()));
+        routes = routes
+            .layer(axum::Extension(desktop.identity()))
+            .layer(axum::Extension(desktop.token()));
     }
     let admission = pool.clone();
     axum::serve(listener, routes)

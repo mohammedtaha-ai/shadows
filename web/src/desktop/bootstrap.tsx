@@ -2,16 +2,20 @@ import {createRoot} from 'react-dom/client'
 import type {ReactNode} from 'react'
 import {setDaemonOrigin} from '../api/daemon-origin'
 import {connectionBridge,openExternal} from './native'
-import {waitForReady,type ConnectionView} from './runtime'
+import {connectionProblem,waitForReady,type ConnectionView} from './runtime'
 
 export async function prepareDesktop(connectionSettings:ReactNode):Promise<void>{
   const element=document.getElementById('root')
   if(!element)throw new Error('missing_root')
   const root=createRoot(element)
-  const render=(view:ConnectionView)=>root.render(<main className="mx-auto max-w-2xl p-8">
-    <h1 className="mb-4 text-2xl">AYLUL</h1>
-    <p role="status" className="mb-4">{view.state==='starting'?'Starting local Core…':view.error??'Configure local Core to continue.'}</p>
-    {connectionSettings}
+  const render=(view:ConnectionView)=>root.render(<main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 p-8">
+    <header className="space-y-2">
+      <img src="./favicon.svg" alt="" className="size-11"/>
+      <h1 className="text-2xl font-semibold tracking-tight">{view.state==='starting'?'Starting Shadows':view.state==='failed'?'Shadows did not start':'Welcome to Shadows'}</h1>
+      <p role="status" className="text-sm text-muted-foreground">{view.state==='starting'?'One moment: its local program is starting.':
+        view.error?connectionProblem(view.error):'It plans and builds with the Claude Code and Codex already on this computer. These are the programs it found.'}</p>
+    </header>
+    {view.state!=='starting'&&connectionSettings}
   </main>)
   try{
     const ready=await waitForReady(connectionBridge,render)

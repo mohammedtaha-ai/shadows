@@ -8,7 +8,10 @@ use std::{
 fn configured(root: &Path) -> LaunchConfig {
     let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
     let executable = repo
-        .join("target/debug/shadows.exe")
+        .join(format!(
+            "target/debug/shadows{}",
+            std::env::consts::EXE_SUFFIX
+        ))
         .canonicalize()
         .unwrap();
     let db = root.join("core.sqlite3");
@@ -33,6 +36,8 @@ fn configured(root: &Path) -> LaunchConfig {
         harness: executable,
         aylul_config: aylul,
         origin,
+        codex: None,
+        codex_home: None,
     }
     .normalized()
     .unwrap()
@@ -178,6 +183,7 @@ fn outdated_startup_result_cannot_replace_new_configuration() {
         origin: fixture.config.origin.clone(),
         configuration_id: fixture.config.configuration_id.clone(),
         runtime_id: "00000000-0000-4000-8000-000000000401".into(),
+        desktop_token: None,
     };
     manager.finish(new_epoch, Ok(ready));
     let revision = manager.snapshot().revision;
@@ -272,6 +278,7 @@ fn configuration_replacement_rejects_previous_ready_result() {
             configuration_id: fixture.config.configuration_id.clone(),
             runtime_id: uuid::Uuid::new_v4().to_string(),
             origin: fixture.config.origin.clone(),
+            desktop_token: None,
         }),
     );
     assert_eq!(manager.snapshot().state, "starting");

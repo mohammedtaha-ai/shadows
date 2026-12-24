@@ -506,6 +506,9 @@ pattern to follow, not merely an example.
 | `crates/shadows-process/src/find.rs` | finding a program on PATH | `crates/shadows-process/src/lib.rs` |
 | `crates/shadows-process/src/leftover.rs` | ending a tree a killed daemon left | `crates/shadows-process/src/lib.rs` |
 | `crates/shadows-process/src/terminal.rs` | a shell on a terminal of its own | `crates/shadows-process/src/lib.rs` |
+| `crates/shadows-setup/src/lib.rs` | finding the programs Shadows runs on this machine | `crates/shadows-setup/src/lib.rs` |
+| `crates/core-harness/src/desktop_browser.rs` | the address of the browser open in the desktop | `crates/core-harness/contract.yaml` |
+| `crates/shadows/src/cli/programs.rs` | the programs `serve` runs, named or found | `crates/shadows/src/cli/programs.rs` |
 | `crates/shadows-process/src/bin/` | test apparatus that no product code links | `crates/shadows-process/src/bin/tree_probe.rs` |
 | `crates/shadows-lsp/src/lib.rs` | one language server, spoken to over stdio | `crates/shadows-lsp/src/lib.rs` |
 | `crates/shadows-lsp/src/client.rs` | the JSON-RPC client loop over a server's stdio | `crates/shadows-lsp/src/lib.rs` |

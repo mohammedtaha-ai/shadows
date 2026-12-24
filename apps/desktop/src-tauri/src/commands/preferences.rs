@@ -1,5 +1,5 @@
 use crate::desktop_preferences::PreferencesView;
-fn main_only(window: &tauri::WebviewWindow) -> Result<(), String> {
+fn main_only(window: &tauri::Webview) -> Result<(), String> {
     if super::companion::allowed_caller(window.label(), "desktop_preferences") {
         Ok(())
     } else {
@@ -8,7 +8,7 @@ fn main_only(window: &tauri::WebviewWindow) -> Result<(), String> {
 }
 #[tauri::command]
 pub async fn desktop_preferences(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
 ) -> Result<PreferencesView, String> {
     main_only(&window)?;
@@ -21,7 +21,7 @@ pub async fn desktop_preferences(
 }
 #[tauri::command(rename_all = "camelCase")]
 pub async fn set_desktop_preferences(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     launch_at_login: Option<bool>,
     close_to_tray: Option<bool>,

@@ -11,9 +11,10 @@ Mobile and semantic project-context integration remain future paths.
 | Source | Owned job | Contract |
 | --- | --- | --- |
 | `.github/workflows/aylul.yml` | Desktop automated gate | Desktop job runs test typechecking (`apps/desktop/tsconfig.test.json`), top-level Node tests, companion unit/source-boundary and production-boundary suites plus native/hook/sidecar checks; separate Windows companion browser job installs Chrome; `RECORD_PURPLE`, `EXPORT_COLORS` and native acceptance scripts stay opt-in; shared-main native parity runs in the root web CI job |
-| `apps/desktop/src-tauri/tests/architecture/` | Shrinking native ownership ratchet | `docs/aylul/native/specs/2026-10-26-desktop-architecture-design.md`; exact baseline, accessor-owner fixtures and guard/grant/wrapper surface parity; scanner behavior in its README |
+| `apps/desktop/src-tauri/src/browser/` | The browser pane: web pages in web views of their own over the place the web panel leaves; which addresses they reach, their picture, and sharing them with the agent on Windows | Pages have no capability (`tests/native-acl.test.mjs`) |
+| `apps/desktop/src-tauri/src/core_connection/programs.rs` | First run: the programs found on this machine and the configuration made of them | `crates/shadows-setup` finds them |
 | `apps/desktop/src-tauri/src/presence/appearance_tests.rs` | Opaque companion appearance regressions | Presence contract |
-| `apps/desktop/src-tauri/src/presence/core_client/` | The companion's only Core HTTP client: blocking binding reads and submission writes, async observer reads and SSE | Presence contract; the architecture ratchet refuses `reqwest` elsewhere in the companion |
+| `apps/desktop/src-tauri/src/presence/core_client/` | The companion's only Core HTTP client: blocking binding reads and submission writes, async observer reads and SSE | Presence contract |
 | `apps/desktop/src-tauri/src/presence/send.rs` | Captured companion submission admission | Presence contract; a newer selection owns binding publication |
 | `apps/desktop/src-tauri/src/presence/send_fixture.rs` | Scripted submission HTTP server | Presence contract; test-only |
 | `apps/desktop/src-tauri/src/presence/send_tests.rs` | Submission admission regressions | Presence contract |

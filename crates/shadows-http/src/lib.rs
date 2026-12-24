@@ -64,7 +64,7 @@ mod runs;
 mod runtime;
 mod standards;
 mod transport;
-pub use runtime::RuntimeIdentity;
+pub use runtime::{DesktopToken, RuntimeIdentity};
 mod speech;
 mod sse;
 mod streams;

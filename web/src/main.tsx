@@ -6,7 +6,7 @@ if(!root)throw new Error('index.html has no #root')
 void bootApplication(capabilities.localCore,async ()=>{
   const desktop=await loadNativeGate()
   const {ConnectionSettings}=await import('./app/desktop/startup')
-  await desktop.prepareDesktop(<ConnectionSettings/>)
+  await desktop.prepareDesktop(<ConnectionSettings welcome/>)
   desktop.externalLinks()
 },async ()=>{
   const {mountApplication}=await import('./app-root')

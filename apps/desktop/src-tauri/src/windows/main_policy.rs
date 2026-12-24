@@ -10,12 +10,22 @@ pub(super) fn build(
     data_directory: Option<PathBuf>,
     browser_args: Option<&str>,
 ) -> Result<tauri::WebviewWindow, tauri::Error> {
+    #[cfg(not(windows))]
+    let framed = configured_origin.clone();
     let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
         .title("AYLUL")
         .inner_size(1200., 800.)
         .min_inner_size(640., 400.)
         .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-        .on_navigation(|url| {
+        .on_navigation(move |url| {
+            // WebKit asks for a page's frames here too: a mockup is the one page that has any.
+            #[cfg(not(windows))]
+            if url.scheme() == "about"
+                || (url.path().contains("/mockups/")
+                    && framed().is_some_and(|core| url.origin().ascii_serialization() == core))
+            {
+                return true;
+            }
             (matches!(url.scheme(), "tauri")
                 || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost")))
                 && matches!(url.path(), "/" | "/index.html")
@@ -26,13 +36,23 @@ pub(super) fn build(
                 if let Ok(value) = header.to_str() {
                     let mut policy: HashMap<String, CspDirectiveSources> =
                         Csp::Policy(value.to_owned()).into();
+                    let mut also = |directive: &str, source: &str| {
+                        policy.entry(directive.into()).or_default().push(source);
+                    };
+                    // Pictures chosen or taken here are shown before they are sent.
+                    also("img-src", "blob:");
+                    also("img-src", "data:");
                     if let Some(origin) = configured_origin() {
                         // A terminal's socket goes to the same daemon.
-                        let socket = origin.replacen("http", "ws", 1);
-                        let connect = policy.entry("connect-src".into()).or_default();
-                        connect.push(origin);
-                        connect.push(socket);
+                        also("connect-src", &origin.replacen("http", "ws", 1));
+                        also("connect-src", &origin);
+                        also("img-src", &origin);
+                        // The Designer's mockups, each in a sandboxed frame of its own.
+                        also("frame-src", &origin);
                     }
+                    // Menus, motion and the terminal write their own style elements.
+                    also("style-src-elem", "'self'");
+                    also("style-src-elem", "'unsafe-inline'");
                     policy
                         .entry("style-src-attr".into())
                         .or_default()

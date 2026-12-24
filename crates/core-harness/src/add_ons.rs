@@ -12,6 +12,8 @@ pub(crate) struct AddOns {
     pub(crate) environment: Environment,
     /// Where an add-on keeps what it needs beside the database.
     pub(crate) data: PathBuf,
+    /// The browser the person has open in the desktop.
+    pub(crate) browser: super::desktop_browser::DesktopBrowser,
 }
 
 impl AddOns {
@@ -27,9 +29,10 @@ impl AddOns {
     ) {
         let values = self.environment.values(project).await.unwrap_or_default();
         let value = |name: &str| values.get(name).map(str::to_owned);
+        let browser = self.browser.endpoint().await;
         let opened = match self
             .extensions
-            .opened_add_ons(project, role, folder, &self.data, value)
+            .opened_add_ons(project, role, folder, &self.data, browser.as_deref(), value)
             .await
         {
             Ok(opened) => opened,
@@ -78,8 +81,9 @@ impl AddOns {
     }
 
     pub(crate) async fn stamp(&self, project: &ProjectId) -> String {
+        let browser = self.browser.endpoint().await;
         self.extensions
-            .add_on_stamp(project)
+            .add_on_stamp(project, browser.as_deref())
             .await
             .unwrap_or_default()
     }

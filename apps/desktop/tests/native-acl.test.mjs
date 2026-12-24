@@ -5,6 +5,8 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 
+// A capability reaches a page by its window or by its own name.
+const reaches=(capability,label)=>[...capability.windows??[],...capability.webviews??[]].includes(label);
 const inventoryMode=process.argv.includes('--wrapper-inventory');
 const aclTest=inventoryMode?()=>{}:test;
 const require=createRequire(import.meta.url);
@@ -143,7 +145,7 @@ aclTest('companion submission and editor commands have generated metadata and co
   assert.deepEqual(permissions['allow-'+id]?.commands.allow,[name],`${name} must have generated allow metadata`);
   assert.deepEqual(permissions['deny-'+id]?.commands.deny,[name],`${name} must have generated deny metadata`);
   for(const label of ['main','companion']) {
-   const commands=Object.values(capabilities).filter(c=>c.local&&c.windows.includes(label))
+   const commands=Object.values(capabilities).filter(c=>c.local&&reaches(c,label))
     .flatMap(c=>c.permissions.flatMap(p=>permissions[p]?.commands.allow??[]));
    assert.equal(commands.includes(name),label==='companion',`${name} must be granted only to companion`);
   }
@@ -155,7 +157,7 @@ aclTest('generated native permissions grant sidecar access only to main',()=>{
  const manifests=JSON.parse(readFileSync(new URL('acl-manifests.json',root),'utf8'));
  const capabilities=JSON.parse(readFileSync(new URL('capabilities.json',root),'utf8'));
  const permissions=manifests['__app-acl__'].permissions;
- const commands=label=>Object.values(capabilities).filter(c=>c.local&&c.windows.includes(label))
+ const commands=label=>Object.values(capabilities).filter(c=>c.local&&reaches(c,label))
   .flatMap(c=>c.permissions.flatMap(p=>permissions[p]?.commands.allow??[]));
  assert.deepEqual([...commands('companion')].sort(),['companion_state','companion_ready','companion_failed','drag_companion','open_main_from_companion','companion_input','companion_send','companion_panel','answer_companion_permission','select_companion_agent'].sort());
  for(const name of ['companion_input','companion_send'])assert.ok(!commands('main').includes(name));
@@ -179,7 +181,7 @@ aclTest('generated native permissions grant sidecar access only to main',()=>{
  const manifests=JSON.parse(readFileSync(new URL('acl-manifests.json',root),'utf8'));
  const capabilities=JSON.parse(readFileSync(new URL('capabilities.json',root),'utf8'));
  const permissions=manifests['__app-acl__'].permissions;
- const commands=label=>Object.values(capabilities).filter(c=>c.local&&c.windows.includes(label))
+ const commands=label=>Object.values(capabilities).filter(c=>c.local&&reaches(c,label))
   .flatMap(c=>c.permissions.flatMap(p=>permissions[p]?.commands.allow??[]));
  assert.ok(commands('main').includes('refresh_companion_appearance'));
  assert.ok(!commands('companion').includes('refresh_companion_appearance'));
@@ -192,12 +194,24 @@ aclTest('desktop preferences are granted only to main',()=>{
  const capabilities=JSON.parse(readFileSync(new URL('capabilities.json',root),'utf8'));
  const permissions=manifests['__app-acl__'].permissions;
  for(const label of ['main','companion']) {
-  const caps=Object.values(capabilities).filter(c=>c.local&&c.windows.includes(label));
+  const caps=Object.values(capabilities).filter(c=>c.local&&reaches(c,label));
   const commands=caps.flatMap(c=>c.permissions.flatMap(p=>permissions[p]?.commands.allow??[]));
   for(const name of ['desktop_preferences','set_desktop_preferences']) {
    assert.equal(commands.includes(name),label==='main');
    assert.ok(permissions['allow-'+name.replaceAll('_','-')]?.commands.allow.includes(name));
   }
   assert.ok(caps.every(c=>c.permissions.every(p=>!String(p).startsWith('autostart:'))));
+ }
+});
+
+aclTest('a page in the browser pane has no capability of its own or through the window it shares',()=>{
+ const root=new URL('../src-tauri/gen/schemas/',import.meta.url);
+ const capabilities=Object.values(JSON.parse(readFileSync(new URL('capabilities.json',root),'utf8')));
+ assert.ok(capabilities.length>0);
+ for(const capability of capabilities) {
+  assert.ok(!(capability.windows??[]).includes('main'),'a window grant would reach every page in it');
+  assert.equal(capability.remote,undefined,'no page from the web is granted anything');
+  for(const pattern of [...capability.windows??[],...capability.webviews??[]])
+   assert.ok(['main','companion'].includes(pattern),`${pattern} must name one page`);
  }
 });

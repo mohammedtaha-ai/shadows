@@ -194,6 +194,7 @@ export const deadlines: [string,string,number|null][] = [
   ["PUT","/api/aylul/providers/{slug}",35000],
   ["PUT","/api/aylul/providers/{slug}/key",35000],
   ["PUT","/api/code/servers/{server}/off",35000],
+  ["PUT","/api/desktop/browser",35000],
   ["PUT","/api/projects/{id}/add-ons/{add_on}",35000],
   ["PUT","/api/projects/{id}/agent-tools",35000],
   ["PUT","/api/projects/{id}/agreements/{agreement}",35000],

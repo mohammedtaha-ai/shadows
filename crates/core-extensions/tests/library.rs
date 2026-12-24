@@ -1730,7 +1730,7 @@ async fn an_add_on_opens_only_for_its_role_with_only_its_own_secret() {
     );
     let opened = async |role| {
         w.extensions
-            .opened_add_ons(&project, role, &folder, w._tmp.path(), |name| {
+            .opened_add_ons(&project, role, &folder, w._tmp.path(), None, |name| {
                 (name == "CONTEXT7_API_KEY").then(|| "its key".to_owned())
             })
             .await
@@ -1748,4 +1748,26 @@ async fn an_add_on_opens_only_for_its_role_with_only_its_own_secret() {
         // A machine without Node.js.
         None => assert_eq!(planner[0].missing[0].program, "npx"),
     }
+
+    // The browser the person has open takes the place of one of the agent's own.
+    let choice = choice(AddOnRole::Designer);
+    let set = w
+        .extensions
+        .set_add_on("web".into(), &project, "playwright", choice);
+    set.await.unwrap();
+    let there = Some("http://127.0.0.1:9222");
+    let opened = w.extensions.opened_add_ons(
+        &project,
+        AddOnRole::Designer,
+        &folder,
+        w._tmp.path(),
+        there,
+        |_| None,
+    );
+    if let Some(McpServerConfig::Stdio { args, .. }) = &opened.await.unwrap()[0].server {
+        assert_eq!(args.last().map(String::as_str), there);
+        assert!(!args.iter().any(|arg| arg == "--isolated"));
+    }
+    let stamp = async |browser| w.extensions.add_on_stamp(&project, browser).await.unwrap();
+    assert_ne!(stamp(None).await, stamp(there).await);
 }

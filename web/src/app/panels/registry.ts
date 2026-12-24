@@ -2,7 +2,7 @@
 //
 // To add one, write its component and add one entry here: the shell gives it a tab, a place in the
 // menu and in the command palette, and remembers it per session.
-import { FileDiff, FolderTree, Image, Info, Play, ScrollText, Sparkles, SquareTerminal, Terminal, Workflow } from 'lucide-react'
+import { FileDiff, FolderTree, Globe, Image, Info, Play, ScrollText, Sparkles, SquareTerminal, Terminal, Workflow } from 'lucide-react'
 import { lazy } from 'react'
 import { definePanel, type PanelContext, type PanelEntry } from './panel'
 
@@ -24,6 +24,8 @@ export const PANELS: readonly PanelEntry[] = [
     component: lazy(() => import('./files-panel').then(m => ({ default: m.FilesPanel }))) }),
   definePanel({ id: 'changes', title: 'Changes', icon: FileDiff, available: context => inProject(context) || inConversation(context),
     component: lazy(() => import('./changes-panel').then(m => ({ default: m.ChangesPanel }))) }),
+  definePanel({ id: 'browser', title: 'Browser', icon: Globe, available: () => true, keepMounted: true,
+    component: lazy(() => import('@/app/browser/browser-panel').then(m => ({ default: m.BrowserPanel }))) }),
   definePanel({ id: 'details', title: 'Details', icon: Info, available: inConversation,
     component: lazy(() => import('./conversation-slot').then(m => ({ default: m.DetailsSlot }))) }),
   definePanel({ id: 'subagent', title: 'Subagent', icon: Sparkles, available: inConversation, transient: true,

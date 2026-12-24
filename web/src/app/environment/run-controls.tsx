@@ -1,9 +1,11 @@
 // One job: starting, restarting and stopping one command, and saying how it stands.
 import { useMutation } from '@tanstack/react-query'
 import { cn } from 'cn'
-import { ExternalLink, Play, RotateCw, Square } from 'lucide-react'
+import { ExternalLink, Globe, Play, RotateCw, Square } from 'lucide-react'
 import { startCommand, stopCommand, type RunView } from '@/api/environment'
 import { Button } from '@/components/ui/button'
+import { useOpenInBrowser } from '@/app/browser'
+import { capabilities } from '@/desktop'
 import { ErrorLine } from '../error-line'
 
 function standing(run: RunView | undefined): { label: string; tone: string } {
@@ -23,13 +25,16 @@ export function RunState({ run }: { run: RunView | undefined }) {
   )
 }
 
-/** The address a running command answers on. */
+/** The address a running command answers on. The desktop opens it beside the page. */
 export function RunAddress({ run }: { run: RunView | undefined }) {
+  const openInBrowser = useOpenInBrowser()
   if (run?.state !== 'running' || run.url == null) return null
+  const url = run.url
   return (
-    <a href={run.url} target="_blank" rel="noreferrer" dir="ltr"
+    <a href={url} target="_blank" rel="noreferrer" dir="ltr"
+      onClick={capabilities.browser ? event => { event.preventDefault(); openInBrowser(url) } : undefined}
       className="inline-flex items-center gap-1 rounded font-mono text-xs text-primary underline-offset-4 hover:underline"
-    >{run.url.replace(/^https?:\/\//u, '').replace(/\/$/u, '')}<ExternalLink aria-label="Opens in a new tab" className="size-3" /></a>
+    >{url.replace(/^https?:\/\//u, '').replace(/\/$/u, '')}{capabilities.browser ? <Globe aria-label="Opens in the browser panel" className="size-3" /> : <ExternalLink aria-label="Opens in a new tab" className="size-3" />}</a>
   )
 }
 
