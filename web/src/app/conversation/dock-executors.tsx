@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, SquareTerminal } from 'lucide-react'
 import { useEffect } from 'react'
@@ -12,7 +13,7 @@ const STATE_LABELS: Record<AttemptState, string> = {
 }
 
 function executionLabel(row: ProjectExecution): string {
-  const task = `T${row.task}`
+  const task = taskLabel(row.task)
   return `${row.task_title ? `${task} · ${row.task_title}` : task} · Attempt ${row.number}`
 }
 

@@ -2774,6 +2774,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the task would divide by rule, for the person to adjust. It writes nothing. */
+        get: operations["propose_split"];
+        put?: never;
+        /**
+         * Divides the parts off a task of the approved version that nothing has begun. The task keeps
+         *     its number and what no part took, and closes after them.
+         */
+        post: operations["split"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Runs the checks a divided task kept again, once its parts are done. Asking while they run
+         *     or after the task is done changes nothing.
+         */
+        post: operations["close_split"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts a divided task back together while none of its parts has begun. */
+        post: operations["unsplit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workflows/{workflow}/versions/{version}/usage": {
         parameters: {
             query?: never;
@@ -3356,6 +3414,19 @@ export interface components {
         Chooser: "person" | "planner" | "external";
         /** @enum {string} */
         ClashReason: "changed" | "committed" | "outside_writes";
+        ClosingCheck: {
+            /** Format: int32 */
+            exit_code: number | null;
+            finished_at: string | null;
+            id: string;
+            outcome: null | components["schemas"]["CheckOutcome"];
+            output: string | null;
+        };
+        ClosingRun: {
+            checks: components["schemas"]["ClosingCheck"][];
+            /** @description `waiting` until the last part is done; `passed` marks the task done. */
+            state: components["schemas"]["ConfirmationState"];
+        };
         ColumnRef: {
             column: string;
             /** @description The target table's element id. */
@@ -4046,8 +4117,8 @@ export interface components {
             /** @description Both ends of every link are in `nodes`. */
             links: components["schemas"]["GalaxyLink"][];
             /**
-             * @description Parts, outcomes, elements, plans, then tasks; a node comes after the one it orbits,
-             *     except that a part may come before its parent.
+             * @description Oldest first, whatever its kind, then every plan's tasks in order: something added later
+             *     comes after its siblings, so a drawing that places them by order moves none.
              */
             nodes: components["schemas"]["GalaxyNode"][];
             project: components["schemas"]["GalaxyProject"];
@@ -5002,6 +5073,8 @@ export interface components {
             project_id: components["schemas"]["ProjectId"];
             /** Format: int64 */
             revision: number;
+            /** @description The tasks divided after approval. `tasks` and `links` already show their parts. */
+            splits?: components["schemas"]["TaskSplit"][];
             state: components["schemas"]["WorkflowState"];
             tasks: components["schemas"]["PlanTask"][];
             title: string;
@@ -5124,6 +5197,11 @@ export interface components {
         /** @description One task of a stored version: its storage id beside its content. */
         PlanTask: components["schemas"]["TaskContent"] & {
             id: components["schemas"]["TaskId"];
+            /**
+             * Format: int32
+             * @description The task this one is a part of, when that task was divided after approval.
+             */
+            part_of?: number | null;
         };
         /** @description A plan's live version with each task's line. */
         PlanTasks: {
@@ -5832,6 +5910,46 @@ export interface components {
             /** Format: int32 */
             tool_calls: number | null;
         };
+        /**
+         * @description What the parts of a proposal follow.
+         * @enum {string}
+         */
+        SplitBy: "phases" | "files" | "symbols" | "acceptance";
+        SplitCommand: {
+            command_id: string;
+        };
+        /** @description One part to divide off a task: the pieces of the task's contract it takes. */
+        SplitPart: {
+            /** @description Numbers of the task's acceptance items this part meets. */
+            acceptance?: number[];
+            /** @description Ids of the task's checks. */
+            checks?: string[];
+            /** @description Paths of the task's create, modify or delete files. */
+            files?: string[];
+            /** @description What this part is for, when its title does not say enough. */
+            goal?: string;
+            /** @description The parts that must be done before this one, by their place in the list: 1 for the first. */
+            needs?: number[];
+            /** @description Ids of the task's symbols. */
+            symbols?: string[];
+            title: string;
+        };
+        /** @description A task divided by rule, for a person to adjust before it is saved. */
+        SplitProposal: {
+            by: components["schemas"]["SplitBy"];
+            /** @description What stays with the task's closing step. */
+            left: components["schemas"]["SplitPart"];
+            /**
+             * Format: int32
+             * @description The most parts this rule can make of the task.
+             */
+            most: number;
+            parts: components["schemas"]["SplitPart"][];
+        };
+        SplitTask: {
+            command_id: string;
+            parts: components["schemas"]["SplitPart"][];
+        };
         /** @enum {string} */
         Stage: "idea" | "vision" | "map" | "roadmap" | "plans";
         StageView: {
@@ -6236,6 +6354,7 @@ export interface components {
         TaskRun: {
             /** @description Whether the latest attempt has a report its external author has not yet acknowledged. */
             author_waiting: boolean;
+            closing?: null | components["schemas"]["ClosingRun"];
             confirmation: null | components["schemas"]["AttemptConfirmation"];
             done: boolean;
             done_at: string | null;
@@ -6246,6 +6365,18 @@ export interface components {
             needs: components["schemas"]["Need"][];
             start: components["schemas"]["StartAnswer"];
             /** Format: int32 */
+            task: number;
+        };
+        /** @description A task divided into parts, as the version shows it now. */
+        TaskSplit: {
+            /** @description The task as it was approved. */
+            original: components["schemas"]["TaskContent"];
+            /** @description The parts' task numbers, in order. */
+            parts: number[];
+            /**
+             * Format: int32
+             * @description The task that was divided. It keeps what no part took and closes after them.
+             */
             task: number;
         };
         TaskStopped: {
@@ -17481,6 +17612,280 @@ export interface operations {
                 };
             };
             /** @description executor choice refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propose_split: {
+        parameters: {
+            query?: {
+                /** @description How many parts to propose; as many as fit when left out, at most the rule's `most`. */
+                count?: number;
+            };
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitProposal"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    split: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitTask"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused, superseded or command_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_split: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unsplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitCommand"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused, superseded or command_conflict */
             409: {
                 headers: {
                     [name: string]: unknown;

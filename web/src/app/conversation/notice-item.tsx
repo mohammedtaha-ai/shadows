@@ -2,6 +2,7 @@
 // One job: an executor's notice drawn as an item of the Planner's activity,
 // the look of a tool group, with its report under a header that opens and closes.
 
+import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Bell, ChevronRight } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
@@ -28,8 +29,8 @@ function outcomeWord(outcome: AttemptNotice['outcome']): string {
 /** The header's line, from the card alone. */
 export function noticeTitle(card: AgentNotice | null): string {
   if (card === null) return 'Executor'
-  if ('message' in card) return `${card.reason != null ? 'No reply' : 'Reply'} from task agent · T${card.task}`
-  return `${noticeName(card)} · T${card.task} · attempt ${card.attempt} ${outcomeWord(card.outcome)}`
+  if ('message' in card) return `${card.reason != null ? 'No reply' : 'Reply'} from task agent · ${taskLabel(card.task)}`
+  return `${noticeName(card)} · ${taskLabel(card.task)} · attempt ${card.attempt} ${outcomeWord(card.outcome)}`
 }
 
 function AgentReplyItem({ card }: { card: AgentReplyNotice }) {
@@ -112,7 +113,7 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
       <span dir="auto" className={cn('font-medium text-foreground')}>
         {card === null ? sender : (
           <>
-            {noticeName(card)} · T{card.task} · attempt {card.attempt}{' '}
+            {noticeName(card)} · {taskLabel(card.task)} · attempt {card.attempt}{' '}
             <span className={cn(card.outcome === 'failed' && 'text-destructive', card.outcome === 'interrupted' && 'text-warning',
               card.outcome === 'stopped' && 'text-muted-foreground')}>{outcomeWord(card.outcome)}</span>
           </>

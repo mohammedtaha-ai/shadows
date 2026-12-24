@@ -1,4 +1,5 @@
 // One job: one table or screen opened in full: its state, its part, its tasks and its revisions.
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { elementRevisionsQuery, projectStateQuery, type ElementTask, type ElementView } from '@/api/project-state'
@@ -20,7 +21,7 @@ function TaskLines({ projectId, tasks }: { projectId: string; tasks: ElementTask
           <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
             params={{ projectId, workflowId: task.workflow_id, version: String(task.version), task: String(task.task) }}
             className={link}>
-            T{task.task} · v{task.version} · r{task.revision} · {task.action} · {task.file}
+            {taskLabel(task.task)} · v{task.version} · r{task.revision} · {task.action} · {task.file}
             {task.symbol_id != null ? ` · ${task.symbol_id}` : ''}
             {task.symbol_state != null ? ` (${task.symbol_state})` : ''}
           </Link>

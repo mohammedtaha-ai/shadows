@@ -1,4 +1,5 @@
 // One job: ask Core where a topic is, and show its answer as Core ordered it.
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -116,7 +117,7 @@ function FileCard({ projectId, file }: { projectId: string; file: FileEntry }) {
               <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
                 params={{ projectId, workflowId: task.workflow_id, version: String(task.version), task: String(task.task) }}
                 className={link}>
-                T{task.task} v{task.version} · {task.action} · {task.purpose}
+                {taskLabel(task.task)} v{task.version} · {task.action} · {task.purpose}
                 {task.commit != null ? ` · ${task.commit.slice(0, 8)}` : ''}
               </Link>
             </li>

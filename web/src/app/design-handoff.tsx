@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
@@ -208,7 +209,7 @@ export function HandoffCard({ projectId, entry, readOnly }: { projectId: string;
     {typeof card.note === 'string' && <p dir="auto">{card.note}</p>}
     {Array.isArray(card.tasks) && card.tasks.map(task => task?.ref &&
       <p key={`${task.ref.workflow_id}:${task.ref.version}:${task.ref.task}`}>
-        T{task.ref.task} · v{task.ref.version} · <bdi>{task.title}</bdi>
+        {taskLabel(task.ref.task)} · v{task.ref.version} · <bdi>{task.title}</bdi>
       </p>)}
     <Link className="text-primary underline" to="/projects/$projectId/state" params={{ projectId }}
       search={{ view: 'mockups', mockup_id: card.mockup_id, revision: card.revision }}>Open design v{card.revision}</Link>

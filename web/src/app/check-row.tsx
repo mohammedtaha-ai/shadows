@@ -1,5 +1,6 @@
 // One job: one check's reported and confirmed result, as the task page and the recheck card draw it.
 
+import { taskLabel } from '@/api/task-label'
 import { useId, useState } from 'react'
 import type { CheckResult } from '@/api/runs'
 
@@ -16,7 +17,7 @@ export function CheckRow({ check, reported: reportedByExecutor = true, showHeadR
   const outcome = (value: string | null | undefined) => value?.replaceAll('_', ' ') ?? 'pending'
   return <li className="space-y-2 rounded-lg border border-border p-3">
     <div className="flex flex-wrap items-center gap-2">
-      <h4 className="font-semibold">T{check.for_task} · {title}</h4>
+      <h4 className="font-semibold">{taskLabel(check.for_task)} · {title}</h4>
       {reported && check.matches === false && <span className="rounded bg-warning/15 px-2 py-0.5 text-xs text-warning">Mismatch</span>}
     </div>
     {!own && <p className="break-words font-mono text-xs">{check.run.join(' ')}</p>}
@@ -35,7 +36,7 @@ export function CheckRow({ check, reported: reportedByExecutor = true, showHeadR
     </>}
     {check.output != null && <div>
       <button type="button" aria-expanded={open} aria-controls={outputId}
-        aria-label={`${open ? 'Hide' : 'Show'} output for T${check.for_task} ${title}`} onClick={() => setOpen(!open)}
+        aria-label={`${open ? 'Hide' : 'Show'} output for ${taskLabel(check.for_task)} ${title}`} onClick={() => setOpen(!open)}
         className="cursor-pointer text-xs text-accent-line underline underline-offset-2">{open ? 'Hide output' : 'Show output'}</button>
       {open && <div id={outputId} className="mt-2">
         {check.truncated && <p className="text-xs text-warning">Output truncated; showing its end.</p>}

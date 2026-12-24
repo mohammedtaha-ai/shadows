@@ -1,6 +1,7 @@
 // One job: Shadows' recheck card, the done tasks whose checks no longer pass, drawn as an
 // activity item that names each task's plan and links to the task's own version.
 
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { Bell, CircleCheck } from 'lucide-react'
@@ -32,7 +33,7 @@ export function RecheckNoticeItem({ recheck, projectId, body = '' }: { recheck: 
   return <section aria-label="Recheck" className="surface-panel space-y-2.5 rounded-xl p-3 text-xs">
     <p className="flex items-center gap-2.5 font-medium text-foreground">
       <Bell aria-hidden className="size-3.5 shrink-0 text-accent-line/85" />
-      Shadows · recheck after T{recheck.cause_task} (version {recheck.cause_version})
+      Shadows · recheck after {taskLabel(recheck.cause_task)} (version {recheck.cause_version})
     </p>
     <div className="space-y-2 border-t border-border/60 pt-2.5">
       <p className="text-muted-foreground">These done tasks no longer pass:</p>
@@ -42,7 +43,7 @@ export function RecheckNoticeItem({ recheck, projectId, body = '' }: { recheck: 
           <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
             params={{ projectId, workflowId: failure.workflow_id, version: String(failure.version), task: String(failure.task) }}
             className="font-medium text-accent-line underline underline-offset-2">
-            <span dir="auto">T{failure.task} · {failure.title}</span>
+            <span dir="auto">{taskLabel(failure.task)} · {failure.title}</span>
           </Link>
           <ul className="space-y-2">
             {failure.checks.map(check => <CheckRow key={`${check.for_task}:${check.id}`} check={check} reported={false} />)}

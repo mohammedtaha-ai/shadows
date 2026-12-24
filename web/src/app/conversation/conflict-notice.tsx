@@ -1,5 +1,6 @@
 // One job: the copy of an executor's contract conflict inside the Planner's notice, a history card with no controls.
 
+import { taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import type { TaskConflict } from '@/api/runs'
 
@@ -7,7 +8,7 @@ import type { TaskConflict } from '@/api/runs'
 export function ConflictNotice({ conflict, attemptId }: { conflict: TaskConflict; attemptId: string }) {
   return (
     <section aria-label="Contract conflict notice" className="space-y-1 text-xs">
-      <p className="font-medium text-warning">Executor reported a contract conflict on T{conflict.task}</p>
+      <p className="font-medium text-warning">Executor reported a contract conflict on {taskLabel(conflict.task)}</p>
       <p><span className="font-medium">Expected</span> <span dir="auto" className="whitespace-pre-wrap break-words">{conflict.expected}</span></p>
       <p><span className="font-medium">Observed</span> <span dir="auto" className="whitespace-pre-wrap break-words">{conflict.observed}</span></p>
       <ul className="list-disc ps-5 text-muted-foreground">

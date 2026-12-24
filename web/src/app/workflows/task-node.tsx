@@ -3,6 +3,7 @@
 // `dir="auto"`, so an Arabic title, goal or path reads right to left inside
 // its row.
 
+import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Handle, type NodeProps, Position } from '@xyflow/react'
 import type { StartNode, TaskNode as TaskNodeType } from './layout'
@@ -52,6 +53,7 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
       className={cn(
         'box-border flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border px-3 py-2.5 transition-colors',
         changed ? 'bg-secondary' : 'bg-card',
+        task.part_of != null && 'border-dashed',
         outline,
       )}
     >
@@ -60,8 +62,11 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
           dir="auto"
           className="rounded bg-accent-line/15 px-1.5 font-mono font-semibold text-accent-line"
         >
-          T{task.number}
+          {taskLabel(task.number)}
         </span>
+        {task.part_of != null && (
+          <span dir="auto" className="text-faint-foreground">part of {taskLabel(task.part_of)}</span>
+        )}
         {changed && (
           <span dir="auto" className="rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
             changed

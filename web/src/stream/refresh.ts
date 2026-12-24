@@ -1,3 +1,4 @@
+import { partOf } from '@/api/task-label'
 import { refreshDesignScope } from '@/api/design-targets'
 import type { QueryClient } from '@tanstack/react-query'
 import { invalidateWorkflows, invalidateProjectWorkflows, invalidatePlanProgress } from '@/api/workflows'
@@ -35,7 +36,7 @@ const DESIGN_EVENTS = new Set([
   'VisionProposalDeclined', 'MapProposalDeclined', 'RoadmapProposalDeclined', 'DecisionDeclined',
   'ProposalWithdrawn',
 ])
-const STATE_EVENTS = new Set([...PLAN_EVENTS, 'DesignElementChanged', 'CodeRecordChanged', 'TaskProgressChanged', 'ProjectDesignChanged', 'MapProposed', 'RoadmapProposed', 'RoadmapApproved'])
+const STATE_EVENTS = new Set([...PLAN_EVENTS, 'DesignElementChanged', 'CodeRecordChanged', 'TaskProgressChanged', 'TaskSplitChanged', 'ProjectDesignChanged', 'MapProposed', 'RoadmapProposed', 'RoadmapApproved'])
 const REACH_EVENTS = new Set(['PlanDependenciesChanged', 'ProjectLinked', 'ProjectUnlinked', 'ProjectRemoved'])
 
 /** Identifiers come from the delivery scope or event payload, never cache state. */
@@ -72,11 +73,15 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
       targets.push({ kind: 'element-revisions', projectId, elementId: payload.element_id })
     }
   }
-  if (event.kind === 'TaskProgressChanged' && typeof payload === 'object' && payload !== null &&
+  if (event.kind === 'TaskSplitChanged') targets.push({ kind: 'workflows' })
+  if ((event.kind === 'TaskProgressChanged' || event.kind === 'TaskSplitChanged') && typeof payload === 'object' && payload !== null &&
       'workflow_id' in payload && typeof payload.workflow_id === 'string' &&
       'version' in payload && typeof payload.version === 'number' &&
       'task' in payload && typeof payload.task === 'number') {
     targets.push({ kind: 'task-progress', workflowId: payload.workflow_id, version: payload.version, task: payload.task })
+    // A divided task waits for its parts and closes after them.
+    const part = partOf(payload.task)
+    if (part !== null) targets.push({ kind: 'task-progress', workflowId: payload.workflow_id, version: payload.version, task: part.task })
   }
   if (event.kind === 'TaskProgressChanged' && typeof payload === 'object' && payload !== null &&
       'attempt_id' in payload && typeof payload.attempt_id === 'string') {
