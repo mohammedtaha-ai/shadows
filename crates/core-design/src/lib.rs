@@ -3,14 +3,23 @@ use core_db::Storage;
 
 mod agreement;
 mod agreement_scope;
+mod analysis;
+pub use analysis::{Analysis, AnalysisArea, AreaReadiness, AreaState, PendingApproval, Relation};
 mod anchors;
+mod approvals;
 pub use agreement_scope::AgreementOrigin;
+pub use approvals::{ApprovalItem, ApprovalOutcome};
 mod agreement_validation;
 mod agreements;
 mod decisions;
 mod decline;
 pub use decline::{DeclineOutcome, DeclineTarget};
 mod elements;
+mod identity;
+pub use identity::{
+    Density, Identity, IdentityBrief, IdentityContent, IdentityImage, IdentityInput, IdentityType,
+    IdentityView, LowContrast,
+};
 mod mockup_bundle;
 mod mockup_preview;
 mod mockups;
@@ -48,8 +57,9 @@ use core_projects::ProjectId;
 pub use model::ElementSeed;
 pub use model::WorkspaceOp;
 pub use model::{
-    ColumnRef, DesignElement, ElementContent, ElementDelete, ElementInput, ElementKind,
-    ScreenContent, ScreenLink, TableColumn, TableContent,
+    Alternative, Cardinality, ColumnRef, DesignElement, ElementContent, ElementDelete,
+    ElementInput, ElementKind, FlowContent, FlowError, ScreenContent, ScreenLink, TableColumn,
+    TableContent, TableRelation, TechnologyContent,
 };
 pub use model::{
     ContractHead, DecisionInput, DecisionRecord, DecisionState, DesignAnchor, DesignChange,
@@ -88,14 +98,19 @@ impl Design {
     pub async fn stage(&self, project: &ProjectId) -> Result<StageView, DesignError> {
         Ok(self.store.project_stage(project).await?)
     }
-    /// The stage fact appended to a Planner prompt.
+    /// The project fact that ends a turn's prompt: the stage for a Planner, the identity to
+    /// follow for a designer.
     pub async fn stage_line_in(
         conn: &mut sqlx::SqliteConnection,
         project: &ProjectId,
-    ) -> Result<String, core_db::StorageError> {
-        Ok(stage::StageRules::line(
-            &Self::stage_view_in(conn, project).await?,
-        ))
+        designer: bool,
+    ) -> Result<String, DesignError> {
+        let analysis = Self::analysis_in(conn, project).await?;
+        if designer {
+            return Ok(stage::StageRules::designer_line(&analysis));
+        }
+        let view = Self::stage_view_in(conn, project).await?;
+        Ok(stage::StageRules::line(&view, &analysis))
     }
 
     pub fn new(
@@ -157,5 +172,3 @@ use core_threads::ThreadId;
 
 #[cfg(feature = "test-support")]
 pub use map_rules::{MapPart as TestMapPart, MapRules as TestMapRules};
-#[cfg(feature = "test-support")]
-pub use stage::StageRules as TestStageRules;

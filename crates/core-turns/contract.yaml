@@ -722,8 +722,7 @@ enums:
 shared_in_transaction:
   has_waiting_in: Checks for queued messages before changing a designer's selection.
   load: Evidence reads recorded element pins and includes task evidence only at the Plans stage.
-  require: Evidence checks the live Screen revision and matching tasks for the session origin.
-  standalone_available: Evidence checks whether any current Screen qualifies for standalone design.
+  require: Evidence checks the live Screen revision, and its task when one is named. A Screen without a task is designed freely.
   images: Private store composition of validated thread attachment inputs.
   remove_thread: Private store command composing thread removal with its declared owners.
   replayed_queue: Private store replay lookup before any queue mutation.

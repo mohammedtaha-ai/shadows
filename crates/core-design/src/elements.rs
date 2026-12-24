@@ -1,4 +1,4 @@
-//! Project table and screen entry points.
+//! Entry points of the project's tables, screens, flows and technologies.
 use std::collections::HashSet;
 
 use core_db::CommandContext;
@@ -6,8 +6,8 @@ use core_grants::Writer;
 use sqlx::SqliteConnection;
 
 use crate::{
-    Design, DesignElement, DesignError, ElementContent, ElementDelete, ElementInput, Grant,
-    ProjectId, ScreenContent, TableContent, store::DesignStore,
+    Design, DesignElement, DesignError, ElementContent, ElementDelete, ElementInput, FlowContent,
+    Grant, ProjectId, ScreenContent, TableContent, TechnologyContent, store::DesignStore,
 };
 
 impl Design {
@@ -18,18 +18,35 @@ impl Design {
         command_id: String,
         input: ElementInput,
     ) -> Result<DesignElement, DesignError> {
-        let (writer, turn) = self
-            .proposal_writer(
-                grant,
-                "design_element_put needs a Planner's conversation",
-                "no turn is running for this conversation",
-            )
+        let mut written = self
+            .put_elements_for(grant, command_id, vec![input])
             .await?;
-        let write = ElementWrite::Put(input);
-        let ctx = write.command(&writer, command_id)?;
-        self.store
-            .write_element_in(ctx, writer, grant.project_id.clone(), turn, write)
-            .await
+        written
+            .pop()
+            .ok_or_else(|| DesignError::InvalidElement("name an element".into()))
+    }
+
+    /// Writes several elements at once, all or none. They may name each other by name, in any
+    /// order.
+    pub async fn put_elements_for(
+        &self,
+        grant: &Grant,
+        command_id: String,
+        inputs: Vec<ElementInput>,
+    ) -> Result<Vec<DesignElement>, DesignError> {
+        if !(1..=100).contains(&inputs.len()) {
+            return Err(DesignError::InvalidElement(format!(
+                "write 1 to 100 elements at once, not {}",
+                inputs.len()
+            )));
+        }
+        self.write_elements(
+            grant,
+            command_id,
+            "design_element_put",
+            ElementWrite::Put(inputs),
+        )
+        .await
     }
 
     /// Appends the last revision of an unreferenced element under a scoped grant.
@@ -39,18 +56,42 @@ impl Design {
         command_id: String,
         input: ElementDelete,
     ) -> Result<DesignElement, DesignError> {
-        let (writer, turn) = self
-            .proposal_writer(
+        let mut written = self
+            .write_elements(
                 grant,
-                "design_element_delete needs a Planner's conversation",
-                "no turn is running for this conversation",
+                command_id,
+                "design_element_delete",
+                ElementWrite::Delete(input),
             )
             .await?;
-        let write = ElementWrite::Delete(input);
+        written
+            .pop()
+            .ok_or_else(|| core_db::StorageError::NotFound("element revision").into())
+    }
+
+    async fn write_elements(
+        &self,
+        grant: &Grant,
+        command_id: String,
+        tool: &str,
+        write: ElementWrite,
+    ) -> Result<Vec<DesignElement>, DesignError> {
+        let (writer, turn) = self.design_writer(grant, tool).await?;
         let ctx = write.command(&writer, command_id)?;
         self.store
-            .write_element_in(ctx, writer, grant.project_id.clone(), turn, write)
+            .write_elements_in(ctx, writer, grant.project_id.clone(), turn, write)
             .await
+    }
+
+    /// Gives an element that has none its part and its outcomes, when a plan that builds it is
+    /// approved.
+    pub async fn settle_element_in(
+        conn: &mut SqliteConnection,
+        element: &DesignElement,
+        part: Option<&crate::PartId>,
+        outcomes: &[crate::OutcomeId],
+    ) -> Result<(), DesignError> {
+        DesignStore::settle_element_in(conn, element, part, outcomes).await
     }
 
     /// Every element at its latest revision, including tombstones, by id number.
@@ -87,14 +128,21 @@ impl Design {
 }
 
 pub(crate) enum ElementWrite {
-    Put(ElementInput),
+    Put(Vec<ElementInput>),
     Delete(ElementDelete),
 }
 
 impl ElementWrite {
     fn command(&self, writer: &Writer, command_id: String) -> Result<CommandContext, DesignError> {
         let (kind, value) = match self {
-            Self::Put(input) => ("ElementPut", serde_json::to_value(input)?),
+            // One element keeps the fingerprint its command was recorded with.
+            Self::Put(inputs) => (
+                "ElementPut",
+                match inputs.as_slice() {
+                    [input] => serde_json::to_value(input)?,
+                    inputs => serde_json::to_value(inputs)?,
+                },
+            ),
             Self::Delete(input) => ("ElementDelete", serde_json::to_value(input)?),
         };
         let (principal_kind, principal_id) = writer.principal();
@@ -123,6 +171,8 @@ impl ElementRules {
         let (name, purpose) = match &mut input.content {
             ElementContent::Table(table) => (&mut table.name, &mut table.purpose),
             ElementContent::Screen(screen) => (&mut screen.name, &mut screen.purpose),
+            ElementContent::Flow(flow) => (&mut flow.name, &mut flow.purpose),
+            ElementContent::Technology(tech) => (&mut tech.name, &mut tech.purpose),
         };
         for (field, value, max) in [("name", name, 100), ("purpose", purpose, 1000)] {
             trim(value);
@@ -137,11 +187,8 @@ impl ElementRules {
         match &mut input.content {
             ElementContent::Table(table) => Self::table(table)?,
             ElementContent::Screen(screen) => Self::screen(screen)?,
-        }
-        if input.outcomes.is_empty() {
-            return Err(DesignError::InvalidElement(
-                "an element serves at least one roadmap outcome".into(),
-            ));
+            ElementContent::Flow(flow) => Self::flow(flow)?,
+            ElementContent::Technology(tech) => Self::technology(tech)?,
         }
         let mut outcomes = HashSet::new();
         for id in &input.outcomes {
@@ -204,7 +251,76 @@ impl ElementRules {
                 trim(&mut target.column);
             }
         }
+        for relation in &mut table.relations {
+            Self::text("a relation's table", &mut relation.to, 1, 100)?;
+            Self::text("a relation's meaning", &mut relation.meaning, 0, 500)?;
+            if let Some(through) = &mut relation.through {
+                Self::text("a relation's joining table", through, 1, 100)?;
+            }
+        }
         Ok(())
+    }
+
+    fn flow(flow: &mut FlowContent) -> Result<(), DesignError> {
+        Self::text("a flow's actor", &mut flow.actor, 1, 200)?;
+        Self::text("a flow's trigger", &mut flow.trigger, 1, 500)?;
+        Self::text("a flow's result", &mut flow.result, 0, 1000)?;
+        let n = flow.steps.len();
+        if !(1..=50).contains(&n) {
+            return Err(DesignError::InvalidElement(format!(
+                "a flow needs 1 to 50 steps, not {n}"
+            )));
+        }
+        for step in &mut flow.steps {
+            Self::text("a flow's step", step, 1, 1000)?;
+        }
+        for rule in &mut flow.rules {
+            Self::text("a flow's rule", rule, 1, 1000)?;
+        }
+        for error in &mut flow.errors {
+            Self::text("a flow error's when", &mut error.when, 1, 500)?;
+            Self::text("a flow error's then", &mut error.then, 1, 500)?;
+        }
+        for (what, names) in [
+            ("a table a flow reads", &mut flow.reads),
+            ("a table a flow writes", &mut flow.writes),
+            ("a screen a flow touches", &mut flow.screens),
+        ] {
+            for name in names {
+                Self::text(what, name, 1, 100)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn technology(tech: &mut TechnologyContent) -> Result<(), DesignError> {
+        Self::text("a technology's role", &mut tech.role, 1, 100)?;
+        Self::text("a technology's why", &mut tech.why, 0, 2000)?;
+        for other in &mut tech.alternatives {
+            Self::text("an alternative's name", &mut other.name, 1, 100)?;
+            Self::text("an alternative's why_not", &mut other.why_not, 0, 1000)?;
+        }
+        for (what, text) in [
+            ("a technology's version", &mut tech.version),
+            ("a technology's licence", &mut tech.licence),
+            ("a technology's link", &mut tech.link),
+        ] {
+            if let Some(text) = text {
+                Self::text(what, text, 1, 500)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn text(what: &str, value: &mut String, min: usize, max: usize) -> Result<(), DesignError> {
+        trim(value);
+        let n = value.chars().count();
+        if (min..=max).contains(&n) {
+            return Ok(());
+        }
+        Err(DesignError::InvalidElement(format!(
+            "{what} needs {min} to {max} characters, not {n}"
+        )))
     }
 
     fn screen(screen: &mut ScreenContent) -> Result<(), DesignError> {
@@ -249,9 +365,7 @@ fn trim(value: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::ElementRules;
-    use crate::{
-        ElementContent, ElementInput, OutcomeId, PartId, ScreenContent, TableColumn, TableContent,
-    };
+    use crate::{ElementContent, ElementInput, ScreenContent, TableColumn, TableContent};
 
     fn column(name: &str) -> TableColumn {
         TableColumn {
@@ -267,8 +381,8 @@ mod tests {
         ElementInput {
             id: None,
             expected_revision: None,
-            part_id: PartId::generate(),
-            outcomes: vec![OutcomeId::generate()],
+            part_id: None,
+            outcomes: vec![],
             content,
         }
     }
@@ -279,6 +393,7 @@ mod tests {
             name: "x".repeat(101),
             purpose: " Local users ".into(),
             columns: vec![column(" id ")],
+            relations: vec![],
         };
         let err = ElementRules::normalise(input(ElementContent::Table(table.clone()))).unwrap_err();
         assert_eq!(
@@ -303,6 +418,7 @@ mod tests {
             name: "users".into(),
             purpose: "Local users".into(),
             columns: vec![column("id"), column("ID")],
+            relations: vec![],
         }));
         let err = ElementRules::normalise(args).unwrap_err();
         assert_eq!(err.to_string(), "the column `ID` is named twice");

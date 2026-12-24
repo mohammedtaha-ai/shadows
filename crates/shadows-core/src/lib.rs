@@ -54,14 +54,23 @@ pub use core_design::{
     VisionItem, VisionView, WorkspaceView,
 };
 pub use core_design::{
+    Alternative, Cardinality, ColumnRef, DesignElement, ElementContent, ElementDelete,
+    ElementInput, ElementKind, FlowContent, FlowError, ScreenContent, ScreenLink, TableColumn,
+    TableContent, TableRelation, TechnologyContent,
+};
+pub use core_design::{
+    Analysis, AnalysisArea, ApprovalItem, ApprovalOutcome, AreaReadiness, AreaState,
+    PendingApproval, Relation,
+};
+pub use core_design::{
     AnsweredItem, AnsweredOutcome, DecisionInput, DecisionRecord, DecisionState, Waiting,
     WaitingItem,
 };
-pub use core_design::{
-    ColumnRef, DesignElement, ElementContent, ElementDelete, ElementInput, ElementKind,
-    ScreenContent, ScreenLink, TableColumn, TableContent,
-};
 pub use core_design::{DeclineOutcome, DeclineTarget, Finding, MapRefusal};
+pub use core_design::{
+    Density, Identity, IdentityBrief, IdentityContent, IdentityImage, IdentityInput, IdentityType,
+    IdentityView, LowContrast,
+};
 pub use core_design::{
     MockupFile, MockupFileContent, MockupFileInput, MockupPage, MockupQuery, MockupRegion,
     MockupRevision, SaveMockup,

@@ -211,7 +211,7 @@ pub struct WhereAnswer {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WhereEntry {
     File(FileEntry),
-    Element(ElementEntry),
+    Element(Box<ElementEntry>),
 }
 
 /// The part whose folder holds a path, and the first layer whose place does.
@@ -388,7 +388,7 @@ pub struct DigestGap {
     pub element_id: String,
     pub kind: core_design::ElementKind,
     pub name: String,
-    pub part_id: core_design::PartId,
+    pub part_id: Option<core_design::PartId>,
     pub state: BuildState,
     pub why: String,
 }

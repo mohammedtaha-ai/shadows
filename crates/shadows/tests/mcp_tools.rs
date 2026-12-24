@@ -838,7 +838,6 @@ async fn an_external_approve_needs_a_command_id() {
             tool.input_schema
         );
     }
-    assert!(!description(&tools, "decision_propose").contains("you never accept it"));
     app::shut_down_app(l.app).await;
 }
 

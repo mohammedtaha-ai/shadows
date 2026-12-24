@@ -1075,6 +1075,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["analysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/code-where": {
         parameters: {
             query?: never;
@@ -1497,6 +1529,38 @@ export interface paths {
         };
         /** The project's running and recently ended attempts. */
         get: operations["project_executions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_identity"];
+        put?: never;
+        post: operations["save_identity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/identity/theme.css": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_theme_css"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2991,6 +3055,23 @@ export interface components {
             kind: string;
             operation_id?: null | components["schemas"]["OperationId"];
         };
+        Alternative: {
+            name: string;
+            why_not: string;
+        };
+        Analysis: {
+            areas: components["schemas"]["AreaReadiness"][];
+            /** @description The live tables, screens, flows and technologies. */
+            elements: components["schemas"]["DesignElement"][];
+            identity: components["schemas"]["IdentityView"];
+            /** @description How many things are missing or do not agree, over every area. */
+            open: number;
+            pending: components["schemas"]["PendingApproval"][];
+            relations: components["schemas"]["Relation"][];
+            stage: components["schemas"]["Stage"];
+        };
+        /** @enum {string} */
+        AnalysisArea: "vision" | "technologies" | "tables" | "flows" | "screens" | "identity" | "decisions" | "map";
         AnchorResponse: {
             anchor: null | components["schemas"]["ThreadPlanningAnchor"];
         };
@@ -3010,11 +3091,52 @@ export interface components {
         };
         /** @enum {string} */
         AnsweredOutcome: "approved" | "declined" | "superseded" | "outdated" | "withdrawn";
+        ApprovalItem: {
+            id: string;
+            /** @enum {string} */
+            kind: "vision";
+        } | {
+            id: string;
+            /** @enum {string} */
+            kind: "map";
+        } | {
+            id: string;
+            /** @enum {string} */
+            kind: "decision";
+            /** Format: int64 */
+            version: number;
+        } | {
+            id: string;
+            /** @enum {string} */
+            kind: "element";
+            /** Format: int64 */
+            revision: number;
+        } | {
+            /** @enum {string} */
+            kind: "identity";
+            /** Format: int64 */
+            version: number;
+        };
+        ApprovalOutcome: {
+            approved: boolean;
+            /** @description Why it was refused. */
+            error: string | null;
+            item: components["schemas"]["ApprovalItem"];
+        };
         ApprovalRequest: {
             entry_id: components["schemas"]["ThreadEntryId"];
             /** Format: int64 */
             ordinal: number;
             thread_id: components["schemas"]["ThreadId"];
+        };
+        ApprovalResults: {
+            /** @description One for each item, in order; a refused item stops no other. */
+            results: components["schemas"]["ApprovalOutcome"][];
+        };
+        ApproveMany: {
+            command_id: string;
+            /** @description 1 to 600 items, as the analysis lists them in `pending`. */
+            items: components["schemas"]["ApprovalItem"][];
         };
         ApproveMockup: {
             command_id: string;
@@ -3044,6 +3166,17 @@ export interface components {
             principal: string;
             request?: null | components["schemas"]["ApprovalRequest"];
         };
+        AreaReadiness: {
+            approved: number;
+            area: components["schemas"]["AnalysisArea"];
+            /** @description What does not agree with the rest of the design. */
+            conflicts: string[];
+            missing: string[];
+            state: components["schemas"]["AreaState"];
+            written: number;
+        };
+        /** @enum {string} */
+        AreaState: "empty" | "open" | "agreed";
         /** @description What a project recheck takes. */
         AskRecheck: {
             /** @description The idempotency key: the same key and plan answer the first batch. */
@@ -3252,6 +3385,11 @@ export interface components {
         CallKind: "read" | "edit" | "delete" | "move" | "search" | "execute" | "think" | "fetch" | "switch_mode" | "other";
         /** @enum {string} */
         CallStatus: "pending" | "in_progress" | "completed" | "failed" | "stopped";
+        /**
+         * @description How many rows of the first table meet how many of the second.
+         * @enum {string}
+         */
+        Cardinality: "one_to_one" | "one_to_many" | "many_to_one" | "many_to_many";
         /** @description Planning material prepared for one invocation. */
         CarriedContext: {
             cuts: string[];
@@ -3341,7 +3479,9 @@ export interface components {
         ClashReason: "changed" | "committed" | "outside_writes";
         ColumnRef: {
             column: string;
-            /** @description The target table's element id. */
+            /** @description One row here for each row there. Without it, many rows here point at one there. */
+            one_to_one?: boolean;
+            /** @description The target table: its element id, or its name. */
             table: string;
         };
         /** @enum {string} */
@@ -3564,6 +3704,8 @@ export interface components {
          * @enum {string}
          */
         DeliveryRequirement: "part" | "outcome";
+        /** @enum {string} */
+        Density: "compact" | "comfortable" | "spacious";
         DesignAnchor: {
             id: components["schemas"]["PartId"];
             /** @enum {string} */
@@ -3583,18 +3725,20 @@ export interface components {
             expected_revision: number;
             ops: components["schemas"]["DesignOp"][];
         };
-        /** @description One revision of a table or screen as Design holds it. */
+        /** @description One revision of a table, screen, flow or technology as Design holds it. */
         DesignElement: {
+            /** @description When the person approved this revision. */
+            approved_at?: string | null;
             content: components["schemas"]["ElementContent"];
             created_at: string;
             deleted: boolean;
             id: string;
             outcomes: components["schemas"]["OutcomeId"][];
-            part_id: components["schemas"]["PartId"];
+            part_id: null | components["schemas"]["PartId"];
             project_id: components["schemas"]["ProjectId"];
             /** Format: int64 */
             revision: number;
-            /** @description The Planner's thread id. */
+            /** @description The writing conversation's thread id, or an external agent's grant id. */
             written_by: string;
         };
         DesignHandoff: {
@@ -3805,6 +3949,12 @@ export interface components {
         }) | (components["schemas"]["ScreenContent"] & {
             /** @enum {string} */
             kind: "screen";
+        }) | (components["schemas"]["FlowContent"] & {
+            /** @enum {string} */
+            kind: "flow";
+        }) | (components["schemas"]["TechnologyContent"] & {
+            /** @enum {string} */
+            kind: "technology";
         });
         ElementEntry: {
             element: components["schemas"]["DesignElement"];
@@ -3816,12 +3966,12 @@ export interface components {
             element_id: string;
             kind: components["schemas"]["ElementKind"];
             name: string;
-            part_id: components["schemas"]["PartId"];
+            part_id: null | components["schemas"]["PartId"];
             state: components["schemas"]["BuildState"];
             why: string;
         };
         /** @enum {string} */
-        ElementKind: "table" | "screen";
+        ElementKind: "table" | "screen" | "flow" | "technology";
         /** @description One exact revision of a table or screen the task builds, changes or deletes. */
         ElementPin: {
             action: components["schemas"]["ElementAction"];
@@ -4008,6 +4158,31 @@ export interface components {
             purpose: string;
         };
         /**
+         * @description One piece of business logic from its trigger to its result. Tables and screens are named by
+         *     element id or by name; a name not written yet stays, and the analysis reports it.
+         */
+        FlowContent: {
+            /** @description Who or what does it: a kind of user, a schedule, another system. */
+            actor: string;
+            errors?: components["schemas"]["FlowError"][];
+            name: string;
+            purpose: string;
+            reads?: string[];
+            result?: string;
+            /** @description What must always hold: permissions, limits, how a value is worked out. */
+            rules?: string[];
+            screens?: string[];
+            /** @description What happens, in order, one step each. */
+            steps: string[];
+            trigger: string;
+            writes?: string[];
+        };
+        FlowError: {
+            /** @description What the person sees and what the system does. */
+            then: string;
+            when: string;
+        };
+        /**
          * @description The task a person points at when they send a turn: the task's id, in the
          *     plan version and at the revision they were looking at. It is checked to
          *     belong to that version and kept with their message.
@@ -4089,6 +4264,100 @@ export interface components {
             description: string;
             id: string;
             label: string;
+        };
+        /** @description One version of the identity as Design holds it. */
+        Identity: {
+            approved_at: string | null;
+            approved_by: null | components["schemas"]["ApprovedBy"];
+            content: components["schemas"]["IdentityContent"];
+            /** @description Pairs of text and background that are hard to read. */
+            contrast: components["schemas"]["LowContrast"][];
+            created_at: string;
+            /** @description The name of this direction, such as "Calm green". */
+            label: string;
+            /** Format: int64 */
+            version: number;
+            written_by: string;
+        };
+        /** @description The approved identity as an executor reads it. */
+        IdentityBrief: {
+            /** @description The theme's CSS variables. */
+            css: string;
+            text: string;
+            /** Format: int64 */
+            version: number;
+        };
+        /** @description Everything has a default, so a direction can start from three colours and grow. */
+        IdentityContent: {
+            /** @description The component library the interface is built with, such as shadcn/ui. */
+            components?: string | null;
+            /** @description The same roles for the dark scheme; empty when the product has none. */
+            dark?: {
+                [key: string]: string;
+            };
+            density?: components["schemas"]["Density"];
+            /** @description Logos and reference images: a project path or a link, and what each is for. */
+            images?: components["schemas"]["IdentityImage"][];
+            /**
+             * @description Colours of the light scheme by role: background, surface, text, muted, border, primary,
+             *     on_primary, secondary, on_secondary, accent, success, warning, danger, and any role of
+             *     your own. Values are CSS colours (hex, rgb, hsl, oklch).
+             */
+            light?: {
+                [key: string]: string;
+            };
+            /** @description The product's name as people see it. */
+            name: string;
+            /** @description Anything else to follow: icon style, motion, when to use which colour. */
+            notes?: string;
+            /**
+             * Format: double
+             * @description Corner radius in px.
+             */
+            radius?: number | null;
+            /** @description A CSS box-shadow for raised surfaces. */
+            shadow?: string | null;
+            /**
+             * Format: double
+             * @description The spacing unit in px that every gap is a multiple of.
+             */
+            spacing?: number | null;
+            typography?: components["schemas"]["IdentityType"];
+            /** @description How the product speaks, and what it should feel like. */
+            voice?: string;
+        };
+        IdentityImage: {
+            label: string;
+            source: string;
+        };
+        /** @description What a write of the identity carries. */
+        IdentityInput: {
+            content: components["schemas"]["IdentityContent"];
+            label?: string;
+        };
+        IdentityType: {
+            /** @description The font family for Arabic text. */
+            arabic?: string | null;
+            /**
+             * Format: double
+             * @description Body text size in px.
+             */
+            base_size?: number | null;
+            /** @description The family of headings, when it differs from the text's. */
+            heading?: string | null;
+            /** @description The font family for Latin text. */
+            latin?: string | null;
+            mono?: string | null;
+            /**
+             * Format: double
+             * @description The ratio from one text size to the next, such as 1.2.
+             */
+            scale?: number | null;
+        };
+        IdentityView: {
+            current: null | components["schemas"]["Identity"];
+            /** @description Every version, newest first. Drafts newer than the approved one are the open directions. */
+            versions: components["schemas"]["Identity"][];
         };
         Import: {
             command_id: string;
@@ -4342,6 +4611,14 @@ export interface components {
             /** @enum {string} */
             state: "unchecked";
             why: string;
+        };
+        LowContrast: {
+            background: string;
+            /** Format: double */
+            ratio: number;
+            /** @description `light` or `dark`. */
+            scheme: string;
+            text: string;
         };
         /** @enum {string} */
         MapAction: "first" | "add" | "change";
@@ -4813,6 +5090,11 @@ export interface components {
             part: components["schemas"]["Part"];
             plans: components["schemas"]["PlanId"][];
             revision: components["schemas"]["i64"];
+        };
+        /** @description Something the person can approve now. */
+        PendingApproval: {
+            item: components["schemas"]["ApprovalItem"];
+            title: string;
         };
         PermissionAnswer: {
             answered_at: string;
@@ -5494,6 +5776,16 @@ export interface components {
         ReconcileNative: {
             command_id: string;
         };
+        /** @description One line of a diagram of the tables. `from` holds the first side of `kind`. */
+        Relation: {
+            /** @description The foreign key columns of the table that holds them. */
+            columns: string[];
+            from: string;
+            kind: components["schemas"]["Cardinality"];
+            meaning: string;
+            through?: string | null;
+            to: string;
+        };
         /** @description The model and effort last chosen for this harness. */
         RememberedSettings: {
             effort: string | null;
@@ -5573,6 +5865,9 @@ export interface components {
         };
         /** Format: uuid */
         RuntimeInstanceId: string;
+        SaveIdentity: components["schemas"]["IdentityInput"] & {
+            command_id: string;
+        };
         SaveInstructions: {
             /** @description The instructions, as the person wrote them. */
             body: string;
@@ -5633,7 +5928,7 @@ export interface components {
             route?: string | null;
         };
         ScreenLink: {
-            /** @description The target screen's element id. */
+            /** @description The target screen: its element id, or its name. */
             screen: string;
             when: string;
         };
@@ -5944,6 +6239,19 @@ export interface components {
             columns: components["schemas"]["TableColumn"][];
             name: string;
             purpose: string;
+            /**
+             * @description Relations no single column shows, such as many-to-many. A foreign key is said once, on
+             *     its column.
+             */
+            relations?: components["schemas"]["TableRelation"][];
+        };
+        TableRelation: {
+            kind: components["schemas"]["Cardinality"];
+            meaning?: string;
+            /** @description The table that joins the two, for many_to_many. */
+            through?: string | null;
+            /** @description The other table: its element id, or its name. */
+            to: string;
         };
         Target: components["schemas"]["Key"] & {
             /** Format: int64 */
@@ -6013,8 +6321,9 @@ export interface components {
             contracts?: components["schemas"]["ResolvedContract"][];
             /** @description The task contract's pinned decision revisions as Design holds them now. */
             decisions?: components["schemas"]["DecisionRecord"][];
-            /** @description The task contract's pinned table and screen revisions in contract order. */
+            /** @description The task contract's pinned design elements in contract order. */
             elements?: components["schemas"]["DesignElement"][];
+            identity?: null | components["schemas"]["IdentityBrief"];
             /** Format: int64 */
             map_revision: number;
             /** @description Manifests of the exact approved designs captured with the task. */
@@ -6189,6 +6498,19 @@ export interface components {
              * @description How long to wait; 300 when absent, at most 540.
              */
             seconds?: number | null;
+        };
+        TechnologyContent: {
+            alternatives?: components["schemas"]["Alternative"][];
+            licence?: string | null;
+            link?: string | null;
+            /** @description The chosen technology, such as PostgreSQL. */
+            name: string;
+            /** @description What it does in this project. */
+            purpose: string;
+            /** @description Its place in the stack, such as database, backend framework or maps. */
+            role: string;
+            version?: string | null;
+            why?: string;
         };
         /** @enum {string} */
         TestRefusal: "key_refused" | "unreachable" | "unexpected";
@@ -11216,6 +11538,121 @@ export interface operations {
             };
         };
     };
+    analysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analysis"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApproveMany"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalResults"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     code_where: {
         parameters: {
             query: {
@@ -12711,6 +13148,181 @@ export interface operations {
                 };
             };
             /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_identity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_identity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveIdentity"];
+            };
+        };
+        responses: {
+            /** @description The new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Identity"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    get_theme_css: {
+        parameters: {
+            query?: {
+                /** @description A version of the identity; the current one when left out. */
+                version?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSS variables; a neutral theme while the project has no identity */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/css": string;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;

@@ -280,6 +280,7 @@ impl PlansStore {
                         })
                         .collect();
                     pins(conn, &project, &content, &pinned_tasks).await?;
+                    settle_elements(conn, &project, &plan.plan_id, &content).await?;
                     sqlx::query(
                         "UPDATE workflow SET state = 'Frozen', frozen_at = ?, updated_at = ?,
                      approved_principal='user:local',approved_agent=?,approved_request_entry=?
@@ -474,12 +475,72 @@ async fn element_pin_problem(
         }
         _ => {}
     }
-    let part = &latest.part_id;
-    Ok(
-        (!layout.owners(file).iter().any(|owner| &owner.part == part)).then(|| {
-            format!("T{number} pins {id} in `{file}`, which its part {part} does not own")
-        }),
-    )
+    // A flow crosses parts and a technology serves several, so either is built in any file.
+    let kind = latest.content.kind();
+    let Some(needed) = kind.part_kind() else {
+        return Ok(None);
+    };
+    if let Some(part) = &latest.part_id {
+        return Ok(
+            (!layout.owners(file).iter().any(|owner| &owner.part == part)).then(|| {
+                format!("T{number} pins {id} in `{file}`, which its part {part} does not own")
+            }),
+        );
+    }
+    Ok(owner_of_kind(layout, file, needed).is_none().then(|| {
+        format!("T{number} pins {id} in `{file}`, which no {needed} part of the map owns")
+    }))
+}
+
+/// The part of the wanted kind that owns `file`.
+fn owner_of_kind(
+    layout: &core_design::ProjectLayout,
+    file: &str,
+    kind: &str,
+) -> Option<core_design::PartId> {
+    let owners = layout.owners(file);
+    layout
+        .parts
+        .iter()
+        .find(|part| {
+            part.kind.as_deref().map(str::trim) == Some(kind)
+                && owners.iter().any(|owner| owner.part == part.id)
+        })
+        .map(|part| part.id.clone())
+}
+
+/// What the design left open, the approved plan settles: an element without a part belongs to
+/// the one that owns the file built for it, and one without outcomes serves the plan's.
+async fn settle_elements(
+    conn: &mut SqliteConnection,
+    project: &ProjectId,
+    plan: &PlanId,
+    content: &crate::PlanContent,
+) -> Result<(), crate::PlansError> {
+    let outcomes: Vec<_> = crate::Plans::delivery_outcomes_in(conn, project, plan)
+        .await?
+        .into_iter()
+        .map(|outcome| outcome.outcome_id)
+        .collect();
+    let layout = core_design::Design::layout_in(conn, project).await?;
+    let pinned = content
+        .tasks
+        .values()
+        .filter_map(|task| task.contract.as_ref())
+        .flat_map(|contract| &contract.elements);
+    for pin in pinned {
+        let found =
+            core_design::Design::element_in(conn, project, &pin.id, Some(pin.revision)).await?;
+        if let Some(element) = found
+            && let Some(kind) = element.content.kind().part_kind()
+            && (element.part_id.is_none() || element.outcomes.is_empty())
+        {
+            let part = owner_of_kind(&layout, &pin.file, kind);
+            core_design::Design::settle_element_in(conn, &element, part.as_ref(), &outcomes)
+                .await?;
+        }
+    }
+    Ok(())
 }
 
 /// A version's plan, and that plan's project.

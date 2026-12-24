@@ -33,7 +33,7 @@ use serve::serve;
 const PROMPT: &str = shadows_core::testing::PROMPT;
 const CHANGED: &str = "[Shadows] The project's Planner instructions changed.";
 const OURS: &str = "[Shadows] Shadows' instructions for you:";
-const STAGE_IDEA: &str = "[Shadows] Stage: idea.";
+const STAGE_IDEA: &str = "[Shadows] Stage: analysis and design.";
 
 #[tokio::test]
 async fn task_checks_reads_latest_commit() {

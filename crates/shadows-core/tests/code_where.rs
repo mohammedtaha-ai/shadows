@@ -123,7 +123,7 @@ impl Fixture {
         let input = ElementInput {
             id: None,
             expected_revision: None,
-            part_id: self.seed.database.clone(),
+            part_id: Some(self.seed.database.clone()),
             outcomes: vec![self.seed.outcome.clone()],
             content: ElementContent::Table(TableContent {
                 name: name.into(),
@@ -135,6 +135,7 @@ impl Fixture {
                     primary_key: true,
                     references: None,
                 }],
+                relations: vec![],
             }),
         };
         self.core

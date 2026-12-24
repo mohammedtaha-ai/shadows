@@ -2,7 +2,7 @@
 use crate::{Turns, TurnsError};
 use code_record::CodeRecord;
 use core_db::{StorageError, Tx};
-use core_design::{Design, ElementContent, Stage};
+use core_design::{Design, ElementContent};
 use core_plans::{ElementAction, Plans};
 use core_projects::ProjectId;
 use core_threads::{
@@ -82,30 +82,8 @@ pub(crate) struct Evidence {
     done: std::collections::BTreeMap<String, Vec<code_record::ElementTask>>,
 }
 impl Evidence {
-    pub async fn standalone_available(
-        &self,
-        tx: &mut Tx,
-        p: &ProjectId,
-    ) -> Result<bool, TurnsError> {
-        Ok(Design::screens_in(tx, p).await?.into_iter().any(|e| {
-            !self
-                .matches(
-                    &DesignScreenRef {
-                        id: e.id,
-                        revision: e.revision,
-                    },
-                    None,
-                    false,
-                )
-                .is_empty()
-        }))
-    }
     pub async fn load(tx: &mut Tx, p: &ProjectId) -> Result<Self, TurnsError> {
-        let tasks = if Design::stage_view_in(tx, p).await?.stage == Stage::Plans {
-            Plans::design_task_evidence_in(tx, p).await?
-        } else {
-            vec![]
-        };
+        let tasks = Plans::design_task_evidence_in(tx, p).await?;
         let done = CodeRecord::element_pins_in(tx, p)
             .await
             .map_err(|e| StorageError::Unavailable(e.to_string()))?;
@@ -162,6 +140,8 @@ impl Evidence {
         }
         found
     }
+    /// The tasks that build a chosen Screen. A Screen is designed long before any task builds
+    /// it, so only a task the person or the Planner named has to match.
     pub async fn require(
         &self,
         tx: &mut Tx,
@@ -182,10 +162,10 @@ impl Evidence {
             .into());
         }
         let facts = self.matches(s, scope.task.as_ref(), linked);
-        if facts.is_empty() {
+        if let (true, Some(task)) = (facts.is_empty(), &scope.task) {
             return Err(TurnsError::InvalidCommand(format!(
-                "{} requires a matching task for this design session",
-                s.id
+                "T{} does not build {} r{}: choose the Screen without a task, or its own task",
+                task.task, s.id, s.revision
             )));
         }
         Ok(facts)
@@ -276,7 +256,7 @@ impl Turns {
                 revision: e.revision,
             };
             let tasks = ev.matches(&screen, task.as_ref(), false);
-            let eligible = !tasks.is_empty();
+            let eligible = task.is_none() || !tasks.is_empty();
             items.push(DesignTarget {
                 screen,
                 name: info.name,
@@ -288,9 +268,8 @@ impl Turns {
                 why: st.why,
                 implemented_files: st.done,
                 eligible,
-                reason: (!eligible).then(|| {
-                    "Ask the Planner for a matching approved task or a linked Draft offer.".into()
-                }),
+                reason: (!eligible)
+                    .then(|| "That task does not build this Screen's latest revision.".into()),
                 tasks,
             })
         }
@@ -302,8 +281,6 @@ impl Turns {
         offer: Option<DesignOfferId>,
     ) -> Result<RoleCatalog, TurnsError> {
         let mut tx = self.storage.reader().begin().await?;
-        let ev = Evidence::load(&mut tx, p).await?;
-        let direct = ev.standalone_available(&mut tx, p).await?;
         // The plan was edited after the offer: its draft revision moved on.
         let mut stale = false;
         let linked = if let Some(id) = offer {
@@ -342,18 +319,15 @@ impl Turns {
                     let problem = if !available {
                         Some(("CLI unavailable", "retry"))
                     } else if designer
-                        && !if *entry_mode == DesignOrigin::Linked {
-                            linked == Some(true)
-                        } else {
-                            direct
-                        }
+                        && *entry_mode == DesignOrigin::Linked
+                        && linked != Some(true)
                     {
                         Some((
-                            if *entry_mode == DesignOrigin::Linked && stale {
+                            if stale {
                                 "The plan changed after this offer. \
                                  Ask the Planner for a fresh offer."
                             } else {
-                                "Ask the Planner for an eligible task or a fresh offer."
+                                "Ask the Planner for a fresh offer."
                             },
                             "planner",
                         ))

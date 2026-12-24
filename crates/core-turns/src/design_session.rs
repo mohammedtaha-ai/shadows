@@ -196,9 +196,10 @@ impl Turns {
             ));
         };
         let ids: HashSet<_> = screens.iter().map(|screen| &screen.id).collect();
-        if screens.is_empty() || screens.len() > 32 || screens.len() != ids.len() {
+        // None is a session that settles the identity and proposes the Screens itself.
+        if screens.len() > 32 || screens.len() != ids.len() {
             return Err(TurnsError::InvalidCommand(
-                "choose 1 to 32 distinct Screens".into(),
+                "choose up to 32 distinct Screens".into(),
             ));
         }
         let writer = Writer::Planner {

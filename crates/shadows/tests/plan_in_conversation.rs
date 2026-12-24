@@ -113,7 +113,7 @@ async fn a_focused_turn_stores_the_task_with_the_message_and_tells_the_planner()
     assert_eq!(blocks[0], "report");
     assert!(blocks[1].starts_with("## Planning context index"));
     assert_eq!(blocks[2], told);
-    assert!(blocks[3].starts_with("[Shadows] Stage: idea."));
+    assert!(blocks[3].starts_with("[Shadows] Stage: analysis and design."));
 
     let message = entries(&l.app)
         .await

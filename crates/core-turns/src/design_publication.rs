@@ -128,23 +128,15 @@ impl Turns {
                             revision: read.screen_revision,
                         };
                         let mut scope = ScreenScope { screen, task: None };
-                        if !saved.is_empty() {
-                            let matching = saved.iter().find(|t| {
+                        // A task that has moved on since does not stop the person from
+                        // approving the look of the Screen.
+                        scope.task = saved
+                            .iter()
+                            .find(|t| {
                                 !ev.matches(&scope.screen, Some(&t.binding), linked)
                                     .is_empty()
-                            });
-                            scope.task = Some(
-                                matching
-                                    .ok_or_else(|| {
-                                        TurnsError::InvalidCommand(
-                                            "The original task no longer matches this design"
-                                                .into(),
-                                        )
-                                    })?
-                                    .binding
-                                    .clone(),
-                            )
-                        }
+                            })
+                            .map(|t| t.binding.clone());
                         ev.require(tx, &read.project_id, &scope, linked).await?;
                     }
                     Ok(Design::approve_mockup_in(tx, prepared).await?)

@@ -27,7 +27,7 @@ it('the_layout_is_deterministic_and_every_node_has_its_size', () => {
   }
   expect(first.nodes[1].data.rows).toEqual(['id text · key', 'user_id text → users.id'])
   expect(first.edges.map(({ id, type, source, target, data }) => [id, type, source, target, data?.label]))
-    .toEqual([['fk:E2:user_id', 'diagram', 'E2', 'E1', 'user_id → users.id']])
+    .toEqual([['fk:E2:user_id', 'diagram', 'E2', 'E1', 'N:1 · user_id → users.id']])
 })
 
 it('a_reference_to_a_table_not_shown_draws_no_edge_but_keeps_its_row', () => {

@@ -80,9 +80,8 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     )
     .await;
     assert_eq!(invalid, 422);
-    assert_eq!(page["items"][0]["eligible"], false, "{page}");
+    assert_eq!(page["items"][0]["eligible"], true, "{page}");
     for screens in [
-        json!([{"id":screen["id"],"revision":screen["revision"]}]),
         json!([{"id":screen["id"],"revision":screen["revision"],
                 "task":{"workflow_id":"wrong","version":1,"task":1}}]),
         json!([screen, screen]),
@@ -131,8 +130,7 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert!(
         choices
             .iter()
-            .filter(|h| h["entry_mode"] == "standalone")
-            .all(|h| h["available"] == false)
+            .any(|h| h["entry_mode"] == "standalone" && h["available"] == true)
     );
     let (status, child) = app::post(
         &server.app,
@@ -652,7 +650,7 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     )
     .await;
     let (_, page) = app::call(&server.app, "GET", &targets_url, None).await;
-    assert_eq!(page["items"][0]["eligible"], false);
+    assert_eq!(page["items"][0]["eligible"], true);
     let target = json!({"id":revised["id"], "revision":revised["revision"]});
     assert_ne!(target["revision"], screen["revision"]);
     let second_draft = plan::draft_on(&server.app, parent, "second-draft").await;
@@ -947,9 +945,8 @@ async fn an_offer_the_plan_moved_past_says_so() {
     )
     .await;
     assert_eq!(invalid, 422);
-    assert_eq!(page["items"][0]["eligible"], false, "{page}");
+    assert_eq!(page["items"][0]["eligible"], true, "{page}");
     for screens in [
-        json!([{"id":screen["id"],"revision":screen["revision"]}]),
         json!([{"id":screen["id"],"revision":screen["revision"],
                 "task":{"workflow_id":"wrong","version":1,"task":1}}]),
         json!([screen, screen]),

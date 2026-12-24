@@ -1,9 +1,10 @@
-//! Persistence of table and screen revisions.
+//! Persistence of element revisions: tables, screens, flows and technologies.
 use std::collections::HashSet;
 
 use core_db::{CommandContext, JournalEntry, Storage, StorageError};
 use core_grants::Writer;
 use core_projects::Projects;
+use core_threads::{DesignScreenRef, Threads};
 use sqlx::{FromRow, SqliteConnection};
 
 use super::proposal_origin::ProposalOrigin;
@@ -20,12 +21,13 @@ const LIVE_LIMIT: usize = 500;
 struct ElementRow {
     element_id: String,
     revision: i64,
-    part_id: String,
+    part_id: Option<String>,
     outcomes_json: String,
     content_json: String,
     deleted: bool,
     written_by: String,
     created_at: String,
+    approved_at: Option<String>,
 }
 
 impl ElementRow {
@@ -34,12 +36,13 @@ impl ElementRow {
             id: self.element_id,
             revision: self.revision,
             project_id: project.clone(),
-            part_id: PartId::from_stored(self.part_id),
+            part_id: self.part_id.map(PartId::from_stored),
             outcomes: serde_json::from_str(&self.outcomes_json)?,
             content: serde_json::from_str(&self.content_json)?,
             deleted: self.deleted,
             written_by: self.written_by,
             created_at: self.created_at,
+            approved_at: self.approved_at,
         })
     }
 }
@@ -58,14 +61,14 @@ impl Design {
     }
 }
 impl DesignStore {
-    pub(crate) async fn write_element_in(
+    pub(crate) async fn write_elements_in(
         &self,
         ctx: CommandContext,
         writer: Writer,
         project: ProjectId,
         turn: Option<OperationId>,
         write: ElementWrite,
-    ) -> Result<DesignElement, DesignError> {
+    ) -> Result<Vec<DesignElement>, DesignError> {
         self.storage
             .write_txn_as(move |conn| {
                 Box::pin(async move {
@@ -77,40 +80,64 @@ impl DesignStore {
                         return recorded(conn, &project, &at).await;
                     }
                     origin.require_running(conn).await?;
-                    Design::require_roadmap_in(conn, &project).await?;
                     let ts = Storage::now();
-                    let element = match write {
-                        ElementWrite::Put(input) => {
-                            put_element_in(conn, &project, input, &ctx.principal_id, &ts).await?
+                    let written = match write {
+                        ElementWrite::Put(inputs) => {
+                            put_elements_in(conn, &project, inputs, &ctx.principal_id, &ts).await?
                         }
                         ElementWrite::Delete(input) => {
-                            delete_element_in(conn, &project, input, &ctx.principal_id, &ts).await?
+                            vec![
+                                delete_element_in(conn, &project, input, &ctx.principal_id, &ts)
+                                    .await?,
+                            ]
                         }
                     };
-                    insert(conn, &element).await?;
-                    let event =
-                        origin
-                            .journal("DesignElementChanged")
-                            .with_payload(serde_json::json!({
-                                "project_id": project,
-                                "element_id": element.id,
-                                "revision": element.revision,
-                            }));
-                    JournalEntry::append_event(conn, event, &ts).await?;
+                    for element in &written {
+                        journal(conn, &origin, element, &ts).await?;
+                        if matches!(element.content, ElementContent::Screen(_)) {
+                            keep_design_targets(conn, &origin, &writer, element, &ts).await?;
+                        }
+                    }
+                    let at: Vec<_> = written
+                        .iter()
+                        .map(|e| format!("{}@{}", e.id, e.revision))
+                        .collect();
                     CommandContext::record_command(
                         conn,
                         &ctx,
                         "Project",
                         project.as_str(),
                         "Element",
-                        &format!("{}@{}", element.id, element.revision),
+                        &at.join(","),
                         &ts,
                     )
                     .await?;
-                    Ok(element)
+                    Ok(written)
                 })
             })
             .await
+    }
+
+    pub(crate) async fn settle_element_in(
+        conn: &mut SqliteConnection,
+        element: &DesignElement,
+        part: Option<&PartId>,
+        outcomes: &[crate::OutcomeId],
+    ) -> Result<(), DesignError> {
+        sqlx::query(
+            "UPDATE design_elements
+                SET part_id=COALESCE(part_id,?),
+                    outcomes_json=CASE outcomes_json WHEN '[]' THEN ? ELSE outcomes_json END
+              WHERE project_id=? AND element_id=? AND revision=?",
+        )
+        .bind(part.map(PartId::as_str))
+        .bind(serde_json::to_string(outcomes)?)
+        .bind(element.project_id.as_str())
+        .bind(&element.id)
+        .bind(element.revision)
+        .execute(conn)
+        .await?;
+        Ok(())
     }
 
     pub(crate) async fn elements(
@@ -133,7 +160,7 @@ impl DesignStore {
         Projects::require_live_in(&mut tx, project).await?;
         let rows: Vec<ElementRow> = sqlx::query_as(
             "SELECT element_id, revision, part_id, outcomes_json, content_json, deleted,
-                    written_by, created_at
+                    written_by, created_at, approved_at
                FROM design_elements WHERE project_id=? AND element_id=?
               ORDER BY revision",
         )
@@ -143,6 +170,13 @@ impl DesignStore {
         .await?;
         tx.commit().await?;
         rows.into_iter().map(|row| row.view(project)).collect()
+    }
+
+    pub(crate) async fn live_elements_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<DesignElement>, DesignError> {
+        latest_elements(conn, project, false).await
     }
 
     pub(crate) async fn element_in(
@@ -164,7 +198,7 @@ async fn find_revision(
 ) -> Result<Option<DesignElement>, DesignError> {
     let row: Option<ElementRow> = sqlx::query_as(
         "SELECT element_id, revision, part_id, outcomes_json, content_json, deleted,
-                written_by, created_at
+                written_by, created_at, approved_at
            FROM design_elements
           WHERE project_id=? AND element_id=? AND (? IS NULL OR revision=?)
           ORDER BY revision DESC LIMIT 1",
@@ -185,7 +219,7 @@ async fn latest_elements(
 ) -> Result<Vec<DesignElement>, DesignError> {
     let rows: Vec<ElementRow> = sqlx::query_as(
         "SELECT element_id, revision, part_id, outcomes_json, content_json, deleted,
-                written_by, created_at
+                written_by, created_at, approved_at
            FROM design_elements AS element
           WHERE project_id=? AND (? OR deleted=0)
             AND revision=(
@@ -205,14 +239,70 @@ async fn recorded(
     conn: &mut SqliteConnection,
     project: &ProjectId,
     at: &str,
-) -> Result<DesignElement, DesignError> {
-    let (id, revision) = at
-        .rsplit_once('@')
-        .and_then(|(id, number)| Some((id, number.parse::<i64>().ok()?)))
-        .ok_or(StorageError::NotFound("element command outcome"))?;
-    find_revision(conn, project, id, Some(revision))
-        .await?
-        .ok_or_else(|| StorageError::NotFound("element revision").into())
+) -> Result<Vec<DesignElement>, DesignError> {
+    let mut found = Vec::new();
+    for at in at.split(',') {
+        let (id, revision) = at
+            .rsplit_once('@')
+            .and_then(|(id, number)| Some((id, number.parse::<i64>().ok()?)))
+            .ok_or(StorageError::NotFound("element command outcome"))?;
+        found.push(
+            find_revision(conn, project, id, Some(revision))
+                .await?
+                .ok_or(StorageError::NotFound("element revision"))?,
+        );
+    }
+    Ok(found)
+}
+
+async fn journal(
+    conn: &mut SqliteConnection,
+    origin: &ProposalOrigin<'_>,
+    element: &DesignElement,
+    ts: &str,
+) -> Result<(), DesignError> {
+    let event = origin
+        .journal("DesignElementChanged")
+        .with_payload(serde_json::json!({
+            "project_id": element.project_id,
+            "element_id": element.id,
+            "revision": element.revision,
+        }));
+    JournalEntry::append_event(conn, event, ts).await?;
+    Ok(())
+}
+
+/// Design conversations hold Screens at a revision. A Screen chosen without a task follows what
+/// is written here, and one the designer wrote joins that conversation's selection.
+async fn keep_design_targets(
+    conn: &mut SqliteConnection,
+    origin: &ProposalOrigin<'_>,
+    writer: &Writer,
+    screen: &DesignElement,
+    ts: &str,
+) -> Result<(), DesignError> {
+    let revision = (!screen.deleted).then_some(screen.revision);
+    let mut changed =
+        Threads::follow_screen_in(conn, &screen.project_id, &screen.id, revision).await?;
+    if let (Writer::Designer { thread, .. }, Some(revision)) = (writer, revision) {
+        let target = DesignScreenRef {
+            id: screen.id.clone(),
+            revision,
+        };
+        if let Some(scope) = Threads::add_design_target_in(conn, thread, target).await? {
+            changed.push((thread.clone(), scope));
+        }
+    }
+    for (thread, scope) in changed {
+        let event = origin
+            .journal("DesignTargetsChanged")
+            .with_thread(thread.as_str())
+            .with_payload(serde_json::json!({
+                "project_id": screen.project_id, "thread_id": thread, "scope_revision": scope,
+            }));
+        JournalEntry::append_event(conn, event, ts).await?;
+    }
+    Ok(())
 }
 
 async fn editable(
@@ -236,95 +326,216 @@ async fn editable(
     Ok(element)
 }
 
-async fn next_id(conn: &mut SqliteConnection, project: &ProjectId) -> Result<String, DesignError> {
-    let highest: i64 = sqlx::query_scalar(
+async fn highest_number(
+    conn: &mut SqliteConnection,
+    project: &ProjectId,
+) -> Result<i64, DesignError> {
+    Ok(sqlx::query_scalar(
         "SELECT COALESCE(MAX(CAST(SUBSTR(element_id, 2) AS INTEGER)), 0)
            FROM design_elements WHERE project_id=?",
     )
     .bind(project.as_str())
     .fetch_one(conn)
-    .await?;
-    Ok(format!("E{}", highest + 1))
+    .await?)
 }
 
-async fn put_element_in(
+/// The inputs may name each other in any order, so every one takes its place before any
+/// reference is resolved or checked.
+async fn put_elements_in(
     conn: &mut SqliteConnection,
     project: &ProjectId,
-    input: ElementInput,
-    thread: &str,
+    inputs: Vec<ElementInput>,
+    by: &str,
     ts: &str,
-) -> Result<DesignElement, DesignError> {
-    let input = ElementRules::normalise(input)?;
-    let kind = input.content.kind();
-    let (id, revision) = if let (Some(id), Some(expected)) = (input.id, input.expected_revision) {
-        let current = editable(conn, project, &id, expected).await?;
-        let current_kind = current.content.kind();
-        if current_kind != kind {
-            return Err(invalid(format!(
-                "{id} is a {}; its kind does not change",
-                current_kind.as_str()
-            )));
+) -> Result<Vec<DesignElement>, DesignError> {
+    let mut live = latest_elements(conn, project, false).await?;
+    let mut number = highest_number(conn, project).await?;
+    let mut written: Vec<(String, Option<DesignElement>)> = Vec::new();
+    for input in inputs {
+        let input = ElementRules::normalise(input)?;
+        let kind = input.content.kind();
+        let current = match (&input.id, input.expected_revision) {
+            (Some(id), Some(expected)) => Some(editable(conn, project, id, expected).await?),
+            _ => None,
+        };
+        let element = match &current {
+            Some(current) => {
+                if current.content.kind() != kind {
+                    return Err(invalid(format!(
+                        "{} is a {}; its kind does not change",
+                        current.id,
+                        current.content.kind().as_str()
+                    )));
+                }
+                DesignElement {
+                    revision: current.revision + 1,
+                    part_id: input.part_id.or_else(|| current.part_id.clone()),
+                    outcomes: if input.outcomes.is_empty() {
+                        current.outcomes.clone()
+                    } else {
+                        input.outcomes
+                    },
+                    content: input.content,
+                    written_by: by.into(),
+                    created_at: ts.into(),
+                    approved_at: None,
+                    ..current.clone()
+                }
+            }
+            None => {
+                number += 1;
+                DesignElement {
+                    id: format!("E{number}"),
+                    revision: 1,
+                    project_id: project.clone(),
+                    part_id: input.part_id,
+                    outcomes: input.outcomes,
+                    content: input.content,
+                    deleted: false,
+                    written_by: by.into(),
+                    created_at: ts.into(),
+                    approved_at: None,
+                }
+            }
+        };
+        check_placement(conn, project, &element).await?;
+        if written.iter().any(|(id, _)| id == &element.id) {
+            return Err(invalid(format!("{} is written twice", element.id)));
         }
-        (id, current.revision + 1)
-    } else {
-        (next_id(conn, project).await?, 1)
-    };
-    check_placement(conn, project, &input.part_id, &input.outcomes, &kind).await?;
-
-    let live = latest_elements(conn, project, false).await?;
-    check_identity(&id, &input.content, &live)?;
-    match &input.content {
-        ElementContent::Table(table) => check_columns(&id, table, &live)?,
-        ElementContent::Screen(screen) => check_links(&id, screen, &live)?,
+        written.push((element.id.clone(), current));
+        match live.iter_mut().find(|other| other.id == element.id) {
+            Some(other) => *other = element,
+            None => live.push(element),
+        }
     }
-    if revision == 1 && live.len() >= LIVE_LIMIT {
+    if written.iter().any(|(_, current)| current.is_none()) && live.len() > LIVE_LIMIT {
         return Err(invalid(format!(
-            "this project has {LIVE_LIMIT} tables and screens; delete one first"
+            "this project has {LIVE_LIMIT} elements; delete one first"
         )));
     }
-    Ok(DesignElement {
-        id,
-        revision,
-        project_id: project.clone(),
-        part_id: input.part_id,
-        outcomes: input.outcomes,
-        content: input.content,
-        deleted: false,
-        written_by: thread.into(),
-        created_at: ts.into(),
-    })
+    let names = Names::of(&live);
+    for element in &mut live {
+        if written.iter().any(|(id, _)| id == &element.id) {
+            names.resolve(&mut element.content);
+        }
+    }
+    let mut result = Vec::with_capacity(written.len());
+    for (id, current) in written {
+        let element = live
+            .iter()
+            .find(|element| element.id == id)
+            .ok_or(StorageError::NotFound("element"))?;
+        check_identity(&id, &element.content, &live)?;
+        match &element.content {
+            ElementContent::Table(table) => check_columns(&id, table, &live)?,
+            ElementContent::Screen(screen) => check_links(&id, screen, &live)?,
+            ElementContent::Flow(_) | ElementContent::Technology(_) => {}
+        }
+        result.push(match current {
+            Some(current) if current.content == element.content => {
+                let placed = DesignElement {
+                    part_id: element.part_id.clone(),
+                    outcomes: element.outcomes.clone(),
+                    ..current
+                };
+                place(conn, &placed).await?;
+                placed
+            }
+            _ => {
+                insert(conn, element).await?;
+                element.clone()
+            }
+        });
+    }
+    Ok(result)
+}
+
+/// The live elements by kind and name, so one can refer to another before it knows its id.
+struct Names(Vec<(ElementKind, String, String)>);
+
+impl Names {
+    fn of(live: &[DesignElement]) -> Self {
+        Self(
+            live.iter()
+                .map(|e| {
+                    let name = e.content.name().to_lowercase();
+                    (e.content.kind(), name, e.id.clone())
+                })
+                .collect(),
+        )
+    }
+
+    fn fix(&self, kind: ElementKind, value: &mut String) {
+        let wanted = value.to_lowercase();
+        if let Some((_, _, id)) = self.0.iter().find(|(of, name, id)| {
+            *of == kind && (*name == wanted || id.eq_ignore_ascii_case(&wanted))
+        }) {
+            value.clone_from(id);
+        }
+    }
+
+    fn resolve(&self, content: &mut ElementContent) {
+        match content {
+            ElementContent::Table(table) => {
+                for column in &mut table.columns {
+                    if let Some(target) = &mut column.references {
+                        self.fix(ElementKind::Table, &mut target.table);
+                    }
+                }
+                for relation in &mut table.relations {
+                    self.fix(ElementKind::Table, &mut relation.to);
+                    if let Some(through) = &mut relation.through {
+                        self.fix(ElementKind::Table, through);
+                    }
+                }
+            }
+            ElementContent::Screen(screen) => {
+                for link in &mut screen.leads_to {
+                    self.fix(ElementKind::Screen, &mut link.screen);
+                }
+            }
+            ElementContent::Flow(flow) => {
+                for table in flow.reads.iter_mut().chain(&mut flow.writes) {
+                    self.fix(ElementKind::Table, table);
+                }
+                for screen in &mut flow.screens {
+                    self.fix(ElementKind::Screen, screen);
+                }
+            }
+            ElementContent::Technology(_) => {}
+        }
+    }
 }
 
 async fn check_placement(
     conn: &mut SqliteConnection,
     project: &ProjectId,
-    part: &PartId,
-    outcomes: &[crate::OutcomeId],
-    kind: &ElementKind,
+    element: &DesignElement,
 ) -> Result<(), DesignError> {
-    let actual = Design::part_in(conn, project, part)
-        .await
-        .map_err(|error| match error {
-            StorageError::NotFound(_) => {
-                invalid(format!("part {part} is not a part of this project"))
-            }
-            other => other.into(),
-        })?;
-    let required = match kind {
-        ElementKind::Table => "database",
-        ElementKind::Screen => "frontend",
-    };
-    let actual_kind = actual.content.kind.as_deref().map(str::trim);
-    if actual_kind != Some(required) {
-        let actual_kind = actual_kind
-            .filter(|kind| !kind.is_empty())
-            .unwrap_or("of no kind");
-        return Err(invalid(format!(
-            "a {} belongs to a part of kind {required}; {part} is {actual_kind}",
-            kind.as_str()
-        )));
+    let kind = element.content.kind();
+    if let Some(part) = &element.part_id {
+        let actual = Design::part_in(conn, project, part)
+            .await
+            .map_err(|error| match error {
+                StorageError::NotFound(_) => {
+                    invalid(format!("part {part} is not a part of this project"))
+                }
+                other => other.into(),
+            })?;
+        let actual_kind = actual.content.kind.as_deref().map(str::trim);
+        if let Some(required) = kind.part_kind()
+            && actual_kind != Some(required)
+        {
+            let actual_kind = actual_kind
+                .filter(|kind| !kind.is_empty())
+                .unwrap_or("of no kind");
+            return Err(invalid(format!(
+                "a {} belongs to a part of kind {required}; {part} is {actual_kind}",
+                kind.as_str()
+            )));
+        }
     }
-    for outcome in outcomes {
+    for outcome in &element.outcomes {
         OutcomesRows::load(conn, project, outcome)
             .await
             .map_err(|error| match error {
@@ -462,37 +673,70 @@ async fn delete_element_in(
         if other.id == id {
             continue;
         }
-        let detail = match &other.content {
-            ElementContent::Table(table) => table
-                .columns
-                .iter()
-                .find(|column| {
-                    column
-                        .references
-                        .as_ref()
-                        .is_some_and(|target| target.table == id)
-                })
-                .map(|column| format!("{}.{}", table.name, column.name)),
-            ElementContent::Screen(screen) => screen
-                .leads_to
-                .iter()
-                .any(|link| link.screen == id)
-                .then(|| "leads to it".to_owned()),
-        };
-        if let Some(detail) = detail {
+        if let Some(detail) = refers(&other.content, id) {
             return Err(invalid(format!(
                 "{id} is referenced by {} ({detail}); change {} first",
                 other.id, other.id
             )));
         }
     }
-    Ok(DesignElement {
+    let gone = DesignElement {
         revision: current.revision + 1,
         deleted: true,
         written_by: thread.into(),
         created_at: ts.into(),
+        approved_at: None,
         ..current
-    })
+    };
+    insert(conn, &gone).await?;
+    Ok(gone)
+}
+
+/// How `content` points at the element `id`, when it does.
+fn refers(content: &ElementContent, id: &str) -> Option<String> {
+    match content {
+        ElementContent::Table(table) => table
+            .columns
+            .iter()
+            .find(|column| column.references.as_ref().is_some_and(|t| t.table == id))
+            .map(|column| format!("{}.{}", table.name, column.name))
+            .or_else(|| {
+                table
+                    .relations
+                    .iter()
+                    .any(|r| r.to == id || r.through.as_deref() == Some(id))
+                    .then(|| format!("{} is related to it", table.name))
+            }),
+        ElementContent::Screen(screen) => screen
+            .leads_to
+            .iter()
+            .any(|link| link.screen == id)
+            .then(|| "leads to it".to_owned()),
+        ElementContent::Flow(flow) => flow
+            .reads
+            .iter()
+            .chain(&flow.writes)
+            .chain(&flow.screens)
+            .any(|named| named == id)
+            .then(|| format!("the flow {} uses it", flow.name)),
+        ElementContent::Technology(_) => None,
+    }
+}
+
+/// A part and outcomes say where an element belongs, not what it is.
+async fn place(conn: &mut SqliteConnection, element: &DesignElement) -> Result<(), DesignError> {
+    sqlx::query(
+        "UPDATE design_elements SET part_id=?, outcomes_json=?
+          WHERE project_id=? AND element_id=? AND revision=?",
+    )
+    .bind(element.part_id.as_ref().map(PartId::as_str))
+    .bind(serde_json::to_string(&element.outcomes)?)
+    .bind(element.project_id.as_str())
+    .bind(&element.id)
+    .bind(element.revision)
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 async fn insert(conn: &mut SqliteConnection, element: &DesignElement) -> Result<(), DesignError> {
@@ -507,7 +751,7 @@ async fn insert(conn: &mut SqliteConnection, element: &DesignElement) -> Result<
     .bind(element.revision)
     .bind(element.content.kind().as_str())
     .bind(element.content.name())
-    .bind(element.part_id.as_str())
+    .bind(element.part_id.as_ref().map(PartId::as_str))
     .bind(serde_json::to_string(&element.outcomes)?)
     .bind(serde_json::to_string(&element.content)?)
     .bind(element.deleted)

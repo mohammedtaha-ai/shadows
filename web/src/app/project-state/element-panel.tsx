@@ -58,10 +58,12 @@ export function ElementPanel({ projectId, view, revision, names, onClose }: {
         {state.why != null && <p dir="auto" className="text-muted-foreground">{state.why}</p>}
         <p>
           Part:{' '}
-          <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'state', part: element.part_id }}
-            dir="auto" className={link}>
-            {partTitle}
-          </Link>
+          {element.part_id === null ? 'not placed on the map yet' : (
+            <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'state', part: element.part_id }}
+              dir="auto" className={link}>
+              {partTitle}
+            </Link>
+          )}
         </p>
         {element.outcomes.length > 0 && (
           <p className="flex flex-wrap gap-x-2">

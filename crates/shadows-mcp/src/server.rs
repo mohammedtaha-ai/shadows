@@ -65,6 +65,7 @@ impl Tools {
             + Shadows::workspace_tool_router()
             + Shadows::decision_tool_router()
             + Shadows::element_tool_router()
+            + Shadows::identity_tool_router()
             + Shadows::state_tool_router()
             + Shadows::record_tool_router()
             + Shadows::run_tool_router()

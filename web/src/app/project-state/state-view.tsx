@@ -59,6 +59,13 @@ function PartCard({ projectId, part, parts }: { projectId: string; part: PartSta
 }
 
 function ElementLink({ projectId, id, kind, name }: { projectId: string; id: string; kind: string; name: string }) {
+  if (kind !== 'table' && kind !== 'screen') {
+    return (
+      <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'analysis' }} className={link}>
+        {id} · {kind} · <span dir="auto">{name}</span>
+      </Link>
+    )
+  }
   return (
     <Link to="/projects/$projectId/state" params={{ projectId }}
       search={{ view: kind === 'table' ? 'tables' : 'screens', element: id }} className={link}>

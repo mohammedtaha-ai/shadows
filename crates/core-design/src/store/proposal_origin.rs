@@ -63,7 +63,9 @@ impl<'a> ProposalOrigin<'a> {
     ) -> Result<Self, DesignError> {
         Grants::check_writer(conn, writer, project).await?;
         let (thread, grant) = match (writer, turn) {
-            (Writer::Planner { thread, .. }, Some(_)) => (Some(thread.clone()), None),
+            (Writer::Planner { thread, .. } | Writer::Designer { thread, .. }, Some(_)) => {
+                (Some(thread.clone()), None)
+            }
             (Writer::External { grant }, None) => (None, Some(grant.clone())),
             _ => return Err(core_grants::GrantsError::GrantScope.into()),
         };

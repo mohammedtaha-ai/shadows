@@ -308,7 +308,9 @@ async fn insert_version(
 ) -> Result<WorkflowId, StorageError> {
     let id = WorkflowId::generate();
     let (thread, operation, grant) = match by.writer {
-        Writer::Planner { thread, .. } => (Some(thread.as_str()), by.operation, None),
+        Writer::Planner { thread, .. } | Writer::Designer { thread, .. } => {
+            (Some(thread.as_str()), by.operation, None)
+        }
         Writer::External { grant } => (None, None, Some(grant.as_str())),
         Writer::Person => (None, None, None),
     };

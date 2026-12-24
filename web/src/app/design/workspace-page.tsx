@@ -3,6 +3,7 @@ import { Link, useParams, useSearch } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { Compass } from 'lucide-react'
 import { Panel } from '@/components/ui/panel'
+import { AnalysisView } from './analysis-view'
 import { VisionEditor } from './vision-editor'
 import { PartsView } from './parts-view'
 import { RoadmapView } from './roadmap-view'
@@ -59,6 +60,14 @@ export function WorkspacePage() {
             <Link
               to="/projects/$projectId/workspace"
               params={{ projectId }}
+              search={{ view: 'analysis' }}
+              className={tab(activeView === 'analysis')}
+            >
+              Analysis
+            </Link>
+            <Link
+              to="/projects/$projectId/workspace"
+              params={{ projectId }}
               search={{ view: 'map' }}
               className={tab(activeView === 'map')}
             >
@@ -90,7 +99,9 @@ export function WorkspacePage() {
             </Link>
           </nav>
         </Panel>
-        {view === 'standards' ? (
+        {view === 'analysis' ? (
+          <AnalysisView key={projectId} projectId={projectId} />
+        ) : view === 'standards' ? (
           <StandardsView key={projectId} projectId={projectId} />
         ) : view === 'map' ? (
           <PartsView key={projectId} projectId={projectId} selected={part} />

@@ -134,7 +134,8 @@ pub struct ElementGap {
     pub element_id: String,
     pub kind: ElementKind,
     pub name: String,
-    pub part_id: PartId,
+    #[schema(required)]
+    pub part_id: Option<PartId>,
     pub state: BuildState,
     pub why: String,
 }

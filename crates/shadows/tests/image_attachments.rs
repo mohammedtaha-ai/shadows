@@ -14,8 +14,10 @@ mod app;
 use app::{App, call, default_settings, get_json, post, test_app, wait_terminal};
 
 const STAGE: &str = concat!(
-    "[Shadows] Stage: idea. Nothing is written yet: discuss the idea; ",
-    "when the person asks how to start, walk the vision fields one at a time."
+    "[Shadows] Stage: analysis and design. Settle with the person the vision, technologies, ",
+    "tables, flows, screens and identity, in whatever order the talk takes; design_analysis ",
+    "shows what is open. The map, the roadmap and one detailed plan come only when they call ",
+    "the design settled. Written: nothing yet."
 );
 const RED: &[u8] = include_bytes!("fixtures/red.png");
 const BLUE: &[u8] = include_bytes!("fixtures/blue.png");

@@ -141,6 +141,13 @@ pattern to follow, not merely an example.
 | `crates/core-design/src/withdraw.rs` | an agent's withdrawal of its own proposal | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/proposal_withdraw.rs` | atomic proposal withdrawal persistence | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/decisions.rs` | persisting project decision revisions | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/analysis.rs` | how complete the design is | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/approvals.rs` | approving several items at once | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/identity.rs` | the project identity's versions | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/store/identity.rs` | persisting identity versions | `crates/core-design/contract.yaml` |
+| `crates/core-design/src/store/element_approval.rs` | persisting an element's approval | `crates/core-design/contract.yaml` |
+| `crates/shadows-http/src/analysis.rs` | analysis HTTP translation | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-mcp/src/identity_tools.rs` | identity MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/core-design/src/elements.rs` | project element entry points | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/store/elements.rs` | persisting project element revisions | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/map_proposals.rs` | map proposal service entry points | `crates/core-design/contract.yaml` |

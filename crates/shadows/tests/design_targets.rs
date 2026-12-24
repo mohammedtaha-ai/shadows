@@ -17,7 +17,7 @@ async fn roles_differ_by_entry_mode() {
             .as_array()
             .unwrap()
             .iter()
-            .all(|h| h["available"] == false)
+            .any(|h| h["kind"] == "claude-code" && h["available"] == true)
     );
     app::shut_down_app(a).await;
 }
