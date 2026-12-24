@@ -326,6 +326,14 @@ pub struct FileUse {
     pub targets: Vec<String>,
 }
 
+/// What one text imports.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TextImports {
+    pub found: Vec<FileUse>,
+    /// The names that stand for no file here, as written.
+    pub unresolved: Vec<String>,
+}
+
 /// Which file uses which, in one project.
 #[derive(Debug, Clone)]
 pub struct Imports {

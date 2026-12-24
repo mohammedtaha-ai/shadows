@@ -10,7 +10,7 @@ use shadows_index::Language;
 use super::Codebase;
 use super::resolve::{Resolver, Settings, folder};
 use crate::CodebaseError;
-use crate::model::{FileUse, FolderUse, Imports, IndexState, Survey, SurveyFolder};
+use crate::model::{FileUse, FolderUse, Imports, IndexState, Survey, SurveyFolder, TextImports};
 use core_projects::ProjectId;
 
 /// The most folders and the most pairs of them one survey names.
@@ -42,7 +42,7 @@ impl Codebase {
         project: &ProjectId,
         changed: &[String],
         texts: Vec<(String, String)>,
-    ) -> Result<Vec<Vec<FileUse>>, CodebaseError> {
+    ) -> Result<Vec<TextImports>, CodebaseError> {
         self.index_state(project).await?;
         if let Some(dir) = self.folder(project).await {
             for path in changed {
@@ -59,7 +59,7 @@ impl Codebase {
                 .iter()
                 .map(|(path, text)| {
                     let read = Language::of(path).map(|l| l.read(path, text));
-                    resolver.of(path, &read.unwrap_or_default().imports).0
+                    resolver.of(path, &read.unwrap_or_default().imports)
                 })
                 .collect()
         })
@@ -96,16 +96,16 @@ impl Codebase {
 }
 
 impl Resolver {
-    /// What `path` uses of the project, each target once, and how many of its
-    /// imports name nothing here.
-    fn of(&self, path: &str, imports: &[shadows_index::Import]) -> (Vec<FileUse>, u32) {
+    /// What `path` uses of the project, each target once, and the imports that name
+    /// nothing here.
+    fn of(&self, path: &str, imports: &[shadows_index::Import]) -> TextImports {
         let mut seen = BTreeSet::new();
-        let mut unresolved = 0;
+        let mut unresolved = Vec::new();
         let mut found = Vec::new();
         for import in imports {
             let targets = self.targets(path, &import.name);
             if targets.is_empty() {
-                unresolved += 1;
+                unresolved.push(import.name.clone());
             } else if seen.insert(targets.clone()) {
                 found.push(FileUse {
                     path: path.to_string(),
@@ -115,7 +115,7 @@ impl Resolver {
                 });
             }
         }
-        (found, unresolved)
+        TextImports { found, unresolved }
     }
 
     fn all(&self) -> (Vec<FileUse>, u32) {
@@ -124,9 +124,9 @@ impl Resolver {
             if Language::test_path(path) {
                 continue;
             }
-            let (uses, unknown) = self.of(path, &known.imports);
-            found.extend(uses);
-            unresolved += unknown;
+            let read = self.of(path, &known.imports);
+            found.extend(read.found);
+            unresolved += read.unresolved.len() as u32;
         }
         (found, unresolved)
     }

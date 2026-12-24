@@ -89,6 +89,13 @@ pub enum RunsError {
         paths.join(", ")
     )]
     BinaryFiles { paths: Vec<String> },
+    #[error("{}", RunsError::structure(imports, asked))]
+    BreaksStructure {
+        /// Each import with both layers and what is allowed.
+        imports: Vec<String>,
+        /// The `file:line` of those the person was just asked about.
+        asked: Vec<String>,
+    },
     #[error("the project folder is already inside a git repository")]
     AlreadyGit,
     #[error("the project has no folder")]
@@ -124,6 +131,8 @@ pub enum RunsError {
          smaller page of consumers"
     )]
     QuestionTooLarge,
+    #[error("the exception is not valid: {0}")]
+    InvalidException(String),
     #[error("the conflict is not valid: {0}")]
     InvalidConflict(String),
     #[error(
@@ -177,6 +186,7 @@ impl RunsError {
             Self::EmptyCommit { .. } => "empty_commit",
             Self::OutsideWrites { .. } => "outside_writes",
             Self::BinaryFiles { .. } => "binary_files",
+            Self::BreaksStructure { .. } => "breaks_structure",
             Self::AlreadyGit => "already_git",
             Self::NoFolder => "no_folder",
             Self::NotListed => "not_listed",
@@ -192,6 +202,7 @@ impl RunsError {
             Self::ContextNotRecorded => "context_not_recorded",
             Self::InvalidQuestion(_) => "invalid_question",
             Self::QuestionTooLarge => "question_too_large",
+            Self::InvalidException(_) => "invalid_exception",
             Self::InvalidConflict(_) => "invalid_conflict",
             Self::ContractConflict => "contract_conflict",
             Self::SplitRefused(_) => "split_refused",
@@ -248,6 +259,26 @@ impl RunsError {
             core_plans::PlansError::Storage(StorageError::NotFound(_)) => Self::NotFound,
             other => Self::Unavailable(other.to_string()),
         }
+    }
+
+    /// The imports that break the structure and the two ways on, as an executor acts
+    /// on them.
+    fn structure(imports: &[String], asked: &[String]) -> String {
+        let mut said = format!(
+            "the commit breaks the project's structure: {}. Reach what you need through a \
+             layer that may, inside your writes; commit the fix and report that commit. If \
+             the task cannot be built otherwise, call structure_exception_ask with the path, \
+             the layer and why, then report again: the person decides",
+            imports.join("; ")
+        );
+        if !asked.is_empty() {
+            said.push_str(&format!(
+                ". Shadows has now asked the person about {}: report this commit again and it \
+                 is accepted while they decide",
+                asked.join(", ")
+            ));
+        }
+        said
     }
 
     /// Each path with what stops its return, as a person reads them.

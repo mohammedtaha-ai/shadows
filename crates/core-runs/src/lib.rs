@@ -46,6 +46,7 @@ mod split;
 mod start;
 mod stop;
 mod store;
+mod structure;
 mod transcript;
 mod usage;
 mod watch;
@@ -134,6 +135,9 @@ struct Inner {
     checking: tokio::sync::Mutex<std::collections::HashMap<ProjectId, Arc<tokio::sync::Mutex<()>>>>,
     /// Where each confirmation in progress stands, by attempt; never stored.
     confirming: Mutex<std::collections::HashMap<AttemptId, checks::Live>>,
+    /// The structure refusals of each attempt now reporting. An attempt ends with the
+    /// daemon, so nothing of them is stored.
+    refused: Mutex<std::collections::HashMap<AttemptId, structure::Refused>>,
     /// Who holds each project's checking lock now; never stored.
     check_holders: Mutex<std::collections::HashMap<ProjectId, checks::Holder>>,
     /// The running recheck batches' live output, by batch id; never stored.
@@ -187,6 +191,7 @@ impl Runs {
                 askers: Mutex::new(std::collections::HashMap::new()),
                 checking: tokio::sync::Mutex::new(std::collections::HashMap::new()),
                 confirming: Mutex::new(std::collections::HashMap::new()),
+                refused: Mutex::new(std::collections::HashMap::new()),
                 check_holders: Mutex::new(std::collections::HashMap::new()),
                 author_reports: tokio::sync::Notify::new(),
                 live_rechecks: recheck_live::LiveRechecks::default(),

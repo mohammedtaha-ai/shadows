@@ -286,6 +286,42 @@ impl Git {
         Ok(changes)
     }
 
+    /// Every path that differs between `start` and `commit`, a rename as both ends;
+    /// what `commit` alone changes when there is no `start`.
+    pub(crate) async fn changes_since(
+        &self,
+        start: Option<&str>,
+        commit: &str,
+    ) -> Result<Vec<(String, crate::FileChange)>, String> {
+        let Some(start) = start else {
+            let changes = self.changes(commit).await?;
+            return Ok(changes.into_iter().map(|c| (c.path, c.action)).collect());
+        };
+        let out = self
+            .run(&[
+                "diff-tree",
+                "-r",
+                "-z",
+                "--no-renames",
+                "--name-status",
+                start,
+                commit,
+            ])
+            .await?;
+        let out = String::from_utf8_lossy(&out);
+        let mut fields = out.split('\0');
+        let mut changes = Vec::new();
+        while let (Some(kind), Some(path)) = (fields.next(), fields.next()) {
+            let change = match kind {
+                "A" => crate::FileChange::Added,
+                "D" => crate::FileChange::Deleted,
+                _ => crate::FileChange::Modified,
+            };
+            changes.push((path.to_string(), change));
+        }
+        Ok(changes)
+    }
+
     /// Every changed path inside the folder that git does not ignore:
     /// modified, added, deleted, untracked. A rename is its origin and its
     /// destination, each listed.

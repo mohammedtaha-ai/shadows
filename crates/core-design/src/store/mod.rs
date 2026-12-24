@@ -52,6 +52,7 @@ pub(super) struct WaitingRows {
     pub map: Vec<MapProposal>,
     pub roadmap: Vec<RoadmapProposal>,
     pub decisions: Vec<DecisionRecord>,
+    pub exceptions: Vec<core_standards::StructureException>,
 }
 
 impl DesignStore {
@@ -62,6 +63,7 @@ impl DesignStore {
             map: Self::list_map_proposals_in(&mut tx, project).await?,
             roadmap: Self::list_roadmap_proposals_in(&mut tx, project).await?,
             decisions: Self::decisions_in(&mut tx, project).await?,
+            exceptions: core_standards::Standards::exceptions_in(&mut tx, project).await?,
         })
     }
 }

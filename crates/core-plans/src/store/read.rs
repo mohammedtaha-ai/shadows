@@ -7,6 +7,7 @@ use super::PlansStore;
 use sqlx::SqliteConnection;
 
 use super::task::TaskRows;
+use crate::layers::Layers;
 use crate::model::{
     EditOutcome, LastEdit, Plan, PlanId, PlanListing, PlanState, WorkflowId, WorkflowState,
     WrittenBy,
@@ -339,6 +340,10 @@ impl ReadRows {
             plan.blockers = Rules::approval_problems(&plan.content());
             plan.blockers
                 .extend(super::graph::GraphRows::blockers(conn, &plan, origin, external).await?);
+            let content = plan.content();
+            if let Some(layers) = Layers::read(conn, &plan.project_id, &content).await? {
+                plan.blockers.extend(layers.blockers(&content));
+            }
         }
         Ok(plan)
     }

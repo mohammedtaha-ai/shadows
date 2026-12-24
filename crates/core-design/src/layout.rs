@@ -50,7 +50,84 @@ pub struct PathOwner {
     pub via: OwnedVia,
 }
 
+/// One layer of the structure, named by its part kind: `frontend.data_access`.
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, utoipa::ToSchema,
+)]
+pub struct LayerName {
+    /// The part's kind.
+    pub part: String,
+    pub layer: String,
+}
+
+impl std::fmt::Display for LayerName {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}", self.part, self.layer)
+    }
+}
+
 impl ProjectLayout {
+    /// The layer whose place holds `path`: the deepest place wins. None for a file
+    /// that no layer holds, one that a deeper part owns, and one that two layers
+    /// hold at the same place: nothing says which rule is its own.
+    pub fn layer_of(&self, path: &str) -> Option<LayerName> {
+        let path = segments(path)?;
+        let mut found: Option<(usize, Option<LayerName>)> = None;
+        let mut hold = |depth: usize, name: Option<LayerName>| match &mut found {
+            Some((held, _)) if *held > depth => {}
+            Some((held, at)) if *held == depth => {
+                if name.is_some() && *at != name {
+                    *at = if at.is_none() { name } else { None };
+                }
+            }
+            _ => found = Some((depth, name)),
+        };
+        for part in &self.parts {
+            if let Some(prefix) = segments(&part.folder)
+                && path.starts_with(&prefix)
+            {
+                hold(prefix.len(), None);
+            }
+            let kind = part.kind.as_deref().unwrap_or_default().trim();
+            for layer in &part.layers {
+                if layer.not_used.is_none()
+                    && let Some(place) = layer.place.as_deref().and_then(segments)
+                    && holds(&place, &path)
+                {
+                    let (part, layer) = (kind.to_string(), layer.id.clone());
+                    hold(place.len(), Some(LayerName { part, layer }));
+                }
+            }
+        }
+        found?.1
+    }
+
+    /// The layers a layer may use, as `may_use` lists them. A name with no kind
+    /// means the same kind, whichever part of it holds the file.
+    pub fn allowed(&self, from: &LayerName) -> Vec<LayerName> {
+        let mut out = Vec::new();
+        for part in &self.parts {
+            if part.kind.as_deref().map(str::trim) != Some(from.part.as_str()) {
+                continue;
+            }
+            for used in (part.layers.iter().filter(|l| l.id == from.layer)).flat_map(|l| &l.may_use)
+            {
+                let name = LayerName {
+                    part: used.part_kind.clone().unwrap_or_else(|| from.part.clone()),
+                    layer: used.layer.clone(),
+                };
+                if !out.contains(&name) {
+                    out.push(name);
+                }
+            }
+        }
+        out
+    }
+
+    pub fn may_use(&self, from: &LayerName, to: &LayerName) -> bool {
+        from == to || self.allowed(from).contains(to)
+    }
+
     pub fn owners(&self, path: &str) -> Vec<PathOwner> {
         let Some(path) = segments(path) else {
             return Vec::new();
@@ -79,8 +156,7 @@ impl ProjectLayout {
                     continue;
                 }
                 if let Some(place) = layer.place.as_deref().and_then(segments)
-                    && place.len() <= path.len()
-                    && place.iter().zip(&path).all(|(a, b)| matches_segment(a, b))
+                    && holds(&place, &path)
                 {
                     owners.push(PathOwner {
                         part: part.id.clone(),
@@ -91,6 +167,11 @@ impl ProjectLayout {
         }
         owners
     }
+}
+
+/// Whether `path` is the place, or under it.
+fn holds(place: &[String], path: &[String]) -> bool {
+    place.len() <= path.len() && place.iter().zip(path).all(|(a, b)| matches_segment(a, b))
 }
 
 fn segments(path: &str) -> Option<Vec<String>> {

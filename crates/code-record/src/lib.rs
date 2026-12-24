@@ -4,7 +4,7 @@
 //! Runs owns its check rows and calls `verify`; this service never calls Runs.
 //! It asks Design for elements and the layout when answering `code_where`
 //! and when writing the record's `digest`, and Codebase's symbol index for what
-//! the files hold now.
+//! the files hold now. `structure` judges the project's imports by its layers.
 
 mod code_index;
 mod code_where;
@@ -14,6 +14,7 @@ mod error;
 mod model;
 mod ranking;
 mod store;
+mod structure;
 mod verify;
 
 use std::sync::Arc;
@@ -21,6 +22,7 @@ use std::sync::Arc;
 use codebase::Codebase;
 use core_db::Storage;
 use core_design::Design;
+use core_standards::Standards;
 use store::CodeRecordStore;
 
 pub use error::CodeRecordError;
@@ -31,6 +33,8 @@ pub use model::{
     Owner, PlannedPin, PromisedSymbol, Rank, RecordDigest, SymbolEntry, SymbolState, UncheckedFile,
     Unpromised, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer, WhereEntry,
 };
+
+pub use structure::{Rewritten, Violation, Violations};
 
 /// What a test records as one file's answer, in place of a language server's.
 #[cfg(feature = "test-support")]
@@ -60,6 +64,8 @@ pub struct CodeRecord {
     store: CodeRecordStore,
     code: Codebase,
     design: Design,
+    /// The person's exceptions, and whether a violation refuses a report.
+    standards: Standards,
     /// Answers recorded by tests, by path; asked before any language server.
     #[cfg(feature = "test-support")]
     recorded: Arc<std::sync::Mutex<std::collections::HashMap<String, RecordedAnswer>>>,
@@ -71,7 +77,8 @@ pub struct CodeRecord {
 impl CodeRecord {
     pub fn new(storage: Arc<Storage>, code: Codebase, design: Design) -> Self {
         Self {
-            store: CodeRecordStore::new(storage),
+            store: CodeRecordStore::new(storage.clone()),
+            standards: Standards::new(storage),
             code,
             design,
             #[cfg(feature = "test-support")]

@@ -11,6 +11,7 @@ use super::plan::PlanRows;
 use super::plan_event;
 use super::read::ReadRows;
 use super::task::TaskRows;
+use crate::layers::Layers;
 use crate::model::{Approved, EditOutcome, PlanId, WorkflowId, WorkflowState, WrittenBy};
 use crate::ops::Ops;
 use crate::ops::PlanOp;
@@ -147,9 +148,14 @@ impl PlansStore {
                     .bind(workflow.as_str())
                     .execute(&mut *conn)
                     .await?;
-                    let warnings = present.as_ref().map_or_else(Vec::new, |present| {
+                    let mut warnings = present.as_ref().map_or_else(Vec::new, |present| {
                         crate::rules::Rules::read_warnings(&applied.content, &ops, present)
                     });
+                    let changed = &applied.changed_tasks;
+                    if let Some(layers) = Layers::read(conn, &project, &applied.content).await? {
+                        let found = layers.findings(&applied.content, |n| changed.contains(&n));
+                        warnings.extend(found.into_iter().map(|problem| problem.message));
+                    }
                     let outcome = EditOutcome {
                         workflow_id: workflow.clone(),
                         version: plan.version,

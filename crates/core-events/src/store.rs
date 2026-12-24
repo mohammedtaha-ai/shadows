@@ -95,6 +95,7 @@ impl EventsStore {
                                'TaskExecutorChosen',
                                'PlanDependenciesChanged', 'ProjectLinked', 'ProjectUnlinked',
                                'ProjectRemoved', 'AgreementChanged', 'ProjectStandardsSaved',
+                               'StructureExceptionChanged',
                                'VisionProposed', 'MapProposed', 'RoadmapProposed',
                                'RoadmapApproved', 'DecisionProposed', 'DecisionAccepted',
                                 'VisionProposalDeclined', 'MapProposalDeclined',

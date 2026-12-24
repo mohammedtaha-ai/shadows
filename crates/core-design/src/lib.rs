@@ -34,7 +34,9 @@ mod map_rules;
 pub use map_proposals::{MapAction, MapProposal, MapPropose, ProposedPart, ProposedWaiver};
 pub use map_rules::{Finding, MapRefusal};
 mod layout;
-pub use layout::{LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText};
+pub use layout::{
+    LayerName, LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText,
+};
 mod model;
 mod ops;
 mod outcomes;

@@ -10,7 +10,7 @@ type VersionRow = (String, i64, String, String);
 
 #[derive(Clone)]
 pub(super) struct StandardsStore {
-    storage: Arc<Storage>,
+    pub(super) storage: Arc<Storage>,
 }
 
 impl StandardsStore {

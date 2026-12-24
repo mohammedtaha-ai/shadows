@@ -16,6 +16,8 @@ codebase = { path = "../codebase" }
 core-db = { path = "../core-db" }
 # A service it calls: elements, layout and path owners for `code_where`.
 core-design = { path = "../core-design" }
+# The exceptions the person granted to the structure.
+core-standards = { path = "../core-standards" }
 # The task contract's types only: `CodeRecord` never calls Plans.
 core-plans = { path = "../core-plans" }
 core-projects = { path = "../core-projects" }

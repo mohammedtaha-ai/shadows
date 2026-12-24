@@ -38,7 +38,7 @@ pub use model::{
     AddedServer, CodeSymbol, CodebaseConfig, FileUse, FolderUse, Imports, IndexState,
     InventoryEntry, InventoryKind, InventoryPage, InventoryQuery, InventoryState, LspAnswer,
     LspOperation, LspQuestion, ProjectLink, ProjectStatus, ServerState, ServerStatus, Skipped,
-    Survey, SurveyFolder, SymbolHits, SymbolMatch, SymbolQuery,
+    Survey, SurveyFolder, SymbolHits, SymbolMatch, SymbolQuery, TextImports,
 };
 pub use scope::Asker;
 

@@ -15,6 +15,8 @@ pub enum WaitingItem {
     Map(crate::MapProposal),
     Roadmap(crate::RoadmapProposal),
     Decision(DecisionRecord),
+    /// An agent asks that one place may use a layer its own may not.
+    Exception(core_standards::StructureException),
 }
 
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]

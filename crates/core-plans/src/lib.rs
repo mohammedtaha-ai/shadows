@@ -23,6 +23,7 @@ mod design_ops;
 pub use design_ops::DesignOp;
 mod dependency_graph;
 mod execution;
+mod layers;
 mod live_versions;
 pub use execution::{ExecutionPlan, ExecutionRefusal};
 pub use store::DesignTask;

@@ -1,6 +1,7 @@
 //! Project standards: the bundled base with immutable project additions.
 
 mod base;
+mod exceptions;
 mod model;
 mod store;
 mod validation;
@@ -9,6 +10,7 @@ use core_projects::ProjectId;
 mod error;
 use core_db::{CommandContext, Storage};
 pub use error::StandardsError;
+pub use exceptions::{Enforce, ExceptionInput, ExceptionState, StructureException};
 pub use model::{
     AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, PartKind, Presence,
     StandardRule, StandardsAdditions, StandardsAdditionsVersion,

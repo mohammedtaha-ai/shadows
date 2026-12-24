@@ -181,6 +181,7 @@ impl Planning {
         match error {
             CodeRecordError::Storage(error) => error.into(),
             CodeRecordError::Design(error) => error.into(),
+            CodeRecordError::Standards(error) => error.into(),
             CodeRecordError::InvalidTopic(why) => TurnsError::InvalidCommand(why),
             CodeRecordError::Code(CodebaseError::Storage(error)) => error.into(),
             CodeRecordError::Code(CodebaseError::Projects(error)) => error.into(),

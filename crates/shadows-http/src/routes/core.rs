@@ -95,6 +95,11 @@ pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppStat
     table
         .routes(routes!(crate::standards::get_standards))
         .routes(routes!(crate::standards::save_standards_additions))
+        .routes(routes!(crate::layers::violations))
+        .routes(routes!(crate::layers::survey))
+        .routes(routes!(crate::layers::exceptions, crate::layers::allow))
+        .routes(routes!(crate::layers::answer))
+        .routes(routes!(crate::layers::withdraw))
         .routes(routes!(crate::design::get_stage))
         .routes(routes!(crate::design::parts))
         .routes(routes!(crate::design::outcomes))
