@@ -1,10 +1,12 @@
 import { partOf, taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
-import { Check, CircleCheck } from 'lucide-react'
+import { cn } from 'cn'
+import { Check, CircleCheck, Play } from 'lucide-react'
 import { attemptFinishing, awaitingJudgment,stoppedOnAdditionCap, type Need, type TaskRun } from '@/api/runs'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { fieldClass } from '@/components/ui/input'
 import { ConfirmPanel } from '../confirm-panel'
 import { StopExecutor } from '../conversation'
 import { ErrorLine } from '../error-line'
@@ -36,21 +38,21 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
   const needs = run.needs.filter(need => typeof need.task !== 'number' || partOf(need.task)?.task !== task)
   const running = run.latest?.state === 'running'
   return (
-    <header className="border-b border-border px-6 py-4">
+    <header className="mx-auto w-full max-w-5xl px-4 pt-6 pb-4 sm:px-8">
       <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId }}
-        className="text-xs text-faint-foreground hover:underline">{planTitle}</Link>
+        className="text-xs text-muted-foreground hover:underline">{planTitle}</Link>
       <div className="mt-1 flex flex-wrap items-center gap-3">
-        <h1 dir="auto" className="text-lg font-semibold">{taskLabel(task)} · {title}</h1>
-        <span className="rounded bg-accent-line/15 px-1.5 py-0.5 text-2xs text-accent-line">
+        <h1 dir="auto" className="text-xl font-semibold tracking-tight">{taskLabel(task)} · {title}</h1>
+        <span className="rounded-full bg-accent px-2.5 py-0.5 text-2xs font-semibold text-accent-foreground">
           {attemptLabel(run.latest)}
         </span>
         {awaitingJudgment(run) && (
-          <span className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-2xs text-muted-foreground">
             Waiting for the Planner's judgment
           </span>
         )}
         {stoppedOnAdditionCap(run) && (
-          <span className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-2xs text-muted-foreground">
             Stopped after the Planner's third addition; back to you
           </span>
         )}
@@ -67,7 +69,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
       {needs.length > 0 && (
         <ul aria-label="Needs" className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
           {needs.map((need) => (
-            <li key={needName(need)} className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5">
+            <li key={needName(need)} className="flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5">
               {need.done && <Check aria-label="done" className="size-3" />}
               <span>{needName(need)} {need.title}</span>
             </li>
@@ -78,14 +80,14 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
         {running && run.latest !== null ? (
           <StopExecutor key={run.latest.id} task={task} busy={busy} stop={() => onStop(run.latest!.id)} />
         ) : (
-          <Button size="sm" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}>Start</Button>
+          <Button size="lg" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}><Play aria-hidden />Start</Button>
         )}
         {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
           <span dir="auto" className="text-xs text-muted-foreground">
             {attemptFinishing(run) ? 'The attempt is finishing and its files are being set aside.' : run.start.reason}
           </span>
         )}
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => { onDone(!run.done, run.done ? undefined : reason || undefined) }}>
+        <Button size="lg" variant="outline" disabled={busy} onClick={() => { onDone(!run.done, run.done ? undefined : reason || undefined) }}>
           {run.done ? 'Mark not done' : 'Mark done'}
         </Button>
       </div>
@@ -109,11 +111,9 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
           </Dialog>
         </div>
       )}
-      {!run.done && <label className="mt-3 block max-w-xl space-y-1 text-xs text-muted-foreground">
-        <span>Completion reason (optional; explain any checks you accept after review)</span>
-        <textarea aria-label="Completion reason" value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy}
-          rows={2} className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-foreground" />
-      </label>}
+      {!run.done && <textarea aria-label="Completion reason" value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy}
+        dir="auto" rows={1} placeholder="Completion reason (optional): what you accept after review"
+        className={cn(fieldClass, 'mt-3 block max-w-xl resize-y text-xs')} />}
       {run.done && run.done_reason != null && <p dir="auto" aria-label="Completion reason" className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{run.done_reason}</p>}
       {error !== null && <div className="mt-2"><ErrorLine error={error} /></div>}
     </header>
