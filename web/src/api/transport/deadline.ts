@@ -2,9 +2,7 @@ import { deadlines } from './deadlines.generated'
 import { daemonOrigin } from '../daemon-origin'
 
 const base = new URL(daemonOrigin()).pathname.replace(/\/$/, '')
-// Routes read here before the daemon's document lists them.
-const pending: [string,string,number|null][] = [['GET','/api/projects/{id}/galaxy',35000]]
-const routes = [...deadlines, ...pending].map(([method,path,ms]) => ({
+const routes = deadlines.map(([method,path,ms]) => ({
   method, parts:path.split('/'), ms, parameters:path.split('{').length-1,
 })).sort((a,b)=>a.parameters-b.parameters)
 

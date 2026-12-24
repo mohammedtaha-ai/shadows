@@ -3,6 +3,7 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import type { NativeDetail, NativeItem, NativePage } from '@/api/native-extensions'
+import { heldProject } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
 
@@ -26,6 +27,7 @@ const search = () => new URLSearchParams(window.location.search)
 
 it.each(['missing', 'timeout', 'replacement', 'updated'])('missing_package_can_be_revoked_from_agent_access %s', async mode => {
   const table = answers()
+  table['GET /api/projects'] = [heldProject]
   const path = '/api/projects/p1/native-access/codex'
   const saved = { item_key: 'k1', item_revision: 'r2', role: 'ui_ux' }
   const other = { ...saved, role: 'planner' }
@@ -58,6 +60,7 @@ it('incomplete_inventory_never_promises_role_access', async () => {
   const planSkill = row('plan', { kind: 'skill', parent_key: parent.key })
   const debugSkill = row('debug', { kind: 'skill', parent_key: parent.key, availability: 'setup_required', reason: 'Needs a token.' })
   const table = answers()
+  table['GET /api/projects'] = [heldProject]
   table['GET /api/extensions/native/claude-code'] = (request: Request) =>
     Response.json(listing(new URL(request.url).searchParams.get('q') === 'superpowers' ? [parent] : [unknown, parent]))
   table[`GET /api/extensions/native/claude-code/items/${unknown.key}`] = detail(unknown, { inventory: 'unknown' })
@@ -94,6 +97,7 @@ it('incomplete_inventory_never_promises_role_access', async () => {
 it('an access rule reason waits for the access controls', async () => {
   const plugin = row('typescript-lsp')
   const table = answers()
+  table['GET /api/projects'] = [heldProject]
   table['GET /api/extensions/native/claude-code'] = listing([plugin])
   table[`GET /api/extensions/native/claude-code/items/${plugin.key}`] =
     detail(plugin, { reason: 'Isolated access for this role has not been verified.' })
@@ -105,6 +109,7 @@ it('an access rule reason waits for the access controls', async () => {
 it('missing_detail_keeps_the_selected_key', async () => {
   let attempts = 0
   const table = answers()
+  table['GET /api/projects'] = [heldProject]
   table['GET /api/extensions/native/codex'] = { ...listing([]), cli: 'codex' }
   table['GET /api/extensions/native/codex/items/k1'] = () => {
     attempts += 1

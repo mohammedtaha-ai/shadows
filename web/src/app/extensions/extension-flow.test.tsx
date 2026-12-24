@@ -3,7 +3,7 @@ import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import type { NativeCli, NativeDetail, NativeItem, NativePage } from '@/api/native-extensions'
 import { answers } from '@/test/fake-daemon'
-import { projectFixture } from '@/test/contract-fixtures'
+import { heldProject } from '@/test/contract-fixtures'
 import { startApp, until, type TestApp } from '@/test/test-app'
 
 type ProjectRole = 'planner' | 'ui_ux'
@@ -27,6 +27,7 @@ const rowButton = (key: string) => document.querySelector<HTMLElement>(`[data-ro
 /** A synthetic project p1 with a two-page catalog for `cli`. The second page holds the row the journey opens. */
 function daemon(cli: NativeCli) {
   const table = answers()
+  table['GET /api/projects'] = [heldProject]
   const first = row('First'), second = row('Second page item', { key: 'k-second' })
   const root = `/api/extensions/native/${cli}`
   table['GET ' + root] = (request: Request) => Response.json(
@@ -75,12 +76,12 @@ it.each<[NativeCli, ProjectRole]>([
 
 it('a removed project cancels the round trip and never writes to another', async () => {
   const { table } = daemon('codex')
-  table['GET /api/projects'] = [projectFixture, { ...projectFixture, id: 'p2' }]
+  table['GET /api/projects'] = [heldProject, { ...heldProject, id: 'p2' }]
   app = await startApp('/projects/p1/settings?section=agents&agent_role=ui_ux&cli=codex&panel=access', table)
   await until(() => !!app.button('Browse marketplace'))
   click('Browse marketplace')
   await until(() => !!app.button('Back to agent'))
-  table['GET /api/projects'] = [{ ...projectFixture, id: 'p2' }]
+  table['GET /api/projects'] = [{ ...heldProject, id: 'p2' }]
   await act(async () => { await app.queryClient.invalidateQueries() })
   await until(() => app.text().includes('Project unavailable'))
   expect(app.button('Back to agent')).toBeUndefined()
@@ -90,6 +91,7 @@ it('a removed project cancels the round trip and never writes to another', async
 
 it('Escape cancels an installation review without sending a change', async () => {
   const table = answers()
+  table['GET /api/projects'] = [heldProject]
   const kit = row('Kit')
   table['GET /api/extensions/native/codex'] = page('codex', [kit])
   table['GET /api/extensions/native/codex/items/k-Kit'] = detail(kit, { actions: ['install'] })
@@ -106,6 +108,7 @@ it('Escape cancels an installation review without sending a change', async () =>
 
 it('a missing provider, long Arabic names and a failed detail stay readable and reachable', async () => {
   const table = answers()
+  table['GET /api/projects'] = [heldProject]
   const long = row('إضافة تصميم الواجهات الطويلة جدا '.repeat(6))
   table['GET /api/extensions/native/claude-code'] = page('claude-code', [long])
   table['GET /api/extensions/native/codex'] = page('codex', [], { status: 'unavailable' })
