@@ -7,6 +7,7 @@ mod mode;
 mod permission;
 mod preferences;
 mod reads;
+mod route;
 mod thread;
 pub(super) use context_record::Forgot;
 use core_db::Storage;

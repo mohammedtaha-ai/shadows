@@ -2294,13 +2294,21 @@
           },
           "label": {
             "type": "string"
+          },
+          "provider": {
+            "description": "The saved provider this model runs on, by name; null for the CLI's own account.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "id",
           "label",
           "description",
-          "efforts"
+          "efforts",
+          "provider"
         ],
         "type": "object"
       },
@@ -2539,6 +2547,13 @@
           "label": {
             "type": "string"
           },
+          "provider": {
+            "description": "The saved provider this model runs on, by name; null for what the CLI itself offers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "reason": {
             "type": [
               "string",
@@ -2551,7 +2566,8 @@
           "label",
           "description",
           "enabled",
-          "reason"
+          "reason",
+          "provider"
         ],
         "type": "object"
       },
@@ -2559,7 +2575,8 @@
         "enum": [
           "person",
           "planner",
-          "external"
+          "external",
+          "default"
         ],
         "type": "string"
       },
@@ -12952,6 +12969,14 @@
         ],
         "type": "object"
       },
+      "Role": {
+        "enum": [
+          "planner",
+          "designer",
+          "executor"
+        ],
+        "type": "string"
+      },
       "RoleCatalog": {
         "properties": {
           "default_role": {
@@ -12998,6 +13023,93 @@
           "kind",
           "entry_mode",
           "available"
+        ],
+        "type": "object"
+      },
+      "RoleModel": {
+        "description": "A CLI and one model of its catalog. `effort` is null for a model that offers none.",
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "harness": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "harness",
+          "model",
+          "effort"
+        ],
+        "type": "object"
+      },
+      "RoleModels": {
+        "description": "What each role starts on; null where nothing was chosen.",
+        "properties": {
+          "designer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RoleModel"
+              }
+            ]
+          },
+          "executor": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RoleModel"
+              }
+            ]
+          },
+          "planner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RoleModel"
+              }
+            ]
+          }
+        },
+        "required": [
+          "planner",
+          "designer",
+          "executor"
+        ],
+        "type": "object"
+      },
+      "RoleModelsAnswer": {
+        "description": "What was chosen for every project, and for the one asked about. A project's choice wins.",
+        "properties": {
+          "general": {
+            "$ref": "#/components/schemas/RoleModels"
+          },
+          "project": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RoleModels"
+              }
+            ]
+          }
+        },
+        "required": [
+          "general",
+          "project"
         ],
         "type": "object"
       },
@@ -13703,6 +13815,10 @@
               "$ref": "#/components/schemas/Choice"
             },
             "type": "array"
+          },
+          "started": {
+            "description": "The conversation already has a session. Choosing a model of another provider, or going\nback to the account's, then starts a new one that is told the latest messages.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -13710,7 +13826,8 @@
           "models",
           "efforts",
           "modes",
-          "current"
+          "current",
+          "started"
         ],
         "type": "object"
       },
@@ -13815,6 +13932,40 @@
             "type": "object"
           }
         ]
+      },
+      "SetRoleModel": {
+        "properties": {
+          "choice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RoleModel",
+                "description": "Null clears the choice."
+              }
+            ]
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "project_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProjectId",
+                "description": "Absent or null for every project."
+              }
+            ]
+          }
+        },
+        "required": [
+          "command_id",
+          "choice"
+        ],
+        "type": "object"
       },
       "SetSecret": {
         "properties": {
@@ -31441,6 +31592,160 @@
         "tags": [
           "stream"
         ]
+      }
+    },
+    "/api/role-models": {
+      "get": {
+        "operationId": "role_models",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleModelsAnswer"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The model new Planner and designer conversations and tasks without a choice start on.",
+        "tags": [
+          "harnesses"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/role-models/{role}": {
+      "put": {
+        "operationId": "set_role_model",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Role"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetRoleModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleModelsAnswer"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: no such project"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "COMMAND_CONFLICT"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "SETTING_NOT_OFFERED: not in the CLI's catalog; HARNESS_UNAVAILABLE"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "HARNESS_START_FAILED"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Saves or clears one role's model. What is already open or running keeps its own.",
+        "tags": [
+          "harnesses"
+        ],
+        "x-shadows-timeout-ms": 35000
       }
     },
     "/api/runtime": {

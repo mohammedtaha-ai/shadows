@@ -4,6 +4,7 @@ mod listing;
 mod model;
 mod presets;
 mod probe;
+mod relay;
 mod slug;
 mod store;
 mod validation;
@@ -12,6 +13,7 @@ pub use error::ProvidersError;
 pub use model::{Provider, ProviderInput, ProviderModel, ProviderModelInput};
 pub use presets::{PresetRegion, ProviderPreset};
 pub use probe::{ListedModel, ProviderTest, ProviderTestOutcome, SavedProviderTest, TestRefusal};
+pub use relay::{RelayAnswer, RelayRequest};
 pub use slug::SlugBase;
 
 use core_db::Tx;
@@ -23,6 +25,7 @@ use store::ProvidersStore;
 pub struct Providers {
     store: ProvidersStore,
     secrets: Arc<Secrets>,
+    relay: reqwest::Client,
 }
 
 impl Providers {
@@ -30,6 +33,7 @@ impl Providers {
         Arc::new(Self {
             store: ProvidersStore::new(storage),
             secrets,
+            relay: Self::relay_client(),
         })
     }
 

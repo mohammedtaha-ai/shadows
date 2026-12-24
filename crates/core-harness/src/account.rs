@@ -110,6 +110,55 @@ impl Sessions {
         }
     }
 
+    /// The thread's session where `model` runs: the one `usual` opens, unless the model is of
+    /// another service, or the one the thread was on does not open any more.
+    pub(super) async fn reach(
+        &self,
+        thread: &ThreadId,
+        harness: &str,
+        model: &str,
+        has_images: bool,
+        usual: impl Future<Output = Result<OpenSession, OpenError>>,
+    ) -> Result<OpenSession, HarnessError> {
+        if harness != policy::CLAUDE_CODE {
+            return Ok(usual.await?);
+        }
+        if crate::split_provider_model(model).is_none() {
+            match usual.await.map_err(HarnessError::from) {
+                Ok(opened) if opened.runs(model) => return Ok(opened),
+                Ok(_)
+                | Err(HarnessError::SettingNotOffered { .. } | HarnessError::AylulKeyMissing(_)) => {
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        self.open_on(thread, model, has_images).await
+    }
+
+    /// Opens the thread's session where `model` runs, replacing an idle one elsewhere. When it
+    /// does not open, the thread stays where it was.
+    pub(super) async fn open_on(
+        &self,
+        thread: &ThreadId,
+        model: &str,
+        has_images: bool,
+    ) -> Result<OpenSession, HarnessError> {
+        let before = self.pick(thread, model);
+        let opened = match self.open_with_images(thread, has_images).await {
+            Ok(opened) => opened,
+            Err(error) => {
+                self.unpick(thread, before);
+                return Err(error.into());
+            }
+        };
+        if !opened.runs(model) {
+            // A turn or a waiting question holds the session that would be replaced.
+            self.unpick(thread, before);
+            return Err(HarnessError::ThreadBusy);
+        }
+        Ok(opened)
+    }
+
     /// Opens the thread's session for a turn. One already open under another known
     /// account is closed and resumed, so the CLI reads the new login; an unknown
     /// account, then or now, says nothing and keeps the process.

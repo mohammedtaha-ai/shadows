@@ -113,6 +113,9 @@ impl RunsStore {
         let Some(choice) = Self::executor_choice_in(tx, &before.id, task).await? else {
             return Ok(());
         };
+        if choice.chosen_by == crate::Chooser::Default {
+            return Ok(());
+        }
         let new = (after.parts(task).iter()).filter(|n| !before.parts(task).contains(n));
         for number in new {
             let Some(part) = (after.tasks.iter()).find(|t| t.content.number == *number) else {

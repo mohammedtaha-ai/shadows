@@ -99,6 +99,8 @@ pub enum LeaseError {
 pub struct OpenSession {
     pub session_id: String,
     pub aylul_usage: Option<super::AylulUsageSnapshot>,
+    /// The saved provider a Claude Code session runs on instead of the CLI's account.
+    pub(super) provider: Option<String>,
     pub how: &'static str,
     pub(super) connection: ManagedConnection,
     pub(super) generation: u64,
@@ -124,6 +126,8 @@ pub(super) struct Sessions {
     pub(super) tasks: Arc<super::tasks::Tasks>,
     pub(super) generations: AtomicU64,
     pub(super) setups: Setups,
+    pub(super) routes: super::route::Routes,
+    pub(super) passes: super::relay::Passes,
     pub(super) codex_check: super::codex_check::CodexCheck,
     /// Accounts a test signed the CLIs in to, answered instead of asking them.
     #[cfg(feature = "test-support")]
@@ -173,6 +177,8 @@ impl Sessions {
             commands: Arc::new(Commands::new()),
             tasks: Arc::new(super::tasks::Tasks::new()),
             generations: AtomicU64::new(0),
+            routes: super::route::Routes::default(),
+            passes: super::relay::Passes::default(),
             codex_check: super::codex_check::CodexCheck::default(),
             #[cfg(feature = "test-support")]
             signed_in: std::sync::Mutex::default(),
@@ -220,6 +226,7 @@ impl Sessions {
         self.offers.forget(thread);
         self.commands.forget(thread);
         self.tasks.forget(thread);
+        self.passes.revoke(thread);
         self.setups.forget(thread).await;
     }
 

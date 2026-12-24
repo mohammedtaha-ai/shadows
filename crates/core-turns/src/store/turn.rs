@@ -224,15 +224,21 @@ impl super::TurnsStore {
                         &ts,
                     )
                     .await?;
-                    let profile = Threads::profile_in(conn, &thread).await?;
-                    Harness::remember_settings_in(
-                        conn,
-                        &invocation[1],
-                        profile.as_deref(),
-                        &settings,
-                        &ts,
-                    )
-                    .await?;
+                    // What a task runs on says nothing of what the person talks to next.
+                    if !matches!(
+                        Threads::get_in(conn, &thread).await?.kind,
+                        core_threads::ThreadKind::Executor
+                    ) {
+                        let profile = Threads::profile_in(conn, &thread).await?;
+                        Harness::remember_settings_in(
+                            conn,
+                            &invocation[1],
+                            profile.as_deref(),
+                            &settings,
+                            &ts,
+                        )
+                        .await?;
+                    }
                     let outcome = serde_json::json!({
                         "operation_id": op.as_str(),
                         "entry_id": entry.id.as_str(),

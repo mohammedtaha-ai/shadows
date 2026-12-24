@@ -277,6 +277,10 @@ pub(crate) async fn answer(
                 "context_tokens": std::env::var("CLAUDE_CODE_MAX_CONTEXT_TOKENS").ok(),
                 "compact_window": std::env::var("CLAUDE_CODE_AUTO_COMPACT_WINDOW").ok(),
                 "has_token": std::env::var("ANTHROPIC_AUTH_TOKEN").is_ok_and(|v| !v.is_empty()),
+                "base_url": std::env::var("ANTHROPIC_BASE_URL").ok(),
+                "small_model": std::env::var("ANTHROPIC_DEFAULT_HAIKU_MODEL").ok(),
+                "pass": std::env::var("ANTHROPIC_AUTH_TOKEN")
+                    .ok().filter(|token| token.starts_with("shadows-")),
                 "claude": std::env::var("CLAUDE_CODE_EXECUTABLE")
                     .unwrap_or_default(),
                 "mcp": s.setup.mcp,
