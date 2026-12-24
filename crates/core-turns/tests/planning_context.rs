@@ -573,7 +573,11 @@ async fn an_over_budget_record_cuts_signatures_then_symbols_then_files() {
     assert!(full.cuts.is_empty());
     let record = |c: &core_harness::CarriedContext| {
         let text = c.text.split("## Code record").nth(1).unwrap();
-        text.split("\nSources").next().unwrap().len().div_ceil(4) as i64
+        text.split("\n\n## Code map")
+            .next()
+            .unwrap()
+            .len()
+            .div_ceil(4) as i64
     };
     let signed = f
         .compile_with([1_500, 8_000, record(&full) - 10, 3_000])
