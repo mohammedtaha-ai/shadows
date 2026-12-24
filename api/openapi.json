@@ -5334,6 +5334,8 @@
           "SECRETS_UNAVAILABLE",
           "AYLUL_KEY_MISSING",
           "AYLUL_NOT_CONFIGURED",
+          "SPEECH_NOT_CONFIGURED",
+          "SPEECH_PROVIDER_FAILED",
           "STAGE_BLOCKED",
           "DECISION_STALE",
           "INVALID_DECISION",
@@ -12353,6 +12355,18 @@
         ],
         "type": "object"
       },
+      "Recording": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
       "Relation": {
         "description": "One line of a diagram of the tables. `from` holds the first side of `kind`.",
         "properties": {
@@ -13602,6 +13616,254 @@
             "type": "object"
           }
         ]
+      },
+      "Speech": {
+        "properties": {
+          "listen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechProviderId"
+              }
+            ]
+          },
+          "listen_wav": {
+            "description": "The provider that hears takes no WebM, the browsers' own recording: send it WAV.",
+            "type": "boolean"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/SpeechProvider"
+            },
+            "type": "array"
+          },
+          "speak": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechProviderId",
+                "description": "`null`: the client speaks with the system's own voice."
+              }
+            ]
+          }
+        },
+        "required": [
+          "providers",
+          "listen_wav"
+        ],
+        "type": "object"
+      },
+      "SpeechChoice": {
+        "properties": {
+          "listen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechProviderId"
+              }
+            ]
+          },
+          "speak": {
+            "description": "A provider id, or `browser` for the system's own voice.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SpeechChoose": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SpeechChoice"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SpeechKey": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "value"
+        ],
+        "type": "object"
+      },
+      "SpeechLanguage": {
+        "enum": [
+          "auto",
+          "ar",
+          "en"
+        ],
+        "type": "string"
+      },
+      "SpeechProvider": {
+        "properties": {
+          "base_url": {
+            "description": "The fixed address of a hosted provider; the person's own for a local server.",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/SpeechProviderId"
+          },
+          "key_set": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/SpeechLanguage"
+          },
+          "max_chars": {
+            "description": "The longest text one `speak` takes.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "needs_key": {
+            "type": "boolean"
+          },
+          "ready": {
+            "description": "It can be used: it has its key, or is a local server the person saved.",
+            "type": "boolean"
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "speed": {
+            "description": "The playback rate the client applies: every provider speaks at its own pace.",
+            "format": "double",
+            "type": "number"
+          },
+          "stt_model": {
+            "type": "string"
+          },
+          "tts_model": {
+            "description": "`auto` lets Groq's model and voice follow the text's language.",
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "base_url",
+          "stt_model",
+          "tts_model",
+          "voice",
+          "language",
+          "speed",
+          "needs_key",
+          "key_set",
+          "saved",
+          "ready",
+          "max_chars"
+        ],
+        "type": "object"
+      },
+      "SpeechProviderId": {
+        "enum": [
+          "openai",
+          "groq",
+          "elevenlabs",
+          "minimax",
+          "local"
+        ],
+        "type": "string"
+      },
+      "SpeechProviderInput": {
+        "properties": {
+          "base_url": {
+            "description": "Read for the local server only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "$ref": "#/components/schemas/SpeechLanguage"
+          },
+          "speed": {
+            "format": "double",
+            "type": "number"
+          },
+          "stt_model": {
+            "type": "string"
+          },
+          "tts_model": {
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stt_model",
+          "tts_model",
+          "voice",
+          "language",
+          "speed"
+        ],
+        "type": "object"
+      },
+      "SpeechSave": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SpeechProviderInput"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SpeechTest": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ],
+        "type": "object"
       },
       "Spent": {
         "properties": {
@@ -15955,6 +16217,17 @@
         ],
         "type": "object"
       },
+      "Transcript": {
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
       "TurnSettings": {
         "description": "The settings a turn runs with. `effort` is `None` exactly\nwhen the model offers none.",
         "properties": {
@@ -16226,6 +16499,28 @@
             "type": "object"
           }
         ]
+      },
+      "Utterance": {
+        "properties": {
+          "provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechProviderId",
+                "description": "A provider to hear; without it the chosen one speaks."
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
       },
       "Variable": {
         "properties": {
@@ -29826,6 +30121,598 @@
           "meta"
         ],
         "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech": {
+      "get": {
+        "operationId": "speech_state",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/choice": {
+      "put": {
+        "operationId": "choose_speech",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechChoose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/providers/{id}": {
+      "put": {
+        "operationId": "save_speech_provider",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/providers/{id}/key": {
+      "delete": {
+        "operationId": "remove_speech_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "set_speech_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/providers/{id}/test": {
+      "post": {
+        "operationId": "test_speech_provider",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechTest"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/speak": {
+      "post": {
+        "operationId": "speak_text",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Utterance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 70000
+      }
+    },
+    "/api/speech/transcribe": {
+      "post": {
+        "operationId": "transcribe_speech",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Recording"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcript"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 190000
       }
     },
     "/api/streams": {

@@ -1,4 +1,5 @@
 // One job: the open microphone: its loudness and the recordings taken from it.
+import { toWav } from './wav'
 
 export class Microphone {
   private readonly stream: MediaStream
@@ -50,7 +51,13 @@ export class Microphone {
     this.recorder = recorder
   }
 
-  finish(): Promise<Blob> {
+  /** The recording, in the browser's own format, or as WAV for a provider that takes no other. */
+  async finish(wav = false): Promise<Blob> {
+    const recording = await this.stop()
+    return wav && recording.size > 0 ? toWav(recording) : recording
+  }
+
+  private stop(): Promise<Blob> {
     const recorder = this.recorder
     this.recorder = null
     if (recorder === null || recorder.state === 'inactive') return Promise.resolve(new Blob())

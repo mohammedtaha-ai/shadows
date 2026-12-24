@@ -9,6 +9,8 @@ use std::time::Duration;
 /// The largest recording taken: well over five minutes of compressed speech.
 pub const MAX_AUDIO_BYTES: usize = 10 * 1024 * 1024;
 const MAX_REPLY_BYTES: usize = 20 * 1024 * 1024;
+/// MiniMax sends its audio inside JSON, two letters a byte.
+const MAX_HEX_REPLY_BYTES: usize = 2 * MAX_REPLY_BYTES;
 const MAX_TRANSCRIPT_BYTES: usize = 1024 * 1024;
 
 pub(super) struct Endpoint {
@@ -71,14 +73,16 @@ impl Endpoint {
     }
 
     pub(super) async fn test(&self) -> SpeechTest {
-        let url = format!(
-            "{}/{}",
-            self.settings.base_url,
-            match self.settings.id {
-                SpeechProviderId::Elevenlabs => "voices",
-                _ => "models",
+        let base = &self.settings.base_url;
+        let url = match self.settings.id {
+            SpeechProviderId::Elevenlabs => format!("{base}/voices"),
+            // Its models are listed beside the chat API only.
+            SpeechProviderId::Minimax => {
+                let root = base.trim_end_matches("/v1");
+                format!("{root}/anthropic/v1/models?limit=1")
             }
-        );
+            _ => format!("{base}/models"),
+        };
         let answer = match Self::client(10) {
             Ok(client) => self.send(client.get(url)).await,
             Err(error) => Err(error),
@@ -117,7 +121,13 @@ impl Endpoint {
         }
         // Providers tell the format by the file's extension.
         let media = media_type.split(';').next().unwrap_or("").trim();
+        let minimax = self.settings.id == SpeechProviderId::Minimax;
         let extension = match media {
+            "audio/webm" | "video/webm" if minimax => {
+                return Err(SpeechError::Invalid(
+                    "MiniMax does not take WebM. Reload this window and record again.".into(),
+                ));
+            }
             "audio/webm" | "video/webm" => "webm",
             "audio/ogg" => "ogg",
             "audio/mp4" | "audio/x-m4a" | "audio/aac" => "m4a",
@@ -134,7 +144,7 @@ impl Endpoint {
             if elevenlabs { "model_id" } else { "model" },
             self.settings.stt_model.clone(),
         );
-        if self.settings.language != super::SpeechLanguage::Auto {
+        if self.settings.language != super::SpeechLanguage::Auto && !minimax {
             form = form.text(
                 if elevenlabs {
                     "language_code"
@@ -144,34 +154,25 @@ impl Endpoint {
                 self.settings.language.as_str(),
             );
         }
-        let path = if elevenlabs {
-            "speech-to-text"
-        } else {
-            "audio/transcriptions"
+        let path = match self.settings.id {
+            SpeechProviderId::Elevenlabs => "speech-to-text",
+            SpeechProviderId::Minimax => "speech_to_text",
+            _ => "audio/transcriptions",
         };
         let url = format!("{}/{path}", self.settings.base_url);
-        let mut response = self
-            // A small machine of the person's own transcribes slower than a hosted one.
-            .send(
-                Self::client(if self.settings.id == SpeechProviderId::Local {
-                    180
-                } else {
-                    60
-                })?
-                .post(url)
-                .multipart(form),
-            )
-            .await?;
-        let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(|_| unreachable_provider())? {
-            if body.len() + chunk.len() > MAX_TRANSCRIPT_BYTES {
-                return Err(unexpected());
-            }
-            body.extend_from_slice(&chunk);
+        // A small machine of the person's own transcribes slower than a hosted one.
+        let seconds = if self.settings.id == SpeechProviderId::Local {
+            180
+        } else {
+            60
+        };
+        let mut request = Self::client(seconds)?.post(url).multipart(form);
+        if minimax && self.settings.language != super::SpeechLanguage::Auto {
+            request = request.header("language", self.settings.language.as_str());
         }
-        serde_json::from_slice::<serde_json::Value>(&body)
-            .ok()
-            .and_then(|v| v.get("text")?.as_str().map(|t| t.trim().to_owned()))
+        let answer = json(self.send(request).await?, MAX_TRANSCRIPT_BYTES).await?;
+        (answer.get("text").and_then(|t| t.as_str()))
+            .map(|text| text.trim().to_owned())
             .ok_or_else(unexpected)
     }
 
@@ -185,6 +186,9 @@ impl Endpoint {
         }
         let arabic = text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
         let s = &self.settings;
+        if s.id == SpeechProviderId::Minimax {
+            return self.speak_minimax(text, arabic).await;
+        }
         let request = match s.id {
             SpeechProviderId::Elevenlabs => {
                 let mut body = serde_json::json!({ "text": text, "model_id": s.tts_model });
@@ -239,6 +243,87 @@ impl Endpoint {
                 taken: 0,
             }),
         })
+    }
+}
+
+impl Endpoint {
+    /// MiniMax answers whole, as hex inside JSON, and names a refusal there under HTTP 200.
+    async fn speak_minimax(&self, text: &str, arabic: bool) -> Result<SpeechAudio, SpeechError> {
+        let s = &self.settings;
+        let voice = if arabic {
+            "Arabic_CalmWoman"
+        } else {
+            "English_expressive_narrator"
+        };
+        let language = match s.language {
+            super::SpeechLanguage::Ar => "Arabic",
+            super::SpeechLanguage::En => "English",
+            super::SpeechLanguage::Auto => "auto",
+        };
+        let request = Self::client(60)?
+            .post(format!("{}/t2a_v2", s.base_url))
+            .json(&serde_json::json!({
+                "model": s.tts_model, "text": text, "stream": false,
+                "language_boost": language, "output_format": "hex",
+                "voice_setting": { "voice_id": or_auto(&s.voice, voice) },
+                "audio_setting": { "format": "mp3" },
+            }));
+        let answer = json(self.send(request).await?, MAX_HEX_REPLY_BYTES).await?;
+        match answer["base_resp"]["status_code"].as_i64() {
+            Some(0) => {}
+            Some(1004 | 2049) => return Err(self.refused("refused the key.")),
+            Some(1002 | 1039) => {
+                return Err(self.refused("says the usage limit is reached. Try again shortly."));
+            }
+            Some(code) => return Err(self.refused(&format!("answered with error {code}."))),
+            None => return Err(unexpected()),
+        }
+        let audio = (answer["data"]["audio"].as_str())
+            .filter(|audio| !audio.is_empty())
+            .and_then(from_hex)
+            .ok_or_else(unexpected)?;
+        Ok(SpeechAudio {
+            media_type: "audio/mpeg".into(),
+            chunks: Box::pin(Once(Some(audio))),
+        })
+    }
+
+    fn refused(&self, why: &str) -> SpeechError {
+        SpeechError::Provider(format!("{} {why}", self.settings.label))
+    }
+}
+
+/// A provider's JSON answer, refused past `most` bytes.
+async fn json(
+    mut response: reqwest::Response,
+    most: usize,
+) -> Result<serde_json::Value, SpeechError> {
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| unreachable_provider())? {
+        if body.len() + chunk.len() > most {
+            return Err(unexpected());
+        }
+        body.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&body).map_err(|_| unexpected())
+}
+
+fn from_hex(text: &str) -> Option<Vec<u8>> {
+    let digit = |b: u8| char::from(b).to_digit(16);
+    (text.len() % 2 == 0).then_some(())?;
+    (text.as_bytes().chunks_exact(2))
+        .map(|pair| u8::try_from(digit(pair[0])? * 16 + digit(pair[1])?).ok())
+        .collect()
+}
+
+/// Audio that arrived whole, as the one chunk of a stream.
+struct Once(Option<Vec<u8>>);
+
+impl Stream for Once {
+    type Item = Result<Vec<u8>, SpeechError>;
+
+    fn poll_next(mut self: Pin<&mut Self>, _: &mut Context<'_>) -> Poll<Option<Self::Item>> {
+        Poll::Ready(self.0.take().map(Ok))
     }
 }
 

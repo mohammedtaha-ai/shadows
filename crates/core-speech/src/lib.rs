@@ -64,6 +64,7 @@ impl SpeechService {
         Ok(Speech {
             providers,
             listen,
+            listen_wav: listen == Some(SpeechProviderId::Minimax),
             speak,
         })
     }

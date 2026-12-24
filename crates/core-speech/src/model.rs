@@ -1,4 +1,4 @@
-//! Speech types: the four provider presets, their settings and the rules for them.
+//! Speech types: the provider presets, their settings and the rules for them.
 use super::SpeechError;
 use futures_core::stream::BoxStream;
 
@@ -10,6 +10,7 @@ pub enum SpeechProviderId {
     Openai,
     Groq,
     Elevenlabs,
+    Minimax,
     Local,
 }
 
@@ -85,6 +86,8 @@ pub struct SpeechChoice {
 pub struct Speech {
     pub providers: Vec<SpeechProvider>,
     pub listen: Option<SpeechProviderId>,
+    /// The provider that hears takes no WebM, the browsers' own recording: send it WAV.
+    pub listen_wav: bool,
     /// `null`: the client speaks with the system's own voice.
     pub speak: Option<SpeechProviderId>,
 }
@@ -102,13 +105,20 @@ pub struct SpeechAudio {
 }
 
 impl SpeechProviderId {
-    pub const ALL: [Self; 4] = [Self::Openai, Self::Groq, Self::Elevenlabs, Self::Local];
+    pub const ALL: [Self; 5] = [
+        Self::Openai,
+        Self::Groq,
+        Self::Elevenlabs,
+        Self::Minimax,
+        Self::Local,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Openai => "openai",
             Self::Groq => "groq",
             Self::Elevenlabs => "elevenlabs",
+            Self::Minimax => "minimax",
             Self::Local => "local",
         }
     }
@@ -147,6 +157,14 @@ impl SpeechProviderId {
                 "eleven_flash_v2_5",
                 "JBFqnCBsd6RMkjVDRZzb",
                 4096,
+            ),
+            Self::Minimax => (
+                "MiniMax",
+                "https://api.minimax.io/v1",
+                "asr-1.0",
+                "speech-2.8-turbo",
+                "auto",
+                3000,
             ),
             Self::Local => (
                 "Local server",

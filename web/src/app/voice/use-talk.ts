@@ -2,7 +2,7 @@
 // reply sentence by sentence as it arrives, and give way the moment they speak.
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { transcribe } from '@/api/speech'
+import { speechQuery, transcribe } from '@/api/speech'
 import { sentences, spoken } from './clean-text'
 import { Microphone } from './microphone'
 import { say, stopSpeaking, useSpeaking } from './speaker'
@@ -118,7 +118,7 @@ export function useTalk(reply: HeardReply, send: (words: string) => boolean) {
     const finish = async () => {
       setMic('writing')
       try {
-        const words = await transcribe(await open.finish())
+        const words = await transcribe(await open.finish(client.getQueryData(speechQuery.queryKey)?.listen_wav))
         if (microphone.current !== open) return
         setBefore(latest.current.op)
         if (words === '') return setMic('listening')
@@ -152,7 +152,7 @@ export function useTalk(reply: HeardReply, send: (words: string) => boolean) {
       }
     }, TICK_MS)
     return () => clearInterval(tick)
-  }, [on, ear, opened, interrupt])
+  }, [on, ear, opened, interrupt, client])
 
   useEffect(() => {
     if (!on) return

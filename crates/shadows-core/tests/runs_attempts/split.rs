@@ -108,9 +108,10 @@ async fn a_divided_task_runs_as_its_parts_and_closes_after_them() {
     // Only its own file: the other part may run beside it.
     let first = runs.start("one".into(), &f.workflow, 1, one).await.unwrap();
     assert_eq!(first.state, AttemptState::Running);
+    let sibling = runs.task(&f.workflow, 1, two).await.unwrap().start;
     assert!(
-        runs.task(&f.workflow, 1, two).await.unwrap().start.allowed,
-        "its sibling may start meanwhile"
+        sibling.allowed,
+        "its sibling may start meanwhile: {sibling:?}"
     );
     let undo = runs.unsplit_task("undo".into(), &f.workflow, 1, 3).await;
     assert!(matches!(undo, Err(RunsError::SplitRefused(_))), "{undo:?}");

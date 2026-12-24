@@ -100,3 +100,38 @@ async fn groq_speaks_arabic_with_its_arabic_model_and_refuses_long_text() {
     assert!(seen.contains(r#""model":"canopylabs/orpheus-arabic-saudi""#));
     assert!(seen.contains(r#""voice":"lulwa""#));
 }
+
+#[tokio::test]
+async fn minimax_gets_wav_and_answers_audio_inside_json() {
+    let (url, seen) = server("application/json", r#"{"text":"مرحبا"}"#).await;
+    let minimax = endpoint(SpeechProviderId::Minimax, url, "k");
+    let webm = minimax.transcribe(b"sound".to_vec(), "audio/webm").await;
+    assert!(matches!(webm, Err(SpeechError::Invalid(_))));
+    let text = minimax.transcribe(b"sound".to_vec(), "audio/wav").await;
+    assert_eq!(text.unwrap(), "مرحبا");
+    let seen = seen.await.unwrap();
+    assert!(seen.contains("POST /v1/speech_to_text"), "{seen}");
+    assert!(seen.contains("\r\nlanguage: ar\r\n"), "{seen}");
+
+    let spoken = r#"{"data":{"audio":"4944330a"},"base_resp":{"status_code":0}}"#;
+    let (url, seen) = server("application/json", spoken).await;
+    let mut audio = (endpoint(SpeechProviderId::Minimax, url, "k")
+        .speak("مرحبا")
+        .await)
+        .unwrap();
+    let first = std::future::poll_fn(|cx| audio.chunks.as_mut().poll_next(cx)).await;
+    assert_eq!(first.unwrap().unwrap(), b"ID3\n");
+    let seen = seen.await.unwrap();
+    assert!(seen.contains(r#""voice_id":"Arabic_CalmWoman""#), "{seen}");
+    assert!(seen.contains(r#""language_boost":"Arabic""#), "{seen}");
+
+    // A refusal comes under HTTP 200.
+    let refusal = r#"{"base_resp":{"status_code":1004,"status_msg":"login fail"}}"#;
+    let (url, _) = server("application/json", refusal).await;
+    let refused = endpoint(SpeechProviderId::Minimax, url, "k")
+        .speak("hi")
+        .await;
+    assert!(
+        matches!(refused, Err(SpeechError::Provider(why)) if why == "MiniMax refused the key.")
+    );
+}

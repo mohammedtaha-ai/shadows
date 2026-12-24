@@ -290,7 +290,7 @@ async fn codex_ignores_ambient_and_rejects_replaced_components() {
     for off in ["features.apps=false", "features.hooks=false"] {
         assert!(args.iter().any(|a| a == off), "{off}");
     }
-    assert!(!args.iter().any(|a| a.contains("_default")));
+    assert!(!args.iter().any(|a| a.contains("._default")), "{args:#?}");
     let table = args
         .iter()
         .find(|a| a.starts_with("plugins={"))

@@ -15,6 +15,7 @@ const HINTS: Record<SpeechProviderId, string> = {
   groq: 'Fast and inexpensive. Get a key at console.groq.com.',
   openai: 'A key from platform.openai.com, billed by use.',
   elevenlabs: 'The most natural Arabic voices. A key from elevenlabs.io.',
+  minimax: 'Hears and speaks Arabic and English. A key from platform.minimax.io; an M Plan includes speech.',
   local: 'Runs on this machine and keeps your audio here. From the Shadows folder: uv run scripts/local-voice.py',
 }
 
@@ -42,7 +43,7 @@ export function VoiceSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: 
           <p className="font-medium">Speaking to Shadows needs a speech provider.</p>
           <p className="text-muted-foreground">Replies can already be read aloud with this device’s own voice. To talk, the two easiest ways:</p>
           <ol className="list-decimal space-y-1 ps-5 text-muted-foreground">
-            <li>Paste a Groq key below (console.groq.com).</li>
+            <li>Paste a Groq key (console.groq.com) or a MiniMax key (platform.minimax.io) below.</li>
             <li>Or run a local server, then save “Local server” below: <code dir="ltr" className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">uv run scripts/local-voice.py</code></li>
           </ol>
         </div>
@@ -90,7 +91,7 @@ export function VoiceSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: 
   )
 }
 
-const ORDER: readonly SpeechProviderId[] = ['groq', 'local', 'openai', 'elevenlabs']
+const ORDER: readonly SpeechProviderId[] = ['groq', 'minimax', 'local', 'openai', 'elevenlabs']
 
 function ProviderSettings({ provider, onSpeech, onUnsavedChange }: {
   provider: SpeechProvider
