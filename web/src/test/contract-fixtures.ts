@@ -60,7 +60,7 @@ export function visionProposalEntry(id: string, proposal: VisionProposal): Threa
 
 /** One offered value; the label defaults to the id. */
 export function choice(id: string, label = id): Choice {
-  return { id, label, description: null, enabled: true, reason: null }
+  return { id, label, description: null, enabled: true, reason: null, provider: null }
 }
 
 export const claudeHarness: HarnessInfo = {
@@ -120,6 +120,7 @@ export const fakeChoices: SessionChoices = {
   efforts: [choice('low'), choice('high'), choice('max')],
   modes: [choice('acceptEdits', 'Accept edits'), choice('auto', 'Auto')],
   current: { model: 'fake-large', mode: 'acceptEdits', effort: 'high' },
+  started: false,
 }
 
 export function projectWithModes(modes: Record<string, string[]>): Project {

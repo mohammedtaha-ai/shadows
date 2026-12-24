@@ -92,7 +92,8 @@ pub use core_grants::{Grant, GrantId, GrantKind, Grants, GrantsError};
 pub use core_harness::{
     AylulConfig, AylulUsageSnapshot, CarriedContext, CatalogModel, ContextSource, Forget,
     GuideTopic, Harness, HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError,
-    OpenSession, PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
+    OpenSession, PermissionAnswer, PermissionOption, RELAY_PATH, RememberedSettings, Role,
+    RoleModel, RoleModels, WaitingPermission, model_name, provider_model_id, split_provider_model,
 };
 pub use core_instructions::{DesignerInstructions, Instructions, InstructionsVersion};
 pub use core_messages::{
@@ -121,7 +122,8 @@ pub use core_projects::{
 };
 pub use core_providers::{
     ListedModel, PresetRegion, Provider, ProviderInput, ProviderModel, ProviderModelInput,
-    ProviderPreset, ProviderTest, ProviderTestOutcome, Providers, SavedProviderTest, TestRefusal,
+    ProviderPreset, ProviderTest, ProviderTestOutcome, Providers, RelayRequest, SavedProviderTest,
+    TestRefusal,
 };
 pub use core_runtime::{RuntimeInstanceId, StopKind};
 pub use core_secrets::{EnvEntry, KeySource, SecretKey, Secrets, SecretsError};

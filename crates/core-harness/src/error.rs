@@ -14,7 +14,7 @@ pub enum HarnessError {
     AylulProfileNotFound(String),
     #[error("AYLUL is not configured")]
     AylulNotConfigured,
-    #[error("AYLUL key is missing: {0}")]
+    #[error("no key is saved for {0}: add it in Settings, Providers")]
     AylulKeyMissing(String),
     #[error("encrypted environment storage is unavailable")]
     SecretsUnavailable,

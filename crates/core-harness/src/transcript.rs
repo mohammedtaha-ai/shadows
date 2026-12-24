@@ -63,6 +63,9 @@ impl Sessions {
     fn transcript(&self, harness: &str, cwd: &Path, session: &str) -> Option<Transcript> {
         match harness {
             policy::CLAUDE_CODE => {
+                if let Some(theirs) = self.provider_transcript(cwd, session) {
+                    return Some(theirs);
+                }
                 let spec = self.adapter.process_spec(cwd);
                 let home_var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
                 let config = spec

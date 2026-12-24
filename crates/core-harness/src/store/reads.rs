@@ -145,8 +145,7 @@ impl HarnessStore {
             "SELECT usage_agent_slug AS agent_slug, usage_provider_slug AS provider_slug,
                 usage_provider_name AS provider_name, usage_label AS label,
                 usage_preset AS preset, requested_model AS model
-             FROM agent_invocation WHERE operation_id=? AND harness_kind='aylul'
-                AND usage_provider_slug IS NOT NULL",
+             FROM agent_invocation WHERE operation_id=? AND usage_provider_slug IS NOT NULL",
         )
         .bind(op)
         .fetch_optional(conn)
@@ -158,7 +157,7 @@ impl HarnessStore {
                 provider_name,
                 label,
                 preset,
-                model,
+                model: crate::model_name(&model).to_owned(),
             },
         ))
     }

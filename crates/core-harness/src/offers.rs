@@ -39,15 +39,22 @@ impl Offers {
     pub(super) fn record(&self, thread: &ThreadId, options: &Offered) -> Offered {
         let mut offered = options.clone();
         if let Some((models, default)) = self.models.lock().expect("model rules").get(thread) {
+            // The adapter names a provider's model as the provider does; Shadows names its
+            // provider too.
+            let ours = |name: &str| models.iter().find(|id| crate::model_name(id) == name);
             let mut seen = std::collections::BTreeSet::new();
-            offered.models.retain(|m| {
-                m.id != "default" && models.contains(&m.id) && seen.insert(m.id.clone())
+            offered.models.retain_mut(|model| {
+                let Some(id) = ours(&model.id).filter(|_| model.id != "default") else {
+                    return false;
+                };
+                model.label = std::mem::replace(&mut model.id, id.clone());
+                seen.insert(model.id.clone())
             });
-            for model in &mut offered.models {
-                model.label = model.id.clone();
-            }
-            if !models.contains(&offered.current.model) {
-                offered.current.model = default.clone();
+            offered.current.model = ours(&offered.current.model).unwrap_or(default).clone();
+            if crate::split_provider_model(default).is_some() {
+                offered.efforts.clear();
+                offered.current.effort = None;
+                offered.ids.effort = None;
             }
         }
         self.latest

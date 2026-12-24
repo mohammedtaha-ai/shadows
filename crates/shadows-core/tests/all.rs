@@ -50,6 +50,7 @@ mod planner_permissions;
 mod project_assistant;
 mod project_contract;
 mod project_state_next;
+mod provider_sessions;
 mod ready_groups;
 mod recovery;
 mod run_admission;

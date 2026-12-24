@@ -1,3 +1,4 @@
+import { plainModel } from '@/api/model-groups'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { HarnessInfo } from '@/api/harnesses'
@@ -69,7 +70,7 @@ export function VersionLine({
     <div className="space-y-1">
       <p className="text-xs text-muted-foreground">
         v{version} · from {conversationNode}
-        {writtenBy.model ? ` · ${writtenBy.model}` : ''}
+        {writtenBy.model ? ` · ${plainModel(writtenBy.model)}` : ''}
         {cli ? ` · ${cli}` : ''}
       </p>
       {reason !== null && (

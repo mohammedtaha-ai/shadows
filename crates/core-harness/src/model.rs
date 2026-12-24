@@ -12,6 +12,22 @@ pub struct CatalogModel {
     #[schema(required)]
     pub description: Option<String>,
     pub efforts: Vec<shadows_agent::choices::Choice>,
+    /// The saved provider this model runs on, by name; null for the CLI's own account.
+    #[schema(required)]
+    pub provider: Option<String>,
+}
+
+impl From<CatalogModel> for shadows_agent::choices::Choice {
+    fn from(model: CatalogModel) -> Self {
+        Self {
+            id: model.id,
+            label: model.label,
+            description: model.description,
+            enabled: true,
+            reason: None,
+            provider: model.provider,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, utoipa::ToSchema)]

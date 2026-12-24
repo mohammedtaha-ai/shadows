@@ -98,7 +98,11 @@ impl Harness {
         self.sessions
             .setups
             .expect_executor(thread, ExecutorSession { scope: grant });
-        let opened = self.sessions.open(thread).await?;
+        let opened = if context.harness == policy::CLAUDE_CODE {
+            self.sessions.open_on(thread, &model, false).await?
+        } else {
+            self.sessions.open(thread).await?
+        };
         let refused = |what: &str, error: String| OpenError::Start(format!("{what}: {error}"));
         let offered = self
             .sessions
