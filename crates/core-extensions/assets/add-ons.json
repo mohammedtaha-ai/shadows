@@ -1,0 +1,104 @@
+[
+  {
+    "id": "playwright",
+    "name": "Playwright browser",
+    "gives": "A browser the agent opens, clicks and photographs, to see the screens it made and try them as a person would.",
+    "license": "Apache-2.0",
+    "source": "https://github.com/microsoft/playwright-mcp",
+    "server": "playwright",
+    "run": { "program": "npx", "args": ["-y", "@playwright/mcp@latest", "--isolated"] },
+    "needs": [{ "program": "npx", "install": "Install Node.js from https://nodejs.org" }],
+    "roles": ["planner", "designer", "executor", "aylul"],
+    "settings": [{ "id": "headless", "label": "Without a window", "default": true, "args": ["--headless"] }],
+    "use": "A browser: open the running app or a local file, read its snapshot, click through it and take screenshots. Look at a screen after you build or change it."
+  },
+  {
+    "id": "chrome-devtools",
+    "name": "Chrome DevTools",
+    "gives": "The console, the network, performance traces and page audits of a real Chrome, for finding why a page is slow or broken.",
+    "license": "BSD-3-Clause",
+    "source": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+    "server": "chrome-devtools",
+    "run": { "program": "npx", "args": ["-y", "chrome-devtools-mcp@latest", "--no-usage-statistics", "--isolated"] },
+    "needs": [
+      { "program": "npx", "install": "Install Node.js from https://nodejs.org" },
+      { "program": "google-chrome", "or": ["google-chrome-stable", "chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"], "install": "Install Chrome from https://www.google.com/chrome" }
+    ],
+    "roles": ["executor", "designer"],
+    "settings": [{ "id": "headless", "label": "Without a window", "default": true, "args": ["--headless"] }],
+    "use": "Chrome's own tools: console messages, network requests, performance traces and audits of a page. Use them to find a cause, not to browse."
+  },
+  {
+    "id": "shadcn",
+    "name": "Component registries",
+    "gives": "Ready React components from shadcn/ui and Magic UI: the agent searches them, reads their code and adds them instead of drawing each from nothing.",
+    "license": "MIT",
+    "source": "https://ui.shadcn.com/docs/mcp",
+    "server": "shadcn",
+    "run": { "program": "npx", "args": ["-y", "shadcn@latest", "mcp"] },
+    "folder_without": {
+      "file": "components.json",
+      "files": {
+        "components.json": {
+          "$schema": "https://ui.shadcn.com/schema.json",
+          "style": "new-york",
+          "rsc": false,
+          "tsx": true,
+          "tailwind": { "config": "", "css": "src/index.css", "baseColor": "neutral", "cssVariables": true },
+          "aliases": { "components": "@/components", "utils": "@/lib/utils" },
+          "registries": { "@magicui": "https://magicui.design/r/{name}.json" }
+        }
+      }
+    },
+    "needs": [{ "program": "npx", "install": "Install Node.js from https://nodejs.org" }, { "program": "node", "install": "Install Node.js from https://nodejs.org" }],
+    "roles": ["designer", "executor", "planner"],
+    "settings": [],
+    "use": "Component registries: search @shadcn (standard controls) and @magicui (animated and marketing pieces) before you draw a component. The tools answer what an item is, not its code: read that at https://ui.shadcn.com/r/styles/new-york-v4/<name>.json or https://magicui.design/r/<name>.json before you use it. If the project's own components.json does not name @magicui, add \"@magicui\": \"https://magicui.design/r/{name}.json\" to its registries."
+  },
+  {
+    "id": "context7",
+    "name": "Library documentation",
+    "gives": "Current documentation and examples of the exact library version, instead of what the model remembers.",
+    "license": "MIT",
+    "source": "https://github.com/upstash/context7",
+    "server": "context7",
+    "run": { "program": "npx", "args": ["-y", "@upstash/context7-mcp@latest"] },
+    "secrets": [{ "name": "CONTEXT7_API_KEY", "required": false, "about": "Works without one, with lower limits. A free key is at context7.com/dashboard." }],
+    "needs": [{ "program": "npx", "install": "Install Node.js from https://nodejs.org" }],
+    "roles": ["planner", "designer", "executor", "aylul"],
+    "settings": [],
+    "use": "Library documentation: resolve the library's id, then ask for the topic. Check an API here before you decide on it or write against it."
+  },
+  {
+    "id": "computer-use",
+    "name": "Computer use",
+    "gives": "The mouse, the keyboard and the windows of this computer, for desktop apps that have no other way in.",
+    "license": "MIT",
+    "source": "https://github.com/trycua/cua/tree/main/libs/cua-driver",
+    "server": "computer",
+    "run": { "program": "cua-driver", "args": ["mcp"] },
+    "installs_on_machine": true,
+    "asks": true,
+    "needs": [{
+      "program": "cua-driver",
+      "install": "/bin/bash -c \"$(curl -fsSL https://cua.ai/driver/install.sh)\"",
+      "install_windows": "irm https://cua.ai/driver/install.ps1 | iex"
+    }],
+    "roles": ["aylul", "designer"],
+    "settings": [],
+    "use": "This computer's apps and windows. Use it only for what the person asked, on the app they named, and prefer the browser tools for a web page."
+  },
+  {
+    "id": "codebase-memory",
+    "name": "Code graph",
+    "gives": "A graph of the whole codebase, who calls what and how parts connect, beside Shadows' own index. For a large or unfamiliar project.",
+    "license": "MIT",
+    "source": "https://github.com/DeusData/codebase-memory-mcp",
+    "server": "codebase-memory",
+    "run": { "program": "npx", "args": ["-y", "codebase-memory-mcp@latest"] },
+    "needs": [{ "program": "npx", "install": "Install Node.js from https://nodejs.org" }],
+    "roles": ["planner", "executor"],
+    "settings": [],
+    "use": "A graph of the code: index the repository once, then ask it for callers, paths and architecture. Ask Shadows' code_where first for where something is."
+  }
+]

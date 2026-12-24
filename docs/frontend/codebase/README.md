@@ -64,7 +64,9 @@ boundaries do not exempt their sources from the other architecture rules.
 |---|---|---|---|---|
 | `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/, app/home/, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/, app/home/, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, galaxy, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions` |
 | `galaxy` | `app/galaxy/**` | `app/galaxy/galaxy-page.tsx` | `app/galaxy/contract.yaml` | `api, ui, shared` |
-| `extensions` | `app/extensions/**` | `app/extensions/extensions-page.tsx` | `app/extensions/contract.yaml` | `api, ui, shared, navigation` |
+| `extensions` | `app/extensions/**` | `app/extensions/extensions-page.tsx, app/extensions/add-ons-page.tsx` | `app/extensions/contract.yaml` | `api, ui, shared, navigation` |
+| `environment` | `app/environment/**` | `app/environment/index.ts` | `-` | `api, stream, ui, shared` |
+| `terminal` | `app/terminal/**` | `app/terminal/index.ts` | `-` | `api, ui, shared` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
 | `api` | `api/**` | `api/*` | `api/contract.yaml` | `-` |
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api` |

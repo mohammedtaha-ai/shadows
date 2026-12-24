@@ -26,7 +26,7 @@
 use std::net::IpAddr;
 
 use axum::extract::{Request, State};
-use axum::http::{Method, header};
+use axum::http::{HeaderMap, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
@@ -73,6 +73,28 @@ fn foreign(request: &Request, allowed: &[String]) -> Option<&'static str> {
     }
 }
 
+/// Why a terminal is refused to this request. A terminal is a shell on this computer, so it is
+/// held to more than the other routes, which take any address: `Host` must name this computer
+/// itself. The origin was checked before any route ran.
+pub(super) fn beyond_this_machine(headers: &HeaderMap) -> Option<Failure> {
+    let here = headers
+        .get(header::HOST)
+        .and_then(|host| host.to_str().ok())
+        .is_some_and(|host| local_or_literal(host) && loopback(host));
+    (!here).then(|| Failure::origin_refused("a terminal opens only from this computer"))
+}
+
+fn loopback(host: &str) -> bool {
+    let name = match host.strip_prefix('[') {
+        Some(rest) => rest.split(']').next().unwrap_or_default(),
+        None => host.rsplit_once(':').map_or(host, |(name, _)| name),
+    };
+    match name.parse::<IpAddr>() {
+        Ok(address) => address.is_loopback(),
+        Err(_) => true,
+    }
+}
+
 /// `host` (with or without a port) is `localhost`, a name under it, or an IP
 /// address literal.
 fn local_or_literal(host: &str) -> bool {
@@ -90,4 +112,24 @@ fn local_or_literal(host: &str) -> bool {
     };
     let name = name.to_ascii_lowercase();
     name == "localhost" || name.ends_with(".localhost") || name.parse::<IpAddr>().is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_terminal_is_refused_to_another_host() {
+        let refused = |host: &str| {
+            let headers = HeaderMap::from_iter([(header::HOST, host.parse().unwrap())]);
+            beyond_this_machine(&headers).is_some()
+        };
+        for host in ["localhost:4318", "127.0.0.1:4318", "[::1]:4318"] {
+            assert!(!refused(host), "{host}");
+        }
+        for host in ["192.168.1.4:4318", "evil.example", "0.0.0.0:4318"] {
+            assert!(refused(host), "{host}");
+        }
+        assert!(beyond_this_machine(&HeaderMap::new()).is_some());
+    }
 }

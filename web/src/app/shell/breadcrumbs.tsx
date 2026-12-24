@@ -22,7 +22,7 @@ function useCrumbs(): Crumb[] {
   if (pathname === '/projects') return [{ key: 'projects', label: 'Projects' }]
   if (pathname.startsWith('/extensions')) {
     const root: Crumb = { key: 'capabilities', label: 'Capabilities' }
-    return [root, { key: 'page', label: pathname.endsWith('/library') ? 'Shadows library' : 'Claude Code and Codex' }]
+    return [root, { key: 'page', label: pathname.endsWith('/library') ? 'Shadows library' : pathname.endsWith('/add-ons') ? 'Add-ons' : 'Claude Code and Codex' }]
   }
   if (pathname.startsWith('/aylul')) {
     const root: Crumb = { key: 'aylul', label: 'AYLUL', link: content => <Link to="/aylul">{content}</Link> }

@@ -11,6 +11,8 @@ status: current
 source: crates/core-extensions/src
 
 modules:
+  add_ons.rs: the ready add-ons of assets/add-ons.json and each project's switches over them by role
+  store/add_ons.rs: Persist a project's add-on choices.
   native_access.rs: Resolve plugin grants with their per-role skill exclusions.
   store/native_access.rs: Persist plugin decisions, skill exclusions and package generations.
   native_changes.rs: Supervise explicit provider changes with durable command identity.
@@ -142,6 +144,11 @@ shared_in_transaction:
   remove_agent_in: Agent enablements removed in the caller write.
 
 obligations:
+  - rule: >
+      An add-on is off until a project switches it on for a role, and only that role's
+      sessions open with it. It is given the project values its entry names and no other. One
+      whose program this machine lacks is not started, and the agent is told how to install it.
+    tested_by: an_add_on_opens_only_for_its_role_with_only_its_own_secret
   - rule: Codex changes require the configured profile, an unambiguous reviewed package and version, and a matching installed-state observation to confirm success.
     tested_by: [switched_profile_rejects_reviewed_install, mismatched_codex_success_is_not_a_confirmed_install, missing_codex_success_is_not_a_confirmed_install]
   - rule: A catalog read times out at 15 seconds, except the Codex marketplace read at 120 seconds (Codex pages OpenAI's remote catalog first), a change at 90 seconds, and a timed-out child is terminated and reaped. Each CLI and request holds its own slot, so a stalled Codex read blocks neither Claude, conversations nor the database writer.

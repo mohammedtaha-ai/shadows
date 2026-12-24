@@ -146,6 +146,16 @@ impl CodexProgram {
         Ok(())
     }
 
+    /// Codex drops names holding KEY, SECRET or TOKEN from its shell's environment, which are
+    /// what a project's secrets are called. The rest of this environment is a short list
+    /// Shadows wrote, and the grant's own name stays excluded.
+    pub fn keep_project_env(spec: &mut ProcessSpec) {
+        spec.args.extend([
+            "-c".into(),
+            "shell_environment_policy.ignore_default_excludes=true".into(),
+        ]);
+    }
+
     /// Launches the app-server without the credentials of a thread grant.
     pub fn catalog_spec(&self, cwd: &Path) -> Result<ProcessSpec, ConnectionError> {
         let project = cwd
@@ -350,7 +360,8 @@ fn planner_server(setup: &SessionSetup) -> Result<(&str, &str), ConnectionError>
             "Codex needs one Shadows HTTP MCP server",
         ));
     };
-    if !setup.codex_designer && !setup.full && setup.mcp.len() != 1 {
+    let own = setup.mcp.len() - setup.optional_servers.len().min(setup.mcp.len() - 1);
+    if !setup.codex_designer && !setup.full && own != 1 {
         return Err(ConnectionError::Protocol(
             "Codex needs one Shadows HTTP MCP server",
         ));

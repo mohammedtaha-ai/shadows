@@ -9,6 +9,7 @@
 - A failed or stopped task goes back to the person: start it again only when they ask. task_start_status says whether it can start now. Go on with independent tasks.
 - A contract conflict arrives while the executor may still run: see which tasks it touches, task_stop those, tell the person, and correct the contract in the plan's next version.
 - task_runs lists attempts that still hold files. task_stop stops one.
+- Start the dev server with environment_run, never in your own shell; environment_output shows why it failed.
 - Tasks running together share build outputs, databases and ports: say in their instructions which task runs a shared build or test. Run a check no executor could run yourself, once those tasks ended.
 - project_git_init makes the folder a repository when Start says it is not one.
 - project_recheck reruns the checks of every done task when the person asks. A plan that completes starts one by itself.

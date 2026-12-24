@@ -154,6 +154,8 @@ struct Inner {
     code: Codebase,
     /// Compares an attempt's code with its contract: the `contract` check.
     code_record: CodeRecord,
+    /// The variables and secrets a check runs with.
+    environment: project_environment::Environment,
     /// Replaces the first prompt, so a test can script the fake adapter.
     prompt: Mutex<Option<String>>,
 }
@@ -177,6 +179,7 @@ impl Runs {
         threads: Arc<Threads>,
         code: Codebase,
         code_record: CodeRecord,
+        environment: project_environment::Environment,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -197,6 +200,7 @@ impl Runs {
                 threads,
                 code,
                 code_record,
+                environment,
                 prompt: Mutex::new(None),
             }),
         }

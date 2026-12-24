@@ -308,6 +308,30 @@ impl From<core_secrets::SecretsError> for CoreError {
     }
 }
 
+impl From<project_environment::EnvironmentError> for CoreError {
+    fn from(error: project_environment::EnvironmentError) -> Self {
+        use project_environment::EnvironmentError as E;
+        let code = match error {
+            E::Secrets(error) => return error.into(),
+            E::Storage(error) => return error.into(),
+            E::Grants(error) => return error.into(),
+            E::Stopping => return Self::RuntimeStopping,
+            E::NoDirectory => {
+                return Self::ProjectDirectoryUnusable(
+                    "the project's directory is missing or no longer a directory".into(),
+                );
+            }
+            E::Stale { .. } => ErrorCode::RevisionConflict,
+            E::Invalid(_) | E::NoCommand(_) => ErrorCode::InvalidCommand,
+            E::NotStarted(_) => ErrorCode::ProcessSpawnFailed,
+        };
+        Self::Refused {
+            code,
+            message: error.to_string(),
+        }
+    }
+}
+
 impl From<core_providers::ProvidersError> for CoreError {
     fn from(error: core_providers::ProvidersError) -> Self {
         use core_providers::ProvidersError;

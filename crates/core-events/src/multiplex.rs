@@ -11,6 +11,7 @@ use tokio::sync::{mpsc, watch};
 pub enum StreamPayload {
     Event(Box<crate::Delivery>),
     Check(core_runs::RecheckOutput),
+    Environment(project_environment::EnvironmentEvent),
     Failure,
 }
 
@@ -67,6 +68,7 @@ impl StreamKey {
             Self::Thread(id) => (0, id.as_str()),
             Self::Project(id) => (1, id.as_str()),
             Self::Recheck(id) => (2, id),
+            Self::Environment(id) => (3, id.as_str()),
         }
     }
 }
@@ -110,7 +112,8 @@ impl Registry {
                     || d.view > MAX
                     || !(0..=MAX as i64).contains(&d.after)
                     || d.key.sort_key().1.trim().is_empty()
-                    || matches!(d.key, StreamKey::Recheck(_)) && d.after != 0
+                    || matches!(d.key, StreamKey::Recheck(_) | StreamKey::Environment(_))
+                        && d.after != 0
             })
         {
             return Err(Error::Invalid);
@@ -287,6 +290,18 @@ async fn forward(events: Arc<Events>, target: StreamTarget, tx: mpsc::Sender<Str
             };
             while let Some(output) = check.next().await {
                 if tx.send(StreamPayload::Check(output)).await.is_err() {
+                    break;
+                }
+            }
+            return;
+        }
+        StreamKey::Environment(id) => {
+            let Ok(mut watch) = events.environment.watch(&id).await else {
+                let _ = tx.send(StreamPayload::Failure).await;
+                return;
+            };
+            while let Some(event) = watch.next().await {
+                if tx.send(StreamPayload::Environment(event)).await.is_err() {
                     break;
                 }
             }

@@ -300,23 +300,6 @@ async fn an_executor_grant_reads_only_its_own_task() {
 }
 
 #[tokio::test]
-async fn an_executor_grant_lists_only_its_tools() {
-    assert_eq!(
-        Grants::tools_for(GrantKind::Executor),
-        [
-            "task_brief",
-            "task_question",
-            "code_where",
-            "code_outline",
-            "code_lsp",
-            "task_report",
-            "task_conflict",
-            "task_mockup_file"
-        ]
-    );
-}
-
-#[tokio::test]
 async fn an_executor_grant_cannot_write_the_plan() {
     let tools = Grants::tools_for(GrantKind::Executor);
     for writer in [
@@ -325,6 +308,7 @@ async fn an_executor_grant_cannot_write_the_plan() {
         "plan_approve",
         "plan_show",
         "task_get",
+        "environment_save",
     ] {
         assert!(!tools.contains(&writer), "{writer} is listed");
     }

@@ -41,6 +41,7 @@ use core_standards::Standards;
 use core_threads::Threads;
 use core_turns::{Bus, LiveHandles, Turns};
 use core_usage::Usage;
+use project_environment::Environment;
 use project_state::ProjectState;
 
 /// What `AppCore` is assembled from. Tests build it so the fixture keeps its
@@ -168,6 +169,10 @@ pub struct CoreParts {
          the project's state as Shadows knows it | \
          `crates/project-state/src` | \
          `crates/project-state/contract.yaml` |"]
+#[doc = " | `Environment` | \
+         what a project needs to run and its running commands | \
+         `crates/project-environment/src` | \
+         `crates/project-environment/contract.yaml` |"]
 #[doc = " | `Runtime` | \
          runtime instance lifecycle | \
          `crates/core-runtime/src` | \
@@ -209,6 +214,7 @@ pub struct AppCore {
     code: Codebase,
     code_record: CodeRecord,
     project_state: ProjectState,
+    environment: Environment,
 }
 
 impl AppCore {
@@ -220,6 +226,7 @@ impl AppCore {
         profiles: NativeProfiles,
     ) -> AylulOwners {
         let providers = Providers::new(storage.clone(), secrets.clone());
+        let environment = Environment::new(storage.clone(), projects.clone(), secrets.clone());
         let agents = Agents::new(
             storage.clone(),
             providers.clone(),
@@ -238,6 +245,7 @@ impl AppCore {
             ),
             agents,
             person: PersonSettings::new(storage),
+            environment,
         }
     }
 }
@@ -323,12 +331,11 @@ impl AppCore {
         };
         let key = match &config.secret_key {
             KeySource::Given(key) => key.clone(),
-            KeySource::Os if config.aylul.is_some() => SecretKey::load_or_create()
+            KeySource::Os => SecretKey::load_or_create()
                 .map_err(|error| {
                     tracing::warn!(%error, "secrets.master_key_unavailable");
                 })
                 .ok(),
-            KeySource::Os => None,
         };
         let storage = Arc::new(Storage::open(&config.db_path).await?);
         let secrets = Secrets::new(storage.clone(), key);
@@ -434,6 +441,11 @@ impl AppCore {
         if let Err(error) = core.code.start(CodebaseConfig::default()).await {
             tracing::warn!(error = %error, "code.start_failed");
         }
+        // A command that does not start is the person's to see on its page, never a reason
+        // for the daemon not to.
+        if let Err(error) = core.environment.start().await {
+            tracing::warn!(%error, "environment.start_failed");
+        }
         if config.aylul.is_some() {
             core.start_messages();
         }
@@ -504,6 +516,7 @@ impl AppCore {
             agents,
             extensions,
             person,
+            environment,
         } = owners;
         let design = Design::new(storage.clone(), operations.clone(), data_dir);
         let plans = Plans::new(
@@ -539,6 +552,7 @@ impl AppCore {
             threads.clone(),
             code.clone(),
             code_record.clone(),
+            environment.clone(),
         );
         let project_state = ProjectState::new(
             storage.clone(),
@@ -554,9 +568,14 @@ impl AppCore {
             turns.clone(),
             ui,
             runs.clone(),
+            environment.clone(),
         ));
-        let project_lifecycle =
-            ProjectLifecycle::new(storage.clone(), projects.clone(), code.clone());
+        let project_lifecycle = ProjectLifecycle::new(
+            storage.clone(),
+            projects.clone(),
+            code.clone(),
+            environment.clone(),
+        );
         let messages = Messages::new(storage.clone(), agents.clone());
         Arc::new(AppCore {
             providers,
@@ -584,6 +603,7 @@ impl AppCore {
             code,
             code_record,
             project_state,
+            environment,
         })
     }
 
@@ -699,8 +719,13 @@ impl AppCore {
         &self.project_state
     }
 
+    pub fn environment(&self) -> &Environment {
+        &self.environment
+    }
+
     /// Stops Codebase's watchers and workers after their current file, then asks
-    /// Turns to stop every running turn and close every adapter. The binary
+    /// Turns to stop every running turn and close every adapter, and Environment
+    /// to end every command. The binary
     /// owns the signals and transport. After Turns stops successfully, storage
     /// closes last, including when the binary exits through `shadows serve`.
     pub async fn shut_down(
@@ -712,7 +737,11 @@ impl AppCore {
             worker.request_stop();
         }
         self.code.shut_down().await;
-        let stopped = self.turns.shut_down(bound, second_signal).await;
+        // Together, so a slow command costs the turns none of their time.
+        let (stopped, ()) = tokio::join!(
+            self.turns.shut_down(bound, second_signal),
+            self.environment.shut_down()
+        );
         if let Some(worker) = self.messages_worker.get() {
             worker.finish().await;
         }

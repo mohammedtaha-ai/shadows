@@ -1,6 +1,7 @@
 //! Opening an assistant on the agent's provider configuration.
 use super::sessions::{OpenError, Sessions};
 use crate::HarnessError;
+use core_extensions::AddOnRole;
 use core_threads::TurnContext;
 use shadows_agent::{connection::SessionSetup, policy, profile::ClaudeProfile};
 use shadows_process::ProcessSpec;
@@ -173,6 +174,10 @@ impl Sessions {
                 .map_err(|_| HarnessError::ProfileInvalid("invalid person name".into()))?;
             setup.append = Some(format!("Call the person {quoted}."));
         }
+        self.setups
+            .add_ons
+            .join(&mut setup, &context.project_id, AddOnRole::Aylul, &home)
+            .await;
         Ok(Opening {
             cwd: home,
             setup,

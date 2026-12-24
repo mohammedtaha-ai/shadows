@@ -11,6 +11,7 @@
 //! `grants.rs` (external agents' MCP grants), `instructions.rs` (a project's
 //! Planner instructions), `code.rs` (the code index: questions, links, settings), `roadmap.rs`
 //! (roadmap proposals),
+//! `environment.rs` (what a project needs to run, and its running commands),
 //! `routes/` (the order route groups mount in, and each group's routes),
 //! `sse.rs` (the replay-then-live stream), `fs.rs` (choosing a project directory),
 //! `openapi.rs` (the document describing all of it), `failure.rs` (the
@@ -21,6 +22,7 @@
 //! of them appear in a domain or application signature; a handler is where
 //! `axum` stops.
 
+mod add_ons;
 mod agreements;
 mod analysis;
 mod attachments;
@@ -38,6 +40,7 @@ mod deadline;
 pub use deadline::DeadlinePool;
 mod design;
 mod entry_pages;
+mod environment;
 mod external_wait;
 mod failure;
 mod fs;
@@ -64,6 +67,7 @@ mod transport;
 pub use runtime::RuntimeIdentity;
 mod sse;
 mod streams;
+mod terminals;
 mod thread;
 mod tool_calls;
 mod version;

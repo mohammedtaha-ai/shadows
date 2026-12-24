@@ -10,5 +10,6 @@ A contract is the executor's whole brief: what to build and what must stay true,
 - elements also pin the flows a task implements, so the executor gets their steps, rules and errors. A flow may sit in any file; a table or screen in a file its kind of part owns.
 - mockups: the approved revision of each screen the task builds, with its screen revision and named regions. Say which part of its summary the task owns; never copy the summary, the executor receives it. It opens the mockup's source/ files only for the detail it builds.
 - decisions: the accepted decisions the task must follow.
+- A secret goes by its name, never its value. One that is missing is the person's to set in Environment.
 - steps, invariants, forbidden: the order when it matters, what must stay true, what must not change.
 - checks: give each acceptance item the command that proves it, and let the item name the symbol or file it is about, since Shadows divides a task along these: {"run":["go","test","./internal/api/..."],"proves":[1,2]}: a program and its arguments, never a shell line.

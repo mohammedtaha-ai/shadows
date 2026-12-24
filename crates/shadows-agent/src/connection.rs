@@ -68,6 +68,9 @@ pub struct SessionSetup {
     /// A named project agent chosen for the managed Claude designer.
     pub claude_agent: Option<&'static str>,
     pub codex_designer: bool,
+    /// Servers of `mcp` the session opens without when they do not start: a person's add-on
+    /// that fails must not cost them the conversation.
+    pub optional_servers: Vec<String>,
     /// Codex's native plugins for this session: every installed plugin named,
     /// the selected ones enabled. Empty keeps plugins off.
     pub codex_plugins: Vec<CodexPlugin>,
@@ -97,6 +100,14 @@ pub enum McpServerSpec {
         args: Vec<String>,
         env: Vec<(String, String)>,
     },
+}
+
+impl McpServerSpec {
+    pub fn name(&self) -> &str {
+        match self {
+            Self::Http { name, .. } | Self::Stdio { name, .. } => name,
+        }
+    }
 }
 
 impl std::fmt::Debug for McpServerSpec {

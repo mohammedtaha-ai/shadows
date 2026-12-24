@@ -193,6 +193,12 @@ impl From<shadows_core::InstructionsError> for Failure {
     }
 }
 
+impl From<shadows_core::EnvironmentError> for Failure {
+    fn from(error: shadows_core::EnvironmentError) -> Self {
+        CoreError::from(error).into()
+    }
+}
+
 impl From<shadows_core::StandardsError> for Failure {
     fn from(error: shadows_core::StandardsError) -> Self {
         CoreError::from(error).into()

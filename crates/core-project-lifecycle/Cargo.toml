@@ -18,6 +18,7 @@ code-record = { path = "../code-record" }
 core-grants = { path = "../core-grants" }
 core-plans = { path = "../core-plans" }
 core-projects = { path = "../core-projects" }
+project-environment = { path = "../project-environment" }
 core-threads = { path = "../core-threads" }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
@@ -29,5 +30,6 @@ uuid = { workspace = true }
 test-support = ["codebase/test-support"]
 
 [dev-dependencies]
+core-secrets = { path = "../core-secrets" }
 core-project-lifecycle = { path = ".", features = ["test-support"] }
 tempfile = { workspace = true }

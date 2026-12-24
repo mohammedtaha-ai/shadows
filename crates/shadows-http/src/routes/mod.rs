@@ -25,6 +25,7 @@ pub(super) fn build() -> OpenApiRouter<AppState> {
     let table = aylul::agents(table);
     let table = core::design(table);
     let table = core::workspace(table);
+    let table = core::environment(table);
     let table = core::conversation(table);
     let table = core::session(table);
     let table = core::plans(table);

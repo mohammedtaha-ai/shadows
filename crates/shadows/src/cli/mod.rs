@@ -70,7 +70,7 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
     let admission = pool.clone();
     axum::serve(listener, routes)
         .with_graceful_shutdown(async move {
-            if let Err(error) = tokio::signal::ctrl_c().await {
+            if let Err(error) = stop_signal().await {
                 // Without a signal there is no way to be asked to stop, and
                 // stopping now would end a daemon nobody asked to end. Serve
                 // on; a killed daemon's turns are recovered at next startup.
@@ -82,7 +82,7 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
             let second_signal = async {
                 // An error here means no second signal can ever arrive, which
                 // is the same as one that has not arrived yet.
-                if tokio::signal::ctrl_c().await.is_err() {
+                if stop_signal().await.is_err() {
                     std::future::pending::<()>().await;
                 }
             };
@@ -99,6 +99,22 @@ pub async fn serve(config: Config) -> anyhow::Result<()> {
         .await?;
     pool.drain(Duration::from_secs(10)).await;
     Ok(())
+}
+
+/// Ctrl-C, or the signal a service manager, a desktop or `kill` sends. Without the second one
+/// the daemon would die at once and leave what it runs behind.
+async fn stop_signal() -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        let mut terminate = signal(SignalKind::terminate())?;
+        tokio::select! {
+            pressed = tokio::signal::ctrl_c() => pressed,
+            _ = terminate.recv() => Ok(()),
+        }
+    }
+    #[cfg(not(unix))]
+    tokio::signal::ctrl_c().await
 }
 
 /// The daemon's whole router: the HTTP routes with `/mcp` mounted. `/mcp` reaches the same
