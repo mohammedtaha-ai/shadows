@@ -42,7 +42,8 @@ fn code_where_description() -> String {
          words that mean the same: a guess). `entries` adds what \
          done tasks recorded, with who uses each symbol, and the designed tables and screens; \
          the language servers confirm those within {asks} asks and {secs} seconds. An empty \
-         answer means no name, path or comment holds the words: try another word the code may use. `index_note` says when files are still being read.",
+         answer means no name, path or comment holds the words: try another word the code \
+         may use. `index_note` says when files are still being read.",
         asks = CodeRecord::WHERE_MAX_ASKS,
         secs = CodeRecord::WHERE_LIVE_SECS,
     )
