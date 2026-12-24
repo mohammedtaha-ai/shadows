@@ -343,6 +343,16 @@ html[data-theme="light"] {
   unicode-bidi: isolate;
 }
 
+/* One frame round a code block, and no empty line above it when it names no language. */
+.reply-bidi [data-streamdown="code-block-header"]:is([data-language=""], :not([data-language])) {
+  display: none;
+}
+.reply-bidi [data-streamdown="code-block"] [data-streamdown="code-block-body"] {
+  border-width: 0;
+  background-color: transparent;
+  padding-block: 0.375rem;
+}
+
 /* The galaxy's night, or its morning: depth from two soft lights, no image. */
 .galaxy-sky {
   background-color: var(--galaxy-sky);
