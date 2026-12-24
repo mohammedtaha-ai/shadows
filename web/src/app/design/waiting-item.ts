@@ -1,4 +1,8 @@
-import type { WaitingItem } from '@/api/design'
+import type { WaitingItem, WaitingProposal } from '@/api/design'
+
+export function isProposal(item: WaitingItem): item is WaitingProposal {
+  return item.kind !== 'exception'
+}
 
 export const kindLabels = {
   decision: ['decision', 'decisions'],
@@ -13,5 +17,5 @@ export function waitingIdentity(item: WaitingItem) {
 
 export function waitingLabel(item: WaitingItem) {
   if (item.kind === 'decision') return `Decision ${item.id}`
-  return { vision: 'Vision item', map: 'Map change', roadmap: 'Roadmap change' }[item.kind]
+  return { vision: 'Vision item', map: 'Map change', roadmap: 'Roadmap change', exception: 'Exception to the structure' }[item.kind]
 }

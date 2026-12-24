@@ -13,6 +13,8 @@ export type VisionProposal = components['schemas']['VisionProposal']
 export type DecisionRecord = components['schemas']['DecisionRecord']
 export type Waiting = components['schemas']['Waiting']
 export type WaitingItem = components['schemas']['WaitingItem']
+/** What a card shows: an exception to the structure waits too, and is answered on its own. */
+export type WaitingProposal = Exclude<WaitingItem, { kind: 'exception' }>
 export type AnsweredItem = components['schemas']['AnsweredItem']
 export type MapProposal = components['schemas']['MapProposal']
 export type RoadmapProposal = components['schemas']['RoadmapProposal']
