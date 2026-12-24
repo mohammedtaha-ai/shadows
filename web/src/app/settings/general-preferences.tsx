@@ -135,7 +135,7 @@ export function GeneralPreferences() {
                     onClick={() => changeTheme(id)}
                     className={`group relative flex h-12 w-12 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:pointer-events-none disabled:opacity-50 ${
                       active
-                        ? 'bg-primary/20 text-accent-text border border-primary/70 shadow-[0_0_20px_rgba(127,119,221,0.4)] scale-105'
+                        ? 'bg-accent-line/20 text-accent-text border border-accent-line/70 scale-105'
                         : 'bg-foreground/5 hover:bg-foreground/10 border border-foreground/10 hover:border-foreground/25 text-muted-foreground hover:text-foreground backdrop-blur-md shadow-[0_4px_20px_rgba(0,0,0,0.15)] hover:-translate-y-0.5 hover:scale-105'
                     }`}
                   >

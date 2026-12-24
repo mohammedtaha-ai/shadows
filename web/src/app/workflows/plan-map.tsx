@@ -27,7 +27,7 @@ export function PlanMapPage() {
   const { projectId } = route.useParams()
   const query = useQuery(planMapQuery(projectId))
   return <section className="flex h-full flex-col" aria-label={t('mapLabel')}>
-    <header className="border-b border-border px-6 py-4">
+    <header data-sidebar-toggle-space className="border-b border-border px-6 py-4">
       <h1 className="text-lg font-semibold">{t('mapLabel')}</h1>
       <p className="mt-1 text-xs text-muted-foreground">{t('mapSubtitle')}</p>
     </header>

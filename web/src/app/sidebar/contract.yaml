@@ -1,8 +1,9 @@
 # Extensions may prefill the current project for a visible choice without selecting a role.
-# Owns the left pane (spec §13.11): the workspace menu in its title, the project tree
-# (Shadows) or the agent tree (AYLUL, brain spec §11), the conversations and plans
-# shown under each, the Settings button, and deleting a conversation from its row. The one piece of state it keeps is which projects are
-# open, persisted to localStorage per browser (open-projects).
+# Owns the left pane (spec §13.11): its bar, the main destinations, the pinned conversations,
+# the projects (Shadows) or the agents (AYLUL, brain spec §11) as groups of conversations,
+# the account menu, and deleting a conversation from its row. It keeps three things per
+# browser in localStorage: which projects are open (open-projects), which conversations are
+# pinned (pinned-threads) and which project was opened last (current-project).
 #
 # Trap 1: the project in the URL opens by itself whenever the URL comes to it. Folding
 # it afterwards leaves the URL alone, so the open conversation stays on screen.
@@ -16,7 +17,7 @@
 
 name: web-sidebar
 extensions_link: >
-  One Extensions link sits directly above the footer row that holds Settings; in the narrow drawer it closes the drawer.
+  The Plugins row among the main destinations opens the extensions page; in the narrow drawer it closes the drawer.
 linked_design_threads: >
   Design conversations are nested beneath a live parent and appear at the
   project root when that parent is removed. Selecting a child opens its branch.
@@ -25,9 +26,6 @@ project_conversation_roles: >
   project's catalog label in the link's accessible name. The decorative SVG
   has no tab stop. Unavailable artwork uses the neutral faceted outline.
   Profile-scoped AYLUL conversation rows keep their own presentation.
-workspace_mark: >
-  The Shadows workspace menu shows the static NYLRA mark (20px, no animation); the
-  AYLUL workspace keeps its leaf.
 selected_row_activity: >
   The row of the open conversation shows a separate 14px still mark of its state while it
   is not idle, read from the shell-level activity bridge (activity-presence.ts); the list
@@ -53,6 +51,16 @@ shapes:
     # and write is in try/catch; without storage the choice lasts in memory.
     key: "'shadows.workspace'"
     value: "'shadows' | 'aylul'"
+  PinnedThread:
+    # localStorage key "shadows.sidebar.pinned": a JSON array in pinning order. Anything else
+    # in the key reads as none. `profile` names the AYLUL agent whose list holds the thread.
+    # Core knows nothing of a pin. Each change reads the key first, so another tab's pin is kept.
+    key: "'shadows.sidebar.pinned'"
+    value: "{ project: string; thread: string; profile?: string }[]"
+  LastProjectStore:
+    # localStorage key "shadows.last-project": the id of the project whose page was open last.
+    key: "'shadows.last-project'"
+    value: string
 
 
 # ── external types ───────────────────────────────────────────────────────────────
@@ -70,32 +78,60 @@ external:
 components:
   Sidebar:
     signature: "({ narrow: boolean, onToggle: () => void, onHide: () => void }) => JSX.Element"
-    note: A search button in the header opens a filter input; the text is passed to the lists as `filter`. It only narrows lists already fetched and calls no endpoint. Escape or the clear button closes it and clears the text.
+    note: The Search row turns into a field in place; its text is passed to the lists as `filter`. Escape or the clear button closes it and clears the text. A search reads the conversation lists of the listed projects that were not read yet; the Pinned group hides while it is on.
     tested_by: ["the agent filter narrows by name and by description, and says when nothing matches"]
-    # The aside: the workspace menu, New project (Shadows) or New agent (AYLUL), the
-    # project or agent tree, the connection indicator and the Settings button (marked
-    # current while its dialog is open).
+    # The aside: TitleBar, NavRows, then the scrolling PinnedList with the project or agent
+    # groups, the desktop's own row, AccountMenu and the connection indicator.
+  TitleBar:
+    signature: "({ workspace: Workspace, onSwitch: (next: Workspace) => void, onToggle: () => void }) => JSX.Element"
+    private: true
+    # The workspace menu, the hide button, Go back and Go forward through the browser's history,
+    # and the two-way workspace switch.
+  NavRows:
+    signature: "({ workspace: Workspace, filter: string, onFilter: (text: string) => void, onExtensions: () => void }) => JSX.Element"
+    private: true
+    # New session, Search, Projects (with New project) or New agent, Your library, Plugins, and
+    # More: the current project's other pages, named under the project's name. The rows a project
+    # is needed for hide until there is one.
+  AccountMenu:
+    signature: "({ workspace: Workspace, onSwitch: (next: Workspace) => void }) => JSX.Element"
+    private: true
+    # Core's saved person name, else "You". Every row opens a settings section, a page, the
+    # language choice or the keyboard shortcuts; there is no sign-out or plan, since the app has
+    # no account of its own. Usage carries usage-note's line when a CLI reported a limit.
+  PinnedList:
+    signature: "({ workspace: Workspace, selected?: string }) => JSX.Element | null"
+    private: true
+    # Shows only while a pinned conversation of this workspace still exists; its row leaves
+    # its project's or agent's own list.
+  ProjectTools:
+    signature: "({ projectId: string, waiting: number, workflow?: string, startOpen: boolean }) => JSX.Element"
+    private: true
+    # The project's plans, workspace and settings under one fold, open for the URL's project.
   SidebarToggle:
     signature: "({ shown: boolean, onToggle: () => void, className?: string }) => JSX.Element"
     # Accessible toggle with the Ctrl+B tooltip.
   ProjectList:
     signature: "({ filter?: string }) => JSX.Element"
     # Renders nothing until the project list answers; "No projects yet." when it is empty,
-    # "No matching projects." when the filter (case-insensitive, on name or directory) matches none.
-    tested_by: ["the filter narrows projects by name and by directory, and says when nothing matches", "Escape closes the search and clears the filter"]
+    # "No matching projects." when the filter (case-insensitive, on name, directory or a
+    # conversation's title) matches none. A match by title unfolds its project to the matches.
+    tested_by: ["the filter narrows projects by name and by directory, and says when nothing matches", "the search finds a conversation by title inside a folded project", "Escape closes the search and clears the filter"]
   ThreadList:
-    signature: "({ projectId: string, selected?: string, profile?: string }) => JSX.Element"
+    signature: "({ projectId: string, selected?: string, profile?: string, show?: 'pinned' | 'unpinned', match?: string }) => JSX.Element"
     note: "Project conversations retain Core's latest-assistant-reply order; user sends do not promote rows."
     tested_by: ["refreshes conversation order when an assistant reply arrives"]
     # Conversation links of one project, or of one agent when `profile` is given (they all
     # live in the hidden assistant project), with a per-row menu whose Delete opens the dialog.
-  LeafMark:
-    signature: "({ className?: string }) => JSX.Element"
-    # The mark beside the workspace name, coloured from theme tokens; exported by workspace-switcher.tsx.
-  WorkspaceSwitcher:
+  WorkspaceMenu:
     signature: "({ workspace: Workspace, onSwitch: (next: Workspace) => void }) => JSX.Element"
-    # The title as a menu: Shadows "Plan and build projects" and AYLUL "Your agents and
+    private: true
+    # The bar's menu button: Shadows "Plan and build projects" and AYLUL "Your agents and
     # their conversations", each with a check on the current one.
+  WorkspaceSwitch:
+    signature: "({ workspace: Workspace, onSwitch: (next: Workspace) => void }) => JSX.Element"
+    private: true
+    # The same choice as two buttons, the current one pressed.
   AgentList:
     signature: "({ filter?: string }) => JSX.Element"
     # The filter (case-insensitive, on name or description) narrows the agents and unfolds the matches;
@@ -115,6 +151,14 @@ components:
       isCurrent: boolean }) => JSX.Element
 
 hooks:
+  useCurrentProject:
+    signature: "() -> Project | undefined"
+    # The URL's project, else the last one this browser opened, else the first listed. The
+    # hidden assistant project is never one. The home page and the project rows read it.
+    tested_by: ["starts on the project last worked in"]
+  usePinnedThreads:
+    signature: "() -> { pins: readonly PinnedThread[]; isPinned: (thread: string) => boolean; togglePin: (pin: PinnedThread) => void }"
+    private: true
   useSidebarState:
     signature: "() -> { shown: boolean; narrow: boolean; toggle: () => void; hide: () => void }"
     # Wide visibility is stored per browser; narrow visibility starts hidden and is temporary.
@@ -155,6 +199,20 @@ private_helpers:
 # ── obligations ──────────────────────────────────────────────────────────────────
 
 obligations:
+  - rule: Pinning is this browser's own reading order. It moves a row to the Pinned group and back, outlives a reload, and sends Core nothing. A pin whose conversation is gone draws no row.
+    tested_by:
+      - "a pinned conversation moves to the Pinned group, stays after a reload, and goes back"
+      - "a pin whose conversation is gone shows no group"
+      - "stored text that is no list of pins reads as none"
+  - rule: The account menu offers only what this app has, rises from the pane's foot over its own button, and gives the focus back when it closes on Escape.
+    tested_by:
+      - "opens, lists only what this app has, and closes on Escape with the focus back"
+      - "leads to the extensions page and to the other workspace"
+  - rule: The usage line is the fullest unexpired window a CLI reported, with its CLI and reset time; with none reported there is no line, never an estimate.
+    tested_by:
+      - "says nothing when no CLI reported a limit"
+      - "names the fullest window that has not reset"
+      - "gives the hour when it resets within a day"
   - rule: The sidebar toggles by button or Ctrl+B, persists wide visibility, and opens as a temporary narrow overlay that closes on navigation, Escape or backdrop.
     tested_by:
       - "the sidebar's button hides it, the main pane's button and Ctrl+B show it again"
@@ -239,8 +297,8 @@ obligations:
       survives Cancel. The test does not exercise the retry.
 
   - rule: >
-      Only the open conversation's row is marked current. The Settings button is marked
-      current while the settings search key is set; clicking opens General over the current page.
+      Only the open conversation's row is marked current. Settings in the account menu opens
+      General over the current page.
     tested_by: ["the sidebar's Settings opens the dialog on General"]
 
   - rule: >
@@ -348,7 +406,7 @@ removed_thread_cache_owner: "api/threads.ts owns removed-thread detail and live-
 
 feature_imports: "Cross-feature production imports use declared public entries."
 
-feature_entry: "index.ts exposes storedWorkspace, Sidebar, SidebarToggle, useSidebarState."
+feature_entry: "index.ts exposes useCurrentProject, storedWorkspace, Sidebar, SidebarToggle, useSidebarState."
 
 desktop_capabilities:
   Sidebar: Renders desktop-ui's DesktopSidebarActions before the footer; desktop-ui owns capability checks, the conditional action row and its following error line.

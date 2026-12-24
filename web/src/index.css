@@ -13,9 +13,10 @@
  * or follows the system, through the root class and data-theme attribute.
  *
  * Fonts never come from a CDN — the client must work offline against a local
- * daemon. Plus Jakarta Sans and JetBrains Mono are bundled through npm. The
- * design has one voice, so serif is the sans face too; Geist stays as the
- * fallback while the font files load.
+ * daemon. Segoe UI, where the system has it, draws Arabic and Latin in one
+ * voice; elsewhere the bundled Geist and Plus Jakarta Sans draw the Latin.
+ * JetBrains Mono, bundled too, draws code. Reading text keeps the same sans
+ * voice. Only a page's greeting uses the display face, a serif the system has.
  */
 
 @import "tailwindcss";
@@ -36,26 +37,36 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* 1. The palette. */
+/* 1. The palette. Every surface is a neutral grey, one step apart from the
+ * next; violet is NYLRA's, kept for marks, focus and progress. */
 :root {
   color-scheme: dark;
 
-  --palette-background: #07050f;
-  --palette-sidebar: #0c0918;
-  --palette-card: #130e24;
-  --palette-border: #2c214a;
-  --palette-input: #0b0816;
+  --palette-background: #191919;
+  --palette-sidebar: #1f1f1f;
+  --palette-sidebar-border: #303030;
+  --palette-card: #242424;
+  /* What floats over the page: the message box, menus and dialogs. */
+  --palette-raised: #303030;
+  --palette-border: #3d3d3d;
+  --palette-input: #242424;
 
-  --palette-text: #f4f1ff;
-  --palette-text-secondary: #a99fc4;
-  --palette-text-muted: #736891;
+  --palette-text: #f2f2f2;
+  --palette-text-secondary: #ababab;
+  /* 4.5:1 on the raised surface, the lightest one it is written on. */
+  --palette-text-muted: #989898;
+
+  /* The one filled button a screen leads with. */
+  --palette-primary: #f2f2f2;
+  --palette-primary-text: #191919;
 
   --palette-accent: #7c3aed;
-  --palette-accent-line: #a855f7;
-  --palette-accent-soft: #281b4d;
-  --palette-accent-softer: #191233;
-  --palette-accent-text: #e9d5ff;
+  --palette-accent-line: #a78bfa;
+  --palette-accent-soft: #454545;
+  --palette-accent-softer: #2d2d2d;
+  --palette-accent-text: #f7f7f7;
   --palette-warning: #ffd384;
+  --palette-star: #727272;
   /* NYLRA's violet-to-pink gradient, top to bottom. */
   --nylra-hi: #e065e6;
   --nylra-mid: #b259dd;
@@ -67,30 +78,37 @@
   --palette-danger-border: #7f1d1d;
   --palette-danger-text: #fca5a5;
   --palette-success: #10b981;
-  --palette-overlay: #04020ab8;
+  --palette-overlay: #0000008c;
 
-  --typeface-sans: "Plus Jakarta Sans", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --typeface-sans: "Segoe UI Variable Text", "Segoe UI", "Geist Variable", "Plus Jakarta Sans",
+    ui-sans-serif, system-ui, sans-serif;
   --typeface-serif: var(--typeface-sans);
+  --typeface-display: "Source Serif 4", Charter, Georgia, "Noto Naskh Arabic", "Times New Roman", serif;
   --typeface-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
 }
 
 html[data-theme="light"] {
   color-scheme: light;
-  --palette-background: #f7f5fc;
-  --palette-sidebar: #efeaf8;
+  --palette-background: #fbfbfa;
+  --palette-sidebar: #f3f3f1;
+  --palette-sidebar-border: #e2e2df;
   --palette-card: #ffffff;
-  --palette-border: #d8cfe8;
+  --palette-raised: #ffffff;
+  --palette-border: #d9d9d6;
   --palette-input: #ffffff;
-  --palette-text: #1e1630;
-  --palette-text-secondary: #594e70;
-  --palette-text-muted: #766a8f;
+  --palette-text: #1f1f1e;
+  --palette-text-secondary: #565654;
+  --palette-text-muted: #696967;
+  --palette-primary: #1f1f1e;
+  --palette-primary-text: #ffffff;
   --palette-accent: #6d28d9;
   --palette-accent-line: #7c3aed;
-  --palette-accent-soft: #ede9fe;
-  --palette-accent-softer: #f3f0ff;
-  --palette-accent-text: #4c1d95;
+  --palette-accent-soft: #e2e2df;
+  --palette-accent-softer: #ececea;
+  --palette-accent-text: #1f1f1e;
   --palette-warning: #845000;
+  --palette-star: #c6c6c1;
   --nylra-hi: #c43fd2;
   --nylra-mid: #a044cf;
   --nylra-lo: #7440de;
@@ -100,24 +118,22 @@ html[data-theme="light"] {
   --palette-danger-border: #fecaca;
   --palette-danger-text: #991b1b;
   --palette-success: #059669;
-  --palette-overlay: #17112670;
-  --primary-foreground: #ffffff;
-  --sidebar-primary-foreground: #ffffff;
+  --palette-overlay: #1f1f1e40;
 }
 
 /* 2. shadcn's tokens, and this product's additions, from the palette. */
 :root {
-  --radius: 0.75rem;
+  --radius: 0.625rem;
 
   --background: var(--palette-background);
   --foreground: var(--palette-text);
   --card: var(--palette-card);
   --card-foreground: var(--palette-text);
-  --popover: var(--palette-card);
+  --popover: var(--palette-raised);
   --popover-foreground: var(--palette-text);
 
-  --primary: var(--palette-accent);
-  --primary-foreground: var(--palette-text);
+  --primary: var(--palette-primary);
+  --primary-foreground: var(--palette-primary-text);
   --secondary: var(--palette-accent-soft);
   --secondary-foreground: var(--palette-accent-text);
   --accent: var(--palette-accent-soft);
@@ -132,11 +148,11 @@ html[data-theme="light"] {
 
   --sidebar: var(--palette-sidebar);
   --sidebar-foreground: var(--palette-text);
-  --sidebar-primary: var(--palette-accent);
-  --sidebar-primary-foreground: var(--palette-text);
+  --sidebar-primary: var(--palette-primary);
+  --sidebar-primary-foreground: var(--palette-primary-text);
   --sidebar-accent: var(--palette-accent-softer);
   --sidebar-accent-foreground: var(--palette-accent-text);
-  --sidebar-border: var(--palette-border);
+  --sidebar-border: var(--palette-sidebar-border);
   --sidebar-ring: var(--palette-accent-line);
 
   /* Not in shadcn's set. */
@@ -149,12 +165,14 @@ html[data-theme="light"] {
   --success: var(--palette-success);
   --overlay: var(--palette-overlay);
   --warning: var(--palette-warning);
+  --star: var(--palette-star);
 }
 
 /* 3. The utilities. */
 @theme inline {
   --font-sans: var(--typeface-sans);
   --font-heading: var(--typeface-sans);
+  --font-display: var(--typeface-display);
   --font-serif: var(--typeface-serif);
   --font-mono: var(--typeface-mono);
 
@@ -199,6 +217,7 @@ html[data-theme="light"] {
   --color-success: var(--success);
   --color-overlay: var(--overlay);
   --color-warning: var(--warning);
+  --color-star: var(--star);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -230,62 +249,38 @@ html[data-theme="light"] {
   html {
     @apply font-sans;
   }
-  /* Two soft accent glows behind the page, mixed from the palette so the light
-   * theme gets pale ones instead of dark-only literals. */
   body {
     @apply bg-background text-foreground antialiased;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -15%,
-        color-mix(in srgb, var(--palette-accent-line) 16%, transparent), transparent 70%),
-      radial-gradient(ellipse 60% 45% at 15% 105%,
-        color-mix(in srgb, var(--palette-accent) 10%, transparent), transparent 65%);
-    background-attachment: fixed;
   }
 }
 
-/* Surfaces. Each is mixed from palette entries, so one rule holds in both
- * themes; the drop shadow is the overlay colour, dark in dark and a soft violet
- * in light. */
+/* Surfaces, flat: a step of grey and a hairline say what sits on what. */
 .surface-panel {
-  background: linear-gradient(180deg,
-    color-mix(in srgb, var(--palette-card) 90%, transparent),
-    color-mix(in srgb, var(--palette-card) 96%, var(--palette-input)));
-  border: 1px solid color-mix(in srgb, var(--palette-accent-line) 22%, transparent);
-  box-shadow: 0 10px 32px -8px var(--palette-overlay),
-    inset 0 1px 0 0 color-mix(in srgb, var(--palette-text) 6%, transparent);
+  background: var(--palette-card);
+  border: 1px solid var(--palette-border);
 }
 
-/* A panel that asks for attention: a stronger border and an accent glow. */
+/* A surface raised over the page: the message box, what the person wrote and a
+ * request that waits for an answer. */
 .surface-glow {
-  background: linear-gradient(165deg,
-    color-mix(in srgb, var(--palette-accent-softer) 82%, transparent),
-    color-mix(in srgb, var(--palette-card) 92%, transparent));
-  border: 1px solid color-mix(in srgb, var(--palette-accent-line) 28%, transparent);
-  box-shadow: 0 8px 28px -6px var(--palette-overlay),
-    0 0 24px -8px color-mix(in srgb, var(--palette-accent-line) 40%, transparent),
-    inset 0 1px 0 0 color-mix(in srgb, var(--palette-text) 8%, transparent);
+  background: var(--palette-raised);
+  border: 1px solid var(--palette-border);
 }
 
 /* The selected item in a row of choices. */
 .pill-active {
-  background: linear-gradient(135deg,
-    color-mix(in srgb, var(--palette-accent-line) 42%, transparent),
-    color-mix(in srgb, var(--palette-accent) 32%, transparent));
-  border: 1px solid color-mix(in srgb, var(--palette-accent-line) 55%, transparent);
-  box-shadow: 0 0 18px -2px color-mix(in srgb, var(--palette-accent-line) 35%, transparent),
-    inset 0 1px 0 0 color-mix(in srgb, var(--palette-text) 18%, transparent);
+  background: var(--palette-accent-soft);
+  border-color: transparent;
   color: var(--palette-accent-text);
 }
 
 .grid-backdrop {
   background-image:
-    radial-gradient(circle at 50% 0%,
-      color-mix(in srgb, var(--palette-accent-line) 12%, transparent), transparent 60%),
     linear-gradient(to right,
-      color-mix(in srgb, var(--palette-accent-line) 4%, transparent) 1px, transparent 1px),
+      color-mix(in srgb, var(--palette-text) 3%, transparent) 1px, transparent 1px),
     linear-gradient(to bottom,
-      color-mix(in srgb, var(--palette-accent-line) 4%, transparent) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px, 28px 28px;
+      color-mix(in srgb, var(--palette-text) 3%, transparent) 1px, transparent 1px);
+  background-size: 28px 28px, 28px 28px;
 }
 
 /* The Planner's reply, block by block in its own direction (`bidi.ts` marks

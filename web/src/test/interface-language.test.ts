@@ -46,6 +46,7 @@ const exceptions = new Set<string>([
   'app/settings/sections/external-agents.tsx | SHADOWS_TOKEN', // Protocol or configuration example
   'app/settings/sections/external-agents.tsx | Windows', // Product name
   'app/settings/sections/external-agents.tsx | shadows', // Protocol or configuration example
+  'app/sidebar/account-menu.tsx | Ctrl+,', // Shortcut
   'app/sidebar/sidebar-toggle.tsx | (Ctrl+B)', // Shortcut
   'app/tasks/attempt-files.tsx | :./&lt;path&gt;', // Command syntax
   'app/tasks/attempt-files.tsx | git show refs/shadows/saved/', // Command syntax

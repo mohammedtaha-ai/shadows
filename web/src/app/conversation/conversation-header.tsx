@@ -1,11 +1,11 @@
-import { ChevronDown, PanelRight } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
 import type { RoleAppearance } from '@/api/conversation-roles'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useMessages } from '@/i18n'
 import { RoleIcon } from '../role-icon'
 import { conversationMessages } from './conversation-messages'
+import { DockToggle } from './dock-toggle'
 
 export function ConversationHeader({
   title, role, details, status, controls, dockOpen, onToggleDock, dockButtonRef,
@@ -23,7 +23,7 @@ export function ConversationHeader({
   const heading = role ? `${title} · ${role.label}` : title
   const icon = role && <RoleIcon {...role} size={20} />
   return (
-    <header data-conversation-header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 py-1.5 sm:px-4">
+    <header data-conversation-header className="flex min-h-11.25 shrink-0 items-center justify-between gap-2 bg-background ps-2.75 pe-2.5">
       {onToggleDock ? <Popover>
         <h1 aria-label={heading} className="min-w-0">
           <PopoverTrigger
@@ -51,19 +51,7 @@ export function ConversationHeader({
       <div className="flex min-w-0 items-center justify-end gap-2">
         {controls}
         {status}
-        {onToggleDock && (
-          <Tooltip>
-            <TooltipTrigger render={
-              <button ref={dockButtonRef} type="button" aria-label={t('sidePanel')} aria-expanded={dockOpen}
-                onClick={onToggleDock}
-                className="grid size-8 shrink-0 place-items-center rounded-md border border-border hover:bg-muted aria-expanded:bg-accent/20"
-              >
-                <PanelRight className="size-4" aria-hidden />
-              </button>
-            } />
-            <TooltipContent side="bottom">{t('sidePanel')}</TooltipContent>
-          </Tooltip>
-        )}
+        {onToggleDock && <DockToggle open={dockOpen} onToggle={onToggleDock} buttonRef={dockButtonRef} />}
       </div>
     </header>
   )

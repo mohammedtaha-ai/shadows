@@ -72,6 +72,23 @@ composer_surface: Conversations and groups render the same frame, input and send
 turn_state: Groups read whether a member thread runs through the same running-turn rule as a conversation.
 source: web/src/app/conversation
 draft_catalog: "Before the first message, use the available CLI catalog and offered remembered settings. Model picks show that model's efforts. If the remembered model or catalog is unavailable, Set on send uses the opened session's settings. An explicit choice goes in the first turn. AYLUL uses its provider choices."
+start_screen:
+  owner: draft.tsx, over the shared start-screen.tsx
+  frame: "A draft stands in the start screen: New session in the bar, the greeting a fixed share down the page, the message box under it. What loads or fails is told under the box, so the box never moves."
+  row: "The project, the CLI and the role sit at the start of the row under the box, the model and effort at its end. ProjectPicker opens the picked project's own draft and offers New project."
+  side_panel: "The draft opens the same dock as a conversation (DraftDock). A plan opens on its own page, since no conversation is there to point its tasks at."
+  tested_by: ["greets inside the same frame while the projects are read, then holds the draft", "opens the side panel beside a session that has not started", "the project menu offers a new project"]
+kept_drafts:
+  owner: kept-drafts.ts
+  rule: "An unsent draft's words, with its CLI, role and screens, wait in this tab's memory for their own place: the project with its plan, anchor or design scope, or the AYLUL agent. No other place shows them and nothing is written to the browser's storage, so a reload starts empty. Images are not kept across places."
+  send: "A send takes the words as it starts, so leaving while it runs never brings them back; a send that made no thread puts them back, also at a draft the person has since reopened, and never over newer words."
+  move: "Taking the plan or anchor off a draft carries its words to the plain draft, above any already waiting there."
+  tested_by: ["switching the project and coming back keeps each project its own words", "a draft about a plan or a part shares its words with neither the plain draft nor each other", "taking the plan off a draft carries the words along", "comes back addressed to the CLI it was written for", "what was sent does not come back", "leaving while it sends does not bring it back, unless no conversation was made", "a reload starts empty: the words were only in the tab"]
+voice:
+  owner: use-dictation.ts, speech.ts, voice-buttons.tsx
+  dictation: "The microphone shows only when the browser says on-device recognition of the interface's language is ready now. Recognition always asks for local processing; nothing is downloaded and no audio leaves the machine. Finished phrases join the box's text; speaking never sends."
+  reading: "The wave button shows only when the browser lists a voice installed on this device, and stands where Send does while the box is empty. On, it reads each reply that lands while its conversation is open, once the turn has ended, without markup or code. Off by default, kept per browser. A reply in a language no local voice speaks is said in a status line instead."
+  tested_by: ["writes what it hears into the box, on this device, and sends nothing", "offers no microphone when the language is %s", "offers no microphone in a browser without on-device recognition", "says when the microphone is blocked, and stops when the page is left", "is not offered without a voice on this device", "reads only what lands after it is turned on, and stops when turned off", "says so when no voice here speaks the reply’s language", "reads words, not markup or code"]
 loading_details: Conversation history and planning-anchor lists use labelled content skeletons. The history skeleton remains until the stream catches up, while already-read durable messages stay visible.
 loading: Initial content reads use labelled SkeletonContent regions; placeholder shapes are decorative, motion respects reduced-motion preferences, and cached content stays visible during background reads. Errors and mutation progress keep their own presentation.
 planning_context_record:
@@ -224,9 +241,9 @@ shapes:
       message: string }"
   SendTo:
     # Where Send goes: an open thread's next turn, or a draft that makes the thread first.
-    values: "{ threadId: string } | { draft: (commandId, text, settings, images, changed) => Promise<string>;
+    values: "{ threadId: string } | { place: string; draft: (commandId, text, settings, images, changed) => Promise<string>;
       planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }"
-    # selectableModels enables catalog or provider models before a session exists.
+    # place names the draft its unsent words wait at. selectableModels enables catalog or provider models before a session exists.
   Shown:
     # What a harness operational label means to a person (`describeLabel`).
     icon: LucideIcon
@@ -331,23 +348,26 @@ components:
     # While a send or queue is in flight the message box is read-only, never disabled,
     # so it keeps focus and the person types again as soon as it settles.
   ComposerBar:
-    signature: "(props: { harness: string; harnessLabel: string; session: SessionView; settings:
+    signature: "(props: { harnessLabel: string; session: SessionView; settings:
       TurnSettings | null; onSettings: (next: TurnSettings) => void; changingModel: boolean;
       sessionless?: boolean; selectableModels?: boolean; directory: string | null | undefined;
-      note: string | null; ring?:
-      ReactNode; opened?: 'model' | 'effort' | null; onOpened?: (opened: 'model' | 'effort' | null)
-      => void; onSlashCommands: () => void; onPlugins?: () => void;
-      onPhotos: () => void; imageReason: string | null;
-      messageBox: RefObject<HTMLTextAreaElement | null> }) => JSX.Element"
-    # The row under the box: Add, Mode, folder, Model, Effort and the ring. Every setting menu is
-    # built from the session's choices. The effort menu is disabled until the session
-    # holds the chosen model.
-  Setting:
+      note: string | null; lead?: ReactNode; ring?: ReactNode; opened?: 'model' | 'effort' | null;
+      onOpened?: (opened: 'model' | 'effort' | null) => void }) => JSX.Element"
+    # The row under the box: what the caller leads with (a draft's pickers), the folder, Model,
+    # Effort and the ring. Every setting menu is built from the session's choices. The effort
+    # menu is disabled until the session holds the chosen model.
+  ComposerTools:
+    signature: "(props: { harness: string; harnessLabel: string; session: SessionView; settings:
+      TurnSettings | null; onSettings: (next: TurnSettings) => void; changing: boolean;
+      onSlashCommands: () => void; onPlugins?: () => void; onPhotos: () => void; imageReason:
+      string | null; messageBox: RefObject<HTMLTextAreaElement | null> }) => JSX.Element"
+    # Inside the box: the Add menu and the Mode menu.
+  SettingMenu:
     signature: "(props: { title: string; options: readonly Choice[]; value: string; onChange: (id:
-      string) => void; disabled?: boolean; describe?: (id: string) => string | null; open?: boolean;
-      onOpenChange?: (open: boolean) => void }) => JSX.Element"
+      string) => void; disabled?: boolean; describe?: (id: string) => string | null; quiet?: boolean;
+      joined?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void }) => JSX.Element"
     private: true
-    # Disabled choices render with the session's reason; `describe` adds the mode line.
+    # Used by ComposerBar and ComposerTools. Disabled choices render with the session's reason; `describe` adds the mode line.
   CliPicker:
     signature: "(props: { projectId: string; threadId: string; harness: string; label: string;
       locked: boolean }) => JSX.Element"

@@ -13,7 +13,7 @@ vi.mock('@/desktop/presence', async importOriginal => ({
 }))
 import { aylulHarness, claudeHarness, codexHarness, projectFixture, threadFixture, userEntry } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
-import { type TestApp, choose, menuItem, startApp, typeInto, until } from '@/test/test-app'
+import { type TestApp, choose, menuItem, openSettings, startApp, typeInto, until } from '@/test/test-app'
 
 const provider = { slug: 'fixture-provider', name: 'Test provider', base_url: 'https://example.com',
   models: [{ id: 'fake-large', context_window: 200000 }, { id: 'fake-small', context_window: 200000 }], key_set: true,
@@ -226,7 +226,7 @@ it('closing mid-form saves nothing', async () => {
   await addProvider(a, 'Custom')
   act(() => input('API key').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   await until(() => document.querySelector('[role="dialog"]') === null)
-  act(() => a.button('Settings')!.click())
+  await openSettings(a)
   await until(() => a.button('Providers') !== undefined)
   act(() => a.button('Providers')!.click())
   await until(() => document.querySelector('[aria-label="Saved providers"]') !== null)
@@ -309,7 +309,7 @@ it('closing an unsaved agent form discards the draft', async () => {
   typeInto(input('Agent name'), 'Unsaved name')
   act(() => input('Agent name').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   await until(() => document.querySelector('[role="dialog"]') === null)
-  act(() => a.button('Settings')!.click())
+  await openSettings(a)
   await until(() => a.button('Agents') !== undefined)
   act(() => a.button('Agents')!.click())
   await until(() => document.querySelector('[aria-label="Saved agents"]') !== null)

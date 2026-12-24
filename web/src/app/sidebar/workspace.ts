@@ -39,7 +39,7 @@ export function useWorkspace() {
   const forced: Workspace | undefined = path.startsWith('/aylul') ? 'aylul'
     : threadId !== undefined ? thread.data === undefined ? undefined
       : thread.data.harness === 'aylul' ? 'aylul' : 'shadows'
-      : path.startsWith('/projects/') ? 'shadows' : undefined
+      : path === '/projects' || path.startsWith('/projects/') ? 'shadows' : undefined
   const workspace = forced ?? picked
   useEffect(() => {
     remember(workspace)

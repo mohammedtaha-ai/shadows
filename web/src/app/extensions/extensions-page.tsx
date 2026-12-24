@@ -113,7 +113,7 @@ export function ExtensionsPage() {
   return (
     <div ref={scroller} className="h-full overflow-y-auto">
       <div className="mx-auto max-w-4xl px-3.5 py-[17px] sm:px-[18px] sm:py-[21px] lg:p-[26px]">
-        <header className="flex flex-wrap items-center justify-between gap-3">
+        <header data-sidebar-toggle-space className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-semibold tracking-[-0.65px] sm:text-[23px]">{t('pageTitle')}</h1>
           <div role="group" aria-label={t('cliGroup')} className="inline-flex gap-[3px] rounded-xl border border-border bg-card p-1">
             {CLIS.map(({ id, Icon, tone }) => (

@@ -118,6 +118,7 @@ it('keeps another open projects sidebar current without duplicating the active p
   })
   await until(() => app!.container.querySelector('button[aria-controls="project-p2-section"]') !== null)
   await act(async () => app!.container.querySelector<HTMLButtonElement>('button[aria-controls="project-p2-section"]')!.click())
+  await act(async () => app!.container.querySelector<HTMLButtonElement>('button[aria-controls="project-p2-tools"]')!.click())
   await until(() => app!.text().includes('Backend'))
   const sources = app.sources.filter(source => !source.closed)
   expect(sources.filter(source => source.url.includes('/projects/p1/events'))).toHaveLength(1)

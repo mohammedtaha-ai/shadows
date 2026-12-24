@@ -2,8 +2,8 @@
 //
 // Code-based rather than file-based: file-based routing needs the router's
 // Vite plugin and a generated route tree, which earn their place when routes
-// are many. Each open thing is a URL, so a reload restores it: nothing open, a
-// new conversation's draft, a conversation, a plan version, a project's
+// are many. Each open thing is a URL, so a reload restores it: a new
+// conversation's draft, the projects, a conversation, a plan version, a project's
 // settings, the global settings. A project's own URL has no page: it opens
 // the project's draft.
 
@@ -14,6 +14,7 @@ import {capabilities} from '@/desktop'
 import { Home } from './app/home'
 import { storedWorkspace } from '@/app/sidebar'
 import { PagePending } from './app/page-pending'
+import { ProjectsPage } from './app/projects-page'
 import { Shell } from './app/shell'
 import { parseProjectSettingsSearch, readExtensionReturn, type ExtensionReturn } from '@/app/navigation'
 import { readSettingsSearch } from '@/app/settings'
@@ -44,6 +45,8 @@ const homeRoute = createRoute({
   path: '/',
   component: () => storedWorkspace() === 'aylul' ? <AylulHome /> : <Home />,
 })
+
+const projectsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsPage })
 
 // Kept because links and older tabs name it; what a person opens a project
 // for is to talk in it, and settings are one row away in the sidebar.
@@ -217,6 +220,7 @@ export const router = createRouter({
     aylulHomeRoute,
     agentDraftRoute,
     groupRoute,
+    projectsRoute,
     projectRoute,
     draftRoute,
     threadRoute,

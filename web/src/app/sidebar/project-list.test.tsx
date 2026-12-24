@@ -28,7 +28,7 @@ function twoProjects(): Record<string, Answer> {
 
 /** The fold button of the project named `name`. */
 const toggleOf = (name: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((b) =>
+  [...document.querySelectorAll<HTMLButtonElement>('#app-sidebar button[aria-expanded]')].find((b) =>
     b.textContent?.includes(name),
   )
 const expanded = (name: string) => toggleOf(name)?.getAttribute('aria-expanded') === 'true'
@@ -120,7 +120,7 @@ describe('the project tree', () => {
   it('shows project skeletons until the first answer, then replaces them with projects', async () => {
     let answer!: (response: Response) => void
     const pending = new Promise<Response>(resolve => { answer = resolve })
-    const a = app = await startApp('/', { ...answers(), 'GET /api/projects': () => pending })
+    const a = app = await startApp('/projects', { ...answers(), 'GET /api/projects': () => pending })
     const loading = () => a.container.querySelector('[role="status"][aria-label="Loading projects…"]')
     try {
       await until(() => loading() !== null)
@@ -137,7 +137,7 @@ describe('the project tree', () => {
     let answer!: (response: Response) => void
     const pending = new Promise<Response>(resolve => { answer = resolve })
     let refreshing = false
-    const a = app = await startApp('/', { ...answers(),
+    const a = app = await startApp('/projects', { ...answers(),
       'GET /api/projects': () => refreshing ? pending : Response.json([projectFixture]),
     })
     await until(() => a.container.querySelector('h2')?.textContent === 'Demo')
@@ -198,7 +198,7 @@ describe('the project tree', () => {
     act(() => plus()?.click())
 
     await until(() => a.path() === '/projects/p2/new')
-    await until(() => a.text().includes('The conversation starts with your first message'))
+    await until(() => a.container.querySelector('textarea') !== null)
     expect(a.calls.filter((c) => c.endsWith('/threads') && c.startsWith('POST'))).toEqual([])
   })
 
@@ -222,6 +222,17 @@ describe('the project tree', () => {
     expect(toggleOf('Second')).toBeUndefined()
     typeFilter('zzz')
     expect(document.querySelector('nav')?.textContent).toContain('No matching projects.')
+  })
+
+  it('the search finds a conversation by title inside a folded project', async () => {
+    app = await startApp('/', twoProjects())
+    await until(() => toggleOf('Second') !== undefined)
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Search sidebar"]')?.click())
+    await until(() => document.querySelector('input[aria-label="Filter sidebar"]') !== null)
+    typeFilter('other')
+    await until(() => link('Other talk') !== undefined)
+    expect(toggleOf('Demo')).toBeUndefined()
+    expect(document.querySelector('[aria-controls="project-p2-tools"]')).toBeNull()
   })
 
   it('Escape closes the search and clears the filter', async () => {

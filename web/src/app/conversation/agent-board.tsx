@@ -334,7 +334,7 @@ export function AgentBoard({
                     className="h-2 w-full overflow-hidden rounded-full bg-background p-0.5"
                   >
                     <div
-                      className="h-full rounded-full bg-gradient-to-r rtl:bg-gradient-to-l from-accent to-accent-line"
+                      className="h-full rounded-full bg-accent-line"
                       style={{ width: `${Math.min(ctx.percent, 100)}%` }}
                     />
                   </div>

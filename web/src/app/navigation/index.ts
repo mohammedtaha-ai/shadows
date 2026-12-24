@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useNavigate, type RegisteredRouter, type InferFullSearchSchema } from '@tanstack/react-router'
 type SectionId = NonNullable<InferFullSearchSchema<RegisteredRouter['routeTree']>['settings']>
 
@@ -21,6 +22,20 @@ export function useOpenSettings(): (section: SectionId, agent?: string) => void 
   return (section, agent) => {
     void navigate({ to: '.', search: previous => ({ ...previous, settings: section, agent: section === 'agents' ? agent : undefined }) })
   }
+}
+
+/** Ctrl+, (Cmd+, on a Mac) opens General over any page, the sidebar shown or not. */
+export function useSettingsShortcut(): void {
+  const navigate = useNavigate()
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey || event.code !== 'Comma') return
+      event.preventDefault()
+      void navigate({ to: '.', search: previous => ({ ...previous, settings: previous.settings ?? 'general' }) })
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  }, [navigate])
 }
 
 export function useCloseSettings(): () => void {

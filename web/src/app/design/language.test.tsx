@@ -107,7 +107,7 @@ it('shows the workspace sections and the mockup list in Arabic', async () => {
   const host = await open('/projects/p1/workspace?view=plans', 'ar')
   await until(() => host.textContent!.includes('خطط المشروع'))
   expect(host.querySelector('nav[aria-label="أقسام مساحة العمل"]')).not.toBeNull()
-  expect(host.querySelector('h1')?.textContent).toBe('مساحة العمل')
+  expect(host.querySelector('h1')?.textContent).toBe('مكتبتك')
 })
 
 const table = {

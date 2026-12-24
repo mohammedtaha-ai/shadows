@@ -107,7 +107,7 @@ it('presets come from Core, grouped by name', async () => {
   const a = app = await startApp('/aylul?settings=providers', base())
   await until(() => a.button('Add provider') !== undefined); act(() => a.button('Add provider')!.click())
   await until(() => a.button('MiniMax') !== undefined)
-  expect([...document.querySelectorAll('[aria-pressed]')].map(button => button.textContent)).toEqual(['MiniMax', 'Anthropic', 'DeepSeek', 'OpenRouter', 'Moonshot (Kimi)', 'Custom'])
+  expect([...document.querySelectorAll('[role="dialog"] [aria-pressed]')].map(button => button.textContent)).toEqual(['MiniMax', 'Anthropic', 'DeepSeek', 'OpenRouter', 'Moonshot (Kimi)', 'Custom'])
   expect(a.calls).toContain('GET /api/aylul/provider-presets')
 })
 it('the list names a provider by preset and label', async () => {

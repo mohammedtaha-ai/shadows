@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { useProjectEvents } from '@/stream'
 import { ActivityPresenceProvider } from '@/app/activity-presence'
+import { useSettingsShortcut } from '@/app/navigation'
 import { NewProjectProvider } from '@/app/new-project'
 import { Sidebar, SidebarToggle, useSidebarState } from '@/app/sidebar'
 import { SettingsDialog } from '@/app/settings'
@@ -14,6 +15,7 @@ import { SettingsDraftProvider } from '@/app/project-settings'
 export function Shell() {
   const { projectId } = useParams({ strict: false })
   useProjectEvents(projectId)
+  useSettingsShortcut()
   const sidebar = useSidebarState()
   const previous = useRef(sidebar.shown)
   useEffect(() => {
@@ -29,8 +31,10 @@ export function Shell() {
         <PersonTheme />
         <div className="flex h-dvh overflow-hidden">
           <AnimatePresence initial={false}>{sidebar.shown && <Sidebar key="sidebar" narrow={sidebar.narrow} onToggle={sidebar.toggle} onHide={sidebar.hide} />}</AnimatePresence>
-          <main className={`relative flex min-w-0 flex-1 flex-col ${!sidebar.shown ? '[&>div>div>header]:ps-16 [&_[data-conversation-header]]:ps-16' : ''}`}>
-            {!sidebar.shown && <SidebarToggle shown={false} onToggle={sidebar.toggle} className="absolute top-2.5 start-2.5 z-20" />}
+          {/* While the sidebar is hidden its button floats over the page's start corner. A page
+              whose heading stands there marks it `data-sidebar-toggle-space`, and it makes room. */}
+          <main className={`relative flex min-w-0 flex-1 flex-col ${!sidebar.shown ? '[&_[data-sidebar-toggle-space]]:ps-13 max-md:[&>div>header]:ps-13 [&>div>div>header]:ps-13 [&_[data-conversation-header]]:ps-13' : ''}`}>
+            {!sidebar.shown && <SidebarToggle shown={false} onToggle={sidebar.toggle} className="absolute top-2 start-2.5 z-20" />}
             <SettingsDraftProvider><Outlet /></SettingsDraftProvider>
           </main>
         </div>

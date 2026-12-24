@@ -43,7 +43,7 @@ export function TodoCard({ items }: { items: readonly TodoItem[] }) {
       </div>
       <div aria-hidden className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-background/70">
         <div
-          className="h-full rounded-full bg-gradient-to-r rtl:bg-gradient-to-l from-accent to-accent-line transition-all duration-300"
+          className="h-full rounded-full bg-accent-line transition-all duration-300"
           style={{ width: `${percent}%` }}
         />
       </div>

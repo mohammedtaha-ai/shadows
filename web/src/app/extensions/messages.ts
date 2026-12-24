@@ -4,7 +4,7 @@ import { defineMessages } from '@/i18n'
 export const extensionMessages = defineMessages({
   en: {
     // page
-    pageTitle: 'Extensions',
+    pageTitle: 'Plugins',
     cliGroup: 'Command line',
     tabMarketplace: 'Marketplace',
     tabInstalled: 'Installed',
@@ -175,7 +175,7 @@ export const extensionMessages = defineMessages({
     saveAccess: 'Save access',
   },
   ar: {
-    pageTitle: 'الامتدادات',
+    pageTitle: 'الإضافات',
     cliGroup: 'سطر الأوامر',
     tabMarketplace: 'المتجر',
     tabInstalled: 'المثبّتة',

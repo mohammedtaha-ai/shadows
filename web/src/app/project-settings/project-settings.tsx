@@ -22,7 +22,7 @@ export function ProjectSettings() {
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl space-y-6 px-6 py-8">
-        <header className="space-y-1">
+        <header data-sidebar-toggle-space className="space-y-1">
           <h1 className="text-base font-medium">{t('pageTitle')}</h1>
           {project !== undefined && (
             <p className="text-xs text-faint-foreground">

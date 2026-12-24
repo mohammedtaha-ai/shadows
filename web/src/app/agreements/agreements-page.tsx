@@ -39,7 +39,7 @@ function AgreementsView({ projectId, id, number }: { projectId: string; id?: str
     command.current = null
   } })
   return <main className="flex-1 overflow-y-auto p-6"><div className="mx-auto max-w-5xl space-y-5">
-    <h1 className="text-lg font-semibold">{t('pageTitle')}</h1>
+    <h1 data-sidebar-toggle-space className="text-lg font-semibold">{t('pageTitle')}</h1>
     <Link to="/projects/$projectId/workspace" params={{ projectId }}>{t('workspace')}</Link>
     {list.isError && <ErrorLine error={list.error} />}
     {list.isPending && <SkeletonContent label={t('contractsLoading')} />}

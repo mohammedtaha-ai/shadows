@@ -19,12 +19,12 @@ export function RolePicker({ projectId, role, roles, harness, onPick }: {
     item.harnesses.find(h => h.kind === harness && h.entry_mode === 'standalone')
   const setup = options.some(item => forCli(item)?.recovery === 'settings')
   return <DropdownMenu>
-    <DropdownMenuTrigger render={<Button variant="outline" size="sm" title={t('agentRole')} aria-label={selected?.label ?? role} disabled={!options.length} />}>
+    <DropdownMenuTrigger render={<Button variant="ghost" size="sm" title={t('agentRole')} aria-label={selected?.label ?? role} disabled={!options.length} className="text-sm font-normal" />}>
       <RoleIcon role={role} label={selected?.label ?? role} iconKey={selected?.icon_key} tone={selected?.tone} />
       {selected?.label ?? (role === 'planner' ? t('planner') : role)}
-      <ChevronDown aria-hidden />
+      <ChevronDown aria-hidden className="text-muted-foreground" />
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="max-w-[min(20rem,90vw)]">
+    <DropdownMenuContent align="start" className="max-w-[min(20rem,90vw)]">
       <DropdownMenuRadioGroup value={role} onValueChange={onPick}>
         {options.map(item => {
           const choice = forCli(item)

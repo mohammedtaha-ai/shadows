@@ -3,7 +3,7 @@ import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { extensionsQuery, agentExtensionsQuery, type Item } from '@/api/extensions'
 import { answers } from '@/test/fake-daemon'
-import { startApp, until, typeInto, type TestApp, type Answer } from '@/test/test-app'
+import { dialogButton, startApp, until, typeInto, type TestApp, type Answer } from '@/test/test-app'
 
 const plugin: Item = { id: '11111111-1111-4111-8111-111111111111', name: 'git', description: 'Git tools.' }
 const skill: Item = { id: '22222222-2222-4222-8222-222222222222', name: 'review', description: 'Review changes.' }
@@ -12,10 +12,12 @@ afterEach(() => { app?.unmount(); app = null; window.localStorage.clear() })
 const pathInput = () => document.querySelector<HTMLInputElement>('input[aria-label="Folder path"]')!
 async function open(overrides: Record<string, Answer> = {}) {
   const a = app = await startApp('/?settings=plugins', { ...answers(), 'GET /api/aylul/extensions': { plugins: [plugin], skills: [skill], mcp: [] }, ...overrides })
-  await until(() => a.button('Add') !== undefined)
+  await until(() => addButton() !== undefined)
   return a
 }
-async function add(a: TestApp) { act(() => a.button('Add')!.click()); await until(() => pathInput() !== null) }
+// The composer on the page behind has an Add of its own.
+const addButton = () => dialogButton('Add')
+async function add() { act(() => addButton()!.click()); await until(() => pathInput() !== null) }
 function confirm(a: TestApp) { act(() => a.buttons('Remove').at(-1)!.click()) }
 it('the library has tabs and no switches', async () => {
   const a = await open()
@@ -62,30 +64,31 @@ it('Add imports a folder on the daemon', async () => {
   const a = await open({ 'GET /api/aylul/extensions': () => Response.json({ plugins: [], skills: items, mcp: [] }),
     'POST /api/aylul/extensions': () => { items = [skill]; return Response.json(skill, { status: 201 }) },
   })
-  act(() => a.button('Skills')!.click()); await add(a)
-  typeInto(pathInput(), '   '); act(() => a.button('Add')!.click())
+  act(() => a.button('Skills')!.click()); await add()
+  typeInto(pathInput(), '   '); act(() => addButton()!.click())
   expect(a.calls).not.toContain('POST /api/aylul/extensions')
-  typeInto(pathInput(), 'C:/skills/review'); act(() => a.button('Add')!.click())
+  typeInto(pathInput(), 'C:/skills/review'); act(() => addButton()!.click())
   await until(() => a.text().includes('Review changes.') && pathInput() === null)
   expect(a.bodies[0]).toEqual({ command_id: expect.any(String), kind: 'skill', path: 'C:/skills/review' })
   expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Skills')
-  expect(document.querySelector('input[type="file"]')).toBeNull()
+  expect(document.querySelector('[role="dialog"]')).not.toBeNull()
+  expect(document.querySelector('[role="dialog"] input[type="file"]')).toBeNull()
 })
 it('import retry preserves command identity', async () => {
   let count = 0
   const a = await open({ 'POST /api/aylul/extensions': () => ++count <= 2 ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Import failed.' }, { status: 500 }) : Response.json(plugin, { status: 201 }) })
-  await add(a); typeInto(pathInput(), 'C:/plugins/git'); act(() => a.button('Add')!.click())
-  await until(() => a.text().includes('Import failed.') && a.button('Add')?.disabled === false)
+  await add(); typeInto(pathInput(), 'C:/plugins/git'); act(() => addButton()!.click())
+  await until(() => a.text().includes('Import failed.') && addButton()?.disabled === false)
   expect(pathInput().value).toBe('C:/plugins/git'); expect(count).toBe(1)
-  act(() => a.button('Add')!.click()); await until(() => count === 2 && a.button('Add')?.disabled === false)
+  act(() => addButton()!.click()); await until(() => count === 2 && addButton()?.disabled === false)
   expect(a.bodies[1]).toEqual(a.bodies[0])
-  typeInto(pathInput(), 'C:/plugins/other'); act(() => a.button('Add')!.click())
+  typeInto(pathInput(), 'C:/plugins/other'); act(() => addButton()!.click())
   await until(() => count === 3)
   expect((a.bodies[2] as { command_id: string }).command_id).not.toBe((a.bodies[0] as { command_id: string }).command_id)
 })
 it('Back discards an unsubmitted import', async () => {
-  const a = await open(); await add(a); typeInto(pathInput(), 'C:/unsaved')
-  act(() => a.button('Back')!.click()); await add(a)
+  const a = await open(); await add(); typeInto(pathInput(), 'C:/unsaved')
+  act(() => a.button('Back')!.click()); await add()
   expect(pathInput().value).toBe(''); expect(a.calls).not.toContain('POST /api/aylul/extensions')
   act(() => pathInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
   await until(() => document.querySelector('[role="dialog"]') === null)

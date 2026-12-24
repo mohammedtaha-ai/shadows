@@ -14,11 +14,12 @@ import { typeInto, until } from '@/test/test-app'
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 const person: Person = { name: null, aylul_calls_me: null, language: 'en', theme: 'system', updated_at: null }
-const project = { id: 'p1', name: 'Mashroo3', slug: 'mashroo3', directory: '/home/dev/mashroo3', assistant: false }
+const project = { id: 'p1', name: 'Mashroo3', slug: 'mashroo3', directory: '/home/dev/mashroo3', assistant: false,
+  allowed_modes: { 'claude-code': ['acceptEdits', 'auto'] } }
 let unmount: (() => void) | null = null
 afterEach(() => { unmount?.(); unmount = null; vi.unstubAllGlobals(); vi.resetModules() })
 
-async function open(language: string, projects: unknown[] = [project]) {
+async function open(language: string, projects: unknown[] = [project], url = '/') {
   const routes: Record<string, unknown> = {
     ...answers({ person: { ...person, language } }),
     'GET /api/projects': projects,
@@ -29,7 +30,7 @@ async function open(language: string, projects: unknown[] = [project]) {
     if (answer === undefined) return new Response('no such route', { status: 404 })
     return typeof answer === 'function' ? (answer as (r: Request) => Response | Promise<Response>)(request) : Response.json(answer)
   })
-  window.history.replaceState(null, '', '/')
+  window.history.replaceState(null, '', url)
   const { I18nProvider } = await import('@/i18n')
   const { router } = await import('@/router')
   const { RouterProvider } = await import('@tanstack/react-router')
@@ -48,18 +49,30 @@ async function open(language: string, projects: unknown[] = [project]) {
 const text = () => document.body.textContent ?? ''
 const byLabel = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label}"]`)
 
-it('shows Home and the sidebar in English unchanged', async () => {
+const placeholder = () => document.querySelector('textarea')?.placeholder
+
+it('shows Home and the sidebar in English', async () => {
   await open('en')
-  await until(() => text().includes('Projects & Architecture'))
-  expect(text()).toContain('Open Planner')
-  expect(text()).toContain('Design & Map')
+  await until(() => placeholder() === 'Describe a task or ask a question')
+  expect(document.querySelector('main h1')?.textContent).toBe('New session')
+  expect(text()).toMatch(/Good (morning|afternoon|evening)/)
+  for (const row of ['New', 'Search', 'Projects', 'Your library', 'Plugins', 'More']) {
+    expect([...document.querySelectorAll('#app-sidebar nav li')].map(item => item.textContent)).toContain(row)
+  }
   expect(byLabel('Hide sidebar')).not.toBeNull()
   expect(byLabel('Search sidebar')).not.toBeNull()
   expect(byLabel('New conversation in Mashroo3')).not.toBeNull()
 })
 
-it('shows Home and the sidebar in Arabic and keeps names and directories as written', async () => {
+it('shows Home in Arabic, right to left', async () => {
   await open('ar')
+  await until(() => placeholder() === 'صِف مهمة أو اطرح سؤالًا')
+  expect(document.querySelector('main h1')?.textContent).toBe('جلسة جديدة')
+  expect(document.documentElement.dir).toBe('rtl')
+})
+
+it('shows Projects and the sidebar in Arabic and keeps names and directories as written', async () => {
+  await open('ar', [project], '/projects')
   await until(() => text().includes('المشاريع والبنية'))
   expect(text()).toContain('افتح المخطِّط')
   expect(text()).toContain('التصميم والخريطة')
@@ -79,7 +92,7 @@ it('shows the empty Home in Arabic', async () => {
 })
 
 it('shows the New project dialog in Arabic with paths left to right', async () => {
-  await open('ar')
+  await open('ar', [project], '/projects')
   await until(() => text().includes('المشاريع والبنية'))
   const button = [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === 'مشروع جديد')!
   await act(async () => button.click())
@@ -91,7 +104,7 @@ it('shows the New project dialog in Arabic with paths left to right', async () =
 })
 
 it('keeps a typed name and folder when the language switches', async () => {
-  const { client } = await open('en')
+  const { client } = await open('en', [project], '/projects')
   await until(() => text().includes('Projects & Architecture'))
   const button = [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === 'New project')!
   await act(async () => button.click())

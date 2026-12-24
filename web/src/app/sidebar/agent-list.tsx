@@ -12,6 +12,7 @@ import { type Agent, agentsQuery, providersQuery } from '@/api/aylul-profiles'
 import { threadQuery } from '@/api/threads'
 import { useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
+import { listRow } from './row-style'
 import { ThreadList } from './thread-list'
 import { colorOf } from '@/app/agents'
 import { useOpenSettings } from '@/app/navigation'
@@ -35,10 +36,10 @@ export function AgentList({ filter = '' }: { filter?: string }) {
     : allAgents.filter((a) => a.name.toLowerCase().includes(q) || (a.description?.toLowerCase().includes(q) ?? false))
 
   return (
-    <div className="flex min-h-full flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {agents.error !== null && <ErrorLine error={agents.error} />}
       {providers.error !== null && <ErrorLine error={providers.error} />}
-      {agents.isPending && !agents.error && <SkeletonContent label={t('loadAgents')} className="px-2" />}
+      {agents.isPending && !agents.error && <SkeletonContent label={t('loadAgents')} className="px-2.5" />}
       {providers.data?.length === 0 ? (
         <EmptyHint to="providers" action={t('addProvider')}
           detail={t('providerHelp')} />
@@ -46,9 +47,7 @@ export function AgentList({ filter = '' }: { filter?: string }) {
         <EmptyHint to="agents" action={t('addAgent')}
           detail={t('agentHelp')} />
       ) : list?.length === 0 ? (
-        <div className="rounded-xl border border-border/60 bg-card/40 px-3 py-2.5">
-          <p className="text-xs text-faint-foreground">{t('noAgents')}</p>
-        </div>
+        <p className="px-2.5 py-1.5 text-xs text-muted-foreground">{t('noAgents')}</p>
       ) : null}
       {list !== undefined && list.length > 0 && agents.data !== undefined && (
         <ul className="space-y-1">
@@ -79,10 +78,10 @@ function EmptyHint({ to, action, detail }: {
 }) {
   const openSettings = useOpenSettings()
   return (
-    <div className="space-y-1.5 rounded-xl border border-accent-line/25 bg-card/80 px-3 py-2.5 shadow-xs">
+    <div className="space-y-1.5 rounded-lg border border-border px-3 py-2.5">
       <button
         type="button"
-        className="text-sm font-medium text-accent-line underline-offset-4 hover:underline"
+        className="text-sm font-medium text-foreground underline underline-offset-4 hover:no-underline"
         onClick={() => openSettings(to, to === 'agents' ? 'new' : undefined)}
       >
         {action}
@@ -106,33 +105,17 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
   const sectionId = `agent-${agent.slug}-section`
   return (
     <li>
-      <div
-        className={cn(
-          'group relative flex items-start rounded-xl border transition-all',
-          current
-            ? 'border-accent-line/45 bg-gradient-to-r from-accent/25 via-accent-softer/90 to-transparent'
-            : open
-              ? 'border-border/70 bg-sidebar-accent/70'
-              : 'border-transparent hover:border-border/50 hover:bg-sidebar-accent/50',
-        )}
-      >
+      <div className="group relative flex items-start">
         <button
           type="button"
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={sectionId}
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 rounded-xl py-2 ps-2 pe-8 text-start text-sm',
-            open || current ? 'font-medium text-sidebar-foreground' : 'text-muted-foreground',
+            'flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 ps-2.5 pe-8 text-start text-sm text-sidebar-foreground outline-none hover:bg-foreground/6 focus-visible:ring-2 focus-visible:ring-ring/60',
+            current && 'font-medium',
           )}
         >
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              'size-4 shrink-0 text-faint-foreground transition-transform duration-150',
-              open ? 'rotate-90 text-accent-line' : 'rtl:-scale-x-100',
-            )}
-          />
           <Bot
             aria-hidden
             className="size-4 shrink-0"
@@ -142,23 +125,27 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
           <span className="min-w-0 flex-1 text-start">
             <span dir="auto" className="block truncate">{agent.name}</span>
             {agent.description && (
-              <span dir="auto" className="block truncate text-xs font-normal text-faint-foreground">
+              <span dir="auto" className="block truncate text-xs font-normal text-muted-foreground">
                 {agent.description}
               </span>
             )}
           </span>
+          <ChevronRight
+            aria-hidden
+            className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:opacity-0 motion-reduce:transition-none', open ? 'rotate-90' : 'rtl:-scale-x-100')}
+          />
         </button>
         <Link
           to="/aylul/agents/$slug/new"
           params={{ slug: agent.slug }}
           aria-label={t('withAgent', { name: agent.name })}
           title={t('newConversation')}
-          className="absolute top-1.5 end-1.5 rounded-lg p-1 text-faint-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-accent/30 hover:text-sidebar-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
+          className="absolute top-1 end-1 rounded-md p-1 text-muted-foreground opacity-0 transition-opacity outline-none group-hover:opacity-100 hover:bg-foreground/8 hover:text-sidebar-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/60 pointer-coarse:opacity-100"
         >
-          <Plus aria-hidden className="size-3.5" />
+          <Plus aria-hidden className="size-4" />
         </Link>
       </div>
-      <div id={sectionId}>
+      <div id={sectionId} className="ps-6">
         {open && (
           <>
             <ThreadList projectId={projectId} profile={agent.slug} selected={selected} />
@@ -176,21 +163,14 @@ function AgentSettingsLink({ slug }: { slug: string }) {
   const isSelected = search.settings === 'agents' && search.agent === slug
   const openSettings = useOpenSettings()
   return (
-    <div className="mb-1.5 ms-4 border-s border-sidebar-border/80 ps-2">
-      <button
-        type="button"
-        onClick={() => openSettings('agents', slug)}
-        aria-current={isSelected ? 'page' : undefined}
-        className={cn(
-          'flex w-full items-center gap-2 rounded-e-lg border-s-2 px-2.5 py-1.5 text-xs transition-all',
-          isSelected
-            ? 'border-accent-line bg-secondary/90 font-medium text-secondary-foreground'
-            : 'border-transparent text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
-        )}
-      >
-        <Settings className="size-3.5 shrink-0" aria-hidden />
-        {t('agentSettings')}
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={() => openSettings('agents', slug)}
+      aria-current={isSelected ? 'page' : undefined}
+      className={cn(listRow(isSelected), !isSelected && 'text-muted-foreground')}
+    >
+      <Settings className="size-4" aria-hidden />
+      {t('agentSettings')}
+    </button>
   )
 }

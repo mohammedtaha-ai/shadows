@@ -59,6 +59,13 @@ function buttonsNamed(name: string): HTMLButtonElement[] {
   )
 }
 
+/** The first button named `name` inside the open dialog. The page behind keeps its own
+ * buttons in the document, and may load them after the dialog, so a name both have is
+ * asked for here. */
+export function dialogButton(name: string): HTMLButtonElement | undefined {
+  return buttonsNamed(name).find((b) => b.closest('[role="dialog"]') !== null)
+}
+
 /** The open menu's item that reads `name`, or starts with it (an item may
  * carry a note after its name, such as "coming"). */
 export function menuItem(name: string): HTMLElement | undefined {
@@ -76,6 +83,16 @@ export async function choose(app: TestApp, trigger: string, item: string): Promi
   act(() => button.click())
   await until(() => menuItem(item) !== undefined)
   act(() => menuItem(item)?.click())
+}
+
+/** Opens Settings the way a person does, from the menu at the sidebar's foot.
+ * Answers that menu's button, which takes the focus back. */
+export async function openSettings(app: TestApp): Promise<HTMLButtonElement> {
+  const trigger = app.button('Account menu')
+  if (trigger === undefined) throw new Error('the sidebar has no account menu')
+  act(() => trigger.focus())
+  await choose(app, 'Account menu', 'Settings')
+  return trigger
 }
 
 /** The version answer of a Core built with this web: every protocol at the number the web

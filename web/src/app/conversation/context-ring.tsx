@@ -49,7 +49,7 @@ export function ContextRing({
           {shown !== null && (
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-gradient-to-r rtl:bg-gradient-to-l from-accent to-accent-line"
+                className="h-full rounded-full bg-accent-line"
                 style={{ width: `${Math.min(shown.percent, 100)}%` }}
               />
             </div>
@@ -100,7 +100,7 @@ function Bar({ name, window, now }: { name: string; window: LimitWindow | null; 
           className={
             percent >= 90
               ? 'h-full bg-destructive'
-              : 'h-full bg-gradient-to-r rtl:bg-gradient-to-l from-accent to-accent-line'
+              : 'h-full bg-accent-line'
           }
           style={{ width: `${Math.min(percent, 100)}%` }}
         />

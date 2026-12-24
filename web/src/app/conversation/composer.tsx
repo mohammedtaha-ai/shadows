@@ -8,7 +8,7 @@ import type { CatalogModel } from '@/api/harnesses'
 import { Button } from '@/components/ui/button'
 import type { SlashCommand } from '@/stream'
 import { useCompanionSendProblem } from '@/desktop'
-import { useMessages } from '@/i18n'
+import { useLocale, useMessages } from '@/i18n'
 import { RequestWait } from '../request-wait'
 import { conversationMessages } from './conversation-messages'
 import { ErrorLine } from '../error-line'
@@ -19,11 +19,15 @@ import { AYLUL_HARNESS } from './cli-picker'
 import { ComposerBar } from './composer-bar'
 import { draftEffort } from './draft-session'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
+import { ComposerTools } from './composer-tools'
 import { FocusChip, type PointedTask } from './focus-chip'
+import { keepText, keptDraft } from './kept-drafts'
 import { type SessionCommand, sessionCommand } from './session-commands'
 import { slashMatches } from './slash-filter'
 import { SlashMenu } from './slash-menu'
 import { effortsKnown, sendable, withModel } from './turn-settings'
+import { useDictation } from './use-dictation'
+import { DictationButton, ReadAloudButton } from './voice-buttons'
 import { useSessionSettings } from './use-session-settings'
 import { useImages } from './use-images'
 import { useSend } from './use-send'
@@ -33,10 +37,11 @@ import type { Turn } from './turn-state'
 import { type SessionView } from './use-session'
 
 /** Where Send goes: the open thread's next turn, or a draft's first message,
- * whose `draft` makes the thread first and answers the turn's operation. */
+ * whose `draft` makes the thread first and answers the turn's operation. Its
+ * text is kept at `place` until then. */
 export type SendTo =
   | { threadId: string }
-  | { draft: (commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
+  | { place: string; draft:(commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
 
 const NONE: readonly SlashCommand[] = []
 
@@ -51,6 +56,7 @@ export function Composer({
   known,
   commands = NONE,
   ring,
+  lead,
   onStarted,
   pointed,
   onPointed,
@@ -59,6 +65,8 @@ export function Composer({
   agentRole,
 }: {
   agentRole?: string
+  /** A draft's pickers of where the conversation starts, under the box. */
+  lead?: ReactNode
   to: SendTo
   /** A draft's first message whose turn failed once its thread existed: its
    * text, command and error, shown here as the draft showed them. */
@@ -85,6 +93,7 @@ export function Composer({
   inputRef?: RefObject<HTMLTextAreaElement | null>
 }) {
   const t = useMessages(conversationMessages)
+  const { locale } = useLocale()
   const localMessageBox = useRef<HTMLTextAreaElement | null>(null)
   const messageBox = inputRef ?? localMessageBox
   const returnFromPlugins = useRef(false)
@@ -113,7 +122,11 @@ export function Composer({
   }, [messageBox, settingsSection])
   const threadId = 'threadId' in to ? to.threadId : null
   const companionProblem=useCompanionSendProblem(threadId)
-  const [prompt, setPrompt] = useState(carried?.text ?? '')
+  const place = 'draft' in to ? to.place : null
+  const [prompt, setPrompt] = useState(() => carried?.text ?? (place === null ? '' : keptDraft(place)?.text ?? ''))
+  useEffect(() => {
+    if (place !== null) keepText(place, prompt)
+  }, [place, prompt])
   const [carriedError, setCarriedError] = useState(carried?.error ?? null)
   const [continuedPlan, setContinuedPlan] = useState(carried?.planId)
   const planId = 'draft' in to ? to.planId : continuedPlan
@@ -213,10 +226,18 @@ export function Composer({
     deliver({ text, settings, pointed, planId, images }, withoutAnchor)
   }
 
+  const empty = prompt.trim() === '' && images.length === 0
+  const dictation = useDictation(locale, (text) => {
+    clearAttempt()
+    setPrompt(before => before.trim() === '' ? text : `${before.trimEnd()} ${text}`)
+  })
   const error = sendError ?? stopError ?? settingsError ?? carriedError
+  const shownSession: SessionView = session.state === 'ready' && menuChoices !== null
+    ? { state: 'ready', choices: menuChoices } : session
 
   return (
       <ComposerFrame
+        centered={threadId === null}
         onKeyDown={e => {
           if (e.ctrlKey && e.key.toLowerCase() === 'u') {
             e.preventDefault()
@@ -295,7 +316,8 @@ export function Composer({
                   submit()
                 }
               },
-              placeholder: harness === AYLUL_HARNESS ? t('askAylul') : agentRole === 'ui_ux' ? t('askDesigner') : t('askPlanner'),
+              placeholder: agentRole === 'ui_ux' ? t('askDesigner') : threadId === null ? t('describeTask')
+                : harness === AYLUL_HARNESS ? t('askAylul') : t('askPlanner'),
               'aria-label': t('message'),
             }}
           overlay={<>
@@ -306,25 +328,53 @@ export function Composer({
               <div
                 aria-hidden
                 dir="auto"
-                className="pointer-events-none absolute inset-0 overflow-hidden px-2 py-1 text-start text-sm break-words whitespace-pre-wrap"
+                className="pointer-events-none absolute inset-0 overflow-hidden px-2 py-0.5 text-start text-[0.9375rem]/6 break-words whitespace-pre-wrap"
               >
                 <span className="invisible">{prompt}</span>
                 <span className="text-faint-foreground">{hint.hint}</span>
               </div>
             )}
           </>}
-          action={running === null ? (
-            <ComposerSendButton
-              onClick={() => submit()}
-              disabled={!canSend}
-              label={anchorRecovery === 'clear' ? t('sendWithoutAnchor') : t('send')}
-            />
-          ) : (
+          tools={<ComposerTools
+            harness={harness}
+            harnessLabel={harnessLabel}
+            session={shownSession}
+            settings={settings}
+            onSettings={choose}
+            changing={switching}
+            messageBox={messageBox}
+            imageReason={imageReason}
+            onPhotos={pickPhotos}
+            onSlashCommands={() => {
+              setHighlighted(0)
+              setDismissed(null)
+              setHint(null)
+              setSlashFromMenu(true)
+            }}
+            onPlugins={harness === AYLUL_HARNESS && agentProfile !== undefined ? () => {
+              returnFromPlugins.current = true
+              openSettings('agents', agentProfile)
+            } : undefined}
+          />}
+          action={running === null ? <>
+            <DictationButton dictation={dictation} disabled={inFlight} />
+            {/* An empty box has nothing to send; the last place is the voice's until it does. */}
+            <span className="grid place-items-center *:[grid-area:1/1]">
+              <ComposerSendButton
+                onClick={() => submit()}
+                disabled={!canSend}
+                idle={empty}
+                label={anchorRecovery === 'clear' ? t('sendWithoutAnchor') : t('send')}
+              />
+              {empty && <ReadAloudButton className="z-10" />}
+            </span>
+          </> : (
             <Button
               variant="outline"
+              size="sm"
               onClick={() => stop(running.id)}
               disabled={stopping}
-              className="rounded-xl border-destructive-border bg-destructive/15 text-destructive-foreground shadow-2xs transition-all hover:bg-destructive/25 hover:text-destructive-foreground"
+              className="border-destructive-border bg-destructive/15 text-destructive-foreground hover:bg-destructive/25 hover:text-destructive-foreground"
             >
               <Square className="size-3 fill-current" />
               {stopLabel}
@@ -332,33 +382,23 @@ export function Composer({
           )} />
         <ComposerBar
           harnessLabel={harnessLabel}
-          session={session.state === 'ready' && menuChoices !== null ? { state: 'ready', choices: menuChoices } : session}
+          session={shownSession}
           settings={settings}
           onSettings={choose}
           changingModel={switching}
           sessionless={threadId === null}
           selectableModels={'draft' in to && to.selectableModels === true}
-          harness={harness}
           directory={directory}
           note={note}
+          lead={lead}
           ring={ring}
           opened={opened}
           onOpened={setOpened}
-          messageBox={messageBox}
-          imageReason={imageReason}
-          onPhotos={pickPhotos}
-          onSlashCommands={() => {
-            setHighlighted(0)
-            setDismissed(null)
-            setHint(null)
-            setSlashFromMenu(true)
-          }}
-          onPlugins={harness === AYLUL_HARNESS && agentProfile !== undefined ? () => {
-            returnFromPlugins.current = true
-            openSettings('agents', agentProfile)
-          } : undefined}
         />
         {error !== null && <ErrorLine error={error} />}
+        {dictation.problem !== null && (
+          <p role="status" className="text-xs text-muted-foreground">{t(dictation.problem === 'refused' ? 'micRefused' : 'dictationFailed')}</p>
+        )}
         {anchorRecovery === 'set' && <Button variant="outline" size="sm"
           disabled={!canSend}
           onClick={() => submit(true)}>{t('sendWithoutAnchor')}</Button>}

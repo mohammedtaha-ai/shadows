@@ -149,7 +149,10 @@ obligations:
       - "the state is checked when the section opens"
       - "global logout and device revoke retain explicit confirmation"
       - "sign-in can be cancelled independently of its pending worker"
-  - rule: Settings opens over the current page; Escape or backdrop closes it, clears settings search keys and returns focus to the Settings button.
+  - rule: Below 640 px the section names wrap in a strip over the section, which takes the dialog's whole width; from 640 px up they are its first column.
+    tested_by: none
+    note: Checked in a browser at 390 px in Arabic; happy-dom lays nothing out.
+  - rule: Settings opens over the current page; Escape or backdrop closes it, clears settings search keys and returns focus to the account menu's button.
     tested_by:
       - "Escape closes the dialog and keeps the page"
       - "a backdrop click closes the dialog and keeps the page"

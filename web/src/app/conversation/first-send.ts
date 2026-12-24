@@ -17,6 +17,7 @@ import { conversationMessages } from './conversation-messages'
 import { anchorWriteKey, anchorWriteRefused, carrySend } from './carried-send'
 import { uploadImages, type PendingImage } from './upload-images'
 import { DRAFT_SESSION_MODEL } from './draft-session'
+import { takeDraft } from './kept-drafts'
 
 /** The API requires a title; the first message and harness supply its meaningful replacements. */
 const DRAFT_TITLE = 'New conversation'
@@ -29,7 +30,7 @@ const DRAFT_TITLE = 'New conversation'
  * A failed anchor goes with them, so the thread's retry sets it before any turn.
  * A person who left the draft while it sent stays where they went: the
  * thread shows in the sidebar, and nothing pulls them back to it. */
-export function useFirstSend(projectId: string, harness: string, planId?: string, profile?: string, anchor?: ThreadPlanningAnchor,
+export function useFirstSend(place: string, projectId: string, harness: string, planId?: string, profile?: string, anchor?: ThreadPlanningAnchor,
   role = 'planner', targets: PlanningThread['targets'] = []) {
   const t = useMessages(conversationMessages)
   const queryClient = useQueryClient()
@@ -52,8 +53,17 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
       }),
     }
     create.current = attemptFor(create.current, request)
-    const thread = await createThread(projectId, { ...request, command_id: create.current.commandId })
-    await noteCompanionSend(thread.id)
+    // From here the text is the send's: a revisit finds an empty draft, unless
+    // no thread came of it.
+    const putBack = takeDraft(place)
+    let thread: PlanningThread
+    try {
+      thread = await createThread(projectId, { ...request, command_id: create.current.commandId })
+      await noteCompanionSend(thread.id)
+    } catch (error) {
+      putBack(!shown.current)
+      throw error
+    }
     void queryClient.invalidateQueries({ queryKey: threadsQuery(projectId).queryKey })
     if (profile !== undefined) void queryClient.invalidateQueries({ queryKey: agentThreadsQuery(profile).queryKey })
     const open = async () => {

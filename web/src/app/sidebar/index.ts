@@ -1,3 +1,4 @@
+export { useCurrentProject } from './current-project'
 export { storedWorkspace } from './workspace'
 export { Sidebar } from './sidebar'
 export { useSidebarState } from './sidebar-state'

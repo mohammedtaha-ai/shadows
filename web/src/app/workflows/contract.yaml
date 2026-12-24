@@ -175,6 +175,12 @@ enums:
 
 obligations:
   - rule: >
+      Below 640 px the plan header's actions wrap onto more lines, so none is cut off; a
+      wider header keeps them on one.
+    tested_by: none
+    note: Checked in a browser at 390 px in Arabic; happy-dom lays nothing out.
+
+  - rule: >
       When a task's contract pins elements, the inspect panel lists each pin by id, revision,
       name, action and file, reading the project's elements once; a pin whose element is not
       in that read shows its id alone.

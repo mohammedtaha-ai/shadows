@@ -291,7 +291,7 @@ export const designMessages = defineMessages({
     notSavedYet: 'Not saved yet',
     versionN: 'version {n}',
     // workspace
-    workspace: 'Workspace',
+    workspace: 'Your library',
     workspaceSections: 'Workspace sections',
     tabContracts: 'Contracts',
     tabState: 'State',
@@ -661,7 +661,7 @@ export const designMessages = defineMessages({
     save: 'حفظ',
     notSavedYet: 'لم يُحفظ بعد',
     versionN: 'الإصدار {n}',
-    workspace: 'مساحة العمل',
+    workspace: 'مكتبتك',
     workspaceSections: 'أقسام مساحة العمل',
     tabContracts: 'العقود',
     tabState: 'الحالة',

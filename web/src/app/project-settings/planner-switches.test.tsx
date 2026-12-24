@@ -36,7 +36,7 @@ describe('the Planner switches', () => {
     expect(switchOf('research').checked).toBe(true)
     expect(switchOf(CLAUDE)).not.toBeNull()
     expect(switchOf('git')).toBeNull()
-    expect(a.text()).not.toContain('Plugins')
+    expect(a.container.querySelector('main')!.textContent).not.toContain('Plugins')
     expect(a.text()).toContain('These switches apply to the Planner on Claude Code only.')
     expect(a.calls.some(call => call.endsWith('/tools'))).toBe(false)
   })

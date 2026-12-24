@@ -1,8 +1,17 @@
 import { defineMessages } from '@/i18n'
 
-/** Text of the widgets at the root of the app: errors, copy, waiting, the daemon and the version gate. */
+/** Text of the widgets at the root of the app: errors, copy, waiting, the daemon, the version gate and a new session's frame. */
 export const sharedMessages = defineMessages({
   en: {
+    newSession: 'New session',
+    hideStars: 'Hide the stars',
+    showStars: 'Show the stars',
+    goodAfternoon: 'Good afternoon',
+    goodAfternoonName: 'Good afternoon, {name}',
+    goodEvening: 'Good evening',
+    goodEveningName: 'Good evening, {name}',
+    goodMorning: 'Good morning',
+    goodMorningName: 'Good morning, {name}',
     cancel: 'Cancel',
     copied: 'Copied',
     copy: 'Copy',
@@ -28,6 +37,15 @@ export const sharedMessages = defineMessages({
     mismatchOther: "Shadows' service{core} does not match this window. Update or restart Shadows.",
   },
   ar: {
+    newSession: 'جلسة جديدة',
+    hideStars: 'إخفاء النجوم',
+    showStars: 'إظهار النجوم',
+    goodAfternoon: 'مساء الخير',
+    goodAfternoonName: 'مساء الخير يا {name}',
+    goodEvening: 'مساء الخير',
+    goodEveningName: 'مساء الخير يا {name}',
+    goodMorning: 'صباح الخير',
+    goodMorningName: 'صباح الخير يا {name}',
     cancel: 'إلغاء',
     copied: 'تم النسخ',
     copy: 'نسخ',

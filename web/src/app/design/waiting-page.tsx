@@ -76,7 +76,7 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
   const next = current ? nextKinds(items, current, t) : ''
   return <div className="flex-1 overflow-y-auto bg-background p-6">
     <div className="mx-auto max-w-3xl space-y-5">
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
+      <header data-sidebar-toggle-space className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-xl font-semibold">{t('waitingForYou')}</h1>
         {current && <p aria-live="polite" className="text-sm text-muted-foreground">{t('position', { index: index + 1, total: items.length })}</p>}
       </header>

@@ -175,9 +175,10 @@ function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onTo
 
   return (
     <header
-      className="flex flex-wrap items-center justify-between gap-4 border-b border-accent-line/15 bg-background/85 px-6 py-3 backdrop-blur-xl"
+      data-sidebar-toggle-space
+      className="flex flex-wrap items-center justify-between gap-4 border-b border-accent-line/15 bg-background/85 px-6 py-3 backdrop-blur-xl max-sm:gap-3 max-sm:px-4"
     >
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex min-w-0 items-center gap-3 max-sm:w-full">
         <div
           className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-accent-line/35 bg-accent-line/15"
         >
@@ -214,7 +215,7 @@ function Header({ plan, projectId, showPhases, onTogglePhases, recheckOpen, onTo
           <PlanProgress plan={plan} projectId={projectId} />
           <RecheckLine workflowId={plan.id} open={recheckOpen} onToggle={onToggleRecheck} />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-sm:flex-wrap">
           {onTogglePhases && <Button variant="outline" size="sm" onClick={onTogglePhases}
             aria-pressed={showPhases} aria-controls="main-plan-graph">
             {showPhases ? t('hidePhases') : t('showPhases')}

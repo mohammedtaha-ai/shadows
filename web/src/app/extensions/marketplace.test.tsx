@@ -47,7 +47,8 @@ it('late_codex_page_cannot_replace_claude', async () => {
   await until(() => view.text().includes('Claude result'))
   await act(async () => releaseCodex(Response.json(page('codex', [row('Late Codex row')]))))
 
-  expect(labels().slice(-2)).toEqual(['Extensions', 'Settings'])
+  expect(labels()).toContain('Plugins')
+  expect(view.button('Account menu')).toBeDefined()
   expect(view.text()).toContain('Claude result')
   expect(view.text()).toContain('Installed')
   expect(view.text()).not.toContain('Late Codex row')

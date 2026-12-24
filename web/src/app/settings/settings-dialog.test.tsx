@@ -3,7 +3,7 @@
 import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { answers } from '@/test/fake-daemon'
-import { type TestApp, startApp, until } from '@/test/test-app'
+import { type TestApp, openSettings, startApp, until } from '@/test/test-app'
 
 const fixture = vi.hoisted(() => ({ desktop: false }))
 vi.mock('@/desktop/runtime', () => ({ isDesktop: () => fixture.desktop }))
@@ -12,6 +12,7 @@ let open: TestApp | null = null
 afterEach(() => {
   open?.unmount()
   open = null
+  localStorage.clear()
   fixture.desktop = false
 })
 
@@ -20,7 +21,7 @@ const general = () => document.querySelector('form[aria-label="General preferenc
 describe('settings', () => {
   it("the sidebar's Settings opens the dialog on General", async () => {
     const app = (open = await startApp('/', answers()))
-    act(() => app.button('Settings')?.click())
+    await openSettings(app)
     await until(() => general() !== null)
     expect(document.querySelector('[role="dialog"]')).not.toBeNull()
     expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('General')
@@ -31,7 +32,7 @@ describe('settings', () => {
   it('the dialog lists its sections in three groups', async () => {
     const app = (open = await startApp('/', answers()))
     fixture.desktop = true
-    act(() => app.button('Settings')?.click())
+    await openSettings(app)
     await until(() => document.querySelector('[role="dialog"]') !== null)
     const nav = document.querySelector('nav[aria-label="Settings sections"]')
     expect([...nav!.querySelectorAll('h2, button')].map(element => element.textContent).join(' ')).toBe('You Account General AI Providers Agents External agents Plugins & Skills Code Usage This machine AYLUL character Local Core')
@@ -41,8 +42,7 @@ describe('settings', () => {
     const app = (open = await startApp('/projects/p1', answers()))
     await until(() => app.path() === '/projects/p1/new')
     const path = app.path()
-    const trigger = app.button('Settings')!
-    act(() => { trigger.focus(); trigger.click() })
+    const trigger = await openSettings(app)
     await until(() => general() !== null)
     act(() => document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     await until(() => document.querySelector('[role="dialog"]') === null)
@@ -53,8 +53,7 @@ describe('settings', () => {
 
   it('a backdrop click closes the dialog and keeps the page', async () => {
     const app = (open = await startApp('/', answers()))
-    const trigger = app.button('Settings')!
-    act(() => { trigger.focus(); trigger.click() })
+    const trigger = await openSettings(app)
     await until(() => general() !== null)
     const backdrop = document.querySelector<HTMLElement>('[data-slot="dialog-overlay"]')!
     act(() => {
@@ -66,6 +65,23 @@ describe('settings', () => {
     expect(app.path()).toBe('/')
     expect(window.location.search).not.toContain('settings')
     await until(() => document.activeElement === trigger)
+  })
+
+  it('Ctrl+, opens General with the sidebar hidden, and leaves an open section alone', async () => {
+    const app = (open = await startApp('/projects/p1/new', answers()))
+    await until(() => app.button('Hide sidebar') !== undefined)
+    act(() => app.button('Hide sidebar')!.click())
+    await until(() => document.querySelector('#app-sidebar') === null)
+    const press = () => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Comma', key: ',', ctrlKey: true, bubbles: true })) })
+    press()
+    await until(() => general() !== null)
+    expect(app.path()).toBe('/projects/p1/new')
+    act(() => app.button('Usage')!.click())
+    await until(() => document.querySelector('[data-slot="dialog-title"]')?.textContent === 'Usage')
+    press()
+    expect(document.querySelector('[data-slot="dialog-title"]')?.textContent).toBe('Usage')
+    act(() => app.button('Close')!.click())
+    await until(() => document.querySelector('[role="dialog"]') === null)
   })
 
   it('/settings redirects to the dialog', async () => {

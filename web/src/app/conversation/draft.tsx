@@ -1,15 +1,17 @@
+// Defer thread creation until Send so an abandoned draft leaves nothing on the daemon.
+
 import { DesignTargets } from './design-targets'
 import { designTargetsQuery, type ScreenScope } from '@/api/design-targets'
 import { RolePicker } from './role-picker'
-import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
-import { RoleIcon } from '../role-icon'
+import { conversationRolesQuery } from '@/api/conversation-roles'
+import { ActivityMark } from '../activity-mark'
+import { sharedMessages } from '../shared-messages'
+import { StartScreen } from '../start-screen'
 import { SkeletonContent } from '@/components/ui/skeleton'
-// Defer thread creation until Send so an abandoned draft leaves nothing on the daemon.
-
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router'
-import { Code2, MessageSquarePlus, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { X } from 'lucide-react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { harnessCatalogQuery, harnessesQuery, policyOf } from '@/api/harnesses'
 import { outcomeQuery, partQuery } from '@/api/design'
 import type { ThreadPlanningAnchor } from '@/api/planning-context'
@@ -24,19 +26,29 @@ import { useFirstSend } from './first-send'
 import { AYLUL_HARNESS, CliMenu } from './cli-picker'
 import { Composer } from './composer'
 import { DEFAULT_HARNESS } from './conversation'
+import type { ConversationDockState } from './conversation-dock'
+import { DockToggle } from './dock-toggle'
+import { DraftDock } from './draft-dock'
+import { keepChoices, keptDraft, moveDraft, useReturnedDrafts } from './kept-drafts'
+import { ProjectPicker } from './project-picker'
 import { StageChip } from './stage-chip'
+import { useContainerWidth } from './use-container-width'
 import type { SessionView } from './use-session'
 
 const route = getRouteApi('/projects/$projectId/new')
 
-/** Keyed by project, so a draft never carries its text to another project. */
 export function DraftRoute() {
   const { projectId } = route.useParams()
   const { plan, anchor, role, screen_id, screen_revision, workflow_id, version, task, invalidDesign } = route.useSearch()
   const design = role ? { screen_id, screen_revision, workflow_id, version, task, invalidDesign } : undefined
   const selection: ThreadPlanningAnchor | undefined = anchor === undefined ? undefined
     : anchor.startsWith('part:') ? { kind: 'part', id: anchor.slice(5) } : { kind: 'outcome', id: anchor.slice(8) }
-  return <Draft key={projectId + JSON.stringify(design)} initialDesign={design} projectId={projectId} planId={plan} anchor={selection} />
+  return <Draft initialDesign={design} projectId={projectId} planId={plan} anchor={selection} />
+}
+
+/** The home page's draft: the same one, on the project the person last worked in. */
+export function HomeDraft({ projectId }: { projectId: string }) {
+  return <Draft projectId={projectId} />
 }
 
 export function AgentDraftRoute() {
@@ -50,19 +62,51 @@ export function AgentDraftRoute() {
   const agent = workspace.data.agents.find(a => a.slug === slug)
   const provider = providers.data.find(p => p.slug === agent?.provider)
   if (agent === undefined || provider === undefined) return <p className="p-8">{t('agentNotFound')}</p>
-  return <Draft key={slug} projectId={workspace.data.project_id} profile={slug}
+  return <Draft projectId={workspace.data.project_id} profile={slug}
     provider={provider} defaultModel={agent.default_model} agentName={agent.name} />
 }
 
-function Draft({ initialDesign, projectId, planId, profile, provider, defaultModel, agentName, anchor }: {
+interface DraftProps {
   projectId: string; planId?: string; profile?: string; provider?: Provider; defaultModel?: string; agentName?: string
   anchor?: ThreadPlanningAnchor
   initialDesign?: { screen_id?: string; screen_revision?: number; workflow_id?: string; version?: number; task?: number; invalidDesign?: boolean }
+}
+
+/** What a draft is about: its text belongs there and shows nowhere else. */
+function placeOf({ projectId, planId, profile, anchor, initialDesign }: DraftProps): string {
+  return JSON.stringify(profile === undefined ? { projectId, planId, anchor, initialDesign } : { agent: profile })
+}
+
+/** One page per place, so a draft never carries its text to another. A draft the
+ * person readdresses keeps its page, and with it the images it holds. */
+function Draft(props: DraftProps) {
+  const place = placeOf(props)
+  const returned = useReturnedDrafts(place)
+  const [moving, setMoving] = useState<string | null>(null)
+  const [shown, setShown] = useState({ place, returned, page: 0 })
+  if (shown.place !== place || shown.returned !== returned) {
+    setShown({ place, returned, page: moving === place ? shown.page : shown.page + 1 })
+    setMoving(null)
+  }
+  return <DraftPage key={shown.page} {...props} place={place} onMove={(next) => {
+    if (moveDraft(place, next)) setMoving(next)
+  }} />
+}
+
+function DraftPage({ initialDesign, projectId, planId, profile, provider, defaultModel, agentName, anchor, place, onMove }: DraftProps & {
+  place: string
+  /** The person is about to take the draft to `next`. */
+  onMove: (next: string) => void
 }) {
   const t = useMessages(conversationMessages)
+  const newSession = useMessages(sharedMessages)('newSession')
   const navigate = useNavigate()
+  const [kept] = useState(() => keptDraft(place)?.choices)
+  const [dock, setDock] = useState<ConversationDockState>({ open: false, tabs: [], active: null })
+  const dockButton = useRef<HTMLButtonElement>(null)
+  const row = useContainerWidth()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
-  const [picked, setHarness] = useState(DEFAULT_HARNESS)
+  const [picked, setHarness] = useState(kept?.harness ?? DEFAULT_HARNESS)
   // AYLUL's project runs on `aylul` alone.
   const harness = profile !== undefined || project?.assistant === true ? AYLUL_HARNESS : picked
   const harnesses = useQuery(harnessesQuery)
@@ -81,14 +125,15 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       ? { state: 'failed', error: harnesses.error, retry: () => void harnesses.refetch() }
       : ready
   const projectDraft = harness !== AYLUL_HARNESS
-  const [pickedRole, setRole] = useState(initialDesign ? 'ui_ux' : 'planner')
+  const [pickedRole, setRole] = useState(kept?.role ?? (initialDesign ? 'ui_ux' : 'planner'))
   const role = projectDraft ? pickedRole : 'planner'
   const roles = useQuery({ ...conversationRolesQuery(projectId), enabled: projectDraft && project !== undefined })
   const meta = roles.data?.roles.find(r => r.id === role)
   const availability = meta?.harnesses.find(h => h.kind === harness && h.entry_mode === 'standalone')
   const selectedAnchor = projectDraft && role === 'planner' ? anchor : undefined
   const [editing, setEditing] = useState(false)
-  const [selection, setTargets] = useState<ScreenScope[]>()
+  const [selection, setTargets] = useState<ScreenScope[] | undefined>(kept?.targets)
+  useEffect(() => keepChoices(place, { harness: picked, role: pickedRole, targets: selection }), [place, picked, pickedRole, selection])
   const { screen_id, screen_revision, workflow_id, version, task } = initialDesign ?? {}
   const binding = workflow_id && version && task ? { workflow_id, version, task } : undefined
   const filters = { screen_id, ...binding }
@@ -108,11 +153,12 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
     : exact && !exact.eligible ? exact.reason ?? t('askPlannerTask')
     : !targets.length ? t('chooseScreens')
     : undefined
-  const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role, targets)
+  const draft = useFirstSend(place, projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role, targets)
   function chooseRole(next: string) {
     if (role === next) return
     if (next !== 'planner' && (planId || anchor)) {
       if (!window.confirm(t('leavePlanner'))) return
+      onMove(placeOf({ projectId }))
       void navigate({ to: '/projects/$projectId/new', params: { projectId }, search: {}, replace: true })
     }
     setEditing(false)
@@ -133,6 +179,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
     planId
 
   const clearPlan = () => {
+    onMove(placeOf({ projectId, anchor, initialDesign }))
     void navigate({
       to: '/projects/$projectId/new',
       params: { projectId },
@@ -142,27 +189,19 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/85 px-6 py-3 backdrop-blur-xl">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-accent-line/35 bg-accent/15">
-            {projectDraft ? <RoleIcon {...roleAppearance(roles.data, role)} size={20} /> : <Code2 aria-hidden className="size-4 text-accent-line" />}
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">{t('newConversation')}</h1>
-            {harness !== AYLUL_HARNESS && <StageChip projectId={projectId} />}
-            <p className="truncate text-xs text-faint-foreground">
-              <bdi>{agentName ?? project?.name ?? '…'}</bdi>
-              {projectDraft ? ' · ' + (meta?.label ?? role) : null}
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <CliMenu harness={harness} label={label} onPick={setHarness} assistant={project?.assistant === true} />
-          {projectDraft && <RolePicker projectId={projectId} role={role} roles={roles.data?.roles ?? []} harness={harness} onPick={chooseRole} />}
-        </div>
-      </header>
-      {projectDraft && role === 'ui_ux' && <>
+    <StartScreen
+      title={<>{newSession}{agentName !== undefined && <> · <bdi>{agentName}</bdi></>}</>}
+      status={projectDraft && <StageChip projectId={projectId} />}
+      rowRef={row.ref}
+      asideOnly={projectDraft && dock.open && row.narrow}
+      actions={projectDraft && <DockToggle open={dock.open} buttonRef={dockButton}
+        onToggle={() => setDock(now => ({ ...now, open: !now.open }))} />}
+      beside={projectDraft && <DraftDock projectId={projectId} state={dock} onStateChange={setDock}
+        containerWidth={row.width} narrow={row.narrow} mockupsOnly={role !== 'planner'} onClose={() => {
+          setDock(now => ({ ...now, open: false }))
+          dockButton.current?.focus()
+        }} />}
+      above={projectDraft && role === 'ui_ux' && <>
         <DesignTargets projectId={projectId} selected={targets} onChange={setTargets} onEditing={setEditing} filters={filters} />
         {problem && <div role="status" className="px-4 py-2 text-xs">{problem}{' '}
           {exact?.built_revision != null && <span>{t('currentRevision', { revision: exact.screen.revision })} · {t('implementedRevision', { revision: exact.built_revision })} {exact.behind && `· ${t('needsUpdate')}`} </span>}
@@ -170,71 +209,70 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
           <button className="text-primary underline" onClick={() => chooseRole('planner')}>{t('switchToPlanner')}</button>
         </div>}
       </>}
-      {projectDraft && !availability?.available && !roles.isPending && (
-        <div role="status" className="flex flex-wrap items-center gap-2 px-5 py-2 text-xs">
-          {availability?.reason ?? t('roleUnavailable')}
-          {availability?.recovery === 'settings' && <Link to="/projects/$projectId/settings" params={{ projectId }}
-            search={{ setup: 'ui-ux' }} target="_blank" rel="noopener" className="text-primary underline">{t('setupDesignerTab')}</Link>}
-          {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>{t('switchToPlanner')}</button>}
-          <button className="text-primary underline" onClick={() => void roles.refetch()}>{t('refreshRoles')}</button>
-        </div>
-      )}
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-auto p-4 text-center">
-        <div className="surface-panel flex max-w-md flex-col items-center gap-4 rounded-2xl px-8 py-10">
-          <div className="relative flex items-center justify-center">
-            <div className="absolute size-16 rounded-full bg-accent-line/15 blur-xl" aria-hidden />
-            <div className="relative flex size-14 items-center justify-center rounded-2xl border border-accent-line/40 bg-accent/15">
-              <MessageSquarePlus aria-hidden className="size-6 text-accent-line" />
-            </div>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {role === 'ui_ux' ? t('discussScreen') : t('startsWithFirst')}
-          </p>
-        </div>
-      </div>
+    >
       {planId && (
-        <div className="px-6 pb-2">
-          <div className="mx-auto max-w-3xl">
-            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-line/40 bg-accent/15 py-1 ps-3 pe-1.5 text-xs text-secondary-foreground shadow-xs transition-all">
-              <span dir="auto" className="truncate font-medium">
-                {t('continuing', { title: planTitle ?? '' })}
-              </span>
-              <button
-                type="button"
-                onClick={clearPlan}
-                aria-label="×"
-                className="rounded-full p-0.5 text-accent-line transition-colors hover:bg-accent/25 hover:text-foreground"
-              >
-                <X className="size-3" aria-hidden />
-                <span className="sr-only">×</span>
-              </button>
-            </div>
+        <Aside>
+          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-popover py-1 ps-3 pe-1.5 text-xs">
+            <span dir="auto" className="truncate font-medium">
+              {t('continuing', { title: planTitle ?? '' })}
+            </span>
+            <button
+              type="button"
+              onClick={clearPlan}
+              aria-label="×"
+              className="rounded-full p-0.5 text-muted-foreground transition-colors hover:bg-foreground/8 hover:text-foreground"
+            >
+              <X className="size-3" aria-hidden />
+              <span className="sr-only">×</span>
+            </button>
+          </span>
+        </Aside>
+      )}
+      {selectedAnchor !== undefined && (
+        <Aside>{anchorName === undefined ? t('anchorSelected') : <>{t('anchoredAt')} <bdi>{anchorName}</bdi></>}</Aside>
+      )}
+      <div className="relative mx-auto max-w-176">
+        {/* NYLRA rests on the box's edge; she belongs to Shadows alone. */}
+        {projectDraft && <span className="pointer-events-none absolute end-10.5 bottom-full -mb-1 hidden sm:block"><ActivityMark state="idle" size={40} /></span>}
+        <Composer
+          agentRole={role}
+          to={{ place, draft, planId: role === 'planner' ? planId : undefined, selectableModels: profile !== undefined || (models?.length ?? 0) > 0, draftModels: models }}
+          harness={harness}
+          harnessLabel={label}
+          session={session}
+          running={null}
+          // The project's picker says where it runs.
+          directory={projectDraft ? undefined : project?.directory}
+          known={!projectDraft || (availability?.available === true && !problem && !editing)}
+          lead={<>
+            {projectDraft && <ProjectPicker projectId={projectId} />}
+            <CliMenu harness={harness} label={label} onPick={setHarness} assistant={project?.assistant === true} />
+            {projectDraft && <RolePicker projectId={projectId} role={role} roles={roles.data?.roles ?? []} harness={harness} onPick={chooseRole} />}
+          </>}
+          onStarted={() => {}}
+          pointed={null}
+          onPointed={() => {}}
+        />
+      </div>
+      {/* Whatever loads or fails is told under the box, which stays where it is. */}
+      <div className="mt-3 space-y-1 px-4 text-center text-xs text-muted-foreground">
+        {projectDraft && !availability?.available && !roles.isPending && (
+          <div role="status" className="flex flex-wrap items-center justify-center gap-2">
+            {availability?.reason ?? t('roleUnavailable')}
+            {availability?.recovery === 'settings' && <Link to="/projects/$projectId/settings" params={{ projectId }}
+              search={{ setup: 'ui-ux' }} target="_blank" rel="noopener" className="text-primary underline">{t('setupDesignerTab')}</Link>}
+            {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>{t('switchToPlanner')}</button>}
+            <button className="text-primary underline" onClick={() => void roles.refetch()}>{t('refreshRoles')}</button>
           </div>
-        </div>
-      )}
-      {selectedAnchor !== undefined && <div className="px-6 pb-2">
-        <div className="mx-auto max-w-3xl text-sm text-muted-foreground">
-          {anchorName === undefined ? t('anchorSelected') : <>{t('anchoredAt')} <bdi>{anchorName}</bdi></>}
-        </div>
-      </div>}
-      {catalog.isFetching && models === undefined && (
-        <p role="status" className="mx-auto w-full max-w-3xl px-6 pb-1 text-xs text-muted-foreground">
-          {t('readingModels', { label })}
-        </p>
-      )}
-      <Composer
-        agentRole={role}
-        to={{ draft, planId: role === 'planner' ? planId : undefined, selectableModels: profile !== undefined || (models?.length ?? 0) > 0, draftModels: models }}
-        harness={harness}
-        harnessLabel={label}
-        session={session}
-        running={null}
-        directory={project?.directory}
-        known={!projectDraft || (availability?.available === true && !problem && !editing)}
-        onStarted={() => {}}
-        pointed={null}
-        onPointed={() => {}}
-      />
-    </div>
+        )}
+        {role === 'ui_ux' && <p>{t('discussScreen')}</p>}
+        {catalog.isFetching && models === undefined && <p role="status">{t('readingModels', { label })}</p>}
+      </div>
+    </StartScreen>
   )
+}
+
+/** A line over the box saying what the first message carries besides its text. */
+function Aside({ children }: { children: ReactNode }) {
+  return <div className="mx-auto w-full max-w-2xl px-4 pb-2 text-sm text-muted-foreground">{children}</div>
 }

@@ -43,6 +43,7 @@ import { DockPlans } from './dock-plans'
 import type { PointedTask } from './focus-chip'
 import { Messages } from './messages'
 import { PlanSidePanel, type SideShown } from './plan-side-panel'
+import { useSpokenReplies } from './speech'
 import { StatusBadge } from './status-badge'
 import { StageChip } from './stage-chip'
 import { StreamBanner } from './stream-banner'
@@ -50,6 +51,7 @@ import { SubagentPanel } from './subagent-panel'
 import { subagentOf } from './tool-text'
 import { usePublishActivity } from '../activity-presence'
 import { useActivityVisual } from './use-activity-visual'
+import { useContainerWidth } from './use-container-width'
 import { useConversation } from './use-conversation'
 import { useSession } from './use-session'
 import { WaitingMessages } from './waiting-messages'
@@ -115,7 +117,7 @@ function Conversation({
   const parent = useQuery(threadsQuery(projectId)).data?.find(item => item.id === parentId)
   const [side, setSide] = useState<ConversationPanel | null>(null)
   const [dock, setDock] = useState<ConversationDockState>({ open: false, tabs: [], active: null })
-  const layout = useRef<HTMLDivElement>(null)
+  const { ref: layout, width: containerWidth, narrow } = useContainerWidth()
   const dockButton = useRef<HTMLButtonElement>(null)
   const messageBox = useRef<HTMLTextAreaElement>(null)
   const restoreComposer = useRef(false)
@@ -123,19 +125,6 @@ function Conversation({
   const [selectedExecution, setSelectedExecution] = useState<ProjectExecution | null>(null)
   const [selectedMockup, setSelectedMockup] = useState<MockupSelection | null>(null)
   const planViewport = useRef<{ workflowId: string; viewport: Viewport } | null>(null)
-  const [containerWidth, setContainerWidth] = useState<number | null>(null)
-  useLayoutEffect(() => {
-    const container = layout.current
-    if (container === null) return
-    const width = container.getBoundingClientRect().width
-    if (width > 0) setContainerWidth(Math.floor(width))
-    const observer = new ResizeObserver(entries => {
-      const next = entries[0]?.contentRect.width
-      if (next !== undefined && next > 0) setContainerWidth(Math.floor(next))
-    })
-    observer.observe(container)
-    return () => observer.disconnect()
-  }, [])
   const [pointed, setPointed] = useState<PointedTask | null>(null)
   const [view, setView] = useState<'chat' | 'agent'>('chat')
   const openMockup = useCallback((selection: MockupSelection) => {
@@ -179,6 +168,7 @@ function Conversation({
   const c = useConversation(threadId, showHere, projectId)
   const activity = useActivityVisual(threadId, c)
   usePublishActivity(projectId, threadId, activity.state)
+  const voiceless = useSpokenReplies(c.entries.data, !c.known || c.running !== null)
   // Open the session with the conversation so its menus are ready for the first message.
   const session = useSession(threadId)
   const carried = useCarriedSend(threadId)
@@ -187,7 +177,6 @@ function Conversation({
   const roleId = projectWorkspace ? thread?.agent_role : null
   const { data: catalog } = useQuery({ ...conversationRolesQuery(projectId), enabled: roleId != null })
   const role = roleId == null ? undefined : roleAppearance(catalog, roleId)
-  const narrow = containerWidth !== null && containerWidth < 736
   const narrowDock = projectWorkspace && dock.open && side === null && narrow
   useLayoutEffect(() => {
     if (narrowDock || !restoreComposer.current) return
@@ -358,6 +347,7 @@ function Conversation({
           </DesignerRunning.Provider>
         )}
         <WaitingMessages threadId={threadId} running={c.running !== null} />
+        {voiceless && <p role="status" className="px-6 text-center text-xs text-muted-foreground">{t('noVoice')}</p>}
         <Composer
           // A late anchor handoff replaces the composer that was locked during that write.
           key={carried?.anchor === undefined ? undefined : carried.attempt.commandId}

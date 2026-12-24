@@ -65,7 +65,7 @@ boundaries do not exempt their sources from the other architecture rules.
 
 | Owner | Sources | Entry | Contract | Allowed dependencies |
 |---|---|---|---|---|
-| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx, app/home-messages.ts, app/language-slice.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions, i18n` |
+| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell.tsx, app/home.tsx, app/home.test.tsx, app/projects-page.tsx, app/projects-gate.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx, app/home-messages.ts, app/language-slice.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions, i18n` |
 | `extensions` | `app/extensions/**` | `app/extensions/extensions-page.tsx` | `app/extensions/contract.yaml` | `api, ui, shared, navigation, i18n` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
 | `i18n` | `i18n/**` | `i18n/index.ts` | `i18n/contract.yaml` | `api` |
@@ -73,10 +73,10 @@ boundaries do not exempt their sources from the other architecture rules.
 | `stream` | `stream/**` | `stream/index.ts` | `stream/contract.yaml` | `api` |
 | `desktop` | `desktop/**` | `desktop/index.ts, desktop/startup.ts` | `desktop/contract.yaml` | `api` |
 | `ui` | `components/ui/**` | `components/ui/*` | `-` | `-` |
-| `shared` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts` | `-` | `api, stream, ui, i18n` |
+| `shared` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/start-screen.tsx, app/greeting.tsx, app/starfield.tsx, app/stored-flag.ts` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/start-screen.tsx, app/starfield.tsx, app/stored-flag.ts` | `-` | `api, stream, ui, i18n` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation, i18n` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared, i18n` |
-| `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, navigation, i18n` |
+| `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, i18n` |
 | `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows, i18n` |
 | `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows, i18n` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents, i18n` |
@@ -285,6 +285,16 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/conversation-dock.test.tsx` | Side panel interaction checks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/deleted-conversation.tsx` | Readable history of a removed conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft.tsx` | Render the draft conversation routes | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/kept-drafts.ts` | Holds an unsent draft's words in the tab's memory until the person returns | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/draft-dock.tsx` | The project's work beside a session that has not started | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/dock-toggle.tsx` | Button that opens the side panel | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/project-picker.tsx` | Picks the project a new conversation starts in | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/setting-menu.tsx` | One session setting as a menu | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/composer-tools.tsx` | Controls at the start of the message box's foot | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/voice-buttons.tsx` | The message box's voice buttons | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/use-dictation.ts` | Takes down speech as text on this device only | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/speech.ts` | Reads replies aloud with this device's voices | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/use-container-width.ts` | Measures the row a page shares with its panel | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft-session.ts` | Offer choices before a draft session exists | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/first-send.ts` | Orchestrate the draft's first send | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/upload-images.ts` | Upload selected images with replayable commands | `web/src/app/conversation/contract.yaml` |
@@ -446,7 +456,13 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/status-text.ts` | Formats localized design status labels | `web/src/app/design/contract.yaml` |
 | `web/src/app/desktop/connection-text.ts` | Formats localized desktop connection states | `web/src/app/desktop/contract.yaml` |
 | `web/src/test/load-router.ts` | Loads a fresh router for isolated view tests | `web/src/router.tsx` |
-| `web/src/app/home.tsx` | Main pane shown when no project is open | `web/src/app/shell.tsx` |
+| `web/src/app/home.tsx` | New session on the project last worked in | `web/src/app/shell.tsx` |
+| `web/src/app/projects-page.tsx` | Every project with the ways into it | `web/src/app/home.tsx` |
+| `web/src/app/projects-gate.tsx` | What a page over the projects shows until there is one | `web/src/app/home.tsx` |
+| `web/src/app/start-screen.tsx` | Frame of a new session around its message box | `web/src/app/home.tsx` |
+| `web/src/app/greeting.tsx` | Greeting by the hour with the saved name | `web/src/app/start-screen.tsx` |
+| `web/src/app/starfield.tsx` | Still backdrop of stars | `web/src/app/start-screen.tsx` |
+| `web/src/app/stored-flag.ts` | An on/off choice this browser remembers | `web/src/app/start-screen.tsx` |
 | `web/src/app/new-project/folder-browser.tsx` | Browses one daemon directory to pick a folder | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/new-project/folder-state.ts` | Current folder of the new-project browser | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/new-project/messages.ts` | New project dialog text in two languages | `web/src/app/new-project/contract.yaml` |
@@ -534,14 +550,24 @@ it is that folder's `contract.yaml`.
 | `web/src/app/groups/mention-menu.tsx` | Group member mention suggestions | `web/src/app/groups/contract.yaml` |
 | `web/src/app/sidebar/delete-thread-dialog.tsx` | Confirms removing a conversation as one command | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/open-projects.ts` | Remembers which projects the sidebar shows open | `web/src/app/sidebar/contract.yaml` |
-| `web/src/app/sidebar/project-list.tsx` | Sidebar project tree narrowed by the search filter | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/project-list.tsx` | Sidebar project groups narrowed by the search filter | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/project-tools.tsx` | An open project's plans beside its other pages | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/pinned-list.tsx` | Group of the pinned conversations | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/pinned-threads.ts` | Remembers which conversations this browser pins | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/current-project.ts` | The project a page without one works on | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/nav-rows.tsx` | The sidebar's main destinations | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/title-bar.tsx` | Bar over the sidebar | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/account-menu.tsx` | The person's menu at the sidebar's foot | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/usage-note.ts` | One line on how full the CLI limits are | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/section-heading.tsx` | Heading that folds a sidebar group | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/row-style.ts` | Shape of a sidebar row | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/sidebar-state.ts` | Whether the sidebar shows, kept per browser | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/messages.ts` | Sidebar text in two languages | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/sidebar-toggle.tsx` | Button that hides or shows the sidebar | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/sidebar.tsx` | Left pane with a search filter over its trees | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/thread-list.tsx` | Project conversation tree with persisted role identity | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/workflow-list.tsx` | An open project's plans in the sidebar | `web/src/app/sidebar/contract.yaml` |
-| `web/src/app/sidebar/workspace-switcher.tsx` | Sidebar title as the workspace menu | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/workspace-switcher.tsx` | Moves between the two workspaces, by menu or by switch | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/workspace.ts` | Which workspace the sidebar shows, the page deciding before the stored choice | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/index.ts` | Expose app/sidebar public capabilities | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/tasks/attempt-files.tsx` | Attempt file evidence | `web/src/app/tasks/contract.yaml` |

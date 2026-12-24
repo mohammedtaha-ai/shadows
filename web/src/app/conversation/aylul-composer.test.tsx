@@ -43,8 +43,10 @@ describe('AYLUL in the web client', () => {
 
     table['GET /api/projects'] = [assistant]
     const a = (open = await startApp('/projects/p1/new', table))
-    await until(() => a.button('AYLUL') !== undefined)
-    act(() => a.button('AYLUL')?.click())
+    // The sidebar's workspace switch has an AYLUL of its own.
+    const cli = () => a.buttons('AYLUL').find(button => button.closest('main') !== null)
+    await until(() => cli() !== undefined)
+    act(() => cli()?.click())
     await until(() => menuItem('AYLUL') !== undefined)
     expect(menuItem('Claude Code')).toBeUndefined()
     a.unmount()

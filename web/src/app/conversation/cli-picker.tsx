@@ -1,6 +1,6 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Lock } from 'lucide-react'
+import { ChevronDown, Laptop, Lock } from 'lucide-react'
 import { useRef } from 'react'
 import { setThreadHarness } from '@/api/threads'
 import { type Attempt, attemptFor } from '@/api/command-id'
@@ -116,11 +116,12 @@ export function CliMenu({
   const harnesses = useQuery(harnessesQuery).data
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="xs" title={t('cli')} disabled={disabled} />}>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="sm" title={t('cli')} disabled={disabled} className="text-sm font-normal" />}>
+        <Laptop aria-hidden />
         {label}
-        <ChevronDown aria-hidden />
+        <ChevronDown aria-hidden className="text-muted-foreground" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup value={harness} onValueChange={(v: string) => onPick(v)}>
           {(harnesses ?? []).filter((h) => (h.kind === AYLUL_HARNESS) === assistant).map((h) => (
             <DropdownMenuRadioItem key={h.kind} value={h.kind} disabled={!h.available}>
