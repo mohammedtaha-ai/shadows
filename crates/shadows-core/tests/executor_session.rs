@@ -197,35 +197,18 @@ async fn an_executor_session_opens_with_its_instructions_tools_and_rules() {
         append.starts_with("[Shadows] You are an executor."),
         "{append}"
     );
-    // The body of `executor.md`, without its front matter.
-    assert!(append.contains("Never use Python"), "{append}");
-    assert!(!append.contains("tools:"), "{append}");
     assert_eq!(
         report["cwd"].as_str().map(std::path::Path::new),
         Some(f.root.as_path())
     );
     let options = &report["options"];
-    let tools: Vec<&str> = options["tools"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|t| t.as_str().unwrap())
-        .collect();
+    // By default an executor keeps everything the CLI comes with, and reads the project's own
+    // settings; the person's private ones stay theirs.
+    assert!(options.get("tools").is_none_or(Value::is_null), "{options}");
     assert_eq!(
-        tools,
-        [
-            "Read",
-            "Grep",
-            "Glob",
-            "Edit",
-            "Write",
-            "MultiEdit",
-            "Bash",
-            "TodoWrite"
-        ]
+        options["settingSources"],
+        serde_json::json!(["project", "local"])
     );
-    assert_eq!(options["settingSources"], serde_json::json!([]));
-    assert_eq!(options["strictMcpConfig"], serde_json::json!(true));
     // In `auto` nothing is asked, so no rule is sent.
     assert!(options.get("settings").is_none(), "{options}");
 
