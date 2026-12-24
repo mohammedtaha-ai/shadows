@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient, type UseQueryOptions } from '@ta
 import { useRef } from 'react'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { designKeys, type MapProposal, type RoadmapProposal, type VisionProposal } from '@/api/design'
+import { useMessages } from '@/i18n'
+import { designMessages } from './messages'
 
 type Proposal = VisionProposal | MapProposal | RoadmapProposal
 
@@ -18,6 +20,7 @@ export function useProposalApproval<T extends Proposal>({
   // An external proposal has no conversation, so its outdated line names its agent, not the Planner.
   external?: boolean
 }) {
+  const t = useMessages(designMessages)
   const client = useQueryClient()
   const query = useQuery({ ...proposalsQuery, enabled: proposalId !== null })
   const attempt = useRef<Attempt | null>(null)
@@ -45,13 +48,13 @@ export function useProposalApproval<T extends Proposal>({
     },
   })
   const live = query.data?.find(p => p.id === proposalId)
-  const status = live?.status === 'Approved' ? `Approved${approvedSuffix?.(live) ?? ''}`
-    : live?.status === 'Declined' ? 'Declined'
-    : live?.withdrawn_at != null ? 'Withdrawn'
-    : live?.status === 'Superseded' ? 'Superseded'
-    : live?.outdated ? (external ? 'Outdated — ask its agent to propose again' : 'Outdated — ask the Planner to propose again')
-    : live?.status === 'Pending' ? 'Pending'
-    : query.isPending ? 'Loading status…' : 'Status unavailable'
+  const status = live?.status === 'Approved' ? `${t('approved')}${approvedSuffix?.(live) ?? ''}`
+    : live?.status === 'Declined' ? t('declined')
+    : live?.withdrawn_at != null ? t('withdrawn')
+    : live?.status === 'Superseded' ? t('superseded')
+    : live?.outdated ? (external ? t('outdatedAgent') : t('outdatedPlanner'))
+    : live?.status === 'Pending' ? t('pending')
+    : query.isPending ? t('loadingStatus') : t('statusUnavailable')
   const submit = () => {
     if (proposalId === null) return
     attempt.current = attemptFor(attempt.current, { projectId, proposalId })

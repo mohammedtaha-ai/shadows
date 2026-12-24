@@ -3,6 +3,8 @@ import { Link, useParams, useSearch } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { Compass } from 'lucide-react'
 import { Panel } from '@/components/ui/panel'
+import { useMessages } from '@/i18n'
+import { designMessages } from './messages'
 import { VisionEditor } from './vision-editor'
 import { PartsView } from './parts-view'
 import { RoadmapView } from './roadmap-view'
@@ -17,6 +19,7 @@ const tab = (active: boolean) =>
   )
 
 export function WorkspacePage() {
+  const t = useMessages(designMessages)
   const { projectId } = useParams({ from: '/projects/$projectId/workspace' })
   const { view, part, outcome } = useSearch({ from: '/projects/$projectId/workspace' })
   const activeView = view ?? 'vision'
@@ -28,25 +31,25 @@ export function WorkspacePage() {
             <div className="flex size-9 items-center justify-center rounded-xl border border-accent-line/35 bg-accent-line/15">
               <Compass aria-hidden className="size-4 text-accent-line" />
             </div>
-            <h1 className="text-lg font-semibold tracking-tight text-foreground">Workspace</h1>
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">{t('workspace')}</h1>
           </div>
           <nav
             className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-input-background p-1 text-xs font-medium"
-            aria-label="Workspace sections"
+            aria-label={t('workspaceSections')}
           >
             <Link
               to="/projects/$projectId/agreements"
               params={{ projectId }}
               className={tab(false)}
             >
-              Contracts
+              {t('tabContracts')}
             </Link>
             <Link
               to="/projects/$projectId/state"
               params={{ projectId }}
               className={tab(false)}
             >
-              State
+              {t('tabState')}
             </Link>
             <Link
               to="/projects/$projectId/workspace"
@@ -54,7 +57,7 @@ export function WorkspacePage() {
               search={{ view: 'vision' }}
               className={tab(activeView === 'vision')}
             >
-              Vision
+              {t('tabVision')}
             </Link>
             <Link
               to="/projects/$projectId/workspace"
@@ -62,7 +65,7 @@ export function WorkspacePage() {
               search={{ view: 'map' }}
               className={tab(activeView === 'map')}
             >
-              Project map
+              {t('tabMap')}
             </Link>
             <Link
               to="/projects/$projectId/workspace"
@@ -70,7 +73,7 @@ export function WorkspacePage() {
               search={{ view: 'standards' }}
               className={tab(activeView === 'standards')}
             >
-              Standards
+              {t('tabStandards')}
             </Link>
             <Link
               to="/projects/$projectId/workspace"
@@ -78,7 +81,7 @@ export function WorkspacePage() {
               search={{ view: 'roadmap' }}
               className={tab(activeView === 'roadmap')}
             >
-              Roadmap
+              {t('tabRoadmap')}
             </Link>
             <Link
               to="/projects/$projectId/workspace"
@@ -86,7 +89,7 @@ export function WorkspacePage() {
               search={{ view: 'plans' }}
               className={tab(activeView === 'plans')}
             >
-              Plans
+              {t('tabPlans')}
             </Link>
           </nav>
         </Panel>

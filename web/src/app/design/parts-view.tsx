@@ -2,7 +2,10 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 // Bounded navigation through a project's primary containment tree.
 import { Link } from '@tanstack/react-router'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { accessLabel, projectStateQuery, taskStatusLabel, type ProjectStateView } from '@/api/project-state'
+import { projectStateQuery, type ProjectStateView } from '@/api/project-state'
+import { useMessages } from '@/i18n'
+import { designMessages } from './messages'
+import { accessText, taskStatusText } from './status-text'
 import { useState } from 'react'
 import { type Part } from '@/api/design'
 import { partQuery, stageQuery, mapProposalsQuery, standardsQuery } from '@/api/design'
@@ -16,6 +19,7 @@ import { MapPartDetails } from './map-part-details'
 import { MapCanvas } from './map-canvas'
 
 export function PartsView({ projectId, selected }: { projectId: string; selected?: string }) {
+  const t = useMessages(designMessages)
   const [destination, setDestination] = useState<Part | null>(null)
   const [creating, setCreating] = useState(false)
   const [canvas, setCanvas] = useState(true)
@@ -30,29 +34,29 @@ export function PartsView({ projectId, selected }: { projectId: string; selected
   const detail = useQuery({ ...partQuery(projectId, selected ?? ''), enabled: selected !== undefined })
   const tasks = useQuery({ ...projectStateQuery(projectId, selected), enabled: selected !== undefined })
   return <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-    <section className="min-w-0 space-y-3" aria-label="Project parts">
+    <section className="min-w-0 space-y-3" aria-label={t('projectParts')}>
       {!approved && !stage.isPending && !proposals.isPending && stage.error === null && proposals.error === null &&
-        <p>The first map comes from the Planner or an external agent. Ask for it in a conversation or from your agent.</p>}
+        <p>{t('firstMapHelp')}</p>}
       {pending.length > 0 && <aside role="status" className="rounded border p-3 text-sm">
-        {pending.length} map {pending.length === 1 ? 'proposal awaits' : 'proposals await'} your approval
+        {t(pending.length === 1 ? 'mapProposalAwaitsOne' : 'mapProposalsAwaitMany', { count: pending.length })}
         <ul>{[...counts].map(([threadId,count]) => <li key={threadId}><Link
           to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}>
-          {threads.data?.find(t => t.id === threadId)?.title ?? 'a conversation'} · {count} pending</Link></li>)}</ul>
+          {threads.data?.find(thread => thread.id === threadId)?.title ?? t('anotherConversation')} · {t('pendingCount', { count })}</Link></li>)}</ul>
       </aside>}
       <WaitingLink projectId={projectId} kind="map" />
-      {(stage.data?.drift?.length ?? 0) > 0 && <aside aria-label="Map drift" className="rounded border p-3">
-        <h3>Drift</h3><ul>{stage.data?.drift?.map(d => <li key={d} dir="auto">{d}</li>)}</ul></aside>}
+      {(stage.data?.drift?.length ?? 0) > 0 && <aside aria-label={t('mapDrift')} className="rounded border p-3">
+        <h3>{t('drift')}</h3><ul>{stage.data?.drift?.map(d => <li key={d} dir="auto">{d}</li>)}</ul></aside>}
       {stage.data && stage.data.map_revision > 0 && stage.data.missing.length > 0 && <aside role="status" className="rounded border p-3">
-        Missing mandatory parts: {stage.data?.missing.join(', ')}
+        {t('missingMandatory', { parts: stage.data.missing.join(', ') })}
       </aside>}
       {stage.error && <ErrorLine error={stage.error} />}{proposals.error && <ErrorLine error={proposals.error} />}
-      <div className="flex flex-wrap gap-2">{approved && <Button size="sm" onClick={() => setCreating(true)}>Create part</Button>}
-        <Button size="sm" variant="secondary" onClick={() => setDestination(null)}>Use project root</Button></div>
-      <p className="text-sm text-muted-foreground">Destination: {destination?.content.title ?? 'Project root'}. Choose a part in the tree to create or move inside it.</p>
+      <div className="flex flex-wrap gap-2">{approved && <Button size="sm" onClick={() => setCreating(true)}>{t('createPart')}</Button>}
+        <Button size="sm" variant="secondary" onClick={() => setDestination(null)}>{t('useProjectRoot')}</Button></div>
+      <p className="text-sm text-muted-foreground">{t('partsDestination', { destination: destination?.content.title ?? t('projectRoot') })}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="secondary" onClick={() => setCanvas(!canvas)}>{canvas ? 'Show list' : 'Show canvas'}</Button>
+        <Button size="sm" variant="secondary" onClick={() => setCanvas(!canvas)}>{canvas ? t('showList') : t('showCanvas')}</Button>
         {selected && <Link to="/projects/$projectId/workspace" params={{projectId}} search={{view:'map'}}
-          className="text-sm text-accent-line hover:underline">Project root</Link>}
+          className="text-sm text-accent-line hover:underline">{t('projectRoot')}</Link>}
       </div>
       {canvas ? detail.data?.part && selected
         ? <MapBranch key={selected} projectId={projectId} selected={detail.data.part} />
@@ -61,41 +65,42 @@ export function PartsView({ projectId, selected }: { projectId: string; selected
     </section>
     <section className="min-w-0 space-y-4">
       {creating && approved && <PartEditor key="create" projectId={projectId} destination={destination} onCreated={() => setCreating(false)} />}
-      {selected !== undefined && detail.isPending && <SkeletonContent label="Loading part…" layout="form" />}
+      {selected !== undefined && detail.isPending && <SkeletonContent label={t('loadingPart')} layout="form" />}
       {detail.error !== null && <ErrorLine error={detail.error} />}
       {detail.data !== undefined && <Link to="/projects/$projectId/new" params={{ projectId }}
         search={{ anchor: `part:${detail.data.part.id}` }}
-        className="inline-flex text-sm text-accent-line hover:underline">Plan from here</Link>}
+        className="inline-flex text-sm text-accent-line hover:underline">{t('planFromHere')}</Link>}
       {selected !== undefined && detail.data !== undefined && <PartTasks projectId={projectId} read={tasks} />}
       {detail.data !== undefined && <PartEditor key={selected} projectId={projectId} saved={detail.data} destination={destination} />}
-      {selected !== undefined && detail.data !== undefined && <section aria-label="Selected part children" className="space-y-2">
-        <h3 className="text-sm font-medium">Children</h3>
+      {selected !== undefined && detail.data !== undefined && <section aria-label={t('selectedPartChildren')} className="space-y-2">
+        <h3 className="text-sm font-medium">{t('children')}</h3>
         <Branch key={selected} projectId={projectId} parent={selected} choose={setDestination} />
       </section>}
-      {!creating && selected === undefined && <p className="text-sm text-muted-foreground">Open a part to inspect its design and linked plans.</p>}
+      {!creating && selected === undefined && <p className="text-sm text-muted-foreground">{t('openPart')}</p>}
     </section>
   </div>
 }
 
 /** The selected part's own tasks, by plan, as State scopes them. */
 function PartTasks({ projectId, read }: { projectId: string; read: UseQueryResult<ProjectStateView> }) {
+  const t = useMessages(designMessages)
   const part = read.data?.part
-  return <section aria-label="Related tasks" className="space-y-2">
-    <h3 className="text-sm font-medium">Related tasks</h3>
-    {read.isPending && <SkeletonContent label="Loading related tasks…" />}
+  return <section aria-label={t('relatedTasks')} className="space-y-2">
+    <h3 className="text-sm font-medium">{t('relatedTasks')}</h3>
+    {read.isPending && <SkeletonContent label={t('loadingRelatedTasks')} />}
     {read.error && <ErrorLine error={read.error} />}
-    {part != null && part.plans.length === 0 && <p className="text-xs text-muted-foreground">No plan has tasks in this part yet.</p>}
+    {part != null && part.plans.length === 0 && <p className="text-xs text-muted-foreground">{t('noPlanTasks')}</p>}
     {part?.plans.map(plan => <div key={plan.plan_id} className="space-y-1 text-xs">
       <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: plan.workflow_id }} dir="auto" className="text-sm font-medium text-accent-line hover:underline">{plan.title}</Link>
       <ul className="space-y-0.5">{plan.tasks.map(task => <li key={task.number} className="flex flex-wrap gap-x-2">
         <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
           params={{ projectId, workflowId: plan.workflow_id, version: String(plan.version), task: String(task.number) }}
           className="text-accent-line hover:underline">T{task.number} <span dir="auto">{task.title}</span></Link>
-        <span className="text-muted-foreground">{taskStatusLabel(task)}</span>
-        {task.access != null && <span className="text-muted-foreground">{accessLabel(task.access)}</span>}
+        <span className="text-muted-foreground">{taskStatusText(task, t)}</span>
+        {task.access != null && <span className="text-muted-foreground">{accessText(task.access, t)}</span>}
       </li>)}</ul>
     </div>)}
-    {part != null && part.plans_more > 0 && <p className="text-xs text-muted-foreground">{part.plans_more} more plans</p>}
+    {part != null && part.plans_more > 0 && <p className="text-xs text-muted-foreground">{t('morePlans', { count: part.plans_more })}</p>}
   </section>
 }
 
@@ -107,21 +112,22 @@ function MapBranch({projectId,selected}: {projectId:string;selected:Part}) {
 function MapScope({projectId,branch,selected}: {
   projectId:string;branch:ReturnType<typeof usePartPages>;selected?:Part
 }) {
+  const t = useMessages(designMessages)
   const parts = selected ? [selected,...branch.items.filter(part => part.id !== selected.id)] : branch.items
   const [overlay,setOverlay] = useState(false)
   const standards = useQuery({...standardsQuery(projectId),enabled:overlay})
   return <div className="space-y-2">
-    {branch.pending && <SkeletonContent label="Loading map parts…" layout="graph" />}
+    {branch.pending && <SkeletonContent label={t('loadingMapParts')} layout="graph" />}
     {branch.error && <ErrorLine error={branch.error} />}
-    {!branch.pending && !branch.error && parts.length === 0 && <p>No parts recorded yet.</p>}
+    {!branch.pending && !branch.error && parts.length === 0 && <p>{t('noPartsYet')}</p>}
     {parts.length > 0 && <Button size="sm" variant="secondary" aria-pressed={overlay}
-      onClick={() => setOverlay(!overlay)}>{overlay ? 'Hide allowed dependencies' : 'Show allowed dependencies'}</Button>}
-    {overlay && standards.isPending && <SkeletonContent label="Loading allowed dependencies…" />}
+      onClick={() => setOverlay(!overlay)}>{overlay ? t('hideAllowed') : t('showAllowed')}</Button>}
+    {overlay && standards.isPending && <SkeletonContent label={t('loadingAllowed')} />}
     {overlay && standards.error && <ErrorLine error={standards.error} />}
     {parts.length > 0 && <MapCanvas parts={parts} projectId={projectId} selected={selected?.id}
       allowed={overlay ? standards.data?.base.parts : undefined} />}
     {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading}
-      onClick={() => void branch.more()}>Load more map parts</Button>}
+      onClick={() => void branch.more()}>{t('loadMoreMapParts')}</Button>}
   </div>
 }
 
@@ -133,23 +139,25 @@ function Branch({ projectId, parent, choose }: { projectId: string; parent?: str
 function BranchRows({projectId,branch,choose}: {
   projectId:string;branch:ReturnType<typeof usePartPages>;choose:(part:Part) => void
 }) {
+  const t = useMessages(designMessages)
   return <div className="space-y-1">
-    {branch.pending && <SkeletonContent label="Loading parts…" />}
+    {branch.pending && <SkeletonContent label={t('loadingParts')} />}
     {branch.items.map(part => <TreeRow key={part.id} projectId={projectId} part={part} choose={choose} />)}
-    {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>Load more</Button>}
+    {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>{t('loadMore')}</Button>}
     {branch.error && <ErrorLine error={branch.error} />}
   </div>
 }
 
 function TreeRow({ projectId, part, choose }: { projectId: string; part: Part; choose: (part: Part) => void }) {
+  const t = useMessages(designMessages)
   const [expanded, setExpanded] = useState(false)
   return <div>
     <div data-part-id={part.id} className="flex items-center gap-2 rounded border p-2 text-sm">
-      <button aria-label={`${expanded ? 'Collapse' : 'Expand'} ${part.content.title}`} onClick={() => setExpanded(!expanded)}>{expanded ? '−' : '+'}</button>
+      <button aria-label={t(expanded ? 'collapseRow' : 'expandRow', { title: part.content.title })} onClick={() => setExpanded(!expanded)}>{expanded ? '−' : '+'}</button>
       <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'map', part: part.id }} className="flex-1" dir="auto">{part.content.title}</Link>
-      <button aria-label={`Destination ${part.content.title}`} title="Use as destination" onClick={() => choose(part)}>↳</button>
+      <button aria-label={t('destinationOf', { title: part.content.title })} title={t('useAsDestination')} onClick={() => choose(part)}>↳</button>
     </div>
-    <div className="ml-5 border-l pl-3 py-2"><MapPartDetails content={part.content} projectId={projectId} /></div>
-    {expanded && <div className="ml-4 border-l pl-2"><Branch projectId={projectId} parent={part.id} choose={choose} /></div>}
+    <div className="ms-5 border-s ps-3 py-2"><MapPartDetails content={part.content} projectId={projectId} /></div>
+    {expanded && <div className="ms-4 border-s ps-2"><Branch projectId={projectId} parent={part.id} choose={choose} /></div>}
   </div>
 }

@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button'
 import { tabId } from '@/stream'
 import { ErrorLine } from './error-line'
 import { RoleIcon } from './role-icon'
+import { useMessages } from '@/i18n'
+import { designMessages } from './design/messages'
 
 function useQuestion() {
   const cache = useQueryClient()
@@ -31,19 +33,21 @@ function useQuestion() {
 }
 
 function QuestionReceipt({ thread, ask, send }: { thread: string; ask: HandoffAsk; send: ReturnType<typeof useQuestion> }) {
-  if (send.isPending) return <span role="status">Sending question…</span>
-  if (send.data) return <strong role="status">{send.data.status === 'started' ? 'Question started' : 'Question queued'}</strong>
+  const t = useMessages(designMessages)
+  if (send.isPending) return <span role="status">{t('sendingQuestion')}</span>
+  if (send.data) return <strong role="status">{send.data.status === 'started' ? t('questionStarted') : t('questionQueued')}</strong>
   const contextStart = ask.prompt.lastIndexOf('\n\n[Shadows] Approved design reference:')
   return <div className="space-y-1">
-    <p>Message delivery unconfirmed · {ask.model} · {ask.mode} · {ask.effort ?? 'Default effort'}</p>
+    <p>{t('deliveryUnconfirmed', { model: ask.model, mode: ask.mode, effort: ask.effort ?? t('defaultEffort') })}</p>
     <p dir="auto" className="whitespace-pre-wrap">{contextStart < 0 ? ask.prompt : ask.prompt.slice(0, contextStart)}</p>
     {send.error && <ErrorLine error={send.error} />}
-    <Button size="sm" variant="outline" onClick={() => send.mutate({ thread, ask })}>Retry message</Button>
+    <Button size="sm" variant="outline" onClick={() => send.mutate({ thread, ask })}>{t('retryMessage')}</Button>
   </div>
 }
 
 const field = 'min-w-0 max-w-full rounded-md border border-border bg-background p-2 text-xs'
 export function SendDesign({ projectId, revision }: { projectId: string; revision: MockupRevision }) {
+  const t = useMessages(designMessages)
   const [open, setOpen] = useState(false)
   const attempt = useRef<Attempt | null>(null)
   const commandIdFor = (input: unknown) => {
@@ -52,12 +56,13 @@ export function SendDesign({ projectId, revision }: { projectId: string; revisio
   }
   return open ? <HandoffForm projectId={projectId} revision={revision} commandIdFor={commandIdFor}
     clearAttempt={() => { attempt.current = null }} close={() => setOpen(false)} /> :
-    <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Send to Planner</Button>
+    <Button size="sm" variant="outline" onClick={() => setOpen(true)}>{t('sendToPlanner')}</Button>
 }
 
 function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }: {
   projectId: string; revision: MockupRevision; commandIdFor: (input: unknown) => string; clearAttempt: () => void; close: () => void
 }) {
+  const t = useMessages(designMessages)
   const cache = useQueryClient()
   const [pick, choose] = useState<string>()
   const [note, setNote] = useState('')
@@ -125,67 +130,67 @@ function HandoffForm({ projectId, revision, commandIdFor, clearAttempt, close }:
   }
   const receipt = delivery.data
   const lost = delivery.error instanceof ApiError && delivery.error.problem.kind === 'unreachable'
-  return <section className="space-y-2 rounded-lg border border-accent-line/40 bg-card p-3 text-xs" aria-label="Planner handoff">
-    <strong>Screen {revision.screen_id} · r{revision.screen_revision} · Design v{revision.revision}</strong>
+  return <section className="space-y-2 rounded-lg border border-accent-line/40 bg-card p-3 text-xs" aria-label={t('plannerHandoff')}>
+    <strong>{t('handoffHeading', { id: revision.screen_id, n: revision.screen_revision, version: revision.revision })}</strong>
     {revision.regions?.map(region => <p key={region.id}>{region.page} · <bdi>{region.label}</bdi></p>)}
     <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: revision.design_thread_id }}
-      className="block text-primary underline">Original designer conversation</Link>
+      className="block text-primary underline">{t('originalDesigner')}</Link>
     {receipt ? <>
-      <p role="status">Reference delivered</p>
+      <p role="status">{t('referenceDelivered')}</p>
       {receipt.ask && <QuestionReceipt thread={receipt.thread_id} ask={receipt.ask} send={send} />}
       <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: receipt.thread_id }}
-        className="text-primary underline">Open Planner</Link>
+        className="text-primary underline">{t('openPlanner')}</Link>
     </> : <fieldset disabled={delivery.isPending} onChange={() => setReviewed(undefined)} className="flex flex-col gap-2">
-      <label>Destination
+      <label>{t('destinationLabel')}
         <select className={field + ' block w-full'} value={destination ? selected : ''} onChange={e => {
           choose(e.target.value); setModel(''); setMode(''); setEffort('')
         }}>
-          <option value="" disabled>Choose a Planner</option>
-          {planners.map(t => <option key={t.id} value={t.id}>{t.title} · {t.harness} · {t.id.slice(0, 7)}</option>)}
-          {clis.map(h => <option key={h.kind} value={'new:' + h.kind}>New Planner · {h.label}</option>)}
+          <option value="" disabled>{t('choosePlanner')}</option>
+          {planners.map(p => <option key={p.id} value={p.id}>{p.title} · {p.harness} · {p.id.slice(0, 7)}</option>)}
+          {clis.map(h => <option key={h.kind} value={'new:' + h.kind}>{t('newPlannerWith', { label: h.label })}</option>)}
         </select>
       </label>
       {listing.error && <ErrorLine error={listing.error} />}
       {harnesses.error && <ErrorLine error={harnesses.error} />}
-      {pick && !destination && <p role="status">This Planner is no longer available. Choose another destination.</p>}
-      <textarea dir="auto" aria-label="Note" placeholder="Optional note" className={field} value={note} onChange={e => setNote(e.target.value)} />
-      <label><input type="checkbox" checked={ask} onChange={e => setAsk(e.target.checked)} /> Send and ask Planner</label>
+      {pick && !destination && <p role="status">{t('plannerUnavailable')}</p>}
+      <textarea dir="auto" aria-label={t('note')} placeholder={t('optionalNote')} className={field} value={note} onChange={e => setNote(e.target.value)} />
+      <label><input type="checkbox" checked={ask} onChange={e => setAsk(e.target.checked)} /> {t('sendAndAsk')}</label>
       {ask && <>
-        <textarea dir="auto" aria-label="Planner question" placeholder="What should the Planner review?" className={field}
+        <textarea dir="auto" aria-label={t('plannerQuestion')} placeholder={t('plannerQuestionPlaceholder')} className={field}
           value={text} onChange={e => setText(e.target.value)} />
-        <select className={field} aria-label="Planner model" value={active?.id ?? ''} onChange={e => { setModel(e.target.value); setEffort('') }}>
+        <select className={field} aria-label={t('plannerModel')} value={active?.id ?? ''} onChange={e => { setModel(e.target.value); setEffort('') }}>
           {models.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
-        <select className={field} aria-label="Planner mode" value={currentMode?.id ?? ''} onChange={e => setMode(e.target.value)}>
+        <select className={field} aria-label={t('plannerMode')} value={currentMode?.id ?? ''} onChange={e => setMode(e.target.value)}>
           {modes.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
-        {efforts.length > 0 && <select className={field} aria-label="Planner effort" value={currentEffort?.id ?? ''} onChange={e => setEffort(e.target.value)}>
+        {efforts.length > 0 && <select className={field} aria-label={t('plannerEffort')} value={currentEffort?.id ?? ''} onChange={e => setEffort(e.target.value)}>
           {efforts.map(e => <option key={e.id} value={e.id}>{e.label}</option>)}
         </select>}
-        {!cli && <p>Choose an available Planner CLI to ask a question.</p>}
-        {session.isFetching && <p role="status">Loading the Planner’s settings…</p>}
+        {!cli && <p>{t('chooseCli')}</p>}
+        {session.isFetching && <p role="status">{t('loadingPlannerSettings')}</p>}
         {session.error && <div className="space-y-1">
           <ErrorLine error={session.error} />
-          <Button size="sm" variant="outline" onClick={() => void session.refetch()}>Refresh Planner settings</Button>
+          <Button size="sm" variant="outline" onClick={() => void session.refetch()}>{t('refreshPlannerSettings')}</Button>
         </div>}
         {catalog.error && <ErrorLine error={catalog.error} />}
-        {confirmed && <div role="group" aria-label="Review Planner question" className="space-y-1 rounded-md border border-border p-2">
-          <p dir="auto">{planner?.title ?? `New Planner · ${cli?.label}`} · Design v{revision.revision}</p>
-          <p>{active?.label} · {currentMode?.label} · {currentEffort?.label ?? 'Default effort'}</p>
+        {confirmed && <div role="group" aria-label={t('reviewPlannerQuestion')} className="space-y-1 rounded-md border border-border p-2">
+          <p dir="auto">{t('reviewDestination', { planner: planner?.title ?? t('newPlannerWith', { label: cli?.label ?? '' }), n: revision.revision })}</p>
+          <p>{active?.label} · {currentMode?.label} · {currentEffort?.label ?? t('defaultEffort')}</p>
           <p dir="auto" className="whitespace-pre-wrap">{question.text}</p>
-          <p>A busy Planner will queue your question.</p>
+          <p>{t('busyPlannerQueues')}</p>
         </div>}
       </>}
-      {lost && <p role="status">Reference delivery unconfirmed. Retry with the same details to recover it.</p>}
+      {lost && <p role="status">{t('referenceUnconfirmed')}</p>}
       {delivery.error && <ErrorLine error={delivery.error} />}
       {ask && !confirmed
-        ? <Button size="sm" disabled={!question} onClick={() => setReviewed(snapshot)}>Review question</Button>
+        ? <Button size="sm" disabled={!question} onClick={() => setReviewed(snapshot)}>{t('reviewQuestion')}</Button>
         : <Button size="sm" disabled={!input} onClick={deliver}>
           {lost && JSON.stringify({ ...delivery.variables, command_id: undefined }) === snapshot
-            ? 'Retry handoff' : ask ? 'Confirm and ask' : 'Send reference'}
+            ? t('retryHandoff') : ask ? t('confirmAndAsk') : t('sendReference')}
         </Button>}
     </fieldset>}
-    <Button variant="ghost" size="sm" disabled={delivery.isPending || send.isPending} onClick={close}>{receipt ? 'Close' : 'Cancel'}</Button>
+    <Button variant="ghost" size="sm" disabled={delivery.isPending || send.isPending} onClick={close}>{receipt ? t('close') : t('cancel')}</Button>
   </section>
 }
 
@@ -197,6 +202,7 @@ function validAsk(v: unknown): v is HandoffAsk {
 }
 
 export function HandoffCard({ projectId, entry, readOnly }: { projectId: string; entry: ThreadEntry; readOnly?: boolean }) {
+  const t = useMessages(designMessages)
   const send = useQuestion()
   const card = entry.card
   const ask = !readOnly && card?.thread_id === entry.thread_id && card.action === 'ask' && validAsk(card.ask)
@@ -204,14 +210,14 @@ export function HandoffCard({ projectId, entry, readOnly }: { projectId: string;
   const { data: destination } = useQuery({ ...threadQuery(entry.thread_id), enabled: !!ask })
   if (!card || typeof card.mockup_id !== 'string' || typeof card.revision !== 'number') return <p>{entry.body}</p>
   return <section className="surface-panel space-y-2 rounded-lg p-3 text-sm">
-    <div className="flex items-center gap-2"><RoleIcon label="UI/UX Designer" role="ui_ux" iconKey="petals" tone="rose" />{entry.body}</div>
+    <div className="flex items-center gap-2"><RoleIcon label={t('uiUxDesigner')} role="ui_ux" iconKey="petals" tone="rose" />{entry.body}</div>
     {typeof card.note === 'string' && <p dir="auto">{card.note}</p>}
     {Array.isArray(card.tasks) && card.tasks.map(task => task?.ref &&
       <p key={`${task.ref.workflow_id}:${task.ref.version}:${task.ref.task}`}>
         T{task.ref.task} · v{task.ref.version} · <bdi>{task.title}</bdi>
       </p>)}
     <Link className="text-primary underline" to="/projects/$projectId/state" params={{ projectId }}
-      search={{ view: 'mockups', mockup_id: card.mockup_id, revision: card.revision }}>Open design v{card.revision}</Link>
+      search={{ view: 'mockups', mockup_id: card.mockup_id, revision: card.revision }}>{t('openDesign', { n: card.revision })}</Link>
     {ask && destination?.project_id === projectId && destination.agent_role === 'planner' && !destination.removed_at &&
       <QuestionReceipt thread={entry.thread_id} ask={ask} send={send} />}
   </section>

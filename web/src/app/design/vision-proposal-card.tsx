@@ -5,7 +5,9 @@ import { ProposalApproval } from './proposal-approval'
 import type { ThreadEntry } from '@/api/threads'
 import { approveVisionProposal, declineVisionProposal, type VisionProposal } from '@/api/design'
 import { visionProposalsQuery } from '@/api/design'
-import { VISION_FIELDS } from './vision-fields'
+import { VISION_FIELDS, itemLabel } from './vision-fields'
+import { useMessages } from '@/i18n'
+import { designMessages } from './messages'
 
 type Snapshot = Pick<VisionProposal, 'id' | 'action' | 'field' | 'item_id' | 'text' | 'old_text'>
 function proposed(entry: ThreadEntry): Snapshot | null {
@@ -22,6 +24,7 @@ function proposed(entry: ThreadEntry): Snapshot | null {
 export function VisionProposalCard({ entry, proposal, projectId, actions }: {
   entry?: ThreadEntry; proposal?: VisionProposal; projectId: string; actions?: ReactNode
 }) {
+  const t = useMessages(designMessages)
   const snapshot = proposal ?? (entry ? proposed(entry) : null)
   const approval = useProposalApproval({
     projectId, proposalId: actions === undefined ? (snapshot?.id ?? null) : null,
@@ -29,8 +32,8 @@ export function VisionProposalCard({ entry, proposal, projectId, actions }: {
     approvedSuffix: live => live.item_id ? ` · ${live.item_id}` : '',
   })
   if (snapshot === null) return <p dir="auto">{entry?.body}</p>
-  const label = {purpose:'purpose',users:'user',goals:'goal',boundaries:'boundary',technical_direction:'technical direction'}[snapshot.field]
-  const action = { add: 'Add', edit: 'Edit', remove: 'Remove' }[snapshot.action]
+  const label = itemLabel(snapshot.field, t)
+  const action = t({ add: 'actionAdd', edit: 'actionEdit', remove: 'actionRemove' }[snapshot.action] as 'actionAdd')
   return <article
     data-vision-proposal={snapshot.id}
     className={panelVariants({ className: 'space-y-3' })}
@@ -51,7 +54,7 @@ export function VisionProposalCard({ entry, proposal, projectId, actions }: {
     </p>
     {actions ?? <ProposalApproval
       approval={approval}
-      buttonLabel="Approve"
+      buttonLabel={t('approve')}
       textClass="text-xs text-muted-foreground"
     />}
   </article>

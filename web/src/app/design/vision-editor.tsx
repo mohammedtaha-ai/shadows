@@ -12,11 +12,15 @@ import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 import { WaitingLink } from './waiting-link'
 import { VISION_FIELDS, fieldLabel } from './vision-fields'
+import { useMessages } from '@/i18n'
+import { designMessages } from './messages'
 function ItemOrigin({projectId,item,titles}: {projectId:string;item:VisionItem;titles:Map<string,string>}) {
+  const t = useMessages(designMessages)
   const threadId = item.approved_from
-  return <small className="text-muted-foreground">{threadId === null || threadId === undefined ? 'added by hand' : <span>from <Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}><bdi>{titles.get(threadId) ?? 'a conversation'}</bdi></Link></span>}</small>
+  return <small className="text-muted-foreground">{threadId === null || threadId === undefined ? t('addedByHand') : <span>{t('fromLower')} <Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}><bdi>{titles.get(threadId) ?? t('anotherConversation')}</bdi></Link></span>}</small>
 }
 export function VisionEditor({projectId}: {projectId:string}) {
+  const t = useMessages(designMessages)
   const vision = useQuery(visionQuery(projectId))
   const proposals = useQuery(visionProposalsQuery(projectId))
   const threads = useQuery(threadsQuery(projectId))
@@ -26,12 +30,12 @@ export function VisionEditor({projectId}: {projectId:string}) {
   const titles = new Map(threads.data?.map(t => [t.id,t.title]))
   return <section className="space-y-4">
     {pending.length > 0 && <aside role="status" className="rounded-md border p-3 text-sm">
-      {pending.length === 1 ? '1 proposal awaits your approval' : `${pending.length} proposals await your approval`}
-      <ul>{[...counts].map(([threadId,count]) => <li key={threadId}><Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}><bdi>{titles.get(threadId) ?? 'a conversation'}</bdi> · {count} pending</Link></li>)}</ul>
+      {pending.length === 1 ? t('proposalAwaitsOne') : t('proposalsAwaitMany', { count: pending.length })}
+      <ul>{[...counts].map(([threadId,count]) => <li key={threadId}><Link to="/projects/$projectId/threads/$threadId" params={{projectId,threadId}}><bdi>{titles.get(threadId) ?? t('anotherConversation')}</bdi> · {t('pendingCount', { count })}</Link></li>)}</ul>
     </aside>}
     <WaitingLink projectId={projectId} kind="vision" />
     {proposals.error !== null && <ErrorLine error={proposals.error} />}
-    {vision.isPending && <SkeletonContent label="Loading vision…" layout="detail" />}
+    {vision.isPending && <SkeletonContent label={t('loadingVision')} layout="detail" />}
     {vision.error !== null && <ErrorLine error={vision.error} />}
     {vision.data !== undefined && <Editor key={projectId} projectId={projectId} saved={vision.data} titles={titles} />}
   </section>
@@ -39,6 +43,7 @@ export function VisionEditor({projectId}: {projectId:string}) {
 type ItemOp = Extract<DesignEdit['ops'][number],{kind:'VisionItemAdd'|'VisionItemPut'|'VisionItemRemove'}>
 const emptyDrafts = (): Record<keyof VisionContent,string> => ({purpose:'',users:'',goals:'',boundaries:'',technical_direction:''})
 function Editor({projectId,saved,titles}: {projectId:string;saved:VisionView;titles:Map<string,string>}) {
+  const t = useMessages(designMessages)
   const client = useQueryClient()
   const [base,setBase] = useState(saved)
   const [drafts,setDrafts] = useState(emptyDrafts)
@@ -85,26 +90,26 @@ function Editor({projectId,saved,titles}: {projectId:string;saved:VisionView;tit
   const needsReload = conflict || saved.revision > base.revision || refreshError !== null
   return <div className="space-y-5">
     {needsReload && <div role="status" className="rounded-md border p-3 text-sm">
-      Changed elsewhere or refresh needed. Your unsaved text is kept. Reload replaces it with the saved vision.
-      <Button size="sm" variant="secondary" className="ml-3" onClick={() => void reload(true)} disabled={busy}>Reload</Button>
+      {t('reloadNeeded')}
+      <Button size="sm" variant="secondary" className="ms-3" onClick={() => void reload(true)} disabled={busy}>{t('reload')}</Button>
     </div>}
     {VISION_FIELDS.map(field => <section key={field} className="space-y-2">
-      <h3 className="text-sm font-medium">{fieldLabel(field)}</h3>
+      <h3 className="text-sm font-medium">{fieldLabel(field, t)}</h3>
       <ul className="space-y-2">{base.content[field].map(item => <li key={item.id} className="rounded-md border p-3 space-y-2">
         {editing?.id === item.id ? <div className="space-y-2">
-          <textarea dir="auto" aria-label={`Edit ${item.id}`} value={editing.text} disabled={busy}
+          <textarea dir="auto" aria-label={t('editItem', { id: item.id })} value={editing.text} disabled={busy}
             onChange={e => setEditing({...editing,text:e.target.value})} className="w-full rounded-md border p-2" />
-          <Button size="sm" onClick={() => submit({kind:'VisionItemPut',id:item.id,text:editing.text})} disabled={busy || conflict || refreshError !== null || editing.text.trim() === ''}>Save {item.id}</Button>
-          <Button size="sm" variant="secondary" onClick={() => {setEditing(null);attempt.current=null;save.reset()}} disabled={busy}>Cancel</Button>
+          <Button size="sm" onClick={() => submit({kind:'VisionItemPut',id:item.id,text:editing.text})} disabled={busy || conflict || refreshError !== null || editing.text.trim() === ''}>{t('saveItem', { id: item.id })}</Button>
+          <Button size="sm" variant="secondary" onClick={() => {setEditing(null);attempt.current=null;save.reset()}} disabled={busy}>{t('cancel')}</Button>
         </div> : <div>
           <p className="flex gap-2"><span className="shrink-0 font-medium">{item.id}</span><span dir="auto" className="min-w-0 flex-1 whitespace-pre-wrap">{item.text}</span></p>
-          <div className="flex gap-2 mt-2"><Button size="sm" variant="secondary" onClick={() => {setEditing({id:item.id,text:item.text});attempt.current=null;save.reset()}} disabled={busy || editing !== null || conflict || refreshError !== null}>Edit {item.id}</Button>
-            <Button size="sm" variant="secondary" onClick={() => submit({kind:'VisionItemRemove',id:item.id})} disabled={busy || editing !== null || conflict || refreshError !== null}>Remove {item.id}</Button></div>
+          <div className="flex gap-2 mt-2"><Button size="sm" variant="secondary" onClick={() => {setEditing({id:item.id,text:item.text});attempt.current=null;save.reset()}} disabled={busy || editing !== null || conflict || refreshError !== null}>{t('editItem', { id: item.id })}</Button>
+            <Button size="sm" variant="secondary" onClick={() => submit({kind:'VisionItemRemove',id:item.id})} disabled={busy || editing !== null || conflict || refreshError !== null}>{t('removeItem', { id: item.id })}</Button></div>
         </div>}
         <ItemOrigin projectId={projectId} item={item} titles={titles} />
       </li>)}</ul>
-      <div className="flex gap-2"><input dir="auto" aria-label={`Add ${fieldLabel(field).toLowerCase()}`} value={drafts[field]} onChange={e => setDrafts({...drafts,[field]:e.target.value})} disabled={busy} className="min-w-0 flex-1 rounded-md border p-2 text-sm" />
-        <Button size="sm" onClick={() => submit({kind:'VisionItemAdd',field,text:drafts[field]})} disabled={busy || editing !== null || conflict || refreshError !== null || drafts[field].trim() === ''}>Add {fieldLabel(field)}</Button></div>
+      <div className="flex gap-2"><input dir="auto" aria-label={t('addField', { field: fieldLabel(field, t).toLowerCase() })} value={drafts[field]} onChange={e => setDrafts({...drafts,[field]:e.target.value})} disabled={busy} className="min-w-0 flex-1 rounded-md border p-2 text-sm" />
+        <Button size="sm" onClick={() => submit({kind:'VisionItemAdd',field,text:drafts[field]})} disabled={busy || editing !== null || conflict || refreshError !== null || drafts[field].trim() === ''}>{t('addField', { field: fieldLabel(field, t) })}</Button></div>
     </section>)}
     {save.error !== null && <ErrorLine error={save.error} />}
     {refreshError !== null && <ErrorLine error={refreshError} />}

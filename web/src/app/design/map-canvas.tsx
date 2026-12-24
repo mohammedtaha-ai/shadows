@@ -3,6 +3,8 @@ import { Controls, type Edge, MarkerType, MiniMap, type Node, type NodeChange, P
 import { Link } from '@tanstack/react-router'
 import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 import type { EffectiveStandards, Part } from '@/api/design'
+import { Ltr, useMessages } from '@/i18n'
+import { designMessages } from './messages'
 import { THEME as FLOW_THEME } from '../workflows/flow-theme'
 
 type PartKind = EffectiveStandards['base']['parts'][number]
@@ -33,6 +35,7 @@ type Allowed = { from: Part; to: Part; layers: string[] }
 export function MapCanvas({parts,projectId,selected,allowed}: {
   parts:Part[];projectId:string;selected?:string;allowed?:PartKind[]
 }) {
+  const t = useMessages(designMessages)
   const permissions = useMemo(() => allowed ? permitted(parts,allowed) : [],[parts,allowed])
   // Cards grow with their layers, so each row starts below the tallest card above it. The
   // measured sizes also go back on the nodes: the minimap draws only nodes with a size.
@@ -54,16 +57,16 @@ export function MapCanvas({parts,projectId,selected,allowed}: {
       position:{x:(index % 2)*(WIDTH + GAP.x),y:rows[Math.floor(index/2)]},
       ...(heights[part.id] === undefined ? {} : {measured:{width:WIDTH,height:heights[part.id]}}),
       selected:part.id === selected,
-      style:{width:WIDTH,borderRadius:16,padding:0,textAlign:'left'},
+      style:{width:WIDTH,borderRadius:16,padding:0,textAlign:'start'},
       data:{label:<article data-map-part={part.id} className="space-y-2 p-4 text-sm">
         <Link to="/projects/$projectId/workspace" params={{projectId}} search={{view:'map',part:part.id}}
           className="nodrag font-semibold text-accent-line hover:underline" dir="auto">{part.content.title}</Link>
-        <p className="text-xs text-muted-foreground">{part.content.kind || 'No kind'}</p>
-        <p className="break-all font-mono text-xs">{part.content.folder || 'No folder'}</p>
-        <p className="text-xs">Serves: {(part.content.serves ?? []).join(', ') || 'No linked items'}</p>
-        <ul aria-label={`${part.content.title} layers`} className="space-y-1 text-xs">{part.content.layers?.map(layer => <li key={layer.layer}>
+        <p className="text-xs text-muted-foreground">{part.content.kind || t('noKind')}</p>
+        <p className="break-all font-mono text-xs">{part.content.folder ? <Ltr>{part.content.folder}</Ltr> : t('noFolder')}</p>
+        <p className="text-xs">{t('serves', { items: (part.content.serves ?? []).join(', ') || t('noLinkedItems') })}</p>
+        <ul aria-label={t('layersOf', { title: part.content.title })} className="space-y-1 text-xs">{part.content.layers?.map(layer => <li key={layer.layer}>
           <span className="font-medium">{layer.layer}</span> · <span className="break-all text-muted-foreground">
-            {layer.not_used != null ? `Not used: ${layer.not_used}` : layer.place}
+            {layer.not_used != null ? t('notUsedReason', { reason: layer.not_used }) : layer.place}
           </span>
         </li>)}</ul>
       </article>},
@@ -74,7 +77,7 @@ export function MapCanvas({parts,projectId,selected,allowed}: {
     id:`allowed:${from.id}:${to.id}`, source:from.id, target:to.id, focusable:false,
     style:{stroke:'var(--muted-foreground)',strokeDasharray:DASH}, markerEnd:ARROW,
   })),[permissions])
-  return <section aria-label="Project map canvas" data-project-map className="space-y-3">
+  return <section aria-label={t('mapCanvas')} data-project-map className="space-y-3">
     <div className="hidden h-[32rem] min-w-0 overflow-hidden rounded-2xl border border-border bg-background sm:block">
       <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange} nodesDraggable={false} nodesConnectable={false}
         edgesFocusable={false} colorMode="dark" fitView fitViewOptions={FIT} minZoom={0.15}
@@ -82,24 +85,24 @@ export function MapCanvas({parts,projectId,selected,allowed}: {
         <FitOnLayout ready={laidOut} />
         <Controls showInteractive={false} />
         <MiniMap pannable zoomable />
-        {allowed && <Panel position="top-right"><Legend /></Panel>}
+        {allowed && <Panel position="top-right"><Legend text={t('legend')} /></Panel>}
       </ReactFlow>
     </div>
-    <p className="text-xs text-muted-foreground">Dependencies not recorded. Open a part to browse its children.</p>
-    {allowed && <section aria-label="Allowed dependencies" className="space-y-1 text-xs">
-      <Legend />
-      {permissions.length === 0 ? <p>No allowed dependencies between the shown parts.</p>
+    <p className="text-xs text-muted-foreground">{t('dependenciesNotRecorded')}</p>
+    {allowed && <section aria-label={t('allowedDependencies')} className="space-y-1 text-xs">
+      <Legend text={t('legend')} />
+      {permissions.length === 0 ? <p>{t('noAllowedDependencies')}</p>
         : <ul className="space-y-1">{permissions.map(({from,to,layers}) => <li key={`${from.id}:${to.id}`} dir="auto">
-          {from.content.title} may use {to.content.title}: {layers.join(', ')}
+          {t('mayUse', { from: from.content.title, to: to.content.title })}: <Ltr>{layers.join(', ')}</Ltr>
         </li>)}</ul>}
     </section>}
-    <nav aria-label="Map parts list">
+    <nav aria-label={t('mapPartsList')}>
       <ul className="space-y-1 text-sm">{parts.map(part => <li key={part.id} className="flex flex-wrap items-baseline gap-x-2">
         <Link to="/projects/$projectId/workspace" params={{projectId}} search={{view:'map',part:part.id}}
           aria-current={part.id === selected ? 'page' : undefined}
           className="rounded px-1 text-accent-line hover:underline" dir="auto">{part.content.title}</Link>
-        <span className="text-xs text-muted-foreground">{part.content.kind || 'No kind'}</span>
-        <span className="break-all font-mono text-xs">{part.content.folder || 'No folder'}</span>
+        <span className="text-xs text-muted-foreground">{part.content.kind || t('noKind')}</span>
+        <span className="break-all font-mono text-xs">{part.content.folder ? <Ltr>{part.content.folder}</Ltr> : t('noFolder')}</span>
       </li>)}</ul>
     </nav>
   </section>
@@ -114,12 +117,12 @@ function FitOnLayout({ready}: {ready:boolean}) {
   return null
 }
 
-function Legend() {
+function Legend({ text }: { text: string }) {
   return <div data-map-legend className="flex items-center gap-1.5 rounded-md border border-border bg-background/90 px-2 py-1 text-[11px] text-muted-foreground">
     <svg width="22" height="6" aria-hidden>
       <line x1="0" y1="3" x2="22" y2="3" stroke="var(--muted-foreground)" strokeWidth="1.5" strokeDasharray={DASH} />
     </svg>
-    Allowed dependencies: what the standards permit, not dependencies that exist
+    {text}
   </div>
 }
 
