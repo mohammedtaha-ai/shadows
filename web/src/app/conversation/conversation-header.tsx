@@ -1,67 +1,43 @@
-import { ChevronDown, PanelRight } from 'lucide-react'
-import type { ReactNode, Ref } from 'react'
+// One job: the open conversation's name, state and controls, in the shell's bar.
+import { ChevronDown } from 'lucide-react'
+import type { ReactNode } from 'react'
 import type { RoleAppearance } from '@/api/conversation-roles'
+import { TopBarContent } from '@/app/shell/top-bar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { RoleIcon } from '../role-icon'
 
-export function ConversationHeader({
-  title, role, details, status, controls, dockOpen, onToggleDock, dockButtonRef,
-}: {
+export function ConversationHeader({ title, role, details, status, controls }: {
   title: string
   role?: RoleAppearance
   details: ReactNode
   status: ReactNode
   controls: ReactNode
-  dockOpen: boolean
-  onToggleDock?: () => void
-  dockButtonRef?: Ref<HTMLButtonElement>
 }) {
-  const heading = role ? `${title} · ${role.label}` : title
-  const icon = role && <RoleIcon {...role} size={20} />
   return (
-    <header data-conversation-header className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-b border-border bg-background/80 px-3 py-1.5 sm:px-4">
-      {onToggleDock ? <Popover>
-        <h1 aria-label={heading} className="min-w-0">
-          <PopoverTrigger
-            aria-label="Conversation details"
-            className="flex max-w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium hover:bg-muted"
-          >
-            {icon}
-            <bdi className="truncate">{title}</bdi>
-            <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          </PopoverTrigger>
-        </h1>
-        <PopoverContent keepMounted align="start" aria-label="Conversation details" className="space-y-2"
-          render={(props, state) => <div {...props} role={state.open ? 'dialog' : undefined} />}
-        >
-          {details}
-        </PopoverContent>
-      </Popover> : (
-        <div className="min-w-0">
-          <h1 aria-label={role ? heading : undefined} className="flex items-center gap-1.5 text-sm font-medium">
-            {icon}<bdi className="truncate">{title}</bdi>
+    <TopBarContent>
+      <header data-conversation-header className="flex min-w-0 flex-1 items-center justify-between gap-2">
+        <Popover>
+          <h1 aria-label={role ? `${title} · ${role.label}` : title} className="min-w-0">
+            <PopoverTrigger
+              aria-label="Conversation details"
+              className="flex max-w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {role && <RoleIcon {...role} size={20} />}
+              <bdi className="truncate">{title}</bdi>
+              <ChevronDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+            </PopoverTrigger>
           </h1>
-          {details}
+          <PopoverContent keepMounted align="start" aria-label="Conversation details" className="space-y-2"
+            render={(props, state) => <div {...props} role={state.open ? 'dialog' : undefined} />}
+          >
+            {details}
+          </PopoverContent>
+        </Popover>
+        <div className="flex shrink-0 items-center justify-end gap-2">
+          {controls}
+          {status}
         </div>
-      )}
-      <div className="flex min-w-0 items-center justify-end gap-2">
-        {controls}
-        {status}
-        {onToggleDock && (
-          <Tooltip>
-            <TooltipTrigger render={
-              <button ref={dockButtonRef} type="button" aria-label="Side panel" aria-expanded={dockOpen}
-                onClick={onToggleDock}
-                className="grid size-8 shrink-0 place-items-center rounded-md border border-border hover:bg-muted aria-expanded:bg-accent/20"
-              >
-                <PanelRight className="size-4" aria-hidden />
-              </button>
-            } />
-            <TooltipContent side="bottom">Side panel</TooltipContent>
-          </Tooltip>
-        )}
-      </div>
-    </header>
+      </header>
+    </TopBarContent>
   )
 }

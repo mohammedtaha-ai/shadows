@@ -64,11 +64,20 @@ impl Redactor {
         let mut at = 0;
         while at < input.len() {
             let rest = &input[at..];
-            if !last && self.values.iter().any(|(v, _)| v.len() > rest.len() && v.starts_with(rest)) {
+            if !last
+                && self
+                    .values
+                    .iter()
+                    .any(|(v, _)| v.len() > rest.len() && v.starts_with(rest))
+            {
                 self.pending = rest.to_vec();
                 break;
             }
-            match self.values.iter().find(|(value, _)| rest.starts_with(value)) {
+            match self
+                .values
+                .iter()
+                .find(|(value, _)| rest.starts_with(value))
+            {
                 Some((value, mark)) => {
                     out.extend_from_slice(mark);
                     at += value.len();

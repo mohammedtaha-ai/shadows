@@ -729,6 +729,7 @@ impl From<project_state::ProjectStateError> for CoreError {
                 code: ErrorCode::InvalidCommand,
                 message: ProjectStateError::ConflictingSelectors.to_string(),
             },
+            ProjectStateError::Storage(error) => error.into(),
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
             ProjectStateError::Runs(RunsError::Storage(error)) => error.into(),

@@ -33,8 +33,19 @@ export function ContextRing({
       <PopoverContent
         side="top"
         align="end"
-        className="surface-glow w-72 space-y-3.5 rounded-xl p-4 text-xs"
+        className="surface-glow w-72 rounded-xl p-4"
       >
+        <ContextFiguresView usage={usage} limits={limits} now={now} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** The figures themselves: how full the context is, and the account's limits as last reported. */
+export function ContextFiguresView({ usage, limits, now }: { usage: ContextFigures | null; limits: Limits | null; now: number }) {
+  const shown = usage === null ? null : contextShown(usage.contextUsed, usage.contextWindow)
+  return (
+    <div className="space-y-3.5 text-xs">
         <section className="space-y-1.5">
           <h2 className="text-xs font-semibold tracking-wide text-foreground">Context</h2>
           <p className="font-mono text-muted-foreground tabular-nums">
@@ -55,18 +66,22 @@ export function ContextRing({
           <p className="rounded-lg border border-border/50 bg-background/40 px-2.5 py-1.5 text-muted-foreground">
             Limits: no figures yet
           </p>
-        ) : (
-          <section className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5">
-            <Bar name="5-hour limit" window={limits.fiveHour} now={now} />
-            <Bar name="Weekly" window={limits.sevenDay} now={now} />
-            <p className="text-faint-foreground">updated {clock(limits.observedAt)}</p>
-          </section>
-        )}
+        ) : <LimitBars limits={limits} now={now} />}
         <p className="border-t border-border/70 pt-2.5 text-2xs text-muted-foreground">
           Type /context in the conversation for the full breakdown.
         </p>
-      </PopoverContent>
-    </Popover>
+    </div>
+  )
+}
+
+/** The account's limit windows as bars, and when they were last reported. */
+export function LimitBars({ limits, now }: { limits: Limits; now: number }) {
+  return (
+    <section aria-label="Limits" className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5 text-xs">
+      <Bar name="5-hour limit" window={limits.fiveHour} now={now} />
+      <Bar name="Weekly" window={limits.sevenDay} now={now} />
+      <p className="text-faint-foreground">updated {clock(limits.observedAt)}</p>
+    </section>
   )
 }
 

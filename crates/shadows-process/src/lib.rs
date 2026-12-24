@@ -136,7 +136,10 @@ impl ProcessHandle {
     /// request for a tree without a console: there the tree is killed at once.
     pub async fn end_tree(&mut self, bound: std::time::Duration) {
         #[cfg(unix)]
-        if let Some(pid) = self.child.id().and_then(|id| libc::pid_t::try_from(id).ok())
+        if let Some(pid) = self
+            .child
+            .id()
+            .and_then(|id| libc::pid_t::try_from(id).ok())
             && self.child.signal(libc::SIGTERM).is_ok()
         {
             let deadline = tokio::time::Instant::now() + bound;

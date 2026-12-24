@@ -208,6 +208,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-mcp/src/run_tools.rs` | task run tool translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/shadows-mcp/src/decision_tools.rs` | project decision tool translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/shadows-mcp/src/element_tools.rs` | Design elements MCP translation | `crates/shadows-mcp/src/contract.yaml` |
+| `crates/shadows-mcp/src/environment_tools.rs` | project environment MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/shadows-mcp/src/state_tools.rs` | ProjectState service MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/shadows-mcp/src/record_tools.rs` | CodeRecord service MCP translation | `crates/shadows-mcp/src/contract.yaml` |
 | `crates/shadows-mcp/src/refusal.rs` | what an MCP tool call answers | `crates/shadows-mcp/src/refusal.rs` |
@@ -277,6 +278,7 @@ pattern to follow, not merely an example.
 | `crates/core-threads/src/page.rs` | Thread window validation | `crates/core-threads/contract.yaml` |
 | `crates/core-threads/src/store/page.rs` | Indexed history reads | `crates/core-threads/contract.yaml` |
 | `crates/shadows-http/src/entry_pages.rs` | Thread window endpoints | `crates/shadows-http/src/contract.yaml` |
+| `crates/shadows-http/src/environment.rs` | project environment routes | `crates/shadows-http/src/contract.yaml` |
 | `crates/core-threads/src/model.rs` | the planning thread types callers meet | `crates/core-threads/src/model.rs` |
 | `crates/core-threads/src/title.rs` | the text a title taken from a conversation may read | `crates/core-threads/src/title.rs` |
 | `crates/core-threads/src/store/` | private ThreadsStore persistence | `crates/core-threads/src/store/thread.rs` |
@@ -341,6 +343,7 @@ pattern to follow, not merely an example.
 | `crates/core-plans/src/store/graph.rs` | reachable latest-version dependency checks | `crates/core-plans/src/store/graph.rs` |
 | `crates/core-plans/src/store/linked.rs` | captured dependency preview reads | `crates/core-plans/src/store/linked.rs` |
 | `crates/core-plans/src/store/map.rs` | captured latest-plan map reads | `crates/core-plans/src/store/map.rs` |
+| `crates/core-plans/src/store/outline.rs` | the Active plans in outline | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/notifications.rs` | transactional dependency invalidations | `crates/core-plans/src/store/notifications.rs` |
 | `crates/core-plans/src/store/view.rs` | showing a plan version in its conversation | `crates/core-plans/src/store/view.rs` |
 | `crates/core-plans/src/ops.rs` | applying one batch of plan edits | `crates/core-plans/src/ops.rs` |
@@ -413,8 +416,20 @@ pattern to follow, not merely an example.
 | `crates/code-record/src/store/` | the code record's persistence | `crates/code-record/contract.yaml` |
 | `crates/code-record/src/store/elements.rs` | the record's element pins | `crates/code-record/contract.yaml` |
 | `crates/code-record/src/store/lookup.rs` | reading the record for a question or whole | `crates/code-record/contract.yaml` |
+| `crates/project-environment/src/` | what a project needs to run and its running commands | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/content.rs` | the rules a saved environment keeps | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/error.rs` | environment refusals | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/file.rs` | the form of an environment a repository carries | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/model.rs` | environment values | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/output.rs` | the last lines each command printed | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/redact.rs` | keeping secret values out of printed text | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/run.rs` | the running commands of each project | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/suggest.rs` | reading a project's files for its commands | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/values.rs` | a project's values on their way to a process | `crates/project-environment/contract.yaml` |
+| `crates/project-environment/src/store/` | the environment's persistence | `crates/project-environment/contract.yaml` |
 | `crates/project-state/src/` | the project's state as Shadows knows it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/error.rs` | project state refusals | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/galaxy.rs` | the whole project as nodes and links | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/model.rs` | the project's state as its readers receive it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/next.rs` | the agent's available project steps | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/state.rs` | composing the project's state from its owners' reads | `crates/project-state/contract.yaml` |
@@ -461,6 +476,8 @@ pattern to follow, not merely an example.
 | `crates/shadows-process/src/lib.rs` | OS process ownership with whole-tree containment | `crates/shadows-process/src/lib.rs` |
 | `crates/shadows-process/src/launch.rs` | child launch configuration | `crates/shadows-process/src/lib.rs` |
 | `crates/shadows-process/src/persistent.rs` | independent process lifetime | `crates/shadows-process/src/lib.rs` |
+| `crates/shadows-process/src/find.rs` | finding a program on PATH | `crates/shadows-process/src/lib.rs` |
+| `crates/shadows-process/src/leftover.rs` | ending a tree a killed daemon left | `crates/shadows-process/src/lib.rs` |
 | `crates/shadows-process/src/bin/` | test apparatus that no product code links | `crates/shadows-process/src/bin/tree_probe.rs` |
 | `crates/shadows-lsp/src/lib.rs` | one language server, spoken to over stdio | `crates/shadows-lsp/src/lib.rs` |
 | `crates/shadows-lsp/src/client.rs` | the JSON-RPC client loop over a server's stdio | `crates/shadows-lsp/src/lib.rs` |

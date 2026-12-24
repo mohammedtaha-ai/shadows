@@ -2113,6 +2113,62 @@
         ],
         "type": "object"
       },
+      "CommandKind": {
+        "enum": [
+          "dev",
+          "test",
+          "build",
+          "other"
+        ],
+        "type": "string"
+      },
+      "CommandLine": {
+        "oneOf": [
+          {
+            "properties": {
+              "args": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "program": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "program"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "program",
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A line for the system's shell: `sh` on Linux and macOS, `cmd` on Windows.",
+            "properties": {
+              "line": {
+                "type": "string"
+              },
+              "type": {
+                "enum": [
+                  "shell"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "line",
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Confirmation": {
         "enum": [
           "file_and_symbol",
@@ -4113,6 +4169,254 @@
         ],
         "type": "object"
       },
+      "EnvironmentContent": {
+        "description": "The environment as the person or an agent writes it, and as `.shadows/environment.json`\nholds it. It never carries a secret's value, only the names a project needs.",
+        "properties": {
+          "commands": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunCommand"
+            },
+            "type": "array"
+          },
+          "dev_url": {
+            "default": null,
+            "description": "Where the running app answers, when it is not a command's own address.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secret_names": {
+            "default": [],
+            "description": "Secrets the project needs by name, set or not: what a person is asked to fill in.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "setup": {
+            "default": {
+              "linux": null,
+              "macos": null,
+              "windows": null
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SetupScripts"
+              }
+            ]
+          },
+          "variables": {
+            "default": [],
+            "description": "Plain values, given to the commands and to the agents' shells.",
+            "items": {
+              "$ref": "#/components/schemas/Variable"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "EnvironmentEvent": {
+        "description": "What a watcher of one project's environment hears.",
+        "oneOf": [
+          {
+            "description": "The content or a secret changed: read it again.",
+            "properties": {
+              "revision": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "type": {
+                "enum": [
+                  "changed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "revision",
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "run": {
+                "$ref": "#/components/schemas/RunView"
+              },
+              "type": {
+                "enum": [
+                  "run"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "run",
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              },
+              "first": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "lines": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "type": {
+                "enum": [
+                  "lines"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id",
+              "first",
+              "lines",
+              "type"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "This watcher fell behind and lost lines: read the output again.",
+            "properties": {
+              "type": {
+                "enum": [
+                  "lagged"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "EnvironmentFile": {
+        "properties": {
+          "path": {
+            "description": "Relative to the project.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
+      "EnvironmentSource": {
+        "description": "Where the content a reader sees comes from.",
+        "enum": [
+          "saved",
+          "file",
+          "empty"
+        ],
+        "type": "string"
+      },
+      "EnvironmentSuggestion": {
+        "description": "What the project's files suggest. Nothing is saved.",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/EnvironmentContent"
+          },
+          "from": {
+            "description": "The files it was read from, relative to the project.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "content",
+          "from"
+        ],
+        "type": "object"
+      },
+      "EnvironmentView": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/EnvironmentContent"
+          },
+          "file_error": {
+            "description": "Why `.shadows/environment.json` could not be read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kept_from_agents": {
+            "description": "Set names the commands get and the agents' own sessions do not, because they would\nredirect the agent itself.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "missing_secrets": {
+            "description": "Named by the content and not set.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "platform": {
+            "description": "`linux`, `macos` or `windows`: which setup script runs here.",
+            "type": "string"
+          },
+          "revision": {
+            "description": "0 until the first save; the next save names it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/RunView"
+            },
+            "type": "array"
+          },
+          "secrets": {
+            "description": "Names and dates only.",
+            "items": {
+              "$ref": "#/components/schemas/EnvEntry"
+            },
+            "type": "array"
+          },
+          "secrets_available": {
+            "description": "Whether this machine can keep secrets.",
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/EnvironmentSource"
+          }
+        },
+        "required": [
+          "source",
+          "revision",
+          "content",
+          "secrets",
+          "missing_secrets",
+          "secrets_available",
+          "kept_from_agents",
+          "platform",
+          "runs"
+        ],
+        "type": "object"
+      },
       "ErrorBody": {
         "description": "The body of every error this API answers: the stable code a client\nmatches on, and a human message nobody should match on. A\nrequest axum rejects before a handler runs (malformed JSON, a missing query\nparameter) gets one too, through\n[`rejections_as_error_bodies`].",
         "properties": {
@@ -4574,6 +4878,179 @@
           "command_id",
           "at_entry_id"
         ],
+        "type": "object"
+      },
+      "Galaxy": {
+        "description": "The project drawn as a galaxy: its parts are suns, and everything else orbits one.",
+        "properties": {
+          "links": {
+            "description": "Both ends of every link are in `nodes`.",
+            "items": {
+              "$ref": "#/components/schemas/GalaxyLink"
+            },
+            "type": "array"
+          },
+          "nodes": {
+            "description": "Parts, outcomes, elements, plans, then tasks; a node comes after the one it orbits,\nexcept that a part may come before its parent.",
+            "items": {
+              "$ref": "#/components/schemas/GalaxyNode"
+            },
+            "type": "array"
+          },
+          "project": {
+            "$ref": "#/components/schemas/GalaxyProject"
+          },
+          "truncated": {
+            "description": "Some nodes were left out.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project",
+          "nodes",
+          "links",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "GalaxyLink": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LinkRole"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "GalaxyNode": {
+        "properties": {
+          "id": {
+            "description": "`<kind>:<id>`, and `task:<plan id>/<number>`: the same from one plan version to the next.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`part`, `outcome`, `plan`, `task`, `screen` or `table`. More kinds may come: a reader\ndraws one it does not know as a plain node.",
+            "type": "string"
+          },
+          "parent": {
+            "description": "The node this one orbits; null for one at the galaxy's centre.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Progress",
+                "description": "The live tasks under this node; null where none are."
+              }
+            ]
+          },
+          "ref": {
+            "$ref": "#/components/schemas/GalaxyRef",
+            "description": "What the node's page is opened with."
+          },
+          "state": {
+            "$ref": "#/components/schemas/NodeState"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "parent",
+          "title",
+          "state",
+          "progress",
+          "ref"
+        ],
+        "type": "object"
+      },
+      "GalaxyProject": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "GalaxyRef": {
+        "properties": {
+          "element_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OutcomeId"
+              }
+            ]
+          },
+          "part_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartId"
+              }
+            ]
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workflow_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkflowId"
+              }
+            ]
+          }
+        },
         "type": "object"
       },
       "GrantId": {
@@ -5262,6 +5739,24 @@
               "kind"
             ],
             "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "$ref": "#/components/schemas/ProjectId"
+              },
+              "kind": {
+                "enum": [
+                  "environment"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -5563,6 +6058,17 @@
         "enum": [
           "needs",
           "completes_after"
+        ],
+        "type": "string"
+      },
+      "LinkRole": {
+        "description": "What `from` is to `to`.",
+        "enum": [
+          "needs",
+          "serves",
+          "leads_to",
+          "references",
+          "builds"
         ],
         "type": "string"
       },
@@ -7036,6 +7542,20 @@
           "done"
         ],
         "type": "object"
+      },
+      "NodeState": {
+        "description": "How far a node's work is.",
+        "enum": [
+          "idea",
+          "draft",
+          "approved",
+          "ready",
+          "running",
+          "waiting",
+          "done",
+          "gap"
+        ],
+        "type": "string"
       },
       "Notice": {
         "description": "A message sent to the Planner in another's name: an executor's attempt's,\nor Shadows' own. The turn it starts is recorded in that name, with its card.",
@@ -8999,6 +9519,25 @@
         ],
         "type": "object"
       },
+      "Progress": {
+        "properties": {
+          "done": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
+        ],
+        "type": "object"
+      },
       "Project": {
         "properties": {
           "agent_tools": {
@@ -10556,6 +11095,80 @@
         ],
         "type": "object"
       },
+      "RunCommand": {
+        "properties": {
+          "auto_start": {
+            "description": "Starts with Shadows. Honoured only once the environment is saved in Shadows, never from\na file a repository brought.",
+            "type": "boolean"
+          },
+          "folder": {
+            "description": "Inside the project; the project's own folder when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Lowercase letters, digits, `-` and `_`: what a person and an agent call it by.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CommandKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "port": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "run": {
+            "$ref": "#/components/schemas/CommandLine"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "run"
+        ],
+        "type": "object"
+      },
+      "RunOutput": {
+        "description": "The last lines a command printed.",
+        "properties": {
+          "first": {
+            "description": "The number of `lines`' first line, counted from 0 at the start of this run.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunView"
+          }
+        },
+        "required": [
+          "run",
+          "first",
+          "lines"
+        ],
+        "type": "object"
+      },
       "RunRefusal": {
         "description": "A run Core refused. `code` is Core's opaque id (`waiting`, `task_busy`,\n`overlap`, `not_git`, `dirty_scope`, `saved_clash`, `not_frozen`, `superseded`,\n`archived`, `bad_scope`, `command_conflict`, `no_executor_choice`,\n`executor_not_offered`, `catalog_unavailable`); `reason` is the text to show.",
         "properties": {
@@ -10569,6 +11182,65 @@
         "required": [
           "code",
           "reason"
+        ],
+        "type": "object"
+      },
+      "RunState": {
+        "enum": [
+          "running",
+          "exited",
+          "stopped"
+        ],
+        "type": "string"
+      },
+      "RunView": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exit_code": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "pid": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RunState"
+          },
+          "url": {
+            "description": "The address the command answers on: the one it printed, else the one it was given.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "command_id",
+          "name",
+          "state",
+          "started_at"
         ],
         "type": "object"
       },
@@ -10590,6 +11262,27 @@
       "RuntimeInstanceId": {
         "format": "uuid",
         "type": "string"
+      },
+      "SaveEnvironment": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/EnvironmentContent"
+          },
+          "expected_revision": {
+            "description": "The revision this was edited from; 0 before the first save.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "command_id",
+          "expected_revision",
+          "content"
+        ],
+        "type": "object"
       },
       "SaveInstructions": {
         "properties": {
@@ -11166,6 +11859,48 @@
           }
         ]
       },
+      "SetSecret": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "value"
+        ],
+        "type": "object"
+      },
+      "SetupScripts": {
+        "description": "The script that prepares a fresh checkout, one per operating system.",
+        "properties": {
+          "linux": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "macos": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "windows": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "SignedInAccount": {
         "description": "The account a CLI is signed in to.",
         "properties": {
@@ -11511,6 +12246,15 @@
           "offer_id",
           "designer_harness"
         ],
+        "type": "object"
+      },
+      "StartRun": {
+        "properties": {
+          "restart": {
+            "description": "Stops a running one first; without it a running one is left alone and answered.",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "StartTurn": {
@@ -13603,6 +14347,21 @@
             "type": "object"
           }
         ]
+      },
+      "Variable": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
       },
       "Version": {
         "properties": {
@@ -22419,6 +23178,830 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/environment": {
+      "get": {
+        "operationId": "project_environment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What the project needs to run: variables, secret names, setup, commands, and what runs.\nNo secret's value is ever answered.",
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "save_project_environment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEnvironment"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Replaces the environment's content whole.",
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/environment/file": {
+      "post": {
+        "operationId": "write_project_environment_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentFile"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Writes the content to `.shadows/environment.json` for the repository to carry, without\nany secret's value.",
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/environment/runs/{command}": {
+      "post": {
+        "operationId": "start_project_command",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRun"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Starts a command, or the setup script as `setup`, with the project's variables and\nsecrets. Follow it on the `environment` stream.",
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/environment/runs/{command}/output": {
+      "get": {
+        "operationId": "project_command_output",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many of the last lines, up to 2000; 500 when left out.",
+            "in": "query",
+            "name": "lines",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOutput"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The last lines a command printed in its latest run.",
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/environment/runs/{command}/stop": {
+      "post": {
+        "operationId": "stop_project_command",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "command",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Stops a command and everything it started.",
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/environment/secrets/{name}": {
+      "delete": {
+        "operationId": "remove_project_secret",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "set_project_secret",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSecret"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvEntry"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Sets a secret. Its value is never answered again.",
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/environment/suggestion": {
+      "get": {
+        "operationId": "suggest_project_environment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentSuggestion"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What the project's own files suggest; nothing is saved.",
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/events": {
       "get": {
         "operationId": "subscribe_project",
@@ -22533,6 +24116,69 @@
         "summary": "The project's running and recently ended attempts.",
         "tags": [
           "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/galaxy": {
+      "get": {
+        "operationId": "galaxy",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galaxy"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The whole project as nodes and links, in one consistent read.",
+        "tags": [
+          "design"
         ],
         "x-shadows-timeout-ms": 35000
       }
@@ -29107,6 +30753,10 @@
     {
       "description": "Plan versions and a person's approval of one",
       "name": "workflows"
+    },
+    {
+      "description": "What a project needs to run, and its running commands",
+      "name": "environment"
     },
     {
       "description": "Executor attempts at a task of an approved plan version",

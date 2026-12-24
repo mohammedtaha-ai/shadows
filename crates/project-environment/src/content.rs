@@ -25,7 +25,9 @@ impl EnvironmentContent {
             || self.commands.len() > MAX_ITEMS
             || self.secret_names.len() > MAX_ITEMS
         {
-            return Err(invalid(format!("an environment holds at most {MAX_ITEMS} of each")));
+            return Err(invalid(format!(
+                "an environment holds at most {MAX_ITEMS} of each"
+            )));
         }
         let mut names = BTreeSet::new();
         for variable in &self.variables {
@@ -63,7 +65,9 @@ impl EnvironmentContent {
     }
 
     fn url(url: Option<String>) -> Result<Option<String>, EnvironmentError> {
-        let url = url.map(|url| url.trim().to_owned()).filter(|url| !url.is_empty());
+        let url = url
+            .map(|url| url.trim().to_owned())
+            .filter(|url| !url.is_empty());
         match &url {
             Some(url)
                 if url.len() > 2048
@@ -118,7 +122,9 @@ impl RunCommand {
                 .components()
                 .all(|part| matches!(part, std::path::Component::Normal(_)));
             if !inside {
-                return Err(invalid(format!("`{folder}` is not a folder inside the project")));
+                return Err(invalid(format!(
+                    "`{folder}` is not a folder inside the project"
+                )));
             }
         }
         if self.port == Some(0) {

@@ -17,8 +17,8 @@ mod values;
 pub use error::EnvironmentError;
 pub use model::{
     CommandKind, CommandLine, EnvironmentContent, EnvironmentEvent, EnvironmentSource,
-    EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState, RunView,
-    SetupScripts, Variable,
+    EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState, RunView, SetupScripts,
+    Variable,
 };
 pub use redact::Redactor;
 pub use run::EnvironmentWatch;
@@ -178,8 +178,9 @@ impl Environment {
     pub async fn write_file(&self, project: &ProjectId) -> Result<String, EnvironmentError> {
         let root = self.root(project).await?;
         let (content, _) = self.current(project, &root).await?;
-        file::write(&root, &content)
-            .map_err(|error| EnvironmentError::Invalid(format!("the file was not written: {error}")))?;
+        file::write(&root, &content).map_err(|error| {
+            EnvironmentError::Invalid(format!("the file was not written: {error}"))
+        })?;
         Ok(file::PATH.into())
     }
 

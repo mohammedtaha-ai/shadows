@@ -1,0 +1,45 @@
+# What a project needs to run on this machine, and its commands that run.
+name: project-environment
+version: 1
+status: current
+source: crates/project-environment/src
+
+modules:
+  lib.rs: the Environment service boundary
+  content.rs: the rules a saved environment keeps
+  error.rs: environment refusals
+  file.rs: the committable form, .shadows/environment.json
+  model.rs: environment and run values
+  output.rs: the last lines each command printed
+  redact.rs: keeping secret values out of printed text
+  run.rs: the running commands of each project
+  suggest.rs: reading a project's files for its commands
+  values.rs: a project's values on their way to a process
+  store/mod.rs: the environment document and its recorded processes
+
+dependencies:
+  secrets: crates/core-secrets/contract.yaml   # scope project/<id>
+  projects: crates/core-projects/contract.yaml
+  grants: crates/core-grants/contract.yaml     # Writer
+
+obligations:
+  - rule: >
+      A secret's value leaves only in the environment of a process started for its project:
+      a command, a check, a terminal, an agent's session. Command and check output is stored
+      and sent with each value of four characters or more replaced by [secret NAME].
+    tested_by: a_command_gets_the_secret_shows_none_of_it_and_stops_with_its_children
+  - rule: >
+      Agents' sessions open without the names that would redirect the agent itself
+      (ANTHROPIC_*, CLAUDE_*, CODEX_*, SHADOWS_*, OPENAI_BASE_URL, PATH, HOME, NODE_OPTIONS);
+      commands get them. `kept_from_agents` names them. Changed values reach an idle
+      conversation at its next turn, which resumes it.
+  - rule: >
+      A repository's .shadows/environment.json is the default until the first save. Its
+      variables reach only commands a person or an agent starts, never an agent's session or
+      a check, and its auto_start is not honoured.
+  - rule: >
+      A run ends with its whole tree when it is stopped, when its project is removed and when
+      the daemon stops. What a killed daemon left is ended at the next start, once pid, start
+      time and session leadership prove it is the same process (Linux; Windows ends it with
+      the Job Object). Output is held in memory only.
+    tested_by: the_next_daemon_ends_what_a_killed_one_left

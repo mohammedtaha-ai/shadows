@@ -56,7 +56,10 @@ impl Tasks {
     /// once, when there was one.
     /// Whether the thread's session still runs something in the background.
     pub(super) fn running(&self, thread: &ThreadId) -> bool {
-        self.get(thread).1.iter().any(|task| task.ended_at.is_none())
+        self.get(thread)
+            .1
+            .iter()
+            .any(|task| task.ended_at.is_none())
     }
 
     pub(super) fn forget(&self, thread: &ThreadId) {

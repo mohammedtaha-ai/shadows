@@ -23,6 +23,12 @@ export function useOpenSettings(): (section: SectionId, agent?: string) => void 
   }
 }
 
+/** Opens the Shadows library: what a person imported for AYLUL's and the projects' agents. */
+export function useOpenLibrary(): () => void {
+  const navigate = useNavigate()
+  return () => { void navigate({ to: '/extensions/library' }) }
+}
+
 export function useCloseSettings(): () => void {
   const navigate = useNavigate()
   return () => {
@@ -31,7 +37,7 @@ export function useCloseSettings(): () => void {
 }
 
 export type ProjectSettingsSearch = {
-  section?: 'agents' | 'general' | 'modes' | 'code'
+  section?: 'agents' | 'environment' | 'general' | 'modes' | 'code'
   agent_role?: 'planner' | 'ui_ux'
   cli?: 'codex' | 'claude-code'
   panel?: 'instructions' | 'access'
@@ -44,7 +50,7 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | und
 /** Unknown values fall away, so the page applies its own defaults. */
 export function parseProjectSettingsSearch(search: Record<string, unknown>): ProjectSettingsSearch {
   return {
-    section: oneOf(search.section, ['agents', 'general', 'modes', 'code'] as const),
+    section: oneOf(search.section, ['agents', 'environment', 'general', 'modes', 'code'] as const),
     agent_role: oneOf(search.agent_role, ['planner', 'ui_ux'] as const),
     cli: oneOf(search.cli, ['codex', 'claude-code'] as const),
     panel: oneOf(search.panel, ['instructions', 'access'] as const),

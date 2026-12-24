@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import type { PlanningThread } from '@/api/threads'
 import { operationsQuery } from '@/api/threads'
+import { PanelContent, usePanels } from '@/app/panels'
+import { TopBarContent } from '@/app/shell/top-bar'
 import { ErrorLine } from '../error-line'
 import { ContextRecordPanel } from './context-record-panel'
 import { Messages } from './messages'
@@ -14,21 +16,16 @@ export function DeletedConversation({ thread, projectId }: { thread: PlanningThr
   const entries = useEntryHistory(thread.id)
   const operations = useQuery(operationsQuery(thread.id))
   const error = entries.error ?? operations.error
-  const [panel, setPanel] = useState<{ kind: 'subagent' | 'context'; id: string } | null>(null)
-  const openSubagent = useCallback((id: string) => setPanel({ kind: 'subagent', id }), [])
-  const openContext = useCallback((id: string) => setPanel({ kind: 'context', id }), [])
-  const card = panel?.kind === 'subagent'
-    ? entries.data?.map(subagentOf).find(c => c?.id === panel.id) ?? null
-    : null
-  const context = panel?.kind === 'context'
-    ? operations.data?.find(op => op.id === panel.id)?.invocation?.planning_context
-    : null
+  const { open } = usePanels()
+  const [subagentId, setSubagentId] = useState<string | null>(null)
+  const [recordOf, setRecordOf] = useState<string | null>(null)
+  const openSubagent = useCallback((id: string) => { setSubagentId(id); open('subagent') }, [open])
+  const openContext = useCallback((id: string) => { setRecordOf(id); open('record') }, [open])
+  const card = subagentId === null ? null : entries.data?.map(subagentOf).find(c => c?.id === subagentId) ?? null
+  const context = recordOf === null ? null : operations.data?.find(op => op.id === recordOf)?.invocation?.planning_context
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-b border-border px-6 py-3">
-          <h1 dir="auto" className="truncate text-start text-sm font-medium">{thread.title}</h1>
-        </header>
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
+        <TopBarContent><h1 className="min-w-0 truncate px-2 text-sm font-medium"><bdi>{thread.title}</bdi></h1></TopBarContent>
         <p className="border-b border-border bg-muted/40 px-6 py-3 text-sm text-muted-foreground">
           This conversation was deleted. You can read it, but not write in it.
         </p>
@@ -41,10 +38,10 @@ export function DeletedConversation({ thread, projectId }: { thread: PlanningThr
           subagents={[]} tools={{}} todos={{}} onOpenSubagent={openSubagent}
           onOpenContext={openContext}
         />
-      </div>
-      {card !== null && <SubagentPanel card={card} onClose={() => setPanel(null)} />}
-      {panel?.kind === 'context' && context != null &&
-        <ContextRecordPanel operationId={panel.id} state={context} onClose={() => setPanel(null)} />}
+      <PanelContent id="subagent">{card !== null && <SubagentPanel card={card} />}</PanelContent>
+      <PanelContent id="record">
+        {recordOf !== null && context != null && <ContextRecordPanel operationId={recordOf} state={context} />}
+      </PanelContent>
     </div>
   )
 }

@@ -153,7 +153,9 @@ fn validate_project_format(name: &str) -> Result<(), SecretsError> {
     let bytes = name.as_bytes();
     let valid = (1..=128).contains(&bytes.len())
         && !bytes[0].is_ascii_digit()
-        && bytes.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_');
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'_');
     if valid {
         Ok(())
     } else {
@@ -517,7 +519,10 @@ impl Secrets {
 
     pub async fn resolve_env(&self, profile: &str) -> Result<Vec<(String, String)>, SecretsError> {
         let values = self.open_scope(profile).await?;
-        match values.iter().find(|(name, _)| Self::reserved_env_name(name)) {
+        match values
+            .iter()
+            .find(|(name, _)| Self::reserved_env_name(name))
+        {
             Some((name, _)) => Err(SecretsError::NameReserved(name.clone())),
             None => Ok(values),
         }

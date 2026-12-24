@@ -555,6 +555,7 @@ impl AppCore {
             environment.clone(),
         );
         let project_state = ProjectState::new(
+            storage.clone(),
             design.clone(),
             plans.clone(),
             runs.clone(),
@@ -569,13 +570,12 @@ impl AppCore {
             runs.clone(),
             environment.clone(),
         ));
-        let project_lifecycle =
-            ProjectLifecycle::new(
-                storage.clone(),
-                projects.clone(),
-                code.clone(),
-                environment.clone(),
-            );
+        let project_lifecycle = ProjectLifecycle::new(
+            storage.clone(),
+            projects.clone(),
+            code.clone(),
+            environment.clone(),
+        );
         let messages = Messages::new(storage.clone(), agents.clone());
         Arc::new(AppCore {
             providers,

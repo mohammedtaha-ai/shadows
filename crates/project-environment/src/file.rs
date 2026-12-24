@@ -21,7 +21,8 @@ pub(crate) fn read(root: &Path) -> Result<Option<EnvironmentContent>, String> {
     std::fs::File::open(&path)
         .and_then(|file| file.take(LIMIT).read_to_string(&mut body))
         .map_err(|error| failed(&error))?;
-    let content: EnvironmentContent = serde_json::from_str(&body).map_err(|error| failed(&error))?;
+    let content: EnvironmentContent =
+        serde_json::from_str(&body).map_err(|error| failed(&error))?;
     content.checked().map(Some).map_err(|error| failed(&error))
 }
 

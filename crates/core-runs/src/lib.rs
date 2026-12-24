@@ -252,8 +252,20 @@ impl Runs {
         version: i64,
     ) -> Result<Vec<TaskProgress>, RunsError> {
         let plan = self.plan(workflow, version).await?;
+        let mut read = self.inner.store.snapshot().await?;
+        let numbers = plan.tasks.iter().map(|t| t.content.number);
+        Self::progress_in(&mut read, workflow, version, numbers).await
+    }
+
+    /// `progress` of the tasks numbered `tasks`, as `tx` sees their marks and attempts.
+    pub async fn progress_in(
+        tx: &mut core_db::Tx,
+        workflow: &WorkflowId,
+        version: i64,
+        tasks: impl Iterator<Item = u32>,
+    ) -> Result<Vec<TaskProgress>, RunsError> {
         let mut found = std::collections::HashMap::new();
-        for (task, done, done_at, state) in self.inner.store.progress(workflow, version).await? {
+        for (task, done, done_at, state) in RunsStore::progress_in(tx, workflow, version).await? {
             let entry: &mut (bool, Option<String>, Option<AttemptState>) =
                 found.entry(task).or_default();
             if let Some(done) = done {
@@ -264,11 +276,8 @@ impl Runs {
                 entry.2 = AttemptState::parse(&state);
             }
         }
-        Ok(plan
-            .tasks
-            .iter()
-            .map(|t| {
-                let task = t.content.number;
+        Ok(tasks
+            .map(|task| {
                 let (done, done_at, state) = found.remove(&i64::from(task)).unwrap_or_default();
                 TaskProgress {
                     task,

@@ -79,9 +79,9 @@ pub use core_extensions::{
 pub use core_grants::{ExternalConnection, ExternalConnectionId, IssuedExternalConnection};
 pub use core_grants::{Grant, GrantId, GrantKind, Grants, GrantsError};
 pub use core_harness::{
-    AylulConfig, AylulUsageSnapshot, CarriedContext, CatalogModel, ContextSource, Forget, Harness,
-    HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError, OpenSession,
-    PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
+    AylulConfig, AylulUsageSnapshot, CarriedContext, CatalogModel, ContextSource, Forget,
+    GuideTopic, Harness, HarnessCatalog, HarnessError, HarnessInfo, LeaseError, OpenError,
+    OpenSession, PermissionAnswer, PermissionOption, RememberedSettings, WaitingPermission,
 };
 pub use core_instructions::{DesignerInstructions, Instructions, InstructionsVersion};
 pub use core_messages::{
@@ -175,10 +175,10 @@ pub use core_project_lifecycle::ProjectLifecycleError;
 pub use core_events::EventsError;
 
 pub use project_state::{
-    Actor as NextActor, AgentStateView, ElementGap, ElementView, NextStep, OutcomeDelivery,
-    OutcomePlanProgress, OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks,
-    ProjectState, ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts,
-    TaskLine,
+    Actor as NextActor, AgentStateView, ElementGap, ElementView, Galaxy, GalaxyLink, GalaxyNode,
+    GalaxyProject, GalaxyRef, LinkRole, NextStep, NodeState, OutcomeDelivery, OutcomePlanProgress,
+    OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectState,
+    ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts, TaskLine,
 };
 
 pub use code_record::{

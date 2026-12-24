@@ -222,6 +222,11 @@ async fn progress_event_in(
 }
 
 impl RunsStore {
+    /// One read snapshot, for an answer made of several reads.
+    pub async fn snapshot(&self) -> Result<sqlx::Transaction<'static, sqlx::Sqlite>, StorageError> {
+        Ok(self.storage.reader().begin().await?)
+    }
+
     /// Settles a person's Stop and records its notice obligation atomically.
     pub async fn finish_owed(&self, id: &AttemptId) -> Result<bool, RunsError> {
         let (id, ts) = (id.clone(), Storage::now());

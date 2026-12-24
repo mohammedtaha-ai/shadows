@@ -1,7 +1,9 @@
 //! One job: reading a project's own files for the commands it already has.
 //!
 //! It reads names and never runs anything. What it finds is a suggestion the person edits.
-use crate::{CommandKind, CommandLine, EnvironmentContent, EnvironmentSuggestion, RunCommand, Variable};
+use crate::{
+    CommandKind, CommandLine, EnvironmentContent, EnvironmentSuggestion, RunCommand, Variable,
+};
 use core_secrets::Secrets;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -76,8 +78,7 @@ impl Found<'_> {
     fn text(&self, folder: &str, name: &str) -> Option<String> {
         let path = self.root.join(folder).join(name);
         let meta = std::fs::symlink_metadata(&path).ok()?;
-        (meta.is_file() && meta.len() <= FILE_LIMIT)
-            .then(|| std::fs::read_to_string(path).ok())?
+        (meta.is_file() && meta.len() <= FILE_LIMIT).then(|| std::fs::read_to_string(path).ok())?
     }
 
     fn has(&self, folder: &str, name: &str) -> bool {
@@ -200,9 +201,15 @@ impl Found<'_> {
             "npm"
         };
         let own_lock = folder.is_empty()
-            || ["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"]
-                .iter()
-                .any(|name| self.has(folder, name));
+            || [
+                "package-lock.json",
+                "pnpm-lock.yaml",
+                "yarn.lock",
+                "bun.lock",
+                "bun.lockb",
+            ]
+            .iter()
+            .any(|name| self.has(folder, name));
         if own_lock {
             let line = if manager == "npm" && self.has(folder, "package-lock.json") {
                 "npm ci".to_owned()
@@ -212,7 +219,11 @@ impl Found<'_> {
             self.prepare(folder, &line);
         }
         let mut any = false;
-        for name in package["scripts"].as_object().into_iter().flat_map(|s| s.keys()) {
+        for name in package["scripts"]
+            .as_object()
+            .into_iter()
+            .flat_map(|s| s.keys())
+        {
             let kind = match name.as_str() {
                 "dev" | "start" | "serve" | "develop" | "preview" => CommandKind::Dev,
                 "test" | "test:unit" | "test:e2e" | "e2e" => CommandKind::Test,
@@ -240,7 +251,12 @@ impl Found<'_> {
             self.add(folder, "cargo run", CommandKind::Dev, &["cargo", "run"]);
         }
         self.add(folder, "cargo test", CommandKind::Test, &["cargo", "test"]);
-        self.add(folder, "cargo build", CommandKind::Build, &["cargo", "build"]);
+        self.add(
+            folder,
+            "cargo build",
+            CommandKind::Build,
+            &["cargo", "build"],
+        );
         self.prepare(folder, "cargo fetch");
         self.from(folder, "Cargo.toml");
     }
@@ -266,8 +282,18 @@ impl Found<'_> {
             let name = name.map_or("go run".into(), |name| format!("go run {name}"));
             self.add(folder, &name, CommandKind::Dev, &["go", "run", &main]);
         }
-        self.add(folder, "go test", CommandKind::Test, &["go", "test", "./..."]);
-        self.add(folder, "go build", CommandKind::Build, &["go", "build", "./..."]);
+        self.add(
+            folder,
+            "go test",
+            CommandKind::Test,
+            &["go", "test", "./..."],
+        );
+        self.add(
+            folder,
+            "go build",
+            CommandKind::Build,
+            &["go", "build", "./..."],
+        );
         self.prepare(folder, "go mod download");
         self.from(folder, "go.mod");
     }
@@ -277,7 +303,10 @@ impl Found<'_> {
             return;
         };
         let mut any = false;
-        for line in text.lines().filter(|line| !line.starts_with(['\t', ' ', '#', '.'])) {
+        for line in text
+            .lines()
+            .filter(|line| !line.starts_with(['\t', ' ', '#', '.']))
+        {
             let Some((target, rest)) = line.split_once(':') else {
                 continue;
             };
@@ -301,7 +330,12 @@ impl Found<'_> {
     }
 
     fn compose(&mut self, folder: &str) {
-        for name in ["compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml"] {
+        for name in [
+            "compose.yaml",
+            "compose.yml",
+            "docker-compose.yml",
+            "docker-compose.yaml",
+        ] {
             if self.has(folder, name) {
                 let up = ["docker", "compose", "-f", name, "up"];
                 self.add(folder, "docker compose", CommandKind::Dev, &up);
@@ -331,9 +365,17 @@ impl Found<'_> {
                     continue;
                 }
                 let upper = key.to_ascii_uppercase();
-                let secret = ["KEY", "TOKEN", "SECRET", "PASSWORD", "PASS", "DSN", "CREDENTIAL"]
-                    .iter()
-                    .any(|part| upper.contains(part))
+                let secret = [
+                    "KEY",
+                    "TOKEN",
+                    "SECRET",
+                    "PASSWORD",
+                    "PASS",
+                    "DSN",
+                    "CREDENTIAL",
+                ]
+                .iter()
+                .any(|part| upper.contains(part))
                     || value.contains('@') && value.contains("://");
                 if secret {
                     self.out.content.secret_names.push(key.into());

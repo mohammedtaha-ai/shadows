@@ -36,7 +36,11 @@ impl EnvironmentValues {
 
     /// For the project's own programs: the variables, then the secrets over them.
     pub fn for_commands(&self) -> Vec<(String, String)> {
-        self.variables.iter().chain(&self.secrets).cloned().collect()
+        self.variables
+            .iter()
+            .chain(&self.secrets)
+            .cloned()
+            .collect()
     }
 
     /// For an agent's session, whose shell inherits them.

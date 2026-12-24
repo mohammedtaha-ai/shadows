@@ -6,6 +6,7 @@ import { startAgreement } from '@/api/agreements'
 import { agreementKeys, agreementsQuery, agreementQuery, saveAgreementAnswer } from '@/api/agreements'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { ProjectPageFrame } from '@/app/project/page-frame'
 import { ErrorLine } from '../error-line'
 import { AgreementEditor } from './agreement-editor'
 
@@ -35,9 +36,7 @@ function AgreementsView({ projectId, id, number }: { projectId: string; id?: str
     await navigate({ to: '/projects/$projectId/agreements', params: { projectId }, search: { agreement: v.agreement_id } })
     command.current = null
   } })
-  return <main className="flex-1 overflow-y-auto p-6"><div className="mx-auto max-w-5xl space-y-5">
-    <h1 className="text-lg font-semibold">Shared API contracts</h1>
-    <Link to="/projects/$projectId/workspace" params={{ projectId }}>Workspace</Link>
+  return <ProjectPageFrame projectId={projectId} page="contracts">
     {list.isError && <ErrorLine error={list.error} />}
     {list.isPending && <SkeletonContent label="Loading contracts…" />}
     <nav className="flex flex-wrap gap-4" aria-label="Contracts">{list.data?.map(v =>
@@ -66,5 +65,5 @@ function AgreementsView({ projectId, id, number }: { projectId: string; id?: str
           void client.invalidateQueries({ queryKey: agreementKeys.list(projectId) })
         }} onReload={() => { start.reset(); void selected.refetch().then(() => setReload(n => n + 1)) }} />
     </>}
-  </div></main>
+  </ProjectPageFrame>
 }

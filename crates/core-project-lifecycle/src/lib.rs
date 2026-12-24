@@ -5,8 +5,8 @@ mod store;
 use codebase::Codebase;
 use core_db::{CommandContext, Storage};
 use core_projects::{Project, ProjectId, Projects};
-use project_environment::Environment;
 pub use error::ProjectLifecycleError;
+use project_environment::Environment;
 use std::sync::Arc;
 use store::ProjectLifecycleStore;
 

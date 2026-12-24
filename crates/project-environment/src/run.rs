@@ -4,8 +4,8 @@
 //! the next. Its output is held in memory only, with every secret's value taken out.
 use crate::output::{Lines, Ring, printed_url};
 use crate::{
-    CommandLine, Environment, EnvironmentError, EnvironmentEvent, Redactor, RunCommand,
-    RunOutput, RunState, RunView,
+    CommandLine, Environment, EnvironmentError, EnvironmentEvent, Redactor, RunCommand, RunOutput,
+    RunState, RunView,
 };
 use core_db::Storage;
 use core_projects::ProjectId;
@@ -101,7 +101,11 @@ impl Runs {
         let first = entry.output.add(&lines);
         if first < 200
             && let Some(url) = lines.iter().find_map(|line| printed_url(line))
-            && !entry.view.url.as_deref().is_some_and(|known| known.starts_with(&url))
+            && !entry
+                .view
+                .url
+                .as_deref()
+                .is_some_and(|known| known.starts_with(&url))
         {
             entry.view.url = Some(url);
             let _ = sender.send(EnvironmentEvent::Run {
@@ -168,10 +172,16 @@ impl Environment {
                 .url
                 .clone()
                 .or_else(|| found.port.map(|port| format!("http://localhost:{port}")));
-            (found.name.clone(), Self::spec(found, &root, env)?, url, None)
+            (
+                found.name.clone(),
+                Self::spec(found, &root, env)?,
+                url,
+                None,
+            )
         };
-        let mut handle = shadows_process::spawn(spec)
-            .map_err(|error| EnvironmentError::NotStarted(format!("{name} did not start: {error}")))?;
+        let mut handle = shadows_process::spawn(spec).map_err(|error| {
+            EnvironmentError::NotStarted(format!("{name} did not start: {error}"))
+        })?;
         let stdio = handle
             .take_stdio()
             .ok_or_else(|| EnvironmentError::NotStarted(format!("{name} gave no output")))?;
@@ -203,7 +213,11 @@ impl Environment {
         }
         if let Some(pid) = pid
             && let Ok(Some(identity)) = shadows_process::inspect_process(pid)
-            && let Err(error) = self.inner.store.remember_process(&key.0, &key.1, &identity).await
+            && let Err(error) = self
+                .inner
+                .store
+                .remember_process(&key.0, &key.1, &identity)
+                .await
         {
             tracing::warn!(%error, "environment.process_unrecorded");
         }
@@ -239,10 +253,8 @@ impl Environment {
         let err = tokio::spawn(self.clone().read(key.clone(), stderr, redactor));
         let mut stopped = false;
         while !handle.has_exited() {
-            let asked = tokio::time::timeout(
-                Duration::from_millis(100),
-                stopping.wait_for(|stop| *stop),
-            );
+            let asked =
+                tokio::time::timeout(Duration::from_millis(100), stopping.wait_for(|stop| *stop));
             if asked.await.is_ok() {
                 stopped = true;
                 handle.end_tree(END_WAIT).await;
@@ -419,7 +431,8 @@ impl Environment {
     /// Ends every run. No run starts after it.
     pub async fn shut_down(&self) {
         let runs = &self.inner.runs;
-        runs.closed.store(true, std::sync::atomic::Ordering::Release);
+        runs.closed
+            .store(true, std::sync::atomic::Ordering::Release);
         // Waits for a start in progress, whose process must be ended too.
         let _one = runs.starting.lock().await;
         let keys: Vec<Key> = runs.entries().keys().cloned().collect();
@@ -550,5 +563,4 @@ impl Environment {
             file,
         ))
     }
-
 }
