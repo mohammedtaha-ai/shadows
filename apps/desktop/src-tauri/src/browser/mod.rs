@@ -286,7 +286,7 @@ impl Browser {
         #[cfg(target_os = "macos")]
         {
             // macOS keeps a profile by its name, not by a folder.
-            builder = builder.data_store_identifier(*b"shadows-browser1");
+            builder = builder.profile_identifier(*b"shadows-browser1");
         }
         if let Some(arguments) = self.agent.arguments() {
             builder = builder.additional_browser_args(&arguments);

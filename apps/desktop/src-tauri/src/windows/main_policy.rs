@@ -37,10 +37,7 @@ pub(super) fn build(
                     let mut policy: HashMap<String, CspDirectiveSources> =
                         Csp::Policy(value.to_owned()).into();
                     let mut also = |directive: &str, source: &str| {
-                        policy
-                            .entry(directive.into())
-                            .or_default()
-                            .push(source.to_owned());
+                        policy.entry(directive.into()).or_default().push(source);
                     };
                     // Pictures chosen or taken here are shown before they are sent.
                     also("img-src", "blob:");
