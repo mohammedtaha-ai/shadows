@@ -1714,7 +1714,12 @@ async fn an_add_on_opens_only_for_its_role_with_only_its_own_secret() {
         ..Default::default()
     };
     w.extensions
-        .set_add_on("on".into(), &project, "context7", choice(AddOnRole::Planner))
+        .set_add_on(
+            "on".into(),
+            &project,
+            "context7",
+            choice(AddOnRole::Planner),
+        )
         .await
         .unwrap();
     assert!(
