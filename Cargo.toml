@@ -127,6 +127,11 @@ debug = false
 [profile.dev.package.shadows-index]
 opt-level = 2
 
+# Every turn takes the digest of its project's files.
+[profile.dev.package."sha2@0.10.9"]
+opt-level = 3
+debug = false
+
 [workspace.lints.rust]
 unsafe_code = "deny"
 # Spec §14.6: a public method that answers a type from a private module is
