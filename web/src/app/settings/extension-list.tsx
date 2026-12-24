@@ -4,9 +4,12 @@ import { invalidateLibraryViews, removeExtension, type ExtensionKind, type Item,
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { Button } from '@/components/ui/button'
 import { ConfirmPanel } from '../confirm-panel'
+import { useMessages } from '@/i18n'
+import { pluginsMessages } from './plugins-messages'
 
 export function ExtensionList({ kind, items, onEdit }: { kind: ExtensionKind; items: (Item | McpItem)[]; onEdit?: (item: McpItem) => void }) {
   const client = useQueryClient()
+  const t = useMessages(pluginsMessages)
   const [confirming, setConfirming] = useState<{ kind: ExtensionKind; id: string } | null>(null)
   const attempts = useRef(new Map<string, Attempt>())
   const locked = useRef(false)
@@ -24,7 +27,7 @@ export function ExtensionList({ kind, items, onEdit }: { kind: ExtensionKind; it
     },
     onSettled: () => { locked.current = false },
   })
-  if (!items.length) return <p>{kind === 'plugin' ? 'No plugins yet.' : kind === 'skill' ? 'No skills yet.' : 'No MCP tools yet.'}</p>
+  if (!items.length) return <p>{kind === 'plugin' ? t('noPlugins') : kind === 'skill' ? t('noSkills') : t('noMcp')}</p>
   return (
     <ul className="space-y-3">
       {items.map(item => (
@@ -36,7 +39,7 @@ export function ExtensionList({ kind, items, onEdit }: { kind: ExtensionKind; it
                 {item.description}
               </p>
               {'bundled' in item && item.bundled && (
-                <p className="text-xs text-muted-foreground">Included with AYLUL</p>
+                <p className="text-xs text-muted-foreground">{t('bundled')}</p>
               )}
             </div>
             {kind === 'mcp' && 'transport' in item && (
@@ -46,7 +49,7 @@ export function ExtensionList({ kind, items, onEdit }: { kind: ExtensionKind; it
                 disabled={remove.isPending}
                 onClick={() => onEdit?.(item)}
               >
-                Edit
+                {t('edit')}
               </Button>
             )}
             <Button
@@ -55,14 +58,14 @@ export function ExtensionList({ kind, items, onEdit }: { kind: ExtensionKind; it
               disabled={remove.isPending || confirming?.kind === kind && confirming.id === item.id}
               onClick={() => { remove.reset(); setConfirming({ kind, id: item.id }) }}
             >
-              Remove
+              {t('remove')}
             </Button>
           </div>
           {confirming?.kind === kind && confirming.id === item.id && (
             <ConfirmPanel
-              question={<>Remove {item.name} from the library and from every agent?</>}
+              question={<>{t('removeBefore')}<bdi>{item.name}</bdi>{t('removeAfter')}</>}
               error={remove.error}
-              confirmLabel="Remove"
+              confirmLabel={t('remove')}
               pending={remove.isPending}
               cancelDisabledWhilePending
               onCancel={() => setConfirming(null)}
@@ -72,7 +75,7 @@ export function ExtensionList({ kind, items, onEdit }: { kind: ExtensionKind; it
               }}
               presentation={{
                 kind: 'inline',
-                ariaLabel: `Remove ${item.name}`,
+                ariaLabel: t('removeNamed', { name: item.name }),
                 className: 'space-y-3 rounded-lg border border-destructive-border p-3',
               }}
             />

@@ -9,6 +9,8 @@ import { ErrorLine } from '../../error-line'
 import { ExtensionImport } from '../extension-import'
 import { ExtensionList } from '../extension-list'
 import { McpForm } from '../mcp-form'
+import { useLocale, useMessages } from '@/i18n'
+import { pluginsMessages } from '../plugins-messages'
 
 export function PluginsSection() {
   const library = useQuery(extensionsQuery)
@@ -16,18 +18,20 @@ export function PluginsSection() {
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<McpItem | null>(null)
   const id = useId()
+  const t = useMessages(pluginsMessages)
+  const { direction } = useLocale()
   const kinds = ['plugin', 'skill', 'mcp'] as const
   if (adding || editing) return kind === 'mcp'
     ? <McpForm item={editing} onDone={() => { setAdding(false); setEditing(null) }} />
     : <ExtensionImport kind={kind} onDone={() => setAdding(false)} />
   return <div className="space-y-4">
     <p className="text-xs text-muted-foreground">
-      This library holds what you import for AYLUL agents and project agents.{' '}
-      <Link to="/extensions" className="underline underline-offset-2">Browse Claude Code and Codex marketplaces</Link>
+      {t('libraryNote')}{' '}
+      <Link to="/extensions" className="underline underline-offset-2">{t('browse')}</Link>
     </p>
     <div
       role="tablist"
-      aria-label="Extension library"
+      aria-label={t('libraryLabel')}
       className="flex gap-2"
     >{kinds.map(value => <button
       type="button"
@@ -46,17 +50,18 @@ export function PluginsSection() {
       onKeyDown={event => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
         event.preventDefault()
-        const next = event.key === 'Home' ? 'plugin' : event.key === 'End' ? 'mcp' : kinds[(kinds.indexOf(kind) + (event.key === 'ArrowRight' ? 1 : 2)) % kinds.length]
+        const forward = event.key === (direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight')
+        const next = event.key === 'Home' ? 'plugin' : event.key === 'End' ? 'mcp' : kinds[(kinds.indexOf(kind) + (forward ? 1 : 2)) % kinds.length]
         setKind(next); event.currentTarget.parentElement?.querySelector<HTMLElement>(`[data-kind="${next}"]`)?.focus()
       }}
-    >{value === 'plugin' ? 'Plugins' : value === 'skill' ? 'Skills' : 'MCP tools'}</button>)}</div>
+    >{value === 'plugin' ? t('plugins') : value === 'skill' ? t('skills') : t('mcpTools')}</button>)}</div>
     <div
       role="tabpanel"
       id={`${id}-panel`}
       aria-labelledby={`${id}-${kind}`}
       className="space-y-4"
     >
-      {library.isPending ? <SkeletonContent label="Loading library…" /> : library.error ? (
+      {library.isPending ? <SkeletonContent label={t('loadingLibrary')} /> : library.error ? (
         <div className="space-y-3">
           <ErrorLine error={library.error} />
           <Button
@@ -65,12 +70,12 @@ export function PluginsSection() {
             disabled={library.isFetching}
             onClick={() => { void library.refetch() }}
           >
-            Retry
+            {t('retry')}
           </Button>
         </div>
       ) : <>
         <Button type="button" onClick={() => setAdding(true)}>
-          {kind === 'mcp' ? 'Add MCP tool' : 'Add'}
+          {kind === 'mcp' ? t('addMcp') : t('add')}
         </Button>
         <ExtensionList
           kind={kind}

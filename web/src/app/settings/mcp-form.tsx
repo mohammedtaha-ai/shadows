@@ -5,10 +5,13 @@ import { attemptFor, type Attempt } from '@/api/command-id'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ErrorLine } from '../error-line'
+import { useMessages } from '@/i18n'
+import { pluginsMessages } from './plugins-messages'
 
 type SecretRow = { name: string; value: string; set: boolean; key: number }
 export function McpForm({ item, onDone }: { item: McpItem | null; onDone: () => void }) {
   const client = useQueryClient()
+  const t = useMessages(pluginsMessages)
   const transport = item?.transport
   const [name, setName] = useState(item?.name ?? '')
   const [description, setDescription] = useState(item?.description ?? '')
@@ -44,25 +47,25 @@ export function McpForm({ item, onDone }: { item: McpItem | null; onDone: () => 
   }
   return (
     <div className="space-y-4">
-      <Button type="button" variant="ghost" disabled={save.isPending} onClick={onDone}>Back</Button>
+      <Button type="button" variant="ghost" disabled={save.isPending} onClick={onDone}>{t('back')}</Button>
       <form onSubmit={submit} className="space-y-4">
         <fieldset disabled={save.isPending} className="grid gap-4">
           <label className="grid gap-2 text-sm">
-            Name
-            <Input aria-label="MCP name" value={name} onChange={e => setName(e.target.value)} />
+            {t('name')}
+            <Input aria-label={t('mcpName')} dir="ltr" value={name} onChange={e => setName(e.target.value)} />
           </label>
           <label className="grid gap-2 text-sm">
-            Description
+            {t('description')}
             <Input
-              aria-label="MCP description"
+              aria-label={t('mcpDescription')}
               value={description}
               onChange={e => setDescription(e.target.value)}
             />
           </label>
           <label className="grid gap-2 text-sm">
-            Transport
+            {t('transport')}
             <select
-              aria-label="MCP transport"
+              aria-label={t('mcpTransport')}
               className="rounded-lg border border-input bg-input-background p-2"
               value={type}
               onChange={e => setType(e.target.value as 'http' | 'stdio')}
@@ -73,16 +76,16 @@ export function McpForm({ item, onDone }: { item: McpItem | null; onDone: () => 
           </label>
           {type === 'http' ? (
             <label className="grid gap-2 text-sm">
-              URL
-              <Input aria-label="MCP URL" value={url} onChange={e => setUrl(e.target.value)} />
+              {t('url')}
+              <Input aria-label={t('mcpUrl')} dir="ltr" value={url} onChange={e => setUrl(e.target.value)} />
             </label>
           ) : (
             <>
-              <p className="text-xs text-muted-foreground">Runs on this machine's daemon only</p>
+              <p className="text-xs text-muted-foreground">{t('localOnly')}</p>
               <label className="grid gap-2 text-sm">
-                Command
+                {t('command')}
                 <Input
-                  aria-label="MCP command"
+                  aria-label={t('mcpCommand')} dir="ltr"
                   value={command}
                   onChange={e => setCommand(e.target.value)}
                 />
@@ -91,22 +94,22 @@ export function McpForm({ item, onDone }: { item: McpItem | null; onDone: () => 
                 {args.map((argument, index) => (
                   <div key={index} className="flex gap-2">
                     <Input
-                      aria-label={`Argument ${index + 1}`}
+                      aria-label={t('argument', { n: index + 1 })} dir="ltr"
                       value={argument}
                       onChange={e => setArgs(args.map((value, i) => i === index ? e.target.value : value))}
                     />
                     <Button
                       type="button"
                       variant="outline"
-                      aria-label={`Remove argument ${index + 1}`}
+                      aria-label={t('removeArgument', { n: index + 1 })}
                       onClick={() => setArgs(args.filter((_, i) => i !== index))}
                     >
-                      Remove
+                      {t('remove')}
                     </Button>
                   </div>
                 ))}
                 <Button type="button" variant="outline" onClick={() => setArgs([...args, ''])}>
-                  Add argument
+                  {t('addArgument')}
                 </Button>
               </div>
             </>
@@ -115,18 +118,18 @@ export function McpForm({ item, onDone }: { item: McpItem | null; onDone: () => 
             {rows.map((row, index) => (
               <div key={row.key} className="surface-panel space-y-2 rounded-xl p-3">
                 <label className="grid gap-1 text-sm">
-                  {type === 'http' ? 'Header name' : 'Environment name'}
+                  {type === 'http' ? t('headerName') : t('envName')}
                   <Input
-                    aria-label={`Secret name ${index + 1}`}
+                    aria-label={t('secretName', { n: index + 1 })} dir="ltr"
                     value={row.name}
                     onChange={e => setRows(rows.map(value => value.key === row.key ? { ...value, name: e.target.value } : value))}
                   />
                 </label>
                 <label className="grid gap-1 text-sm">
-                  Value
-                  {row.set && <span className="text-xs text-muted-foreground">Set · leave empty to keep</span>}
+                  {t('value')}
+                  {row.set && <span className="text-xs text-muted-foreground">{t('setKeep')}</span>}
                   <Input
-                    aria-label={`Secret value ${index + 1}`}
+                    aria-label={t('secretValue', { n: index + 1 })} dir="ltr"
                     type="password"
                     autoComplete="new-password"
                     value={row.value}
@@ -136,10 +139,10 @@ export function McpForm({ item, onDone }: { item: McpItem | null; onDone: () => 
                 <Button
                   type="button"
                   variant="outline"
-                  aria-label={`Remove secret ${index + 1}`}
+                  aria-label={t('removeSecret', { n: index + 1 })}
                   onClick={() => setRows(rows.filter(value => value.key !== row.key))}
                 >
-                  Remove
+                  {t('remove')}
                 </Button>
               </div>
             ))}
@@ -148,12 +151,12 @@ export function McpForm({ item, onDone }: { item: McpItem | null; onDone: () => 
               variant="outline"
               onClick={() => setRows([...rows, { name: '', value: '', set: false, key: nextKey.current++ }])}
             >
-              {type === 'http' ? 'Add header' : 'Add environment variable'}
+              {type === 'http' ? t('addHeader') : t('addEnv')}
             </Button>
           </div>
           {save.error && <ErrorLine error={save.error} />}
           <Button type="submit" disabled={save.isPending}>
-            {save.isPending ? 'Saving…' : item ? 'Save MCP tool' : 'Add MCP tool'}
+            {save.isPending ? t('saving') : item ? t('saveMcp') : t('addMcp')}
           </Button>
         </fieldset>
       </form>
