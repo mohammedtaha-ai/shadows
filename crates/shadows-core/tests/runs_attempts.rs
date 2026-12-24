@@ -38,6 +38,8 @@ mod rechecks;
 mod report;
 #[path = "runs_attempts/saved_work.rs"]
 mod saved_work;
+#[path = "runs_attempts/split.rs"]
+mod split;
 #[path = "runs_attempts/stops.rs"]
 mod stops;
 #[path = "runs_attempts/usage.rs"]

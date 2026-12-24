@@ -1,4 +1,4 @@
-import { taskLabel } from '@/api/task-label'
+import { partOf, taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Check, CircleCheck } from 'lucide-react'
@@ -32,6 +32,8 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
   const [reason, setReason] = useState('')
   const [skip, setSkip] = useState<string | null>(null)
   const conflict = JSON.stringify([run.latest?.id, run.start.clash])
+  // Its parts are listed below with where each stands.
+  const needs = run.needs.filter(need => typeof need.task !== 'number' || partOf(need.task)?.task !== task)
   const running = run.latest?.state === 'running'
   return (
     <header className="border-b border-border px-6 py-4">
@@ -62,9 +64,9 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
           {" "}It is judged when the agent that wrote this plan waits again.
         </p>
       )}
-      {run.needs.length > 0 && (
+      {needs.length > 0 && (
         <ul aria-label="Needs" className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
-          {run.needs.map((need) => (
+          {needs.map((need) => (
             <li key={needName(need)} className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5">
               {need.done && <Check aria-label="done" className="size-3" />}
               <span>{needName(need)} {need.title}</span>

@@ -81,7 +81,7 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
         {task.title}
       </p>
       <p dir="auto" className="mt-1 line-clamp-2 h-8 text-xs leading-4 text-muted-foreground">
-        {task.goal}
+        {task.part_of == null ? task.goal : task.acceptance.map(item => item.text).join(' · ')}
       </p>
       {(data.writes.length > 0 || data.needs !== null || data.waits.length > 0) && (
         <div className="mt-1.5 text-2xs leading-4">

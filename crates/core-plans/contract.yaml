@@ -1260,6 +1260,9 @@ tests:
 # WrittenBy Planner provenance reads Harness::invocation_model_in in the caller snapshot.
 
 modules:
+  split.rs: "a divided task: its parts refer to pieces of its contract and are numbered 1,000,000 + task * 1,000 + place (TaskLabel, shown T12.1); load_plan lays them over the approved rows, which never change (Plan::approved_content)"
+  split_proposal.rs: dividing a task by rule
+  store/split.rs: the parts' rows; an approval carries them to each task approved unchanged
   live_versions.rs: the Active plans' live versions
   store/live_versions.rs: reading live versions in one snapshot
   store/phase_refs.rs: Exact phase target resolution
