@@ -2096,6 +2096,70 @@
         ],
         "type": "string"
       },
+      "ClosingCheck": {
+        "properties": {
+          "exit_code": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckOutcome",
+                "description": "Null while it runs."
+              }
+            ]
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "exit_code",
+          "output",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "ClosingRun": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ClosingCheck"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConfirmationState",
+            "description": "`waiting` until the last part is done; `passed` marks the task done."
+          }
+        },
+        "required": [
+          "state",
+          "checks"
+        ],
+        "type": "object"
+      },
       "CodeFile": {
         "description": "One file the index found for a topic.",
         "properties": {
@@ -4841,7 +4905,7 @@
             "type": "array"
           },
           "nodes": {
-            "description": "Parts, outcomes, elements, plans, then tasks; a node comes after the one it orbits,\nexcept that a part may come before its parent.",
+            "description": "Oldest first, whatever its kind, then every plan's tasks in order: something added later\ncomes after its siblings, so a drawing that places them by order moves none.",
             "items": {
               "$ref": "#/components/schemas/GalaxyNode"
             },
@@ -8861,6 +8925,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "splits": {
+            "description": "The tasks divided after approval. `tasks` and `links` already show their parts.",
+            "items": {
+              "$ref": "#/components/schemas/TaskSplit"
+            },
+            "type": "array"
+          },
           "state": {
             "$ref": "#/components/schemas/WorkflowState"
           },
@@ -9348,6 +9419,15 @@
             "properties": {
               "id": {
                 "$ref": "#/components/schemas/TaskId"
+              },
+              "part_of": {
+                "description": "The task this one is a part of, when that task was divided after approval.",
+                "format": "int32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -11992,6 +12072,132 @@
         ],
         "type": "object"
       },
+      "SplitBy": {
+        "description": "What the parts of a proposal follow.",
+        "enum": [
+          "phases",
+          "files",
+          "symbols",
+          "acceptance"
+        ],
+        "type": "string"
+      },
+      "SplitCommand": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id"
+        ],
+        "type": "object"
+      },
+      "SplitPart": {
+        "additionalProperties": false,
+        "description": "One part to divide off a task: the pieces of the task's contract it takes.",
+        "properties": {
+          "acceptance": {
+            "description": "Numbers of the task's acceptance items this part meets.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "description": "Ids of the task's checks.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "files": {
+            "description": "Paths of the task's create, modify or delete files.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "goal": {
+            "description": "What this part is for, when its title does not say enough.",
+            "type": "string"
+          },
+          "needs": {
+            "description": "The parts that must be done before this one starts, by their place in the list: [1, 3]\nfor the first and the third.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "symbols": {
+            "description": "Ids of the task's symbols.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "SplitProposal": {
+        "description": "A task divided by rule, for a person to adjust before it is saved.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/SplitBy"
+          },
+          "left": {
+            "$ref": "#/components/schemas/SplitPart",
+            "description": "What stays with the task's closing step."
+          },
+          "most": {
+            "description": "The most parts this rule can make of the task.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/SplitPart"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "parts",
+          "left",
+          "most"
+        ],
+        "type": "object"
+      },
+      "SplitTask": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/SplitPart"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "command_id",
+          "parts"
+        ],
+        "type": "object"
+      },
       "Stage": {
         "enum": [
           "idea",
@@ -13386,6 +13592,17 @@
             "description": "Whether the latest attempt has a report its external author has not yet acknowledged.",
             "type": "boolean"
           },
+          "closing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClosingRun",
+                "description": "The checks Shadows runs itself once every part of a divided task is done; absent for\na task that was not divided, kept no check, or kept work for an executor too."
+              }
+            ]
+          },
           "confirmation": {
             "oneOf": [
               {
@@ -13460,6 +13677,36 @@
           "executor",
           "author_waiting",
           "confirmation"
+        ],
+        "type": "object"
+      },
+      "TaskSplit": {
+        "description": "A task divided into parts, as the version shows it now.",
+        "properties": {
+          "original": {
+            "$ref": "#/components/schemas/TaskContent",
+            "description": "The task as it was approved."
+          },
+          "parts": {
+            "description": "The parts' task numbers, in order.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "task": {
+            "description": "The task that was divided. It keeps what no part took and closes after them.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task",
+          "parts",
+          "original"
         ],
         "type": "object"
       },
@@ -29844,6 +30091,429 @@
           }
         },
         "summary": "Saves the executor choice for this task on the newest version.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split": {
+      "get": {
+        "operationId": "propose_split",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many parts to propose; as many as fit when left out, at most the rule's `most`.",
+            "in": "query",
+            "name": "count",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SplitProposal"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "split_refused"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "How the task would divide by rule, for the person to adjust. It writes nothing.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "post": {
+        "operationId": "split",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "split_refused, superseded or command_conflict"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Divides the parts off a task of the approved version that nothing has begun. The task keeps\nits number and what no part took, and closes after them.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/close": {
+      "post": {
+        "operationId": "close_split",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRun"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "split_refused"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Runs the checks a divided task kept again, once its parts are done. Asking while they run\nor after the task is done changes nothing.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/undo": {
+      "post": {
+        "operationId": "unsplit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "split_refused, superseded or command_conflict"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Puts a divided task back together while none of its parts has begun.",
         "tags": [
           "runs"
         ],
