@@ -54,6 +54,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "aylul_provider",
             "aylul_usage",
             "code_file",
+            "code_import",
             "code_inventory",
             "code_inventory_scan",
             "code_record_element",

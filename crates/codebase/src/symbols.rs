@@ -173,7 +173,10 @@ impl Codebase {
     /// How complete the index is for a question, which is a use of the project.
     /// Only the worker's first scan is waited for: a later one finds the stored
     /// rows already true but for the last moments.
-    async fn index_state(&self, project: &ProjectId) -> Result<IndexState, CodebaseError> {
+    pub(super) async fn index_state(
+        &self,
+        project: &ProjectId,
+    ) -> Result<IndexState, CodebaseError> {
         let directory = self.inner.projects.get(project).await?.directory;
         self.touch(project).await;
         let Some(directory) = directory else {

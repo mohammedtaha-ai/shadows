@@ -7,21 +7,26 @@
 //! indexing of one file, `scope` who may read what, `watch` one active
 //! project's worker, `active` which projects have one, `links` the links as
 //! commands, `inventory` the paged file list, `inputs` the real-path check
-//! of a project path, `symbols` the questions the symbol index answers, `lsp`
-//! the language servers.
+//! of a project path, `symbols` the questions the symbol index answers, `imports`
+//! which file uses which, by its imports (`resolve` finds the file a name stands
+//! for, with the project's own `settings`), `lsp` the language servers.
 
 mod active;
 mod content;
+mod imports;
 mod inputs;
 mod inventory;
 mod links;
 mod lsp;
 mod model;
+mod resolve;
 mod scan;
 mod scope;
+mod settings;
 mod source;
 mod store;
 mod symbols;
+
 mod watch;
 
 use std::path::PathBuf;
@@ -30,10 +35,10 @@ use std::time::Duration;
 
 pub use active::ActiveHold;
 pub use model::{
-    AddedServer, CodeSymbol, CodebaseConfig, IndexState, InventoryEntry, InventoryKind,
-    InventoryPage, InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion,
-    ProjectLink, ProjectStatus, ServerState, ServerStatus, Skipped, SymbolHits, SymbolMatch,
-    SymbolQuery,
+    AddedServer, CodeSymbol, CodebaseConfig, FileUse, FolderUse, Imports, IndexState,
+    InventoryEntry, InventoryKind, InventoryPage, InventoryQuery, InventoryState, LspAnswer,
+    LspOperation, LspQuestion, ProjectLink, ProjectStatus, ServerState, ServerStatus, Skipped,
+    Survey, SurveyFolder, SymbolHits, SymbolMatch, SymbolQuery,
 };
 pub use scope::Asker;
 
