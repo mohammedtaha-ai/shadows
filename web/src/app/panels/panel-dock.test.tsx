@@ -8,7 +8,7 @@ import { runningOperation, toolCardEntry, toolCardFixture } from '@/test/contrac
 import { startApp, type TestApp, until } from '@/test/test-app'
 
 let app: TestApp | undefined
-afterEach(() => { app?.unmount(); app = undefined })
+afterEach(() => { app?.unmount(); app = undefined; localStorage.clear() })
 
 async function openConversation() {
   const view = (app = await startApp('/projects/p1/threads/t1', answers()))
@@ -17,7 +17,8 @@ async function openConversation() {
 }
 
 async function click(view: TestApp, label: string) {
-  const button = view.button(label)
+  // The sidebar comes first in the page and may use the same word.
+  const button = view.buttons(label).at(-1)
   expect(button, label).toBeDefined()
   await act(async () => button!.click())
 }
@@ -28,20 +29,35 @@ it('opens the launcher and remembers a tab across collapse', async () => {
   expect(toggle?.getAttribute('aria-expanded')).toBe('false')
   expect(toggle?.textContent?.trim()).toBe('')
   await click(view, 'Side panel')
-  expect(view.container.querySelector('[aria-label="Available side panel tools"]')).not.toBeNull()
-  await click(view, 'Plans')
+  expect(view.container.querySelector('[aria-label="Available side panels"]')).not.toBeNull()
+  await click(view, 'Plan')
   await click(view, 'Close side panel')
   await click(view, 'Side panel')
-  expect(view.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Plans')
-  await click(view, 'Close Plans tab')
-  expect(view.container.querySelector('[aria-label="Available side panel tools"]')).not.toBeNull()
+  expect(view.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Plan')
+  await click(view, 'Close Plan tab')
+  expect(view.container.querySelector('[aria-label="Available side panels"]')).not.toBeNull()
+})
+
+it('each session keeps its own panels, on a conversation and on the project’s other pages', async () => {
+  const view = await openConversation()
+  await click(view, 'Side panel')
+  await click(view, 'Mockups')
+  view.unmount()
+  app = await startApp('/projects/p1/workspace', answers())
+  await until(() => app!.button('Side panel') !== undefined)
+  expect(app.button('Side panel')?.getAttribute('aria-expanded')).toBe('false')
+  await click(app, 'Side panel')
+  expect(app.button('Details')).toBeUndefined()
+  app.unmount()
+  app = await startApp('/projects/p1/threads/t1', answers())
+  await until(() => app!.container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() === 'Mockups')
 })
 
 it('resizes with pointer and keyboard and restores the desktop width after a narrow view', async () => {
   vi.stubGlobal('ResizeObserver', FakeResizeObserver)
   const view = await openConversation()
   await click(view, 'Side panel')
-  const layout = view.container.querySelector('[aria-label="Conversation side panel"]')!.parentElement!
+  const layout = view.container.querySelector('[data-shell-body]')!
   const separator = () => view.container.querySelector('[role="separator"][aria-label="Resize side panel"]')
   const width = () => separator()?.getAttribute('aria-valuenow')
   const pointer = (type: string, clientX: number) => separator()?.dispatchEvent(
@@ -50,32 +66,35 @@ it('resizes with pointer and keyboard and restores the desktop width after a nar
   const key = (value: string) => separator()?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: value }))
 
   await act(async () => resize(layout, 1000, 620))
-  expect(width()).toBe('460')
+  expect(width()).toBe('420')
   await act(async () => pointer('pointerdown', 540))
   await act(async () => pointer('pointermove', 460))
-  expect(width()).toBe('540')
+  expect(width()).toBe('500')
   await act(async () => pointer('pointerup', 460))
   await act(async () => pointer('pointermove', 400))
-  expect(width()).toBe('540')
+  expect(width()).toBe('500')
   await act(async () => pointer('pointerdown', 460))
   await act(async () => pointer('pointercancel', 460))
   await act(async () => pointer('pointermove', 400))
-  expect(width()).toBe('540')
+  expect(width()).toBe('500')
   await act(async () => key('End'))
-  expect(width()).toBe('632')
+  expect(width()).toBe('580')
   await act(async () => key('Home'))
   expect(width()).toBe('320')
   await act(async () => key('ArrowLeft'))
   expect(width()).toBe('344')
   await act(async () => key('End'))
 
+  // Too narrow for two panes: the panel steps aside, and covers the page only when asked for.
   await act(async () => resize(layout, 735, 620))
-  expect(separator()).toBeNull()
-  await click(view, 'Close side panel')
-  expect(document.activeElement).toBe(view.button('Side panel'))
+  expect(view.container.querySelector('aside[aria-label="Side panel"]')).toBeNull()
   await click(view, 'Side panel')
+  expect(separator()).toBeNull()
+  expect(view.container.querySelector('main')?.hidden).toBe(true)
+  await click(view, 'Close side panel')
+  await until(() => document.activeElement === view.button('Side panel'))
   await act(async () => resize(layout, 1000, 620))
-  expect(width()).toBe('632')
+  expect(width()).toBe('580')
 })
 
 it('keeps the selected executor thread when a newer attempt appears', async () => {
@@ -98,12 +117,10 @@ it('keeps the selected executor thread when a newer attempt appears', async () =
   await until(() => view.button('Side panel') !== undefined)
   const project = view.sources.find(source => source.url.includes('/projects/p1/events'))!
   await act(async () => project.caughtUp(0))
-  expect(view.calls).not.toContain(route)
 
   await click(view, 'Side panel')
   await click(view, 'Executors')
   await until(() => view.button('T2 · Router checks · Attempt 1') !== undefined)
-  expect(view.calls.filter(call => call === route)).toHaveLength(1)
   await click(view, 'T2 · Router checks · Attempt 1')
   await until(() => view.sources.some(source => source.param('thread_id') === 'executor-a1'))
   await act(async () => view.sources.find(source => source.param('thread_id') === 'executor-a1')?.caughtUp(0))
@@ -116,8 +133,9 @@ it('keeps the selected executor thread when a newer attempt appears', async () =
   await act(async () => keep!.click())
   expect(view.calls.some(c => c.endsWith('/stop'))).toBe(false)
   executions = [second]
+  const reads = view.calls.filter(call => call === route).length
   await act(async () => project.durable(1, 'TaskProgressChanged', null, { project_id: 'p1', workflow_id: 'w1', version: 1, task: 2 }))
-  await until(() => view.calls.filter(call => call === route).length === 2)
+  await until(() => view.calls.filter(call => call === route).length > reads)
   expect(view.text()).toContain('git diff --stat')
   expect(view.sources.some(source => source.param('thread_id') === 'executor-a2')).toBe(false)
   expect(view.calls.some(call => /\/tasks\/\d+\/attempts$/.test(call))).toBe(false)

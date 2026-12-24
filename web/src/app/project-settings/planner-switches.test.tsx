@@ -135,8 +135,7 @@ describe('the Planner switches', () => {
     await until(() => a.text().includes('No skills or MCP servers in the library.'))
     act(() => switchOf(CLAUDE).click()); await until(() => switchOf(CLAUDE).checked && !switchOf(CLAUDE).disabled)
     act(() => a.button('Add to library')!.click())
-    await until(() => document.querySelector('[data-slot="dialog-title"]')?.textContent === 'Plugins & Skills')
-    expect(a.path()).toBe(PAGE)
+    await until(() => a.path() === '/extensions/library')
   })
 
   it("a failed load shows Core's message with Retry, and the CLAUDE.md switch still works", async () => {
@@ -155,11 +154,13 @@ describe('the Planner switches', () => {
       [`DELETE /api/aylul/extensions/skill/${skill.id}`]: () => { removed = true; return new Response(null, { status: 204 }) },
     })
     act(() => a.button('Add to library')!.click())
-    await until(() => document.querySelector('[data-slot="dialog-title"]')?.textContent === 'Plugins & Skills')
-    act(() => a.button('Skills')!.click()); const inDialog = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].filter(b => b.textContent === label)
-    await until(() => inDialog('Remove').length === 1)
-    act(() => inDialog('Remove')[0].click()); await until(() => inDialog('Remove').length === 2)
-    act(() => inDialog('Remove').at(-1)!.click())
+    await until(() => a.path() === '/extensions/library' && a.button('Skills') !== undefined)
+    act(() => a.button('Skills')!.click())
+    await until(() => a.buttons('Remove').length === 1)
+    act(() => a.buttons('Remove')[0].click()); await until(() => a.buttons('Remove').length === 2)
+    act(() => a.buttons('Remove').at(-1)!.click())
+    await until(() => a.text().includes('No skills yet.'))
+    act(() => window.history.back())
     await until(() => count(a, GET) === 2 && switchOf('review') === null)
     expect(switchOf('research')).not.toBeNull()
   })

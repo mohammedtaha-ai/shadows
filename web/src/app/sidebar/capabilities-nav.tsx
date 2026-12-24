@@ -1,0 +1,45 @@
+// One job: what the agents can use, by where it comes from, and the projects that choose among it.
+import { Link, useLocation } from '@tanstack/react-router'
+import { Blocks, FolderGit2, Library } from 'lucide-react'
+import { useWorkProjects } from '@/app/home/feed'
+import { NavHeading } from './nav-item'
+import { navIcon, navLink, navRow } from './nav-row'
+
+const LIBRARY = [['plugin', 'Plugins'], ['skill', 'Skills'], ['mcp', 'MCP tools']] as const
+const NATIVE = [['marketplace', 'Marketplace'], ['installed', 'Installed'], ['skills', 'Skills'], ['mcp', 'MCP servers']] as const
+
+export function CapabilitiesNav({ filter }: { filter: string }) {
+  const { pathname, search } = useLocation()
+  const { tab, kind } = search as { tab?: string; kind?: string }
+  const inLibrary = pathname.endsWith('/library')
+  const { projects } = useWorkProjects()
+  const q = filter.trim().toLowerCase()
+  const listed = projects?.filter(project => project.name.toLowerCase().includes(q)) ?? []
+  return (
+    <div className="space-y-4">
+      <div>
+        <NavHeading>Claude Code and Codex</NavHeading>
+        {NATIVE.map(([id, label]) => {
+          const here = !inLibrary && (tab ?? 'marketplace') === id
+          return <Link key={id} to="/extensions" search={previous => ({ settings: previous.settings, agent: previous.agent, cli: previous.cli, project: previous.project, tab: id })}
+            aria-current={here ? 'page' : undefined} className={navRow(here)}><Blocks aria-hidden className={navIcon} />{label}</Link>
+        })}
+      </div>
+      <div>
+        <NavHeading>Shadows library</NavHeading>
+        {LIBRARY.map(([id, label]) => {
+          const here = inLibrary && (kind ?? 'plugin') === id
+          return <Link key={id} to="/extensions/library" search={{ kind: id }}
+            aria-current={here ? 'page' : undefined} className={navRow(here)}><Library aria-hidden className={navIcon} />{label}</Link>
+        })}
+      </div>
+      {listed.length > 0 && <div>
+        <NavHeading>What each project's agents may use</NavHeading>
+        {listed.map(project => <Link key={project.id} to="/projects/$projectId/settings" params={{ projectId: project.id }}
+          search={{ section: 'agents', panel: 'access' }} className={navLink}>
+          <FolderGit2 aria-hidden className={navIcon} /><bdi className="truncate">{project.name}</bdi>
+        </Link>)}
+      </div>}
+    </div>
+  )
+}

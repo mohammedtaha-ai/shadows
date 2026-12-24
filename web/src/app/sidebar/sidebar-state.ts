@@ -12,7 +12,7 @@ function isNarrow() { return typeof window.matchMedia === 'function' && window.m
 export function useSidebarState() {
   const [narrow, setNarrow] = useState(isNarrow)
   const [shown, setShown] = useState(() => !isNarrow() && readStored())
-  const pathname = useRouterState({ select: state => state.location.pathname })
+  const pathname = useRouterState({ select: state => state.location.href })
   const [previousPath, setPreviousPath] = useState(pathname)
   if (pathname !== previousPath) {
     setPreviousPath(pathname)

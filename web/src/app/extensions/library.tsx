@@ -1,18 +1,26 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { getRouteApi } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { extensionsQuery, type ExtensionKind, type McpItem } from '@/api/extensions'
 import { Button } from '@/components/ui/button'
-import { ErrorLine } from '../../error-line'
-import { ExtensionImport } from '../extension-import'
-import { ExtensionList } from '../extension-list'
-import { McpForm } from '../mcp-form'
+import { ErrorLine } from '../error-line'
+import { ExtensionImport } from './extension-import'
+import { ExtensionList } from './extension-list'
+import { McpForm } from './mcp-form'
+
+const route = getRouteApi('/extensions/library')
 
 export function PluginsSection() {
   const library = useQuery(extensionsQuery)
-  const [kind, setKind] = useState<ExtensionKind>('plugin')
+  const { kind: asked = 'plugin' } = route.useSearch()
+  const navigate = route.useNavigate()
+  // Shown at once; the address follows, and an address opened from the sidebar leads.
+  const [kind, show] = useState<ExtensionKind>(asked)
+  const [seen, setSeen] = useState<ExtensionKind>(asked)
+  if (seen !== asked) { setSeen(asked); show(asked) }
+  const setKind = (next: ExtensionKind) => { show(next); void navigate({ search: previous => ({ ...previous, kind: next }), replace: true }) }
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<McpItem | null>(null)
   const id = useId()
@@ -21,10 +29,6 @@ export function PluginsSection() {
     ? <McpForm item={editing} onDone={() => { setAdding(false); setEditing(null) }} />
     : <ExtensionImport kind={kind} onDone={() => setAdding(false)} />
   return <div className="space-y-4">
-    <p className="text-xs text-muted-foreground">
-      This library holds what you import for AYLUL agents and project agents.{' '}
-      <Link to="/extensions" className="underline underline-offset-2">Browse Claude Code and Codex marketplaces</Link>
-    </p>
     <div
       role="tablist"
       aria-label="Extension library"
@@ -40,7 +44,7 @@ export function PluginsSection() {
       tabIndex={kind === value ? 0 : -1}
       className={cn(
         'rounded-xl px-3 py-2 text-sm transition-all',
-        kind === value ? 'pill-active font-medium' : 'text-muted-foreground hover:text-foreground',
+        kind === value ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:text-foreground',
       )}
       onClick={() => setKind(value)}
       onKeyDown={event => {
