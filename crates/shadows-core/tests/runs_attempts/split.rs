@@ -1,6 +1,8 @@
 //! A task divided after its plan's approval: its parts run as tasks and it closes after them.
 use super::*;
-use shadows_core::{ConfirmationState, SplitPart, TaskLabel};
+use core_runs::ConfirmationState;
+use serde_json::json;
+use shadows_core::{SplitPart, TaskLabel};
 
 /// T3 approved with two files, each with its acceptance item and check, and a third item
 /// proved by `last`, a check that names neither file.
@@ -41,6 +43,11 @@ async fn divisible(last: &str) -> Fixture {
         .unwrap();
     plans
         .approve_plan_for_test(&command("approve-divisible"), &f.workflow, 2)
+        .await
+        .unwrap();
+    f.core
+        .runs()
+        .choose_executor_for_test(&f.workflow, 3, "claude-code", "fake-large", None)
         .await
         .unwrap();
     f
