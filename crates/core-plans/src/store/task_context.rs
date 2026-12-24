@@ -57,25 +57,27 @@ impl PlansStore {
                 "task_context needs an approved plan version".into(),
             ));
         }
+        let label = crate::TaskLabel(number);
         let task = plan
             .tasks
             .iter()
             .find(|t| t.content.number == number)
             .ok_or_else(|| {
-                PlansError::InvalidCommand(format!("T{number} does not exist in this plan"))
+                PlansError::InvalidCommand(format!("{label} does not exist in this plan"))
             })?
             .content
             .clone();
-        let contracts = crate::task_contract::ContractRules::resolved(&plan.content(), number);
+        let contracts = crate::task_contract::ContractRules::resolved(
+            task.contract.as_ref(),
+            &plan.approved_content(),
+        );
         let phase = phase_id
             .map(|id| {
                 task.phases
                     .iter()
                     .find(|p| p.id == *id)
                     .cloned()
-                    .ok_or_else(|| {
-                        PlansError::InvalidCommand(format!("T{number} has no phase {id}"))
-                    })
+                    .ok_or_else(|| PlansError::InvalidCommand(format!("{label} has no phase {id}")))
             })
             .transpose()?;
         let mut phase_dependencies = Vec::new();

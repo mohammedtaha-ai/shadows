@@ -35,6 +35,8 @@ pub use contract_questions::{ConsumerRef, ContractFacts, ContractSelector};
 mod contract_uses;
 mod ops;
 mod rules;
+mod split;
+mod split_proposal;
 mod task_context;
 mod task_contract;
 pub use core_design::{FileLines, MockupFileContent as PinnedMockupFile};
@@ -72,6 +74,8 @@ pub use model::{
 pub use model::{PlanSummary, TaskSummary};
 pub use ops::{PlanOp, TaskFields};
 pub use rules::Problem;
+pub use split::{Closing, SplitPart, TaskLabel, TaskSplit};
+pub use split_proposal::{SplitBy, SplitProposal};
 
 use scope::Scope;
 
@@ -327,7 +331,7 @@ impl Plans {
             .ok_or_else(|| {
                 Scope::refused(
                     PlansError::InvalidCommand,
-                    format!("T{number} does not exist in this plan"),
+                    format!("{} does not exist in this plan", TaskLabel(number)),
                 )
             })
     }

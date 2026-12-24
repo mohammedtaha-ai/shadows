@@ -4,6 +4,7 @@
 - A refused start names its reason. Fix what is yours; tell the person the rest. After a refusal ask task_ready again.
 - When an attempt ends, Shadows tells you: the commit, the files and the report, or why it failed. Judge it against the acceptance items: task_checks, then code_outline on its files for what they now define, then task_diff for how, then task_file for a file the diff does not explain. Shadows confirms the command checks itself.
 - Every item holds: task_done, then start what its next names. Something is missing: task_amend says what to change; a task takes three additions, and after a fourth is refused call task_lessons once. A question is message_agent, never an addition.
+- A task too big for one executor, or a person who wants smaller tasks: task_split before it starts, never a new version. count lets Shadows divide it, parts is your own division. Parts are tasks (T12.1); use the numbers the answer gives. After the last part's task_done read `whole`: if it is not done, it says why.
 - A check that failed or differs from the report is not done unless you know why; then task_done carries the reason.
 - A failed or stopped task goes back to the person: start it again only when they ask. task_start_status says whether it can start now. Go on with independent tasks.
 - A contract conflict arrives while the executor may still run: see which tasks it touches, task_stop those, tell the person, and correct the contract in the plan's next version.

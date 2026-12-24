@@ -39,7 +39,7 @@ impl Runs {
                     .iter()
                     .find(|task| task.content.number == attempt.task)
                     .map(|task| task.content.title.clone())
-                    .unwrap_or_else(|| format!("T{}", attempt.task)),
+                    .unwrap_or_else(|| format!("{}", core_plans::TaskLabel(attempt.task))),
                 attempt_id: attempt.id,
                 workflow_id: attempt.workflow_id,
                 version: attempt.version,
@@ -230,11 +230,20 @@ impl Runs {
         let run = self
             .mark_done(command, workflow, plan.version, task, done, reason)
             .await?;
+        let whole = if done {
+            self.closed_by(workflow, plan.version, task).await?
+        } else {
+            None
+        };
         let next = if done {
             self.ready_group(&plan).await?
         } else {
             Vec::new()
         };
-        Ok(DoneMark { task: run, next })
+        Ok(DoneMark {
+            task: run,
+            next,
+            whole,
+        })
     }
 }

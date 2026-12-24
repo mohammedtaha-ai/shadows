@@ -3,6 +3,7 @@ import { writeSaved } from './saved-answer'
 import type { components } from './schema'
 import { client, DAEMON_URL, unwrap, ApiError } from './transport'
 import { retryLost } from './error'
+import type { Plan } from './workflows'
 
 export type TaskRun = components['schemas']['TaskRun']
 export type ExecutorChoice = components['schemas']['ExecutorChoice']
@@ -28,6 +29,9 @@ export type AttemptUsage = components['schemas']['AttemptUsage']
 export type PlanUsage = components['schemas']['PlanUsage']
 export type Spent = components['schemas']['Spent']
 export type DiffHunk = components['schemas']['DiffHunk']
+export type SplitPart = components['schemas']['SplitPart']
+export type SplitProposal = components['schemas']['SplitProposal']
+export type ClosingRun = components['schemas']['ClosingRun']
 export type Need = components['schemas']['Need']
 export type AttemptBrief = components['schemas']['AttemptBrief']
 export type TaskConflict = components['schemas']['TaskConflict']
@@ -38,6 +42,7 @@ type RunRefusal = components['schemas']['RunRefusal']
 const runKeys = {
   all: () => ['runs'] as const,
   tasks: () => ['runs', 'task'] as const,
+  split: (workflowId: string, version: number, task: number, count: number | null) => ['runs', 'split', workflowId, version, task, count],
   task: (workflowId: string, version: number, task: number) => ['runs', 'task', workflowId, version, task],
   usage: (workflowId: string, version: number) => ['runs', 'usage', workflowId, version] as const,
   attempts: (workflowId: string, version: number, task: number) => ['runs', 'attempts', workflowId, version, task],
@@ -336,4 +341,44 @@ function withRefusalReason(error: unknown): unknown {
     if (typeof body.reason === 'string') return new ApiError(error.problem, body.reason, { cause: error })
   } catch { /* not a refusal */ }
   return error
+}
+
+const splitPath = '/api/workflows/{workflow}/versions/{version}/tasks/{task}/split'
+
+/** How Shadows would divide the task by rule into `count` parts, or into as many as fit. */
+export function splitProposalQuery(workflowId: string, version: number, task: number, count: number | null) {
+  return queryOptions({
+    queryKey: runKeys.split(workflowId, version, task, count),
+    queryFn: () => unwrap(client.GET(splitPath, {
+      params: { path: { workflow: workflowId, version, task }, query: { count: count ?? undefined } },
+    })).catch((error: unknown) => { throw withRefusalReason(error) }),
+    // What the task holds moves with each split.
+    staleTime: 0,
+    gcTime: 0,
+  })
+}
+
+/** Divides the parts off the task and answers the plan with them. */
+export async function splitTask(workflowId: string, version: number, task: number, commandId: string, parts: SplitPart[]): Promise<Plan> {
+  try {
+    return await unwrap(client.POST(splitPath, {
+      params: { path: { workflow: workflowId, version, task } }, body: { command_id: commandId, parts },
+    }))
+  } catch (error) { throw withRefusalReason(error) }
+}
+
+/** Puts a divided task back together. */
+export async function unsplitTask(workflowId: string, version: number, task: number, commandId: string): Promise<Plan> {
+  try {
+    return await unwrap(client.POST(`${splitPath}/undo`, {
+      params: { path: { workflow: workflowId, version, task } }, body: { command_id: commandId },
+    }))
+  } catch (error) { throw withRefusalReason(error) }
+}
+
+/** Runs the checks a divided task kept again. */
+export async function closeSplit(workflowId: string, version: number, task: number): Promise<TaskRun> {
+  try {
+    return await unwrap(client.POST(`${splitPath}/close`, { params: { path: { workflow: workflowId, version, task } } }))
+  } catch (error) { throw withRefusalReason(error) }
 }

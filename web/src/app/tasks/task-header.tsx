@@ -1,3 +1,4 @@
+import { partOf, taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { Check, CircleCheck } from 'lucide-react'
@@ -10,7 +11,7 @@ import { ErrorLine } from '../error-line'
 import { attemptLabel } from './use-task-run'
 
 function needName(need: Need): string {
-  return typeof need.task === 'number' ? `T${need.task}` : `${need.task.plan_id.slice(0, 8)} · T${need.task.task}`
+  return typeof need.task === 'number' ? taskLabel(need.task) : `${need.task.plan_id.slice(0, 8)} · ${taskLabel(need.task.task)}`
 }
 
 /** What a person sees of the task before any tab: where it is, what it waits on, and its three actions. */
@@ -31,13 +32,15 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
   const [reason, setReason] = useState('')
   const [skip, setSkip] = useState<string | null>(null)
   const conflict = JSON.stringify([run.latest?.id, run.start.clash])
+  // Its parts are listed below with where each stands.
+  const needs = run.needs.filter(need => typeof need.task !== 'number' || partOf(need.task)?.task !== task)
   const running = run.latest?.state === 'running'
   return (
     <header className="border-b border-border px-6 py-4">
       <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId }}
         className="text-xs text-faint-foreground hover:underline">{planTitle}</Link>
       <div className="mt-1 flex flex-wrap items-center gap-3">
-        <h1 dir="auto" className="text-lg font-semibold">T{task} · {title}</h1>
+        <h1 dir="auto" className="text-lg font-semibold">{taskLabel(task)} · {title}</h1>
         <span className="rounded bg-accent-line/15 px-1.5 py-0.5 text-2xs text-accent-line">
           {attemptLabel(run.latest)}
         </span>
@@ -61,9 +64,9 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
           {" "}It is judged when the agent that wrote this plan waits again.
         </p>
       )}
-      {run.needs.length > 0 && (
+      {needs.length > 0 && (
         <ul aria-label="Needs" className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
-          {run.needs.map((need) => (
+          {needs.map((need) => (
             <li key={needName(need)} className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5">
               {need.done && <Check aria-label="done" className="size-3" />}
               <span>{needName(need)} {need.title}</span>

@@ -19,8 +19,8 @@ const NODES_MAX: usize = 6000;
 #[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
 pub struct Galaxy {
     pub project: GalaxyProject,
-    /// Parts, outcomes, elements, plans, then tasks; a node comes after the one it orbits,
-    /// except that a part may come before its parent.
+    /// Oldest first, whatever its kind, then every plan's tasks in order: something added later
+    /// comes after its siblings, so a drawing that places them by order moves none.
     pub nodes: Vec<GalaxyNode>,
     /// Both ends of every link are in `nodes`.
     pub links: Vec<GalaxyLink>,
@@ -152,6 +152,7 @@ impl ProjectState {
             orbits.push(Orbit { plan, progress });
         }
         let pins = CodeRecord::element_pins_in(&mut read, project).await?;
+        let added = Design::added_in(&mut read, project).await?;
         read.commit().await.map_err(core_db::StorageError::from)?;
 
         let planned = Self::planned(&orbits);
@@ -288,6 +289,19 @@ impl ProjectState {
         }
         sky.nodes.append(&mut element_nodes);
         sky.nodes.append(&mut plan_nodes);
+        let mut born: HashMap<String, i128> = HashMap::new();
+        for orbit in &orbits {
+            let at = core_db::Storage::instant(&orbit.plan.created_at)?;
+            born.insert(Sky::plan_id(&orbit.plan.plan_id), at);
+        }
+        for (id, at) in &added {
+            let at = core_db::Storage::instant(at)?;
+            for kind in ["part", "outcome", "screen", "table"] {
+                born.insert(format!("{kind}:{id}"), at);
+            }
+        }
+        // Stable: nodes of one change keep the map's, the roadmap's and the elements' order.
+        (sky.nodes).sort_by_key(|node| born.get(&node.id).copied().unwrap_or_default());
         for (orbit, states) in orbits.iter().zip(&states) {
             sky.nodes.extend(
                 (orbit.plan.tasks.iter().zip(states))
@@ -515,7 +529,10 @@ impl Sky {
         GalaxyNode {
             id: Self::task_id(&plan.plan_id, task.number),
             kind: "task".into(),
-            parent: Some(Self::plan_id(&plan.plan_id)),
+            parent: Some(match task.part_of {
+                Some(whole) => Self::task_id(&plan.plan_id, whole),
+                None => Self::plan_id(&plan.plan_id),
+            }),
             title: task.title.clone(),
             state,
             progress: None,

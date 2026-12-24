@@ -90,8 +90,8 @@ impl Runs {
             let verb = if row.held { "has" } else { "left" };
             let label = if found.len() == 1 { "file" } else { "files" };
             lines.push(format!(
-                "T{} ({title}, attempt {}, {}) {verb} {} uncommitted {label}: {}.",
-                row.task,
+                "{} ({title}, attempt {}, {}) {verb} {} uncommitted {label}: {}.",
+                core_plans::TaskLabel(row.task),
                 row.number,
                 row.state,
                 found.len(),
@@ -104,7 +104,10 @@ impl Runs {
                 pending.join(", ")
             ));
         }
-        lines.push(format!("T{}'s check did not run.", attempt.task));
+        lines.push(format!(
+            "{}'s check did not run.",
+            core_plans::TaskLabel(attempt.task)
+        ));
         Ok(lines.join("\n"))
     }
 
@@ -394,26 +397,29 @@ impl Runs {
     }
 
     pub(crate) async fn wait_for_quiet(&self, attempt: &Attempt) -> Result<(), RunsError> {
-        loop {
-            let mut busy = false;
-            for thread in self.inner.store.quiet_threads(&attempt.project_id).await? {
-                // The owner's one-row check, not the thread's whole history.
-                if self.inner.operations.thread_is_busy(&thread).await? {
-                    busy = true;
-                    // Named on each pass, so a read names the executor busy now.
-                    let task = self.inner.store.task_of_thread(&thread).await?;
-                    self.set_live(&attempt.id, Live::Quiet(task));
-                    break;
-                }
-            }
-            if !busy {
-                return Ok(());
-            }
+        // Named on each pass, so a read names the executor busy now.
+        while let Some(task) = self.executor_busy(&attempt.project_id).await? {
+            self.set_live(&attempt.id, Live::Quiet(task));
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
+        Ok(())
     }
 
-    async fn overlapped(
+    /// The task, when it is known, of an executor whose turn runs in the project now.
+    pub(crate) async fn executor_busy(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Option<Option<u32>>, RunsError> {
+        for thread in self.inner.store.quiet_threads(project).await? {
+            // The owner's one-row check, not the thread's whole history.
+            if self.inner.operations.thread_is_busy(&thread).await? {
+                return Ok(Some(self.inner.store.task_of_thread(&thread).await?));
+            }
+        }
+        Ok(None)
+    }
+
+    pub(crate) async fn overlapped(
         &self,
         project: &ProjectId,
         start: &str,
@@ -717,7 +723,11 @@ impl Runs {
     }
 
     /// Runs the check's command; `live`, for a recheck row, hears its output as it is printed.
-    async fn execute_check(root: &Path, check: &TaskCheck, mut live: Option<LiveRow>) -> Finished {
+    pub(crate) async fn execute_check(
+        root: &Path,
+        check: &TaskCheck,
+        mut live: Option<LiveRow>,
+    ) -> Finished {
         let mut result = Finished {
             outcome: CheckOutcome::NotRun,
             exit_code: None,
@@ -870,11 +880,11 @@ impl Runs {
                 .collect::<Vec<_>>()
                 .join("\n");
             let prompt = format!(
-                "Shadows ran T{}'s checks on commit {sha} once the project was free, \
+                "Shadows ran {}'s checks on commit {sha} once the project was free, \
                 and they did not all pass:\n{details}\nThe project is free now: run the checks and \
                 finish inside the task's writes, then commit and report as before. \
                 If nothing needs to change, report the same commit {sha}. {}",
-                attempt.task,
+                core_plans::TaskLabel(attempt.task),
                 crate::COMMIT
             );
             // A question's turn on this thread would make the return's turn fail to send:
@@ -930,7 +940,7 @@ impl Runs {
         let mut line = if check.for_task == task {
             check.id.clone()
         } else {
-            format!("T{} {}", check.for_task, check.id)
+            format!("{} {}", core_plans::TaskLabel(check.for_task), check.id)
         };
         match check.outcome {
             Some(outcome) => {

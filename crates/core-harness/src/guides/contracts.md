@@ -10,4 +10,4 @@ A contract is the executor's whole brief: what to build and what must stay true,
 - mockups: the approved revision of each screen the task builds, with its screen revision and named regions. Say which part of its summary the task owns; never copy the summary, the executor receives it. It opens the mockup's source/ files only for the detail it builds.
 - decisions: the accepted decisions the task must follow.
 - steps, invariants, forbidden: the order when it matters, what must stay true, what must not change.
-- checks: a command for each acceptance item one can prove: {"run":["go","test","./internal/api/..."],"proves":[1,2]}: a program and its arguments, never a shell line.
+- checks: give each acceptance item the command that proves it, and let the item name the symbol or file it is about, since Shadows divides a task along these: {"run":["go","test","./internal/api/..."],"proves":[1,2]}: a program and its arguments, never a shell line.

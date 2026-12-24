@@ -145,8 +145,11 @@ fn outcome(
         return (
             BuildState::Gap,
             Some(format!(
-                "`{}` is absent; T{} of {} v{} built it",
-                pin.file, pin.task, pin.workflow_id, pin.version
+                "`{}` is absent; {} of {} v{} built it",
+                pin.file,
+                core_plans::TaskLabel(pin.task),
+                pin.workflow_id,
+                pin.version
             )),
         );
     }
@@ -155,8 +158,9 @@ fn outcome(
             return (
                 BuildState::Gap,
                 Some(format!(
-                    "{symbol} in {} was missing when T{} was marked done",
-                    pin.file, pin.task
+                    "{symbol} in {} was missing when {} was marked done",
+                    pin.file,
+                    core_plans::TaskLabel(pin.task)
                 )),
             );
         }
