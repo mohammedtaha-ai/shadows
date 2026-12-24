@@ -150,12 +150,14 @@ fn page_text(path: &str, html: &str) -> (MockupPageText, String) {
     )
 }
 
-/// The screen ids a page's markup or its bundled script marks with `data-screen`.
+/// The screen ids a page's markup or its bundled script opens.
 fn marked_screens(text: &str) -> Vec<String> {
-    text.match_indices("data-screen")
+    ["data-screen", "openScreen"]
+        .into_iter()
+        .flat_map(|mark| text.match_indices(mark))
         .filter_map(|(at, mark)| {
             let rest = text[at + mark.len()..]
-                .trim_start_matches(|c: char| c.is_whitespace() || "\"'`=:{\\".contains(c));
+                .trim_start_matches(|c: char| c.is_whitespace() || "\"'`=:{(\\".contains(c));
             let id: String = rest
                 .chars()
                 .take_while(char::is_ascii_alphanumeric)
