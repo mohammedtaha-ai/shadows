@@ -71,6 +71,7 @@ async fn world() -> World {
                     })
                     .collect(),
             },
+            None,
         )
         .await
         .unwrap();
@@ -266,7 +267,12 @@ async fn usage_snapshot_survives_provider_changes() {
     .unwrap();
     w.core
         .agents()
-        .update_provider("rename".into(), "test-2", p)
+        .update_provider(
+            "rename".into(),
+            "test-2",
+            p,
+            Some("synthetic-stored-two".into()),
+        )
         .await
         .unwrap();
     send(&w, "turn-usage").await;
@@ -367,7 +373,12 @@ async fn usage_costs_require_trusted_turn_delta() {
     .unwrap();
     w.core
         .agents()
-        .update_provider("anthropic".into(), "test-2", p)
+        .update_provider(
+            "anthropic".into(),
+            "test-2",
+            p,
+            Some("synthetic-stored-two".into()),
+        )
         .await
         .unwrap();
     send(&w, "turn-usage").await;

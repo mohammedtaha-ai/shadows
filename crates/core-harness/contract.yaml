@@ -1124,9 +1124,9 @@ agreements:
     holds: true
     tested_by: [opening_projects_only_enabled_extensions, extension_deletions_remove_enablement_atomically]
   - between: [providers::test_saved_provider, opening]
-    must: Resolve the provider key through Secrets::resolve_provider_key, which owns its scope and name; a missing or empty key is AylulKeyMissing.
+    must: Read the address and its key together through Providers::provider_with_key; a missing or empty key is AylulKeyMissing.
     holds: true
-    tested_by: [saved_test_uses_the_stored_key]
+    tested_by: [saved_test_uses_the_stored_key, an_address_is_read_with_its_own_key]
   - between: [change_model, turns::send]
     must: >
       refuse while the thread has an open operation: both check

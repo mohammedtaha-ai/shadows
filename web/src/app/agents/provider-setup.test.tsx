@@ -117,15 +117,14 @@ it('the list names a provider by preset and label', async () => {
   expect(rows.map(row => row.firstElementChild?.textContent)).toEqual(['MiniMax (Work key)', 'MiniMax China'])
 })
 it('a preset saves its id, not its URL', async () => {
-  const a = await setup('MiniMax', { 'POST /api/aylul/providers': () => Response.json(provider), 'PUT /api/aylul/providers/p/key': {} })
+  const a = await setup('MiniMax', { 'POST /api/aylul/providers': () => Response.json(provider) })
   act(() => input('China').click()); typeInto(input('Label'), 'Home'); typeInto(input('API key'), 'sk-1'); addModel(a, 'MiniMax-M3')
   act(() => a.button('Add 1 model')!.click())
-  await until(() => a.calls.includes('PUT /api/aylul/providers/p/key'))
-  expect(a.bodies[0]).toEqual({ command_id: expect.any(String), preset: 'minimax-china', label: 'Home', models: [{ id: 'MiniMax-M3' }] })
-  expect(a.bodies[1]).toEqual({ command_id: expect.any(String), value: 'sk-1' })
+  await until(() => a.button('Add provider') !== undefined)
+  expect(a.bodies).toEqual([{ command_id: expect.any(String), preset: 'minimax-china', label: 'Home', models: [{ id: 'MiniMax-M3' }], api_key: 'sk-1' }])
 })
 it("Test connection lists the key's models", async () => {
-  const a = await setup('MiniMax', { 'POST /api/aylul/providers/test': { ok: true, listed: true, models: [{ id: 'a', context_window: 1000000 }, { id: 'b', context_window: null }] }, 'POST /api/aylul/providers': () => Response.json(provider), 'PUT /api/aylul/providers/p/key': {} })
+  const a = await setup('MiniMax', { 'POST /api/aylul/providers/test': { ok: true, listed: true, models: [{ id: 'a', context_window: 1000000 }, { id: 'b', context_window: null }] }, 'POST /api/aylul/providers': () => Response.json(provider) })
   await testKey(a)
   expect(a.bodies[0]).toEqual({ preset: 'minimax', api_key: 'sk-1' })
   expect(a.text()).toContain('Key works. Choose the models to add.')
@@ -152,7 +151,7 @@ it('a refused or unreachable key says so', async () => {
   await until(() => a.text().includes('Odd answer.'))
 })
 it('Custom tests its URL and offers add by hand when nothing is listed', async () => {
-  const a = await setup('Custom', { 'POST /api/aylul/providers/test': { ok: true, listed: false, models: [] }, 'POST /api/aylul/providers': () => Response.json(provider), 'PUT /api/aylul/providers/p/key': {} })
+  const a = await setup('Custom', { 'POST /api/aylul/providers/test': { ok: true, listed: false, models: [] }, 'POST /api/aylul/providers': () => Response.json(provider) })
   typeInto(input('Provider name'), 'Mine'); typeInto(input('Provider URL'), 'https://x.example/anthropic'); await testKey(a)
   expect(a.bodies[0]).toEqual({ base_url: 'https://x.example/anthropic', api_key: 'sk-1' })
   expect(a.text()).toContain('This provider does not list its models: add them by id.')
@@ -164,11 +163,11 @@ it('Edit tests with the stored key', async () => {
   const a = app = await startApp('/aylul?settings=providers', { ...base(), 'POST /api/aylul/providers/p/test': { ok: true, listed: false, models: [] } })
   await until(() => a.button('Edit') !== undefined); act(() => a.button('Edit')!.click())
   act(() => a.button('Test connection')!.click()); await until(() => a.bodies.length === 1)
-  expect(a.bodies[0]).toEqual({}); expect(input('API key').value).toBe('')
+  expect(a.bodies[0]).toEqual({ preset: 'minimax' }); expect(input('API key').value).toBe('')
   await until(() => a.button('Test connection')?.disabled === false)
   typeInto(input('API key'), 'sk-2'); act(() => a.button('Test connection')!.click())
   await until(() => input('API key').value === '')
-  expect(a.bodies[1]).toEqual({ api_key: 'sk-2' })
+  expect(a.bodies[1]).toEqual({ preset: 'minimax', api_key: 'sk-2' })
 })
 it('Edit shows the saved models with their windows', async () => {
   const a = app = await startApp('/aylul?settings=providers', base())
@@ -286,18 +285,18 @@ it('shows a fieldless refusal above save', async () => {
   expect(input('model').checked).toBe(true)
 })
 
-it('shows an edit refusal after create succeeded but key save failed', async () => {
+it('a creation that failed is retried as the same command', async () => {
+  let fail = true
   const a = await setup('MiniMax', {
-    'POST /api/aylul/providers': () => Response.json(provider),
-    'PUT /api/aylul/providers/p/key': () => Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Key failed.' }, { status: 500 }),
-    'PUT /api/aylul/providers/p': () => Response.json({ code: 'PROFILE_INVALID', field: 'label', message: 'Label refused.' }, { status: 400 }),
+    'POST /api/aylul/providers': () => fail ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Not saved.' }, { status: 503 }) : Response.json(provider),
   })
   typeInto(input('API key'), 'secret'); typeInto(input('Label'), 'Draft'); addModel(a, 'model')
-  act(() => a.button('Add 1 model')!.click()); await until(() => a.text().includes('Key failed.'))
-  act(() => a.button('Add 1 model')!.click()); await until(() => a.text().includes('Label refused.'))
-  expect(a.calls.filter(call => call === 'POST /api/aylul/providers')).toHaveLength(1)
-  expect(input('Label').value).toBe('Draft')
-  typeInto(input('Label'), 'Changed'); expect(a.text()).not.toContain('Label refused.')
+  act(() => a.button('Add 1 model')!.click()); await until(() => a.text().includes('Not saved.'))
+  expect([input('Label').value, input('API key').value]).toEqual(['Draft', 'secret'])
+  fail = false
+  act(() => a.button('Add 1 model')!.click()); await until(() => a.button('Add provider') !== undefined)
+  expect(a.bodies).toHaveLength(2)
+  expect(a.bodies[1]).toEqual(a.bodies[0])
 })
 it('the add button reads Add 1 model, Add 2 models', async () => {
   const a = await setup('MiniMax')

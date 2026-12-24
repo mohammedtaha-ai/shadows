@@ -1,11 +1,11 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useLocation, useParams } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
 import { agentsQuery } from '@/api/aylul-profiles'
 import { groupMessagesQuery, groupQuery, type Group } from '@/api/groups'
 import { operationsQuery, type Operation } from '@/api/threads'
-import { waitingPermissionsQuery } from '@/api/permissions'
+import { waitingPermissionsQuery, type WaitingPermission } from '@/api/permissions'
 import { colorOf } from '@/app/agents'
 import { initialTurnState, PermissionAnswer, runningTurn, turnReducer } from '@/app/conversation'
 import { holdThreadRefresh, useProjectEvents } from '@/stream'
@@ -60,19 +60,34 @@ function OpenGroup({ group }: { group: Group }) {
       {log.error && <div className="px-5 pt-3"><ErrorLine error={log.error} /></div>}
       <GroupLog messages={log.data ?? []} colors={colors} />
       {permissions.error
-        ? <div className="px-4"><ErrorLine error={permissions.error} /></div>
+        ? <div className="px-4"><ErrorLine error={permissions.error} onRetry={permissions.isFetching ? undefined : () => void permissions.refetch()} /></div>
         : <section aria-label={t('permissionRequests')} className="max-h-[35%] space-y-2 overflow-y-auto px-4">
           {permissions.data?.map(request => {
             const member = members.find(value => value.thread_id === request.thread_id)
             if (!member) return null
-            return <article key={JSON.stringify([request.thread_id, request.request_id])} className="space-y-2 rounded-xl border border-warning/30 p-3">
-              <h2 dir="auto" className="text-sm font-semibold">{member.name}</h2>
-              <p dir="auto" className="whitespace-pre-wrap text-sm">{request.title}</p>
-              <PermissionAnswer request={request} />
-            </article>
+            return <MemberRequest key={JSON.stringify([request.thread_id, request.request_id])} name={member.name} request={request} />
           })}
         </section>}
       <GroupComposer groupId={group.id} members={mentionable} />
     </div>
+  )
+}
+
+/** One member's request; a link that names it brings it into view with the keyboard on it, unless
+ * the person already put the keyboard elsewhere. */
+function MemberRequest({ name, request }: { name: string; request: WaitingPermission }) {
+  const card = useRef<HTMLElement>(null)
+  const linked = useLocation().hash.replace(/^#/, '') === `permission-${request.request_id}`
+  useEffect(() => {
+    if (!linked) return
+    card.current?.scrollIntoView({ block: 'nearest' })
+    if (document.activeElement === document.body) card.current?.focus({ preventScroll: true })
+  }, [linked])
+  return (
+    <article ref={card} tabIndex={-1} className="space-y-2 rounded-xl border border-warning/30 p-3 outline-none focus:ring-2 focus:ring-ring/60">
+      <h2 dir="auto" className="text-sm font-semibold">{name}</h2>
+      <p dir="auto" className="whitespace-pre-wrap text-sm">{request.title}</p>
+      <PermissionAnswer request={request} />
+    </article>
   )
 }

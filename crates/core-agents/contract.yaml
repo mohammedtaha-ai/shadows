@@ -70,7 +70,7 @@ functions:
   assistant_project: Resolve the hidden assistant project id through Projects.
   create_agent: Validate, check the provider offers the default model and seed absent home files before insertion.
   update_agent: Change live configuration while retaining the slug.
-  update_provider: Validate through Providers, then in one write refuse removal of a live agent's default model and replace the provider.
+  update_provider: Validate through Providers, then in one write refuse removal of a live agent's default model and replace the provider, with its key when given.
   delete_provider: In one write refuse a provider with live users and remove it with its key.
   list_env: Check the agent is live, then list its variable metadata.
   set_env: Seal the value, then in one write replay or check the agent is live and store it through Secrets::put_in.

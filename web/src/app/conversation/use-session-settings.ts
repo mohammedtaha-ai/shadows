@@ -78,9 +78,12 @@ export function useSessionSettings(
   const requestModel = switchModel.mutate
   const changing = switchModel.isPending
   useEffect(() => {
-    if (busy || changing || wanted === undefined || held === undefined || wanted === held) return
-    if (threadId !== null) requestModel({ threadId, id: wanted })
-  }, [busy, changing, wanted, held, requestModel, threadId])
+    if (busy || changing || wanted === undefined || held === undefined || wanted === held || threadId === null) return
+    // `choices` is drawn a moment after Core's answer is kept: asked from it alone, a choice
+    // Core has just answered would be asked again.
+    if (queryClient.getQueryData(sessionQuery(threadId).queryKey)?.current.model === wanted) return
+    requestModel({ threadId, id: wanted })
+  }, [busy, changing, wanted, held, choices, queryClient, requestModel, threadId])
 
   // The same for a picked effort, once the session holds the chosen model:
   // the session then reports the effort the turn will run at. A refusal puts
@@ -149,7 +152,11 @@ function useTurnSettings(
       const next = afterOptions(held.choices, choices, { ...choices.current, mode: held.settings.mode }, busy, t)
       setHeld({ choices, settings: next.settings, note: null, scope: draftScope })
     } else {
-      const next = afterOptions(held.choices, choices, held.settings, busy, t)
+      // With nothing chosen here that the session lacked, another page moved the model: asking
+      // for this page's again would have the two undo each other without end.
+      const { model, effort } = choices.current
+      const mine = saved && !busy && held.settings.model === held.choices.current.model ? { ...held.settings, model, effort } : held.settings
+      const next = afterOptions(held.choices, choices, mine, busy, t)
       // A note stays until the person changes a setting.
       setHeld({ choices, settings: saved ? { ...next.settings, mode: choices.current.mode } : next.settings, note: next.note ?? held.note, scope: draftScope })
     }

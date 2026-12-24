@@ -84,6 +84,11 @@ kept_drafts:
   send: "A send takes the words as it starts, so leaving while it runs never brings them back; a send that made no thread puts them back, also at a draft the person has since reopened, and never over newer words."
   move: "Taking the plan or anchor off a draft carries its words to the plain draft, above any already waiting there."
   tested_by: ["switching the project and coming back keeps each project its own words", "a draft about a plan or a part shares its words with neither the plain draft nor each other", "taking the plan off a draft carries the words along", "comes back addressed to the CLI it was written for", "what was sent does not come back", "leaving while it sends does not bring it back, unless no conversation was made", "a reload starts empty: the words were only in the tab"]
+unsent_message:
+  owner: unsent-message.ts
+  rule: "What an open conversation's box holds unsent (typed, taken down or put back after a failed send) waits in this tab's memory for that conversation alone, until it is sent or cleared. Nothing is written to the browser's storage and no sound is kept. Images and the pointed task are not kept across conversations."
+  one_message: "The box is locked on return while its text is still on its way. A send that ends after the person left takes the words away, or leaves them. The command of a failed send is kept with its words, so sending them again unchanged is the same message."
+  tested_by: ["waits for its own conversation and is the same command when sent there again", "does not come back once the person clears it", "is a new command once its words change, also after leaving", "is locked on return, and gone once taken", "is gone on return when it was taken meanwhile", "keeps words whose sending fails only after the person left", "keeps words the box had not taken yet, and never sends them by itself"]
 voice:
   owner: use-dictation.ts, speech.ts, voice-buttons.tsx
   provider: "The provider microphone in app/voice opens setup if no service is configured. Local dictation and provider recording cannot run together. During Talk the local automatic reader skips the same replies."
@@ -340,8 +345,10 @@ components:
       JSX.Element"
     # Composes useSend, useStop, useImages and useSessionSettings with the prompt
     # and slash menu. Send waits for known and the session to hold the chosen model.
-    # While a send or queue is in flight the message box is read-only, never disabled,
-    # so it keeps focus and the person types again as soon as it settles.
+    # While the box's own text is in flight the message box is read-only, never disabled,
+    # so it keeps focus and the person types again as soon as it settles. A message said in
+    # Talk leaves the box to the person: they type and add images while it is on its way, its
+    # success takes nothing they typed, and its words join the box only when it failed.
   ComposerBar:
     signature: "(props: { harnessLabel: string; session: SessionView; settings:
       TurnSettings | null; onSettings: (next: TurnSettings) => void; changingModel: boolean;
@@ -497,9 +504,12 @@ components:
 
 hooks:
   useSend:
-    signature: "({ to: SendTo; threadId: string | null; running: Turn | null; initialAttempt?: Attempt | null; imagesChanged: () => void; dropImages: (sent: PendingImage[]) => void; clearPrompt: () => void; clearContinuedPlan: () => void; onStarted: (operationId: string) => void }) => { deliver: ({ text, settings, pointed, planId, images }: Omit<Send, 'commandId'>, withoutAnchor?: boolean) => void; clearAttempt: () => void; sending: boolean; inFlight: boolean; error: Error | null; anchorRecovery: 'set' | 'clear' | null }"
+    signature: "({ to: SendTo; threadId: string | null; running: Turn | null; unsent: UnsentMessage; keep: (words: string, attempt: Attempt | null) => void; imagesChanged: () => void; dropImages: (sent: PendingImage[]) => void; clearPrompt: (sent: { words: string; spoken: boolean }) => void; clearContinuedPlan: () => void; onStarted: (operationId: string) => void }) => { deliver: ({ text, settings, pointed, planId, images, words, spoken }: Message, withoutAnchor?: boolean) => Promise<'delivered' | 'failed'>; clearAttempt: () => void; sending: boolean; inFlight: boolean; boxInFlight: boolean; error: Error | null; anchorRecovery: 'set' | 'clear' | null }"
     # Owns the pending attempt, send/queue mutations and their choice. deliver takes
     # the message values; it reads neither prompt state nor the slash menu.
+    # Its promise settles once Core has the message or it is known not to, and never rejects.
+    # The box and words said aloud keep separate attempts. Spoken words reuse theirs only while
+    # they wait in the box (`unsent.waiting`), said again or sent from there unchanged.
     # clearAttempt is stable so the composer, images and settings share one reset.
     # Thread delivery awaits uploads, then companion targeting, then start/queue.
     # Draft delivery calls to.draft. Unchanged retries reuse the command; conflict
@@ -507,10 +517,11 @@ hooks:
     # Send success drops sent images, resets the attempt, clears continued plan and
     # prompt, then calls onStarted. Queue success drops images, clears prompt and
     # attempt, then refreshes the queue. The pointed task remains until dismissed or replaced.
-    # inFlight is computed once for image intake and the composer controls;
+    # inFlight is computed once for the composer controls, boxInFlight for the box and image intake;
     # sending preserves the settings hook's busy input independently of queuing.
     # A thread send first settles a carried anchor recovery (see planning_anchor.recovery);
-    # inFlight also holds while any anchor write for the thread is pending.
+    # inFlight also holds while any anchor write for the thread is pending, or a send or queue
+    # started here before the person left and came back.
   useStop:
     signature: "(running: Turn | null) => { stop: (operationId: string) => void; isPending: boolean; error: Error | null; label: 'Stop' | 'Stopping…' | 'Stop again' }"
     # Owns the stop mutation. Stopping persists until running clears; a failed stop
@@ -522,6 +533,8 @@ hooks:
     # switching holds Send and the menus while any settings mutation is pending.
     # changed drops the pending send identity; resetError clears only the effort error
     # when submitting, preserving mode-error precedence. Busy defers model/effort writes.
+    # One choice of a model is one PUT; a failed one is asked again when picked again. A move
+    # made elsewhere while nothing runs is followed, so two pages never undo each other.
   useConversation:
     signature: "(threadId: string, onShowHere?: (show: PlanShowFrame) => void, projectId?: string) => ConversationView"
     # Mount once per thread. Folds the stream into the turn and reply reducers, the
@@ -550,7 +563,11 @@ hooks:
     # Alone chooses scroll targets: pinned within 47 px of the end, detached from 48; follows an appended
     # row only while pinned; holds the first visible row across a prepend; loads older or newer within
     # 160 px of an edge (never from a layout with no size); lands a #entry-N link on its row, opening
-    # the folded box that holds it and reading the window around it when it is not loaded. `jump`
+    # the folded box that holds it and reading the window around it when it is not loaded. A
+    # #permission-<request id> link lands on the PermissionAsked entry that carries the request, looking
+    # behind the head for at most four ranges, and puts the keyboard on its card as soon as the row is
+    # drawn (a list that fits its view never settles a scroll). It does so only while nothing else holds
+    # the focus and the person has not pressed, typed, touched or wheeled since the link. `jump`
     # returns to the head (reading it first from an old window) and animates 260 ms with
     # 1-(1-p)^3 toward the end as it is on each frame; wheel, touch, pointer on the scroller or a key
     # in it, a new link, another jump or leaving end it, and the reader's position then stays.
@@ -1248,7 +1265,7 @@ agreements:
     holds: true
     why: >
       The draft's catch builds its attempt from the same text, settings, plan and stable image keys; the thread
-      page's composer passes `carried.attempt` to useSend as `initialAttempt`.
+      page's composer puts `carried.attempt` in its unsent message, which useSend reads.
     tested_by: "carries the selected plan and command into a failed first-send retry"
 
   - between: [useFirstSend, useSession]

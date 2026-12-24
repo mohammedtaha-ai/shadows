@@ -2,7 +2,7 @@
 use core_agents::{AgentInput, Agents, AgentsError};
 use core_db::Storage;
 use core_projects::Projects;
-use core_providers::{ProviderInput, Providers};
+use core_providers::{ProviderInput, Providers, ProvidersError};
 use core_secrets::{SecretKey, Secrets};
 use std::sync::Arc;
 
@@ -24,7 +24,10 @@ async fn seeded() -> World {
         "models":[{"id":"model-a"},{"id":"model-b"}]
     }))
     .unwrap();
-    providers.create_provider("p".into(), input).await.unwrap();
+    providers
+        .create_provider("p".into(), input, None)
+        .await
+        .unwrap();
     let agents = Agents::new(
         storage.clone(),
         providers.clone(),
@@ -170,10 +173,188 @@ async fn removing_an_agents_default_model_is_refused() {
     }];
     assert!(matches!(
         w.agents
-            .update_provider("u".into(), "provider", input)
+            .update_provider("u".into(), "provider", input, None)
             .await,
         Err(AgentsError::ProviderInUse(_))
     ));
+
+    w.storage.close().await.unwrap();
+}
+
+const ADDRESS: &str = "https://example.com/anthropic";
+const OTHER: &str = "https://other.example";
+const KEY: &str = "synthetic-provider-key";
+
+fn provider_at(base_url: &str) -> ProviderInput {
+    ProviderInput {
+        base_url: Some(base_url.into()),
+        ..provider("Provider")
+    }
+}
+
+/// A provider saved at `ADDRESS` with `KEY`.
+async fn keyed() -> World {
+    let w = seeded().await;
+    w.providers
+        .set_key("k".into(), "provider", KEY)
+        .await
+        .unwrap();
+    w
+}
+
+/// The address an opening would use holds `url`, with `key` to send there.
+async fn assert_pair(w: &World, url: &str, key: Option<&str>) {
+    let (provider, stored) = w.providers.provider_with_key("provider").await.unwrap();
+    assert_eq!(provider.base_url, url);
+    assert!(stored.as_deref() == key, "{url} holds another key");
+}
+
+async fn save(
+    w: &World,
+    id: &str,
+    input: ProviderInput,
+    key: Option<&str>,
+) -> Result<core_providers::Provider, AgentsError> {
+    w.agents
+        .update_provider(id.into(), "provider", input, key.map(Into::into))
+        .await
+}
+
+fn refuses_the_key(result: Result<core_providers::Provider, AgentsError>) -> bool {
+    matches!(result, Err(AgentsError::Provider(ProvidersError::InvalidField { field, .. }))
+        if field == "api_key")
+}
+
+#[tokio::test]
+async fn a_new_address_needs_its_own_key() {
+    let w = keyed().await;
+    // The same address keeps the key, whatever else the save changes.
+    let mut renamed = provider_at(&format!(" {ADDRESS} "));
+    renamed.name = Some("Renamed".into());
+    assert!(save(&w, "rename", renamed, None).await.unwrap().key_set);
+    assert_pair(&w, ADDRESS, Some(KEY)).await;
+
+    let region: ProviderInput = serde_json::from_value(serde_json::json!({
+        "preset":"minimax-china", "models":[{"id":"model-a"},{"id":"model-b"}]
+    }))
+    .unwrap();
+    for elsewhere in [provider_at(OTHER), region] {
+        assert!(refuses_the_key(save(&w, "move", elsewhere, None).await));
+        assert_pair(&w, ADDRESS, Some(KEY)).await;
+        let kept = w.providers.provider("provider").await.unwrap();
+        assert_eq!((kept.name.as_str(), kept.preset), ("Renamed", None));
+    }
+
+    // Only the person removes a key; then the address moves without one.
+    w.providers
+        .remove_key("remove".into(), "provider")
+        .await
+        .unwrap();
+    // The refused id was not recorded, so it still names this save.
+    let moved = save(&w, "move", provider_at(OTHER), None).await.unwrap();
+    assert!(!moved.key_set);
+    assert_pair(&w, OTHER, None).await;
+
+    w.storage.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn one_command_saves_an_address_with_its_key() {
+    let w = keyed().await;
+    let saved = save(&w, "move", provider_at(OTHER), Some("synthetic-new-key"))
+        .await
+        .unwrap();
+    assert!(saved.key_set);
+    assert!(!serde_json::to_string(&saved).unwrap().contains("synthetic"));
+    assert_pair(&w, OTHER, Some("synthetic-new-key")).await;
+
+    // A replay answers without writing again, and the id covers the key as well as the input.
+    save(&w, "back", provider_at(ADDRESS), Some(KEY))
+        .await
+        .unwrap();
+    save(&w, "move", provider_at(OTHER), Some("synthetic-new-key"))
+        .await
+        .unwrap();
+    assert_pair(&w, ADDRESS, Some(KEY)).await;
+    for (url, key) in [
+        (OTHER, Some(KEY)),
+        (OTHER, None),
+        (ADDRESS, Some("synthetic-new-key")),
+    ] {
+        assert!(matches!(
+            save(&w, "move", provider_at(url), key).await,
+            Err(AgentsError::Storage(core_db::StorageError::CommandConflict))
+        ));
+    }
+
+    let recorded: Vec<(String, String)> =
+        sqlx::query_as("SELECT request_fingerprint, outcome_ref FROM command_record")
+            .fetch_all(w.storage.reader())
+            .await
+            .unwrap();
+    assert!(
+        !recorded.iter().any(
+            |(request, outcome)| request.contains("synthetic") || outcome.contains("synthetic")
+        )
+    );
+
+    w.storage.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_refused_save_keeps_the_address_and_its_key() {
+    let w = keyed().await;
+    w.agents
+        .create_agent("a".into(), agent("Work"))
+        .await
+        .unwrap();
+    let mut without_default = provider_at(OTHER);
+    without_default.models.remove(0);
+    for (input, key) in [
+        (without_default, "synthetic-new-key"),
+        (provider_at(OTHER), " "),
+        (provider_at("http://other.example"), "synthetic-new-key"),
+    ] {
+        assert!(save(&w, "refused", input, Some(key)).await.is_err());
+        assert_pair(&w, ADDRESS, Some(KEY)).await;
+    }
+    // Nothing was recorded under the refused id either.
+    save(&w, "refused", provider_at(ADDRESS), None)
+        .await
+        .unwrap();
+
+    w.storage.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn concurrent_saves_end_with_one_address_and_its_own_key() {
+    let w = keyed().await;
+    for turn in 0..10 {
+        let (one, two) = (format!("one-{turn}"), format!("two-{turn}"));
+        let (first, second) = tokio::join!(
+            save(
+                &w,
+                &one,
+                provider_at("https://one.example"),
+                Some("synthetic-one"),
+            ),
+            save(
+                &w,
+                &two,
+                provider_at("https://two.example"),
+                Some("synthetic-two"),
+            ),
+        );
+        first.unwrap();
+        second.unwrap();
+        let (provider, key) = w.providers.provider_with_key("provider").await.unwrap();
+        let own = match provider.base_url.as_str() {
+            "https://one.example" => "synthetic-one",
+            "https://two.example" => "synthetic-two",
+            other => panic!("an unsaved address: {other}"),
+        };
+        assert!(key.as_deref() == Some(own));
+    }
 
     w.storage.close().await.unwrap();
 }

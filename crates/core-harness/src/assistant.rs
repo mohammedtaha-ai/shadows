@@ -108,7 +108,13 @@ impl Sessions {
             .as_deref()
             .ok_or(HarnessError::AylulNotConfigured)?;
         let agent = self.owners.agents.agent(slug).await?;
-        let provider = self.owners.providers.provider(&agent.provider).await?;
+        // Read as a pair, so a save landing during the opening never sends its key to the
+        // address it replaced.
+        let (provider, token) = self
+            .owners
+            .providers
+            .provider_with_key(&agent.provider)
+            .await?;
         let home = self.owners.agents.home(slug)?;
         let models: Vec<_> = provider.models.iter().map(|m| m.id.clone()).collect();
         let model = selected
@@ -134,10 +140,7 @@ impl Sessions {
             .as_ref()
             .ok_or(HarnessError::SecretsUnavailable)?;
         let stored = secrets.resolve_env(slug).await?;
-        let token = secrets
-            .resolve_provider_key(&provider.slug)
-            .await?
-            .ok_or_else(|| HarnessError::AylulKeyMissing(provider.slug.clone()))?;
+        let token = token.ok_or_else(|| HarnessError::AylulKeyMissing(provider.slug.clone()))?;
         let aylul_usage = Some(super::AylulUsageSnapshot {
             agent_slug: slug.into(),
             provider_slug: provider.slug.clone(),

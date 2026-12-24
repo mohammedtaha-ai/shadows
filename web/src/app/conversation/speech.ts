@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { ThreadEntry } from '@/api/threads'
+import { withoutCode } from '@/app/voice'
 import { storedFlag } from '../stored-flag'
 
 /** Off until the person asks: a page that starts talking is a surprise. */
@@ -37,8 +38,7 @@ export function useReadAloud(): { available: boolean; on: boolean; toggle: () =>
 
 /** The words of a reply without its markdown; code is seen, not heard. */
 export function spokenText(markdown: string): string[] {
-  return markdown
-    .replace(/```[\s\S]*?(```|$)/g, '\n')
+  return withoutCode(markdown)
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/^\s*(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
     .replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, '')

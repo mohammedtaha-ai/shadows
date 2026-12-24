@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ThreadPlanningAnchor } from '@/api/planning-context'
 import { claudeHarness, fakeChoices, planFixture, planListing, projectFixture, threadFixture } from '@/test/contract-fixtures'
 import { answers, codexConfigured } from '@/test/fake-daemon'
+import { loadTestRouter } from '@/test/load-router'
 import { type TestApp, choose, menuItem, startApp, typeInto, until } from '@/test/test-app'
 
 let open: TestApp | null = null
@@ -246,7 +247,7 @@ describe('the draft', () => {
     await until(() => app.text().includes('Stage: idea'))
     expect(app.container.querySelector('main header')?.textContent).toContain('Stage: idea')
   })
-  it('carries the selected plan and command into a failed first-send retry', async () => {
+  it.each(['at once', 'after leaving and coming back'])('carries the selected plan and command into a failed first-send retry, %s', async when => {
     const requests: Record<string, unknown>[] = []
     const plan = planFixture()
     const routes = answers({ plans: [planListing(plan)], start: async (request: Request) => {
@@ -260,6 +261,13 @@ describe('the draft', () => {
     await until(() => app.button('Send')?.disabled === false)
     await act(async () => app.button('Send')?.click())
     await until(() => app.path() === '/projects/p1/threads/t1' && app.text().includes('response lost'))
+    if (when !== 'at once') {
+      const router = await loadTestRouter()
+      await act(() => router.navigate({ href: '/projects/p1/new' }))
+      await until(() => document.querySelector('main textarea') !== null && document.querySelector<HTMLTextAreaElement>('main textarea')!.value === '')
+      await act(() => router.navigate({ href: '/projects/p1/threads/t1' }))
+      await until(() => document.querySelector<HTMLTextAreaElement>('main textarea')?.value === 'Carry on with this plan')
+    }
     await until(() => app.button('Send')?.disabled === false)
     await act(async () => app.button('Send')?.click())
     await until(() => requests.length === 2)

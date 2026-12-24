@@ -5,5 +5,9 @@ owns: The microphone, speaking replies aloud, dictation and the talk mode.
 rules:
   - One voice at a time: a new reading, a recording or a press on stop ends the one playing.
   - Dictated words go into the box for review unless the person asked to send them.
-  - Code blocks, markup and addresses are not read out.
+  - Code blocks, markup and addresses are not read out. A fence of three or more backticks or tildes hides its lines as they stream, until it is closed by its own mark; without a closing one, to the end.
+  - Talk waits for a reply only to words that were delivered. `send` answers refused (still talk's), handled (no reply will come) or accepted with a promise of delivered or failed. Any other end goes back to listening, says why, and leaves the words once in the message box.
+  - A recording that a passing failure stopped is written down again from memory, at most three more times; words refused for a passing reason are offered again for about five seconds. One try at a time, and a definite refusal is final.
+  - Ending the talk, Escape or leaving the page aborts the request and every wait. Nothing is sent after it; words already written down but not taken go to the message box, which keeps them for its conversation also when the page is gone. Sound not yet written down is dropped.
+  - A voice failure is a `VoiceError` whose code is its message, shown in the reader's language; Core's own errors are shown as everywhere else.
   - Without a spoken-answer provider the system's own voice (speechSynthesis) is used.

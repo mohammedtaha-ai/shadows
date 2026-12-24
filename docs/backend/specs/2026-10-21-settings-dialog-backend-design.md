@@ -131,7 +131,10 @@ traced or returned; redirects are not followed (a redirect is `unexpected`); a
 10-second timeout; a response body over 8 MiB is `unexpected`; a Custom URL
 passes the same URL rule as saving. Testing a saved provider without a new key
 uses its stored key, read the way the harness reads it (`secrets`' scope
-`provider/<slug>`, name `PROVIDER_API_KEY`).
+`provider/<slug>`, name `PROVIDER_API_KEY`), and only at the saved address: a stored
+key belongs to the address it was saved for. Another address needs its own key, to
+test or to save; without one Core refuses on `api_key` and changes nothing. A save
+carries the key (`api_key`) in the same write as the configuration.
 
 3.4 The HTTP client is `reqwest` with rustls, a production dependency of
 `core-providers`: infrastructure, allowed. Parsing the five answers is product logic,

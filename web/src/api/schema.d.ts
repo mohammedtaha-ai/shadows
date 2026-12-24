@@ -6455,6 +6455,12 @@ export interface components {
             updated_at: string;
         };
         ProviderCommand: components["schemas"]["ProviderInput"] & {
+            /**
+             * @description The provider's key, stored in the same write; never returned. Without it the stored key
+             *     stays, and a save that changes the address while a key is stored is refused on
+             *     `api_key`: a key belongs to the address it was saved for.
+             */
+            api_key?: string | null;
             command_id: string;
         };
         ProviderInput: {
@@ -6813,8 +6819,14 @@ export interface components {
             /** @description For a plugin, the keys of its skills the person turned off; empty otherwise. */
             skills_off: string[];
         };
+        /**
+         * @description `preset` or `base_url` names the address to test, at most one; the saved address without
+         *     either. The stored key is used only for the saved address, so another needs `api_key`.
+         */
         SavedProviderTest: {
             api_key?: string | null;
+            base_url?: string | null;
+            preset?: string | null;
         };
         /**
          * @description Where a file an attempt left is now.

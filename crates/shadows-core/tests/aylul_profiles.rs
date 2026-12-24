@@ -101,7 +101,7 @@ async fn seeded() -> World {
     let w = world().await;
     w.app
         .providers()
-        .create_provider("p".into(), provider("Provider"))
+        .create_provider("p".into(), provider("Provider"), None)
         .await
         .unwrap();
     w

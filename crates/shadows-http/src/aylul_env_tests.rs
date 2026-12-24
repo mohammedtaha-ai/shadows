@@ -258,6 +258,7 @@ async fn agent_world(configured: bool, key: bool) -> World {
                         })
                         .collect(),
                 },
+                None,
             )
             .await
             .unwrap();

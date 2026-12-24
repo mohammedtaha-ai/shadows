@@ -93,21 +93,24 @@ impl Agents {
         self.agent(&slug).await
     }
 
-    /// Replaces a provider's configuration, refusing to remove a live agent's default
-    /// model, in one write.
+    /// Replaces a provider's configuration, and its key when one is given, refusing to remove
+    /// a live agent's default model, in one write.
     pub async fn update_provider(
         &self,
         command_id: String,
         slug: &str,
         input: ProviderInput,
+        api_key: Option<String>,
     ) -> Result<Provider, AgentsError> {
         let input = self.providers.validated(input)?;
-        let command = CommandContext::user(
+        let key = self.providers.checked_key(api_key)?;
+        let command = Providers::save_command(
             command_id,
             "provider.update",
             serde_json::json!({"slug": slug, "input": input}),
+            key.as_ref(),
         );
-        let slug = slug.to_owned();
+        let (providers, slug) = (self.providers.clone(), slug.to_owned());
         let slug = self
             .store
             .write(move |conn| {
@@ -121,7 +124,9 @@ impl Agents {
                     Providers::models_in(conn, &slug).await?;
                     let ids: Vec<_> = input.models.iter().map(|m| m.id.clone()).collect();
                     AgentsStore::users_in(conn, &slug, Some(&ids)).await?;
-                    Providers::update_in(conn, &slug, &input).await?;
+                    providers
+                        .update_in(conn, &slug, &input, key.as_ref())
+                        .await?;
                     AgentsStore::record_in(conn, &command, &slug).await?;
                     Ok(slug)
                 })

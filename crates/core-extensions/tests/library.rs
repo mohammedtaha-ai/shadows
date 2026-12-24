@@ -28,7 +28,7 @@ async fn world() -> World {
     }))
     .unwrap();
     providers
-        .create_provider("provider".into(), input)
+        .create_provider("provider".into(), input, None)
         .await
         .unwrap();
     let agents = Agents::new(

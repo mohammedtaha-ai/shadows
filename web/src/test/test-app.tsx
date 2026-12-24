@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { type Root, createRoot } from 'react-dom/client'
 import { expect, vi } from 'vitest'
+import { savePersonAnswer, type Person } from '@/api/person'
 import { BUILT_FOR } from '@/api/protocols.generated'
 import { entryReadFallback } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
@@ -105,8 +106,9 @@ const matchingCore = {
 
 /** Starts the app's real router at `url`, with each `METHOD /path` in
  * `answers` answered as given, `GET /api/version` as a matching Core unless given,
- * and any other request answered 404. */
-export async function startApp(url: string, answers: Record<string, Answer>): Promise<TestApp> {
+ * and any other request answered 404. With `person`, the app follows that person's
+ * language as the real one does; without, it speaks English. */
+export async function startApp(url: string, answers: Record<string, Answer>, person?: Person): Promise<TestApp> {
   const calls: string[] = []
   const urls: string[] = []
   const bodies: unknown[] = []
@@ -154,10 +156,14 @@ export async function startApp(url: string, answers: Record<string, Answer>): Pr
     MotionGlobalConfig.skipAnimations = true
     const { router } = await import('@/router')
     const { RouterProvider } = await import('@tanstack/react-router')
+    const { I18nProvider } = await import('@/i18n')
+    if (person !== undefined) await savePersonAnswer(queryClient, person)
     await act(async () => {
       root.render(
         <QueryClientProvider client={queryClient}>
-          <RouterProvider router={router} />
+          {person === undefined
+            ? <RouterProvider router={router} />
+            : <I18nProvider><RouterProvider router={router} /></I18nProvider>}
         </QueryClientProvider>,
       )
     })

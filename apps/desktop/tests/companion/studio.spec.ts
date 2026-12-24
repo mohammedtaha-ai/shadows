@@ -19,7 +19,7 @@ for (const preset of [
     tilt: 0,
   },
 ])
-  test(preset.name, async ({ page }) => {
+  test(preset.name, { tag: "@exact-pixels" }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.reload();
     const studio = page.getByRole("region", {

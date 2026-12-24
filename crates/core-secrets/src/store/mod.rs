@@ -25,11 +25,18 @@ impl SecretsStore {
     }
 
     pub(super) async fn list(&self, profile: &str) -> Result<Vec<EnvEntry>, StorageError> {
+        Self::list_in(&mut *self.storage.reader().acquire().await?, profile).await
+    }
+
+    pub(super) async fn list_in(
+        conn: &mut SqliteConnection,
+        profile: &str,
+    ) -> Result<Vec<EnvEntry>, StorageError> {
         let rows: Vec<(String, String)> = sqlx::query_as(
             "SELECT name, updated_at FROM secret_env WHERE profile = ? ORDER BY name",
         )
         .bind(profile)
-        .fetch_all(self.storage.reader())
+        .fetch_all(conn)
         .await?;
         Ok(rows
             .into_iter()
@@ -38,12 +45,19 @@ impl SecretsStore {
     }
 
     pub(super) async fn rows(&self, profile: &str) -> Result<Vec<(String, Sealed)>, StorageError> {
+        Self::rows_in(&mut *self.storage.reader().acquire().await?, profile).await
+    }
+
+    pub(super) async fn rows_in(
+        conn: &mut SqliteConnection,
+        profile: &str,
+    ) -> Result<Vec<(String, Sealed)>, StorageError> {
         let rows: Vec<(String, i64, Vec<u8>, Vec<u8>)> = sqlx::query_as(
             "SELECT name, format, nonce, ciphertext FROM secret_env WHERE profile = ? ORDER \
                 BY name",
         )
         .bind(profile)
-        .fetch_all(self.storage.reader())
+        .fetch_all(conn)
         .await?;
         Ok(rows
             .into_iter()
@@ -60,7 +74,7 @@ impl SecretsStore {
             .collect())
     }
 
-    async fn upsert(
+    pub(super) async fn upsert(
         conn: &mut SqliteConnection,
         value: &SealedEnv,
         ts: &str,

@@ -7,6 +7,7 @@ import { speechQuery } from '@/api/speech'
 import { useOpenSettings } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
 import { LevelMeter } from './level-meter'
+import { ProblemText } from './problem-text'
 import type { TalkPhase } from './use-talk'
 
 const SAYS: Record<TalkPhase, keyof typeof voiceMessages.en | ''> = {
@@ -14,6 +15,7 @@ const SAYS: Record<TalkPhase, keyof typeof voiceMessages.en | ''> = {
   listening: 'listeningJustSpeak',
   hearing: 'hearingYou',
   writing: 'writingDownWhatYouSaid',
+  sending: 'sendingWhatYouSaid',
   waiting: 'thinking',
   speaking: 'speakingTalkOverItOrPress',
   failed: '',
@@ -36,7 +38,7 @@ export function TalkButton({ on, onStart, onStop }: { on: boolean; onStart: () =
 export function TalkStrip({ phase, level, problem, onInterrupt, onEnd }: {
   phase: TalkPhase
   level: number
-  problem: string | null
+  problem: Error | null
   onInterrupt: () => void
   onEnd: () => void
 }) {
@@ -44,10 +46,10 @@ export function TalkStrip({ phase, level, problem, onInterrupt, onEnd }: {
   return (
     <section aria-label={t('voiceConversation')} className="flex flex-wrap items-center gap-3 rounded-2xl border border-accent-line/45 bg-accent/15 px-4 py-3 text-sm">
       <LevelMeter level={phase === 'failed' ? 0 : level} />
-      <span className="min-w-48 flex-1">
+      <div className="min-w-48 flex-1">
         <span role="status" className="font-medium">{SAYS[phase] && t(SAYS[phase])}</span>
-        {problem !== null && <span role="status" className="block text-destructive-foreground">{problem}</span>}
-      </span>
+        {problem !== null && <div role="status" className="text-destructive-foreground"><ProblemText problem={problem} /></div>}
+      </div>
       {phase === 'speaking' && <Button type="button" size="sm" variant="outline" onClick={onInterrupt}>{t('stopSpeaking')}</Button>}
       <Button type="button" size="sm" variant="outline" onClick={onEnd}>{t('end')}</Button>
     </section>

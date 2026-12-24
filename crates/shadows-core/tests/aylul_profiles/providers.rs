@@ -13,7 +13,7 @@ async fn provider_slug_rules() {
         assert_eq!(
             w.app
                 .providers()
-                .create_provider(format!("p{i}"), provider(name))
+                .create_provider(format!("p{i}"), provider(name), None)
                 .await
                 .unwrap()
                 .slug,
@@ -23,7 +23,7 @@ async fn provider_slug_rules() {
     let p = w
         .app
         .providers()
-        .create_provider("long".into(), provider(&"a".repeat(40)))
+        .create_provider("long".into(), provider(&"a".repeat(40)), None)
         .await
         .unwrap();
     assert_eq!(p.slug, "a".repeat(29));
@@ -55,7 +55,7 @@ async fn invalid_provider_input_is_refused() {
         assert!(
             w.app
                 .providers()
-                .create_provider(uuid::Uuid::new_v4().to_string(), input)
+                .create_provider(uuid::Uuid::new_v4().to_string(), input, None)
                 .await
                 .is_err()
         );
@@ -71,7 +71,7 @@ async fn invalid_provider_input_is_refused() {
         assert!(
             w.app
                 .providers()
-                .create_provider(uuid::Uuid::new_v4().to_string(), input)
+                .create_provider(uuid::Uuid::new_v4().to_string(), input, None)
                 .await
                 .is_err()
         );
@@ -82,7 +82,7 @@ async fn invalid_provider_input_is_refused() {
         assert!(
             w.app
                 .providers()
-                .create_provider(uuid::Uuid::new_v4().to_string(), input)
+                .create_provider(uuid::Uuid::new_v4().to_string(), input, None)
                 .await
                 .is_err()
         );
@@ -92,7 +92,7 @@ async fn invalid_provider_input_is_refused() {
     assert!(
         w.app
             .providers()
-            .create_provider("local".into(), input)
+            .create_provider("local".into(), input, None)
             .await
             .is_ok()
     );
@@ -113,7 +113,7 @@ async fn preset_supplies_url_and_name() {
     let p = w
         .app
         .providers()
-        .create_provider("preset".into(), input)
+        .create_provider("preset".into(), input, None)
         .await
         .unwrap();
     assert_eq!(p.name, "MiniMax");
@@ -129,7 +129,10 @@ async fn refused(value: serde_json::Value) {
     let w = world().await;
     let input = serde_json::from_value(value).unwrap();
     assert!(matches!(
-        w.app.providers().create_provider("bad".into(), input).await,
+        w.app
+            .providers()
+            .create_provider("bad".into(), input, None)
+            .await,
         Err(shadows_core::ProvidersError::InvalidProfile(_)
             | shadows_core::ProvidersError::InvalidField { .. })
     ));
@@ -160,7 +163,7 @@ async fn label_is_trimmed_and_empty_is_null() {
         let p = w
             .app
             .providers()
-            .create_provider(format!("p{i}"), input)
+            .create_provider(format!("p{i}"), input, None)
             .await
             .unwrap();
         assert_eq!(p.label.as_deref(), expected);
@@ -186,7 +189,7 @@ async fn model_window_defaults_and_is_bounded() {
         let p = w
             .app
             .providers()
-            .create_provider(format!("w{i}"), input)
+            .create_provider(format!("w{i}"), input, None)
             .await
             .unwrap();
         assert_eq!(
@@ -218,7 +221,7 @@ async fn test_is_a_reserved_provider_slug() {
         let p = w
             .app
             .providers()
-            .create_provider(command.into(), provider(name))
+            .create_provider(command.into(), provider(name), None)
             .await
             .unwrap();
         assert_eq!(p.slug, expected);
@@ -226,14 +229,14 @@ async fn test_is_a_reserved_provider_slug() {
     let replay = w
         .app
         .providers()
-        .create_provider("first".into(), provider("Test"))
+        .create_provider("first".into(), provider("Test"), None)
         .await
         .unwrap();
     assert_eq!(replay.slug, "test-2");
     let renamed = w
         .app
         .agents()
-        .update_provider("rename".into(), "test-2", provider("Renamed"))
+        .update_provider("rename".into(), "test-2", provider("Renamed"), None)
         .await
         .unwrap();
     assert_eq!(renamed.slug, "test-2");
@@ -261,7 +264,7 @@ async fn existing_test_provider_keeps_its_identity() {
     let p = w
         .app
         .providers()
-        .create_provider("p".into(), provider("Legacy"))
+        .create_provider("p".into(), provider("Legacy"), None)
         .await
         .unwrap();
     sqlx::query("UPDATE aylul_provider SET slug='test' WHERE slug=?")
@@ -272,7 +275,7 @@ async fn existing_test_provider_keeps_its_identity() {
     let p = w
         .app
         .agents()
-        .update_provider("u".into(), "test", provider("Renamed"))
+        .update_provider("u".into(), "test", provider("Renamed"), None)
         .await
         .unwrap();
     assert_eq!(p.slug, "test");

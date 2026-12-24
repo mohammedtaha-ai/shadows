@@ -89,7 +89,6 @@ it('agent_list_shows_conversations_per_agent', async () => {
 it('provider_form_saves_and_clears_key', async () => {
   const a = open = await startApp('/aylul?settings=providers', { ...table(),
     'POST /api/aylul/providers': () => Response.json(provider, { status: 201 }),
-    'PUT /api/aylul/providers/fixture-provider/key': () => Response.json({ name: 'PROVIDER_API_KEY', updated_at: 'now' }),
   })
   await addProvider(a, 'Custom')
   typeInto(input('Provider name'), 'Test provider')
@@ -97,7 +96,8 @@ it('provider_form_saves_and_clears_key', async () => {
   addModel(a, 'fake-large'); addModel(a, 'fake-small')
   typeInto(input('API key'), 'synthetic-ui-key')
   act(() => saveButton(a)!.click())
-  await until(() => a.calls.includes('PUT /api/aylul/providers/fixture-provider/key'))
+  await until(() => a.calls.includes('POST /api/aylul/providers'))
+  expect(a.bodies).toContainEqual(expect.objectContaining({ base_url: 'https://example.com', api_key: 'synthetic-ui-key' }))
   await until(() => document.querySelector('[aria-label="Saved providers"]') !== null)
   act(() => a.button('Edit')!.click())
   await until(() => input('API key')?.value === '')
@@ -169,7 +169,6 @@ async function addProvider(a: TestApp, name: string) {
 async function savePreset(name: string, china = false) {
   const a = open = await startApp('/aylul?settings=providers', { ...table(),
     'POST /api/aylul/providers': () => Response.json(provider, { status: 201 }),
-    'PUT /api/aylul/providers/fixture-provider/key': () => Response.json({ name: 'PROVIDER_API_KEY', updated_at: 'now' }),
   })
   await addProvider(a, name)
   expect(input('Provider URL')).toBeNull()

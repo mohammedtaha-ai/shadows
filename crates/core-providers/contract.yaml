@@ -54,7 +54,8 @@ shapes:
   ProviderTest:
     api_key: Input only; Debug redacted
   SavedProviderTest:
-    api_key: Optional replacement; Debug redacted
+    preset, base_url: Optional address to test, at most one; the saved address without either
+    api_key: Optional key for that address; required when it is not the saved one; Debug redacted
   ProviderTestOutcome:
     message: Core-owned text; never a provider response body
     truncated: The listing stopped at five pages or at a cursor given twice while the provider said there was more; models holds those read; false otherwise
@@ -71,23 +72,28 @@ functions:
   new: "public: (storage: Arc<Storage>, secrets: Arc<Secrets>) -> Arc<Providers>"
   providers: List providers in creation order with slug tie break; key_set comes from Secrets::provider_key_set.
   provider: Read provider metadata; key_set comes from Secrets::provider_key_set, never a join on secret_env.
-  create_provider: Validate and insert a provider with an immutable generated slug under one replayable command.
-  set_key: Seal the key, then in one write replay or check the provider exists and store it through Secrets::put_in.
+  provider_with_key: public; provider metadata and its decrypted key from one saved version, for probes and harness openings; None when unset or empty.
+  create_provider: Validate and insert a provider with an immutable generated slug, and its key when given, in one write under one replayable command.
+  set_key: Check the key, then in one write replay or check the provider exists and store it through Secrets::put_in.
   remove_key: In one write replay or check the provider exists and remove the key through Secrets::remove_in.
   provider_presets: List the compiled presets in their fixed order.
   test_provider: Ask the provider for models using the supplied key without storing it.
-  test_saved_provider: Test a saved provider with the supplied key, or its stored key; a missing key is AylulKeyMissing.
+  test_saved_provider: Test the given address with the supplied key, or the saved address with the stored key; a missing key is AylulKeyMissing.
   validated: public; the one provider input rule, which Agents::update_provider applies before its write.
+  validate_key: private; the one provider key rule, which every way a key comes in applies before writing or sending.
+  checked_key: public; the key a save carries, checked before its write.
+  save_command: public; the command of one configuration save, with the key's keyed fingerprint only when a key is given.
   preset: private; the one preset lookup by id.
   preset_at: private; the preset whose URL is exactly the base URL, which decides its listing.
   preset_listing: private; where a preset lists its models.
   validate_url: public; https, or http on a loopback host, without credentials or controls.
   models_in: public; a provider's model ids in the caller's write, refusing an unknown provider.
-  update_in: public; replace a known provider in the caller's write.
+  update_in: public; replace a known provider, and its key when given, in the caller's write; refuses a new address without a key while one is stored.
   delete_in: public; remove a known provider and its key scope in the caller's write.
 
 called_by_other_services:
-  validated: Agents::update_provider normalizes the input before its write.
+  validated, checked_key, save_command: Agents::update_provider prepares the save before its write.
+  provider_with_key: Harness opens a session with the address and its key.
   models_in: Agents proves a provider exists and offers a model inside its write.
   update_in: Agents::update_provider writes the provider after its in-use check.
   delete_in: Agents::delete_provider removes the provider after its in-use check.
@@ -109,9 +115,17 @@ obligations:
     tested_by: [custom_without_model_list_is_ok_unlisted]
   - rule: Each listing reads its window field; OpenRouter keeps tool models only.
     tested_by: [anthropic_list_reads_max_input_tokens, minimax_list_has_no_windows, deepseek_list_reads_context_window, moonshot_list_reads_context_length, openrouter_list_keeps_tool_models]
-  - rule: New probes require exactly one valid preset or URL and a nonempty key.
-    tested_by: [invalid_probe_input_is_refused]
-  - rule: A saved test uses the stored key unless one is supplied, writes nothing, and names a missing key.
+  - rule: New probes require exactly one valid preset or URL and a usable key.
+    tested_by: [invalid_probe_input_is_refused, an_unusable_key_is_refused_wherever_it_comes_in]
+  - rule: A stored key belongs to the address it was saved for. An address other than the saved one needs its own key, to save or to test; without it both are refused on api_key before any write or request, and the saved address and key stay. Only the person removes a key, through remove_key or by deleting the provider. A client that puts a new address first and its key after is refused at the first request.
+    tested_by: [a_new_address_needs_its_own_key, a_saved_key_stays_with_its_address, a_saved_test_sends_each_key_to_its_own_address]
+  - rule: A save writes the configuration and its key together or not at all, under one command id that covers both.
+    tested_by: [one_command_creates_a_provider_with_its_key, one_command_saves_an_address_with_its_key, a_refused_save_keeps_the_address_and_its_key, invalid_configuration_writes_no_provider_or_command, a_save_without_a_key_keeps_its_fingerprint]
+  - rule: An address is read with its own key, whatever saves run beside the read.
+    tested_by: [an_address_is_read_with_its_own_key, concurrent_saves_end_with_one_address_and_its_own_key]
+  - rule: A key that is empty, blank or holds a control character is refused on api_key wherever it comes in, before any write or request. Secrets keeps its wider rule for every other value.
+    tested_by: [an_unusable_key_is_refused_wherever_it_comes_in, blank_and_multi_line_values_are_kept_as_they_are]
+  - rule: A saved test writes nothing and names a missing key.
     tested_by: [saved_test_uses_the_stored_key]
   - rule: Each model window defaults to 200000 and is within 1000..=10000000.
     tested_by: [model_window_defaults_and_is_bounded]

@@ -15,7 +15,9 @@ export function PermissionCard({ entry, projectId }: { entry: ThreadEntry; proje
   const waiting = useQuery({ ...waitingPermissionsQuery, enabled: requestId !== null })
   const request = waiting.error === null && waiting.data !== undefined ? matchingPermission(entry, waiting.data) : undefined
   return (
-    <section aria-label={t('permissionRequest')} className="surface-glow space-y-3 rounded-lg p-4">
+    // Focusable, for a link that lands on this request.
+    <section aria-label={t('permissionRequest')} tabIndex={-1} data-permission-request
+      className="surface-glow space-y-3 rounded-lg p-4 outline-none focus:ring-2 focus:ring-ring/60">
       <PermissionAnswer key={requestId} request={request}>
         <p dir="auto" className="text-sm font-medium whitespace-pre-wrap">{entry.body}</p>
         {waiting.isPending && requestId !== null && (
@@ -24,7 +26,7 @@ export function PermissionCard({ entry, projectId }: { entry: ThreadEntry; proje
         {!request && waiting.isSuccess && (
           <p className="text-xs text-muted-foreground">{t('requestGone')}</p>
         )}
-        {waiting.error && <ErrorLine error={waiting.error} />}
+        {waiting.error && <ErrorLine error={waiting.error} onRetry={waiting.isFetching ? undefined : () => void waiting.refetch()} />}
       </PermissionAnswer>
     </section>
   )

@@ -55,6 +55,20 @@ impl EnvWrite {
     }
 }
 
+/// A provider key that passed its checks and is not sealed yet: a seal binds the
+/// provider's slug, and a new provider's slug is chosen inside the write.
+pub struct ProviderKey {
+    value: String,
+    value_mac: String,
+}
+
+impl ProviderKey {
+    /// The keyed value fingerprint for the owning command's replay record.
+    pub fn value_mac(&self) -> &str {
+        &self.value_mac
+    }
+}
+
 /// One removal under its user command, ready for a write transaction.
 pub struct EnvRemoval {
     command: CommandContext,
@@ -168,6 +182,10 @@ fn validate_value(name: &str, value: &str) -> Result<(), SecretsError> {
         return Err(SecretsError::ValueInvalid(name.into()));
     }
     Ok(())
+}
+
+fn holds_provider_key(entries: &[EnvEntry]) -> bool {
+    entries.iter().any(|entry| entry.name == PROVIDER_KEY_NAME)
 }
 
 fn aad(profile: &str, name: &str) -> Vec<u8> {
@@ -348,6 +366,31 @@ impl Secrets {
         self.env_write(command_id, &scope, PROVIDER_KEY_NAME, value)
     }
 
+    /// Checks the master key and the value before any transaction, so a refused key never
+    /// reaches one.
+    pub fn provider_key(&self, value: String) -> Result<ProviderKey, SecretsError> {
+        let keys = self.keys()?;
+        validate_value(PROVIDER_KEY_NAME, &value)?;
+        Ok(ProviderKey {
+            value_mac: keys.value_mac(&value),
+            value,
+        })
+    }
+
+    /// Seals `key` for `provider` and stores it inside the caller's write. The caller's own
+    /// command is its only record, so that command names the key by `value_mac`.
+    pub async fn put_provider_key_in(
+        &self,
+        conn: &mut sqlx::SqliteConnection,
+        provider: &str,
+        key: &ProviderKey,
+    ) -> Result<(), SecretsError> {
+        let scope = Self::provider_scope(provider);
+        let sealed = self.seal(&scope, PROVIDER_KEY_NAME, &key.value)?;
+        store::SecretsStore::upsert(conn, &sealed, &Storage::now()).await?;
+        Ok(())
+    }
+
     /// Checks the key and the name's shape, and builds the `secret_env.remove` command.
     pub fn env_removal(
         &self,
@@ -447,14 +490,17 @@ impl Secrets {
         store::SecretsStore::remove_scope_in(conn, scope).await
     }
 
-    /// A provider's key in clear, for the harness only. `None` when unset or empty.
-    pub async fn resolve_provider_key(
+    /// A provider's key in clear, inside the caller's read snapshot, so the caller can read
+    /// the address it belongs to from the same one. `None` when unset or empty.
+    pub async fn resolve_provider_key_in(
         &self,
+        conn: &mut sqlx::SqliteConnection,
         provider: &str,
     ) -> Result<Option<String>, SecretsError> {
-        Ok(self
-            .resolve_env(&Self::provider_scope(provider))
-            .await?
+        let keys = self.keys()?;
+        let scope = Self::provider_scope(provider);
+        let rows = store::SecretsStore::rows_in(conn, &scope).await?;
+        Ok(Self::open_env(keys, &scope, rows)?
             .into_iter()
             .find(|(name, _)| name == PROVIDER_KEY_NAME)
             .map(|(_, key)| key)
@@ -515,23 +561,39 @@ impl Secrets {
     }
 
     pub async fn provider_key_set(&self, provider: &str) -> Result<bool, SecretsError> {
-        Ok(self
-            .store
-            .list(&Self::provider_scope(provider))
-            .await?
-            .iter()
-            .any(|e| e.name == PROVIDER_KEY_NAME))
+        let stored = self.store.list(&Self::provider_scope(provider)).await?;
+        Ok(holds_provider_key(&stored))
+    }
+
+    /// `provider_key_set` inside the caller's write, so no key lands between the answer and
+    /// what the caller does with it.
+    pub async fn provider_key_set_in(
+        conn: &mut sqlx::SqliteConnection,
+        provider: &str,
+    ) -> Result<bool, core_db::StorageError> {
+        let scope = Self::provider_scope(provider);
+        let stored = store::SecretsStore::list_in(conn, &scope).await?;
+        Ok(holds_provider_key(&stored))
     }
 
     pub async fn resolve_env(&self, profile: &str) -> Result<Vec<(String, String)>, SecretsError> {
         let keys = self.keys()?;
         let rows = self.store.rows(profile).await?;
+        Self::open_env(keys, profile, rows)
+    }
+
+    /// `open_rows` for a scope whose names reach an agent's environment.
+    fn open_env(
+        keys: &Keys,
+        scope: &str,
+        rows: Vec<(String, Sealed)>,
+    ) -> Result<Vec<(String, String)>, SecretsError> {
         // Before any value opens: a row moved onto a routing name no longer decrypts, and the
         // refusal names the rule it breaks, not the damage.
         if let Some((name, _)) = rows.iter().find(|(name, _)| Self::reserved_env_name(name)) {
             return Err(SecretsError::NameReserved(name.clone()));
         }
-        Self::open_rows(keys, profile, rows)
+        Self::open_rows(keys, scope, rows)
     }
 
     fn open_rows(

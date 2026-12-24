@@ -212,6 +212,19 @@ async fn empty_nul_and_oversized_values_are_refused() {
     w.storage.close().await.unwrap();
 }
 
+/// An agent's or project's variable is its program's own text, unlike a provider key.
+#[tokio::test]
+async fn blank_and_multi_line_values_are_kept_as_they_are() {
+    let w = world().await;
+    for value in [" ", "\t", "\n", "first\r\nsecond\n", "abc\u{7f}"] {
+        set(&w, value, "API_KEY", value).await;
+        let stored = w.secrets.resolve_env("aylul").await.unwrap();
+        assert_eq!(stored, [("API_KEY".to_owned(), value.to_owned())]);
+    }
+
+    w.storage.close().await.unwrap();
+}
+
 #[tokio::test]
 async fn no_key_refuses_every_method() {
     let w = world().await;

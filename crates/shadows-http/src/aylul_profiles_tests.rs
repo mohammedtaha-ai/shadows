@@ -43,6 +43,7 @@ async fn seed(w: &World, name: &str) {
             .create_provider(
                 "seed-provider".into(),
                 serde_json::from_value(provider()).unwrap(),
+                None,
             )
             .await
             .unwrap();
@@ -89,11 +90,38 @@ async fn provider_crud_and_key_never_echoed() {
     update["command_id"] = "update".into();
     update["name"] = "Renamed".into();
     assert_eq!(
-        call(&w, "PUT", "/api/aylul/providers/test-2", update)
+        call(&w, "PUT", "/api/aylul/providers/test-2", update.clone())
             .await
             .1["slug"],
         "test-2"
     );
+    // The key travels with the configuration, and a new address needs it.
+    update["command_id"] = "move".into();
+    update["base_url"] = "https://other.example".into();
+    let (status, refusal) = call(&w, "PUT", "/api/aylul/providers/test-2", update.clone()).await;
+    assert_eq!(status, 400);
+    assert_eq!(
+        (&refusal["code"], &refusal["field"]),
+        (&json!("PROFILE_INVALID"), &json!("api_key"))
+    );
+    update["api_key"] = "synthetic-moved-secret".into();
+    let (status, moved) = call(&w, "PUT", "/api/aylul/providers/test-2", update.clone()).await;
+    assert_eq!(status, 200);
+    assert_eq!(moved["key_set"], true);
+    assert!(!moved.to_string().contains("synthetic-moved-secret"));
+    update["api_key"] = json!({"nested":"synthetic-moved-secret"});
+    let (status, unread) = call(&w, "PUT", "/api/aylul/providers/test-2", update).await;
+    assert_eq!(status, 400);
+    assert!(!unread.to_string().contains("synthetic-moved-secret"));
+    // A saved test passes the address shown: another one is not tested with the saved key.
+    let (status, refusal) = call(
+        &w,
+        "POST",
+        "/api/aylul/providers/test-2/test",
+        json!({"base_url":"http://127.0.0.1:9"}),
+    )
+    .await;
+    assert_eq!((status, &refusal["field"]), (400, &json!("api_key")));
     assert_eq!(
         call(
             &w,

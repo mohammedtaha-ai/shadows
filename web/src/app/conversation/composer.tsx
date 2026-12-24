@@ -14,7 +14,7 @@ import { conversationMessages } from './conversation-messages'
 import { ErrorLine } from '../error-line'
 import { useOpenSettings } from '@/app/navigation'
 import { MarkChips, marksSent, prepareMarks, usePageMarks, type PreparedMarks } from '@/app/page-marks'
-import { type HeardReply, TalkButton, TalkStrip, useDictation, useTalk } from '@/app/voice'
+import { type Handover, type HeardReply, TalkButton, TalkStrip, useDictation, useTalk, useUnsentWords } from '@/app/voice'
 import { type CarriedSend } from './carried-send'
 import { type PendingImage } from './upload-images'
 import { AYLUL_HARNESS } from './cli-picker'
@@ -24,7 +24,7 @@ import { draftEffort } from './draft-session'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
 import { ComposerTools } from './composer-tools'
 import { FocusChip, type PointedTask } from './focus-chip'
-import { keepText, keptDraft } from './kept-drafts'
+import { keepText } from './kept-drafts'
 import { type SessionCommand, sessionCommand } from './session-commands'
 import { slashMatches } from './slash-filter'
 import { SlashMenu } from './slash-menu'
@@ -32,6 +32,7 @@ import { effortsKnown, sendable, withModel } from './turn-settings'
 import { useDictation as useLocalDictation } from './use-dictation'
 import { DictationButton, ReadAloudButton } from './voice-buttons'
 import { useSessionSettings } from './use-session-settings'
+import { useUnsentMessage } from './unsent-message'
 import { useImages } from './use-images'
 import { useSend } from './use-send'
 import { useStop } from './use-stop'
@@ -134,12 +135,12 @@ export function Composer({
   const threadId = 'threadId' in to ? to.threadId : null
   const companionProblem=useCompanionSendProblem(threadId)
   const place = 'draft' in to ? to.place : null
-  const [prompt, setPrompt] = useState(() => carried?.text ?? (place === null ? '' : keptDraft(place)?.text ?? ''))
+  const { message: unsentMessage, text: prompt, setText: setPrompt, planId: continuedPlan, clearPlan } = useUnsentMessage(threadId, place, carried)
   useEffect(() => {
     if (place !== null) keepText(place, prompt)
   }, [place, prompt])
+  const unsent = useUnsentWords(prompt, setPrompt, unsentMessage.waiting)
   const [carriedError, setCarriedError] = useState(carried?.error ?? null)
-  const [continuedPlan, setContinuedPlan] = useState(carried?.planId)
   const planId = 'draft' in to ? to.planId : continuedPlan
 
   const marked = usePageMarks()
@@ -147,16 +148,18 @@ export function Composer({
   const [preparing, setPreparing] = useState(false)
 
   // Image callbacks run on delivery, after the selection hook has been composed.
-  const { deliver, clearAttempt, sending, inFlight, error: sendError, anchorRecovery } = useSend({
-    to, threadId, running, initialAttempt: carried?.attempt,
+  const { deliver, clearAttempt, sending, inFlight, boxInFlight, error: sendError, anchorRecovery } = useSend({
+    to, threadId, running, unsent: unsentMessage, keep: unsent.keep,
     imagesChanged: () => imagesChanged(),
     dropImages: sent => dropImages(sent),
-    clearPrompt: () => {
-      setPrompt('')
+    clearPrompt: ({ words, spoken }) => {
+      if (spoken) unsent.sent(words)
+      // What joined the box while its text was on its way is not sent yet.
+      else setPrompt(now => now.startsWith(words) ? now.slice(words.length).trimStart() : now)
       if (sentMarks.current !== null) marksSent(sentMarks.current)
       sentMarks.current = null
     },
-    clearContinuedPlan: () => setContinuedPlan(undefined),
+    clearContinuedPlan: clearPlan,
     onStarted,
   })
 
@@ -187,26 +190,25 @@ export function Composer({
     setPrompt(text)
     setHint(command.hint === null ? null : { text, hint: command.hint })
   }
-  const act = (command: SessionCommand) => {
-    if (command.kind === 'unknown') return setCarriedError(new Error(command.message))
+  /** Answers whether the command was carried out; the box is emptied only of one typed there. */
+  const act = (command: SessionCommand, spoken: boolean): boolean => {
+    const refuse = (message: string) => { setCarriedError(new Error(message)); return false }
+    if (command.kind === 'unknown') return refuse(command.message)
     // No pickers without a session, and the effort picker waits, as it does
     // for the menu, until the session holds the chosen model.
-    if (choices === null || settings === null) {
-      return setCarriedError(new Error(t('sessionNotReady')))
-    }
-    if (command.setting === 'effort' && !effortsKnown(menuChoices ?? choices, settings.model)) {
-      return setCarriedError(new Error(t('effortsKnownOnce')))
-    }
+    if (choices === null || settings === null) return refuse(t('sessionNotReady'))
+    if (command.setting === 'effort' && !effortsKnown(menuChoices ?? choices, settings.model)) return refuse(t('effortsKnownOnce'))
     setCarriedError(null)
-    setPrompt('')
-    if (command.kind === 'open') return setOpened(command.setting)
-    if (command.setting === 'model') choose(withModel(menuChoices ?? choices, settings, command.id))
+    if (!spoken) setPrompt('')
+    if (command.kind === 'open') setOpened(command.setting)
+    else if (command.setting === 'model') choose(withModel(menuChoices ?? choices, settings, command.id))
     else choose({ ...settings, effort: command.id })
+    return true
   }
 
   const choices = session.state === 'ready' ? session.choices : null
   const { images, imageReason, filePicker, add: addImages, pick: pickPhotos, retry, remove, drop: dropImages, imagesChanged } = useImages(
-    choices, threadId, inFlight, clearAttempt, setCarriedError, carried?.images,
+    choices, threadId, boxInFlight, clearAttempt, setCarriedError, carried?.images,
   )
   const busy = sending || running !== null
   const { settings, note, choose: chooseSetting, switching, error: settingsError, resetError: resetSettingsError } =
@@ -235,32 +237,45 @@ export function Composer({
     !images.some(image => image.error !== undefined) && (anchorRecovery === null || running === null)
   const canSend = canSendText(prompt)
 
-  /** Sends the box's text, or `said`; answers whether it was taken. */
-  const submit = (withoutAnchor = false, said?: string) => {
-    const typed = said ?? prompt
-    const command = sessionCommand(typed, menuChoices, t)
-    if (command !== null) { act(command); return true }
-    const text = typed.trim()
-    if (!canSendText(typed)) return false
-    if (settings === null) return false
+  /** Hands `words` over to be sent: the box's text, or what was said aloud. Spoken words leave
+   * the box alone, and wait in it when they could not be sent. */
+  const handOver = (words: string, { withoutAnchor = false, spoken = false } = {}): Handover => {
+    const command = sessionCommand(words, menuChoices, t)
+    if (command !== null) {
+      if (!act(command, spoken) && spoken) unsent.keep(words)
+      return { kind: 'handled' }
+    }
+    if (settings === null || !canSendText(words)) {
+      const lasting = session.state === 'failed' || images.some(image => image.error !== undefined) ||
+        (choices !== null && settings !== null && !sendable(choices, settings))
+      return { kind: 'refused', passing: !lasting }
+    }
     setSlashFromMenu(false)
     setCarriedError(null)
     resetSettingsError()
-    if (marked.length === 0) {
-      sentMarks.current = null
-      deliver({ text, settings, pointed, planId, images }, withoutAnchor)
-      return true
+    const message = { text: words.trim(), settings, pointed, planId, images, words, spoken }
+    const sendMarked = async () => {
+      // The page's marks go with the person's words: their picture is taken now, as they stand.
+      setPreparing(true)
+      try {
+        const marks = await prepareMarks()
+        sentMarks.current = marks
+        const text = [message.text, marks?.text].filter(Boolean).join('\n\n')
+        const pictures = imageReason === null ? marks?.images ?? [] : []
+        return deliver({ ...message, text, images: [...images, ...pictures] }, withoutAnchor)
+      } catch (error) {
+        setCarriedError(error as Error)
+        if (spoken) unsent.keep(words)
+        return 'failed'
+      } finally {
+        setPreparing(false)
+      }
     }
-    // The page's marks go with the person's words: their picture is taken now, as they stand.
-    setPreparing(true)
-    void prepareMarks().then(marks => {
-      sentMarks.current = marks
-      const words = [text, marks?.text].filter(Boolean).join('\n\n')
-      const pictures = imageReason === null ? marks?.images ?? [] : []
-      deliver({ text: words, settings, pointed, planId, images: [...images, ...pictures] }, withoutAnchor)
-    }).catch(setCarriedError).finally(() => setPreparing(false))
-    return true
+    if (marked.length === 0) sentMarks.current = null
+    return { kind: 'accepted', delivery: marked.length === 0 ? deliver(message, withoutAnchor) : sendMarked() }
   }
+  /** Sends what is typed; answers whether it was taken. */
+  const submit = (withoutAnchor = false, typed = prompt) => handOver(typed, { withoutAnchor }).kind !== 'refused'
   useComposerInbox({
     receive: ({ text, images: offered }) => {
       clearAttempt()
@@ -279,7 +294,11 @@ export function Composer({
     if (send) submit(false, text)
     else requestAnimationFrame(() => messageBox.current?.focus())
   })
-  const talk = useTalk(heard ?? UNHEARD, words => submit(false, words))
+  const talk = useTalk(heard ?? UNHEARD, {
+    running: running?.id ?? null,
+    send: words => handOver(words, { spoken: true }),
+    keep: unsent.keep,
+  })
 
   useEffect(() => {
     if (!talk.on) return
@@ -320,7 +339,7 @@ export function Composer({
           multiple
           hidden
           aria-label={t('addPhotos')}
-          disabled={imageReason !== null || inFlight}
+          disabled={imageReason !== null || boxInFlight}
           onChange={e => { addImages(Array.from(e.target.files ?? [])); e.target.value = '' }}
         />
         <RequestWait pending={inFlight || switching || stopping} requestKey={stopping?'stop':switching?'settings':'send'} />
@@ -339,7 +358,7 @@ export function Composer({
         <ComposerInput input={{
               ref: messageBox,
               value: prompt,
-              readOnly: inFlight,
+              readOnly: boxInFlight,
               onPaste: e => {
                 const files = Array.from(e.clipboardData.files).filter(file => file.type.startsWith('image/'))
                 if (files.length === 0) return

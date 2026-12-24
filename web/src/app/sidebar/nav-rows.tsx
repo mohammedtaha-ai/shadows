@@ -15,7 +15,7 @@ import {
   DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useOpenPalette } from '@/app/command-palette'
-import { useWaitingTotal } from '@/app/home'
+import { NeedsMark, useNeeds } from '@/app/home'
 import { useOpenSettings } from '@/app/navigation'
 import { useOpenNewProject } from '@/app/new-project'
 import { projectMessages } from '@/app/project/messages'
@@ -169,11 +169,11 @@ function MoreMenu({ project }: { project: Project | undefined }) {
 /** Read when the menu opens: what waits in every project together. */
 function TodayItem() {
   const t = useMessages(sidebarMessages)
-  const waiting = useWaitingTotal()
+  const { count, pending, error } = useNeeds()
   return (
     <DropdownMenuLinkItem render={<Link to="/today" />}>
       <Sun aria-hidden />{t('today')}
-      {waiting > 0 && <span className="ms-auto text-xs text-warning">{waiting}</span>}
+      <NeedsMark count={count} pending={pending} error={error} />
     </DropdownMenuLinkItem>
   )
 }
@@ -183,7 +183,7 @@ const GROUP_ICONS = { design: PencilRuler, plan: Route } as const
 function ProjectPages({ project }: { project: Project }) {
   const t = useMessages(sidebarMessages)
   const page = useMessages(projectMessages)
-  const waiting = useQuery(waitingQuery(project.id)).data?.items.length ?? 0
+  const waiting = useQuery(waitingQuery(project.id))
   const params = { projectId: project.id }
   return (
     <DropdownMenuGroup>
@@ -196,7 +196,7 @@ function ProjectPages({ project }: { project: Project }) {
       </DropdownMenuLinkItem>
       <DropdownMenuLinkItem render={<Link to="/projects/$projectId/waiting" params={params} />}>
         <Clock aria-hidden />{t('waitingForYou')}
-        {waiting > 0 && <span className="ms-auto text-xs text-warning">{waiting}</span>}
+        <NeedsMark count={waiting.data?.items.length ?? 0} pending={waiting.isPending} error={waiting.error} />
       </DropdownMenuLinkItem>
       {PAGE_GROUPS.map(group => {
         const Icon = GROUP_ICONS[group.id]

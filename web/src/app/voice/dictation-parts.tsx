@@ -9,13 +9,14 @@ import { useOpenSettings } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { LevelMeter } from './level-meter'
+import { ProblemText } from './problem-text'
 
 export type Phase = 'idle' | 'opening' | 'recording' | 'writing'
 
 export function DictationStrip({ phase, level, problem, onSend, onClose }: {
   phase: Phase
   level: number
-  problem: string | null
+  problem: Error | null
   /** Absent where words are only ever written into the box. */
   onSend: (() => void) | null
   onClose: () => void
@@ -24,12 +25,12 @@ export function DictationStrip({ phase, level, problem, onSend, onClose }: {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-accent-line/35 bg-accent/10 px-3 py-2 text-sm">
       {phase === 'recording' && <LevelMeter level={level} />}
-      <span role="status" className="min-w-48 flex-1">
+      <div role="status" className="min-w-48 flex-1">
         {phase === 'opening' && t('openingTheMicrophone')}
         {phase === 'recording' && t('listeningPressTheSquareToStop')}
         {phase === 'writing' && t('writingDownWhatYouSaid')}
-        {phase === 'idle' && problem}
-      </span>
+        {phase === 'idle' && problem !== null && <ProblemText problem={problem} />}
+      </div>
       {phase === 'recording' && onSend !== null && <Button type="button" size="sm" onClick={onSend}>{t('stopAndSend')}</Button>}
       <Button type="button" size="icon-sm" variant="ghost" aria-label={phase === 'idle' ? t('dismiss') : t('cancel')} onClick={onClose}>
         <X aria-hidden />

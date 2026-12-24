@@ -13,6 +13,7 @@ import { Ltr, useMessages } from '@/i18n'
 import { homeMessages } from '../home-messages'
 import { ProjectsGate } from '../projects-gate'
 import { StageLine } from '../project/stage-track'
+import { NeedsMark } from './needs-mark'
 
 export function ProjectsPage() {
   const t = useMessages(homeMessages)
@@ -45,7 +46,8 @@ export function ProjectCard({ project }: { project: Project }) {
   const { id: projectId } = project
   const stage = useQuery(stageQuery(projectId)).data
   const threads = useQuery(threadsQuery(projectId)).data
-  const waiting = useQuery(waitingQuery(projectId)).data?.items.length ?? 0
+  const queue = useQuery(waitingQuery(projectId))
+  const waiting = queue.data?.items.length ?? 0
   return (
     <Panel className="flex min-w-0 flex-col justify-between gap-4 p-4">
       <div className="space-y-1">
@@ -55,7 +57,8 @@ export function ProjectCard({ project }: { project: Project }) {
               {project.name}
             </Link>
           </h2>
-          {waiting > 0 && <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-2xs font-medium text-warning">{t('waitingCount', { n: waiting })}</span>}
+          {queue.error !== null ? <NeedsMark count={waiting} pending={false} error={queue.error} />
+            : waiting > 0 && <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-2xs font-medium text-warning">{t('waitingCount', { n: waiting })}</span>}
         </div>
         {project.directory && (
           <p className="truncate font-mono text-xs text-muted-foreground" title={project.directory}>

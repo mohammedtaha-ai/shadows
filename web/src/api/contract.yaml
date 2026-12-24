@@ -683,8 +683,7 @@ aylul_configuration:
   agentsQuery: "['aylul-agents']; hidden project id with live agents"
   agentThreadsQuery: "['aylul-agent', slug, 'threads']; newest conversations; not polled, the AYLUL project stream refreshes it"
   agentEnvQuery: "['aylul-agent', slug, 'env']; names and timestamps only"
-  saveProvider: Create or update metadata with a caller-owned command id.
-  setProviderKey: Send a write-only value; receive metadata only.
+  saveProvider: Create or update metadata, with a write-only key when given, in one request with a caller-owned command id.
   removeProviderKey: Remove a key with a caller-owned command id.
   saveAgent: Create or update agent configuration with a caller-owned command id.
   deleteAgent: Soft deletion; history stays readable.
@@ -702,7 +701,7 @@ profile_schema: Provider models have per-model context windows; generated schema
 provider_setup:
   providerPresetsQuery: "GET /api/aylul/provider-presets; ['aylul-provider-presets']; staleTime Infinity"
   testProvider: "POST /api/aylul/providers/test with typed key and preset or Custom URL; no command id, no persistence"
-  testSavedProvider: "POST /api/aylul/providers/{slug}/test; omit key to test the stored secret; no secret in query keys"
+  testSavedProvider: "POST /api/aylul/providers/{slug}/test; names the address to test; omit key to test the stored secret, which Core allows for the saved address only; no secret in query keys"
 person:
   personQuery: "GET /api/me; ['person']"
   savePerson: "PATCH /api/me; PersonPatch aliases the generated PersonPatch; only supplied fields plus caller command id are sent; omitted fields stay stored, null clears a name or language, theme cannot be null; Core returns the whole person"
@@ -751,7 +750,7 @@ session_cache:
   owner: sessions.ts
   keys: "sessionKeys choices and commands preserve ['threads', threadId, 'session'/'commands']"
   reads: "sessionQuery opens once with no retry or focus refetch; commandsQuery is disabled and never stale"
-  frames: "replaceChoices ignores intermediate opening frames; replaceCommands stores the supplied stream list; reopenSession clears commands then resets the session"
+  frames: "replaceChoices ignores intermediate opening frames; after an answer that moved the model, a frame naming another model is not trusted until the stream shows the move: the session is read again, never set, and its answer stands; replaceCommands stores the supplied stream list; reopenSession clears commands then resets the session"
   saveSessionAnswer: "writeSaved cancels the exact in-flight session read before storing model, effort or mode mutation answers"
 
 profile_cache:

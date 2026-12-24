@@ -86,6 +86,7 @@ pub(super) async fn world_with_provider(
                     })
                     .collect(),
             },
+            None,
         )
         .await
         .unwrap();

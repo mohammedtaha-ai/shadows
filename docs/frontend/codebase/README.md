@@ -74,7 +74,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `extensions` | `app/extensions/**` | `app/extensions/extensions-page.tsx, app/extensions/add-ons-page.tsx, app/extensions/library-page.tsx` | `app/extensions/contract.yaml` | `api, ui, shared, navigation, i18n` |
 | `browser` | `app/browser/**` | `app/browser/index.ts, app/browser/browser-panel.tsx` | `-` | `ui, desktop, panels, conversation, page-marks, i18n` |
 | `page-marks` | `app/page-marks/**` | `app/page-marks/index.ts` | `-` | `ui, desktop, i18n` |
-| `voice` | `app/voice/**` | `app/voice/index.ts` | `app/voice/contract.yaml` | `api, ui, navigation, i18n` |
+| `voice` | `app/voice/**` | `app/voice/index.ts` | `app/voice/contract.yaml` | `api, ui, shared, navigation, i18n` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
 | `i18n` | `i18n/**` | `i18n/index.ts` | `i18n/contract.yaml` | `api` |
 | `api` | `api/**` | `api/*` | `api/contract.yaml` | `-` |
@@ -95,7 +95,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation, i18n, voice` |
 | `workflows` | `app/workflows/**` | `app/workflows/index.ts, app/workflows/plan-state.ts, app/workflows/plan-page.tsx, app/workflows/plan-map.tsx, app/workflows/flow-theme.ts` | `app/workflows/contract.yaml` | `api, ui, shared, stream, agreements, i18n` |
 | `tasks` | `app/tasks/**` | `app/tasks/task-page.tsx, app/tasks/diff-tab.tsx` | `app/tasks/contract.yaml` | `api, ui, shared, stream, conversation, i18n` |
-| `test-support` | `test/**, architecture.test.ts, architecture.fixtures.ts, codemap.test.ts` | `test/**, architecture.fixtures.ts` | `-` | `composition, api, stream, desktop, ui, shared` |
+| `test-support` | `test/**, architecture.test.ts, architecture.fixtures.ts, codemap.test.ts` | `test/**, architecture.fixtures.ts` | `-` | `composition, api, stream, desktop, ui, shared, i18n` |
 
 The two `startup.ts` entries expose only pre-readiness dependencies; their static
 import graphs, and `main.tsx`'s, cannot reach `api/transport/index.ts`. Route modules listed
@@ -282,6 +282,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/deleted-conversation.tsx` | Readable history of a removed conversation | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/draft.tsx` | Render the draft conversation routes | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/kept-drafts.ts` | Holds an unsent draft's words in the tab's memory until the person returns | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/unsent-message.ts` | Holds what an open conversation's message box has unsent, in the tab's memory | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/project-picker.tsx` | Picks the project a new conversation starts in | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/setting-menu.tsx` | One session setting as a menu | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/composer-tools.tsx` | Controls at the start of the message box's foot | `web/src/app/conversation/contract.yaml` |
@@ -522,6 +523,11 @@ it is that folder's `contract.yaml`.
 | `web/src/app/voice/read-aloud.tsx` | Reading one reply aloud | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/use-talk.ts` | A spoken conversation | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/talk-parts.tsx` | Talk controls | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/write-down.ts` | A recording as words, through passing failures | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/try-again.ts` | Bounded tries that can be ended | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/use-unsent-words.ts` | Spoken words waiting in a message box | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/voice-error.ts` | Named voice failures | `web/src/app/voice/contract.yaml` |
+| `web/src/app/voice/problem-text.tsx` | Why the voice stopped, in the reader's language | `web/src/app/voice/contract.yaml` |
 | `web/src/app/settings/sections/agents.tsx` | Agent settings navigation | `web/src/app/settings/contract.yaml` |
 | `web/src/app/settings/account-actions.ts` | Account state action selection | `web/src/app/settings/contract.yaml` |
 | `web/src/app/settings/you-card.tsx` | Person name editing | `web/src/app/settings/contract.yaml` |
@@ -710,6 +716,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/home/ago.ts` | How long ago an instant was, in the chosen language | `web/src/app/home/today.tsx` |
 | `web/src/app/home/feed.ts` | What waits or runs in every project | `web/src/app/home/today.tsx` |
 | `web/src/app/home/index.ts` | Expose app/home public capabilities | `web/src/app/home/today.tsx` |
+| `web/src/app/home/needs-mark.tsx` | The count of what waits as a small mark | `web/src/app/home/today.tsx` |
+| `web/src/app/home/permission-row.tsx` | A permission request as a row that leads to it | `web/src/app/home/today.tsx` |
 | `web/src/app/home/projects-page.tsx` | Every project with the ways into it | `web/src/app/home/projects-page.tsx` |
 | `web/src/app/home/rows.tsx` | A waiting item or an executor run as a row | `web/src/app/home/today.tsx` |
 | `web/src/app/home/section.tsx` | One titled block of a glance page | `web/src/app/home/today.tsx` |

@@ -1,4 +1,5 @@
 // One job: the open microphone: its loudness and the recordings taken from it.
+import { VoiceError } from './voice-error'
 import { toWav } from './wav'
 
 export class Microphone {
@@ -20,7 +21,7 @@ export class Microphone {
 
   static async open(): Promise<Microphone> {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      throw new Error('This window cannot record. Open Shadows on this machine or over https.')
+      throw new VoiceError('cannotRecord')
     }
     try {
       return new Microphone(await navigator.mediaDevices.getUserMedia({
@@ -28,8 +29,7 @@ export class Microphone {
       }))
     } catch (error) {
       const name = error instanceof DOMException ? error.name : ''
-      throw new Error(name === 'NotFoundError' ? 'No microphone was found.'
-        : 'The microphone is blocked. Allow it for this page, then press again.', { cause: error })
+      throw new VoiceError(name === 'NotFoundError' ? 'noMicrophone' : 'microphoneBlocked', { cause: error })
     }
   }
 
@@ -54,7 +54,8 @@ export class Microphone {
   /** The recording, in the browser's own format, or as WAV for a provider that takes no other. */
   async finish(wav = false): Promise<Blob> {
     const recording = await this.stop()
-    return wav && recording.size > 0 ? toWav(recording) : recording
+    if (!wav || recording.size === 0) return recording
+    return toWav(recording).catch((cause: unknown) => { throw new VoiceError('notWrittenDown', { cause }) })
   }
 
   private stop(): Promise<Blob> {
@@ -62,7 +63,12 @@ export class Microphone {
     this.recorder = null
     if (recorder === null || recorder.state === 'inactive') return Promise.resolve(new Blob())
     return new Promise(resolve => {
-      recorder.onstop = () => resolve(new Blob(this.chunks, { type: recorder.mimeType || 'audio/webm' }))
+      recorder.onstop = () => {
+        const recording = new Blob(this.chunks, { type: recorder.mimeType || 'audio/webm' })
+        // The caller alone holds the sound from here, so it goes when they are done with it.
+        this.chunks = []
+        resolve(recording)
+      }
       recorder.stop()
     })
   }

@@ -42,6 +42,7 @@ async fn world(dir: &Path) -> app::App {
                           {"id":"fake-small","context_window":200000}],
             }))
             .unwrap(),
+            None,
         )
         .await
         .unwrap();

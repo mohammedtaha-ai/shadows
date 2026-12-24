@@ -7,6 +7,7 @@ import { act } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { choice, fakeChoices, threadFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
+import { loadTestRouter } from '@/test/load-router'
 import { type TestApp, choose, menuItem, startApp, typeInto, until } from '@/test/test-app'
 
 let open: TestApp | null = null
@@ -308,6 +309,154 @@ describe('session settings', () => {
     await until(() => app.button('high')?.disabled === false)
     // The remembered effort stands: nothing sets the carried one back.
     expect(app.bodies).toEqual([{ model: 'fake-small' }])
+  })
+
+  describe('one choice of a model is one request', () => {
+    const holding = (model: string) => ({ ...fakeChoices, current: { ...fakeChoices.current, model } })
+    const PUT = 'PUT /api/threads/t1/session/model'
+    const asked = (app: TestApp) => app.calls.filter(call => call === PUT).length
+    const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+    const settle = () => act(async () => { await pause(120) })
+
+    /** Picks fake-small. Core holds a model from the moment it is asked, as it does, and its
+     * answers wait for `release`, which lets the latest one go. `report` is a report alone;
+     * `elsewhere` is another page's choice, which Core holds and then reports. */
+    async function picked(readable = () => true) {
+      const waiting: (() => void)[] = []
+      let core = 'fake-large'
+      const app = await start('/projects/p1/threads/t1', {
+        ...answers({
+          session: () => readable() ? Response.json(holding(core)) : Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Busy.' }, { status: 503 }),
+          model: async (request: Request) => {
+            core = (await request.json() as { model: string }).model
+            const answer = holding(core)
+            return new Promise<Response>(resolve => { waiting.push(() => resolve(Response.json(answer))) })
+          },
+        }),
+        'GET /api/projects/p1/threads': [threadFixture, { ...threadFixture, id: 't2', title: 'Second conversation' }],
+        'POST /api/threads/t2/session': fakeChoices,
+        'GET /api/threads/t2/entries': [], 'GET /api/threads/t2/operations': [], 'GET /api/threads/t2/queue': [],
+      })
+      await until(ready(app))
+      await choose(app, 'fake-large', 'fake-small')
+      await until(() => waiting.length === 1)
+      const report = (model: string) => act(() => app.pushFrame('options', { thread_id: 't1', choices: holding(model) }))
+      return { app, waiting, release: () => waiting.at(-1)!(), report, elsewhere: (model: string) => { core = model; report(model) } }
+    }
+
+    it('when Core only answers', async () => {
+      for (let round = 0; round < 3; round += 1) {
+        const { app, release } = await picked()
+        await act(async () => release())
+        await settle()
+        expect(asked(app)).toBe(1)
+        expect(app.button('fake-small')?.disabled).toBe(false)
+        app.unmount()
+        open = null
+      }
+    })
+
+    it('when a report from before it comes just before the answer', async () => {
+      const { app, release, report } = await picked()
+      report('fake-large')
+      await act(() => pause(20))
+      await act(async () => release())
+      await settle()
+      expect(asked(app)).toBe(1)
+      expect(app.button('fake-small')?.disabled).toBe(false)
+    })
+
+    it.each([0, 10, 50])('when a report from before it comes %i ms after the answer, and the next choice is asked', async late => {
+      const { app, waiting, release, report, elsewhere } = await picked()
+      await act(async () => release())
+      await act(() => pause(late))
+      report('fake-large')
+      await settle()
+      expect(asked(app)).toBe(1)
+      expect(app.button('fake-small')?.disabled).toBe(false)
+
+      // A new choice is asked, though the change's own report has not come yet.
+      await choose(app, 'fake-small', 'fake-large')
+      await until(() => waiting.length === 2)
+      await act(async () => release())
+      await settle()
+      expect(app.bodies).toEqual([{ model: 'fake-small' }, { model: 'fake-large' }])
+      expect(app.button('fake-large')?.disabled).toBe(false)
+
+      // The change's own report ends the wait for it: what comes after is news.
+      report('fake-large')
+      elsewhere('fake-small')
+      await until(() => app.button('fake-small')?.disabled === false)
+      expect(asked(app)).toBe(2)
+    })
+
+    it.each(['here', 'after leaving and coming back'])('and one whose own report was lost does not hide another page’s, %s', async where => {
+      const { app, release, elsewhere } = await picked()
+      await act(async () => release())
+      await until(() => app.button('fake-small')?.disabled === false)
+      if (where !== 'here') {
+        const router = await loadTestRouter()
+        for (const threadId of ['t2', 't1']) {
+          await act(() => router.navigate({ href: `/projects/p1/threads/${threadId}` }))
+          await until(() => app.path().endsWith(threadId) && app.button(threadId === 't2' ? 'fake-large' : 'fake-small')?.disabled === false)
+        }
+        await until(() => app.sources.filter(source => source.param('thread_id') === 't1' && !source.closed).length === 1)
+      }
+      elsewhere('fake-large')
+      await until(() => app.button('fake-large')?.disabled === false)
+      await settle()
+      expect(asked(app)).toBe(1)
+      typeInto(textarea(app), 'hi')
+      expect(app.button('Send')?.disabled).toBe(false)
+      // Settled: the page follows the reports again.
+      elsewhere('fake-small')
+      await until(() => app.button('fake-small')?.disabled === false)
+      expect(asked(app)).toBe(1)
+    })
+
+    it('and a session that cannot be read keeps the choice until the next report', async () => {
+      let readable = true
+      const { app, release, elsewhere } = await picked(() => readable)
+      await act(async () => release())
+      await until(() => app.button('fake-small')?.disabled === false)
+      readable = false
+      elsewhere('fake-large')
+      await settle()
+      expect(app.button('fake-small')?.disabled).toBe(false)
+      readable = true
+      elsewhere('fake-large')
+      await until(() => app.button('fake-large')?.disabled === false)
+      await settle()
+      expect(asked(app)).toBe(1)
+    })
+
+    it('and another page’s choice is followed, not undone', async () => {
+      const app = await start('/projects/p1/threads/t1', answers())
+      await until(ready(app))
+      act(() => app.pushFrame('options', { thread_id: 't1', choices: holding('fake-small') }))
+      await until(() => app.button('fake-small')?.disabled === false)
+      await settle()
+      expect(asked(app)).toBe(0)
+      typeInto(textarea(app), 'hi')
+      expect(app.button('Send')?.disabled).toBe(false)
+    })
+
+    it('unless it failed: the same model picked again is asked again', async () => {
+      let failing = true
+      const app = await start('/projects/p1/threads/t1', answers({
+        model: () => failing ? Response.json({ code: 'SETTING_NOT_OFFERED', message: 'Not now.' }, { status: 422 }) : Response.json(holding('fake-small')),
+      }))
+      await until(ready(app))
+      await choose(app, 'fake-large', 'fake-small')
+      await until(() => app.text().includes('Not now.'))
+      await settle()
+      expect(asked(app)).toBe(1)
+      failing = false
+      await choose(app, 'fake-large', 'fake-small')
+      await until(() => app.button('fake-small')?.disabled === false)
+      await settle()
+      expect(asked(app)).toBe(2)
+    })
   })
 
   it('an effort the harness refuses goes back to the session’s, on the error line', async () => {

@@ -11675,6 +11675,13 @@
           },
           {
             "properties": {
+              "api_key": {
+                "description": "The provider's key, stored in the same write; never returned. Without it the stored key\nstays, and a save that changes the address while a key is stored is refused on\n`api_key`: a key belongs to the address it was saved for.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "command_id": {
                 "type": "string"
               }
@@ -12979,8 +12986,21 @@
         "type": "object"
       },
       "SavedProviderTest": {
+        "description": "`preset` or `base_url` names the address to test, at most one; the saved address without\neither. The stored key is used only for the saved address, so another needs `api_key`.",
         "properties": {
           "api_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "base_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preset": {
             "type": [
               "string",
               "null"

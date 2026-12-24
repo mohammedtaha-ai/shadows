@@ -2,6 +2,7 @@
 use super::{
     Providers, ProvidersError,
     listing::{Format, Page},
+    validation::invalid,
 };
 use std::time::Duration;
 
@@ -11,8 +12,12 @@ pub struct ProviderTest {
     pub base_url: Option<String>,
     pub api_key: String,
 }
-#[derive(Clone, serde::Deserialize, utoipa::ToSchema)]
+/// `preset` or `base_url` names the address to test, at most one; the saved address without
+/// either. The stored key is used only for the saved address, so another needs `api_key`.
+#[derive(Clone, Default, serde::Deserialize, utoipa::ToSchema)]
 pub struct SavedProviderTest {
+    pub preset: Option<String>,
+    pub base_url: Option<String>,
     pub api_key: Option<String>,
 }
 
@@ -23,7 +28,7 @@ impl std::fmt::Debug for ProviderTest {
 }
 impl std::fmt::Debug for SavedProviderTest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("SavedProviderTest { api_key: [REDACTED] }")
+        f.write_str("SavedProviderTest { api_key: [REDACTED], .. }")
     }
 }
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
@@ -87,7 +92,47 @@ impl Providers {
         &self,
         input: ProviderTest,
     ) -> Result<ProviderTestOutcome, ProvidersError> {
-        let base_url = match (input.preset, input.base_url) {
+        let base_url = Self::tested_url(input.preset, input.base_url)?;
+        Self::validate_key(&input.api_key)?;
+        Ok(ProviderTestOutcome::probe(&base_url, &input.api_key).await)
+    }
+
+    /// Tests a saved provider at the address given, or at its saved one. Its stored key goes
+    /// to the saved address only.
+    pub async fn test_saved_provider(
+        &self,
+        slug: &str,
+        input: SavedProviderTest,
+    ) -> Result<ProviderTestOutcome, ProvidersError> {
+        let given = match (input.preset, input.base_url) {
+            (None, None) => None,
+            (preset, base_url) => Some(Self::tested_url(preset, base_url)?),
+        };
+        let (base_url, api_key) = match input.api_key {
+            Some(key) => (given.unwrap_or(self.provider(slug).await?.base_url), key),
+            None => {
+                let (provider, key) = self.provider_with_key(slug).await?;
+                if given.is_some_and(|url| url != provider.base_url) {
+                    return Err(invalid(
+                        "api_key",
+                        "Enter a key for this address: a saved key is used only with the \
+                            saved address.",
+                    ));
+                }
+                let key = key.ok_or_else(|| ProvidersError::KeyMissing(slug.into()))?;
+                (provider.base_url, key)
+            }
+        };
+        Self::validate_key(&api_key)?;
+        Ok(ProviderTestOutcome::probe(&base_url, &api_key).await)
+    }
+
+    /// The address a test names: one preset's, or a valid URL.
+    fn tested_url(
+        preset: Option<String>,
+        base_url: Option<String>,
+    ) -> Result<String, ProvidersError> {
+        let url = match (preset, base_url) {
             (Some(id), None) => {
                 Self::preset(&id)
                     .ok_or_else(|| {
@@ -102,36 +147,9 @@ impl Providers {
                 ));
             }
         };
-        Self::validate_url(&base_url)?;
-        validate_key(&input.api_key)?;
-        Ok(ProviderTestOutcome::probe(&base_url, &input.api_key).await)
+        Self::validate_url(&url)?;
+        Ok(url)
     }
-
-    /// Tests a saved provider with `api_key`, or with its stored key when none is given.
-    pub async fn test_saved_provider(
-        &self,
-        slug: &str,
-        api_key: Option<String>,
-    ) -> Result<ProviderTestOutcome, ProvidersError> {
-        let provider = self.provider(slug).await?;
-        let api_key = match api_key {
-            Some(key) => key,
-            None => self
-                .secrets
-                .resolve_provider_key(slug)
-                .await?
-                .ok_or_else(|| ProvidersError::KeyMissing(slug.into()))?,
-        };
-        validate_key(&api_key)?;
-        Ok(ProviderTestOutcome::probe(&provider.base_url, &api_key).await)
-    }
-}
-
-fn validate_key(key: &str) -> Result<(), ProvidersError> {
-    if key.trim().is_empty() {
-        return Err(ProvidersError::InvalidProfile("empty provider key".into()));
-    }
-    Ok(())
 }
 
 const LIMIT: usize = 8 * 1024 * 1024;

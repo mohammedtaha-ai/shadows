@@ -2,18 +2,21 @@
 // system's own voice, and stopping at once when asked.
 import { useSyncExternalStore } from 'react'
 import { speak, speechQuery, type SpeechProvider } from '@/api/speech'
+import { useMessages } from '@/i18n'
 import type { QueryClient } from '@tanstack/react-query'
 import { within } from './clean-text'
+import { voiceMessages } from './messages'
+import { VoiceError } from './voice-error'
 
 export interface Speaking {
   /** Who is being read: a message's id, or `talk`; `null` when silent. */
   readonly owner: string | null
-  readonly error: string | null
-  /** Whose reading failed with `error`. */
+  readonly problem: Error | null
+  /** Whose reading failed with `problem`. */
   readonly failed: string | null
 }
 
-const SILENT: Speaking = { owner: null, error: null, failed: null }
+const SILENT: Speaking = { owner: null, problem: null, failed: null }
 let state = SILENT
 const listeners = new Set<() => void>()
 let queue: string[] = []
@@ -80,7 +83,7 @@ async function drain(client: QueryClient) {
   } catch (error) {
     if (mine !== generation) return
     queue = []
-    publish({ owner: null, failed: state.owner, error: error instanceof Error ? error.message : 'The reply could not be read aloud.' })
+    publish({ owner: null, failed: state.owner, problem: error instanceof Error ? error : new VoiceError('replyNotRead', { cause: error }) })
   } finally {
     if (mine === generation) playing = false
   }
@@ -95,15 +98,16 @@ function play(blob: Blob, rate: number) {
     const done = () => { URL.revokeObjectURL(url); resolve() }
     halt = () => { audio.pause(); done() }
     audio.onended = done
-    audio.onerror = () => { URL.revokeObjectURL(url); reject(new Error('This audio could not be played.')) }
-    audio.play().catch(error => { URL.revokeObjectURL(url); reject(error) })
+    const failed = (cause: unknown) => { URL.revokeObjectURL(url); reject(new VoiceError('audioNotPlayed', { cause })) }
+    audio.onerror = failed
+    audio.play().catch(failed)
   })
 }
 
 function systemVoice(text: string) {
   return new Promise<void>((resolve, reject) => {
     if (!('speechSynthesis' in window)) {
-      return reject(new Error('This browser has no voice of its own. Set one up in Settings, under Voice.'))
+      return reject(new VoiceError('noVoiceInBrowser'))
     }
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = /[\u0600-\u06ff]/.test(text) ? 'ar' : 'en'
@@ -111,14 +115,17 @@ function systemVoice(text: string) {
     utterance.onend = () => resolve()
     utterance.onerror = event => event.error === 'canceled' || event.error === 'interrupted'
       ? resolve()
-      : reject(new Error('This device has no voice for this language. Set one up in Settings, under Voice.'))
+      : reject(new VoiceError('noVoiceForLanguage'))
     window.speechSynthesis.speak(utterance)
   })
 }
 
-export function useSpeaking(): Speaking {
-  return useSyncExternalStore(
+/** `error` is `problem` in the reader's language, for a line of text. */
+export function useSpeaking(): Speaking & { readonly error: string | null } {
+  const t = useMessages(voiceMessages)
+  const now = useSyncExternalStore(
     listener => { listeners.add(listener); return () => listeners.delete(listener) },
     () => state,
   )
+  return { ...now, error: now.problem instanceof VoiceError ? t(now.problem.code) : now.problem?.message ?? null }
 }

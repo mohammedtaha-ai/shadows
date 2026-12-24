@@ -313,7 +313,12 @@ async fn provider_window(w: &World, size: u32) {
     a.default_model = "fake-small".into();
     w.core
         .agents()
-        .update_provider(format!("p-{size}"), "test-2", input)
+        .update_provider(
+            format!("p-{size}"),
+            "test-2",
+            input,
+            Some("synthetic-stored-two".into()),
+        )
         .await
         .unwrap();
     w.core
@@ -417,7 +422,12 @@ async fn a_refused_remembered_model_uses_the_fallback_models_window() {
     .unwrap();
     w.core
         .agents()
-        .update_provider("locked-window".into(), "test-2", input)
+        .update_provider(
+            "locked-window".into(),
+            "test-2",
+            input,
+            Some("synthetic-stored-two".into()),
+        )
         .await
         .unwrap();
     w.sessions
