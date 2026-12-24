@@ -1,9 +1,11 @@
 import { cn } from 'cn'
 import {
-  ArrowLeft, ArrowRight, Bot, Camera, ExternalLink, Globe, MonitorSmartphone, MousePointerClick, Plus, RotateCw, X,
+  ArrowLeft, ArrowRight, Bot, Camera, ExternalLink, Globe, MonitorSmartphone, MousePointer2, Plus, RotateCw, X,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { browser, openExternal, type BrowserPicture, type BrowserTab, type BrowserView } from '@/desktop'
+import { offerToComposer, sendComposer } from '@/app/conversation'
+import { closedTabs, nextMark, pictureBytes, pictureFile, useMarkEvents } from '@/app/page-marks'
+import { browser, openExternal, type BrowserTab, type BrowserView, type PageMarked } from '@/desktop'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
@@ -11,7 +13,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { shortAddress, toAddress } from './address'
-import { pictureBytes, sendToChat } from './to-chat'
 import { useBrowser } from './use-browser'
 import { usePlacement } from './use-placement'
 
@@ -30,11 +31,21 @@ const PROBLEMS: Record<string, string> = {
   browser_tabs_full: 'Close a tab first: twelve are open.',
   browser_picture_failed: 'The page gave no picture. Try again when it has loaded.',
   browser_tab_gone: 'That tab is closed.',
-  no_message_box: 'Open a conversation first: the picture goes into its message box.',
+  no_message_box: 'Open a conversation first: marks and pictures go into its message box.',
 }
 const problemText = (reason: unknown) => {
   const code = reason instanceof Error ? reason.message : String(reason)
   return PROBLEMS[code] ?? 'The page could not do that. Try again.'
+}
+
+/** The shell's colours for what is drawn over the page, so both read as one. */
+function shellColours(): Record<string, string> {
+  const style = getComputedStyle(document.documentElement)
+  const colour = (name: string) => style.getPropertyValue(`--${name}`).trim()
+  return {
+    line: colour('accent-line'), 'on-line': colour('primary-foreground'), card: colour('popover'), text: colour('foreground'),
+    soft: colour('muted-foreground'), border: colour('border'), tint: colour('accent'),
+  }
 }
 
 export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void }) {
@@ -42,7 +53,8 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
   const [device, setDevice] = useState<Device>('fit')
   const [zoom, setZoom] = useState(1)
   const [problem, setProblem] = useState<string | null>(null)
-  const [busy, setBusy] = useState<'pick' | 'picture' | null>(null)
+  const [taking, setTaking] = useState(false)
+  const [marking, setMarking] = useState<number | null>(null)
   const [still, setStill] = useState<string | null>(null)
   const view = useBrowser()
   const active = view?.tabs.find(tab => tab.id === view.active)
@@ -79,15 +91,38 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
     if (address === null) return
     attempt(active === undefined ? browser.open(address) : browser.navigate(active.id, address))
   }
-  const send = async (kind: 'pick' | 'picture', take: (tab: number) => Promise<BrowserPicture | null>) => {
-    if (active === undefined || busy !== null) return
-    setBusy(kind)
+  const picture = async () => {
+    if (active === undefined || taking) return
+    setTaking(true)
     setProblem(null)
     try {
-      const picture = await take(active.id)
-      if (picture !== null && !await sendToChat(picture)) throw new Error('no_message_box')
-    } catch (reason) { setProblem(problemText(reason)) } finally { setBusy(null) }
+      const { png } = await browser.picture(active.id)
+      if (!offerToComposer({ text: '', images: [await pictureFile(png)] })) throw new Error('no_message_box')
+    } catch (reason) { setProblem(problemText(reason)) } finally { setTaking(false) }
   }
+  const toggleMarks = useCallback((tab: number, on: boolean) => {
+    setProblem(null)
+    void (on ? browser.changeMarks(tab, { kind: 'leave' }) : browser.mark(tab, shellColours(), nextMark()))
+      .catch(reason => setProblem(problemText(reason)))
+  }, [])
+  useMarkEvents(useCallback((marked: PageMarked) => {
+    setMarking(now => marked.on ? marked.tab : now === marked.tab ? null : now)
+    if (marked.toggle) toggleMarks(marked.tab, marked.on)
+    if (marked.send && !sendComposer()) setProblem(problemText('no_message_box'))
+  }, [toggleMarks]))
+  const open = view?.tabs.map(tab => tab.id).join()
+  useEffect(() => { if (open !== undefined) closedTabs(open === '' ? [] : open.split(',').map(Number)) }, [open])
+  const markingHere = activeId !== undefined && marking === activeId
+  useEffect(() => {
+    if (activeId === undefined) return
+    const keydown = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || !event.shiftKey || event.code !== 'KeyS' || place.current?.offsetParent == null) return
+      event.preventDefault()
+      toggleMarks(activeId, markingHere)
+    }
+    window.addEventListener('keydown', keydown)
+    return () => window.removeEventListener('keydown', keydown)
+  }, [activeId, markingHere, toggleMarks])
   const [starting, setStarting] = useState(false)
   const start = starting || active === undefined
 
@@ -110,9 +145,9 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
             setStarting(false)
             attempt(browser.open(address))
           }} />
-        <Tool label={busy === 'pick' ? 'Stop choosing' : 'Choose an element for the chat'} disabled={start || busy === 'picture'} pressed={busy === 'pick'}
-          onClick={() => { if (busy === 'pick') attempt(browser.stopPicking()); else void send('pick', browser.pick) }}><MousePointerClick /></Tool>
-        <Tool label="Picture of the page to the chat" disabled={start || busy !== null} onClick={() => void send('picture', browser.picture)}><Camera /></Tool>
+        <Tool label={markingHere ? 'Stop marking (Esc)' : 'Mark the page (Ctrl+Shift+S)'} disabled={start} pressed={markingHere}
+          onClick={() => { if (activeId !== undefined) toggleMarks(activeId, markingHere) }}><MousePointer2 /></Tool>
+        <Tool label="Picture of the page to the chat" disabled={start || taking} onClick={() => void picture()}><Camera /></Tool>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Size and zoom" disabled={start} />}><MonitorSmartphone /></DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -140,9 +175,9 @@ export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {(problem !== null || busy === 'pick' || view?.notice === 'download') && (
+      {(problem !== null || view?.notice === 'download') && (
         <p role="status" className="flex shrink-0 items-center gap-2 border-b border-border/70 bg-accent/40 px-3 py-1.5 text-xs">
-          {problem ?? (busy === 'pick' ? 'Click an element in the page. Escape stops.' : 'Downloads stay out of this browser. Open the page in your own to save the file.')}
+          {problem ?? 'Downloads stay out of this browser. Open the page in your own to save the file.'}
         </p>
       )}
       <div ref={place} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -223,7 +258,7 @@ function Start({ agent }: { agent?: BrowserView['agent'] }) {
       <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground"><Globe className="size-5" aria-hidden /></span>
       <div className="max-w-xs space-y-1">
         <h3 className="text-sm font-medium">Open a page beside the conversation</h3>
-        <p className="text-xs text-muted-foreground">Type your running app's address, such as localhost:5173, or search the web. Click any part of a page to talk about it.</p>
+        <p className="text-xs text-muted-foreground">Type your running app's address, such as localhost:5173, or search the web. Mark any part of a page to talk about it.</p>
       </div>
       <p className="max-w-xs text-xs text-faint-foreground">{agent === 'own' ? AGENT_OWN : 'An agent with the Playwright add-on works in these same pages while they are open.'}</p>
     </div>

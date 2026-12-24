@@ -1,4 +1,5 @@
-//! One job: what each system's web view answers and Tauri does not: its history and its picture.
+//! One job: what each system's web view answers and Tauri does not: its history, its picture, and a
+//! script in a world the page cannot see.
 use tauri::Webview;
 
 /// Whether the page can go back and forward.
@@ -38,13 +39,40 @@ pub async fn picture(webview: &Webview) -> Option<Vec<u8>> {
     ask(webview, platform::picture).await.flatten()
 }
 
+/// Runs `script`, whose answer is a string, beside the page and not in it: it sees the page's
+/// elements, and the page sees neither its variables nor its listeners.
+pub async fn beside(webview: &Webview, script: String) -> Option<String> {
+    ask(webview, move |view, answer| {
+        platform::beside(view, &script, answer)
+    })
+    .await
+    .flatten()
+}
+
+/// Keeps that world for as long as the web view lives: WebKit forgets one that nothing holds.
+pub async fn hold(webview: &Webview) {
+    ask(webview, |view, answer| {
+        platform::hold(&view);
+        let _ = answer.send(());
+    })
+    .await;
+}
+
+/// The name of that world.
+const WORLD: &str = "Shadows";
+
+type Words = tokio::sync::oneshot::Sender<Option<String>>;
 type Picture = tokio::sync::oneshot::Sender<Option<Vec<u8>>>;
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use super::{History, Picture};
+    use super::{History, Picture, Words, WORLD};
+    use javascriptcore::ValueExt;
     use tauri::webview::PlatformWebview;
-    use webkit2gtk::{gio::Cancellable, SnapshotOptions, SnapshotRegion, WebViewExt};
+    use webkit2gtk::{
+        gio::Cancellable, SnapshotOptions, SnapshotRegion, UserContentInjectedFrames,
+        UserContentManagerExt, UserScript, UserScriptInjectionTime, WebViewExt,
+    };
 
     pub fn history(view: &PlatformWebview) -> History {
         let view = view.inner();
@@ -57,6 +85,31 @@ mod platform {
         } else {
             view.go_forward();
         }
+    }
+    pub fn hold(view: &PlatformWebview) {
+        if let Some(scripts) = view.inner().user_content_manager() {
+            // A script that says nothing would be left out, and the world with it.
+            scripts.add_script(&UserScript::for_world(
+                "window.__shadows = true",
+                UserContentInjectedFrames::TopFrame,
+                UserScriptInjectionTime::Start,
+                WORLD,
+                &[],
+                &[],
+            ));
+        }
+    }
+    pub fn beside(view: PlatformWebview, script: &str, answer: Words) {
+        view.inner().evaluate_javascript(
+            script,
+            Some(WORLD),
+            None,
+            Cancellable::NONE,
+            move |said| {
+                let said = said.ok().filter(|said| said.is_string());
+                let _ = answer.send(said.map(|said| said.to_str().into()));
+            },
+        );
     }
     pub fn picture(view: PlatformWebview, answer: Picture) {
         view.inner().snapshot(
@@ -78,10 +131,10 @@ mod platform {
 
 #[cfg(windows)]
 mod platform {
-    use super::{History, Picture};
+    use super::{History, Picture, Words, WORLD};
     use tauri::webview::PlatformWebview;
     use webview2_com::{
-        CapturePreviewCompletedHandler,
+        CallDevToolsProtocolMethodCompletedHandler, CapturePreviewCompletedHandler, CoTaskMemPWSTR,
         Microsoft::Web::WebView2::Win32::{
             ICoreWebView2, COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG,
         },
@@ -122,6 +175,61 @@ mod platform {
                 }
             }
         });
+    }
+    pub fn hold(_: &PlatformWebview) {}
+
+    /// One DevTools call; `then` gets its answer, or `None` when it was refused.
+    fn call(
+        core: &ICoreWebView2,
+        method: &str,
+        parameters: serde_json::Value,
+        then: impl FnOnce(Option<serde_json::Value>) + 'static,
+    ) {
+        let method = CoTaskMemPWSTR::from(method);
+        let parameters = CoTaskMemPWSTR::from(parameters.to_string().as_str());
+        let done =
+            CallDevToolsProtocolMethodCompletedHandler::create(Box::new(move |result, json| {
+                then(result.ok().and_then(|()| serde_json::from_str(&json).ok()));
+                Ok(())
+            }));
+        // SAFETY: on the owning thread; both strings outlive the call, which copies them.
+        let _ = unsafe {
+            core.CallDevToolsProtocolMethod(
+                *method.as_ref().as_pcwstr(),
+                *parameters.as_ref().as_pcwstr(),
+                &done,
+            )
+        };
+    }
+    /// WebView2 has worlds only through DevTools. Asking for one by the name it has already
+    /// answers the same world, so nothing is kept between calls.
+    pub fn beside(view: PlatformWebview, script: &str, answer: Words) {
+        let Ok(core) = core(&view) else { return };
+        let script = script.to_owned();
+        let (making, running) = (core.clone(), core.clone());
+        call(
+            &core,
+            "Page.getFrameTree",
+            serde_json::json!({}),
+            move |tree| {
+                let frame = tree.map(|tree| tree["frameTree"]["frame"]["id"].clone());
+                let world = serde_json::json!({ "frameId": frame, "worldName": WORLD });
+                call(&making, "Page.createIsolatedWorld", world, move |made| {
+                    let Some(context) = made.map(|made| made["executionContextId"].clone()) else {
+                        let _ = answer.send(None);
+                        return;
+                    };
+                    let run = serde_json::json!({
+                        "expression": script, "contextId": context, "returnByValue": true,
+                    });
+                    call(&running, "Runtime.evaluate", run, move |said| {
+                        let said = said
+                            .and_then(|said| said["result"]["value"].as_str().map(str::to_owned));
+                        let _ = answer.send(said);
+                    });
+                });
+            },
+        );
     }
     pub fn picture(view: PlatformWebview, answer: Picture) {
         // SAFETY: the stream is owned here and by the completion handler, which runs once on
@@ -168,12 +276,13 @@ mod platform {
 
 #[cfg(target_os = "macos")]
 mod platform {
-    use super::{History, Picture};
+    use super::{History, Picture, Words, WORLD};
     use block2::RcBlock;
+    use objc2::{rc::Retained, runtime::AnyObject, MainThreadMarker};
     use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
-    use objc2_foundation::{NSDictionary, NSError};
-    use objc2_web_kit::WKWebView;
-    use std::cell::Cell;
+    use objc2_foundation::{NSDictionary, NSError, NSString};
+    use objc2_web_kit::{WKContentWorld, WKWebView};
+    use std::cell::{Cell, OnceCell};
     use tauri::webview::PlatformWebview;
 
     fn view(view: &PlatformWebview) -> &WKWebView {
@@ -192,6 +301,43 @@ mod platform {
             } else {
                 view(platform).goForward();
             }
+        }
+    }
+    thread_local! {
+        static HELD: OnceCell<Retained<WKContentWorld>> = const { OnceCell::new() };
+    }
+    /// The one world of this name, held for the program's life.
+    fn world(main: MainThreadMarker) -> Retained<WKContentWorld> {
+        HELD.with(|held| {
+            held.get_or_init(|| {
+                // SAFETY: on the main thread, as the marker says.
+                unsafe { WKContentWorld::worldWithName(&NSString::from_str(WORLD), main) }
+            })
+            .clone()
+        })
+    }
+    pub fn hold(_: &PlatformWebview) {}
+    pub fn beside(platform: PlatformWebview, script: &str, answer: Words) {
+        let Some(main) = MainThreadMarker::new() else {
+            return;
+        };
+        let answer = Cell::new(Some(answer));
+        let done = RcBlock::new(move |said: *mut AnyObject, _: *mut NSError| {
+            // SAFETY: WebKit passes the script's value or null, alive for this call.
+            let said = unsafe { said.as_ref() }.and_then(|said| said.downcast_ref::<NSString>());
+            if let Some(answer) = answer.take() {
+                let _ = answer.send(said.map(ToString::to_string));
+            }
+        });
+        // SAFETY: on the main thread; the block is retained by WebKit until it runs.
+        unsafe {
+            let world = world(main);
+            view(&platform).evaluateJavaScript_inFrame_inContentWorld_completionHandler(
+                &NSString::from_str(script),
+                None,
+                &world,
+                Some(&done),
+            );
         }
     }
     pub fn picture(platform: PlatformWebview, answer: Picture) {

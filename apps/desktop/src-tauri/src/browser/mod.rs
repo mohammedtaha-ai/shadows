@@ -2,12 +2,16 @@
 //! keeps free for them in the main window. A page has no capability and no way into Shadows.
 mod address;
 mod agent;
+mod marks;
 mod view;
+
+pub use marks::Change as MarkChange;
 
 use crate::core_connection::Connection;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashMap,
     path::PathBuf,
     sync::{Arc, Mutex},
     time::Duration,
@@ -22,8 +26,6 @@ use tauri::{
 /// How long the pages live once no panel shows them: long enough to visit another conversation.
 const KEPT: Duration = Duration::from_secs(300);
 const MOST_TABS: usize = 12;
-/// How long the page waits for a choice.
-const PICKING: Duration = Duration::from_secs(180);
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -76,8 +78,6 @@ pub struct Picture {
     pub url: String,
     pub title: String,
     pub png: String,
-    /// What the page said of the chosen element: its words, never an instruction.
-    pub element: Option<serde_json::Value>,
 }
 
 #[derive(Default)]
@@ -91,7 +91,8 @@ struct Inner {
     visit: u64,
     /// The addresses of pages closed because no panel showed them.
     parked: Vec<String>,
-    picking: u64,
+    /// Whether the loop that reads the marks runs.
+    attending: bool,
     notice: Option<&'static str>,
 }
 
@@ -100,6 +101,7 @@ pub struct Browser {
     connection: Arc<Connection>,
     agent: agent::Agent,
     inner: Mutex<Inner>,
+    drawn: Mutex<HashMap<u32, marks::Drawn>>,
 }
 
 impl Browser {
@@ -109,6 +111,7 @@ impl Browser {
             agent: agent::Agent::new(connection.clone()),
             connection,
             inner: Mutex::default(),
+            drawn: Mutex::default(),
         })
     }
 
@@ -211,11 +214,17 @@ impl Browser {
             LogicalPosition::new(place.x, place.y),
             LogicalSize::new(place.width.max(1.), place.height.max(1.)),
         );
-        if made.is_err() {
+        let Ok(made) = made else {
             self.forget(app, id);
             return Err("browser_unavailable".into());
-        }
+        };
+        view::hold(&made).await;
         self.arrange(app);
+        // As in any browser, the keys go to the page that was just opened.
+        let _ = made.set_focus();
+        if !std::mem::replace(&mut self.inner.lock().unwrap().attending, true) {
+            self.attend(app);
+        }
         if first {
             self.share(app, true);
         }
@@ -383,6 +392,7 @@ impl Browser {
         let url = address::parse(raw, self.core().as_deref())?;
         let webview = Self::webview(app, id).ok_or("browser_tab_gone")?;
         self.edit_tab(app, id, |tab| tab.url = url.to_string());
+        let _ = webview.set_focus();
         webview
             .navigate(url)
             .map_err(|_| "browser_unavailable".into())
@@ -424,6 +434,7 @@ impl Browser {
     }
 
     fn forget(&self, app: &AppHandle, id: u32) {
+        self.drawn.lock().unwrap().remove(&id);
         self.change(app, |inner| {
             let at = inner.tabs.iter().position(|tab| tab.id == id);
             inner.tabs.retain(|tab| tab.id != id);
@@ -456,59 +467,10 @@ impl Browser {
             url,
             title,
             png: base64::engine::general_purpose::STANDARD.encode(png),
-            element: None,
         })
     }
 
-    /// Lets the person choose one element in the page, and answers it with a picture that has
-    /// it outlined; `None` when they changed their mind.
-    pub async fn pick(&self, app: &AppHandle, id: u32) -> Result<Option<Picture>, String> {
-        let webview = Self::webview(app, id).ok_or("browser_tab_gone")?;
-        let turn = {
-            let mut inner = self.inner.lock().unwrap();
-            inner.picking += 1;
-            inner.picking
-        };
-        let _ = webview.eval(include_str!("pick.js"));
-        let _ = webview.set_focus();
-        let until = tokio::time::Instant::now() + PICKING;
-        let mut element = None;
-        while tokio::time::Instant::now() < until && self.inner.lock().unwrap().picking == turn {
-            tokio::time::sleep(Duration::from_millis(120)).await;
-            let read = Self::ask(
-                &webview,
-                "window.__shadowsPick ? window.__shadowsPick.read() : null",
-            );
-            // Null when the page left for another: there is nothing to choose any more.
-            let Some(state) = read.await.filter(serde_json::Value::is_object) else {
-                break;
-            };
-            if state["picked"].is_object() {
-                element = Some(state["picked"].clone());
-                break;
-            }
-            if state["cancelled"] == true {
-                break;
-            }
-        }
-        let picture = match element {
-            Some(element) if element.to_string().len() < 8192 => {
-                let mut picture = self.picture(app, id).await;
-                if let Ok(picture) = &mut picture {
-                    picture.element = Some(element);
-                }
-                picture.map(Some)
-            }
-            _ => Ok(None),
-        };
-        let _ = webview.eval("window.__shadowsPick && window.__shadowsPick.stop()");
-        picture
-    }
-
-    pub fn stop_picking(&self) {
-        self.inner.lock().unwrap().picking += 1;
-    }
-
+    /// Asks the page itself, in its own world, where it can answer what it likes.
     async fn ask(webview: &Webview, script: &str) -> Option<serde_json::Value> {
         let (answer, answered) = tokio::sync::oneshot::channel();
         let answer = Mutex::new(Some(answer));
