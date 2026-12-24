@@ -6342,6 +6342,21 @@
         ],
         "type": "string"
       },
+      "MockupAction": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "leads_to": {
+            "description": "The Screen id or page it opens, or what it does.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
       "MockupFile": {
         "properties": {
           "bytes": {
@@ -6367,6 +6382,53 @@
         ],
         "type": "object"
       },
+      "MockupNotes": {
+        "description": "The designer's part of the summary.",
+        "properties": {
+          "actions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MockupAction"
+            },
+            "type": "array"
+          },
+          "components": {
+            "default": [],
+            "description": "The components it is built from, with the library when there is one, such as\n\"DataTable (shadcn/ui)\".",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "data": {
+            "default": [],
+            "description": "The data shown, such as \"reports: title, status, sent date\".",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "description": "Anything a builder must keep: typography, motion, responsive rules, accessibility.",
+            "type": "string"
+          },
+          "purpose": {
+            "default": "",
+            "description": "What the person does on this Screen, and the idea behind the design.",
+            "type": "string"
+          },
+          "states": {
+            "default": [],
+            "description": "The states drawn and how to see each, such as \"empty: empty.html\".",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "MockupPage": {
         "properties": {
           "items": {
@@ -6386,6 +6448,26 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "MockupPageText": {
+        "description": "The words a page shows before its scripts run.",
+        "properties": {
+          "page": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "title",
+          "text"
         ],
         "type": "object"
       },
@@ -6422,6 +6504,7 @@
         "type": "object"
       },
       "MockupRegion": {
+        "description": "One named area of the Screen, which a task can be asked to build.",
         "properties": {
           "id": {
             "type": "string"
@@ -6430,13 +6513,13 @@
             "type": "string"
           },
           "page": {
+            "description": "The page it is on; index.html unless given.",
             "type": "string"
           }
         },
         "required": [
           "id",
-          "label",
-          "page"
+          "label"
         ],
         "type": "object"
       },
@@ -6482,9 +6565,20 @@
           "screen_id": {
             "type": "string"
           },
+          "screen_name": {
+            "description": "The Screen's name now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "screen_revision": {
             "format": "int64",
             "type": "integer"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/MockupSummary",
+            "description": "What the design is, in a few lines."
           }
         },
         "required": [
@@ -6498,6 +6592,72 @@
           "entry_file",
           "regions",
           "files"
+        ],
+        "type": "object"
+      },
+      "MockupSummary": {
+        "allOf": [
+          {
+            "default": {
+              "actions": [],
+              "components": [],
+              "data": [],
+              "notes": "",
+              "purpose": "",
+              "states": []
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MockupNotes"
+              }
+            ]
+          },
+          {
+            "properties": {
+              "opens": {
+                "default": [],
+                "description": "The Screens its `data-screen` marks open.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "pages": {
+                "default": [],
+                "items": {
+                  "$ref": "#/components/schemas/MockupPageText"
+                },
+                "type": "array"
+              },
+              "tokens": {
+                "default": [],
+                "items": {
+                  "$ref": "#/components/schemas/MockupToken"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "MockupToken": {
+        "description": "A CSS custom property of the design.",
+        "properties": {
+          "dark": {
+            "description": "The value belongs to the dark theme.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
         ],
         "type": "object"
       },
@@ -23162,92 +23322,6 @@
               }
             },
             "description": "Shadows is busy; retry after Retry-After"
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The request ran past its deadline"
-          }
-        },
-        "tags": [
-          "design"
-        ],
-        "x-shadows-timeout-ms": 35000
-      }
-    },
-    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview": {
-      "get": {
-        "operationId": "preview_mockup_revision",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ProjectId"
-            }
-          },
-          {
-            "in": "path",
-            "name": "mockup_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "revision",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "file",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": ""
-          },
-          "404": {
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": ""
-          },
-          "500": {
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": ""
           },
           "504": {
             "content": {

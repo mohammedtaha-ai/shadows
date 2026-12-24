@@ -1617,22 +1617,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["preview_mockup_revision"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{id}/native-access/{cli}": {
         parameters: {
             query?: never;
@@ -4469,6 +4453,11 @@ export interface components {
         MessageId: string;
         /** @enum {string} */
         MessageKind: "chat" | "notice";
+        MockupAction: {
+            label: string;
+            /** @description The Screen id or page it opens, or what it does. */
+            leads_to?: string;
+        };
         MockupFile: {
             /** Format: int32 */
             bytes: number;
@@ -4476,10 +4465,47 @@ export interface components {
             path: string;
             sha256: string;
         };
+        /** @description The designer's part of the summary. */
+        MockupNotes: {
+            /** @default [] */
+            actions: components["schemas"]["MockupAction"][];
+            /**
+             * @description The components it is built from, with the library when there is one, such as
+             *     "DataTable (shadcn/ui)".
+             * @default []
+             */
+            components: string[];
+            /**
+             * @description The data shown, such as "reports: title, status, sent date".
+             * @default []
+             */
+            data: string[];
+            /**
+             * @description Anything a builder must keep: typography, motion, responsive rules, accessibility.
+             * @default
+             */
+            notes: string;
+            /**
+             * @description What the person does on this Screen, and the idea behind the design.
+             * @default
+             */
+            purpose: string;
+            /**
+             * @description The states drawn and how to see each, such as "empty: empty.html".
+             * @default []
+             */
+            states: string[];
+        };
         MockupPage: {
             items: components["schemas"]["MockupRevision"][];
             /** Format: int64 */
             next?: number | null;
+        };
+        /** @description The words a page shows before its scripts run. */
+        MockupPageText: {
+            page: string;
+            text: string;
+            title: string;
         };
         MockupPin: {
             mockup_id: string;
@@ -4490,10 +4516,12 @@ export interface components {
             /** Format: int64 */
             screen_revision: number;
         };
+        /** @description One named area of the Screen, which a task can be asked to build. */
         MockupRegion: {
             id: string;
             label: string;
-            page: string;
+            /** @description The page it is on; index.html unless given. */
+            page?: string;
         };
         MockupRevision: {
             approved_at?: string | null;
@@ -4507,8 +4535,30 @@ export interface components {
             /** Format: int64 */
             revision: number;
             screen_id: string;
+            /** @description The Screen's name now. */
+            screen_name?: string | null;
             /** Format: int64 */
             screen_revision: number;
+            /** @description What the design is, in a few lines. */
+            summary?: components["schemas"]["MockupSummary"];
+        };
+        MockupSummary: components["schemas"]["MockupNotes"] & {
+            /**
+             * @description The Screens its `data-screen` marks open.
+             * @default []
+             */
+            opens: string[];
+            /** @default [] */
+            pages: components["schemas"]["MockupPageText"][];
+            /** @default [] */
+            tokens: components["schemas"]["MockupToken"][];
+        };
+        /** @description A CSS custom property of the design. */
+        MockupToken: {
+            /** @description The value belongs to the dark theme. */
+            dark?: boolean;
+            name: string;
+            value: string;
         };
         ModelUsage: {
             /** Format: double */
@@ -13128,56 +13178,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The request ran past its deadline */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    preview_mockup_revision: {
-        parameters: {
-            query?: {
-                file?: string;
-            };
-            header?: never;
-            path: {
-                id: components["schemas"]["ProjectId"];
-                mockup_id: string;
-                revision: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
-                };
-            };
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
                 };
             };
             /** @description The request ran past its deadline */
