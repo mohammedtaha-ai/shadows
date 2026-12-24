@@ -105,20 +105,30 @@ impl RunsStore {
         if plan.previous.is_none() {
             return Ok(carried);
         }
+        let own: std::collections::HashSet<i64> = own.into_iter().collect();
+        let lineages = Plans::task_lineages_in(tx, &plan.id)
+            .await
+            .map_err(RunsError::from_plans)?;
+        // Each earlier version is read once, however many tasks look back into it.
+        let mut versions: std::collections::HashMap<WorkflowId, core_plans::Plan> =
+            std::collections::HashMap::new();
         for task in &plan.tasks {
             let number = task.content.number;
             if own.contains(&i64::from(number)) {
                 continue;
             }
-            let lineage = Plans::task_lineage_in(tx, &plan.id, number)
-                .await
-                .map_err(RunsError::from_plans)?;
+            let lineage = lineages.get(&number).map(Vec::as_slice).unwrap_or_default();
             let ancestors = lineage.get(1..).unwrap_or_default();
             let mut previous = plan.previous.clone();
             while let Some(workflow) = previous {
-                let earlier = Plans::version_in(tx, &workflow)
-                    .await
-                    .map_err(RunsError::from_plans)?;
+                let earlier = match versions.entry(workflow.clone()) {
+                    std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                    std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
+                        Plans::version_in(tx, &workflow)
+                            .await
+                            .map_err(RunsError::from_plans)?,
+                    ),
+                };
                 previous = earlier.previous.clone();
                 let Some(copy) = earlier.tasks.iter().find(|t| ancestors.contains(&t.id)) else {
                     break;
@@ -216,7 +226,10 @@ impl RunsStore {
                         if let Some((id, state)) = candidate {
                             if state == "running" {
                                 return Err(RunsError::ChecksNotConfirmed {
-                                    checks: vec![format!("T{task} executor is still running")],
+                                    checks: vec![format!(
+                                        "{} executor is still running",
+                                        core_plans::TaskLabel(task)
+                                    )],
                                 });
                             }
                             let id = crate::AttemptId::from_recorded(id);
@@ -346,7 +359,7 @@ impl RunsStore {
         expected.extend(rows.iter().map(|row| (row.0, row.1.clone())));
         let (mut failed, mut missing) = (Vec::new(), Vec::new());
         for (for_task, check) in &expected {
-            let name = format!("T{for_task} {check}");
+            let name = format!("{} {check}", core_plans::TaskLabel(*for_task));
             let row = rows
                 .iter()
                 .find(|row| row.0 == *for_task && row.1 == *check && row.3.is_some());
@@ -505,12 +518,12 @@ impl RunsStore {
 
     /// The version's rows: one per marked task with `state` none, and one per
     /// attempted task with its newest attempt's state and `done` none.
-    pub async fn progress(
-        &self,
+    pub async fn progress_in(
+        tx: &mut Tx,
         workflow: &WorkflowId,
         version: i64,
     ) -> Result<Vec<ProgressRow>, RunsError> {
-        let rows: Vec<ProgressRow> = sqlx::query_as(
+        let mut rows: Vec<ProgressRow> = sqlx::query_as(
             "SELECT task, done, done_at, NULL AS state FROM run_task_marks
              WHERE workflow_id = ?1 AND version = ?2
              UNION ALL
@@ -522,20 +535,16 @@ impl RunsStore {
         )
         .bind(workflow.as_str())
         .bind(version)
-        .fetch_all(self.storage.reader())
+        .fetch_all(&mut *tx)
         .await?;
-        let mut read = self
-            .storage
-            .reader()
-            .begin()
-            .await
-            .map_err(StorageError::from)?;
-        let plan = Plans::version_in(&mut read, workflow)
-            .await
-            .map_err(RunsError::from_plans)?;
-        let mut rows = rows;
-        for (task, carried) in Self::carried_in(&mut read, &plan).await? {
-            rows.push((i64::from(task), Some(true), carried.done_at, None));
+        // A first version has no earlier one to carry marks from.
+        if version > 1 {
+            let plan = Plans::version_in(tx, workflow)
+                .await
+                .map_err(RunsError::from_plans)?;
+            for (task, carried) in Self::carried_in(tx, &plan).await? {
+                rows.push((i64::from(task), Some(true), carried.done_at, None));
+            }
         }
         Ok(rows)
     }

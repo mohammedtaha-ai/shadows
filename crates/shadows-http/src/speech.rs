@@ -58,7 +58,7 @@ pub(super) struct Recording {
 
 #[utoipa::path(get, path="/api/speech", tag="speech",
     responses((status=200,body=Speech),(status=500,body=ErrorBody)))]
-pub(super) async fn speech(State(s): State<AppState>) -> Result<Json<Speech>, Failure> {
+pub(super) async fn speech_state(State(s): State<AppState>) -> Result<Json<Speech>, Failure> {
     Ok(Json(s.core.speech().speech().await?))
 }
 
@@ -66,7 +66,7 @@ pub(super) async fn speech(State(s): State<AppState>) -> Result<Json<Speech>, Fa
     params(("id"=SpeechProviderId,Path)), request_body=SpeechSave,
     responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
         (status=500,body=ErrorBody)))]
-pub(super) async fn save(
+pub(super) async fn save_speech_provider(
     State(s): State<AppState>,
     Path(id): Path<SpeechProviderId>,
     EnvJson(b): EnvJson<SpeechSave>,
@@ -77,7 +77,7 @@ pub(super) async fn save(
 #[utoipa::path(put, path="/api/speech/choice", tag="speech", request_body=SpeechChoose,
     responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
         (status=500,body=ErrorBody)))]
-pub(super) async fn choose(
+pub(super) async fn choose_speech(
     State(s): State<AppState>,
     EnvJson(b): EnvJson<SpeechChoose>,
 ) -> Result<Json<Speech>, Failure> {
@@ -88,7 +88,7 @@ pub(super) async fn choose(
     params(("id"=SpeechProviderId,Path)), request_body=SpeechKey,
     responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
         (status=503,body=ErrorBody),(status=500,body=ErrorBody)))]
-pub(super) async fn set_key(
+pub(super) async fn set_speech_key(
     State(s): State<AppState>,
     Path(id): Path<SpeechProviderId>,
     EnvJson(b): EnvJson<SpeechKey>,
@@ -102,7 +102,7 @@ pub(super) async fn set_key(
     params(("id"=SpeechProviderId,Path),SpeechKeyRemoval),
     responses((status=204),(status=409,body=ErrorBody),(status=503,body=ErrorBody),
         (status=500,body=ErrorBody)))]
-pub(super) async fn remove_key(
+pub(super) async fn remove_speech_key(
     State(s): State<AppState>,
     Path(id): Path<SpeechProviderId>,
     Query(q): Query<SpeechKeyRemoval>,
@@ -114,7 +114,7 @@ pub(super) async fn remove_key(
 #[utoipa::path(post, path="/api/speech/providers/{id}/test", tag="speech",
     params(("id"=SpeechProviderId,Path)),
     responses((status=200,body=SpeechTest),(status=409,body=ErrorBody),(status=500,body=ErrorBody)))]
-pub(super) async fn test(
+pub(super) async fn test_speech_provider(
     State(s): State<AppState>,
     Path(id): Path<SpeechProviderId>,
 ) -> Result<Json<SpeechTest>, Failure> {
@@ -125,7 +125,7 @@ pub(super) async fn test(
     request_body(content = Recording, content_type = "multipart/form-data"),
     responses((status=200,body=Transcript),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
         (status=502,body=ErrorBody)))]
-pub(super) async fn transcribe(
+pub(super) async fn transcribe_speech(
     State(s): State<AppState>,
     mut multipart: Multipart,
 ) -> Result<Json<Transcript>, Failure> {
@@ -151,7 +151,7 @@ pub(super) async fn transcribe(
 #[utoipa::path(post, path="/api/speech/speak", tag="speech", request_body=Utterance,
     responses((status=200,content_type="application/octet-stream",body=Vec<u8>),
         (status=400,body=ErrorBody),(status=409,body=ErrorBody),(status=502,body=ErrorBody)))]
-pub(super) async fn speak(
+pub(super) async fn speak_text(
     State(s): State<AppState>,
     EnvJson(b): EnvJson<Utterance>,
 ) -> Result<Response, Failure> {

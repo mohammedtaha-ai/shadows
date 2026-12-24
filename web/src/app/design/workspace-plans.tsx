@@ -1,21 +1,31 @@
-import { SkeletonContent } from '@/components/ui/skeleton'
-// The project plan list includes unassigned plans, retaining its archive filter.
+// One job: every plan of the project at its latest version, archived ones on request.
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { Workflow } from 'lucide-react'
 import { plansQuery } from '@/api/workflows'
+import { Rows, rowClass } from '@/app/home/section'
+import { PlanProgressBar } from '@/app/project/plan-progress'
 import { stateLabel } from '@/app/workflows/plan-state'
+import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
+
 export function WorkspacePlans({ projectId }: { projectId: string }) {
   const [archived, setArchived] = useState(false)
   const plans = useQuery(plansQuery(projectId, archived))
-  return <section className="space-y-3"><h2>Project plans</h2>
-    <p className="text-sm text-muted-foreground">All plans stay accessible here, including those without workspace associations.</p>
-    <label className="text-sm"><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} /> Include archived</label>
+  return <div className="space-y-3">
+    <label className="flex items-center gap-2 text-sm text-muted-foreground"><input type="checkbox" checked={archived} onChange={e => setArchived(e.target.checked)} /> Include archived</label>
     {plans.isPending && <SkeletonContent label="Loading plans…" />}{plans.error && <ErrorLine error={plans.error} />}
-    <ul className="space-y-2">{plans.data?.map(p => <li key={p.plan_id} className="rounded border p-3 text-sm">
-      <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: p.id }} dir="auto">{p.title}</Link>
-      <span className="ml-3 text-muted-foreground">{stateLabel(p)}{p.plan_state === 'Archived' ? ' · Archived' : ''}</span>
-    </li>)}</ul>
-  </section>
+    {plans.data?.length === 0 && <p className="text-sm text-muted-foreground">No plans yet. Ask the Planner for one in a conversation.</p>}
+    {plans.data !== undefined && plans.data.length > 0 && <Rows>{plans.data.map(p => <li key={p.plan_id}>
+      <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: p.id }} className={rowClass}>
+        <Workflow aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span dir="auto" className="block truncate text-left text-sm font-medium">{p.title}</span>
+          <span className="block text-xs text-muted-foreground">{stateLabel(p)}{p.plan_state === 'Archived' ? ' · Archived' : ''}</span>
+        </span>
+        <PlanProgressBar plan={p} />
+      </Link>
+    </li>)}</Rows>}
+  </div>
 }

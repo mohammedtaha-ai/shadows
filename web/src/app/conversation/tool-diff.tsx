@@ -32,6 +32,7 @@ export function ToolDiff({ diff }: { diff: readonly DiffHunk[] | null }) {
   return (
     <div
       dir="ltr"
+      data-diff-frame
       className="ms-6 mt-1.5 overflow-x-auto rounded-xl border border-accent-line/25 bg-background py-1 font-mono text-xs"
     >
       {diff.map((hunk, index) => {

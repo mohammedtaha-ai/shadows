@@ -22,18 +22,18 @@ pub(super) fn native(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
 #[inline(never)]
 pub(super) fn speech(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     let audio = OpenApiRouter::new()
-        .routes(routes!(crate::speech::transcribe))
+        .routes(routes!(crate::speech::transcribe_speech))
         .layer(axum::extract::DefaultBodyLimit::max(
             shadows_core::MAX_AUDIO_BYTES + 65536,
         ));
     table
         .merge(audio)
-        .routes(routes!(crate::speech::speak))
-        .routes(routes!(crate::speech::speech))
-        .routes(routes!(crate::speech::save))
-        .routes(routes!(crate::speech::set_key, crate::speech::remove_key))
-        .routes(routes!(crate::speech::test))
-        .routes(routes!(crate::speech::choose))
+        .routes(routes!(crate::speech::speak_text))
+        .routes(routes!(crate::speech::speech_state))
+        .routes(routes!(crate::speech::save_speech_provider))
+        .routes(routes!(crate::speech::set_speech_key, crate::speech::remove_speech_key))
+        .routes(routes!(crate::speech::test_speech_provider))
+        .routes(routes!(crate::speech::choose_speech))
 }
 
 #[inline(never)]
@@ -69,11 +69,13 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::design::decline_decision))
         .routes(routes!(crate::project_state::state))
         .routes(routes!(crate::project_state::elements))
+        .routes(routes!(crate::project_state::galaxy))
         .routes(routes!(crate::code_record::code_where))
+        .routes(routes!(crate::code_record::symbols))
+        .routes(routes!(crate::code_record::outline))
         .routes(routes!(crate::design::element_revisions))
         .routes(routes!(crate::mockups::list))
         .routes(routes!(crate::mockups::revision))
-        .routes(routes!(crate::mockups::preview))
         .routes(routes!(crate::mockups::approve))
         .routes(routes!(crate::mockups::handoff))
 }
@@ -181,6 +183,9 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         .routes(routes!(crate::runs::plan_usage))
         .routes(routes!(crate::runs::set_executor))
         .routes(routes!(crate::runs::attempts, crate::runs::start))
+        .routes(routes!(crate::runs::propose_split, crate::runs::split))
+        .routes(routes!(crate::runs::unsplit))
+        .routes(routes!(crate::runs::close_split))
         .routes(routes!(crate::runs::mark_done))
         .routes(routes!(crate::runs::recheck, crate::runs::last_recheck))
         .routes(routes!(crate::runs::recheck_rows))

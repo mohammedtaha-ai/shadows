@@ -4,19 +4,17 @@
 // Vite plugin and a generated route tree, which earn their place when routes
 // are many. Each open thing is a URL, so a reload restores it: nothing open, a
 // new conversation's draft, a conversation, a plan version, a project's
-// settings, the global settings. A project's own URL has no page: it opens
-// the project's draft.
+// settings, the global settings.
 
 import {
   createRootRoute, createRoute, createRouter, createHashHistory, lazyRouteComponent, redirect,
 } from '@tanstack/react-router'
 import {capabilities} from '@/desktop'
-import { Home } from './app/home'
-import { storedWorkspace } from '@/app/sidebar'
+import { Home } from './app/home/home'
 import { PagePending } from './app/page-pending'
-import { Shell } from './app/shell'
+import { Shell } from './app/shell/shell'
 import { parseProjectSettingsSearch, readExtensionReturn, type ExtensionReturn } from '@/app/navigation'
-import { readSettingsSearch } from '@/app/settings'
+import { LIBRARY_SECTION, readSettingsSearch } from '@/app/settings'
 
 // Each page loads when it is first opened, so the first load carries only the
 // shell (vite's 500 kB chunk warning).
@@ -26,10 +24,15 @@ const WorkspacePage = lazyRouteComponent(() => import('./app/design/workspace-pa
 const WaitingPage = lazyRouteComponent(() => import('./app/design/waiting-page'), 'WaitingPage')
 const ExtensionsPage = lazyRouteComponent(() => import('./app/extensions/extensions-page'), 'ExtensionsPage')
 const ProjectSettings = lazyRouteComponent(() => import('./app/project-settings/project-settings'), 'ProjectSettings')
+const ProjectsPage = lazyRouteComponent(() => import('./app/home/projects-page'), 'ProjectsPage')
+const ProjectOverview = lazyRouteComponent(() => import('./app/project/overview'), 'ProjectOverview')
+const TasksPage = lazyRouteComponent(() => import('./app/project/tasks-page'), 'TasksPage')
+const LibraryPage = lazyRouteComponent(() => import('./app/extensions/library-page'), 'LibraryPage')
 const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), 'PlanPage')
 const PlanMapPage = lazyRouteComponent(() => import('./app/workflows/plan-map'), 'PlanMapPage')
 const TaskPage = lazyRouteComponent(() => import('./app/tasks/task-page'), 'TaskPage')
 const AgreementsPage = lazyRouteComponent(() => import('./app/agreements/agreements-page'), 'AgreementsPage')
+const GalaxyPage = lazyRouteComponent(() => import('./app/galaxy/galaxy-page'), 'GalaxyPage')
 const ProjectStatePage = lazyRouteComponent(() => import('./app/project-state/state-page'), 'ProjectStatePage')
 
 const Activity = lazyRouteComponent(() => import('./app/desktop/activity'), 'Activity')
@@ -37,23 +40,27 @@ const AylulHome = lazyRouteComponent(() => import('./app/agents/home'), 'AylulHo
 const AgentDraftRoute = lazyRouteComponent(() => import('./app/conversation/draft'), 'AgentDraftRoute')
 const GroupPage = lazyRouteComponent(() => import('./app/groups/group-page'), 'GroupPage')
 
-const rootRoute = createRootRoute({ component: Shell, validateSearch: readSettingsSearch })
+const rootRoute = createRootRoute({
+  component: Shell,
+  validateSearch: readSettingsSearch,
+  beforeLoad: ({ search }) => {
+    if ((search.settings as string | undefined) === LIBRARY_SECTION) {
+      throw redirect({ to: '/extensions/library', search: { settings: undefined, agent: undefined }, replace: true })
+    }
+  },
+})
 
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
-  component: () => storedWorkspace() === 'aylul' ? <AylulHome /> : <Home />,
+  component: Home,
 })
 
-// Kept because links and older tabs name it; what a person opens a project
-// for is to talk in it, and settings are one row away in the sidebar.
-const projectRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/projects/$projectId',
-  beforeLoad: ({ params }) => {
-    throw redirect({ to: '/projects/$projectId/new', params, replace: true })
-  },
-})
+const projectsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects', component: ProjectsPage })
+
+const projectRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId', component: ProjectOverview })
+
+const tasksRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId/tasks', component: TasksPage })
 
 type DraftSearch = {
   plan?: string; anchor?: string; role?: 'ui_ux'
@@ -151,11 +158,26 @@ const extensionsRoute = createRoute({
   component: ExtensionsPage,
 })
 
+const libraryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/extensions/library',
+  validateSearch: (search: Record<string, unknown>): { kind?: 'plugin' | 'skill' | 'mcp' } => ({
+    kind: search.kind === 'plugin' || search.kind === 'skill' || search.kind === 'mcp' ? search.kind : undefined,
+  }),
+  component: LibraryPage,
+})
+
+const capabilitiesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/capabilities',
+  beforeLoad: () => { throw redirect({ to: '/extensions', replace: true }) },
+})
+
 const workspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId/workspace',
-  validateSearch: (search: Record<string, unknown>): { view?: 'vision' | 'map' | 'standards' | 'roadmap' | 'plans'; part?: string; outcome?: string } => ({
-    view: search.view === 'map' || search.view === 'standards' || search.view === 'roadmap' || search.view === 'plans' ? search.view : 'vision',
+  validateSearch: (search: Record<string, unknown>): { view?: 'vision' | 'map' | 'standards' | 'roadmap' | 'plans' | 'decisions'; part?: string; outcome?: string } => ({
+    view: search.view === 'map' || search.view === 'standards' || search.view === 'roadmap' || search.view === 'plans' || search.view === 'decisions' ? search.view : 'vision',
     part: typeof search.part === 'string' ? search.part : undefined,
     outcome: typeof search.outcome === 'string' ? search.outcome : undefined,
   }),
@@ -196,6 +218,16 @@ const stateRoute = createRoute({
   component: ProjectStatePage,
 })
 
+const galaxyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/projects/$projectId/galaxy',
+  validateSearch: (search: Record<string, unknown>): { node?: string; view?: 'list' } => ({
+    node: typeof search.node === 'string' && search.node !== '' ? search.node : undefined,
+    view: search.view === 'list' ? 'list' : undefined,
+  }),
+  component: GalaxyPage,
+})
+
 const appSettingsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/settings',
@@ -217,7 +249,9 @@ export const router = createRouter({
     aylulHomeRoute,
     agentDraftRoute,
     groupRoute,
+    projectsRoute,
     projectRoute,
+    tasksRoute,
     draftRoute,
     threadRoute,
     planRoute,
@@ -225,10 +259,13 @@ export const router = createRouter({
     planMapRoute,
     settingsRoute,
     extensionsRoute,
+    libraryRoute,
+    capabilitiesRoute,
     workspaceRoute,
     waitingRoute,
     agreementsRoute,
     stateRoute,
+    galaxyRoute,
     appSettingsRoute,
   ]),
 })

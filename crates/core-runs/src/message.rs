@@ -149,9 +149,10 @@ impl Runs {
                 SendTurn {
                     command_id: format!("message-{}", message.id),
                     prompt: format!(
-                        "You are asked, about task T{}, without changing it:\n{}\n\
+                        "You are asked, about task {}, without changing it:\n{}\n\
                 Answer in plain words. Change no file and make no commit for this.",
-                        attempt.task, message.message
+                        core_plans::TaskLabel(attempt.task),
+                        message.message
                     ),
                     attachments: vec![],
                     model: attempt.model,

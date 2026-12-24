@@ -105,7 +105,8 @@ impl LinkKind {
 /// from the task that waits to the task it waits for.
 impl Model {
     pub(super) fn link_name(task: u32, after: &TaskParent, kind: LinkKind) -> String {
-        format!("the {} link T{task} → {after}", kind.as_str())
+        let task = crate::TaskLabel(task);
+        format!("the {} link {task} → {after}", kind.as_str())
     }
 }
 
@@ -190,6 +191,10 @@ pub struct PlanContent {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct PlanTask {
     pub id: TaskId,
+    /// The task this one is a part of, when that task was divided after approval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub part_of: Option<u32>,
     #[serde(flatten)]
     pub content: TaskContent,
 }
@@ -247,6 +252,14 @@ pub struct Plan {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schema(required = false)]
     pub delivery: Option<PlanDelivery>,
+    /// The tasks divided after approval. `tasks` and `links` already show their parts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub splits: Vec<crate::TaskSplit>,
+    /// The approved rows, kept only when a split lies over them.
+    #[serde(skip)]
+    #[schema(ignore)]
+    pub(crate) approved: Option<Box<crate::split::Approved>>,
 }
 
 impl Plan {
@@ -270,6 +283,10 @@ impl Plan {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct TaskSummary {
     pub number: u32,
+    /// The task this one is a part of, when that task was divided after approval.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub part_of: Option<u32>,
     pub title: String,
     pub reads: usize,
     pub writes: usize,
@@ -311,6 +328,7 @@ impl From<&Plan> for PlanSummary {
                 .iter()
                 .map(|task| TaskSummary {
                     number: task.content.number,
+                    part_of: task.part_of,
                     title: task.content.title.clone(),
                     reads: task.content.reads.len(),
                     writes: task.content.writes.len(),
@@ -459,6 +477,36 @@ pub struct LiveTask {
     pub elements: Vec<crate::ElementPin>,
     /// The task scope per access mode against the layout read with it.
     pub ownership: crate::TaskOwnership,
+}
+
+/// An Active plan with the shape of its tasks: what `outlines_in` answers.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlanOutline {
+    pub plan_id: PlanId,
+    pub workflow_id: WorkflowId,
+    pub version: i64,
+    /// False for a plan with only a Draft.
+    pub approved: bool,
+    /// A newer Draft follows this version, so none of its tasks may start.
+    pub superseded: bool,
+    pub title: String,
+    /// When the plan was started.
+    pub created_at: String,
+    /// Saved links in map order, then the parts its tasks write into.
+    pub parts: Vec<core_design::PartId>,
+    pub outcomes: Vec<core_design::OutcomeId>,
+    pub tasks: Vec<TaskOutline>,
+}
+
+/// One task of an outline: what it waits for and the elements it works on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskOutline {
+    pub number: u32,
+    /// The task this one is a part of, when that task was divided after approval.
+    pub part_of: Option<u32>,
+    pub title: String,
+    pub needs: Vec<TaskParent>,
+    pub elements: Vec<crate::ElementPin>,
 }
 
 /// What a plan still needs before approval: a part it changes, then a roadmap

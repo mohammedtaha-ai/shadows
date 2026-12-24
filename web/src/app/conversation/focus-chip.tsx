@@ -1,4 +1,5 @@
 
+import { taskLabel } from '@/api/task-label'
 import { Crosshair, X } from 'lucide-react'
 import type { PlanTask } from '@/api/workflows'
 
@@ -20,7 +21,7 @@ export function FocusChip({ pointed, onClear }: { pointed: PointedTask; onClear:
     >
       <Crosshair aria-hidden className="size-3 shrink-0" />
       <span dir="auto" className="shrink-0 font-medium">
-        T{number}
+        {taskLabel(number)}
       </span>
       {' · '}
       <span dir="auto" className="truncate">

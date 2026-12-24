@@ -24,6 +24,8 @@ thiserror = { workspace = true }
 utoipa = { workspace = true }
 
 shadows-lsp = { path = "../shadows-lsp" }
+# What a file defines: definitions by grammar, no reference and no database.
+shadows-index = { path = "../shadows-index" }
 # `Url`, the file URIs a language server reads and answers.
 lsp-types = { workspace = true }
 ignore = { workspace = true }

@@ -35,6 +35,7 @@ const THREAD_TOOLS: &[&str] = &[
     "mockup_file",
     "project_state",
     "code_where",
+    "code_outline",
     "workspace_get",
     "project_files",
     "project_refresh",
@@ -48,6 +49,7 @@ const THREAD_TOOLS: &[&str] = &[
     "executor_catalog",
     "task_stop",
     "task_done",
+    "task_split",
     "task_amend",
     "task_lessons",
     "task_diff",
@@ -65,7 +67,7 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 50] = [
+const PROJECT_TOOLS: [&str; 52] = [
     "guide",
     "vision_approve",
     "map_approve",
@@ -95,6 +97,7 @@ const PROJECT_TOOLS: [&str; 50] = [
     "design_elements",
     "project_state",
     "code_where",
+    "code_outline",
     "project_files",
     "project_refresh",
     "task_ready",
@@ -105,6 +108,7 @@ const PROJECT_TOOLS: [&str; 50] = [
     "executor_catalog",
     "task_stop",
     "task_done",
+    "task_split",
     "task_amend",
     "task_lessons",
     "task_diff",
@@ -122,9 +126,11 @@ const PROJECT_TOOLS: [&str; 50] = [
 /// contract and the code it needs, and reports the commit it made or the
 /// contract conflict that stops it. It has no fresh `task_context`, so it
 /// never reads a layout its attempt was not given.
-const EXECUTOR_TOOLS: [&str; 6] = [
+const EXECUTOR_TOOLS: [&str; 8] = [
     "task_brief",
     "task_question",
+    "code_where",
+    "code_outline",
     "code_lsp",
     "task_report",
     "task_conflict",
@@ -139,6 +145,8 @@ impl Grants {
                 "design_screens",
                 "design_screen_context",
                 "project_files",
+                "code_where",
+                "code_outline",
                 "code_read",
                 "code_lsp",
                 "mockup_targets",
@@ -161,6 +169,8 @@ impl Grants {
                 "design_screens",
                 "design_screen_context",
                 "project_files",
+                "code_where",
+                "code_outline",
                 "code_read",
                 "code_lsp",
                 "mockup_targets",

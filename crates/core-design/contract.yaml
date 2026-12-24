@@ -23,30 +23,22 @@ version: 1
 status: current
 source: crates/core-design/src
 mockups: >
-  Each offered Screen includes expected_revision, the latest mockup number
-  across Screen edits (zero if absent). Old Screen files remain scoped to
-  their exact offer, except that a designer also lists and reads every
-  approved mockup of the project (mockups_for, mockup_file_for), so a new
-  screen follows the ones already approved; unapproved drafts of other
-  screens stay hidden (Nabd live run, 2026-12-21). AppCore supplies the data root. Files are immutable under
-  projects/<project>/visualizations/<mockup>/v<revision>,
-  with manifests and approval in SQLite. The Planner reads project files
-  through the manifest. Approval compares the live Screen revision and checks
-  that the stored pages still render. Preview preserves inline SVG, forms,
-  event handlers and scripts. It removes submission targets, preserves fragment
-  references and embeds local CSS, images and browser-ready .js/.mjs from
-  the manifest. Broken asset references and nested frames refuse the draft.
-  One exported image without index.html gets a generated entry within the
-  same file and byte limits. Standalone SVG requires a complete SVG root in
-  the SVG namespace. SVG, scripts and source attachments in other languages
-  round-trip as UTF-8. Unrecognized source types are inert text/plain.
-  Each successful save records its exact revision in the design conversation
-  in the same transaction. Replay does not append a second entry.
-  Save and approval decode PNG, JPEG and WebP with a 128 MiB decoder allocation
-  budget per image. Private staging and approval verification run outside
-  the writer. Only the serialized writer can publish after rechecking scope,
-  replay, live Screen and draft head. Approval rechecks replay and live Screen.
-
+  A designer builds in its conversation's workspace, projects/<project>/design/<thread> beside
+  the database and outside the project (Threads::design_workspace). prepare_mockups_for reads the
+  folders a save names from there, or files sent inline; update keeps the latest revision's other
+  files. One command saves every Screen it names or none. A revision holds up to 200 files and
+  10 MiB, immutable under projects/<project>/visualizations/<mockup>/v<revision>, with manifest,
+  summary and approval in SQLite. Files equal to the latest revision's save nothing new. Only a
+  change of that Screen, or a revision another conversation saved and the save does not name,
+  refuses it; an edit of the plan never does. A page that could only show blank (remote,
+  uncompiled or absent scripts and stylesheets) is refused with the fix; what the preview merely
+  misses comes back as a warning. MockupSummary is the designer's notes with the CSS custom
+  properties, page words and data-screen links read from the files: the Planner, mockup_list and
+  the executor's brief carry it, so nobody reads files to learn what a design is. mockup_asset
+  serves one file as the preview needs it; a page starts with assets/mockup-page.js. A designer
+  reads its own Screens and every approved mockup of the project. Approval compares the live
+  Screen revision and checks that the stored files are intact. Each save records its revision in
+  the design conversation in the same transaction, and a replay appends no second entry.
 shapes:
   ElementContent:
     kind: "table: TableContent; screen: ScreenContent"
@@ -530,12 +522,13 @@ agreements:
 
 shared_in_transaction:
   approve_mockup_in: Records approval of the verified revision in the caller's write.
-  mockup_head_in: Returns the latest mockup number across edits to the Screen, or zero.
-  mockup_page: Reads ordered revision metadata in a private snapshot with optional exact Screen pins; approved_anywhere also admits every approved revision of the project (a designer's read).
+  mockup_head_in: Returns the Screen's latest mockup revision, if any.
+  mockup_page: Reads ordered revision metadata in a private snapshot.
+  mockup_digests: Reads one entry for each Screen, its approved revision and newer draft, limited to exact Screen pins; approved_anywhere also admits every approved revision.
   mockup_revision_in: Reads one project mockup at the requested revision in the caller's snapshot.
   prepare_approval: Checks the stored bundle before the approval write.
-  prepare_mockup: Checks replay and stages a new bundle outside the publication write.
-  publish_mockup_in: Publishes the staged revision with its evidence and conversation entry.
+  prepare_mockups: Reads folders, checks replay and stages new bundles outside the publication write.
+  publish_mockups_in: Publishes the staged revisions with their evidence and conversation entries.
   saved_evidence_in: Reads the task evidence captured for a specific saved revision.
   screens_in: Lists current live Screens in the caller's project snapshot.
   decline: "Private DesignStore entry called only by Design::decline_proposal, owning its transaction, decline state, journal event and command replay."

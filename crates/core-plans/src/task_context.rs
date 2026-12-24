@@ -52,6 +52,7 @@ impl Plans {
         mockup_id: &str,
         revision: i64,
         path: &str,
+        lines: core_design::FileLines,
     ) -> Result<core_design::MockupFileContent, PlansError> {
         let pin = context
             .task
@@ -77,7 +78,10 @@ impl Plans {
                     && captured.files.iter().any(|file| file.path == path)
             })
             .ok_or(PlansError::OutsideGrant)?;
-        Ok(self.design.read_mockup_file(captured.clone(), path).await?)
+        Ok(self
+            .design
+            .read_mockup_file(captured.clone(), path, lines)
+            .await?)
     }
 }
 

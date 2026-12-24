@@ -261,10 +261,9 @@ impl From<shadows_core::ProjectStateError> for Refusal {
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
             ProjectStateError::Runs(error) => error.into(),
-            other
-            @ (ProjectStateError::CodeRecord(_) | ProjectStateError::ConflictingSelectors) => {
-                CoreError::from(other).into()
-            }
+            other @ (ProjectStateError::Storage(_)
+            | ProjectStateError::CodeRecord(_)
+            | ProjectStateError::ConflictingSelectors) => CoreError::from(other).into(),
         }
     }
 }
@@ -276,6 +275,7 @@ impl From<shadows_core::CodeRecordError> for Refusal {
         match error {
             CodeRecordError::InvalidTopic(message) => Self::new(ErrorCode::InvalidCommand, message),
             CodeRecordError::Design(error) => error.into(),
+            CodeRecordError::Code(error) => error.into(),
             other @ CodeRecordError::Storage(_) => CoreError::from(other).into(),
         }
     }

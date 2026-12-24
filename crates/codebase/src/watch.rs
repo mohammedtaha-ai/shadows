@@ -152,6 +152,22 @@ impl Worker {
         (state, updated_at)
     }
 
+    /// How far the worker's first scan is, or `Ready` once it ended: a later
+    /// scan only confirms what the index already holds.
+    pub(super) fn first_scan(&self) -> IndexState {
+        let s = &self.shared;
+        if s.missing.load(Ordering::Relaxed) {
+            IndexState::DirectoryMissing
+        } else if s.scanned.load(Ordering::Relaxed) {
+            IndexState::Ready
+        } else {
+            IndexState::Indexing {
+                done: s.progress.done.load(Ordering::Relaxed),
+                found: s.progress.found.load(Ordering::Relaxed),
+            }
+        }
+    }
+
     /// How one of the project's wanted servers stands, if the worker holds it.
     pub(super) fn server_state(&self, id: &str) -> Option<ServerState> {
         self.shared.servers.lock().ok()?.get(id).cloned()

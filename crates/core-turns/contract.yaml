@@ -1,8 +1,8 @@
 # Planner handoff checks replay before CLI discovery outside the writer, then revalidates the chosen destination, harness and approved revision in the publication transaction.
 # handoff_design stores approved revision evidence and optional question settings without starting a turn. Queue verifies the handoff ID and payload. planner_delivery_context includes unacknowledged references on ordinary person turns.
-# design_screens projects selected targets and navigation. design_screen_context binds requirements and file availability to a selected revision, and adds the project's accepted decisions (newest accepted revision of each: id, version, title, decision) and the approved mockups of other screens (mockup_id, revision, screen_id, entry_file), so the designer follows rules and style already settled. Carry reading guidance on every ordinary designer turn.
+# design_screens projects selected targets and navigation. design_screen_context binds requirements and file availability to a selected revision, and adds the project's accepted decisions (newest accepted revision of each: id, version, title, decision) and the approved mockups of other screens (mockup_id, revision, screen_id, entry_file), so the designer follows rules and style already settled. designer_context tells a session its workspace and Screens once, then only a changed selection or Screen, an approval, or an unheard Planner message.
 # set_design_targets requires idle standalone scope and current evidence. suggest_design_targets proposes only. dismiss_suggestion consumes a pending suggestion.
-# create_project_conversation validates the selected role. Designer saves and first approvals require exact live evidence; a Draft save includes expected_workflow_revision.
+# create_project_conversation validates the selected role. Designer saves and first approvals require exact live evidence, never an unchanged draft plan.
 # conversation_roles and design_targets separate linked Draft eligibility from standalone approved or delivered pins. Check the original offer at first Start. A linked offer whose Draft revision moved on (check_offer's RevisionConflict) reads "The plan changed after this offer. Ask the Planner for a fresh offer." instead of the generic reason.
 # Only a project Planner may offer a child. Both designer origins take the designer prompt and record Designer invocations.
 # Turns records permission lifecycle entries; a Planner refusal keeps its null card.
@@ -1219,23 +1219,28 @@ attachments:
     - queued_and_steered_messages_keep_images
 
 planning_context:
-  modules: [planning/mod.rs, planning/block.rs, planning/budget.rs]
+  modules: [planning/mod.rs, planning/block.rs, planning/map.rs, planning/budget.rs]
   dependency: Design and CodeRecord are passed once by AppCore.
   method: planning_context reads Design, Plans and CodeRecord APIs; AYLUL and executor threads receive none.
   code_record: >
     After the detail, a "## Code record" block renders CodeRecord::digest: a group per part
     ("Part <title> (<id>):"), each file "  <path> [<layer>]: <purpose>" and each symbol
     "    <name> (<kind>): <input: type, ...> -> <return type>"; then "Files no part owns:";
-    then "Elements in gap or unchecked:". An empty record is one line: "No code recorded yet:
-    no done task has recorded a file. Read the files the plan touches." Budget 3000 estimated
+    then "Elements in gap or unchecked:". An empty record is one line. Budget 3000 estimated
     tokens (RECORD_TOKENS), counted with the index; cut order: inputs and returns ("code record
     inputs and returns"), then symbols ("code record symbols"; each file keeps "[n symbols]"),
     then files a whole group at a time from the last ("<n> files under <part> · ask code_where
     with a path"); gaps are never cut. Its source is ("code_record", project, marks), so a new
     done mark changes the digest and the block is sent again. Tested by
-    an_empty_record_says_so_in_one_line,
     the_record_block_is_sent_and_a_new_done_mark_sends_it_again and
     an_over_budget_record_cuts_signatures_then_symbols_then_files.
+  code_map: >
+    Last, a "## Code map" block renders CodeRecord::code_map: what every other file of the
+    project defines now, by part then by folder, within MAP_TOKENS (3000). Each group shows its
+    declarations if its share holds them, else its names, else the files that say most, with
+    "[cut: <n> files under <folder> · code_outline <folder>]". It holds no line number and no
+    body, so only a changed declaration sends the context again. Tested by
+    code_no_task_wrote_is_mapped_and_only_a_changed_declaration_sends_it_again.
   executor: >
     An executor's prompts carry no planning context and no stage line, so it reads only its
     task. Tested by an_executors_first_turn_hears_no_planner_instructions and

@@ -91,7 +91,7 @@ async fn the_external_inventory_is_the_planners_less_plan_approval_and_conversat
     let tools = external.list_all_tools().await.unwrap();
     let actual: BTreeSet<_> = tools.iter().map(|tool| tool.name.to_string()).collect();
     assert_eq!(actual, expected);
-    assert_eq!(tools.len(), 51);
+    assert_eq!(tools.len(), 52);
     for tool in tools {
         if tool.name != "project_list" {
             assert!(
@@ -202,6 +202,7 @@ async fn the_tool_list_depends_on_the_grant_kind() {
             "agreement_review",
             "agreement_start",
             "code_lsp",
+            "code_outline",
             "code_where",
             "decision_list",
             "decision_propose",
@@ -244,6 +245,7 @@ async fn the_tool_list_depends_on_the_grant_kind() {
             "task_lessons",
             "task_ready",
             "task_runs",
+            "task_split",
             "task_start",
             "task_start_status",
             "task_stop",
@@ -259,7 +261,7 @@ async fn the_tool_list_depends_on_the_grant_kind() {
     project_tools.sort();
     // The exact inventory is held by
     // the_external_inventory_is_the_planners_less_plan_approval_and_conversation_tools.
-    assert_eq!(project_tools.len(), 51);
+    assert_eq!(project_tools.len(), 52);
     assert!(project_tools.iter().all(|name| name != "draft_prepare"));
     // An external connection selects its project on every call but project_list.
     let tools = external.list_all_tools().await.unwrap();

@@ -33,7 +33,7 @@ modules:
   planning_context.rs: Planning context HTTP translation
   harness.rs: Harness session HTTP translation
   design.rs: Design service HTTP translation, including the project waiting queue
-  mockups.rs: mockup HTTP translation with inert direct responses and a document policy permitting local scripts only in an opted-in sandbox
+  mockups.rs: mockup HTTP translation, and /mockup/<project>/<mockup>/<revision>/<file>, where a design's own pages run sandboxed with no origin and reach only their revision's files
   # The four decline routes dispatch to Design; decisions carry their revision.
   project_state.rs: ProjectState service HTTP translation
   code_record.rs: CodeRecord service HTTP translation
@@ -107,6 +107,9 @@ code_where: >
   Asker::Person of the project) and answers WhereAnswer. An unknown or removed project is 404;
   a blank or long topic is 422 INVALID_COMMAND. Tested by
   code_where_routes::the_route_answers_the_method and code_where_routes::a_blank_topic_is_422.
+code_symbols: >
+  GET /api/projects/{id}/code/symbols?query=&prefix=&limit= and GET
+  /api/projects/{id}/code/outline?path= call CodeRecord::code_symbols and code_outline.
 agreements:
   - between: [aylul_extensions::tools, aylul_extensions::tool_rules]
     must: Delegate per-agent MCP discovery and rule replacement to AppCore.extensions; discovery failures preserve stored rules.

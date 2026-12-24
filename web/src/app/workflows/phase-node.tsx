@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import { cn } from 'cn'
 import type { Phase, PhaseEndpoint, PlanTask } from '@/api/workflows'
@@ -18,7 +19,7 @@ export function TaskGroupView({ data, selected }: NodeProps<TaskGroupNode>) {
     className={cn('h-full w-full rounded-2xl border border-accent-line/25 bg-accent-line/5',
       (selected || data.focused) && 'ring-2 ring-accent-line')}>
     <p dir="auto" className="absolute left-3 right-3 top-2 truncate text-xs font-semibold">
-      T{data.task.number} · {data.task.title}
+      {taskLabel(data.task.number)} · {data.task.title}
     </p>
     {/* Keep the stable task id connectable while React Flow swaps its edge set.
         Expanded links themselves use the separate start/completion children. */}
@@ -43,7 +44,7 @@ export function PhaseNodeView({ data, selected }: NodeProps<PhaseNode>) {
         data.foreign ? 'cursor-pointer border-dashed border-muted-foreground/60' : 'border-accent-line/30',
         selected && 'ring-2 ring-accent-line', data.broken && 'border-destructive')}>
       <span dir="auto" className="font-mono text-2xs text-accent-line">
-        {endpoint ? `T${endpoint.task} · P${endpoint.phase_number}` : 'Missing phase'}
+        {endpoint ? `${taskLabel(endpoint.task)} · P${endpoint.phase_number}` : 'Missing phase'}
       </span>
       <p dir="auto" className="mt-1 truncate text-sm font-semibold" title={endpoint?.title}>
         {endpoint?.title ?? 'Unavailable dependency'}

@@ -7,7 +7,7 @@ import { ErrorLine } from '../error-line'
 import { FileView } from './file-view'
 
 /** The attempt's commit, with one changed file expanded at a time. */
-export function DiffTab({ attempt }: { attempt: Attempt | null }) {
+export function DiffTab({ attempt }: { attempt: Pick<Attempt, 'id' | 'state'> | null }) {
   if (attempt === null || attempt.state !== 'committed') {
     return <p className="px-6 py-4 text-sm text-faint-foreground">Nothing committed yet.</p>
   }

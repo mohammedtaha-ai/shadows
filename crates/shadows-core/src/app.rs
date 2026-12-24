@@ -547,6 +547,7 @@ impl AppCore {
             code_record.clone(),
         );
         let project_state = ProjectState::new(
+            storage.clone(),
             design.clone(),
             plans.clone(),
             runs.clone(),

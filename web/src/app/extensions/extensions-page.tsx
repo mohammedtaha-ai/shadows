@@ -109,7 +109,7 @@ export function ExtensionsPage() {
     <div ref={scroller} className="h-full overflow-y-auto">
       <div className="mx-auto max-w-4xl px-3.5 py-[17px] sm:px-[18px] sm:py-[21px] lg:p-[26px]">
         <header className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold tracking-[-0.65px] sm:text-[23px]">Extensions</h1>
+          <h1 className="text-xl font-semibold tracking-[-0.65px] sm:text-[23px]">Plugins, skills and MCP servers</h1>
           <div role="group" aria-label="Command line" className="inline-flex gap-[3px] rounded-xl border border-border bg-card p-1">
             {CLIS.map(({ id, Icon, tone }) => (
               <button

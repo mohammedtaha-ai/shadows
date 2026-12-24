@@ -12,7 +12,7 @@ export function WaitingLink({ projectId, kind }: {
   if (waiting.error) return <ErrorLine error={waiting.error} />
   if (count === 0) return null
   return <Link to="/projects/$projectId/waiting" params={{ projectId }}
-    className="text-sm font-medium underline underline-offset-4">
+    className="mb-3 inline-block text-sm font-medium underline underline-offset-4">
     {count} waiting for you <span aria-hidden>→</span>
   </Link>
 }

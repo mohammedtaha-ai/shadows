@@ -1,58 +1,19 @@
 use crate::{TaskEvidence, Turns, TurnsError, design_targets::Evidence};
 use core_db::{StorageError, Tx};
-use core_design::{Design, MockupRevision, Preparation, SaveMockup};
+use core_design::{Design, MockupRevision, MockupSaved, Preparation, SaveMockup};
 use core_grants::Grant;
 use core_threads::{DesignOrigin, DesignScreenRef, ScreenScope, ThreadId, Threads};
 
 impl Turns {
-    pub async fn mockup_targets_for(
-        &self,
-        grant: &Grant,
-    ) -> Result<Vec<serde_json::Value>, TurnsError> {
-        let targets = self.design.mockup_targets_for(grant).await?;
-        let mut tx = self.storage.reader().begin().await?;
-        let thread = Threads::get_in(
-            &mut tx,
-            grant
-                .thread_id
-                .as_ref()
-                .ok_or(StorageError::NotFound("designer"))?,
-        )
-        .await?;
-        let ev = Evidence::load(&mut tx, &grant.project_id).await?;
-        let mut result = vec![];
-        for target in targets {
-            let mut item = serde_json::to_value(&target)?;
-            if let Some(binding) = thread.targets.iter().find(|s| {
-                s.screen.id == target.screen.id && s.screen.revision == target.screen.revision
-            }) {
-                let tasks = ev.matches(
-                    &binding.screen,
-                    binding.task.as_ref(),
-                    thread.design_origin == Some(DesignOrigin::Linked),
-                );
-                if let Some(d) = tasks.iter().find(|t| t.state == "Draft") {
-                    item["workflow_revision"] = d.workflow_revision.into();
-                }
-                item["tasks"] = serde_json::to_value(tasks)?;
-                result.push(item);
-            }
-        }
-        Ok(result)
-    }
-
-    pub async fn save_mockup_for(
+    /// Saves one or more Screens' designs. An edit of the plan never stands in the way: each
+    /// Screen only needs to be this conversation's, unchanged, and still wanted by a task.
+    pub async fn save_mockups_for(
         &self,
         grant: &Grant,
         id: String,
-        input: SaveMockup,
-        workflow_revision: Option<i64>,
-    ) -> Result<MockupRevision, TurnsError> {
-        let prepared = match self
-            .design
-            .prepare_mockup_for(grant, id, input, workflow_revision)
-            .await?
-        {
+        inputs: Vec<SaveMockup>,
+    ) -> Result<Vec<MockupSaved>, TurnsError> {
+        let prepared = match self.design.prepare_mockups_for(grant, id, inputs).await? {
             Preparation::Replay(saved) => return Ok(*saved),
             Preparation::Ready(x) => x,
         };
@@ -64,33 +25,19 @@ impl Turns {
             .write_txn_as(move |tx| {
                 Box::pin(async move {
                     let row = Threads::get_in(tx, &thread).await?;
-                    let scope = row
-                        .targets
-                        .iter()
-                        .find(|t| t.screen == prepared.screen)
-                        .ok_or(StorageError::NotFound("design target"))?;
-                    let facts = Evidence::load(tx, &row.project_id)
-                        .await?
-                        .require(
-                            tx,
-                            &row.project_id,
-                            scope,
-                            row.design_origin == Some(DesignOrigin::Linked),
-                        )
-                        .await?;
-                    if let Some(d) = facts.iter().find(|t| t.state == "Draft")
-                        && Some(d.workflow_revision) != workflow_revision
-                    {
-                        return Err(StorageError::RevisionConflict {
-                            current: d.workflow_revision,
-                            summary: "Draft changed. Refresh mockup_targets before saving.".into(),
-                        }
-                        .into());
+                    let linked = row.design_origin == Some(DesignOrigin::Linked);
+                    let ev = Evidence::load(tx, &row.project_id).await?;
+                    let mut evidence = std::collections::HashMap::new();
+                    for id in prepared.screens() {
+                        let scope = row
+                            .targets
+                            .iter()
+                            .find(|t| t.screen.id == id)
+                            .ok_or(StorageError::NotFound("design target"))?;
+                        let facts = ev.require(tx, &row.project_id, scope, linked).await?;
+                        evidence.insert(id, serde_json::to_value(facts)?);
                     }
-                    Ok(
-                        Design::publish_mockup_in(tx, prepared, &serde_json::to_value(facts)?)
-                            .await?,
-                    )
+                    Ok(Design::publish_mockups_in(tx, prepared, &evidence).await?)
                 })
             })
             .await

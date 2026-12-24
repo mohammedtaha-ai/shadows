@@ -18,12 +18,12 @@ export function CoreSection() {
 export const desktopSettingsSections: {
   id: DesktopSectionId
   label: string
-  group: 'This machine'
+  group: 'Desktop'
   capability: 'companion' | 'localCore'
   content: ComponentType
 }[] = [
-  { id: 'character', label: 'AYLUL character', group: 'This machine', capability: 'companion', content: CharacterSection },
-  { id: 'core', label: 'Local Core', group: 'This machine', capability: 'localCore', content: CoreSection },
+  { id: 'character', label: 'AYLUL character', group: 'Desktop', capability: 'companion', content: CharacterSection },
+  { id: 'core', label: 'Local Core', group: 'Desktop', capability: 'localCore', content: CoreSection },
 ]
 
 export function visibleDesktopSettingsSections() {

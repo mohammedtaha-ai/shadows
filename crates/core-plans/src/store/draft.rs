@@ -109,7 +109,7 @@ impl PlansStore {
                                 previous: Some(&frozen.id),
                                 reason: Some(reason),
                             };
-                            let before = frozen.content();
+                            let before = frozen.approved_content();
                             match insert_version(conn, &by, copy, &before, &ts).await {
                                 Err(StorageError::Constraint(m)) if m.contains(ONE_DRAFT) => {
                                     the_draft(conn, &frozen.plan_id).await?

@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // Bounded navigation through a project's primary containment tree.
 import { Link } from '@tanstack/react-router'
@@ -90,7 +91,7 @@ function PartTasks({ projectId, read }: { projectId: string; read: UseQueryResul
       <ul className="space-y-0.5">{plan.tasks.map(task => <li key={task.number} className="flex flex-wrap gap-x-2">
         <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
           params={{ projectId, workflowId: plan.workflow_id, version: String(plan.version), task: String(task.number) }}
-          className="text-accent-line hover:underline">T{task.number} <span dir="auto">{task.title}</span></Link>
+          className="text-accent-line hover:underline">{taskLabel(task.number)} <span dir="auto">{task.title}</span></Link>
         <span className="text-muted-foreground">{taskStatusLabel(task)}</span>
         {task.access != null && <span className="text-muted-foreground">{accessLabel(task.access)}</span>}
       </li>)}</ul>

@@ -1,6 +1,7 @@
 // One job: the plan page's terminal panel for the project's newest recheck batch: its checks on the
 // left, the selected check's output on the right, live while the batch runs.
 
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import { Check, ChevronDown, CircleDashed, Loader, Minus, X } from 'lucide-react'
@@ -17,7 +18,7 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-d
 function whoBegan(began: LastRecheck['began']): string {
   if (began.kind === 'person') return 'You asked'
   if (began.kind === 'planner') return 'The Planner asked'
-  return `T${began.task} completed ${began.plan_title}`
+  return `${taskLabel(began.task)} completed ${began.plan_title}`
 }
 
 function stateOf(row: RecheckRow, live: string | null): RowState {
@@ -96,7 +97,7 @@ export function RecheckPanel({ workflowId, onClose }: { workflowId: string; onCl
                     rowId === key && 'bg-accent/60')}>
                   <StateIcon state={state} />
                   <span className="sr-only">{state}</span>
-                  <span className="shrink-0 font-mono text-2xs text-muted-foreground">T{row.task}</span>
+                  <span className="shrink-0 font-mono text-2xs text-muted-foreground">{taskLabel(row.task)}</span>
                   <span className="truncate font-mono">{row.command === '' ? row.check_id : row.command}</span>
                 </button>
               </li>

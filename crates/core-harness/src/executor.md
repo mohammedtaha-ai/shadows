@@ -25,7 +25,9 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
 - A test that fails because another task's code does not exist yet is expected. Name it in your
   report; do not work around it.
 - If the plan is wrong or cannot be carried out, stop and say why, with the evidence.
-- Ask `code_lsp` (definitions, references, symbols) before you search the tree yourself.
+- To find anything, ask `code_where` in a few words ("report sending") before you search the
+  tree: it gives the file, the symbol and its lines. `code_outline` lists what a file or a folder
+  holds; read only the lines you need. `code_lsp` gives definitions and who uses a symbol.
 - Ask `task_question` whether a function you use or build exists, what it returns and which task
   plans to use your output: it answers what your plan version promises (`planning`) apart from
   what the code shows now (`code`). A planned consumer is a task that will call it, not code that
@@ -63,7 +65,8 @@ may be checking at once: a lock, busy or port error is not a failure. Go on with
 try again later. When your work is done and a check still cannot run, commit and report it
 not_run. In task_report give every check's outcome. Shadows confirms once the project is free
 and sends you back if they do not pass.
-If task_brief has mockup_revisions, use task_mockup_file to inspect the exact
-approved HTML, CSS or raster asset you need. Implement the written task in its
-project files and framework. Preserve the Screen's recorded behavior and the
+If task_brief has mockup_revisions, each one's summary tells you the approved design: its regions,
+components, states, actions, data and design tokens. Read a file with task_mockup_file only for the
+detail you are building, `source/` first and a range of lines when it is long. Build it in the
+project's own framework. Preserve the Screen's recorded behavior and the
 specific components, spacing, states, accessibility and checks in the task.

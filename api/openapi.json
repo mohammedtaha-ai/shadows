@@ -2096,6 +2096,301 @@
         ],
         "type": "string"
       },
+      "ClosingCheck": {
+        "properties": {
+          "exit_code": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CheckOutcome",
+                "description": "Null while it runs."
+              }
+            ]
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "exit_code",
+          "output",
+          "finished_at"
+        ],
+        "type": "object"
+      },
+      "ClosingRun": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ClosingCheck"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConfirmationState",
+            "description": "`waiting` until the last part is done; `passed` marks the task done."
+          }
+        },
+        "required": [
+          "state",
+          "checks"
+        ],
+        "type": "object"
+      },
+      "CodeFile": {
+        "description": "One file the index found for a topic.",
+        "properties": {
+          "doc": {
+            "description": "The first line of what the file says of itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matched": {
+            "$ref": "#/components/schemas/SymbolMatch",
+            "description": "How its best hit matched."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Owner",
+                "description": "The part and layer it belongs to now; none before a map covers it."
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "recorded": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FileTask",
+                "description": "The last done task that wrote it, with its purpose."
+              }
+            ]
+          },
+          "symbols": {
+            "description": "The symbols that matched, best first; empty when only the file did.",
+            "items": {
+              "$ref": "#/components/schemas/CodeHit"
+            },
+            "type": "array"
+          },
+          "symbols_more": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "matched",
+          "symbols",
+          "symbols_more"
+        ],
+        "type": "object"
+      },
+      "CodeHit": {
+        "properties": {
+          "doc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_line": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "line": {
+            "description": "One-based, first and last.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "With what it is inside: `ReportService.send`.",
+            "type": "string"
+          },
+          "signature": {
+            "description": "The declaration without its body.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "line",
+          "end_line",
+          "signature"
+        ],
+        "type": "object"
+      },
+      "CodeOutline": {
+        "description": "What a file or a folder holds, without a body.",
+        "properties": {
+          "files": {
+            "description": "In path order.",
+            "items": {
+              "$ref": "#/components/schemas/OutlineFile"
+            },
+            "type": "array"
+          },
+          "folders": {
+            "description": "The folders of a big folder, counted instead of listed.",
+            "items": {
+              "$ref": "#/components/schemas/FolderCount"
+            },
+            "type": "array"
+          },
+          "index": {
+            "$ref": "#/components/schemas/IndexState"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "index",
+          "files",
+          "folders"
+        ],
+        "type": "object"
+      },
+      "CodeSymbol": {
+        "description": "One definition the index holds, or a whole file (`kind` is `file`).",
+        "properties": {
+          "doc": {
+            "description": "The first line of its doc comment.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_line": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "`file`, `function`, `method`, `class`, `struct`, `table`, `route`, …",
+            "type": "string"
+          },
+          "line": {
+            "description": "One-based.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "description": "The definitions it is inside, outermost first, joined with a dot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "Relative to the project's folder, with '/'.",
+            "type": "string"
+          },
+          "public": {
+            "description": "Other files may use it, as its language says it.",
+            "type": "boolean"
+          },
+          "signature": {
+            "description": "The declaration without its body; empty for a file.",
+            "type": "string"
+          },
+          "test": {
+            "description": "It is a test, or stands in a test file.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "kind",
+          "line",
+          "end_line",
+          "signature",
+          "public",
+          "test"
+        ],
+        "type": "object"
+      },
+      "CodeSymbols": {
+        "description": "The index's symbols for a query or a prefix, best first.",
+        "properties": {
+          "index": {
+            "$ref": "#/components/schemas/IndexState"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "symbols": {
+            "items": {
+              "$ref": "#/components/schemas/OwnedSymbol"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "symbols",
+          "more"
+        ],
+        "type": "object"
+      },
       "ColumnRef": {
         "additionalProperties": false,
         "properties": {
@@ -4187,6 +4482,8 @@
           "SECRETS_UNAVAILABLE",
           "AYLUL_KEY_MISSING",
           "AYLUL_NOT_CONFIGURED",
+          "SPEECH_NOT_CONFIGURED",
+          "SPEECH_PROVIDER_FAILED",
           "STAGE_BLOCKED",
           "DECISION_STALE",
           "INVALID_DECISION",
@@ -4559,6 +4856,29 @@
         ],
         "type": "object"
       },
+      "FolderCount": {
+        "properties": {
+          "files": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "symbols": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "files",
+          "symbols"
+        ],
+        "type": "object"
+      },
       "ForkThread": {
         "description": "Forks the thread from its last completed entry.",
         "properties": {
@@ -4574,6 +4894,179 @@
           "command_id",
           "at_entry_id"
         ],
+        "type": "object"
+      },
+      "Galaxy": {
+        "description": "The project drawn as a galaxy: its parts are suns, and everything else orbits one.",
+        "properties": {
+          "links": {
+            "description": "Both ends of every link are in `nodes`.",
+            "items": {
+              "$ref": "#/components/schemas/GalaxyLink"
+            },
+            "type": "array"
+          },
+          "nodes": {
+            "description": "Oldest first, whatever its kind, then every plan's tasks in order: something added later\ncomes after its siblings, so a drawing that places them by order moves none.",
+            "items": {
+              "$ref": "#/components/schemas/GalaxyNode"
+            },
+            "type": "array"
+          },
+          "project": {
+            "$ref": "#/components/schemas/GalaxyProject"
+          },
+          "truncated": {
+            "description": "Some nodes were left out.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project",
+          "nodes",
+          "links",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "GalaxyLink": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LinkRole"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "GalaxyNode": {
+        "properties": {
+          "id": {
+            "description": "`<kind>:<id>`, and `task:<plan id>/<number>`: the same from one plan version to the next.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`part`, `outcome`, `plan`, `task`, `screen` or `table`. More kinds may come: a reader\ndraws one it does not know as a plain node.",
+            "type": "string"
+          },
+          "parent": {
+            "description": "The node this one orbits; null for one at the galaxy's centre.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Progress",
+                "description": "The live tasks under this node; null where none are."
+              }
+            ]
+          },
+          "ref": {
+            "$ref": "#/components/schemas/GalaxyRef",
+            "description": "What the node's page is opened with."
+          },
+          "state": {
+            "$ref": "#/components/schemas/NodeState"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "parent",
+          "title",
+          "state",
+          "progress",
+          "ref"
+        ],
+        "type": "object"
+      },
+      "GalaxyProject": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "GalaxyRef": {
+        "properties": {
+          "element_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OutcomeId"
+              }
+            ]
+          },
+          "part_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartId"
+              }
+            ]
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workflow_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkflowId"
+              }
+            ]
+          }
+        },
         "type": "object"
       },
       "GrantId": {
@@ -5566,6 +6059,17 @@
         ],
         "type": "string"
       },
+      "LinkRole": {
+        "description": "What `from` is to `to`.",
+        "enum": [
+          "needs",
+          "serves",
+          "leads_to",
+          "references",
+          "builds"
+        ],
+        "type": "string"
+      },
       "LinkedPhase": {
         "properties": {
           "broken": {
@@ -6342,6 +6846,21 @@
         ],
         "type": "string"
       },
+      "MockupAction": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "leads_to": {
+            "description": "The Screen id or page it opens, or what it does.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
       "MockupFile": {
         "properties": {
           "bytes": {
@@ -6367,6 +6886,53 @@
         ],
         "type": "object"
       },
+      "MockupNotes": {
+        "description": "The designer's part of the summary.",
+        "properties": {
+          "actions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MockupAction"
+            },
+            "type": "array"
+          },
+          "components": {
+            "default": [],
+            "description": "The components it is built from, with the library when there is one, such as\n\"DataTable (shadcn/ui)\".",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "data": {
+            "default": [],
+            "description": "The data shown, such as \"reports: title, status, sent date\".",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "description": "Anything a builder must keep: typography, motion, responsive rules, accessibility.",
+            "type": "string"
+          },
+          "purpose": {
+            "default": "",
+            "description": "What the person does on this Screen, and the idea behind the design.",
+            "type": "string"
+          },
+          "states": {
+            "default": [],
+            "description": "The states drawn and how to see each, such as \"empty: empty.html\".",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "MockupPage": {
         "properties": {
           "items": {
@@ -6386,6 +6952,26 @@
         },
         "required": [
           "items"
+        ],
+        "type": "object"
+      },
+      "MockupPageText": {
+        "description": "The words a page shows before its scripts run.",
+        "properties": {
+          "page": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "title",
+          "text"
         ],
         "type": "object"
       },
@@ -6422,6 +7008,7 @@
         "type": "object"
       },
       "MockupRegion": {
+        "description": "One named area of the Screen, which a task can be asked to build.",
         "properties": {
           "id": {
             "type": "string"
@@ -6430,13 +7017,13 @@
             "type": "string"
           },
           "page": {
+            "description": "The page it is on; index.html unless given.",
             "type": "string"
           }
         },
         "required": [
           "id",
-          "label",
-          "page"
+          "label"
         ],
         "type": "object"
       },
@@ -6482,9 +7069,20 @@
           "screen_id": {
             "type": "string"
           },
+          "screen_name": {
+            "description": "The Screen's name now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "screen_revision": {
             "format": "int64",
             "type": "integer"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/MockupSummary",
+            "description": "What the design is, in a few lines."
           }
         },
         "required": [
@@ -6498,6 +7096,72 @@
           "entry_file",
           "regions",
           "files"
+        ],
+        "type": "object"
+      },
+      "MockupSummary": {
+        "allOf": [
+          {
+            "default": {
+              "actions": [],
+              "components": [],
+              "data": [],
+              "notes": "",
+              "purpose": "",
+              "states": []
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MockupNotes"
+              }
+            ]
+          },
+          {
+            "properties": {
+              "opens": {
+                "default": [],
+                "description": "The Screens its `data-screen` marks open.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "pages": {
+                "default": [],
+                "items": {
+                  "$ref": "#/components/schemas/MockupPageText"
+                },
+                "type": "array"
+              },
+              "tokens": {
+                "default": [],
+                "items": {
+                  "$ref": "#/components/schemas/MockupToken"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        ]
+      },
+      "MockupToken": {
+        "description": "A CSS custom property of the design.",
+        "properties": {
+          "dark": {
+            "description": "The value belongs to the dark theme.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
         ],
         "type": "object"
       },
@@ -7037,6 +7701,20 @@
         ],
         "type": "object"
       },
+      "NodeState": {
+        "description": "How far a node's work is.",
+        "enum": [
+          "idea",
+          "draft",
+          "approved",
+          "ready",
+          "running",
+          "waiting",
+          "done",
+          "gap"
+        ],
+        "type": "string"
+      },
       "Notice": {
         "description": "A message sent to the Planner in another's name: an executor's attempt's,\nor Shadows' own. The turn it starts is recorded in that name, with its card.",
         "properties": {
@@ -7369,6 +8047,82 @@
           "plans"
         ],
         "type": "object"
+      },
+      "OutlineFile": {
+        "properties": {
+          "doc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Owner"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "symbols": {
+            "description": "In file order: all of them for one file, the shared ones for a folder's.",
+            "items": {
+              "$ref": "#/components/schemas/CodeSymbol"
+            },
+            "type": "array"
+          },
+          "symbols_more": {
+            "description": "Private, test or cut symbols not listed.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "lines",
+          "symbols",
+          "symbols_more"
+        ],
+        "type": "object"
+      },
+      "OwnedSymbol": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CodeSymbol"
+          },
+          {
+            "properties": {
+              "matched": {
+                "$ref": "#/components/schemas/SymbolMatch"
+              },
+              "owner": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Owner"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "matched"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "OwnedVia": {
         "oneOf": [
@@ -8173,6 +8927,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "splits": {
+            "description": "The tasks divided after approval. `tasks` and `links` already show their parts.",
+            "items": {
+              "$ref": "#/components/schemas/TaskSplit"
+            },
+            "type": "array"
+          },
           "state": {
             "$ref": "#/components/schemas/WorkflowState"
           },
@@ -8660,6 +9421,15 @@
             "properties": {
               "id": {
                 "$ref": "#/components/schemas/TaskId"
+              },
+              "part_of": {
+                "description": "The task this one is a part of, when that task was divided after approval.",
+                "format": "int32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -8996,6 +9766,25 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "Progress": {
+        "properties": {
+          "done": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
         ],
         "type": "object"
       },
@@ -10278,6 +11067,18 @@
         ],
         "type": "object"
       },
+      "Recording": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
       "RememberedSettings": {
         "description": "The model and effort last chosen for this harness.",
         "properties": {
@@ -11258,6 +12059,248 @@
           }
         ]
       },
+      "Speech": {
+        "properties": {
+          "listen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechProviderId"
+              }
+            ]
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/SpeechProvider"
+            },
+            "type": "array"
+          },
+          "speak": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechProviderId",
+                "description": "`null`: the client speaks with the system's own voice."
+              }
+            ]
+          }
+        },
+        "required": [
+          "providers"
+        ],
+        "type": "object"
+      },
+      "SpeechChoice": {
+        "properties": {
+          "listen": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechProviderId"
+              }
+            ]
+          },
+          "speak": {
+            "description": "A provider id, or `browser` for the system's own voice.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SpeechChoose": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SpeechChoice"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SpeechKey": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "value"
+        ],
+        "type": "object"
+      },
+      "SpeechLanguage": {
+        "enum": [
+          "auto",
+          "ar",
+          "en"
+        ],
+        "type": "string"
+      },
+      "SpeechProvider": {
+        "properties": {
+          "base_url": {
+            "description": "The fixed address of a hosted provider; the person's own for a local server.",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/SpeechProviderId"
+          },
+          "key_set": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/SpeechLanguage"
+          },
+          "max_chars": {
+            "description": "The longest text one `speak` takes.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "needs_key": {
+            "type": "boolean"
+          },
+          "ready": {
+            "description": "It can be used: it has its key, or is a local server the person saved.",
+            "type": "boolean"
+          },
+          "saved": {
+            "type": "boolean"
+          },
+          "speed": {
+            "description": "The playback rate the client applies: every provider speaks at its own pace.",
+            "format": "double",
+            "type": "number"
+          },
+          "stt_model": {
+            "type": "string"
+          },
+          "tts_model": {
+            "description": "`auto` lets Groq's model and voice follow the text's language.",
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "base_url",
+          "stt_model",
+          "tts_model",
+          "voice",
+          "language",
+          "speed",
+          "needs_key",
+          "key_set",
+          "saved",
+          "ready",
+          "max_chars"
+        ],
+        "type": "object"
+      },
+      "SpeechProviderId": {
+        "enum": [
+          "openai",
+          "groq",
+          "elevenlabs",
+          "local"
+        ],
+        "type": "string"
+      },
+      "SpeechProviderInput": {
+        "properties": {
+          "base_url": {
+            "description": "Read for the local server only.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "$ref": "#/components/schemas/SpeechLanguage"
+          },
+          "speed": {
+            "format": "double",
+            "type": "number"
+          },
+          "stt_model": {
+            "type": "string"
+          },
+          "tts_model": {
+            "type": "string"
+          },
+          "voice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "stt_model",
+          "tts_model",
+          "voice",
+          "language",
+          "speed"
+        ],
+        "type": "object"
+      },
+      "SpeechSave": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SpeechProviderInput"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SpeechTest": {
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ],
+        "type": "object"
+      },
       "Spent": {
         "properties": {
           "tokens": {
@@ -11282,6 +12325,132 @@
         "required": [
           "tokens",
           "tool_calls"
+        ],
+        "type": "object"
+      },
+      "SplitBy": {
+        "description": "What the parts of a proposal follow.",
+        "enum": [
+          "phases",
+          "files",
+          "symbols",
+          "acceptance"
+        ],
+        "type": "string"
+      },
+      "SplitCommand": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id"
+        ],
+        "type": "object"
+      },
+      "SplitPart": {
+        "additionalProperties": false,
+        "description": "One part to divide off a task: the pieces of the task's contract it takes.",
+        "properties": {
+          "acceptance": {
+            "description": "Numbers of the task's acceptance items this part meets.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "description": "Ids of the task's checks.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "files": {
+            "description": "Paths of the task's create, modify or delete files.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "goal": {
+            "description": "What this part is for, when its title does not say enough.",
+            "type": "string"
+          },
+          "needs": {
+            "description": "The parts that must be done before this one starts, by their place in the list: [1, 3]\nfor the first and the third.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "symbols": {
+            "description": "Ids of the task's symbols.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "SplitProposal": {
+        "description": "A task divided by rule, for a person to adjust before it is saved.",
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/SplitBy"
+          },
+          "left": {
+            "$ref": "#/components/schemas/SplitPart",
+            "description": "What stays with the task's closing step."
+          },
+          "most": {
+            "description": "The most parts this rule can make of the task.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/SplitPart"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "by",
+          "parts",
+          "left",
+          "most"
+        ],
+        "type": "object"
+      },
+      "SplitTask": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/SplitPart"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "command_id",
+          "parts"
         ],
         "type": "object"
       },
@@ -11798,6 +12967,17 @@
           "function",
           "method",
           "class"
+        ],
+        "type": "string"
+      },
+      "SymbolMatch": {
+        "description": "How a search of the index matched, best first.",
+        "enum": [
+          "exact",
+          "name",
+          "place",
+          "text",
+          "some"
         ],
         "type": "string"
       },
@@ -12668,6 +13848,17 @@
             "description": "Whether the latest attempt has a report its external author has not yet acknowledged.",
             "type": "boolean"
           },
+          "closing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ClosingRun",
+                "description": "The checks Shadows runs itself once every part of a divided task is done; absent for\na task that was not divided, kept no check, or kept work for an executor too."
+              }
+            ]
+          },
           "confirmation": {
             "oneOf": [
               {
@@ -12742,6 +13933,36 @@
           "executor",
           "author_waiting",
           "confirmation"
+        ],
+        "type": "object"
+      },
+      "TaskSplit": {
+        "description": "A task divided into parts, as the version shows it now.",
+        "properties": {
+          "original": {
+            "$ref": "#/components/schemas/TaskContent",
+            "description": "The task as it was approved."
+          },
+          "parts": {
+            "description": "The parts' task numbers, in order.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "task": {
+            "description": "The task that was divided. It keeps what no part took and closes after them.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task",
+          "parts",
+          "original"
         ],
         "type": "object"
       },
@@ -13286,6 +14507,17 @@
         ],
         "type": "object"
       },
+      "Transcript": {
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
       "TurnSettings": {
         "description": "The settings a turn runs with. `effort` is `None` exactly\nwhen the model offers none.",
         "properties": {
@@ -13317,52 +14549,6 @@
         },
         "required": [
           "operation_id"
-        ],
-        "type": "object"
-      },
-      "UnrecordedFile": {
-        "description": "A file that matches the topic and that no done task's contract names.",
-        "properties": {
-          "owner": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/Owner"
-              }
-            ]
-          },
-          "path": {
-            "type": "string"
-          },
-          "symbols": {
-            "items": {
-              "$ref": "#/components/schemas/UnrecordedSymbol"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "path",
-          "symbols"
-        ],
-        "type": "object"
-      },
-      "UnrecordedSymbol": {
-        "properties": {
-          "line": {
-            "format": "int32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "line"
         ],
         "type": "object"
       },
@@ -13603,6 +14789,28 @@
             "type": "object"
           }
         ]
+      },
+      "Utterance": {
+        "properties": {
+          "provider": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SpeechProviderId",
+                "description": "A provider to hear; without it the chosen one speaks."
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
       },
       "Version": {
         "properties": {
@@ -14054,7 +15262,7 @@
         "type": "object"
       },
       "WhereAnswer": {
-        "description": "The answer to one question, record first.",
+        "description": "The answer to one question: the code as it is now, then the record.",
         "properties": {
           "asked": {
             "description": "Language-server asks spent.",
@@ -14069,8 +15277,19 @@
               "null"
             ]
           },
+          "code": {
+            "description": "What the files hold now, from the symbol index, best file first, at most 12.",
+            "items": {
+              "$ref": "#/components/schemas/CodeFile"
+            },
+            "type": "array"
+          },
+          "code_more": {
+            "description": "More matched than `code` lists.",
+            "type": "boolean"
+          },
           "entries": {
-            "description": "Ranked, at most 20.",
+            "description": "What done tasks recorded, and the designed elements: ranked, at most 20.",
             "items": {
               "$ref": "#/components/schemas/WhereEntry"
             },
@@ -14081,16 +15300,16 @@
             "minimum": 0,
             "type": "integer"
           },
-          "not_in_record": {
-            "items": {
-              "$ref": "#/components/schemas/UnrecordedFile"
-            },
-            "type": "array"
+          "index": {
+            "$ref": "#/components/schemas/IndexState",
+            "description": "How complete the index is."
           },
-          "not_in_record_more": {
-            "format": "int32",
-            "minimum": 0,
-            "type": "integer"
+          "index_note": {
+            "description": "What a reader must know of an index that is not whole.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "topic": {
             "type": "string"
@@ -14098,10 +15317,11 @@
         },
         "required": [
           "topic",
+          "code",
+          "code_more",
+          "index",
           "entries",
           "entries_more",
-          "not_in_record",
-          "not_in_record_more",
           "asked"
         ],
         "type": "object"
@@ -20841,6 +22061,88 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/code/outline": {
+      "get": {
+        "operationId": "outline",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "A file or a folder; none for the whole project.",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeOutline"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What one file or folder holds, without a body: every symbol of a file, what each file\nof a folder shares, and a count for each folder of a big one.",
+        "tags": [
+          "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/code/refresh": {
       "post": {
         "operationId": "refresh",
@@ -21037,6 +22339,108 @@
           }
         },
         "summary": "How the project's index stands. Asking does not make it active.",
+        "tags": [
+          "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/code/symbols": {
+      "get": {
+        "operationId": "symbols",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "Words, a symbol or a path; none for every symbol under `prefix`, in path order.",
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only files at or under this path of the project.",
+            "in": "query",
+            "name": "prefix",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 200; 50 when absent.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSymbols"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What the project's files define, from Shadows' index: best match first. A symbol of\nkind `file` is the file itself.",
         "tags": [
           "code"
         ],
@@ -22537,6 +23941,69 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/galaxy": {
+      "get": {
+        "operationId": "galaxy",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galaxy"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The whole project as nodes and links, in one consistent read.",
+        "tags": [
+          "design"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/map-proposals": {
       "get": {
         "operationId": "map_proposals",
@@ -23162,92 +24629,6 @@
               }
             },
             "description": "Shadows is busy; retry after Retry-After"
-          },
-          "504": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "The request ran past its deadline"
-          }
-        },
-        "tags": [
-          "design"
-        ],
-        "x-shadows-timeout-ms": 35000
-      }
-    },
-    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview": {
-      "get": {
-        "operationId": "preview_mockup_revision",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ProjectId"
-            }
-          },
-          {
-            "in": "path",
-            "name": "mockup_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "revision",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "file",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": ""
-          },
-          "404": {
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": ""
-          },
-          "500": {
-            "content": {
-              "text/html": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": ""
           },
           "504": {
             "content": {
@@ -25360,6 +26741,598 @@
           "meta"
         ],
         "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech": {
+      "get": {
+        "operationId": "speech_state",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/choice": {
+      "put": {
+        "operationId": "choose_speech",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechChoose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/providers/{id}": {
+      "put": {
+        "operationId": "save_speech_provider",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/providers/{id}/key": {
+      "delete": {
+        "operationId": "remove_speech_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          },
+          {
+            "in": "query",
+            "name": "command_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "set_speech_key",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpeechKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Speech"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/providers/{id}/test": {
+      "post": {
+        "operationId": "test_speech_provider",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SpeechProviderId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechTest"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/speech/speak": {
+      "post": {
+        "operationId": "speak_text",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Utterance"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 70000
+      }
+    },
+    "/api/speech/transcribe": {
+      "post": {
+        "operationId": "transcribe_speech",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Recording"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transcript"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "speech"
+        ],
+        "x-shadows-timeout-ms": 70000
       }
     },
     "/api/streams": {
@@ -28999,6 +30972,429 @@
           }
         },
         "summary": "Saves the executor choice for this task on the newest version.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split": {
+      "get": {
+        "operationId": "propose_split",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many parts to propose; as many as fit when left out, at most the rule's `most`.",
+            "in": "query",
+            "name": "count",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SplitProposal"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "split_refused"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "How the task would divide by rule, for the person to adjust. It writes nothing.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "post": {
+        "operationId": "split",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "split_refused, superseded or command_conflict"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Divides the parts off a task of the approved version that nothing has begun. The task keeps\nits number and what no part took, and closes after them.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/close": {
+      "post": {
+        "operationId": "close_split",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRun"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "split_refused"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Runs the checks a divided task kept again, once its parts are done. Asking while they run\nor after the task is done changes nothing.",
+        "tags": [
+          "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/undo": {
+      "post": {
+        "operationId": "unsplit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/WorkflowId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "no such plan version or task"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunRefusal"
+                }
+              }
+            },
+            "description": "split_refused, superseded or command_conflict"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "STORAGE_UNAVAILABLE"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Puts a divided task back together while none of its parts has begun.",
         "tags": [
           "runs"
         ],
