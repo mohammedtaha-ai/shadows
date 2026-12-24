@@ -327,7 +327,11 @@ impl CodeOutline {
             out.push(line);
             for s in &file.symbols {
                 let depth = s.parent.as_ref().map_or(0, |p| p.split('.').count());
-                let doc = s.doc.as_ref().map(|d| format!(" — {d}")).unwrap_or_default();
+                let doc = s
+                    .doc
+                    .as_ref()
+                    .map(|d| format!(" — {d}"))
+                    .unwrap_or_default();
                 // Go, C++ and Rust write a type's methods outside it.
                 let inside = match &s.parent {
                     Some(parent) => format!("[{parent}] "),
@@ -339,7 +343,11 @@ impl CodeOutline {
                     s.line,
                     s.end_line,
                     s.kind,
-                    if s.kind == "route" { &s.name } else { &s.signature },
+                    if s.kind == "route" {
+                        &s.name
+                    } else {
+                        &s.signature
+                    },
                 ));
             }
             if file.symbols_more > 0 {

@@ -310,7 +310,11 @@ impl Block {
         if let Some(map) = &mut self.map {
             self.cuts.append(&mut map.cuts);
         }
-        let map = self.map.as_ref().map(|m| m.text.as_str()).unwrap_or_default();
+        let map = self
+            .map
+            .as_ref()
+            .map(|m| m.text.as_str())
+            .unwrap_or_default();
         let index = self.index_text();
         let detail = self.detail_text();
         let record = self.record_text();

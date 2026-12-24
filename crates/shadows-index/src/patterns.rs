@@ -10,21 +10,45 @@ use crate::outline;
 type Rows = &'static [(&'static str, &'static str)];
 
 pub(crate) const SQL: Rows = &[
-    ("table", r#"(?im)^\s*create\s+(?:(?:global|local|temp|temporary|unlogged|virtual)\s+)*table\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#),
-    ("view", r#"(?im)^\s*create\s+(?:or\s+replace\s+)?(?:(?:temp|temporary|materialized)\s+)*view\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#),
-    ("function", r#"(?im)^\s*create\s+(?:or\s+(?:replace|alter)\s+)?(?:definer\s*=\s*\S+\s+)?(?:function|procedure|proc)\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#),
-    ("trigger", r#"(?im)^\s*create\s+(?:or\s+replace\s+)?trigger\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#),
-    ("type", r#"(?im)^\s*create\s+type\s+(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#),
-    ("column", r#"(?im)^\s*alter\s+table\s+(?:only\s+)?(?:if\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<parent>\w+)["`\]]?\s+add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?["`\[]?(?P<name>\w+)["`\]]?\s+\w"#),
+    (
+        "table",
+        r#"(?im)^\s*create\s+(?:(?:global|local|temp|temporary|unlogged|virtual)\s+)*table\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+    ),
+    (
+        "view",
+        r#"(?im)^\s*create\s+(?:or\s+replace\s+)?(?:(?:temp|temporary|materialized)\s+)*view\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+    ),
+    (
+        "function",
+        r#"(?im)^\s*create\s+(?:or\s+(?:replace|alter)\s+)?(?:definer\s*=\s*\S+\s+)?(?:function|procedure|proc)\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+    ),
+    (
+        "trigger",
+        r#"(?im)^\s*create\s+(?:or\s+replace\s+)?trigger\s+(?:if\s+not\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+    ),
+    (
+        "type",
+        r#"(?im)^\s*create\s+type\s+(?:[\w"`\[\]]+\.)*["`\[]?(?P<name>\w+)"#,
+    ),
+    (
+        "column",
+        r#"(?im)^\s*alter\s+table\s+(?:only\s+)?(?:if\s+exists\s+)?(?:[\w"`\[\]]+\.)*["`\[]?(?P<parent>\w+)["`\]]?\s+add\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?["`\[]?(?P<name>\w+)["`\]]?\s+\w"#,
+    ),
 ];
 pub(crate) const PRISMA: Rows = &[
     ("table", r"(?m)^\s*model\s+(?P<name>\w+)\s*\{"),
     ("enum", r"(?m)^\s*enum\s+(?P<name>\w+)\s*\{"),
 ];
 pub(crate) const GRAPHQL: Rows = &[
-    ("type", r"(?m)^(?:extend\s+)?(?:type|input|interface|union|scalar)\s+(?P<name>\w+)"),
+    (
+        "type",
+        r"(?m)^(?:extend\s+)?(?:type|input|interface|union|scalar)\s+(?P<name>\w+)",
+    ),
     ("enum", r"(?m)^enum\s+(?P<name>\w+)"),
-    ("query", r"(?m)^(?:query|mutation|subscription|fragment)\s+(?P<name>\w+)"),
+    (
+        "query",
+        r"(?m)^(?:query|mutation|subscription|fragment)\s+(?P<name>\w+)",
+    ),
 ];
 pub(crate) const PROTO: Rows = &[
     ("message", r"(?m)^\s*message\s+(?P<name>\w+)"),
@@ -33,32 +57,60 @@ pub(crate) const PROTO: Rows = &[
     ("method", r"(?m)^\s*rpc\s+(?P<name>\w+)"),
 ];
 pub(crate) const SHELL: Rows = &[
-    ("function", r"(?m)^\s*(?:function\s+)?(?P<name>[\w-]+)\s*\(\)\s*\{?"),
+    (
+        "function",
+        r"(?m)^\s*(?:function\s+)?(?P<name>[\w-]+)\s*\(\)\s*\{?",
+    ),
     ("function", r"(?m)^\s*function\s+(?P<name>[\w-]+)\s*\{"),
 ];
-pub(crate) const POWERSHELL: Rows = &[
-    ("function", r"(?im)^\s*function\s+(?P<name>[\w-]+)"),
-];
+pub(crate) const POWERSHELL: Rows = &[("function", r"(?im)^\s*function\s+(?P<name>[\w-]+)")];
 pub(crate) const ELIXIR: Rows = &[
     ("module", r"(?m)^\s*defmodule\s+(?P<name>[\w.]+)"),
-    ("function", r"(?m)^\s*(?:def|defp|defmacro)\s+(?P<name>\w+[?!]?)"),
+    (
+        "function",
+        r"(?m)^\s*(?:def|defp|defmacro)\s+(?P<name>\w+[?!]?)",
+    ),
 ];
 pub(crate) const LUA: Rows = &[
-    ("function", r"(?m)^\s*(?:local\s+)?function\s+(?P<name>[\w.:]+)"),
-    ("function", r"(?m)^\s*(?:local\s+)?(?P<name>[\w.]+)\s*=\s*function\b"),
+    (
+        "function",
+        r"(?m)^\s*(?:local\s+)?function\s+(?P<name>[\w.:]+)",
+    ),
+    (
+        "function",
+        r"(?m)^\s*(?:local\s+)?(?P<name>[\w.]+)\s*=\s*function\b",
+    ),
 ];
 pub(crate) const SCALA: Rows = &[
-    ("class", r"(?m)^\s*(?:(?:final|sealed|abstract|private|implicit|case)\s+)*(?:class|object)\s+(?P<name>\w+)"),
-    ("trait", r"(?m)^\s*(?:(?:sealed|private)\s+)*trait\s+(?P<name>\w+)"),
-    ("function", r"(?m)^\s*(?:(?:override|private|protected|final|implicit|inline)\s+)*def\s+(?P<name>\w+)"),
+    (
+        "class",
+        r"(?m)^\s*(?:(?:final|sealed|abstract|private|implicit|case)\s+)*(?:class|object)\s+(?P<name>\w+)",
+    ),
+    (
+        "trait",
+        r"(?m)^\s*(?:(?:sealed|private)\s+)*trait\s+(?P<name>\w+)",
+    ),
+    (
+        "function",
+        r"(?m)^\s*(?:(?:override|private|protected|final|implicit|inline)\s+)*def\s+(?P<name>\w+)",
+    ),
 ];
 pub(crate) const TERRAFORM: Rows = &[
-    ("resource", r#"(?m)^(?:resource|data)\s+"(?P<parent>[\w-]+)"\s+"(?P<name>[\w-]+)""#),
-    ("variable", r#"(?m)^(?:variable|output|module)\s+"(?P<name>[\w-]+)""#),
+    (
+        "resource",
+        r#"(?m)^(?:resource|data)\s+"(?P<parent>[\w-]+)"\s+"(?P<name>[\w-]+)""#,
+    ),
+    (
+        "variable",
+        r#"(?m)^(?:variable|output|module)\s+"(?P<name>[\w-]+)""#,
+    ),
 ];
 pub(crate) const SCSS: Rows = &[
     ("variable", r"(?m)^\s*(?P<name>(?:\$|--|@)[\w-]+)\s*:"),
-    ("function", r"(?m)^\s*@(?:mixin|function)\s+(?P<name>[\w-]+)"),
+    (
+        "function",
+        r"(?m)^\s*@(?:mixin|function)\s+(?P<name>[\w-]+)",
+    ),
     ("class", r"(?m)^\.(?P<name>[\w-]+)\s*[{,]"),
     ("keyframes", r"(?m)^\s*@keyframes\s+(?P<name>[\w-]+)"),
 ];
@@ -140,8 +192,17 @@ fn end(lines: &[&str], row: usize) -> usize {
 /// A table as its name and columns: `reports (id, user_id, sent_at)`.
 fn columns(text: &str) -> String {
     const KEYWORDS: &[&str] = &[
-        "primary", "foreign", "unique", "check", "constraint", "key", "index", "exclude", "like",
-        "fulltext", "partition",
+        "primary",
+        "foreign",
+        "unique",
+        "check",
+        "constraint",
+        "key",
+        "index",
+        "exclude",
+        "like",
+        "fulltext",
+        "partition",
     ];
     let Some(open) = text.find(['(', '{']) else {
         return outline::one_line(text.lines().next().unwrap_or_default());

@@ -526,6 +526,8 @@ async fn an_executor_grant_lists_its_tools_and_reads_only_its_task() {
         names,
         [
             "code_lsp",
+            "code_outline",
+            "code_where",
             "task_brief",
             "task_conflict",
             "task_mockup_file",

@@ -6,6 +6,7 @@ mod map;
 use crate::{Turns, TurnsError};
 use block::{Record, RecordFile, RecordGroup, RecordSymbol, SourceScope};
 use code_record::{CodeRecord, CodeRecordError, DigestFile, RecordDigest};
+use codebase::CodebaseError;
 use core_design::{Design, DesignAnchor};
 use core_harness::CarriedContext;
 use core_plans::{PlanId, Plans};
@@ -181,7 +182,9 @@ impl Planning {
             CodeRecordError::Storage(error) => error.into(),
             CodeRecordError::Design(error) => error.into(),
             CodeRecordError::InvalidTopic(why) => TurnsError::InvalidCommand(why),
-            CodeRecordError::Code(error) => error.into(),
+            CodeRecordError::Code(CodebaseError::Storage(error)) => error.into(),
+            CodeRecordError::Code(CodebaseError::Projects(error)) => error.into(),
+            CodeRecordError::Code(other) => TurnsError::InvalidCommand(other.to_string()),
         }
     }
 

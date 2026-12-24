@@ -51,8 +51,16 @@ pub(crate) fn symbols(
     let lines: Vec<&str> = text.lines().collect();
     let mut found = matched(query, tree.root_node(), text);
     found.sort_by_key(|f| {
-        let start = if f.kind == "route" { f.name_at.start_byte() } else { f.node.start_byte() };
-        (start, std::cmp::Reverse(f.node.end_byte()), f.name_at.start_byte())
+        let start = if f.kind == "route" {
+            f.name_at.start_byte()
+        } else {
+            f.node.start_byte()
+        };
+        (
+            start,
+            std::cmp::Reverse(f.node.end_byte()),
+            f.name_at.start_byte(),
+        )
     });
     let mut open: Vec<Open> = Vec::new();
     let mut symbols = Vec::new();
@@ -78,7 +86,10 @@ pub(crate) fn symbols(
             continue;
         }
         let in_type = open.last().is_some_and(|o| {
-            matches!(o.kind, "class" | "struct" | "enum" | "trait" | "interface" | "scope")
+            matches!(
+                o.kind,
+                "class" | "struct" | "enum" | "trait" | "interface" | "scope"
+            )
         });
         let test = open
             .iter()
@@ -93,7 +104,11 @@ pub(crate) fn symbols(
             symbols.push(Symbol {
                 public: public(language.name(), &f.name, &signature, parent.is_some()),
                 name: f.name.clone(),
-                kind: if f.kind == "function" && in_type { "method" } else { f.kind },
+                kind: if f.kind == "function" && in_type {
+                    "method"
+                } else {
+                    f.kind
+                },
                 parent,
                 line: f.name_at.start_position().row as u32 + 1,
                 end_line: last_row(f.node) as u32 + 1,
@@ -126,11 +141,13 @@ fn matched<'t>(query: &tree_sitter::Query, root: Node<'t>, text: &str) -> Vec<Fo
     while let Some(m) = matches.next() {
         let (mut node, mut name_at, mut owner, mut kind) = (None, None, None, "");
         let (mut on, mut method) = (None, None);
+        let mut attribute = false;
         for capture in m.captures() {
             match names[capture.index as usize] {
                 "name" | "route.path" => name_at = Some(capture.node),
                 "owner" => owner = Some(of(capture.node, text).to_string()),
                 "route.on" => on = Some(of(capture.node, text)),
+                "route.attribute" => attribute = true,
                 "route.method" => method = Some(of(capture.node, text)),
                 other => {
                     node = Some(capture.node);
@@ -142,7 +159,12 @@ fn matched<'t>(query: &tree_sitter::Query, root: Node<'t>, text: &str) -> Vec<Fo
             continue;
         };
         let raw = of(name_at, text);
-        let name = if kind == "route" {
+        let name = if attribute {
+            match attribute_route(of(node, text), raw) {
+                Some(name) => name,
+                None => continue,
+            }
+        } else if kind == "route" {
             match route(on, method.unwrap_or_default(), raw) {
                 Some(name) => name,
                 None => continue,
@@ -179,8 +201,23 @@ fn matched<'t>(query: &tree_sitter::Query, root: Node<'t>, text: &str) -> Vec<Fo
 /// The query's capture as a kind that outlives the query.
 fn known_kind(capture: &str) -> &'static str {
     const KINDS: [&str; 17] = [
-        "function", "method", "class", "struct", "enum", "trait", "interface", "type", "module",
-        "macro", "constant", "property", "scope", "route", "variable", "keyframes", "table",
+        "function",
+        "method",
+        "class",
+        "struct",
+        "enum",
+        "trait",
+        "interface",
+        "type",
+        "module",
+        "macro",
+        "constant",
+        "property",
+        "scope",
+        "route",
+        "variable",
+        "keyframes",
+        "table",
     ];
     KINDS
         .into_iter()
@@ -194,8 +231,14 @@ fn route(on: Option<&str>, method: &str, path: &str) -> Option<String> {
     let path = path.trim_matches(['"', '\'', '`']);
     let method = method.to_lowercase();
     let method = method.strip_prefix("map").unwrap_or(&method);
-    let verb = matches!(method, "get" | "post" | "put" | "patch" | "delete" | "options" | "any" | "all");
-    let mounts = matches!(method, "route" | "handle" | "handlefunc" | "path" | "re_path");
+    let verb = matches!(
+        method,
+        "get" | "post" | "put" | "patch" | "delete" | "options" | "any" | "all"
+    );
+    let mounts = matches!(
+        method,
+        "route" | "handle" | "handlefunc" | "path" | "re_path"
+    );
     if !(verb || mounts) || path.contains(char::is_whitespace) {
         return None;
     }
@@ -209,8 +252,20 @@ fn route(on: Option<&str>, method: &str, path: &str) -> Option<String> {
         Some(on) => {
             let last = on.rsplit(['.', ':', '>', '$']).next().unwrap_or(on);
             let last = last.to_lowercase();
-            let server = matches!(last.as_str(), "app" | "server" | "fastify" | "hono" | "mux" | "http" | "r" | "e" | "g" | "group" | "endpoints")
-                || last.ends_with("router")
+            let server = matches!(
+                last.as_str(),
+                "app"
+                    | "server"
+                    | "fastify"
+                    | "hono"
+                    | "mux"
+                    | "http"
+                    | "r"
+                    | "e"
+                    | "g"
+                    | "group"
+                    | "endpoints"
+            ) || last.ends_with("router")
                 || last.ends_with("route")
                 || last.ends_with("routes")
                 || last.ends_with("group");
@@ -220,12 +275,27 @@ fn route(on: Option<&str>, method: &str, path: &str) -> Option<String> {
             }
         }
     }
-    let slash = if path.starts_with(['/', '^']) { "" } else { "/" };
+    let slash = if path.starts_with(['/', '^']) {
+        ""
+    } else {
+        "/"
+    };
     Some(if verb {
         format!("{} {slash}{path}", method.to_uppercase())
     } else {
         format!("{slash}{path}")
     })
+}
+
+/// `POST /reports` for an attribute that puts a handler on a path, as actix's
+/// `#[post("/reports")]` and utoipa's `#[path(post, path = "/reports")]` do.
+fn attribute_route(attribute: &str, path: &str) -> Option<String> {
+    let path = path.trim_matches('"');
+    let before = attribute.split('"').next()?;
+    let verb = (before.split(|c: char| !c.is_alphanumeric()))
+        .find(|w| matches!(*w, "get" | "post" | "put" | "patch" | "delete"))?;
+    path.starts_with('/')
+        .then(|| format!("{} {path}", verb.to_uppercase()))
 }
 
 fn of<'s>(node: Node<'_>, text: &'s str) -> &'s str {
@@ -259,7 +329,10 @@ fn outer(node: Node<'_>) -> Node<'_> {
                 | "type_declaration"
         );
         // `const a = …, b = …` or Go's `type ( … )`: only the first is its start.
-        if !around || (up.start_position().row != at.start_position().row && up.kind() == "type_declaration") {
+        if !around
+            || (up.start_position().row != at.start_position().row
+                && up.kind() == "type_declaration")
+        {
             break;
         }
         at = up;
@@ -270,9 +343,20 @@ fn outer(node: Node<'_>) -> Node<'_> {
 /// Where a definition's body starts, or its end when it has none.
 fn body(node: Node<'_>) -> Option<Node<'_>> {
     const BODIES: [&str; 14] = [
-        "function_body", "class_body", "enum_class_body", "enum_body", "block", "declaration_list",
-        "field_declaration_list", "enum_variant_list", "accessor_list", "arrow_expression_clause",
-        "enumerator_list", "interface_body", "extension_body", "protocol_body",
+        "function_body",
+        "class_body",
+        "enum_class_body",
+        "enum_body",
+        "block",
+        "declaration_list",
+        "field_declaration_list",
+        "enum_variant_list",
+        "accessor_list",
+        "arrow_expression_clause",
+        "enumerator_list",
+        "interface_body",
+        "extension_body",
+        "protocol_body",
     ];
     for field in ["body", "computed_value"] {
         if let Some(body) = node.child_by_field_name(field) {
@@ -311,12 +395,19 @@ fn signature(f: &Found<'_>, text: &str) -> String {
         let from = f.name_at.start_byte();
         let end = f.node.end_byte();
         let end = body_in(f.node).unwrap_or(end);
-        return one_line(text.get(from..end).unwrap_or_default().trim_end_matches([')', ' ', '{']));
+        return one_line(
+            text.get(from..end)
+                .unwrap_or_default()
+                .trim_end_matches([')', ' ', '{']),
+        );
     }
     let outer = outer(f.node);
     let start = outer.start_byte().max(after_decorators(outer, f.node));
     let end = body(f.node).map_or(f.node.end_byte(), |b| b.start_byte());
-    let declared = text.get(start..end.max(start)).unwrap_or_default().trim_end();
+    let declared = text
+        .get(start..end.max(start))
+        .unwrap_or_default()
+        .trim_end();
     let declared = declared
         .trim_end_matches("=>")
         .trim_end_matches(['{', ':', '=', '(', ' ', '\n', '\r', '\t']);
@@ -337,7 +428,10 @@ fn after_decorators(outer: Node<'_>, node: Node<'_>) -> usize {
     for around in [outer, node] {
         for i in 0..around.child_count() as u32 {
             let Some(child) = around.child(i) else { break };
-            if !matches!(child.kind(), "decorator" | "attribute_list" | "annotation" | "attribute") {
+            if !matches!(
+                child.kind(),
+                "decorator" | "attribute_list" | "annotation" | "attribute"
+            ) {
                 break;
             }
             end = child.end_byte();
@@ -428,8 +522,19 @@ fn is_comment(line: &str) -> bool {
 /// A comment line without its marks, or `None` when nothing is said in it.
 fn comment_text(line: &str) -> Option<String> {
     const NOTHING: [&str; 13] = [
-        "copyright", "license", "licensed", "spdx", "eslint", "prettier", "@ts-", "biome",
-        "clippy", "coding:", "noqa", "tslint", "vim:",
+        "copyright",
+        "license",
+        "licensed",
+        "spdx",
+        "eslint",
+        "prettier",
+        "@ts-",
+        "biome",
+        "clippy",
+        "coding:",
+        "noqa",
+        "tslint",
+        "vim:",
     ];
     let text = line
         .trim()
@@ -437,7 +542,9 @@ fn comment_text(line: &str) -> Option<String> {
         .trim_end_matches(['/', '*', '-', '>', '"', '\'', '=', ' ']);
     let lower = text.to_lowercase();
     let says = text.chars().filter(|c| c.is_alphabetic()).count() >= 3
-        && !NOTHING.iter().any(|n| lower.starts_with(n) || (n == &"copyright" && lower.contains(n)));
+        && !NOTHING
+            .iter()
+            .any(|n| lower.starts_with(n) || (n == &"copyright" && lower.contains(n)));
     says.then(|| cut(text, DOC_CHARS))
 }
 

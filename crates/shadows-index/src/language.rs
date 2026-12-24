@@ -164,13 +164,29 @@ static LANGUAGES: [Language; 36] = [
             include_str!("../queries/css.scm"),
         ),
     ),
-    row("scss", &["scss", "sass", "less"], Reader::Patterns(patterns::SCSS)),
+    row(
+        "scss",
+        &["scss", "sass", "less"],
+        Reader::Patterns(patterns::SCSS),
+    ),
     row("sql", &["sql"], Reader::Patterns(patterns::SQL)),
     row("prisma", &["prisma"], Reader::Patterns(patterns::PRISMA)),
-    row("graphql", &["graphql", "gql"], Reader::Patterns(patterns::GRAPHQL)),
+    row(
+        "graphql",
+        &["graphql", "gql"],
+        Reader::Patterns(patterns::GRAPHQL),
+    ),
     row("protobuf", &["proto"], Reader::Patterns(patterns::PROTO)),
-    row("shell", &["sh", "bash", "zsh"], Reader::Patterns(patterns::SHELL)),
-    row("powershell", &["ps1", "psm1"], Reader::Patterns(patterns::POWERSHELL)),
+    row(
+        "shell",
+        &["sh", "bash", "zsh"],
+        Reader::Patterns(patterns::SHELL),
+    ),
+    row(
+        "powershell",
+        &["ps1", "psm1"],
+        Reader::Patterns(patterns::POWERSHELL),
+    ),
     row("elixir", &["ex", "exs"], Reader::Patterns(patterns::ELIXIR)),
     row("lua", &["lua"], Reader::Patterns(patterns::LUA)),
     row("scala", &["scala"], Reader::Patterns(patterns::SCALA)),
@@ -183,7 +199,11 @@ static LANGUAGES: [Language; 36] = [
     row("json", &["json", "jsonc"], Reader::FileOnly),
     row("yaml", &["yaml", "yml"], Reader::FileOnly),
     row("toml", &["toml"], Reader::FileOnly),
-    row("template", &["twig", "ejs", "hbs", "erb", "cshtml", "xaml"], Reader::FileOnly),
+    row(
+        "template",
+        &["twig", "ejs", "hbs", "erb", "cshtml", "xaml"],
+        Reader::FileOnly,
+    ),
 ];
 
 impl Language {
@@ -242,8 +262,16 @@ impl Language {
         let folder = parts.iter().any(|p| {
             matches!(
                 p.to_ascii_lowercase().as_str(),
-                "test" | "tests" | "__tests__" | "spec" | "specs" | "e2e" | "fixtures"
-                    | "testdata" | "__mocks__" | "cypress"
+                "test"
+                    | "tests"
+                    | "__tests__"
+                    | "spec"
+                    | "specs"
+                    | "e2e"
+                    | "fixtures"
+                    | "testdata"
+                    | "__mocks__"
+                    | "cypress"
             )
         });
         let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);

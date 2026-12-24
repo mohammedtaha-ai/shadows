@@ -251,7 +251,7 @@ impl CodeRecord {
                     signature: row.signature,
                     members: Vec::new(),
                 }),
-                (_, Some(parent)) => file.member(parent, row.name),
+                (_, Some(parent)) => file.member(parent.clone(), row.name),
             }
         }
         let mut groups: Vec<MapGroup> = (layout.parts.iter())
@@ -291,7 +291,11 @@ impl CodeRecord {
         if files.is_empty() {
             return;
         }
-        let from = if folder.is_empty() { 0 } else { folder.len() + 1 };
+        let from = if folder.is_empty() {
+            0
+        } else {
+            folder.len() + 1
+        };
         let mut inside: BTreeMap<String, Vec<MapFile>> = BTreeMap::new();
         let mut here = Vec::new();
         let split = files.len() > GROUP_FILES || folder.is_empty();
@@ -330,10 +334,12 @@ pub(crate) fn index_note(index: &IndexState) -> Option<String> {
             "Shadows is still reading the project's files ({done} of {found}): what is missing \
              here may exist. Ask again in a moment."
         )),
-        IndexState::Inactive => {
-            Some("The project's files are not being watched now: this is what they last held.".into())
+        IndexState::Inactive => Some(
+            "The project's files are not being watched now: this is what they last held.".into(),
+        ),
+        IndexState::NoDirectory => {
+            Some("This project has no folder yet, so it has no code.".into())
         }
-        IndexState::NoDirectory => Some("This project has no folder yet, so it has no code.".into()),
         IndexState::DirectoryMissing => {
             Some("The project's folder is not on disk: this is what it last held.".into())
         }

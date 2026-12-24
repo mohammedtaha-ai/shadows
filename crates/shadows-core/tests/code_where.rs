@@ -419,7 +419,7 @@ async fn nothing_matching_answers_no_entries() {
     let answer = f.ask("payments").await;
     assert!(answer.entries.is_empty(), "{answer:?}");
     assert_eq!(answer.entries_more, 0);
-    assert!(answer.not_in_record.is_empty());
+    assert!(answer.code.is_empty(), "{answer:?}");
     f.close().await;
 }
 
@@ -752,61 +752,75 @@ async fn a_budget_spent_after_the_line_skips_the_lookup_and_says_so() {
 }
 
 #[tokio::test]
-async fn a_word_topic_lists_files_not_in_the_record_from_workspace_symbols() {
+async fn words_find_code_no_task_recorded_and_follow_the_file_as_it_changes() {
     let f = Fixture::new().await;
-    f.done(1, 1, contract("db/users.py", "create", "users", &["login"]))
-        .await;
-    f.write("db/users.py", "def login(): pass\n");
-    f.answer("db/users.py", functions(&[("login", 1)]));
-    f.answer("db/users.py#references@1", references(&[], false));
-    f.answer(
-        "#workspace:login",
-        RecordedAnswer::Workspace(serde_json::json!([
-            {"name": "login", "kind": 12, "path": "db/users.py", "line": 1, "character": 5},
-            {"name": "login_form", "kind": 12, "path": "web/login.ts", "line": 7, "character": 1},
-            {"name": "LoginPage", "kind": 5, "path": "web/login.ts", "line": 2, "character": 1},
-        ])),
+    f.write(
+        "api/mail/service.py",
+        "class ReportMailer:\n    \"\"\"Mails reports.\"\"\"\n    def send_report(self, id):\n        pass\n",
     );
-    let answer = f.ask("login").await;
-    assert_eq!(answer.not_in_record.len(), 1);
-    let other = &answer.not_in_record[0];
-    assert_eq!(other.path, "web/login.ts");
-    let symbols: Vec<_> = other
-        .symbols
-        .iter()
-        .map(|s| (s.name.as_str(), s.line))
-        .collect();
-    assert_eq!(symbols, vec![("LoginPage", 2), ("login_form", 7)]);
-    assert_eq!(other.owner.as_ref().unwrap().part_title, "Seeded frontend");
+    f.write(
+        "web/app.ts",
+        "export function sendMessage(text: string) {}\n",
+    );
+    f.write("api/notes.md", "# Report notes\n");
+    f.core.codebase().scan_for_test(&f.project).await.unwrap();
+    for topic in ["report sending", "where do we send reports", "SendReport"] {
+        let answer = f.ask(topic).await;
+        let first = &answer.code[0];
+        assert_eq!(first.path, "api/mail/service.py", "{topic}: {answer:?}");
+        let hit = &first.symbols[0];
+        assert_eq!(
+            (hit.name.as_str(), hit.kind.as_str(), hit.line),
+            ("ReportMailer.send_report", "method", 3)
+        );
+        assert_eq!(hit.signature, "def send_report(self, id)");
+        assert!(first.owner.is_some());
+    }
+    f.write("api/mail/service.py", "def renamed():\n    pass\n");
+    f.core.codebase().scan_for_test(&f.project).await.unwrap();
+    let answer = f.ask("ReportMailer").await;
+    assert!(
+        answer.code.iter().all(|c| c.path != "api/mail/service.py"),
+        "{answer:?}"
+    );
     f.close().await;
 }
 
 #[tokio::test]
-async fn a_path_topic_lists_files_not_in_the_record_from_the_file_list() {
+async fn a_done_tasks_file_carries_its_purpose_beside_the_code() {
     let f = Fixture::new().await;
-    f.done(1, 1, contract("api/auth/one.py", "create", "one", &[]))
-        .await;
-    f.write("api/auth/one.py", "pass\n");
-    f.write("api/auth/two.py", "pass\n");
-    let listing = shadows_core::CodebaseConfig::default();
-    f.core.codebase().start(listing).await.unwrap();
-    f.core.codebase().touch(&f.project).await;
-    let mut answer = f.ask("api/auth").await;
-    for _ in 0..100 {
-        if !answer.not_in_record.is_empty() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        answer = f.ask("api/auth").await;
-    }
-    let paths: Vec<_> = answer
-        .not_in_record
-        .iter()
-        .map(|u| u.path.as_str())
-        .collect();
-    assert_eq!(paths, vec!["api/auth/two.py"]);
-    assert_eq!(files(&answer), vec![(Rank::Path, "api/auth/one.py")]);
-    f.core.codebase().shut_down_for_test().await;
+    f.done(
+        1,
+        1,
+        contract("db/users.py", "create", "keeps the users", &["login"]),
+    )
+    .await;
+    f.write("db/users.py", "def login(name):\n    pass\n");
+    f.core.codebase().scan_for_test(&f.project).await.unwrap();
+    let answer = f.ask("login").await;
+    let found = &answer.code[0];
+    assert_eq!(found.symbols[0].name, "login");
+    assert_eq!(found.recorded.as_ref().unwrap().purpose, "keeps the users");
+    f.close().await;
+}
+
+#[tokio::test]
+async fn an_outline_lists_a_file_in_full_and_a_folder_by_what_it_shares() {
+    let f = Fixture::new().await;
+    f.write(
+        "web/report.ts",
+        "export class Report {\n  private hide() {}\n  send(id: string) {}\n}\nfunction helper() {}\n",
+    );
+    f.core.codebase().scan_for_test(&f.project).await.unwrap();
+    let names = |o: &shadows_core::CodeOutline| -> Vec<String> {
+        o.files[0].symbols.iter().map(|s| s.name.clone()).collect()
+    };
+    let record = f.core.code_record();
+    let file = record.code_outline(&f.project, "web/report.ts").await;
+    assert_eq!(names(&file.unwrap()), ["Report", "hide", "send", "helper"]);
+    let folder = record.code_outline(&f.project, "web").await.unwrap();
+    assert_eq!(names(&folder), ["Report", "send"]);
+    assert_eq!(folder.files[0].symbols_more, 2);
     f.close().await;
 }
 
@@ -868,30 +882,6 @@ async fn live_code_where_gives_a_functions_line_and_its_caller() {
                 .is_some_and(|o| o.part_title == "Seeded frontend")),
         "{answer:?}"
     );
-    f.core.codebase().shut_down_for_test().await;
-    f.close().await;
-}
-
-#[tokio::test]
-#[ignore = "needs pyright-langserver on PATH"]
-async fn live_a_file_outside_the_record_is_listed_as_not_in_the_record() {
-    let f = Fixture::new().await;
-    f.write("api/auth.py", "def login(name):\n    return name\n");
-    f.write("web/extra.py", "def login_helper():\n    return 1\n");
-    f.done(
-        1,
-        1,
-        contract("api/auth.py", "create", "sign in", &["login"]),
-    )
-    .await;
-    let answer = ask_until(&f, "login", |a| !a.not_in_record.is_empty()).await;
-    let paths: Vec<_> = answer
-        .not_in_record
-        .iter()
-        .map(|u| u.path.as_str())
-        .collect();
-    assert_eq!(paths, vec!["web/extra.py"], "{answer:?}");
-    assert_eq!(answer.not_in_record[0].symbols[0].name, "login_helper");
     f.core.codebase().shut_down_for_test().await;
     f.close().await;
 }

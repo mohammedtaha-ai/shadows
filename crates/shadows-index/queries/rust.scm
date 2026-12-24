@@ -14,3 +14,4 @@
 (call_expression
   function: (field_expression field: (field_identifier) @route.method)
   arguments: (arguments . (string_literal) @route.path . (_))) @route
+(attribute_item (attribute (_) @route.attribute arguments: (token_tree (string_literal) @route.path))) @route

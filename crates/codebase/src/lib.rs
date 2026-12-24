@@ -30,9 +30,10 @@ use std::time::Duration;
 
 pub use active::ActiveHold;
 pub use model::{
-    AddedServer, CodeSymbol, CodebaseConfig, IndexState, InventoryEntry, InventoryKind, InventoryPage,
-    InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion, ProjectLink,
-    ProjectStatus, ServerState, ServerStatus, Skipped, SymbolHits, SymbolMatch, SymbolQuery,
+    AddedServer, CodeSymbol, CodebaseConfig, IndexState, InventoryEntry, InventoryKind,
+    InventoryPage, InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion,
+    ProjectLink, ProjectStatus, ServerState, ServerStatus, Skipped, SymbolHits, SymbolMatch,
+    SymbolQuery,
 };
 pub use scope::Asker;
 

@@ -78,7 +78,10 @@ impl Codebase {
         let all = Self::terms(&words, " AND ");
         let tiers = [
             (SymbolMatch::Name, format!("{{name}} : ({all})")),
-            (SymbolMatch::Place, format!("{{name parent path}} : ({all})")),
+            (
+                SymbolMatch::Place,
+                format!("{{name parent path}} : ({all})"),
+            ),
             (SymbolMatch::Text, format!("({all})")),
         ];
         // A test is named by a sentence, so it would match before the thing it
@@ -167,8 +170,7 @@ impl Codebase {
                 Some(worker) => worker.first_scan(),
                 None => IndexState::Inactive,
             };
-            if !matches!(state, IndexState::Indexing { .. })
-                || tokio::time::Instant::now() >= until
+            if !matches!(state, IndexState::Indexing { .. }) || tokio::time::Instant::now() >= until
             {
                 return Ok(state);
             }

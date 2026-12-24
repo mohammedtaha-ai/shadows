@@ -97,11 +97,11 @@ impl Fixture {
     }
 
     async fn compile(&self) -> core_harness::CarriedContext {
-        self.compile_with([1_500, 8_000, 3_000]).await
+        self.compile_with([1_500, 8_000, 3_000, 3_000]).await
     }
 
-    /// Compiles with the index's, the detail's and the code record's budgets.
-    async fn compile_with(&self, budgets: [i64; 3]) -> core_harness::CarriedContext {
+    /// Compiles with the index's, the detail's, the code record's and the code map's budgets.
+    async fn compile_with(&self, budgets: [i64; 4]) -> core_harness::CarriedContext {
         TestPlanning::compile(
             &self.design,
             &self.plans,
@@ -321,7 +321,7 @@ async fn the_index_keeps_each_childs_parent() {
 async fn a_detail_still_over_after_every_cut_is_sent_and_says_by_how_much() {
     let f = Fixture::new().await;
     f.anchor().await;
-    let context = f.compile_with([1_500, 1, 3_000]).await;
+    let context = f.compile_with([1_500, 1, 3_000, 3_000]).await;
     assert!(context.text.contains("Seeded for tests"));
     assert!(context.over_tokens > 0);
     f.storage.close().await.unwrap();
@@ -396,7 +396,7 @@ async fn a_detail_cut_keeps_child_identities_for_both_anchor_kinds() {
             .set_thread_anchor("anchor".into(), &f.thread, Some(anchor))
             .await
             .unwrap();
-        let context = f.compile_with([1, 1, 3_000]).await;
+        let context = f.compile_with([1, 1, 3_000, 3_000]).await;
         let detail = context
             .text
             .split("## Planning anchor detail")
@@ -434,7 +434,7 @@ async fn sources_follow_surviving_content_and_keep_shared_sources() {
         content: content.clone(),
     }])
     .await;
-    let before = f.compile_with([1, 8_000, 3_000]).await;
+    let before = f.compile_with([1, 8_000, 3_000, 3_000]).await;
     assert!(
         !before
             .sources
@@ -449,7 +449,7 @@ async fn sources_follow_surviving_content_and_keep_shared_sources() {
         },
     }])
     .await;
-    let revised = f.compile_with([1, 8_000, 3_000]).await;
+    let revised = f.compile_with([1, 8_000, 3_000, 3_000]).await;
     assert!(
         !revised
             .sources
@@ -476,7 +476,7 @@ async fn sources_follow_surviving_content_and_keep_shared_sources() {
         )
         .await
         .unwrap();
-    let anchored = f.compile_with([1, 8_000, 3_000]).await;
+    let anchored = f.compile_with([1, 8_000, 3_000, 3_000]).await;
     assert!(
         anchored
             .sources
@@ -509,14 +509,23 @@ fn record_source(context: &core_harness::CarriedContext) -> i64 {
 }
 
 #[tokio::test]
-async fn an_empty_record_says_so_in_one_line() {
+async fn code_no_task_wrote_is_mapped_and_only_a_changed_declaration_sends_it_again() {
     let f = Fixture::new().await;
-    let context = f.compile().await;
-    let record = context.text.split("## Code record").nth(1).unwrap();
-    assert!(record.contains(
-        "No code recorded yet: no done task has recorded a file. Read the files the plan touches."
-    ));
-    assert_eq!(record_source(&context), 0);
+    let code = codebase::Codebase::new(f.storage.clone(), Projects::new(f.storage.clone()));
+    let write = async |body: &str| {
+        std::fs::create_dir_all(f._dir.path().join("reports")).unwrap();
+        std::fs::write(f._dir.path().join("reports/mail.py"), body).unwrap();
+        code.scan_for_test(&f.project).await.unwrap();
+        f.compile().await
+    };
+    let first = write("def send_report(id):\n    pass\n").await;
+    assert!(first.text.contains("def send_report(id)"), "{}", first.text);
+    let body = write("def send_report(id):\n    return mail(id, 1)\n").await;
+    assert_eq!(body.digest, first.digest);
+    let declared = write("def send_report(id):\n    pass\n\ndef undo(id):\n    pass\n").await;
+    assert_ne!(declared.digest, first.digest);
+    let cut = f.compile_with([1_500, 8_000, 3_000, 60]).await;
+    assert_eq!(cut.cuts, ["1 files under reports · code_outline reports"]);
     f.storage.close().await.unwrap();
 }
 
@@ -566,11 +575,15 @@ async fn an_over_budget_record_cuts_signatures_then_symbols_then_files() {
         let text = c.text.split("## Code record").nth(1).unwrap();
         text.split("\nSources").next().unwrap().len().div_ceil(4) as i64
     };
-    let signed = f.compile_with([1_500, 8_000, record(&full) - 10]).await;
+    let signed = f
+        .compile_with([1_500, 8_000, record(&full) - 10, 3_000])
+        .await;
     assert_eq!(signed.cuts, ["code record inputs and returns"]);
     assert!(signed.text.contains("    alpha (function)\n"));
     assert!(!signed.text.contains("-> User"));
-    let named = f.compile_with([1_500, 8_000, record(&signed) - 20]).await;
+    let named = f
+        .compile_with([1_500, 8_000, record(&signed) - 20, 3_000])
+        .await;
     assert_eq!(
         named.cuts,
         ["code record inputs and returns", "code record symbols"]
@@ -580,7 +593,7 @@ async fn an_over_budget_record_cuts_signatures_then_symbols_then_files() {
             .text
             .contains("  seeded/module_1.py: a module [3 symbols]")
     );
-    let files = f.compile_with([1_500, 8_000, 1]).await;
+    let files = f.compile_with([1_500, 8_000, 1, 3_000]).await;
     assert_eq!(
         files.cuts,
         [

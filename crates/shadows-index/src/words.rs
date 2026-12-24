@@ -6,11 +6,54 @@ pub struct Words;
 
 /// Words of a question that say nothing about where a thing is.
 const EMPTY: &[&str] = &[
-    "a", "an", "and", "are", "at", "be", "by", "can", "class", "code", "defined", "do", "does",
-    "done", "find", "for", "from", "function", "functions", "handled", "handles", "happen",
-    "happens", "how", "i", "implemented", "in", "into", "is", "it", "its", "method", "of", "on",
-    "or", "our", "that", "the", "their", "this", "to", "we", "what", "when", "where", "which",
-    "who", "with",
+    "a",
+    "an",
+    "and",
+    "are",
+    "at",
+    "be",
+    "by",
+    "can",
+    "class",
+    "code",
+    "defined",
+    "do",
+    "does",
+    "done",
+    "find",
+    "for",
+    "from",
+    "function",
+    "functions",
+    "handled",
+    "handles",
+    "happen",
+    "happens",
+    "how",
+    "i",
+    "implemented",
+    "in",
+    "into",
+    "is",
+    "it",
+    "its",
+    "method",
+    "of",
+    "on",
+    "or",
+    "our",
+    "that",
+    "the",
+    "their",
+    "this",
+    "to",
+    "we",
+    "what",
+    "when",
+    "where",
+    "which",
+    "who",
+    "with",
 ];
 
 impl Words {
@@ -24,8 +67,7 @@ impl Words {
                 let before = i.checked_sub(1).map(|b| chars[b]);
                 let starts = c.is_uppercase()
                     && (before.is_some_and(|b| !b.is_uppercase())
-                        || chars.get(i + 1).is_some_and(|n| n.is_lowercase())
-                            && before.is_some());
+                        || chars.get(i + 1).is_some_and(|n| n.is_lowercase()) && before.is_some());
                 if starts && !word.is_empty() {
                     words.push(std::mem::take(&mut word));
                 }

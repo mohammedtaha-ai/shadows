@@ -11,7 +11,11 @@ fn listed(path: &str, text: &str) -> Vec<String> {
     read(path, text)
         .iter()
         .map(|s| {
-            let parent = s.parent.as_ref().map(|p| format!("{p}.")).unwrap_or_default();
+            let parent = s
+                .parent
+                .as_ref()
+                .map(|p| format!("{p}."))
+                .unwrap_or_default();
             format!("{} {parent}{} | {}", s.kind, s.name, s.signature)
         })
         .collect()
@@ -21,9 +25,15 @@ fn listed(path: &str, text: &str) -> Vec<String> {
 fn identifiers_split_into_the_words_a_person_says() {
     assert_eq!(Words::of("sendReport"), ["send", "report"]);
     assert_eq!(Words::of("send_report"), ["send", "report"]);
-    assert_eq!(Words::of("HTTPServer.SendReport2"), ["http", "server", "send", "report2"]);
+    assert_eq!(
+        Words::of("HTTPServer.SendReport2"),
+        ["http", "server", "send", "report2"]
+    );
     assert_eq!(Words::searchable("logIn"), "log in login");
-    assert_eq!(Words::asked("where is the report sending"), ["report", "sending"]);
+    assert_eq!(
+        Words::asked("where is the report sending"),
+        ["report", "sending"]
+    );
 }
 
 #[test]
@@ -62,6 +72,17 @@ mod tests { fn helper() {} }
 }
 
 #[test]
+fn a_rust_handler_is_found_by_the_path_its_attribute_names() {
+    let text = "#[utoipa::path(\n    post,\n    path = \"/api/reports\",\n    tag = \"x\",\n)]\nasync fn create() {}\n#[serde(rename = \"/get\")]\nstruct A;\n";
+    let names: Vec<_> = read("a.rs", text)
+        .into_iter()
+        .map(|s| (s.name, s.line))
+        .collect();
+    let want = [("POST /api/reports", 3), ("create", 6), ("A", 8)];
+    assert_eq!(names, want.map(|(n, l)| (n.to_string(), l)));
+}
+
+#[test]
 fn typescript_gives_components_handlers_stores_and_routes() {
     let text = r#"import x from 'y'
 /** The report page. */
@@ -94,7 +115,10 @@ axios.get('/reports', { a: 1 })
             "route POST /reports/:id/send | '/reports/:id/send', auth, async (req, res) =>",
         ]
     );
-    assert_eq!(read("web/page.tsx", text)[0].doc.as_deref(), Some("The report page."));
+    assert_eq!(
+        read("web/page.tsx", text)[0].doc.as_deref(),
+        Some("The report page.")
+    );
 }
 
 #[test]
@@ -133,7 +157,10 @@ fn other_languages_give_their_definitions() {
         (
             "A.java",
             "class A {\n  @PostMapping(\"/send\")\n  public void send(String id) {}\n}\n",
-            &["class A | class A", "method A.send | @PostMapping(\"/send\") public void send(String id)"],
+            &[
+                "class A | class A",
+                "method A.send | @PostMapping(\"/send\") public void send(String id)",
+            ],
         ),
         (
             "A.cs",
@@ -186,14 +213,17 @@ fn other_languages_give_their_definitions() {
             "class ReportPage extends StatelessWidget {\n  Future<void> send(String id) async { }\n}\nvoid main() { }\n",
             &[
                 "class ReportPage | class ReportPage extends StatelessWidget",
-                "method ReportPage.send | Future<void> send(String id) async",
+                "method ReportPage.send | Future<void> send(String id)",
                 "function main | void main()",
             ],
         ),
         (
             "a.css",
             ":root { --brand: #fff; }\n.button { color: red; }\n.button { x: y }\n",
-            &["variable --brand | --brand: #fff;", "class button | .button"],
+            &[
+                "variable --brand | --brand: #fff;",
+                "class button | .button",
+            ],
         ),
         (
             "a.vue",
@@ -204,7 +234,10 @@ fn other_languages_give_their_definitions() {
     for (path, text, want) in cases {
         assert_eq!(listed(path, text), want, "{path}");
     }
-    assert_eq!(read("a.vue", "<template/>\n<script>\nfunction a() {}\n</script>")[0].line, 3);
+    assert_eq!(
+        read("a.vue", "<template/>\n<script>\nfunction a() {}\n</script>")[0].line,
+        3
+    );
 }
 
 #[test]
@@ -222,7 +255,10 @@ fn a_table_is_its_name_and_columns() {
     assert_eq!((report.line, report.end_line), (2, 7));
     assert_eq!(report.doc.as_deref(), Some("Reports sent."));
     assert_eq!(
-        listed("s.prisma", "model Report {\n  id Int @id\n  sentAt DateTime?\n}\n"),
+        listed(
+            "s.prisma",
+            "model Report {\n  id Int @id\n  sentAt DateTime?\n}\n"
+        ),
         ["table Report | model Report (id, sentAt)"]
     );
 }
@@ -232,6 +268,10 @@ fn a_packed_or_broken_file_never_breaks_the_index() {
     let packed = format!("function a(){{}}{}", "x".repeat(6_000));
     assert!(read("a.js", &packed).is_empty());
     let broken = "function ok() { return 1 }\nfunction ( {{{{ \nclass Still { go() {} }\n";
-    assert!(listed("b.js", broken).iter().any(|s| s.starts_with("function ok")));
+    assert!(
+        listed("b.js", broken)
+            .iter()
+            .any(|s| s.starts_with("function ok"))
+    );
     assert!(read("empty.rs", "").is_empty());
 }

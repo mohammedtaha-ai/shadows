@@ -24,7 +24,9 @@ type SymbolRow = (
 );
 
 /// File names that say nothing: such a file is found by its folder's name.
-const NAMELESS: &[&str] = &["mod", "index", "lib", "main", "__init__", "page", "route", "+page"];
+const NAMELESS: &[&str] = &[
+    "mod", "index", "lib", "main", "__init__", "page", "route", "+page",
+];
 
 impl CodeStore {
     /// Replaces what `file` defines, its own row first, in the caller's write.
@@ -57,7 +59,7 @@ impl CodeStore {
             "INSERT INTO code_symbol_search (rowid, name, parent, path, signature, doc)
              SELECT s.id, r.value ->> 10, r.value ->> 11, r.value ->> 12, r.value ->> 13, s.doc
                FROM json_each(?3) AS r
-               JOIN code_symbol AS s
+              CROSS JOIN code_symbol AS s
                  ON s.project_id = ?1 AND s.path_key = ?2 AND s.ordinal = r.value ->> 0",
         )
         .bind(project.as_str())
@@ -81,9 +83,14 @@ impl CodeStore {
         let mut named = Words::searchable(stem);
         if NAMELESS.contains(&stem) {
             named.push(' ');
-            named.push_str(&Words::searchable(folder.rsplit('/').next().unwrap_or_default()));
+            named.push_str(&Words::searchable(
+                folder.rsplit('/').next().unwrap_or_default(),
+            ));
         }
-        let path = file.path.rsplit_once('.').map_or(file.path.as_str(), |(p, _)| p);
+        let path = file
+            .path
+            .rsplit_once('.')
+            .map_or(file.path.as_str(), |(p, _)| p);
         let path_words = place(path);
         let test = shadows_index::Language::test_path(&file.path);
         let mut rows = vec![serde_json::json!([
@@ -188,11 +195,13 @@ impl CodeStore {
     ) -> Result<Vec<CodeSymbol>, StorageError> {
         // A thing other files use, declared at the top, is what a person means
         // by "where is"; a constant or a handler inside another function rarely is.
+        // `CROSS JOIN` keeps the words first: SQLite may otherwise walk the whole
+        // project and ask the word index once per symbol.
         let rows: Vec<SymbolRow> = sqlx::query_as(
             "SELECT s.path, s.name, s.kind, s.parent, s.line, s.end_line, s.signature, s.doc,
                     s.public, s.test
                FROM code_symbol_search
-               JOIN code_symbol AS s ON s.id = code_symbol_search.rowid
+              CROSS JOIN code_symbol AS s ON s.id = code_symbol_search.rowid
               WHERE code_symbol_search MATCH ?1 AND s.project_id = ?2 AND s.test = ?4
                 AND (?3 = '' OR s.path_key = ?3
                      OR (s.path_key >= ?3 || '/' AND s.path_key < ?3 || '0'))
@@ -239,7 +248,6 @@ impl CodeStore {
         Ok(rows.into_iter().map(CodeSymbol::from).collect())
     }
 }
-
 
 impl From<SymbolRow> for CodeSymbol {
     fn from(row: SymbolRow) -> Self {

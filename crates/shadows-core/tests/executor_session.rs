@@ -325,6 +325,8 @@ async fn an_executor_grant_lists_only_its_tools() {
         [
             "task_brief",
             "task_question",
+            "code_where",
+            "code_outline",
             "code_lsp",
             "task_report",
             "task_conflict",

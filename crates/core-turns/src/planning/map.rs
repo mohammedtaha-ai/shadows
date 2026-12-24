@@ -96,7 +96,11 @@ impl MapText {
                 return (text, None);
             }
         }
-        let folder = if group.folder.is_empty() { "." } else { &group.folder };
+        let folder = if group.folder.is_empty() {
+            "."
+        } else {
+            &group.folder
+        };
         let mut kept: Vec<&MapFile> = Vec::new();
         let mut spent = Budget::estimate(&Self::heading(group));
         for file in &group.files {
@@ -145,10 +149,18 @@ impl MapText {
 
     /// The file, then each declaration on its own line.
     fn declared(file: &MapFile, folder: &str) -> String {
-        let doc = file.doc.as_ref().map(|d| format!(" — {d}")).unwrap_or_default();
+        let doc = file
+            .doc
+            .as_ref()
+            .map(|d| format!(" — {d}"))
+            .unwrap_or_default();
         let mut lines = vec![format!("  {}{doc}", Self::short(file, folder))];
         for symbol in &file.symbols {
-            let shown = if symbol.kind == "route" { &symbol.name } else { &symbol.signature };
+            let shown = if symbol.kind == "route" {
+                &symbol.name
+            } else {
+                &symbol.signature
+            };
             let mut line: String = shown.chars().take(SIGNATURE_MAX).collect();
             if shown.chars().count() > SIGNATURE_MAX {
                 line.push('…');
