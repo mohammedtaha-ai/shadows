@@ -35,9 +35,11 @@ export interface FoundPrograms {
 }
 export const foundPrograms=()=>nativeCall<FoundPrograms>('found_programs')
 export const installAdapter=()=>nativeCall<FoundPrograms>('install_adapter')
-/** Core starts with what native found: this page names no path. */
+/** Core starts with what native found: this page names no path. The page is loaded again, for
+ * its policy names the one address it may call. */
 export async function startWithFoundPrograms():Promise<void>{
   await nativeCall<boolean>('use_found_programs')
+  window.location.reload()
 }
 export const openExternal=(url:string)=>nativeCall<void>('open_external',{url})
 

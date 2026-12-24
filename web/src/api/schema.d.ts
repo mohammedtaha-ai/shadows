@@ -562,6 +562,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desktop/browser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * The desktop says whether its browser is open, so that an agent's browser tools drive the
+         *     pages the person sees.
+         */
+        put: operations["desktop_browser"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/extensions/native/{cli}": {
         parameters: {
             query?: never;
@@ -4335,6 +4355,13 @@ export interface components {
             name: string;
             /** Format: int32 */
             version: number;
+        };
+        DesktopBrowser: {
+            /**
+             * @description `http://127.0.0.1:<port>`, where the open browser takes Chrome DevTools commands; null
+             *     when it closed.
+             */
+            endpoint?: string | null;
         };
         DiffHunk: {
             lines: components["schemas"]["DiffLine"][];
@@ -10068,6 +10095,72 @@ export interface operations {
             };
             /** @description STORAGE_UNAVAILABLE */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    desktop_browser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesktopBrowser"];
+            };
+        };
+        responses: {
+            /** @description Known until it closes or the daemon stops */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not this daemon's own desktop */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description RUNTIME_NOT_CONFIGURED */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
