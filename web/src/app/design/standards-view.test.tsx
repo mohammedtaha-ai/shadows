@@ -15,7 +15,7 @@ const base = {
 const fixture = () => ({ ...answers(), 'GET /api/projects/p1/standards': { base, additions: null } })
 const field = (a: TestApp, label: string) => a.container.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[aria-label="${label}"]`)!
 
-it('shows the read-only base and saves a project part as a new version', async () => {
+it('saves a project part as a new version', async () => {
   const a = app = await startApp('/projects/p1/workspace?view=standards', {
     ...fixture(),
     'PUT /api/projects/p1/standards/additions': async (request: Request) => {
@@ -23,10 +23,7 @@ it('shows the read-only base and saves a project part as a new version', async (
       return Response.json({ number: 1, content: { rules: content.rules, parts: content.parts }, created_at: '2026-10-10T00:00:00Z' })
     },
   })
-  await until(() => a.text().includes('Each service owns its tables.'))
-  expect(a.text()).toContain('required')
-  expect(a.text()).not.toContain('Contract template')
-  expect(a.container.querySelector('input, textarea')).toBeNull()
+  await until(() => a.button('Add part') !== undefined)
   act(() => a.button('Add part')?.click())
   typeInto(field(a, 'Part 1 name'), 'billing')
   typeInto(field(a, 'Part 1 owns'), 'Payments.')

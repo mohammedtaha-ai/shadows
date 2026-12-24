@@ -44,7 +44,7 @@ export const PAGE_GROUPS: readonly ProjectPageGroup[] = [
       address: { to: '/projects/$projectId/state', search: { view: 'tables' } } },
     { id: 'contracts', label: 'Contracts', icon: ScrollText, about: 'What the parts promise each other over the API.',
       address: { to: '/projects/$projectId/agreements' } },
-    { id: 'standards', label: 'Standards', icon: Ruler, about: 'The rules every part is built by.',
+    { id: 'standards', label: 'Structure', icon: Ruler, about: 'How the code is divided, and which piece may use which.',
       address: { to: '/projects/$projectId/workspace', search: { view: 'standards' } } },
     { id: 'state', label: 'State', icon: Component, about: 'What is built, part by part, and what is missing.',
       address: { to: '/projects/$projectId/state', search: { view: 'state' } } },

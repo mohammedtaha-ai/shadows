@@ -29,6 +29,8 @@ const ProjectOverview = lazyRouteComponent(() => import('./app/project/overview'
 const TasksPage = lazyRouteComponent(() => import('./app/project/tasks-page'), 'TasksPage')
 const AddOnsPage = lazyRouteComponent(() => import('./app/extensions/add-ons-page'), 'AddOnsPage')
 const LibraryPage = lazyRouteComponent(() => import('./app/extensions/library-page'), 'LibraryPage')
+const StructuresPage = lazyRouteComponent(() => import('./app/structures/library-page'), 'StructuresPage')
+const StructurePage = lazyRouteComponent(() => import('./app/structures/structure-page'), 'StructurePage')
 const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), 'PlanPage')
 const PlanMapPage = lazyRouteComponent(() => import('./app/workflows/plan-map'), 'PlanMapPage')
 const TaskPage = lazyRouteComponent(() => import('./app/tasks/task-page'), 'TaskPage')
@@ -177,6 +179,16 @@ const libraryRoute = createRoute({
   component: LibraryPage,
 })
 
+const structuresRoute = createRoute({ getParentRoute: () => rootRoute, path: '/extensions/structures', component: StructuresPage })
+const structureRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/extensions/structures/$structureId',
+  validateSearch: (search: Record<string, unknown>): { number?: number } => ({
+    number: typeof search.number === 'number' && Number.isSafeInteger(search.number) && search.number > 0 ? search.number : undefined,
+  }),
+  component: StructurePage,
+})
+
 const capabilitiesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/capabilities',
@@ -271,6 +283,8 @@ export const router = createRouter({
     extensionsRoute,
     addOnsRoute,
     libraryRoute,
+    structuresRoute,
+    structureRoute,
     capabilitiesRoute,
     workspaceRoute,
     waitingRoute,

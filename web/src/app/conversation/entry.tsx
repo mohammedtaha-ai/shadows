@@ -15,6 +15,7 @@ import { type HarnessPolicy, modeLabel } from '@/api/harnesses'
 import { ImageZoom } from './image-zoom'
 import { PlanCard } from './plan-card'
 import { SubagentCardView } from './subagent-card'
+import { StructureProposalCard } from '@/app/structures/proposal-card'
 import { MapProposalCard, RoadmapProposalCard, VisionProposalCard } from '@/app/design'
 import { DecisionProposalCard } from './decision-proposal-card'
 import { TodoCard } from './todo-card'
@@ -150,6 +151,10 @@ export function Entry({
         <span dir="auto">{entry.body}</span> · {entry.card.reason}
       </p>
     )
+  }
+  // Not yet one of the served entry kinds.
+  if ((entry.kind as string) === 'StructureProposal' && typeof entry.card?.id === 'string') {
+    return <StructureProposalCard projectId={projectId} proposalId={entry.card.id} fallback={entry.body ?? ''} />
   }
   if (entry.kind === 'VisionProposal') {
     return <VisionProposalCard entry={entry} projectId={projectId} />

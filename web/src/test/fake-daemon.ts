@@ -114,16 +114,16 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     : { name: null, aylul_calls_me: null, language: null, theme: 'system', updated_at: null }
   let instructions = o.instructions ?? null
   let standards: EffectiveStandards = {
-    base: { version: 3,
+    base: { version: 3, structure: { id: 'full', name: 'Full', number: 3 },
       parts: [
-        { name: 'backend', owns: 'All logic.', presence: 'required', layers: [
+        { name: 'backend', owns: 'All logic.', presence: 'required', holds: [], layerless: false, layers: [
           { id: 'domain', role: 'Business rules', required: true, may_use: [] },
           { id: 'application', role: 'Use cases', required: true, may_use: [{ part_kind: null, layer: 'domain' }] },
         ] },
-        { name: 'database', owns: 'Schema and storage.', presence: 'required', layers: [] },
-        { name: 'api', owns: 'Versioned API.', presence: 'waivable', layers: [] },
-        { name: 'frontend', owns: 'The interface only.', presence: 'waivable', layers: [] },
-        { name: 'integration', owns: 'Outside services.', presence: 'optional', layers: [] },
+        { name: 'database', owns: 'Schema and storage.', presence: 'required', holds: ['table'], layerless: false, layers: [] },
+        { name: 'api', owns: 'Versioned API.', presence: 'waivable', holds: [], layerless: false, layers: [] },
+        { name: 'frontend', owns: 'The interface only.', presence: 'waivable', holds: ['screen'], layerless: false, layers: [] },
+        { name: 'integration', owns: 'Outside services.', presence: 'optional', holds: [], layerless: false, layers: [] },
       ],
       rules: [
         { id: 'S1', text: 'Each service owns its tables.', parts: ['backend', 'database'] },

@@ -1,11 +1,12 @@
 // One job: the New project dialog — a name, a folder, and the create call.
 
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useReducer, useRef, useState } from 'react'
 import { createProject } from '@/api/projects'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { projectsQuery } from '@/api/projects'
+import { setProjectStructure, structuresQuery } from '@/api/structures'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -21,6 +22,7 @@ import { ErrorLine } from '../error-line'
 import { FolderBrowser } from './folder-browser'
 import { chosenFolder, folderReducer, initialFolderState } from './folder-state'
 import { slugify } from './slug'
+import { StructureChoice } from './structure-choice'
 
 export function NewProjectDialog({
   open,
@@ -48,8 +50,24 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
   // retry and reuses its command id (see `attemptFor`).
   const attempt = useRef<Attempt | null>(null)
 
+  const structures = useQuery(structuresQuery)
+  const standard = structures.data?.find(item => item.shipped && item.name === 'Full')
+  const [picked, setStructure] = useState<string>()
+  const structure = structures.data?.find(item => item.id === (picked ?? standard?.id))
+  const chosenAttempt = useRef<Attempt | null>(null)
+
   const create = useMutation({
-    mutationFn: createProject,
+    mutationFn: async (request: Parameters<typeof createProject>[0]) => {
+      const project = await createProject(request)
+      // A new project starts on Full, so only another choice is sent. Pressing Create again after a
+      // failure here repeats both commands, which is safe.
+      if (structure !== undefined && structure.id !== standard?.id) {
+        const body = { structure_id: structure.id, number: structure.latest, enforce: 'refuse' as const }
+        chosenAttempt.current = attemptFor(chosenAttempt.current, { project: project.id, ...body })
+        await setProjectStructure(project.id, { command_id: chosenAttempt.current.commandId, ...body })
+      }
+      return project
+    },
     onSuccess: (project) => {
       attempt.current = null
       void queryClient.invalidateQueries({ queryKey: projectsQuery.queryKey })
@@ -116,6 +134,8 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
         />
         <FolderBrowser state={folder} dispatch={dispatch} />
       </div>
+
+      {structures.data !== undefined && <StructureChoice structures={structures.data} value={structure?.id} onChange={setStructure} />}
 
       {create.isError && <ErrorLine error={create.error} />}
 
