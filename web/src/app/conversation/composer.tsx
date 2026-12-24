@@ -8,7 +8,9 @@ import type { CatalogModel } from '@/api/harnesses'
 import { Button } from '@/components/ui/button'
 import type { SlashCommand } from '@/stream'
 import { useCompanionSendProblem } from '@/desktop'
+import { useMessages } from '@/i18n'
 import { RequestWait } from '../request-wait'
+import { conversationMessages } from './conversation-messages'
 import { ErrorLine } from '../error-line'
 import { useOpenSettings } from '@/app/navigation'
 import { type CarriedSend } from './carried-send'
@@ -82,6 +84,7 @@ export function Composer({
   agentProfile?: string
   inputRef?: RefObject<HTMLTextAreaElement | null>
 }) {
+  const t = useMessages(conversationMessages)
   const localMessageBox = useRef<HTMLTextAreaElement | null>(null)
   const messageBox = inputRef ?? localMessageBox
   const returnFromPlugins = useRef(false)
@@ -157,10 +160,10 @@ export function Composer({
     // No pickers without a session, and the effort picker waits, as it does
     // for the menu, until the session holds the chosen model.
     if (choices === null || settings === null) {
-      return setCarriedError(new Error('The session is not ready yet.'))
+      return setCarriedError(new Error(t('sessionNotReady')))
     }
     if (command.setting === 'effort' && !effortsKnown(menuChoices ?? choices, settings.model)) {
-      return setCarriedError(new Error('Efforts are known once the session holds the chosen model.'))
+      return setCarriedError(new Error(t('effortsKnownOnce')))
     }
     setCarriedError(null)
     setPrompt('')
@@ -200,7 +203,7 @@ export function Composer({
     !images.some(image => image.error !== undefined) && (anchorRecovery === null || running === null)
 
   const submit = (withoutAnchor = false) => {
-    const command = sessionCommand(prompt, menuChoices)
+    const command = sessionCommand(prompt, menuChoices, t)
     if (command !== null) return act(command)
     const text = prompt.trim()
     if (!canSend || settings === null) return
@@ -233,7 +236,7 @@ export function Composer({
           accept="image/*"
           multiple
           hidden
-          aria-label="Add photos"
+          aria-label={t('addPhotos')}
           disabled={imageReason !== null || inFlight}
           onChange={e => { addImages(Array.from(e.target.files ?? [])); e.target.value = '' }}
         />
@@ -292,8 +295,8 @@ export function Composer({
                   submit()
                 }
               },
-              placeholder: harness === AYLUL_HARNESS ? 'Ask AYLUL…' : agentRole === 'ui_ux' ? 'Ask the Designer…' : 'Ask the Planner…',
-              'aria-label': 'Message',
+              placeholder: harness === AYLUL_HARNESS ? t('askAylul') : agentRole === 'ui_ux' ? t('askDesigner') : t('askPlanner'),
+              'aria-label': t('message'),
             }}
           overlay={<>
             {menu !== null && (
@@ -314,7 +317,7 @@ export function Composer({
             <ComposerSendButton
               onClick={() => submit()}
               disabled={!canSend}
-              label={anchorRecovery === 'clear' ? 'Send without the anchor' : 'Send'}
+              label={anchorRecovery === 'clear' ? t('sendWithoutAnchor') : t('send')}
             />
           ) : (
             <Button
@@ -358,7 +361,7 @@ export function Composer({
         {error !== null && <ErrorLine error={error} />}
         {anchorRecovery === 'set' && <Button variant="outline" size="sm"
           disabled={!canSend}
-          onClick={() => submit(true)}>Send without the anchor</Button>}
+          onClick={() => submit(true)}>{t('sendWithoutAnchor')}</Button>}
         {companionProblem && (
           <p role="status" className="text-xs text-muted-foreground">{companionProblem}</p>
         )}

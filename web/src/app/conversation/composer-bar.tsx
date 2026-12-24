@@ -18,7 +18,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 import { effortsKnown, labelOf, withModel } from './turn-settings'
 import type { SessionView } from './use-session'
 
@@ -68,6 +70,7 @@ export function ComposerBar({
   imageReason: string | null
   messageBox: RefObject<HTMLTextAreaElement | null>
 }) {
+  const t = useMessages(conversationMessages)
   const openingPlugins = useRef(false)
   // Without `onOpened` the menus open on their own.
   const openAs = (setting: 'model' | 'effort') =>
@@ -87,7 +90,7 @@ export function ComposerBar({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label="Add"
+                aria-label={t('add')}
                 className="rounded-lg border border-border/60 bg-card/60 hover:border-accent-line/40 hover:bg-accent/20"
               />
             }
@@ -105,35 +108,35 @@ export function ComposerBar({
               onClick={onPhotos}
             >
               <span className="flex flex-col">
-                <span>Add photos</span>
+                <span>{t('addPhotos')}</span>
                 <span className="text-xs text-muted-foreground">{imageReason ?? 'Ctrl+U'}</span>
               </span>
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={onSlashCommands}>Slash commands</DropdownMenuItem>
+            <DropdownMenuItem onClick={onSlashCommands}>{t('slashCommands')}</DropdownMenuItem>
             {onPlugins !== undefined && (
               <DropdownMenuItem onClick={() => {
                 openingPlugins.current = true
                 onPlugins()
-              }}>Plugins</DropdownMenuItem>
+              }}>{t('plugins')}</DropdownMenuItem>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
         {session.state === 'connecting' && (
           <span className="rounded-lg border border-border/50 bg-card/50 px-2 py-0.5 text-muted-foreground">
-            Connecting to {harnessLabel}…
+            {t('connectingTo', { name: harnessLabel })}
           </span>
         )}
         {session.state === 'failed' && (
           <span className="flex min-w-0 items-center gap-2 px-1.5">
             <ErrorLine error={session.error} />
             <Button variant="outline" size="xs" onClick={session.retry}>
-              Retry
+              {t('retry')}
             </Button>
           </span>
         )}
         {choices !== null && settings !== null && (
           <Setting
-            title="Mode"
+            title={t('mode')}
             options={choices.modes}
             value={settings.mode}
             disabled={changingModel}
@@ -148,16 +151,16 @@ export function ComposerBar({
           >
             <Folder aria-hidden className="size-3.5 shrink-0 text-accent-line/80" />
             <span className="truncate font-mono text-2xs text-faint-foreground">
-              <span className="sr-only">Runs in </span>
+              <span className="sr-only">{t('runsIn')}</span>
               {directory}
             </span>
           </span>
         )}
-        <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        <span className="ms-auto flex shrink-0 items-center gap-1.5">
           {choices !== null && settings !== null && (
             <>
               <Setting
-                title="Model"
+                title={t('model')}
                 options={choices.models}
                 value={settings.model}
                 disabled={changingModel || (sessionless && !selectableModels)}
@@ -169,7 +172,7 @@ export function ComposerBar({
                   the effort, disabled. A model that offers none has no menu. */}
               {settings.effort !== null && (
                 <Setting
-                  title="Effort"
+                  title={t('effort')}
                   options={choices.efforts}
                   value={settings.effort}
                   disabled={changingModel || !effortsKnown(choices, settings.model)}
@@ -185,8 +188,7 @@ export function ComposerBar({
       {note !== null && <p className="px-1 text-xs text-muted-foreground">{note}</p>}
       {noMode && (
         <p className="px-1 text-xs text-destructive-foreground">
-          This project allows no mode for {harnessLabel}: turns cannot start. Allow one in
-          Project settings.
+          {t('noModeAllowed', { name: harnessLabel })}
         </p>
       )}
     </div>

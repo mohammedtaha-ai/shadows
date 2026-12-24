@@ -16,7 +16,9 @@ import type { ThreadPlanningAnchor } from '@/api/planning-context'
 import { planVersionsQuery, plansQuery } from '@/api/workflows'
 import { projectsQuery } from '@/api/projects'
 import { agentsQuery, providersQuery, type Provider } from '@/api/aylul-profiles'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 import { draftSession } from './draft-session'
 import { useFirstSend } from './first-send'
 import { AYLUL_HARNESS, CliMenu } from './cli-picker'
@@ -38,15 +40,16 @@ export function DraftRoute() {
 }
 
 export function AgentDraftRoute() {
+  const t = useMessages(conversationMessages)
   const { slug } = getRouteApi('/aylul/agents/$slug/new').useParams()
   const workspace = useQuery(agentsQuery)
   const providers = useQuery(providersQuery)
   const error = workspace.error ?? providers.error
   if (error) return <ErrorLine error={error} />
-  if (workspace.data === undefined || providers.data === undefined) return <SkeletonContent label="Loading agent…" layout="conversation" className="p-8" />
+  if (workspace.data === undefined || providers.data === undefined) return <SkeletonContent label={t('loadingAgent')} layout="conversation" className="p-8" />
   const agent = workspace.data.agents.find(a => a.slug === slug)
   const provider = providers.data.find(p => p.slug === agent?.provider)
-  if (agent === undefined || provider === undefined) return <p className="p-8">Agent not found.</p>
+  if (agent === undefined || provider === undefined) return <p className="p-8">{t('agentNotFound')}</p>
   return <Draft key={slug} projectId={workspace.data.project_id} profile={slug}
     provider={provider} defaultModel={agent.default_model} agentName={agent.name} />
 }
@@ -56,6 +59,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
   anchor?: ThreadPlanningAnchor
   initialDesign?: { screen_id?: string; screen_revision?: number; workflow_id?: string; version?: number; task?: number; invalidDesign?: boolean }
 }) {
+  const t = useMessages(conversationMessages)
   const navigate = useNavigate()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
   const [picked, setHarness] = useState(DEFAULT_HARNESS)
@@ -68,8 +72,8 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
   const models = catalog.data?.models
   const allowed = project?.allowed_modes[harness]
   const policy = harnesses.data === undefined ? undefined : policyOf(harnesses.data, harness)
-  const ready = useMemo(() => draftSession(policy, allowed, provider, defaultModel, models, info?.remembered),
-    [policy, allowed, provider, defaultModel, models, info?.remembered])
+  const ready = useMemo(() => draftSession(policy, allowed, provider, defaultModel, models, info?.remembered, t),
+    [policy, allowed, provider, defaultModel, models, info?.remembered, t])
   // Without the harness list no mode is offered; the composer shows why. A failed
   // refetch over a list already read keeps that list's policy.
   const session: SessionView =
@@ -95,20 +99,20 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
   const changed = !!screen_id && !!exact && exact.screen.revision !== screen_revision
   const initial = exact?.eligible && !changed ? [{ screen: exact.screen, task: binding }] : []
   const targets = selection ?? initial
-  const problem = role !== 'ui_ux' ? undefined : initialDesign?.invalidDesign ? 'Incomplete design link.'
+  const problem = role !== 'ui_ux' ? undefined : initialDesign?.invalidDesign ? t('incompleteLink')
     : !scoped ? undefined
-    : source.isPending ? 'Checking the original screen and task…'
-    : source.error ? 'Could not verify the design link.'
-    : changed ? 'Screen revision changed. Open the current screen to review it.'
-    : !matches.length ? 'No matching screen was found for this revision or task.'
-    : exact && !exact.eligible ? exact.reason ?? 'Ask the Planner for a matching task.'
-    : !targets.length ? 'Choose screens for this task before sending.'
+    : source.isPending ? t('checkingOriginal')
+    : source.error ? t('cannotVerify')
+    : changed ? t('revisionChanged')
+    : !matches.length ? t('noMatchingScreen')
+    : exact && !exact.eligible ? exact.reason ?? t('askPlannerTask')
+    : !targets.length ? t('chooseScreens')
     : undefined
   const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role, targets)
   function chooseRole(next: string) {
     if (role === next) return
     if (next !== 'planner' && (planId || anchor)) {
-      if (!window.confirm('Leave the Planner selection? Your message will stay in this draft.')) return
+      if (!window.confirm(t('leavePlanner'))) return
       void navigate({ to: '/projects/$projectId/new', params: { projectId }, search: {}, replace: true })
     }
     setEditing(false)
@@ -145,7 +149,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
             {projectDraft ? <RoleIcon {...roleAppearance(roles.data, role)} size={20} /> : <Code2 aria-hidden className="size-4 text-accent-line" />}
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">New conversation</h1>
+            <h1 className="truncate text-sm font-semibold tracking-tight text-foreground">{t('newConversation')}</h1>
             {harness !== AYLUL_HARNESS && <StageChip projectId={projectId} />}
             <p className="truncate text-xs text-faint-foreground">
               <bdi>{agentName ?? project?.name ?? '…'}</bdi>
@@ -161,18 +165,18 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       {projectDraft && role === 'ui_ux' && <>
         <DesignTargets projectId={projectId} selected={targets} onChange={setTargets} onEditing={setEditing} filters={filters} />
         {problem && <div role="status" className="px-4 py-2 text-xs">{problem}{' '}
-          {exact?.built_revision != null && <span>Current r{exact.screen.revision} · Implemented r{exact.built_revision} {exact.behind && '· Needs update'} </span>}
-          {source.error && <button className="underline" onClick={() => void source.refetch()}>Retry</button>}
-          <button className="text-primary underline" onClick={() => chooseRole('planner')}>Switch to Planner</button>
+          {exact?.built_revision != null && <span>{t('currentRevision', { revision: exact.screen.revision })} · {t('implementedRevision', { revision: exact.built_revision })} {exact.behind && `· ${t('needsUpdate')}`} </span>}
+          {source.error && <button className="underline" onClick={() => void source.refetch()}>{t('retry')}</button>}
+          <button className="text-primary underline" onClick={() => chooseRole('planner')}>{t('switchToPlanner')}</button>
         </div>}
       </>}
       {projectDraft && !availability?.available && !roles.isPending && (
         <div role="status" className="flex flex-wrap items-center gap-2 px-5 py-2 text-xs">
-          {availability?.reason ?? 'Role unavailable. Refresh to check this CLI.'}
+          {availability?.reason ?? t('roleUnavailable')}
           {availability?.recovery === 'settings' && <Link to="/projects/$projectId/settings" params={{ projectId }}
-            search={{ setup: 'ui-ux' }} target="_blank" rel="noopener" className="text-primary underline">Set up Claude designer in a new tab</Link>}
-          {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>Switch to Planner</button>}
-          <button className="text-primary underline" onClick={() => void roles.refetch()}>Refresh roles</button>
+            search={{ setup: 'ui-ux' }} target="_blank" rel="noopener" className="text-primary underline">{t('setupDesignerTab')}</Link>}
+          {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>{t('switchToPlanner')}</button>}
+          <button className="text-primary underline" onClick={() => void roles.refetch()}>{t('refreshRoles')}</button>
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-auto p-4 text-center">
@@ -184,16 +188,16 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
             </div>
           </div>
           <p className="text-sm text-muted-foreground">
-            {role === 'ui_ux' ? 'Discuss a screen or select design targets before your first message.' : 'The conversation starts with your first message.'}
+            {role === 'ui_ux' ? t('discussScreen') : t('startsWithFirst')}
           </p>
         </div>
       </div>
       {planId && (
         <div className="px-6 pb-2">
           <div className="mx-auto max-w-3xl">
-            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-line/40 bg-accent/15 py-1 pr-1.5 pl-3 text-xs text-secondary-foreground shadow-xs transition-all">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-accent-line/40 bg-accent/15 py-1 ps-3 pe-1.5 text-xs text-secondary-foreground shadow-xs transition-all">
               <span dir="auto" className="truncate font-medium">
-                Continuing: {planTitle}
+                {t('continuing', { title: planTitle ?? '' })}
               </span>
               <button
                 type="button"
@@ -210,12 +214,12 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       )}
       {selectedAnchor !== undefined && <div className="px-6 pb-2">
         <div className="mx-auto max-w-3xl text-sm text-muted-foreground">
-          {anchorName === undefined ? 'Planning anchor selected' : <>Anchored at <bdi>{anchorName}</bdi></>}
+          {anchorName === undefined ? t('anchorSelected') : <>{t('anchoredAt')} <bdi>{anchorName}</bdi></>}
         </div>
       </div>}
       {catalog.isFetching && models === undefined && (
         <p role="status" className="mx-auto w-full max-w-3xl px-6 pb-1 text-xs text-muted-foreground">
-          Reading {label} models…
+          {t('readingModels', { label })}
         </p>
       )}
       <Composer

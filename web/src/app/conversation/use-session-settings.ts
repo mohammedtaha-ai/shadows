@@ -6,6 +6,8 @@ import { type SessionChoices, type TurnSettings, changeEffort, changeModel, chan
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { sessionQuery } from '@/api/sessions'
 import { ApiError, uncertain } from '@/api/error'
+import { useMessages } from '@/i18n'
+import { conversationMessages } from './conversation-messages'
 import { afterOptions, initialSettings, withModel } from './turn-settings'
 
 export function useSessionSettings(
@@ -15,6 +17,7 @@ export function useSessionSettings(
   changed: () => void,
   draftScope?: string,
 ) {
+  const t = useMessages(conversationMessages)
   const queryClient = useQueryClient()
   const { settings, note, choose: chooseLocal, refuse, keepEffort } = useTurnSettings(choices, busy, threadId !== null, changed, draftScope)
 
@@ -59,14 +62,14 @@ export function useSessionSettings(
     onSuccess: async (answer, { threadId, id }) => {
       await saveSessionAnswer(queryClient, threadId, answer)
       // Asked again it would be answered the same: say so rather than ask.
-      if (answer.current.model !== id) refuse(`The session kept ${answer.current.model}`, answer)
+      if (answer.current.model !== id) refuse(t('sessionKept', { model: answer.current.model }), answer)
       // The answer is the effort the move ended at (the remembered one);
       // a report streamed during the move may still carry the previous one.
       else keepEffort(answer)
     },
     onError: async (error,{threadId}) => {
       const current=await recover(error,threadId)
-      refuse(current ? 'Checked the current session.' : error.message,current ?? undefined)
+      refuse(current ? t('checkedSession') : error.message,current ?? undefined)
       if(current)keepEffort(current)
     },
   })
@@ -128,6 +131,7 @@ function useTurnSettings(
   refuse: (why: string, session?: SessionChoices) => void
   keepEffort: (session?: SessionChoices) => void
 } {
+  const t = useMessages(conversationMessages)
   const [held, setHeld] = useState<{
     choices: SessionChoices
     settings: TurnSettings
@@ -142,10 +146,10 @@ function useTurnSettings(
     if (held === null || held.scope !== draftScope) {
       setHeld({ choices, settings: saved ? choices.current : initialSettings(choices), note: null, scope: draftScope })
     } else if (!saved && !choices.models.some(item => item.id === held.settings.model && item.enabled)) {
-      const next = afterOptions(held.choices, choices, { ...choices.current, mode: held.settings.mode }, busy)
+      const next = afterOptions(held.choices, choices, { ...choices.current, mode: held.settings.mode }, busy, t)
       setHeld({ choices, settings: next.settings, note: null, scope: draftScope })
     } else {
-      const next = afterOptions(held.choices, choices, held.settings, busy)
+      const next = afterOptions(held.choices, choices, held.settings, busy, t)
       // A note stays until the person changes a setting.
       setHeld({ choices, settings: saved ? { ...next.settings, mode: choices.current.mode } : next.settings, note: next.note ?? held.note, scope: draftScope })
     }

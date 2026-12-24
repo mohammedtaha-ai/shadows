@@ -4,7 +4,10 @@
 import { cn } from 'cn'
 import { LoaderCircle } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
+import { useMessages } from '@/i18n'
 import { ActivityMark } from '../activity-mark'
+import { type ActivityKey, activityMessages } from './activity-messages'
+import type { Say } from './say'
 import type { ActivityVisual } from './activity-visual'
 import type { Turn } from './turn-state'
 
@@ -18,38 +21,38 @@ interface Look {
 const RUNNING = 'border border-success/40 bg-success/15 text-success'
 const QUIET = 'border border-border/80 bg-card/80 text-muted-foreground'
 
-function look(running: Turn | null, latest: Turn | null): Look | null {
+function look(running: Turn | null, latest: Turn | null, say: Say<ActivityKey>): Look | null {
   if (running !== null) {
     if (running.stopRequested) {
       return {
-        text: 'Stopping',
+        text: say('statusStopping'),
         spinning: true,
         className: 'border border-warning/40 bg-warning/15 text-warning',
         dot: 'bg-warning',
       }
     }
-    const text = running.status === 'Pending' ? 'Starting' : 'Running'
+    const text = running.status === 'Pending' ? say('statusStarting') : say('statusRunning')
     return { text, spinning: true, className: RUNNING, dot: 'bg-success' }
   }
   switch (latest?.status) {
     case 'Completed':
       return {
-        text: 'Completed',
+        text: say('statusCompleted'),
         spinning: false,
         className: 'border border-accent-line/35 bg-accent-softer/90 text-secondary-foreground',
         dot: 'bg-accent-line',
       }
     case 'Failed':
       return {
-        text: 'Failed',
+        text: say('statusFailed'),
         spinning: false,
         className: 'border border-destructive-border bg-destructive/15 text-destructive-foreground',
         dot: 'bg-destructive',
       }
     case 'Cancelled':
-      return { text: 'Stopped', spinning: false, className: QUIET }
+      return { text: say('statusStopped'), spinning: false, className: QUIET }
     case 'Interrupted':
-      return { text: 'Interrupted', spinning: false, className: QUIET }
+      return { text: say('statusInterrupted'), spinning: false, className: QUIET }
     default:
       return null
   }
@@ -62,7 +65,8 @@ export function StatusBadge({ running, latest, activity }: {
   latest: Turn | null
   activity?: ActivityVisual
 }) {
-  const shown = look(running, latest)
+  const say = useMessages(activityMessages)
+  const shown = look(running, latest, say)
   const mark = activity !== undefined && activity.state !== 'idle' ? activity.state : null
   return (
     <AnimatePresence mode="wait" initial={false}>

@@ -5,7 +5,11 @@ import { FileCode2, GitCompare, ScrollText, Terminal } from 'lucide-react'
 import { cn } from 'cn'
 import { useState } from 'react'
 import { Panel } from '@/components/ui/panel'
+import { useMessages } from '@/i18n'
 import { CopyButton } from '../copy-button'
+import { activityMessages } from './activity-messages'
+import { conversationMessages } from './conversation-messages'
+import { statusText } from './status-text'
 import type { ToolStep } from './activity-rows'
 import { stepLine } from './activity-text'
 import { ToolDiff } from './tool-diff'
@@ -14,15 +18,17 @@ type Tab = 'diff' | 'terminal' | 'files' | 'logs'
 type Filter = 'all' | 'completed' | 'failed'
 
 const TABS = [
-  { id: 'diff', label: 'Diff', icon: GitCompare },
-  { id: 'terminal', label: 'Terminal', icon: Terminal },
-  { id: 'files', label: 'Files', icon: FileCode2 },
-  { id: 'logs', label: 'Logs', icon: ScrollText },
+  { id: 'diff', label: 'tabDiff', icon: GitCompare },
+  { id: 'terminal', label: 'tabTerminal', icon: Terminal },
+  { id: 'files', label: 'tabFiles', icon: FileCode2 },
+  { id: 'logs', label: 'tabLogs', icon: ScrollText },
 ] as const
 
 const FILTERS: readonly Filter[] = ['all', 'completed', 'failed']
 
 export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
+  const t = useMessages(conversationMessages)
+  const say = useMessages(activityMessages)
   const [tab, setTab] = useState<Tab>('diff')
   const [filter, setFilter] = useState<Filter>('all')
   const [pickedEdit, setPickedEdit] = useState<string | null>(null)
@@ -36,7 +42,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
   const shownCommands = filter === 'all' ? commands : commands.filter((s) => s.status === filter)
 
   return (
-    <Panel role="region" aria-label="Console">
+    <Panel role="region" aria-label={t('console')}>
       <div
         role="tablist"
         className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-accent-line/15 pb-3"
@@ -55,7 +61,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
           >
             <Icon aria-hidden className="size-3.5" />
             <span>
-              {label} ({counts[id]})
+              {t(label)} ({counts[id]})
             </span>
           </button>
         ))}
@@ -63,7 +69,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
 
       {tab === 'diff' &&
         (edit === null ? (
-          <Empty>No edits in this conversation yet.</Empty>
+          <Empty>{t('noEdits')}</Empty>
         ) : (
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -97,7 +103,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
 
       {tab === 'terminal' &&
         (commands.length === 0 ? (
-          <Empty>No commands ran in this conversation yet.</Empty>
+          <Empty>{t('noCommands')}</Empty>
         ) : (
           <div className="space-y-2">
             <div className="flex items-center gap-1.5">
@@ -112,7 +118,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
                     filter === f ? 'pill-active' : 'text-muted-foreground hover:text-foreground',
                   )}
                 >
-                  {f}
+                  {t(f === 'all' ? 'filterAll' : f === 'completed' ? 'filterCompleted' : 'filterFailed')}
                 </button>
               ))}
             </div>
@@ -128,7 +134,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
                     </code>
                     <CopyButton text={s.title} size="icon-xs" />
                   </div>
-                  <p className="mt-0.5 text-2xs text-muted-foreground">{s.status}</p>
+                  <p className="mt-0.5 text-2xs text-muted-foreground">{statusText(s.status, t)}</p>
                   {s.error !== null && (
                     <p
                       className="mt-1 font-mono text-xs break-words whitespace-pre-wrap text-destructive"
@@ -144,7 +150,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
 
       {tab === 'files' &&
         (files.length === 0 ? (
-          <Empty>No files touched in this conversation yet.</Empty>
+          <Empty>{t('noFiles')}</Empty>
         ) : (
           <ul className="space-y-1">
             {files.map((s) => (
@@ -155,7 +161,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
                 <code dir="ltr" className="min-w-0 font-mono break-all">
                   {s.target}
                 </code>
-                <span className="shrink-0 text-2xs text-muted-foreground">{s.kind ?? 'tool'}</span>
+                <span className="shrink-0 text-2xs text-muted-foreground">{s.kind ?? t('toolWord')}</span>
               </li>
             ))}
           </ul>
@@ -163,7 +169,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
 
       {tab === 'logs' &&
         (logs.length === 0 ? (
-          <Empty>Nothing failed or stopped.</Empty>
+          <Empty>{t('nothingFailed')}</Empty>
         ) : (
           <ul className="space-y-1.5">
             {logs.map((s) => (
@@ -172,7 +178,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
                 className="rounded-lg border border-border/50 bg-background/60 px-3 py-2 text-xs"
               >
                 <p dir="auto">
-                  {stepLine(s).text} <span className="text-muted-foreground">· {s.status}</span>
+                  {stepLine(s, say).text} <span className="text-muted-foreground">· {statusText(s.status, t)}</span>
                 </p>
                 {s.error !== null && (
                   <p className="mt-1 font-mono break-words whitespace-pre-wrap text-destructive">

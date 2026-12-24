@@ -2,6 +2,8 @@ import { ChevronRight, PanelsTopLeft, Plus, SquareTerminal, Workflow, X } from '
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { cn } from 'cn'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useLocale, useMessages } from '@/i18n'
+import { conversationMessages } from './conversation-messages'
 import { DockDivider } from './dock-divider'
 
 export type ConversationDockTab = 'plans' | 'executors' | 'mockups'
@@ -13,9 +15,9 @@ export type ConversationDockState = {
 }
 
 const TOOLS = {
-  plans: { label: 'Plans', icon: Workflow },
-  executors: { label: 'Executors', icon: SquareTerminal },
-  mockups: { label: 'Mockups', icon: PanelsTopLeft },
+  plans: { label: 'toolPlans', icon: Workflow },
+  executors: { label: 'toolExecutors', icon: SquareTerminal },
+  mockups: { label: 'toolMockups', icon: PanelsTopLeft },
 } as const
 const TOOL_TABS: readonly ConversationDockTab[] = ['plans', 'executors', 'mockups']
 
@@ -35,6 +37,8 @@ export function ConversationDock({
   suspended: boolean
   onClose: () => void
 }) {
+  const t = useMessages(conversationMessages)
+  const { direction } = useLocale()
   const id = useId()
   const panel = useRef<HTMLElement>(null)
   const [preferredWidth, setPreferredWidth] = useState<number | null>(null)
@@ -56,7 +60,8 @@ export function ConversationDock({
     onStateChange({ ...state, tabs: remaining, active: active === tab ? remaining[0] ?? null : active })
   }
   const toolButtons = () => TOOL_TABS.filter(tab => !mockupsOnly || tab === 'mockups').map(tab => {
-    const { label, icon: Icon } = TOOLS[tab]
+    const { icon: Icon } = TOOLS[tab]
+    const label = t(TOOLS[tab].label)
     return (
       <button key={tab} type="button" onClick={() => open(tab)}
         className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm hover:bg-muted"
@@ -71,7 +76,7 @@ export function ConversationDock({
   return (
     <>
     {!narrow && <DockDivider width={width} min={min} max={max} onWidthChange={setPreferredWidth} />}
-    <aside ref={panel} tabIndex={-1} aria-label="Conversation side panel"
+    <aside ref={panel} tabIndex={-1} aria-label={t('sidePanelLabel')}
       className={cn('flex min-h-0 w-[46%] max-w-full shrink-0 flex-col bg-card focus:outline-none', narrow && 'w-full')}
       style={narrow || containerWidth === null ? undefined : { width }}
       onKeyDown={event => {
@@ -82,9 +87,10 @@ export function ConversationDock({
     >
       <div className="flex min-h-10 shrink-0 items-center gap-1 border-b border-border px-2">
         {tabs.length !== 0 && (
-          <div role="tablist" aria-label="Side panel tabs" className="flex min-w-0 items-center gap-1">
+          <div role="tablist" aria-label={t('sidePanelTabs')} className="flex min-w-0 items-center gap-1">
             {tabs.map((tab, index) => {
-              const { label, icon: Icon } = TOOLS[tab]
+              const { icon: Icon } = TOOLS[tab]
+              const label = t(TOOLS[tab].label)
               return (
                 <div key={tab} role="presentation" className={cn(
                   'flex min-w-0 items-center rounded-md text-muted-foreground', active === tab && 'bg-accent/25 text-foreground',
@@ -95,8 +101,8 @@ export function ConversationDock({
                     onClick={() => open(tab)}
                     onKeyDown={event => {
                       const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1)
-                        : event.key === 'ArrowRight' ? tabs[(index + 1) % tabs.length]
-                        : event.key === 'ArrowLeft' ? tabs[(index + tabs.length - 1) % tabs.length] : undefined
+                        : event.key === (direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight') ? tabs[(index + 1) % tabs.length]
+                        : event.key === (direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft') ? tabs[(index + tabs.length - 1) % tabs.length] : undefined
                       if (next === undefined) return
                       event.preventDefault()
                       open(next)
@@ -105,7 +111,7 @@ export function ConversationDock({
                   >
                     <Icon className="size-3.5 shrink-0" aria-hidden /> <span className="truncate">{label}</span>
                   </button>
-                  <button type="button" aria-label={`Close ${label} tab`} onClick={() => close(tab)}
+                  <button type="button" aria-label={t('closeTab', { label })} onClick={() => close(tab)}
                     className="me-1 grid size-6 shrink-0 place-items-center rounded hover:bg-muted"
                   ><X className="size-3" aria-hidden /></button>
                 </div>
@@ -114,18 +120,18 @@ export function ConversationDock({
           </div>
         )}
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-          <PopoverTrigger aria-label="Add side panel tab" className="grid size-8 shrink-0 place-items-center rounded-md hover:bg-muted">
+          <PopoverTrigger aria-label={t('addTab')} className="grid size-8 shrink-0 place-items-center rounded-md hover:bg-muted">
             <Plus className="size-4" aria-hidden />
           </PopoverTrigger>
           <PopoverContent align="start" className="w-44 p-1">{toolButtons()}</PopoverContent>
         </Popover>
-        <button type="button" aria-label="Close side panel"
+        <button type="button" aria-label={t('closeSidePanel')}
           className="ms-auto grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted"
           onClick={onClose}
         ><X className="size-4" aria-hidden /></button>
       </div>
       {active === null ? (
-        <div aria-label="Available side panel tools" className="grid min-h-0 flex-1 place-items-center px-4">
+        <div aria-label={t('availableTools')} className="grid min-h-0 flex-1 place-items-center px-4">
           <div className="w-full max-w-56 space-y-1">{toolButtons()}</div>
         </div>
       ) : (

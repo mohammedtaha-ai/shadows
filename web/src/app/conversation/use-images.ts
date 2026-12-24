@@ -2,6 +2,8 @@
 
 import { useRef, useState } from 'react'
 import type { SessionChoices } from '@/api/sessions'
+import { useMessages } from '@/i18n'
+import { conversationMessages } from './conversation-messages'
 import { uploadImages, retryImageUpload, type PendingImage } from './upload-images'
 
 export function useImages(
@@ -12,11 +14,12 @@ export function useImages(
   refuse: (error: Error) => void,
   initialImages: PendingImage[] = [],
 ) {
+  const t = useMessages(conversationMessages)
   const filePicker = useRef<HTMLInputElement | null>(null)
   const [images, setImages] = useState<PendingImage[]>(initialImages)
   const imagesChanged = () => setImages(now => [...now])
-  const imageReason = choices === null ? 'The session is not ready yet.'
-    : !choices.capabilities.image ? choices.capabilities.image_reason ?? 'This session does not support images.' : null
+  const imageReason = choices === null ? t('sessionNotReady')
+    : !choices.capabilities.image ? choices.capabilities.image_reason ?? t('noImages') : null
   const add = (files: File[]) => {
     if (imageReason !== null) {
       refuse(new Error(imageReason))

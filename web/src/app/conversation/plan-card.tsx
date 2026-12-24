@@ -5,7 +5,9 @@ import { ExternalLink, Layers } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Plan, PlanTask } from '@/api/workflows'
 import type { ThreadEntry } from '@/api/threads'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 import { PlanGraph } from '@/app/workflows'
 import { usePlan } from '@/app/workflows'
 import { ApprovedBy } from '@/app/design'
@@ -63,6 +65,7 @@ function LiveCard({
   projectId: string
   onPointAt: (plan: Plan, task: PlanTask) => void
 }) {
+  const t = useMessages(conversationMessages)
   // Pinned to its version: it follows that version's edits, never the next one.
   const plan = usePlan(workflowId)
   const p = plan.data
@@ -82,7 +85,7 @@ function LiveCard({
           {plan.isError ? (
             <ErrorLine error={plan.error} />
           ) : (
-            <SkeletonContent label="Reading the plan…" />
+            <SkeletonContent label={t('readingPlan')} />
           )}
         </div>
       ) : (
@@ -111,6 +114,7 @@ export function PlanHeading({
   projectId: string
   children?: ReactNode
 }) {
+  const t = useMessages(conversationMessages)
   return (
     <header className="flex items-center justify-between gap-3 border-b border-accent-line/15 bg-accent/10 px-4 py-2.5">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -122,8 +126,8 @@ export function PlanHeading({
             {plan.title}
           </h2>
           <p dir="auto" className="text-xs text-faint-foreground">
-            Plan v{plan.version} · revision {plan.revision}
-            {plan.state === 'Frozen' && ' · Approved'}
+            {t('planVersion', { version: plan.version, revision: plan.revision })}
+            {plan.state === 'Frozen' && ` · ${t('approved')}`}
           </p>
           {plan.state === 'Frozen' && <p className="text-xs text-faint-foreground">
             <ApprovedBy by={plan.approved_by} projectId={projectId} /></p>}
@@ -136,7 +140,7 @@ export function PlanHeading({
           className="flex items-center gap-1.5 rounded-lg border border-accent-line/25 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/25 hover:text-foreground"
         >
           <ExternalLink aria-hidden className="size-3" />
-          <span dir="auto">Open plan</span>
+          <span dir="auto">{t('openPlan')}</span>
         </Link>
         {children}
       </div>

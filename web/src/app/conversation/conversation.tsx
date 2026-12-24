@@ -23,7 +23,9 @@ import { projectsQuery } from '@/api/projects'
 import { threadQuery, threadsQuery } from '@/api/threads'
 import { type PlanShowFrame, type SubagentCard, toLimits } from '@/stream'
 import {UseWithCompanion} from '@/app/desktop'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 import { MockupBrowser } from '../mockup-browser'
 import { useCarriedSend } from './carried-send'
 import { CliPicker } from './cli-picker'
@@ -61,10 +63,11 @@ const SHOW_PLANNER_MODE_SWITCH = false
 /** The route's component. Keyed by thread, so switching conversations starts
  * the next one's state from nothing rather than from the last one's. */
 export function ConversationRoute() {
+  const t = useMessages(conversationMessages)
   const { projectId, threadId } = route.useParams()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
   const list = useQuery(threadsQuery(projectId))
-  const listed = list.data?.find((t) => t.id === threadId)
+  const listed = list.data?.find((item) => item.id === threadId)
   const historical = useQuery({
     ...threadQuery(threadId),
     enabled: list.isSuccess && listed === undefined,
@@ -74,7 +77,7 @@ export function ConversationRoute() {
   // A deleted thread must never mount the component that opens its session.
   if (thread === undefined) {
     const error = list.error ?? historical.error
-    return <div className="p-6">{error !== null ? <ErrorLine error={error} /> : <><SkeletonContent label="Loading conversation…" layout="conversation" /><RequestWait pending requestKey={threadId}/></>}</div>
+    return <div className="p-6">{error !== null ? <ErrorLine error={error} /> : <><SkeletonContent label={t('loadingConversation')} layout="conversation" /><RequestWait pending requestKey={threadId}/></>}</div>
   }
   if (thread.removed_at != null) {
     return <DeletedConversation key={threadId} thread={thread} projectId={projectId} />
@@ -106,6 +109,7 @@ function Conversation({
   thread: PlanningThread | undefined
   project: Project | undefined
 }) {
+  const t = useMessages(conversationMessages)
   const navigate = useNavigate()
   const parentId = thread?.design_parent_thread_id
   const parent = useQuery(threadsQuery(projectId)).data?.find(item => item.id === parentId)
@@ -199,7 +203,7 @@ function Conversation({
   const label = info?.label ?? harness
   const configuredAgents = useQuery({ ...agentsQuery, enabled: harness === 'aylul' })
   const agentLabel = configuredAgents.data === undefined ? '…' :
-    configuredAgents.data.agents.find(a => a.slug === thread?.profile)?.name ?? 'Deleted agent'
+    configuredAgents.data.agents.find(a => a.slug === thread?.profile)?.name ?? t('deletedAgent')
   // Limits are account-wide: reported live on this stream, else as the
   // daemon last kept them for the harness.
   const limits = c.limits ?? (info?.limits == null ? null : toLimits(info.limits))
@@ -223,7 +227,7 @@ function Conversation({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ConversationHeader
-        title={thread?.title ?? 'Conversation'}
+        title={thread?.title ?? t('conversation')}
         role={role}
         dockButtonRef={dockButton}
         dockOpen={side === null && dock.open}
@@ -237,7 +241,7 @@ function Conversation({
               {role && <> · <bdi>{role.label}</bdi></>}
             </p>
             {parent && <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"
-              params={{ projectId, threadId: parent.id }}>Back to Planner</Link>}
+              params={{ projectId, threadId: parent.id }}>{t('backToPlanner')}</Link>}
             {roleId === 'planner' && <>
               <StageChip projectId={projectId} />
               <AnchorChip projectId={projectId} threadId={threadId} />
@@ -247,13 +251,13 @@ function Conversation({
         controls={<>
             {(!projectWorkspace || SHOW_PLANNER_MODE_SWITCH) && <div
               role="group"
-              aria-label="Mode"
+              aria-label={t('mode')}
               className="flex items-center rounded-xl border border-accent-line/25 bg-card p-0.5"
             >
               {(
                 [
-                  ['chat', 'Chat Mode', MessageSquare],
-                  ['agent', 'Agent Mode', Code2],
+                  ['chat', 'chatMode', MessageSquare],
+                  ['agent', 'agentMode', Code2],
                 ] as const
               ).map(([id, text, Icon]) => (
                 <button
@@ -267,12 +271,12 @@ function Conversation({
                   )}
                 >
                   <Icon aria-hidden className="size-3.5" />
-                  <span>{text}</span>
+                  <span>{t(text)}</span>
                 </button>
               ))}
             </div>}
             {c.stream.tasks.length > 0 && <button type="button" aria-expanded={side?.kind === 'tasks'} onClick={() => setSide({ kind: 'tasks' })} className="text-xs text-muted-foreground hover:text-foreground">
-              Background tasks: {c.stream.tasks.filter(task => task.state === 'running').length} running
+              {t('backgroundRunning', { n: c.stream.tasks.filter(task => task.state === 'running').length })}
             </button>}
             <CliPicker
               projectId={projectId}
@@ -309,7 +313,7 @@ function Conversation({
         )}
         {view === 'agent' ? (
           <AgentBoard
-            title={thread?.title ?? 'Conversation'}
+            title={thread?.title ?? t('conversation')}
             projectName={project?.name ?? '…'}
             agentLabel={harness === 'aylul' ? agentLabel : label}
             modelLabel={modelLabel}
@@ -340,7 +344,7 @@ function Conversation({
             models={session.state === 'ready' ? session.choices.models : []}
             harness={harness}
             toolSource={{ kind: 'thread', id: threadId }}
-            emptyText={thread?.agent_role === 'ui_ux' ? 'Ask the Designer about these screens.' : undefined}
+            emptyText={thread?.agent_role === 'ui_ux' ? t('askDesignerScreens') : undefined}
             forkFrom={(roleId === 'planner' || !projectWorkspace) && c.known && c.running === null ? { projectId, threadId } : null}
             projectId={projectId}
             onPointAt={onPointAt}

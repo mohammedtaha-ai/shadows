@@ -2,42 +2,36 @@
 
 import type { CallKind } from '@/api/threads'
 import type { ToolStep } from './activity-rows'
+import { activityMessages } from './activity-messages'
+import { inEnglish, type Say } from './say'
+import { toolText } from './tool-text'
 
-interface Words {
-  one: string
-  many: (n: number) => string
-  /** Counted by distinct targets rather than calls. */
-  byTarget: boolean
+type Key = keyof (typeof activityMessages)['en']
+type Kind = CallKind | 'other'
+
+/** Counted by distinct targets rather than calls. */
+const BY_TARGET: Readonly<Record<Kind, boolean>> = {
+  read: true, edit: true, delete: true, move: true,
+  search: false, execute: false, fetch: false, think: false, switch_mode: false, other: false,
 }
 
-const WORDS: Readonly<Record<CallKind | 'other', Words>> = {
-  read: { one: 'read a file', many: (n) => `read ${n} files`, byTarget: true },
-  edit: { one: 'edited a file', many: (n) => `edited ${n} files`, byTarget: true },
-  delete: { one: 'deleted a file', many: (n) => `deleted ${n} files`, byTarget: true },
-  move: { one: 'moved a file', many: (n) => `moved ${n} files`, byTarget: true },
-  search: { one: 'searched once', many: (n) => `searched ${n} times`, byTarget: false },
-  execute: { one: 'ran a command', many: (n) => `ran ${n} commands`, byTarget: false },
-  fetch: { one: 'fetched a page', many: (n) => `fetched ${n} pages`, byTarget: false },
-  think: { one: 'thought', many: () => 'thought', byTarget: false },
-  switch_mode: { one: 'switched mode', many: () => 'switched mode', byTarget: false },
-  other: { one: 'used a tool', many: (n) => `used ${n} tools`, byTarget: false },
-}
-
-const VERBS: Readonly<Record<CallKind | 'other', string | null>> = {
-  read: 'Read',
-  edit: 'Edit',
-  delete: 'Delete',
-  move: 'Move',
-  search: 'Search',
-  execute: 'Run',
-  fetch: 'Fetch',
-  think: 'Think',
-  switch_mode: 'Switch mode',
+const VERBS: Readonly<Record<Kind, Key | null>> = {
+  read: 'verbRead',
+  edit: 'verbEdit',
+  delete: 'verbDelete',
+  move: 'verbMove',
+  search: 'verbSearch',
+  execute: 'verbExecute',
+  fetch: 'verbFetch',
+  think: 'verbThink',
+  switch_mode: 'verbSwitch_mode',
   other: null,
 }
 
-const wordsOf = (kind: CallKind | null): CallKind | 'other' =>
-  kind !== null && kind in WORDS ? kind : 'other'
+const wordsOf = (kind: CallKind | null): Kind =>
+  kind !== null && kind in BY_TARGET ? kind : 'other'
+
+const english = inEnglish(activityMessages)
 
 /** ` +A −R`, each part only when it is above zero. */
 function counts(added: number | null, removed: number | null): string | null {
@@ -49,18 +43,17 @@ function counts(added: number | null, removed: number | null): string | null {
 }
 
 /** "Read 3 files, ran 2 commands, edited a file +36", kinds in the order they first appear. */
-export function groupSummary(steps: readonly ToolStep[]): string {
-  const order: (CallKind | 'other')[] = []
+export function groupSummary(steps: readonly ToolStep[], say: Say<Key> = english): string {
+  const order: Kind[] = []
   for (const step of steps) {
     const key = wordsOf(step.kind)
     if (!order.includes(key)) order.push(key)
   }
   const phrases = order.map((key) => {
     const own = steps.filter((step) => wordsOf(step.kind) === key)
-    const words = WORDS[key]
     const targets = new Set(own.flatMap((step) => (step.target === null ? [] : [step.target])))
-    const n = words.byTarget && targets.size > 0 ? targets.size : own.length
-    const phrase = n === 1 ? words.one : words.many(n)
+    const n = BY_TARGET[key] && targets.size > 0 ? targets.size : own.length
+    const phrase = say(`${key}${n === 1 ? 'One' : n === 2 ? 'Two' : 'Many'}` as Key, { n })
     if (key !== 'edit') return phrase
     const sum = (pick: (step: ToolStep) => number | null) =>
       own.some((step) => pick(step) !== null)
@@ -72,17 +65,23 @@ export function groupSummary(steps: readonly ToolStep[]): string {
     )
     return edited === null ? phrase : `${phrase} ${edited}`
   })
-  const text = phrases.join(', ')
+  const text = phrases.join(say('listJoin'))
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** One step's line: what it did, and for an edit its counts apart. */
-export function stepLine(step: ToolStep): { text: string; counts: string | null } {
+/** `isolate` keeps the target and its lines left-to-right inside right-to-left words. */
+export function stepLine(step: ToolStep, say: Say<Key> = english, isolate = false): { text: string; counts: string | null } {
   const own = step.kind === 'edit' ? counts(step.added, step.removed) : null
-  if (step.sentence !== null) return { text: step.sentence, counts: own }
-  const verb = VERBS[wordsOf(step.kind)]
-  if (verb === null || step.target === null) return { text: step.title, counts: own }
+  if (step.sentence !== null) {
+    // The step keeps the English sentence; a Shadows tool is worded again from its title.
+    const again = /^mcp__shadows__/.test(step.title) ? toolText(step.title, say) : null
+    return { text: again ?? step.sentence, counts: own }
+  }
+  const verbKey = VERBS[wordsOf(step.kind)]
+  if (verbKey === null || step.target === null) return { text: step.title, counts: own }
   const lines =
     step.lines !== null && step.lines.length === 2 ? ` (${step.lines[0]}–${step.lines[1]})` : ''
-  return { text: `${verb} ${step.target}${lines}`, counts: own }
+  const where = isolate ? `\u2066${step.target}${lines}\u2069` : `${step.target}${lines}`
+  return { text: `${say(verbKey)} ${where}`, counts: own }
 }

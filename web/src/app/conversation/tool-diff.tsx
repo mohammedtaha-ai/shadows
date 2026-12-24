@@ -3,6 +3,8 @@
 import { cn } from 'cn'
 import { Fragment } from 'react'
 import type { DiffHunk } from '@/api/threads'
+import { useMessages } from '@/i18n'
+import { conversationMessages } from './conversation-messages'
 
 const MARKS = { add: '+', remove: '−', context: ' ' } as const
 const TINTS = {
@@ -26,8 +28,9 @@ function numbered(hunk: DiffHunk) {
 
 /** `diff` null with a count set is a diff Core left out for its size. */
 export function ToolDiff({ diff }: { diff: readonly DiffHunk[] | null }) {
+  const t = useMessages(conversationMessages)
   if (diff === null || diff.length === 0) {
-    return <p className="ps-6 text-xs text-muted-foreground">Diff too long to show</p>
+    return <p className="ps-6 text-xs text-muted-foreground">{t('diffTooLong')}</p>
   }
   return (
     <div
@@ -40,7 +43,7 @@ export function ToolDiff({ diff }: { diff: readonly DiffHunk[] | null }) {
           <Fragment key={index}>
             {before !== undefined && before.path === hunk.path && (
               <div
-                aria-label="Gap"
+                aria-label={t('gap')}
                 className="border-y border-border/40 bg-accent-softer/40 px-3 py-0.5 text-center text-muted-foreground"
               >
                 ⋯

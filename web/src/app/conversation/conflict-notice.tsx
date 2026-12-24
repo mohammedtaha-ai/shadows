@@ -2,18 +2,21 @@
 
 import { Link } from '@tanstack/react-router'
 import type { TaskConflict } from '@/api/runs'
+import { Ltr, useMessages } from '@/i18n'
+import { activityMessages } from './activity-messages'
 
 /** What the executor reported when the notice was made, linked to the attempt's Report where the current state lives. */
 export function ConflictNotice({ conflict, attemptId }: { conflict: TaskConflict; attemptId: string }) {
+  const say = useMessages(activityMessages)
   return (
-    <section aria-label="Contract conflict notice" className="space-y-1 text-xs">
-      <p className="font-medium text-warning">Executor reported a contract conflict on T{conflict.task}</p>
-      <p><span className="font-medium">Expected</span> <span dir="auto" className="whitespace-pre-wrap break-words">{conflict.expected}</span></p>
-      <p><span className="font-medium">Observed</span> <span dir="auto" className="whitespace-pre-wrap break-words">{conflict.observed}</span></p>
+    <section aria-label={say('conflictNotice')} className="space-y-1 text-xs">
+      <p className="font-medium text-warning">{say('conflictOn', { task: conflict.task })}</p>
+      <p><span className="font-medium">{say('expected')}</span> <span dir="auto" className="whitespace-pre-wrap break-words">{conflict.expected}</span></p>
+      <p><span className="font-medium">{say('observed')}</span> <span dir="auto" className="whitespace-pre-wrap break-words">{conflict.observed}</span></p>
       <ul className="list-disc ps-5 text-muted-foreground">
         {conflict.evidence.map((e, i) => (
           <li key={i}>
-            <span className="font-mono">{e.line === null ? e.path : `${e.path}:${e.line}`}</span>{' '}
+            <span className="font-mono"><Ltr>{e.line === null ? e.path : `${e.path}:${e.line}`}</Ltr></span>{' '}
             <span dir="auto" className="whitespace-pre-wrap break-words">{e.summary}</span>
           </li>
         ))}
@@ -27,7 +30,7 @@ export function ConflictNotice({ conflict, attemptId }: { conflict: TaskConflict
         hash={`attempt-${attemptId}`}
         className="text-accent-line underline underline-offset-2"
       >
-        Open the attempt's report
+        {say('openReport')}
       </Link>
     </section>
   )

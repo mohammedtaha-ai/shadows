@@ -2,7 +2,9 @@
 
 import { cn } from 'cn'
 import { Circle, CircleCheck, LoaderCircle } from 'lucide-react'
+import { useMessages } from '@/i18n'
 import type { TodoItem } from '@/stream'
+import { conversationMessages } from './conversation-messages'
 
 const MARK = {
   completed: {
@@ -26,13 +28,14 @@ const MARK = {
 } as const
 
 export function TodoCard({ items }: { items: readonly TodoItem[] }) {
+  const t = useMessages(conversationMessages)
   const done = items.filter((item) => item.status === 'completed').length
   const percent = items.length > 0 ? Math.round((done / items.length) * 100) : 0
   return (
     <section data-todo-card className="surface-glow max-w-xl rounded-xl px-4 py-3.5">
       <div className="flex items-center justify-between gap-3">
         <h3 className="text-xs font-semibold tracking-wide text-secondary-foreground">
-          Tasks · {done} of {items.length} done
+          {t('tasksDone', { done, total: items.length })}
         </h3>
         <span className="font-mono text-xs font-semibold text-accent-line tabular-nums">
           {percent}%
@@ -40,7 +43,7 @@ export function TodoCard({ items }: { items: readonly TodoItem[] }) {
       </div>
       <div aria-hidden className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-background/70">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-accent to-accent-line transition-all duration-300"
+          className="h-full rounded-full bg-gradient-to-r rtl:bg-gradient-to-l from-accent to-accent-line transition-all duration-300"
           style={{ width: `${percent}%` }}
         />
       </div>

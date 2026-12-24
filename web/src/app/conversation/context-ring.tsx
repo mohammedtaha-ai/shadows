@@ -2,6 +2,9 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useMessages } from '@/i18n'
+import { activityMessages } from './activity-messages'
+import { conversationMessages } from './conversation-messages'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { LimitWindow, Limits } from '@/stream'
 import { type ContextFigures, contextShown, formatTokens, resetIn } from './usage'
@@ -13,6 +16,7 @@ export function ContextRing({
   usage: ContextFigures | null
   limits: Limits | null
 }) {
+  const t = useMessages(conversationMessages)
   const shown = usage === null ? null : contextShown(usage.contextUsed, usage.contextWindow)
   // Reset times count from the moment the ring opened (Unix seconds).
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
@@ -26,7 +30,7 @@ export function ContextRing({
       <PopoverTrigger
         openOnHover
         delay={300}
-        render={<Button variant="ghost" size="icon-xs" aria-label="Context and limits" className="hover:bg-accent/25" />}
+        render={<Button variant="ghost" size="icon-xs" aria-label={t('contextLimits')} className="hover:bg-accent/25" />}
       >
         <Ring percent={shown?.percent ?? null} />
       </PopoverTrigger>
@@ -36,16 +40,16 @@ export function ContextRing({
         className="surface-glow w-72 space-y-3.5 rounded-xl p-4 text-xs"
       >
         <section className="space-y-1.5">
-          <h2 className="text-xs font-semibold tracking-wide text-foreground">Context</h2>
+          <h2 className="text-xs font-semibold tracking-wide text-foreground">{t('context')}</h2>
           <p className="font-mono text-muted-foreground tabular-nums">
             {shown === null
-              ? 'No figures yet'
+              ? t('noFigures')
               : `${formatTokens(shown.used)} / ${formatTokens(shown.window)} (${shown.percent}%)`}
           </p>
           {shown !== null && (
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-accent to-accent-line"
+                className="h-full rounded-full bg-gradient-to-r rtl:bg-gradient-to-l from-accent to-accent-line"
                 style={{ width: `${Math.min(shown.percent, 100)}%` }}
               />
             </div>
@@ -53,17 +57,17 @@ export function ContextRing({
         </section>
         {limits === null ? (
           <p className="rounded-lg border border-border/50 bg-background/40 px-2.5 py-1.5 text-muted-foreground">
-            Limits: no figures yet
+            {t('limitsNoFigures')}
           </p>
         ) : (
           <section className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5">
-            <Bar name="5-hour limit" window={limits.fiveHour} now={now} />
-            <Bar name="Weekly" window={limits.sevenDay} now={now} />
-            <p className="text-faint-foreground">updated {clock(limits.observedAt)}</p>
+            <Bar name={t('fiveHour')} window={limits.fiveHour} now={now} />
+            <Bar name={t('weekly')} window={limits.sevenDay} now={now} />
+            <p className="text-faint-foreground">{t('updatedAt', { time: clock(limits.observedAt) })}</p>
           </section>
         )}
         <p className="border-t border-border/70 pt-2.5 text-2xs text-muted-foreground">
-          Type /context in the conversation for the full breakdown.
+          {t('contextHint')}
         </p>
       </PopoverContent>
     </Popover>
@@ -72,8 +76,10 @@ export function ContextRing({
 
 /** One limit window: its use as a bar, and when it resets. */
 function Bar({ name, window, now }: { name: string; window: LimitWindow | null; now: number }) {
+  const t = useMessages(conversationMessages)
+  const say = useMessages(activityMessages)
   if (window === null) {
-    return <p className="text-muted-foreground">{name}: not reported</p>
+    return <p className="text-muted-foreground">{t('notReported', { name })}</p>
   }
   const percent = Math.round(window.utilization * 100)
   return (
@@ -94,13 +100,13 @@ function Bar({ name, window, now }: { name: string; window: LimitWindow | null; 
           className={
             percent >= 90
               ? 'h-full bg-destructive'
-              : 'h-full bg-gradient-to-r from-accent to-accent-line'
+              : 'h-full bg-gradient-to-r rtl:bg-gradient-to-l from-accent to-accent-line'
           }
           style={{ width: `${Math.min(percent, 100)}%` }}
         />
       </div>
       <p className="text-faint-foreground">
-        Resets in {resetIn(window.resetsAt, now)}
+        {t('resetsIn', { time: resetIn(window.resetsAt, now, say) })}
       </p>
     </div>
   )

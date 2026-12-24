@@ -6,24 +6,26 @@ import { cn } from 'cn'
 import { useLocation } from '@tanstack/react-router'
 import { ChevronRight, LoaderCircle, Terminal } from 'lucide-react'
 import { type ReactNode, useEffect } from 'react'
+import { useMessages } from '@/i18n'
+import { type ActivityKey, activityMessages } from './activity-messages'
 import { useOpenChoice } from './transcript-window'
 import { noticeName } from './notice-item'
 import type { BoxNotice, TurnSummary } from './turn-blocks'
+import type { Say as SayOf } from './say'
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`
-
+type Say = SayOf<ActivityKey>
 /** Shadows' notices carry no attempt card, so they are named by their sender. */
-const senderName = (notice: BoxNotice) => (notice.sender === 'Shadows' ? 'Shadows' : noticeName(notice.card))
+const senderName = (notice: BoxNotice, say: Say) => (notice.sender === 'Shadows' ? 'Shadows' : noticeName(notice.card, say))
 
 /** "Received a notice from Executor (sonnet), ran 5 tools": the parts that apply. */
-function summaryLine(summary: TurnSummary): string {
+function summaryLine(summary: TurnSummary, say: Say): string {
   const parts = [
     ...(summary.notices.length === 0
       ? []
-      : [`received a notice from ${summary.notices.map(senderName).join(' and ')}`]),
-    ...(summary.tools === 0 ? [] : [`ran ${plural(summary.tools, 'tool', 'tools')}`]),
+      : [say('turnReceived', { names: summary.notices.map((notice) => senderName(notice, say)).join(say('turnAnd')) })]),
+    ...(summary.tools === 0 ? [] : [summary.tools === 1 ? say('turnRan1') : say('turnRanN', { n: summary.tools })]),
   ]
-  const line = parts.join(', ')
+  const line = parts.join(say('listJoin'))
   return line.charAt(0).toUpperCase() + line.slice(1)
 }
 
@@ -34,6 +36,7 @@ export function TurnHead({ summary, live, open, onToggle }: {
   open: boolean
   onToggle: () => void
 }) {
+  const say = useMessages(activityMessages)
   return (
     <button
       type="button"
@@ -46,13 +49,13 @@ export function TurnHead({ summary, live, open, onToggle }: {
       />
       {live ? (
         <LoaderCircle
-          aria-label="Running"
+          aria-label={say('running')}
           className="size-3.5 shrink-0 animate-spin text-accent-line motion-reduce:animate-none"
         />
       ) : (
         <Terminal aria-hidden className="size-3.5 shrink-0 text-accent-line/85" />
       )}
-      <span dir="auto" className="font-medium text-foreground">{summaryLine(summary)}</span>
+      <span dir="auto" className="font-medium text-foreground">{summaryLine(summary, say)}</span>
     </button>
   )
 }

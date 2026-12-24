@@ -6,31 +6,35 @@ import { designTargetsQuery, type ScreenScope, type Target, type TargetFilter } 
 import { type PlanningThread } from '@/api/threads'
 import { elementsQuery } from '@/api/project-state'
 import { Button } from '@/components/ui/button'
+import { Ltr, useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 
 export function ScopeList({ targets, remove }: { targets: ScreenScope[]; remove?: (id: string) => void }) {
+  const t = useMessages(conversationMessages)
   return <div className="flex flex-wrap items-center gap-1.5">
-    {targets.length === 0 && <span className="text-muted-foreground">No targets · discussion only</span>}
+    {targets.length === 0 && <span className="text-muted-foreground">{t('noTargets')}</span>}
     {targets.map(({ screen, task }) => <span key={screen.id} className="inline-flex items-center gap-1 rounded-md bg-accent/20 px-2 py-1">
       <bdi>{screen.id} · r{screen.revision}</bdi>
-      {task && <span title={task.workflow_id}> · v{task.version} T{task.task}</span>}
-      {remove && <button type="button" className="px-1 text-base" aria-label={'Remove ' + screen.id} onClick={() => remove(screen.id)}>×</button>}
+      {task && <span title={task.workflow_id}> · {t('versionTask', { version: task.version, task: task.task })}</span>}
+      {remove && <button type="button" className="px-1 text-base" aria-label={t('removeScreen', { id: screen.id })} onClick={() => remove(screen.id)}>×</button>}
     </span>)}
   </div>
 }
 
 function Evidence({ target }: { target: Target }) {
+  const t = useMessages(conversationMessages)
   return <>
     <div className="flex flex-wrap items-center gap-x-2">
       <strong><bdi>{target.name}</bdi> · {target.screen.id}</strong>
       <bdi className="break-all text-muted-foreground">{target.route}</bdi>
     </div>
-    <p>Current r{target.screen.revision} · {target.built_revision == null ? 'No recorded implementation' : 'Implemented r' + target.built_revision} · {target.build_state}
-      {target.behind && <strong className="text-warning"> · Needs update</strong>}</p>
-    {target.confirmed && <p>Verified · {target.confirmed === 'file_only' ? 'file only' : 'file and symbol'}</p>}
+    <p>{t('currentRevision', { revision: target.screen.revision })} · {target.built_revision == null ? t('noImplementation') : t('implementedRevision', { revision: target.built_revision })} · {target.build_state}
+      {target.behind && <strong className="text-warning"> · {t('needsUpdate')}</strong>}</p>
+    {target.confirmed && <p>{t('verified')} · {target.confirmed === 'file_only' ? t('fileOnly') : t('fileAndSymbol')}</p>}
     {target.why && <p dir="auto">{target.why}</p>}
     {target.implemented_files.map((f,i) => <p key={i} className="break-all text-muted-foreground">
-      <bdi>{f.file}</bdi> · r{f.revision} {f.symbol_id} {f.symbol_state}
+      <Ltr>{f.file}</Ltr> · r{f.revision} {f.symbol_id} {f.symbol_state}
     </p>)}
   </>
 }
@@ -41,6 +45,7 @@ export function DesignTargets({ projectId, thread, selected, onChange, onEditing
   onEditing?: (editing: boolean) => void
   running?: boolean; filters?: TargetFilter
 }) {
+  const t = useMessages(conversationMessages)
   const [edit, setEdit] = useState<Edit>()
   const [after, setAfter] = useState<string>()
   const [onlySelected, setOnlySelected] = useState(false)
@@ -52,7 +57,7 @@ export function DesignTargets({ projectId, thread, selected, onChange, onEditing
   const page = useQuery({ ...designTargetsQuery(projectId, { ...filters, after }), enabled: !!edit })
   const pending = edit?.pending ?? selected
   const stale = !!edit && edit.revision !== revision
-  const remove = (id: string) => pending.filter(t => t.screen.id !== id)
+  const remove = (id: string) => pending.filter(item => item.screen.id !== id)
   const update = (next: ScreenScope[]) => setEdit({ revision: edit?.revision ?? revision, pending: next })
   const choose = (scope: ScreenScope) => {
     const task = filters?.workflow_id && filters.version && filters.task
@@ -66,53 +71,53 @@ export function DesignTargets({ projectId, thread, selected, onChange, onEditing
     if (onChange) { onChange(pending); close(); return }
     save.mutate({ revision: edit.revision, targets: pending }, { onSuccess: close })
   }
-  return <section aria-label="Design targets" className="max-h-[45vh] shrink-0 space-y-2 overflow-auto border-b border-border bg-card/50 px-4 py-2 text-xs">
+  return <section aria-label={t('designTargets')} className="max-h-[45vh] shrink-0 space-y-2 overflow-auto border-b border-border bg-card/50 px-4 py-2 text-xs">
     <div className="flex flex-wrap items-center gap-2">
-      <strong>Design targets</strong>
+      <strong>{t('designTargets')}</strong>
       <ScopeList targets={selected} />
-      {linked ? <span>Fixed by Planner</span> : !edit && <Button size="sm" variant="outline"
-        disabled={busy} onClick={() => { onEditing?.(true); update(selected) }}>{thread ? 'Edit targets' : 'Browse Screens'}</Button>}
+      {linked ? <span>{t('fixedByPlanner')}</span> : !edit && <Button size="sm" variant="outline"
+        disabled={busy} onClick={() => { onEditing?.(true); update(selected) }}>{thread ? t('editTargets') : t('browseScreens')}</Button>}
     </div>
     {edit && <>
-      <p className="text-muted-foreground">Only selected screens can be saved. The designer can read other project screens for styles and navigation.</p>
-      {stale && <p role="alert">Selection changed in another tab. Compare your edits below, then cancel and reopen to review.</p>}
+      <p className="text-muted-foreground">{t('onlySelectedNote')}</p>
+      {stale && <p role="alert">{t('changedElsewhere')}</p>}
       {save.error && <ErrorLine error={save.error} />}
       <fieldset disabled={save.isPending || busy || stale} className="space-y-2">
         <ScopeList targets={pending} remove={id => update(remove(id))} />
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="ghost" aria-pressed={onlySelected} onClick={() => setOnlySelected(v => !v)}>{onlySelected ? 'All screens' : 'Selected only'}</Button>
-          <Button size="sm" variant="ghost" onClick={() => update([])}>Clear selection</Button>
+          <Button size="sm" variant="ghost" aria-pressed={onlySelected} onClick={() => setOnlySelected(v => !v)}>{onlySelected ? t('allScreens') : t('selectedOnly')}</Button>
+          <Button size="sm" variant="ghost" onClick={() => update([])}>{t('clearSelection')}</Button>
         </div>
-        {page.isPending && <p>Loading screens…</p>}
+        {page.isPending && <p>{t('loadingScreens')}</p>}
         {page.error && <ErrorLine error={page.error} />}
-        {page.data?.items.filter(t => !onlySelected || pending.some(s => s.screen.id === t.screen.id)).map(t => {
-          const content = elements.data?.find(v => v.element.id === t.screen.id && v.element.revision === t.screen.revision)?.element.content
-          const current = pending.find(s => s.screen.id === t.screen.id)
-          const exact = current?.screen.revision === t.screen.revision
+        {page.data?.items.filter(item => !onlySelected || pending.some(s => s.screen.id === item.screen.id)).map(target => {
+          const content = elements.data?.find(v => v.element.id === target.screen.id && v.element.revision === target.screen.revision)?.element.content
+          const current = pending.find(s => s.screen.id === target.screen.id)
+          const exact = current?.screen.revision === target.screen.revision
           const full = !current && pending.length >= 32
-          return <article key={t.screen.id} className="space-y-1 rounded-lg border border-border p-2">
-            <Evidence target={t} />
+          return <article key={target.screen.id} className="space-y-1 rounded-lg border border-border p-2">
+            <Evidence target={target} />
             {content?.kind === 'screen' && content.leads_to?.map((link, i) => <Link key={i}
               to="/projects/$projectId/state" target="_blank" rel="noopener" params={{ projectId }}
               search={{ view: 'screens', element: link.screen }} className="block text-primary underline">
               <bdi>{link.when}</bdi> → {link.screen}
             </Link>)}
-            {t.eligible ? <Button size="sm" variant="outline" disabled={full} aria-pressed={exact}
-              onClick={() => exact ? update(remove(t.screen.id)) : choose({ screen: t.screen })}>
-              {exact ? 'Remove' : current ? 'Reselect' : 'Add'} {t.screen.id}
-            </Button> : <p>{t.reason} <Link to="/projects/$projectId/new" params={{ projectId }} className="underline">Open Planner</Link></p>}
-            {t.tasks.map(task => <div key={JSON.stringify(task.ref)} className="flex flex-wrap items-center gap-2">
-              <span>{task.state} · v{task.ref.version} T{task.ref.task} · <bdi>{task.title}</bdi> · <bdi>{task.file}</bdi> {task.symbol_id}</span>
-              <Button size="sm" variant="ghost" disabled={!t.eligible || full} onClick={() => choose({ screen: t.screen, task: task.ref })}>Use T{task.ref.task}</Button>
+            {target.eligible ? <Button size="sm" variant="outline" disabled={full} aria-pressed={exact}
+              onClick={() => exact ? update(remove(target.screen.id)) : choose({ screen: target.screen })}>
+              {t(exact ? 'removeButton' : current ? 'reselect' : 'add')} {target.screen.id}
+            </Button> : <p>{target.reason} <Link to="/projects/$projectId/new" params={{ projectId }} className="underline">{t('openPlanner')}</Link></p>}
+            {target.tasks.map(task => <div key={JSON.stringify(task.ref)} className="flex flex-wrap items-center gap-2">
+              <span>{task.state} · {t('versionTask', { version: task.ref.version, task: task.ref.task })} · <bdi>{task.title}</bdi> · <Ltr>{task.file}</Ltr> {task.symbol_id}</span>
+              <Button size="sm" variant="ghost" disabled={!target.eligible || full} onClick={() => choose({ screen: target.screen, task: task.ref })}>{t('useTask', { task: task.ref.task })}</Button>
             </div>)}
           </article>
         })}
-        {after && <Button size="sm" variant="ghost" onClick={() => setAfter(undefined)}>First screens</Button>}
-        {page.data?.next && <Button size="sm" variant="ghost" onClick={() => setAfter(page.data?.next ?? undefined)}>Next screens</Button>}
+        {after && <Button size="sm" variant="ghost" onClick={() => setAfter(undefined)}>{t('firstScreens')}</Button>}
+        {page.data?.next && <Button size="sm" variant="ghost" onClick={() => setAfter(page.data?.next ?? undefined)}>{t('nextScreens')}</Button>}
       </fieldset>
       <div className="sticky bottom-0 flex flex-wrap gap-2 bg-card py-1">
-        <Button size="sm" disabled={busy || stale || save.isPending} onClick={confirm}>Confirm selection</Button>
-        <Button size="sm" variant="ghost" disabled={save.isPending} onClick={close}>Cancel</Button>
+        <Button size="sm" disabled={busy || stale || save.isPending} onClick={confirm}>{t('confirmSelection')}</Button>
+        <Button size="sm" variant="ghost" disabled={save.isPending} onClick={close}>{t('cancel')}</Button>
       </div>
     </>}
   </section>

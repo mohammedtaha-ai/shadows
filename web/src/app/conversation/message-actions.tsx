@@ -11,7 +11,9 @@ import { forkThread } from '@/api/threads'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { threadsQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
+import { useMessages } from '@/i18n'
 import { CopyButton } from '../copy-button'
+import { conversationMessages } from './conversation-messages'
 import { ErrorLine } from '../error-line'
 
 interface ForkPoint {
@@ -29,6 +31,7 @@ export function MessageActions({
    * whether it is a valid fork point, and says why when it is not. */
   forkPoint?: ForkPoint
 }) {
+  const t = useMessages(conversationMessages)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const pending = useRef<Attempt | null>(null)
@@ -64,8 +67,8 @@ export function MessageActions({
             size="icon-xs"
             disabled={fork.isPending}
             onClick={() => startFork(forkPoint)}
-            aria-label="Fork"
-            title="Fork into a new conversation from here"
+            aria-label={t('fork')}
+            title={t('forkTitle')}
           >
             <GitBranch />
           </Button>

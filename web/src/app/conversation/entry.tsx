@@ -24,6 +24,8 @@ import { PermissionCard } from './permission-card'
 import { PersonQuestionCard } from './person-question-card'
 import { DesignSessionCard, DesignSessionMessage } from './design-session-card'
 import { Button } from '@/components/ui/button'
+import { useMessages } from '@/i18n'
+import { conversationMessages } from './conversation-messages'
 
 // Streamdown and its code highlighting are most of this app's weight, so they
 // are a chunk of their own, and not in the one every screen waits for. The
@@ -71,6 +73,7 @@ export function Entry({
   onOpenSubagent: (id: string) => void
   onOpenMockup?: (selection: MockupSelection) => void
 }) {
+  const t = useMessages(conversationMessages)
   if (entry.kind === 'UserMessage') {
     const notice = noticeOf(entry)
     if (notice !== null) return <NoticeItem body={entry.body} card={notice.card} recheck={notice.recheck} projectId={projectId} sender={notice.sender} />
@@ -82,7 +85,7 @@ export function Entry({
               <ImageZoom
                 key={image.id}
                 src={attachmentUrl(entry.thread_id, image.id)}
-                alt={image.name ?? 'Attached image'}
+                alt={image.name ?? t('attachedImage')}
                 loading="lazy"
                 className="max-h-48 max-w-64 rounded-lg border border-accent-line/25 object-contain"
               />
@@ -90,7 +93,7 @@ export function Entry({
           </div>}
           {entry.body !== '' && <div
             dir="auto"
-            className="max-w-full rounded-2xl rounded-br-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
+            className="max-w-full rounded-2xl rounded-ee-md surface-glow px-4 py-3 text-start text-sm whitespace-pre-wrap text-foreground [unicode-bidi:plaintext]"
           >
             <p>{entry.body}</p>
           </div>}
@@ -113,12 +116,12 @@ export function Entry({
     const selection = { mockup_id, revision }
     return (
       <div className="surface-panel flex flex-wrap items-center gap-3 rounded-xl p-3 text-sm">
-        <span>{typeof screen_id === 'string' ? `${screen_id} · ` : ''}Mockup saved</span>
+        <span>{typeof screen_id === 'string' ? `${screen_id} · ` : ''}{t('mockupSaved')}</span>
         {onOpenMockup && !readOnly ? (
-          <Button size="sm" variant="outline" onClick={() => onOpenMockup(selection)}>Open mockup v{revision}</Button>
+          <Button size="sm" variant="outline" onClick={() => onOpenMockup(selection)}>{t('openMockup', { revision })}</Button>
         ) : (
           <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'mockups', ...selection }}
-            className="text-primary underline">Open mockup v{revision}</Link>
+            className="text-primary underline">{t('openMockup', { revision })}</Link>
         )}
       </div>
     )
@@ -138,7 +141,7 @@ export function Entry({
       <p
         className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success"
       >
-        <span dir="auto">{entry.body}</span> · by you
+        <span dir="auto">{entry.body}</span> · {t('byYou')}
       </p>
     )
   }
@@ -185,12 +188,12 @@ export function Entry({
     const refusedIn = requestedMode ?? policy.initial_mode
     return (
       <p className="flex items-start gap-2 rounded-xl border border-warning/25 bg-warning/10 px-3.5 py-2.5 text-xs text-warning">
-        <ShieldX aria-label="Permission refused" className="mt-px size-3.5 shrink-0" />
+        <ShieldX aria-label={t('permissionRefused')} className="mt-px size-3.5 shrink-0" />
         <span>
-          <code className="font-mono break-all whitespace-pre-wrap">{entry.body}</code>
-          {refusedIn !== null && <> — refused in {modeLabel(policy, refusedIn)}</>}
+          <code dir="ltr" className="font-mono break-all whitespace-pre-wrap">{entry.body}</code>
+          {refusedIn !== null && <> — {t('refusedIn', { mode: modeLabel(policy, refusedIn) })}</>}
           {policy.unattended_mode !== null && refusedIn !== policy.unattended_mode && (
-            <>. {modeLabel(policy, policy.unattended_mode)} would allow it.</>
+            <>. {t('wouldAllow', { mode: modeLabel(policy, policy.unattended_mode) })}</>
           )}
         </span>
       </p>

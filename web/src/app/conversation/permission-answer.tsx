@@ -4,9 +4,12 @@ import { answerPermission, invalidatePermissions, type WaitingPermission } from 
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { ApiError } from '@/api/error'
 import { Button } from '@/components/ui/button'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 
 export function PermissionAnswer({ request, children }: { request?: WaitingPermission; children?: ReactNode }) {
+  const t = useMessages(conversationMessages)
   const client = useQueryClient()
   const attempt = useRef<Attempt | null>(null)
   const locked = useRef(false)
@@ -30,7 +33,7 @@ export function PermissionAnswer({ request, children }: { request?: WaitingPermi
   return (
     <>
       {waiting && <p className="inline-flex items-center gap-1.5 rounded-full border border-current px-2.5 py-0.5 text-xs font-semibold text-warning">
-        Waiting for your approval
+        {t('waitingApproval')}
       </p>}
       {children}
       {waiting && <div className="flex flex-wrap gap-2">

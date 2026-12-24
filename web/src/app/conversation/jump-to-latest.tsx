@@ -4,11 +4,14 @@
 import { ArrowDown } from 'lucide-react'
 import { useReducedMotion } from 'motion/react'
 import { useState } from 'react'
+import { useMessages } from '@/i18n'
+import { conversationMessages } from './conversation-messages'
 import { ActivityMark, type ActivityState } from '../activity-mark'
 
 const COARSE = '(pointer: coarse)'
 
 export function JumpToLatest({ state, onJump }: { state: ActivityState; onJump: () => void }): React.JSX.Element {
+  const t = useMessages(conversationMessages)
   const [pointed, setPointed] = useState(false)
   const reduced = useReducedMotion() === true
   const coarse = typeof window !== 'undefined' && window.matchMedia?.(COARSE).matches === true
@@ -19,13 +22,13 @@ export function JumpToLatest({ state, onJump }: { state: ActivityState; onJump: 
   return (
     <button
       type="button"
-      aria-label="Jump to latest message"
+      aria-label={t('jumpToLatest')}
       onClick={onJump}
       onPointerEnter={(event) => { if (event.pointerType === 'mouse') setPointed(true) }}
       onPointerLeave={() => setPointed(false)}
       onFocus={(event) => setPointed(event.currentTarget.matches(':focus-visible'))}
       onBlur={() => setPointed(false)}
-      className="surface-panel absolute bottom-3 left-1/2 flex size-11 -translate-x-1/2 items-center justify-center rounded-full text-accent-line outline-none focus-visible:ring-2 focus-visible:ring-accent-line"
+      className="surface-panel absolute inset-x-0 bottom-3 mx-auto flex size-11 items-center justify-center rounded-full text-accent-line outline-none focus-visible:ring-2 focus-visible:ring-accent-line"
     >
       {working && (
         <span aria-hidden className={`absolute inset-0 flex items-center justify-center ${fade} ${arrow ? 'opacity-0' : 'opacity-100'}`}>
@@ -33,7 +36,7 @@ export function JumpToLatest({ state, onJump }: { state: ActivityState; onJump: 
         </span>
       )}
       <ArrowDown aria-hidden className={`size-5 ${working ? `absolute ${fade} ${arrow ? 'opacity-100' : 'opacity-0'}` : ''}`} />
-      {working && coarse && <ArrowDown aria-hidden data-cue className="absolute bottom-1 right-1 size-3 opacity-80" />}
+      {working && coarse && <ArrowDown aria-hidden data-cue className="absolute bottom-1 end-1 size-3 opacity-80" />}
     </button>
   )
 }

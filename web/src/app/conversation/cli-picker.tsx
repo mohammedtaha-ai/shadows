@@ -16,7 +16,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 
 /** The harness kind of AYLUL's brain, offered in the assistant project only. */
 export const AYLUL_HARNESS = 'aylul'
@@ -39,6 +41,7 @@ export function CliPicker({
    * (`HARNESS_LOCKED`). */
   locked: boolean
 }) {
+  const t = useMessages(conversationMessages)
   const queryClient = useQueryClient()
   const pending = useRef<Attempt | null>(null)
 
@@ -58,7 +61,7 @@ export function CliPicker({
         <TooltipTrigger
           render={
             <span
-              aria-label="CLI locked for this conversation"
+              aria-label={t('cliLocked')}
               className="flex items-center gap-1 px-1.5 text-xs text-muted-foreground"
             />
           }
@@ -67,7 +70,7 @@ export function CliPicker({
           {label}
         </TooltipTrigger>
         <TooltipContent>
-          The CLI is fixed once a conversation has run a turn; a fork keeps its source’s.
+          {t('cliFixed')}
         </TooltipContent>
       </Tooltip>
     )
@@ -109,10 +112,11 @@ export function CliMenu({
   onPick: (kind: string) => void
   disabled?: boolean
 }) {
+  const t = useMessages(conversationMessages)
   const harnesses = useQuery(harnessesQuery).data
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="ghost" size="xs" title="CLI" disabled={disabled} />}>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="xs" title={t('cli')} disabled={disabled} />}>
         {label}
         <ChevronDown aria-hidden />
       </DropdownMenuTrigger>
@@ -121,7 +125,7 @@ export function CliMenu({
           {(harnesses ?? []).filter((h) => (h.kind === AYLUL_HARNESS) === assistant).map((h) => (
             <DropdownMenuRadioItem key={h.kind} value={h.kind} disabled={!h.available}>
               <span>{h.label}</span>
-              {!h.available && <span className="text-xs text-muted-foreground">{h.reason ?? 'Not available'}</span>}
+              {!h.available && <span className="text-xs text-muted-foreground">{h.reason ?? t('notAvailable')}</span>}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

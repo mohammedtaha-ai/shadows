@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
 import type { PlanningThread } from '@/api/threads'
 import { operationsQuery } from '@/api/threads'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 import { ContextRecordPanel } from './context-record-panel'
 import { Messages } from './messages'
 import { SubagentPanel } from './subagent-panel'
@@ -11,6 +13,7 @@ import { useEntryHistory } from './use-entry-history'
 import { subagentOf } from './tool-text'
 
 export function DeletedConversation({ thread, projectId }: { thread: PlanningThread; projectId: string }) {
+  const t = useMessages(conversationMessages)
   const entries = useEntryHistory(thread.id)
   const operations = useQuery(operationsQuery(thread.id))
   const error = entries.error ?? operations.error
@@ -30,7 +33,7 @@ export function DeletedConversation({ thread, projectId }: { thread: PlanningThr
           <h1 dir="auto" className="truncate text-start text-sm font-medium">{thread.title}</h1>
         </header>
         <p className="border-b border-border bg-muted/40 px-6 py-3 text-sm text-muted-foreground">
-          This conversation was deleted. You can read it, but not write in it.
+          {t('deleted')}
         </p>
         {error !== null && <div className="px-6 pt-3"><ErrorLine error={error} /></div>}
         <Messages

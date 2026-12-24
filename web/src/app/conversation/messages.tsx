@@ -15,7 +15,10 @@ import type { Choice } from '@/api/sessions'
 import type { Operation, ThreadEntry } from '@/api/threads'
 import { type HarnessPolicy, harnessesQuery, policyOf } from '@/api/harnesses'
 import { ActivityMark } from '../activity-mark'
-import { ACTIVITY_TEXT, type ActivityVisual } from './activity-visual'
+import { useMessages } from '@/i18n'
+import { activityMessages } from './activity-messages'
+import type { ActivityVisual } from './activity-visual'
+import { conversationMessages } from './conversation-messages'
 import { AYLUL_HARNESS } from './cli-picker'
 import { Entry, ReplyText } from './entry'
 import { ContextMark, type PlanningContextState } from './context-mark'
@@ -34,6 +37,12 @@ import type { Cut, ShownReply } from './reply'
 import { SubagentCardView } from './subagent-card'
 import { copyText, noticeOf, silent, subagentOf } from './tool-text'
 import { labelOf } from './turn-settings'
+
+/** The words each state of the activity mark says to a screen reader. */
+const ACTIVITY_KEYS = {
+  thinking: 'actThinking', tool: 'actTool', writing: 'actWriting', waiting: 'actWaiting',
+  completed: 'actCompleted', error: 'actError', idle: 'actIdle',
+} as const
 
 const NO_ENTRIES: readonly ThreadEntry[] = []
 const NO_CUTS: readonly Cut[] = []
@@ -104,6 +113,8 @@ export function Messages({
   activity?: ActivityVisual
   label: string | undefined
 }) {
+  const t = useMessages(conversationMessages)
+  const say = useMessages(activityMessages)
   // An old link's window shows no live output and no fork: they belong to the head, which lies beyond it.
   const detached = history?.hasNewer === true
   const reply = detached ? null : replyProp
@@ -149,8 +160,8 @@ export function Messages({
   const liveLists = detached ? [] : Object.entries(todos).filter(
     ([op]) => !(entries ?? NO_ENTRIES).some((e) => e.kind === 'TodoList' && e.operation_id === op),
   )
-  const operational = label === undefined || detached ? null : describeLabel(label)
-  const answered = answeredNotes(shown, operations ?? [], models)
+  const operational = label === undefined || detached ? null : describeLabel(label, say)
+  const answered = answeredNotes(shown, operations ?? [], models, t)
   const forkAt = forkAnchor(entries ?? [], shown)
   const policy = policyOf(useQuery(harnessesQuery).data, harness)
   const turnCards = detached ? [] : runningCards(entries ?? [], subagents)
@@ -216,13 +227,13 @@ export function Messages({
       <div className="flex justify-center">
         <Button type="button" size="sm" variant="ghost" disabled={history.loadingOlder}
           onClick={() => void history.loadOlder()}>
-          {history.loadingOlder ? 'Loading older messages…' : 'Load older messages'}
+          {history.loadingOlder ? t('loadingOlder') : t('loadOlder')}
         </Button>
       </div>
     )))
   }
   if (loading) {
-    lead.push(extra('loading', <SkeletonContent label="Loading history" layout={shown.length === 0 ? 'conversation' : 'rows'} />))
+    lead.push(extra('loading', <SkeletonContent label={t('loadingHistory')} layout={shown.length === 0 ? 'conversation' : 'rows'} />))
   }
   if (!loading && shown.length === 0 && reply === null && !running) {
     lead.push(extra('empty', (
@@ -232,8 +243,8 @@ export function Messages({
         </div>
         <p className="text-sm font-medium text-muted-foreground">
           {emptyText ?? (harness === AYLUL_HARNESS
-            ? 'Ask AYLUL anything.'
-            : 'Ask the Planner something about this project.')}
+            ? t('askAylulAnything')
+            : t('askPlannerAbout'))}
         </p>
       </div>
     )))
@@ -248,7 +259,7 @@ export function Messages({
     extras.push(extra('waiting', (
       <div className="inline-flex w-fit items-center gap-2.5 rounded-full border border-accent-line/30 bg-accent/10 px-3.5 py-1.5">
         <span className="size-2 animate-pulse rounded-full bg-accent-line motion-reduce:animate-none" />
-        <span className="text-xs font-medium text-accent-foreground">Thinking</span>
+        <span className="text-xs font-medium text-accent-foreground">{t('thinking')}</span>
       </div>
     )))
   }
@@ -256,7 +267,7 @@ export function Messages({
     extras.push(extra('activity', (
       <div data-activity-tail className="flex h-[33px] items-center">
         <ActivityMark key={`${activity.operationId}:${activity.state}`} state={activity.state} size={33} />
-        <span className="sr-only" role="status">{ACTIVITY_TEXT[activity.state]}</span>
+        <span className="sr-only" role="status">{t(ACTIVITY_KEYS[activity.state])}</span>
       </div>
     )))
   }
@@ -272,16 +283,16 @@ export function Messages({
     extras.push(extra('newer', (
       <div className="flex flex-wrap items-center justify-center gap-2">
         {activity?.state === 'waiting' && (
-          <span role="status" className="text-xs text-accent-foreground">A request is waiting for you in the latest messages.</span>
+          <span role="status" className="text-xs text-accent-foreground">{t('requestWaiting')}</span>
         )}
-        <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>Load newer messages</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => void history.loadNewer()}>{t('loadNewer')}</Button>
       </div>
     )))
   }
   if (history?.rangeError != null) {
     extras.push(extra('range-error', <ErrorLine error={history.rangeError} onRetry={() => void history.refetch()} />))
   }
-  if (unavailable) extras.push(extra('unavailable', <p role="status" className="text-sm text-muted-foreground">Message unavailable</p>))
+  if (unavailable) extras.push(extra('unavailable', <p role="status" className="text-sm text-muted-foreground">{t('messageUnavailable')}</p>))
 
   const isOpen = (block: TurnBlock) => transcript.choice(boxKeys(block)) ?? block.live
   const items = transcriptItems(blocks, extras, { isOpen, lead })
@@ -483,6 +494,7 @@ function answeredNotes(
   entries: readonly ThreadEntry[],
   operations: readonly Operation[],
   models: readonly Choice[],
+  t: (key: 'askedAnswered', values: { asked: string; answered: string }) => string,
 ): Map<string, string> {
   const last = new Map<string, string>()
   for (const entry of entries) {
@@ -497,7 +509,7 @@ function answeredNotes(
     // The request names the harness's option ("sonnet"), the answer a model
     // id ("claude-sonnet-5"): an id that contains the option is the same one.
     if (observed === null || observed.includes(requested)) continue
-    notes.set(entryId, `Asked for ${labelOf(models, requested)} · answered by ${observed}`)
+    notes.set(entryId, t('askedAnswered', { asked: labelOf(models, requested), answered: observed }))
   }
   return notes
 }

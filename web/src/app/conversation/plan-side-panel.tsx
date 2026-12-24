@@ -4,7 +4,9 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { ArrowLeft } from 'lucide-react'
 import type { Viewport } from '@xyflow/react'
 import type { Plan, PlanTask } from '@/api/workflows'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 import { PlanGraph } from '@/app/workflows'
 import { usePlan } from '@/app/workflows'
 import { PlanHeading } from './plan-card'
@@ -30,22 +32,23 @@ export function PlanSidePanel({
   initialViewport?: Viewport
   onViewportChange?: (viewport: Viewport) => void
 }) {
+  const t = useMessages(conversationMessages)
   const plan = usePlan(shown.workflowId)
   const p = plan.data
   const close = (
     <button
       type="button"
       onClick={onClose}
-      aria-label="Back to plans"
+      aria-label={t('backToPlans')}
       className="rounded-lg border border-accent-line/20 bg-accent/10 p-1 text-muted-foreground transition-colors hover:bg-accent/25 hover:text-foreground"
     >
-      <ArrowLeft className="size-3.5" aria-hidden />
+      <ArrowLeft className="size-3.5 rtl:rotate-180" aria-hidden />
     </button>
   )
 
   return (
     <aside
-      aria-label="Plan beside the conversation"
+      aria-label={t('planBeside')}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
       {p === undefined ? (
@@ -53,7 +56,7 @@ export function PlanSidePanel({
           {plan.isError ? (
             <ErrorLine error={plan.error} />
           ) : (
-            <SkeletonContent label="Reading the plan…" layout="detail" />
+            <SkeletonContent label={t('readingPlan')} layout="detail" />
           )}
           {close}
         </div>

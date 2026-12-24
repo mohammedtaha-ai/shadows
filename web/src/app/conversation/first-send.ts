@@ -11,7 +11,9 @@ import { ApiError } from '@/api/error'
 import { saveAnchorAnswer, setAnchor, type ThreadPlanningAnchor } from '@/api/planning-context'
 import { agentThreadsQuery } from '@/api/aylul-profiles'
 import {noteCompanionSend} from '@/desktop'
+import { useMessages } from '@/i18n'
 import { tabId } from '@/stream'
+import { conversationMessages } from './conversation-messages'
 import { anchorWriteKey, anchorWriteRefused, carrySend } from './carried-send'
 import { uploadImages, type PendingImage } from './upload-images'
 import { DRAFT_SESSION_MODEL } from './draft-session'
@@ -29,6 +31,7 @@ const DRAFT_TITLE = 'New conversation'
  * thread shows in the sidebar, and nothing pulls them back to it. */
 export function useFirstSend(projectId: string, harness: string, planId?: string, profile?: string, anchor?: ThreadPlanningAnchor,
   role = 'planner', targets: PlanningThread['targets'] = []) {
+  const t = useMessages(conversationMessages)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const create = useRef<Attempt | null>(null)
@@ -85,7 +88,7 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
         ? { mode: chosen.mode, model: choices.current.model, effort: choices.current.effort }
         : chosen
       if (images.length > 0 && !choices.capabilities.image) {
-        throw new Error(choices.capabilities.image_reason ?? 'This session does not support images.')
+        throw new Error(choices.capabilities.image_reason ?? t('noImages'))
       }
       const attachments = await uploadImages(thread.id, images, changed)
       const operationId = await startTurn(thread.id, commandId, text, settings, {

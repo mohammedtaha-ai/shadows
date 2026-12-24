@@ -9,7 +9,9 @@ import { ApiError } from '@/api/error'
 import type { ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { panelVariants } from '@/components/ui/panel'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 import { ApprovedBy } from '@/app/design'
 
 interface Snapshot { id: string; version: number; title: string; decision: string; rationale: string; source: string }
@@ -23,6 +25,7 @@ function snapshotOf(entry: ThreadEntry): Snapshot | null {
 }
 
 export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry; projectId: string }) {
+  const t = useMessages(conversationMessages)
   const snapshot = snapshotOf(entry)
   const client = useQueryClient()
   const query = useQuery({ ...decisionsQuery(projectId), enabled: snapshot !== null })
@@ -64,28 +67,28 @@ export function DecisionProposalCard({ entry, projectId }: { entry: ThreadEntry;
   const textClass = 'text-xs text-muted-foreground'
   return <article data-decision-proposal={`${snapshot.id}:${snapshot.version}`}
     className={panelVariants({ className: 'space-y-3' })}>
-    <h3 className="text-sm font-semibold text-foreground">Decision {snapshot.id} · version {snapshot.version}</h3>
+    <h3 className="text-sm font-semibold text-foreground">{t('decisionVersion', { id: snapshot.id, version: snapshot.version })}</h3>
     <p dir="auto" className="text-sm font-medium text-foreground">{snapshot.title}</p>
     <p dir="auto" className="whitespace-pre-wrap text-sm text-foreground">{snapshot.decision}</p>
     <p dir="auto" className={`whitespace-pre-wrap ${textClass}`}>{snapshot.rationale}</p>
-    {snapshot.source !== '' && <p dir="auto" className={textClass}>Source: {snapshot.source}</p>}
+    {snapshot.source !== '' && <p dir="auto" className={textClass}>{t('source', { source: snapshot.source })}</p>}
     {live?.state === 'accepted' && <p role="status" className={textClass}>
-      Accepted · <ApprovedBy by={live.approved_by} projectId={projectId}
+      {t('acceptedBy')} <ApprovedBy by={live.approved_by} projectId={projectId}
         connectionId={live.connection_id} /></p>}
-    {live?.state === 'declined' && <p role="status" className={textClass}>Declined</p>}
-    {live?.withdrawn_at != null && <p role="status" className={textClass}>Withdrawn</p>}
+    {live?.state === 'declined' && <p role="status" className={textClass}>{t('declined')}</p>}
+    {live?.withdrawn_at != null && <p role="status" className={textClass}>{t('withdrawn')}</p>}
     {live !== undefined && live.withdrawn_at == null
       && (live.state === 'superseded' || (live.state === 'proposed' && !latest)) &&
-      <p role="status" className={textClass}>Superseded</p>}
+      <p role="status" className={textClass}>{t('superseded')}</p>}
     {live === undefined && query.error === null && <p role="status" className={textClass}>
-      {query.isPending ? 'Loading status…' : 'Status unavailable'}</p>}
+      {query.isPending ? t('loadingStatus') : t('statusUnavailable')}</p>}
     {live?.state === 'proposed' && latest && query.error === null && <div className="flex gap-2">
-      <Button size="sm" onClick={submit} disabled={busy}>Accept</Button>
-      <Button size="sm" variant="outline" onClick={submitDecline} disabled={busy}>Decline</Button>
+      <Button size="sm" onClick={submit} disabled={busy}>{t('accept')}</Button>
+      <Button size="sm" variant="outline" onClick={submitDecline} disabled={busy}>{t('decline')}</Button>
     </div>}
     {query.error !== null && <ErrorLine error={query.error} />}
     {stale ? <p role="alert" className="text-xs text-destructive-foreground">
-      This decision changed. Reload to see its latest version.</p>
+      {t('decisionStale')}</p>
       : accept.error !== null && <ErrorLine error={accept.error} />}
     {decline.error !== null && <ErrorLine error={decline.error} />}
   </article>

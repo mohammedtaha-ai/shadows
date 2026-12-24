@@ -5,6 +5,10 @@
 // then the effort menu is disabled, the effort stays and Send waits.
 
 import type { Choice, SessionChoices, TurnSettings } from '@/api/sessions'
+import { conversationMessages } from './conversation-messages'
+import { inEnglish, type Say } from './say'
+
+const english = inEnglish(conversationMessages)
 
 /** The session's current values, except a mode that is disabled moves to the
  * first enabled one. */
@@ -24,12 +28,12 @@ export function effortsKnown(c: SessionChoices, model: string): boolean {
 }
 
 /** Explain a model-imposed mode change so it does not look like a lost user choice. */
-export function modeNote(prev: TurnSettings, next: SessionChoices): string | null {
+export function modeNote(prev: TurnSettings, next: SessionChoices, say: Say<'modeSwitched'> = english): string | null {
   if (next.current.mode === prev.mode) return null
   const model = labelOf(next.models, next.current.model)
   const from = labelOf(next.modes, prev.mode)
   const to = labelOf(next.modes, next.current.mode)
-  return `${model} does not offer ${from}; switched to ${to}`
+  return say('modeSwitched', { model, from, to })
 }
 
 /** A turn can start with `s`: its mode is offered and enabled. False when no
@@ -53,6 +57,7 @@ export function afterOptions(
   next: SessionChoices,
   s: TurnSettings,
   busy: boolean,
+  say: Say<'modeSwitched'> = english,
 ): { settings: TurnSettings; note: string | null } {
   let settings = s
   let note: string | null = null
@@ -62,7 +67,7 @@ export function afterOptions(
     const moved = prev.current.model !== next.current.model && !busy
     settings = { ...settings, effort: offeredEffort(next, moved ? next.current.effort : s.effort) }
     if (moved) {
-      note = modeNote(s, next)
+      note = modeNote(s, next, say)
       if (note !== null) settings = { ...settings, mode: next.current.mode }
     }
   }

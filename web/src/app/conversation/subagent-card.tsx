@@ -1,14 +1,16 @@
 
 import { cn } from 'cn'
 import { ArrowLeftRight, Bot, ChevronRight, CircleCheck, CircleStop, CircleX, LoaderCircle } from 'lucide-react'
+import { useMessages } from '@/i18n'
 import type { SubagentCard } from '@/stream'
+import { activityMessages } from './activity-messages'
 import { modelName, numbers } from './subagent-text'
 
 const STATE = {
-  running: { icon: LoaderCircle, text: 'Running', tone: 'text-success' },
-  completed: { icon: CircleCheck, text: 'Done', tone: 'text-accent-line' },
-  failed: { icon: CircleX, text: 'Failed', tone: 'text-destructive' },
-  stopped: { icon: CircleStop, text: 'Stopped', tone: 'text-faint-foreground' },
+  running: { icon: LoaderCircle, text: 'subRunning', tone: 'text-success' },
+  completed: { icon: CircleCheck, text: 'subDone', tone: 'text-accent-line' },
+  failed: { icon: CircleX, text: 'subFailed', tone: 'text-destructive' },
+  stopped: { icon: CircleStop, text: 'subStopped', tone: 'text-faint-foreground' },
 } as const
 
 export function SubagentCardView({
@@ -18,11 +20,12 @@ export function SubagentCardView({
   card: SubagentCard
   onOpen: (id: string) => void
 }) {
+  const say = useMessages(activityMessages)
   const state = STATE[card.status]
   const who = [card.agentType, card.model === null ? null : modelName(card.model)]
     .filter((part) => part !== null)
     .join(' · ')
-  const said = numbers(card)
+  const said = numbers(card, say)
   return (
     <button
       type="button"
@@ -36,7 +39,7 @@ export function SubagentCardView({
       </span>
       <span className="min-w-0 flex-1">
         <span dir="auto" className="block truncate text-sm font-semibold text-card-foreground">
-          {card.title || 'Subagent'}
+          {card.title || say('subagent')}
         </span>
         <span className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
           <span className={cn('inline-flex items-center gap-1 font-medium', state.tone)}>
@@ -47,7 +50,7 @@ export function SubagentCardView({
                 card.status === 'running' && 'animate-spin motion-reduce:animate-none',
               )}
             />
-            {state.text}
+            {say(state.text)}
           </span>
           {who !== '' && (
             <span className="inline-flex items-center gap-1 rounded-md border border-accent-line/25 bg-card px-2 py-0.5 font-mono text-2xs text-accent-foreground">
@@ -64,7 +67,7 @@ export function SubagentCardView({
       </span>
       <ChevronRight
         aria-hidden
-        className="mt-1.5 size-4 shrink-0 text-faint-foreground transition-transform group-hover/card:translate-x-0.5 group-hover/card:text-accent-line"
+        className="mt-1.5 size-4 shrink-0 text-faint-foreground transition-transform rtl:rotate-180 group-hover/card:translate-x-0.5 rtl:group-hover/card:-translate-x-0.5 group-hover/card:text-accent-line"
       />
     </button>
   )

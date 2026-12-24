@@ -3,40 +3,28 @@
 import type { AgentNotice, RecheckNotice } from '@/api/runs'
 import type { ThreadEntry } from '@/api/threads'
 import { type SubagentCard, readAgentNotice, readRecheckNotice, readSubagentCard } from '@/stream'
+import { activityMessages } from './activity-messages'
+import { inEnglish, type Say } from './say'
 
-/** Suppress plan_show's tool line because its plan card already represents the result. */
-const SENTENCES: Readonly<Record<string, string | null>> = {
-  workflow_list: 'Listed the plans',
-  workflow_get: 'Read the plan',
-  task_get: 'Read a task',
-  draft_start: 'Plan started',
-  plan_edit: 'Plan edited',
-  plan_show: null,
-  agreement_edit: "Edited the agreement",
-  agreement_get: "Read the agreement",
-  agreement_list: "Listed the agreements",
-  agreement_review: "Reviewed the agreement",
-  agreement_start: "Agreement started",
-  map_approve: "Approved the map",
-  map_propose: "Proposed a map",
-  outline: "Read the outline",
-  plan_approve: "Approved the plan",
-  roadmap_approve: "Approved the roadmap",
-  roadmap_propose: "Proposed a roadmap",
-  vision_approve: "Approved the vision",
-  vision_propose: "Proposed a vision",
-  where_is: "Found where it is",
-  who_uses: "Found who uses it",
-  workspace_get: "Read the workspace",
-}
+type Key = keyof (typeof activityMessages)['en']
+const english = inEnglish(activityMessages)
+
+/** Shadows' tools that read as a sentence; `plan_show` adds no line, its plan card shows the result. */
+const SENTENCES: ReadonlySet<string> = new Set([
+  'workflow_list', 'workflow_get', 'task_get', 'draft_start', 'plan_edit', 'agreement_edit',
+  'agreement_get', 'agreement_list', 'agreement_review', 'agreement_start', 'map_approve',
+  'map_propose', 'outline', 'plan_approve', 'roadmap_approve', 'roadmap_propose', 'vision_approve',
+  'vision_propose', 'where_is', 'who_uses', 'workspace_get',
+])
 
 /** How a tool titled `title` reads: a sentence for Shadows' tools, its title
  * for any other, `null` when it adds no line of its own. */
-export function toolText(title: string): string | null {
+export function toolText(title: string, say: Say<Key> = english): string | null {
   const name = /^mcp__shadows__(\w+)/.exec(title)?.[1]
   if (name === undefined) return title
-  if (!Object.hasOwn(SENTENCES, name)) return `Used Shadows: ${name}`
-  return SENTENCES[name] ?? null
+  if (name === 'plan_show') return null
+  if (!SENTENCES.has(name)) return say('toolOther', { name })
+  return say(`tool_${name}` as Key)
 }
 
 export function subagentOf(entry: ThreadEntry): SubagentCard | null {

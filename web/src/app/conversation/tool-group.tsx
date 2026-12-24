@@ -9,12 +9,17 @@ import { Ban, CheckCircle2, ChevronRight, LoaderCircle, Terminal, X } from 'luci
 import { memo, useEffect, useMemo, useState } from 'react'
 import { attemptToolCallQuery } from '@/api/runs'
 import { threadToolCallQuery } from '@/api/threads'
+import { useLocale, useMessages } from '@/i18n'
+import { type ActivityKey, activityMessages } from './activity-messages'
 import type { ToolStep } from './activity-rows'
 import { groupSummary, stepLine } from './activity-text'
 import { MessageActions } from './message-actions'
 import { duration } from './subagent-text'
 import { ToolDiff } from './tool-diff'
+import type { Say as SayOf } from './say'
 import { useDetailShown, useOpenChoice } from './transcript-window'
+
+type Say = SayOf<ActivityKey>
 
 const running = (step: ToolStep) => step.status === 'pending' || step.status === 'in_progress'
 
@@ -36,20 +41,20 @@ const at = (time: string | null) => {
 }
 
 /** How long a step took, or has taken; `null` without times. */
-function stepTime(step: ToolStep, now: number): string | null {
+function stepTime(step: ToolStep, now: number, say: Say): string | null {
   const start = at(step.startedAt)
   if (start === null) return null
-  if (running(step)) return duration(Math.max(0, now - start))
+  if (running(step)) return duration(Math.max(0, now - start), say)
   const end = at(step.finishedAt)
-  return end === null ? null : duration(Math.max(0, end - start))
+  return end === null ? null : duration(Math.max(0, end - start), say)
 }
 
-function groupTime(steps: readonly ToolStep[], busy: boolean, now: number): string | null {
+function groupTime(steps: readonly ToolStep[], busy: boolean, now: number, say: Say): string | null {
   const first = at(steps[0]?.startedAt ?? null)
   if (first === null) return null
-  if (busy) return duration(Math.max(0, now - first))
+  if (busy) return duration(Math.max(0, now - first), say)
   const last = at(steps.at(-1)?.finishedAt ?? null)
-  return last === null ? null : duration(Math.max(0, last - first))
+  return last === null ? null : duration(Math.max(0, last - first), say)
 }
 
 const CLAMPED_LINES = 6
@@ -57,6 +62,7 @@ const CLAMPED_CHARS = 600
 
 /** A failed step's error as Core sent it, shortened to six lines past that. */
 function ErrorText({ text, indent }: { text: string; indent: string }) {
+  const say = useMessages(activityMessages)
   const long = text.split('\n').length > CLAMPED_LINES || text.length > CLAMPED_CHARS
   const [all, setAll] = useState(false)
   return (
@@ -76,7 +82,7 @@ function ErrorText({ text, indent }: { text: string; indent: string }) {
           onClick={() => setAll(!all)}
           className="mt-1 text-xs font-medium text-accent-line underline underline-offset-2"
         >
-          {all ? 'Show less' : 'Show all'}
+          {all ? say('showLess') : say('showAll')}
         </button>
       )}
     </div>
@@ -84,19 +90,20 @@ function ErrorText({ text, indent }: { text: string; indent: string }) {
 }
 
 function StatusMark({ step }: { step: ToolStep }) {
+  const say = useMessages(activityMessages)
   if (running(step)) {
     return (
       <LoaderCircle
-        aria-label="Running"
+        aria-label={say('running')}
         className="mt-px size-3.5 shrink-0 animate-spin text-accent-line motion-reduce:animate-none"
       />
     )
   }
   if (step.status === 'failed') {
-    return <X aria-label="Failed" className="mt-px size-3.5 shrink-0 text-destructive" />
+    return <X aria-label={say('failed')} className="mt-px size-3.5 shrink-0 text-destructive" />
   }
   if (step.status === 'stopped') {
-    return <Ban aria-label="Stopped" className="mt-px size-3.5 shrink-0 text-faint-foreground" />
+    return <Ban aria-label={say('stopped')} className="mt-px size-3.5 shrink-0 text-faint-foreground" />
   }
   return <CheckCircle2 aria-hidden className="mt-px size-3.5 shrink-0 text-success/90" />
 }
@@ -109,39 +116,40 @@ const CODE =
 
 /** One call's command and its output, read when the row opens. */
 function ToolDetail({ source, call, indent }: { source: ToolSource; call: string; indent: string }) {
+  const say = useMessages(activityMessages)
   const detail = useQuery(
     source.kind === 'thread' ? threadToolCallQuery(source.id, call) : attemptToolCallQuery(source.id, call),
   )
   const body = (() => {
     if (detail.isPending) {
       return (
-        <div role="status" aria-label="Loading details" className="space-y-2">
+        <div role="status" aria-label={say('loadingDetails')} className="space-y-2">
           <div className="h-10 animate-pulse rounded-md bg-muted/50 motion-reduce:animate-none" />
           <div className="h-16 animate-pulse rounded-md bg-muted/40 motion-reduce:animate-none" />
         </div>
       )
     }
-    if (detail.isError) return <p className="text-xs text-destructive">Could not read the details.</p>
+    if (detail.isError) return <p className="text-xs text-destructive">{say('detailsError')}</p>
     const read = detail.data
     if (!read.available) {
-      return <p className="text-xs text-muted-foreground">Details are no longer available</p>
+      return <p className="text-xs text-muted-foreground">{say('detailsGone')}</p>
     }
     return (
       <>
         {read.input !== null && (
           <div>
-            <pre aria-label="Command" dir="auto" className={CODE}>{read.input}</pre>
-            {read.input_truncated && <p className="mt-1 text-xs text-warning">Command cut; showing its start.</p>}
+            <pre aria-label={say('command')} dir="ltr" className={CODE}>{read.input}</pre>
+            {read.input_truncated && <p className="mt-1 text-xs text-warning">{say('commandCut')}</p>}
           </div>
         )}
         {read.output === null ? (
-          <p className="text-xs text-muted-foreground">This call has no text output.</p>
+          <p className="text-xs text-muted-foreground">{say('noTextOutput')}</p>
         ) : (
           <div>
-            <pre aria-label="Output" dir="auto" className={cn(CODE, 'max-h-80')}>
-              {read.output || '(empty output)'}
+            <pre aria-label={say('output')} dir="ltr" className={cn(CODE, 'max-h-80')}>
+              {read.output || say('emptyOutput')}
             </pre>
-            {read.output_truncated && <p className="mt-1 text-xs text-warning">Output cut; showing its start.</p>}
+            {read.output_truncated && <p className="mt-1 text-xs text-warning">{say('outputCut')}</p>}
           </div>
         )}
       </>
@@ -159,8 +167,10 @@ function StepLine({
   now: number
   source: ToolSource | undefined
 }) {
-  const line = stepLine(step)
-  const time = stepTime(step, now)
+  const say = useMessages(activityMessages)
+  const { locale } = useLocale()
+  const line = stepLine(step, say, locale === 'ar')
+  const time = stepTime(step, now, say)
   // The reader's choice outlives this row: it is kept under the step's own key.
   const [shown, setShown] = useDetailShown(step.key)
   const drawable =
@@ -189,7 +199,7 @@ function StepLine({
           {line.counts}
         </span>
       )}
-      {step.status === 'failed' && <span className="shrink-0 font-medium text-destructive">failed</span>}
+      {step.status === 'failed' && <span className="shrink-0 font-medium text-destructive">{say('failedLower')}</span>}
       {time !== null && (
         <span className="ms-auto shrink-0 ps-2 font-mono text-2xs text-faint-foreground tabular-nums">
           {time}
@@ -210,7 +220,7 @@ function StepLine({
         <button
           type="button"
           aria-expanded={shown}
-          aria-label={drawable ? 'Show diff' : `${shown ? 'Hide' : 'Show'} details: ${line.text}`}
+          aria-label={drawable ? say('showDiff') : say(shown ? 'hideDetails' : 'showDetails', { text: line.text })}
           onClick={() => setShown(!shown)}
           className={cn(headClass, 'cursor-pointer')}
         >
@@ -231,7 +241,7 @@ function StepLine({
 }
 
 /** What Copy puts on the clipboard: each step's line, one per line. */
-const copyOf = (steps: readonly ToolStep[]) => steps.map((step) => stepLine(step).text).join('\n')
+const copyOf = (steps: readonly ToolStep[], say: Say) => steps.map((step) => stepLine(step, say).text).join('\n')
 
 export const ToolGroup = memo(function ToolGroup({
   steps,
@@ -256,6 +266,7 @@ export const ToolGroup = memo(function ToolGroup({
   /** The steps Copy puts on the clipboard when this holds only a part of a run; `null`: no actions here. */
   copy?: readonly ToolStep[] | null
 }) {
+  const say = useMessages(activityMessages)
   const busy = steps.some(running)
   const now = useElapsed(busy)
   // Chosen by the reader, kept under the steps' keys: a prepend that moves the first step keeps it.
@@ -280,7 +291,7 @@ export const ToolGroup = memo(function ToolGroup({
 
   const only = steps.length === 1 ? steps[0] : undefined
   const failed = steps.filter((step) => step.status === 'failed').length
-  const time = groupTime(steps, busy, now)
+  const time = groupTime(steps, busy, now, say)
 
   const rows = (
     <ol className="divide-y divide-border/60 overflow-hidden rounded-lg border border-border/60">
@@ -319,16 +330,16 @@ export const ToolGroup = memo(function ToolGroup({
             />
             {busy ? (
               <LoaderCircle
-                aria-label="Running"
+                aria-label={say('running')}
                 className="size-3.5 shrink-0 animate-spin text-accent-line motion-reduce:animate-none"
               />
             ) : (
               <Terminal aria-hidden className="size-3.5 shrink-0 text-accent-line/85" />
             )}
             <span dir="auto" className="font-medium text-foreground">
-              {groupSummary(steps)}
+              {groupSummary(steps, say)}
             </span>
-            {failed > 0 && <span className="font-medium text-destructive">· {failed} failed</span>}
+            {failed > 0 && <span className="font-medium text-destructive">{say('failedCount', { n: failed })}</span>}
             {time !== null && (
               <span className="ms-auto rounded-full border border-border/70 bg-background/60 px-2 py-0.5 font-mono text-2xs text-muted-foreground tabular-nums">
                 {time}
@@ -340,7 +351,7 @@ export const ToolGroup = memo(function ToolGroup({
       )}
       {!busy && copy !== null && (
         <div>
-          <MessageActions text={copyOf(copy ?? steps)} forkPoint={forkPoint} />
+          <MessageActions text={copyOf(copy ?? steps, say)} forkPoint={forkPoint} />
         </div>
       )}
     </>

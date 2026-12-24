@@ -1,22 +1,25 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { useMessages } from '@/i18n'
 import { ConfirmPanel } from '../confirm-panel'
+import { conversationMessages } from './conversation-messages'
 
-export function StopExecutor({ task, busy, stop, label = 'Stop' }: {
+export function StopExecutor({ task, busy, stop, label }: {
   task: number
   busy: boolean
   stop: () => void
   label?: string
 }) {
+  const t = useMessages(conversationMessages)
   const [open, setOpen] = useState(false)
   return <>
-    <Button type="button" size="sm" disabled={busy} onClick={() => setOpen(true)}>{label}</Button>
+    <Button type="button" size="sm" disabled={busy} onClick={() => setOpen(true)}>{label ?? t('stop')}</Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent showCloseButton={false}>
-        <ConfirmPanel presentation={{ kind: 'dialog' }} question={`Stop T${task}?`}
-          description={`The executor stops now. Its uncommitted files are set aside and put back when you start T${task} again. Edits you made to the same files while it ran are set aside with them.`}
-          error={null} pending={busy} cancelLabel="Keep running" confirmLabel="Stop"
+        <ConfirmPanel presentation={{ kind: 'dialog' }} question={t('stopQuestion', { task })}
+          description={t('stopDescription', { task })}
+          error={null} pending={busy} cancelLabel={t('keepRunning')} confirmLabel={t('stop')}
           onConfirm={() => { setOpen(false); stop() }} />
       </DialogContent>
     </Dialog>

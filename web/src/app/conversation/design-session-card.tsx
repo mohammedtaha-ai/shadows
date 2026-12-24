@@ -7,15 +7,18 @@ import { harnessesQuery } from '@/api/harnesses'
 
 import { startDesignSession, threadsQuery, type ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 import { RoleIcon } from '../role-icon'
 
 export function DesignSessionCard({ projectId, entry }: { projectId: string; entry: ThreadEntry }) {
+  const t = useMessages(conversationMessages)
   const offer = entry.card
   if (typeof offer?.offer_id !== 'string' || typeof offer.parent_thread_id !== 'string' || !Array.isArray(offer.screens)) return null
   if (offer.parent_thread_id !== entry.thread_id) {
     return <Link className="text-sm text-primary underline" to="/projects/$projectId/threads/$threadId"
-      params={{ projectId, threadId: offer.parent_thread_id }}>Open original Planner for this design offer</Link>
+      params={{ projectId, threadId: offer.parent_thread_id }}>{t('openOriginal')}</Link>
   }
   return <Offer projectId={projectId} parent={entry.thread_id} offerId={offer.offer_id} screens={offer.screens} />
 }
@@ -23,6 +26,7 @@ export function DesignSessionCard({ projectId, entry }: { projectId: string; ent
 function Offer({ projectId, parent, offerId, screens }: {
   projectId: string; parent: string; offerId: string; screens: unknown[]
 }) {
+  const t = useMessages(conversationMessages)
   const client = useQueryClient()
   const navigate = useNavigate()
   const attempt = useRef<Attempt | null>(null)
@@ -30,7 +34,7 @@ function Offer({ projectId, parent, offerId, screens }: {
   const harnesses = useQuery(harnessesQuery)
   const listing = useQuery(threadsQuery(projectId))
   const { data: catalog } = useQuery(conversationRolesQuery(projectId))
-  const role = roleAppearance(catalog, 'ui_ux', 'UI/UX design session')
+  const role = roleAppearance(catalog, 'ui_ux', t('uiuxSession'))
   const child = listing.data?.find(thread => thread.design_offer_id === offerId)
   const choices = (harnesses.data ?? []).filter(harness =>
     harness.kind === 'codex' || harness.kind === 'claude-code')
@@ -54,8 +58,8 @@ function Offer({ projectId, parent, offerId, screens }: {
   })
 
   return (
-    <section className="surface-panel space-y-3 rounded-xl p-4" aria-label="UI/UX design session">
-      <h3 className="flex items-center gap-2 text-sm font-medium"><RoleIcon {...role} />UI/UX design session</h3>
+    <section className="surface-panel space-y-3 rounded-xl p-4" aria-label={t('uiuxSession')}>
+      <h3 className="flex items-center gap-2 text-sm font-medium"><RoleIcon {...role} />{t('uiuxSession')}</h3>
       <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
         {screens.map(value => {
           if (typeof value !== 'object' || value === null || !('id' in value) || !('revision' in value)) return null
@@ -63,20 +67,20 @@ function Offer({ projectId, parent, offerId, screens }: {
           const task = 'task' in value ? value.task : null
           return <li key={value.id}>{value.id} · r{value.revision}
             {task && typeof task === 'object' && 'task' in task && typeof task.task === 'number'
-              ? ' · T' + task.task + ('workflow_revision' in value && value.workflow_revision != null ? ' · Draft' : ' · Frozen') : null}
+              ? ' · T' + task.task + ('workflow_revision' in value && value.workflow_revision != null ? ' · ' + t('draft') : ' · ' + t('frozen')) : null}
           </li>
         })}
       </ul>
       {child ? (
         <Link className="text-sm text-primary underline" to="/projects/$projectId/threads/$threadId"
           params={{ projectId, threadId: child.id }}>
-          Open {child.harness === 'codex' ? 'Codex' : 'Claude'} designer
+          {t('openDesigner', { name: child.harness === 'codex' ? 'Codex' : 'Claude' })}
         </Link>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Designer harness" className="rounded-md border border-input bg-card p-2 text-sm"
+          <select aria-label={t('designerHarness')} className="rounded-md border border-input bg-card p-2 text-sm"
             value={harness} disabled={start.isPending} onChange={event => setSelected(event.target.value)}>
-            <option value="" disabled>Choose a designer</option>
+            <option value="" disabled>{t('chooseDesigner')}</option>
             {choices.map(choice => (
               <option key={choice.kind} value={choice.kind} disabled={!offered(choice.kind)}>
                 {choice.kind === 'codex' ? 'Codex' : 'Claude Code'}
@@ -85,20 +89,20 @@ function Offer({ projectId, parent, offerId, screens }: {
           </select>
           <Button size="sm" disabled={!offered(harness) || start.isPending}
             onClick={() => start.mutate(harness)}>
-            Start UI/UX design session
+            {t('startSession')}
           </Button>
           <p className="basis-full text-xs text-muted-foreground">
-            Choose the designer's model and effort in its conversation, before your first message.
+            {t('designerNote')}
           </p>
         </div>
       )}
       {!child && linked?.filter(h => !h.available).map(h =>
-        <p key={h.kind} className="text-xs text-muted-foreground">{h.kind} · {h.reason}</p>)}
+        <p key={h.kind} dir="auto" className="text-xs text-muted-foreground">{h.kind} · {h.reason}</p>)}
       {!child && roles.error && <ErrorLine error={roles.error} />}
       {!child && linked?.some(h => h.recovery === 'settings') && (
         <Link className="block text-xs text-primary underline" to="/projects/$projectId/settings"
           params={{ projectId }} search={{ setup: 'ui-ux' }}>
-          Set up Claude designer
+          {t('setupDesigner')}
         </Link>
       )}
       {start.error && <ErrorLine error={start.error} />}
@@ -107,10 +111,11 @@ function Offer({ projectId, parent, offerId, screens }: {
 }
 
 export function DesignSessionMessage({ projectId, entry }: { projectId: string; entry: ThreadEntry }) {
+  const t = useMessages(conversationMessages)
   const card = entry.card
   const { data: catalog } = useQuery(conversationRolesQuery(projectId))
   const isPlanner = card?.sender === 'Planner'
-  const role = isPlanner ? roleAppearance(catalog, 'planner', 'Planner') : roleAppearance(catalog, 'ui_ux', 'UI/UX Designer')
+  const role = isPlanner ? roleAppearance(catalog, 'planner', t('planner')) : roleAppearance(catalog, 'ui_ux', t('uiuxDesigner'))
   return (
     <div className="surface-panel space-y-1 rounded-lg p-3 text-sm">
       <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><RoleIcon {...role} />{role.label}</p>
@@ -118,7 +123,7 @@ export function DesignSessionMessage({ projectId, entry }: { projectId: string; 
       {typeof card?.source_thread_id === 'string' && typeof card?.source_ordinal === 'number' && (
         <Link className="text-xs text-primary underline" to="/projects/$projectId/threads/$threadId"
           params={{ projectId, threadId: card.source_thread_id }} hash={`entry-${card.source_ordinal}`}>
-          Open source message
+          {t('openSource')}
         </Link>
       )}
     </div>

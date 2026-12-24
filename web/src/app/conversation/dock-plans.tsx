@@ -3,20 +3,23 @@ import { ChevronRight, Layers } from 'lucide-react'
 import { plansQuery } from '@/api/workflows'
 import { stateLabel } from '@/app/workflows/plan-state'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { conversationMessages } from './conversation-messages'
 import type { SideShown } from './plan-side-panel'
 
 export function DockPlans({ projectId, onOpenPlan }: {
   projectId: string
   onOpenPlan: (shown: SideShown) => void
 }) {
+  const t = useMessages(conversationMessages)
   const plans = useQuery(plansQuery(projectId))
   return (
-    <section className="min-h-0 flex-1 overflow-y-auto p-3" aria-label="Project plans">
-      <h2 className="mb-2 px-2 text-sm font-medium">Project plans</h2>
+    <section className="min-h-0 flex-1 overflow-y-auto p-3" aria-label={t('projectPlans')}>
+      <h2 className="mb-2 px-2 text-sm font-medium">{t('projectPlans')}</h2>
       {plans.isError && <ErrorLine error={plans.error} />}
-      {plans.data === undefined && plans.isPending && <SkeletonContent label="Reading plans…" layout="detail" />}
-      {plans.data?.length === 0 && <p className="px-2 text-sm text-muted-foreground">No plans yet.</p>}
+      {plans.data === undefined && plans.isPending && <SkeletonContent label={t('readingPlans')} layout="detail" />}
+      {plans.data?.length === 0 && <p className="px-2 text-sm text-muted-foreground">{t('noPlans')}</p>}
       {plans.data?.map(plan => (
         <button key={plan.id} type="button" aria-label={plan.title}
           onClick={() => onOpenPlan({ workflowId: plan.id, taskNumber: null })}
