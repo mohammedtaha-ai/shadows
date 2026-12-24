@@ -23,6 +23,8 @@ pub(crate) const SETUP: &str = "setup";
 /// How long a command has to end by itself once asked: `docker compose` needs up to ten
 /// seconds to stop its containers.
 const END_WAIT: Duration = Duration::from_secs(10);
+/// How long an executor waits for the setup script.
+const SETUP_WAIT: Duration = Duration::from_secs(15 * 60);
 /// How many lines a watcher is given of what was printed before it came.
 const BACKLOG: usize = 1_000;
 const MAX_OUTPUT_LINES: usize = 2_000;
@@ -155,11 +157,13 @@ impl Environment {
                 .map(|v| (v.name.clone(), v.value.clone())),
         );
         env.extend(values.for_commands());
+        let mut digest = None;
         let (name, spec, url, script) = if command == SETUP {
             let script = content
                 .setup
                 .here()
                 .ok_or_else(|| EnvironmentError::NoCommand(SETUP.into()))?;
+            digest = Some(Self::digest(script));
             let (spec, file) = Self::script(script, &root, env)?;
             ("Setup".to_owned(), spec, None, file)
         } else {
@@ -226,12 +230,57 @@ impl Environment {
         let redactor = values.redactor();
         tokio::spawn(async move {
             environment
-                .supervise(key, handle, stdio, stopping, redactor)
+                .supervise(key.clone(), handle, stdio, stopping, redactor)
                 .await;
             drop(script);
+            if let Some(digest) = digest {
+                environment.setup_ended(&key.0, digest).await;
+            }
             finished.send_replace(true);
         });
         Ok(view)
+    }
+
+    fn digest(script: &str) -> String {
+        core_db::CommandContext::fingerprint("environment.setup", &script.into())
+    }
+
+    async fn setup_ended(&self, project: &ProjectId, digest: String) {
+        let view = self.inner.runs.view(&(project.clone(), SETUP.into()));
+        if view.is_some_and(|v| v.state == RunState::Exited && v.exit_code == Some(0))
+            && let Err(error) = self.inner.store.record_setup(project, digest).await
+        {
+            tracing::warn!(%error, "environment.setup_unrecorded");
+        }
+    }
+
+    /// Runs the saved setup script unless this very script already ended well here, and
+    /// waits for it. The text of the refusal carries its last lines.
+    pub async fn ensure_setup(&self, project: &ProjectId) -> Result<(), EnvironmentError> {
+        let Some((_, content)) = self.inner.store.saved(project).await? else {
+            return Ok(());
+        };
+        let Some(script) = content.setup.here() else {
+            return Ok(());
+        };
+        if self.inner.store.setup_done(project).await? == Some(Self::digest(script)) {
+            return Ok(());
+        }
+        self.run(project, SETUP, false).await?;
+        let output = self.output(project, SETUP, 15, SETUP_WAIT).await?;
+        if output.run.state == RunState::Exited && output.run.exit_code == Some(0) {
+            return Ok(());
+        }
+        let how = match (output.run.state, output.run.exit_code) {
+            (RunState::Running, _) => "has not finished after 15 minutes".into(),
+            (RunState::Stopped, _) => "was stopped".into(),
+            (_, Some(code)) => format!("failed with exit code {code}"),
+            (_, None) => "was killed".into(),
+        };
+        Err(EnvironmentError::NotStarted(format!(
+            "the project's setup {how}:\n{}",
+            output.lines.join("\n")
+        )))
     }
 
     async fn supervise(

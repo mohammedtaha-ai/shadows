@@ -3,7 +3,7 @@ import { useQueries, useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams, useRouter } from '@tanstack/react-router'
 import { Command } from 'cmdk'
 import {
-  Bot, Boxes, Clock, FolderGit2, House, LayoutDashboard, Library, type LucideIcon, MessageSquare, MessageSquarePlus, Orbit,
+  Bot, Boxes, Clock, FolderGit2, House, LayoutDashboard, Library, ToyBrick, type LucideIcon, MessageSquare, MessageSquarePlus, Orbit,
   PanelLeft, Plus, Search, Settings, Workflow,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -102,6 +102,7 @@ function Palette({ onDone }: { onDone: () => void }) {
           <Item id="all projects" icon={FolderGit2} onSelect={run(() => navigate({ to: '/projects' }))}>All projects</Item>
           <Item id="aylul" icon={Bot} onSelect={run(() => navigate({ to: '/aylul' }))}>AYLUL</Item>
           <Item id="capabilities extensions marketplace" icon={Boxes} onSelect={run(() => navigate({ to: '/extensions' }))}>Capabilities</Item>
+          <Item id="add-ons browser computer use registry docs" icon={ToyBrick} onSelect={run(() => navigate({ to: '/extensions/add-ons' }))}>Add-ons</Item>
           <Item id="shadows library plugins skills mcp" icon={Library} onSelect={run(() => navigate({ to: '/extensions/library' }))}>Shadows library</Item>
           {searching && agents.map(agent => <Item key={agent.slug} id={`${agent.name} ${agent.slug}`} keywords={['agent']} icon={Bot} note="Agent"
             onSelect={run(() => navigate({ to: '/aylul/agents/$slug/new', params: { slug: agent.slug } }))}>{agent.name}</Item>)}

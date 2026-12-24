@@ -114,6 +114,41 @@ impl EnvironmentStore {
             .await
     }
 
+    pub(crate) async fn setup_done(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Option<String>, StorageError> {
+        Ok(sqlx::query_scalar(
+            "SELECT setup_done FROM project_environment
+             WHERE project_id = ? AND setup_done IS NOT NULL",
+        )
+        .bind(project.as_str())
+        .fetch_optional(self.storage.reader())
+        .await?)
+    }
+
+    pub(crate) async fn record_setup(
+        &self,
+        project: &ProjectId,
+        digest: String,
+    ) -> Result<(), StorageError> {
+        let project = project.clone();
+        self.storage
+            .write_txn(move |conn| {
+                Box::pin(async move {
+                    sqlx::query(
+                        "UPDATE project_environment SET setup_done = ? WHERE project_id = ?",
+                    )
+                    .bind(digest)
+                    .bind(project.as_str())
+                    .execute(conn)
+                    .await?;
+                    Ok(())
+                })
+            })
+            .await
+    }
+
     pub(crate) async fn put_secret(
         &self,
         project: &ProjectId,

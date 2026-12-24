@@ -1,5 +1,10 @@
 //! The shared extension library, and each agent's and each project's switches over it.
+mod add_ons;
 mod bundled;
+pub use add_ons::{
+    AddOn, AddOnChoice, AddOnMissing, AddOnRole, AddOnSecret, AddOnSetting, OpenedAddOn,
+    ProjectAddOns,
+};
 mod claude_catalog;
 mod codex_catalog;
 mod native_access;

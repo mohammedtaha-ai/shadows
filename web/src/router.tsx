@@ -27,6 +27,7 @@ const ProjectSettings = lazyRouteComponent(() => import('./app/project-settings/
 const ProjectsPage = lazyRouteComponent(() => import('./app/home/projects-page'), 'ProjectsPage')
 const ProjectOverview = lazyRouteComponent(() => import('./app/project/overview'), 'ProjectOverview')
 const TasksPage = lazyRouteComponent(() => import('./app/project/tasks-page'), 'TasksPage')
+const AddOnsPage = lazyRouteComponent(() => import('./app/extensions/add-ons-page'), 'AddOnsPage')
 const LibraryPage = lazyRouteComponent(() => import('./app/extensions/library-page'), 'LibraryPage')
 const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), 'PlanPage')
 const PlanMapPage = lazyRouteComponent(() => import('./app/workflows/plan-map'), 'PlanMapPage')
@@ -158,6 +159,15 @@ const extensionsRoute = createRoute({
   component: ExtensionsPage,
 })
 
+const addOnsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/extensions/add-ons',
+  validateSearch: (search: Record<string, unknown>): { project?: string } => ({
+    project: typeof search.project === 'string' && search.project ? search.project : undefined,
+  }),
+  component: AddOnsPage,
+})
+
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/extensions/library',
@@ -259,6 +269,7 @@ export const router = createRouter({
     planMapRoute,
     settingsRoute,
     extensionsRoute,
+    addOnsRoute,
     libraryRoute,
     capabilitiesRoute,
     workspaceRoute,

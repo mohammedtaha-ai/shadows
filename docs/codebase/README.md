@@ -101,6 +101,7 @@ pattern to follow, not merely an example.
 | `crates/core-extensions/src/codex_catalog.rs` | Codex profile-scoped package identity | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/files.rs` | bounded library file copies | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/mcp.rs` | MCP configuration commands | `crates/core-extensions/contract.yaml` |
+| `crates/core-extensions/src/add_ons.rs` | the ready add-ons and each project's switches over them | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/bundled.rs` | embedded library import | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/build.rs` | embedded library file index | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/assets/library/` | bundled library source items | `crates/core-extensions/contract.yaml` |
@@ -181,6 +182,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/project_state.rs` | ProjectState service HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/code_record.rs` | CodeRecord service HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/roadmap.rs` | the routes over roadmap proposals | `crates/shadows-http/src/roadmap.rs` |
+| `crates/shadows-http/src/add_ons.rs` | project add-on routes | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/agreements.rs` | the routes over shared API agreements | `crates/shadows-http/src/agreements.rs` |
 | `crates/shadows-http/src/code.rs` | the routes over the code index | `crates/shadows-http/src/code.rs` |
 | `crates/shadows-http/src/streams.rs` | Multiplexed SSE transport | `crates/shadows-http/src/contract.yaml` |
@@ -528,6 +530,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-grants/src/testing.rs` | test-only grant entry points | `crates/core-grants/contract.yaml` |
 
 | `crates/core-harness/src/wait.rs` | the wait a usage limit puts on an account | `crates/core-harness/contract.yaml` |
+| `crates/core-harness/src/add_ons.rs` | joining switched-on add-ons to a session | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/account.rs` | the account each CLI is signed in to | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/access.rs` | live session owner operations | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/tool_rules_home.rs` | recoverable MCP rule projection | `crates/core-harness/contract.yaml` |

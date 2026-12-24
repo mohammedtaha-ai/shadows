@@ -22,6 +22,7 @@
 //! of them appear in a domain or application signature; a handler is where
 //! `axum` stops.
 
+mod add_ons;
 mod agreements;
 mod attachments;
 mod aylul_agents;

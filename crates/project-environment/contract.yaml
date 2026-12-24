@@ -43,3 +43,8 @@ obligations:
       time and session leadership prove it is the same process (Linux; Windows ends it with
       the Job Object). Output is held in memory only.
     tested_by: the_next_daemon_ends_what_a_killed_one_left
+  - rule: >
+      Before an executor's turn, the saved setup script runs once and is waited for, up to 15
+      minutes; the same script is not run again after it ended well. A failed one ends the
+      attempt with its last lines. A script only the repository's file holds is not run.
+    tested_by: setup_runs_once_for_the_executors_and_a_failed_one_says_why

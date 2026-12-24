@@ -64,7 +64,8 @@ async fn save(environment: &Environment, project: &ProjectId, line: &str) {
 
 fn alive(pid: &str) -> bool {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap_or_default();
-    stat.rsplit_once(") ").is_some_and(|(_, rest)| !rest.starts_with('Z'))
+    stat.rsplit_once(") ")
+        .is_some_and(|(_, rest)| !rest.starts_with('Z'))
 }
 
 #[tokio::test]
@@ -115,4 +116,33 @@ async fn the_next_daemon_ends_what_a_killed_one_left() {
     tokio::time::sleep(Duration::from_millis(300)).await;
     let child = std::fs::read_to_string(folder.path().join("project/child")).unwrap();
     assert!(!alive(child.trim()));
+}
+
+#[tokio::test]
+async fn setup_runs_once_for_the_executors_and_a_failed_one_says_why() {
+    let folder = tempfile::tempdir().unwrap();
+    let project = project(folder.path()).await;
+    let environment = open(folder.path()).await;
+    let script = |text: &str| EnvironmentContent {
+        setup: project_environment::SetupScripts {
+            linux: Some(text.into()),
+            macos: Some(text.into()),
+            windows: None,
+        },
+        ..Default::default()
+    };
+    let save = async |id: &str, revision, text: &str| {
+        environment
+            .save(id.into(), &project, &Writer::Person, revision, script(text))
+            .await
+            .unwrap()
+    };
+    save("a", 0, "echo x >> ran").await;
+    environment.ensure_setup(&project).await.unwrap();
+    environment.ensure_setup(&project).await.unwrap();
+    let ran = std::fs::read_to_string(folder.path().join("project/ran")).unwrap();
+    assert_eq!(ran, "x\n");
+    save("b", 1, "echo no database; false").await;
+    let refused = environment.ensure_setup(&project).await.unwrap_err();
+    assert!(refused.to_string().contains("no database"), "{refused}");
 }

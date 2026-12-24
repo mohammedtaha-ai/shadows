@@ -13,7 +13,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useEnvironment, type EnvironmentLive } from '@/stream'
 import { ErrorLine } from '../error-line'
 import { commandText, readCommand } from './command-text'
-import { RunControls, RunState } from './run-controls'
+import { RunAddress, RunControls, RunState } from './run-controls'
 import { Secrets } from './secrets'
 
 type Content = Required<EnvironmentContent>
@@ -147,7 +147,7 @@ function Editor({ projectId, view, live }: { projectId: string; view: Environmen
         {content.commands.length === 0 && <p className="text-xs text-faint-foreground">None yet.</p>}
         <ul className="space-y-2">
           {content.commands.map((command, index) => (
-            <CommandRow key={index} command={command} onChange={change => update(index, change)}
+            <CommandRow key={index} command={command} address={<RunAddress run={live.runs[command.id]} />} onChange={change => update(index, change)}
               onRemove={() => edit({ commands: content.commands.filter((_, at) => at !== index) })}
             >
               <RunState run={live.runs[command.id]} />
@@ -203,7 +203,7 @@ function Editor({ projectId, view, live }: { projectId: string; view: Environmen
       </Section>
 
       {draft !== null && (
-        <div role="group" aria-label="Unsaved changes" className="surface-panel sticky bottom-3 flex flex-wrap items-center justify-between gap-3 rounded-lg p-3 shadow-lg">
+        <div role="group" aria-label="Unsaved changes" className="surface-panel sticky bottom-3 z-10 bg-background flex flex-wrap items-center justify-between gap-3 rounded-lg p-3 shadow-lg">
           <span className="text-xs text-muted-foreground">Unsaved changes</span>
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" disabled={save.isPending} onClick={() => { save.reset(); setFound(null); setDraft(null) }}>Discard</Button>
@@ -216,8 +216,8 @@ function Editor({ projectId, view, live }: { projectId: string; view: Environmen
   )
 }
 
-function CommandRow({ command, onChange, onRemove, children }: {
-  command: RunCommand; onChange: (change: Partial<RunCommand>) => void; onRemove: () => void; children: ReactNode
+function CommandRow({ command, address, onChange, onRemove, children }: {
+  command: RunCommand; address: ReactNode; onChange: (change: Partial<RunCommand>) => void; onRemove: () => void; children: ReactNode
 }) {
   // Kept as typed: reading it as a command and writing it back would move the caret's text.
   const [text, setText] = useState(() => commandText(command.run))
@@ -246,6 +246,7 @@ function CommandRow({ command, onChange, onRemove, children }: {
           <input type="checkbox" checked={command.auto_start ?? false} onChange={event => onChange({ auto_start: event.target.checked })} />
           Start with Shadows
         </label>
+        <span className="ml-auto">{address}</span>
       </div>
     </li>
   )

@@ -10,7 +10,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useEnvironment } from '@/stream'
 import { ErrorLine } from '../error-line'
-import { RunControls, RunState } from './run-controls'
+import { RunAddress, RunControls, RunState } from './run-controls'
 
 /** The last lines, following the end unless the reader scrolled up. */
 function Output({ lines }: { lines: readonly string[] }) {
@@ -76,7 +76,7 @@ export function RunPanel({ context: { projectId }, state, onState }: PanelProps<
         ))}
       </div>
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-2">
-        <RunState run={run} />
+        <div className="flex items-center gap-3"><RunState run={run} /><RunAddress run={run} /></div>
         <RunControls projectId={projectId} command={shown.id} name={shown.name} run={run} />
       </header>
       <Output key={shown.id} lines={live.lines[shown.id] ?? []} />

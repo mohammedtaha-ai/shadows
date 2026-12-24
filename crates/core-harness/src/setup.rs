@@ -11,10 +11,11 @@ use std::sync::{Arc, Mutex, OnceLock};
 use sha2::{Digest, Sha256};
 
 use super::Harness;
+use crate::add_ons::AddOns;
 use crate::error::HarnessError;
 use crate::executor::ExecutorSession;
 use core_db::{Storage, StorageError};
-use core_extensions::{NativeCli, NativeOpening, NativeRole};
+use core_extensions::{AddOnRole, NativeCli, NativeOpening, NativeRole};
 use core_grants::GrantId;
 use core_instructions::{Instructions, InstructionsVersion};
 use core_projects::{ProjectId, Projects, ToolAccess};
@@ -102,6 +103,7 @@ pub(crate) struct Setups {
     /// Where the library lives and Planner skills folders are written; `None`
     /// without AYLUL, when a Planner gets no library item.
     pub(super) aylul_root: Option<PathBuf>,
+    pub(super) add_ons: AddOns,
     held: Mutex<HashMap<ThreadId, Held>>,
     /// Threads that are executor sessions: what their next opening is built from.
     executors: Mutex<HashMap<ThreadId, ExecutorSession>>,
@@ -115,6 +117,7 @@ impl Setups {
         grants: core_grants::Grants,
         extensions: Arc<core_extensions::Extensions>,
         aylul_root: Option<PathBuf>,
+        add_ons: AddOns,
     ) -> Self {
         Self {
             storage,
@@ -123,6 +126,7 @@ impl Setups {
             mcp_url,
             extensions,
             aylul_root,
+            add_ons,
             held: Mutex::new(HashMap::new()),
             executors: Mutex::new(HashMap::new()),
         }
@@ -170,6 +174,27 @@ impl Setups {
     /// error nothing it issued is left live. An executor thread opens only for
     /// its attempt: opened any other way it would get a Planner's setup.
     pub(crate) async fn for_opening(
+        &self,
+        thread: &ThreadId,
+        project: &ProjectId,
+        kind: ThreadKind,
+        design_offer: Option<&DesignOrigin>,
+        harness: &str,
+        cwd: &Path,
+    ) -> Result<SessionSetup, String> {
+        let mut setup = self
+            .for_role(thread, project, kind, design_offer, harness, cwd)
+            .await?;
+        let role = match (kind, design_offer) {
+            (ThreadKind::Executor, _) => AddOnRole::Executor,
+            (_, Some(_)) => AddOnRole::Designer,
+            _ => AddOnRole::Planner,
+        };
+        self.add_ons.join(&mut setup, project, role, cwd).await;
+        Ok(setup)
+    }
+
+    async fn for_role(
         &self,
         thread: &ThreadId,
         project: &ProjectId,
@@ -320,6 +345,7 @@ impl Setups {
             skills: skills.filter(|_| !full),
             claude_agent: None,
             codex_designer: false,
+            optional_servers: vec![],
             codex_plugins,
             codex_disabled_skills,
         })
@@ -525,6 +551,7 @@ impl Setups {
             skills: None,
             claude_agent: None,
             codex_designer: false,
+            optional_servers: vec![],
             codex_plugins: vec![],
             codex_disabled_skills: vec![],
         })

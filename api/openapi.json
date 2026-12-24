@@ -149,6 +149,174 @@
         ],
         "type": "object"
       },
+      "AddOn": {
+        "description": "One add-on as a project sees it.",
+        "properties": {
+          "asks": {
+            "type": "boolean"
+          },
+          "command": {
+            "description": "What Shadows runs, as a person would type it.",
+            "type": "string"
+          },
+          "gives": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "installs_on_machine": {
+            "type": "boolean"
+          },
+          "license": {
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/AddOnMissing"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "roles": {
+            "description": "The roles of this project that have it now.",
+            "items": {
+              "$ref": "#/components/schemas/AddOnRole"
+            },
+            "type": "array"
+          },
+          "secrets": {
+            "items": {
+              "$ref": "#/components/schemas/AddOnSecret"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/AddOnSetting"
+            },
+            "type": "array"
+          },
+          "source": {
+            "type": "string"
+          },
+          "suits": {
+            "description": "The roles of this project it suits; another role may still be switched on.",
+            "items": {
+              "$ref": "#/components/schemas/AddOnRole"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "gives",
+          "license",
+          "source",
+          "command",
+          "installs_on_machine",
+          "asks",
+          "missing",
+          "secrets",
+          "settings",
+          "suits",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "AddOnChoice": {
+        "description": "A project's whole choice for one add-on; no role turns it off.",
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/AddOnRole"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "description": "Settings that differ from their default, by id.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "roles"
+        ],
+        "type": "object"
+      },
+      "AddOnMissing": {
+        "description": "A program the add-on needs and this machine lacks.",
+        "properties": {
+          "install": {
+            "description": "A command, or where to get it.",
+            "type": "string"
+          },
+          "program": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "program",
+          "install"
+        ],
+        "type": "object"
+      },
+      "AddOnRole": {
+        "enum": [
+          "planner",
+          "designer",
+          "executor",
+          "aylul"
+        ],
+        "type": "string"
+      },
+      "AddOnSecret": {
+        "description": "A project secret the add-on is given when it is set.",
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "required",
+          "about"
+        ],
+        "type": "object"
+      },
+      "AddOnSetting": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "on"
+        ],
+        "type": "object"
+      },
       "AddedServer": {
         "description": "A server the person adds beside the catalog, on their own responsibility.",
         "properties": {
@@ -9597,6 +9765,28 @@
         ],
         "type": "object"
       },
+      "ProjectAddOns": {
+        "properties": {
+          "add_ons": {
+            "items": {
+              "$ref": "#/components/schemas/AddOn"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "description": "The roles this project's agents have.",
+            "items": {
+              "$ref": "#/components/schemas/AddOnRole"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "roles",
+          "add_ons"
+        ],
+        "type": "object"
+      },
       "ProjectExecution": {
         "description": "The recorded identity and display fields needed to inspect an executor.",
         "properties": {
@@ -11774,6 +11964,24 @@
           "current"
         ],
         "type": "object"
+      },
+      "SetAddOn": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AddOnChoice"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "SetAnchor": {
         "properties": {
@@ -20515,6 +20723,178 @@
         "summary": "Sets the modes this project allows, per harness. A turn's\nmode is checked against them when it starts. A replay answers the project\nas it now stands.",
         "tags": [
           "projects"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/add-ons": {
+      "get": {
+        "operationId": "project_add_ons",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectAddOns"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The add-ons Shadows ships, each with the roles of this project that have it and what this\nmachine lacks to run it.",
+        "tags": [
+          "environment"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/add-ons/{add_on}": {
+      "put": {
+        "operationId": "set_project_add_on",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "add_on",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAddOn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddOn"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Chooses the roles that have an add-on, and its settings. No role turns it off.",
+        "tags": [
+          "environment"
         ],
         "x-shadows-timeout-ms": 35000
       }

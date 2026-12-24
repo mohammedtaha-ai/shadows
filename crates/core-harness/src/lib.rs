@@ -9,6 +9,7 @@ pub const TEST_PROMPT: &str = include_str!("prompt.txt");
 
 mod access;
 mod account;
+mod add_ons;
 mod error;
 pub use error::HarnessError;
 mod assistant;

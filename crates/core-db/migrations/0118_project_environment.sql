@@ -5,7 +5,10 @@ CREATE TABLE project_environment (
     project_id TEXT PRIMARY KEY NOT NULL REFERENCES project(id),
     revision INTEGER NOT NULL,
     content_json TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    -- The digest of the setup script that last ended well here. An executor waits for the
+    -- saved script when it is another one.
+    setup_done TEXT
 );
 
 -- The processes this daemon started from an environment. A row that outlives its daemon names

@@ -23,6 +23,16 @@ export function RunState({ run }: { run: RunView | undefined }) {
   )
 }
 
+/** The address a running command answers on. */
+export function RunAddress({ run }: { run: RunView | undefined }) {
+  if (run?.state !== 'running' || run.url == null) return null
+  return (
+    <a href={run.url} target="_blank" rel="noreferrer" dir="ltr"
+      className="inline-flex items-center gap-1 rounded font-mono text-xs text-primary underline-offset-4 hover:underline"
+    >{run.url.replace(/^https?:\/\//u, '').replace(/\/$/u, '')}<ExternalLink aria-label="Opens in a new tab" className="size-3" /></a>
+  )
+}
+
 export function RunControls({ projectId, command, name, run, disabled }: {
   projectId: string; command: string; name: string; run: RunView | undefined
   /** Unsaved edits would not be what runs. */
@@ -35,11 +45,6 @@ export function RunControls({ projectId, command, name, run, disabled }: {
   const error = start.error ?? stop.error
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {running && run.url != null && (
-        <a href={run.url} target="_blank" rel="noreferrer"
-          className="mr-1 inline-flex items-center gap-1 rounded font-mono text-xs text-primary underline-offset-4 hover:underline"
-        >{run.url.replace(/^https?:\/\//u, '')}<ExternalLink aria-hidden className="size-3" /></a>
-      )}
       {running && <Button size="icon-sm" variant="ghost" aria-label={`Restart ${name}`} title="Restart" disabled={busy}
         onClick={() => start.mutate(true)}><RotateCw /></Button>}
       {running

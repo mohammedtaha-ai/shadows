@@ -147,6 +147,11 @@ impl Sessions {
             .min(Duration::from_secs(60))
             .max(Duration::from_millis(1));
         let extensions = owners.extensions.clone();
+        let add_ons = crate::add_ons::AddOns {
+            extensions: extensions.clone(),
+            environment: owners.environment.clone(),
+            data: config.catalog_root.clone(),
+        };
         let sessions = Arc::new(Self {
             owners,
             homes: super::profile_home::Homes::default(),
@@ -157,6 +162,7 @@ impl Sessions {
                 grants,
                 extensions,
                 config.aylul.as_ref().map(|a| a.home_root.clone()),
+                add_ons,
             ),
             adapter,
             storage,

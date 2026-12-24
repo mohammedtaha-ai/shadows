@@ -93,6 +93,8 @@ pub(super) fn environment(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppSt
         .routes(routes!(crate::environment::start))
         .routes(routes!(crate::environment::stop))
         .routes(routes!(crate::environment::output))
+        .routes(routes!(crate::add_ons::list))
+        .routes(routes!(crate::add_ons::set))
 }
 
 #[inline(never)]

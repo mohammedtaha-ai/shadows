@@ -113,7 +113,11 @@ impl Sessions {
             .executor_for_open(thread, context.kind)
             .map_err(OpenError::Start)?;
         let values = self.project_values(&context).await;
-        let stamp = values.stamp().to_owned();
+        let stamp = format!(
+            "{}|{}",
+            values.stamp(),
+            self.setups.add_ons.stamp(&context.project_id).await
+        );
         let mut fallback = None;
         loop {
             let replacement = fallback
