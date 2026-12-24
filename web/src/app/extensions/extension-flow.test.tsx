@@ -77,7 +77,7 @@ it.each<[NativeCli, ProjectRole]>([
 
 it('a removed project cancels the round trip and never writes to another', async () => {
   const { table } = daemon('codex')
-  table['GET /api/projects'] = [projectFixture, { ...projectFixture, id: 'p2' }]
+  table['GET /api/projects'] = [{ ...projectFixture, agent_tools: 'focused' }, { ...projectFixture, id: 'p2' }]
   app = await startApp('/projects/p1/settings?section=agents&agent_role=ui_ux&cli=codex&panel=access', table)
   await until(() => !!app.button('Browse marketplace'))
   click('Browse marketplace')
