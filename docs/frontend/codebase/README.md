@@ -80,10 +80,10 @@ boundaries do not exempt their sources from the other architecture rules.
 | `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows` |
 | `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents` |
-| `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared` |
+| `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared, i18n` |
 | `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation` |
 | `settings` | `app/settings/**` | `app/settings/index.ts` | `app/settings/contract.yaml` | `api, ui, shared, desktop, agents, desktop-ui, navigation, i18n` |
-| `sidebar` | `app/sidebar/**` | `app/sidebar/index.ts` | `app/sidebar/contract.yaml` | `api, ui, shared, desktop, stream, agents, groups, new-project, workflows, navigation, desktop-ui` |
+| `sidebar` | `app/sidebar/**` | `app/sidebar/index.ts` | `app/sidebar/contract.yaml` | `api, ui, shared, desktop, stream, agents, groups, new-project, workflows, navigation, desktop-ui, i18n` |
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation` |
 | `workflows` | `app/workflows/**` | `app/workflows/index.ts, app/workflows/plan-state.ts, app/workflows/plan-page.tsx, app/workflows/plan-map.tsx, app/workflows/flow-theme.ts` | `app/workflows/contract.yaml` | `api, ui, shared, stream, agreements` |
 | `tasks` | `app/tasks/**` | `app/tasks/task-page.tsx` | `app/tasks/contract.yaml` | `api, ui, shared, stream, conversation` |
@@ -422,9 +422,11 @@ it is that folder's `contract.yaml`.
 | `web/src/app/element-content.tsx` | One table or screen revision shown as text | `web/src/app/element-content.tsx` |
 | `web/src/app/confirm-panel.tsx` | Confirmation presentation with non-submitting action buttons | `web/src/app/error-line.tsx` |
 | `web/src/app/saving-switch.tsx` | One switch saving each change at once | `web/src/app/error-line.tsx` |
+| `web/src/app/home-messages.ts` | Home text in two languages | `web/src/app/shell.tsx` |
 | `web/src/app/home.tsx` | Main pane shown when no project is open | `web/src/app/shell.tsx` |
 | `web/src/app/new-project/folder-browser.tsx` | Browses one daemon directory to pick a folder | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/new-project/folder-state.ts` | Current folder of the new-project browser | `web/src/app/new-project/contract.yaml` |
+| `web/src/app/new-project/messages.ts` | New project dialog text in two languages | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/new-project/new-folder.tsx` | Creates a named folder in the shown directory | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/new-project/new-project-dialog.tsx` | Dialog that creates a project from its fields | `web/src/app/new-project/contract.yaml` |
 | `web/src/app/new-project/new-project-provider.tsx` | Owns whether the New project dialog is open | `web/src/app/new-project/contract.yaml` |
@@ -511,6 +513,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/sidebar/open-projects.ts` | Remembers which projects the sidebar shows open | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/project-list.tsx` | Sidebar project tree narrowed by the search filter | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/sidebar-state.ts` | Whether the sidebar shows, kept per browser | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/sidebar/messages.ts` | Sidebar text in two languages | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/sidebar-toggle.tsx` | Button that hides or shows the sidebar | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/sidebar.tsx` | Left pane with a search filter over its trees | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/thread-list.tsx` | Project conversation tree with persisted role identity | `web/src/app/sidebar/contract.yaml` |

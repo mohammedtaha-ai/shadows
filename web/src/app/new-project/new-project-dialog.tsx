@@ -17,7 +17,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Ltr, useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { newProjectMessages } from './messages'
 import { FolderBrowser } from './folder-browser'
 import { chosenFolder, folderReducer, initialFolderState } from './folder-state'
 import { slugify } from './slug'
@@ -40,6 +42,7 @@ export function NewProjectDialog({
 }
 
 function NewProjectForm({ onCreated }: { onCreated: () => void }) {
+  const t = useMessages(newProjectMessages)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [name, setName] = useState('')
@@ -77,28 +80,28 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
   return (
     <form onSubmit={submit} className="grid gap-4">
       <DialogHeader>
-        <DialogTitle>New project</DialogTitle>
+        <DialogTitle>{t('title')}</DialogTitle>
         <DialogDescription>
-          A project owns one folder on this machine. Its conversations run there.
+          {t('description')}
         </DialogDescription>
       </DialogHeader>
 
       <label className="grid gap-1.5">
-        <span className="text-xs font-medium text-muted-foreground">Name</span>
+        <span className="text-xs font-medium text-muted-foreground">{t('name')}</span>
         <Input
           autoFocus
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="My project"
+          placeholder={t('namePlaceholder')}
         />
         <span className="font-mono text-[11px] text-faint-foreground">
-          {slug === '' ? 'The slug comes from the name.' : `slug: ${slug}`}
+          {slug === '' ? t('slugEmpty') : <>{t('slug')} <Ltr>{slug}</Ltr></>}
         </span>
       </label>
 
       <div className="grid gap-1.5">
         <label htmlFor="new-project-folder" className="text-xs font-medium text-muted-foreground">
-          Folder
+          {t('folder')}
         </label>
         <Input
           id="new-project-folder"
@@ -111,7 +114,8 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
               dispatch({ type: 'go' })
             }
           }}
-          placeholder="Type or paste a path, or choose below"
+          placeholder={t('folderPlaceholder')}
+          dir="ltr"
           className="font-mono text-xs"
           spellCheck={false}
         />
@@ -121,9 +125,9 @@ function NewProjectForm({ onCreated }: { onCreated: () => void }) {
       {create.isError && <ErrorLine error={create.error} />}
 
       <DialogFooter>
-        <DialogClose render={<Button type="button" variant="outline" />}>Cancel</DialogClose>
+        <DialogClose render={<Button type="button" variant="outline" />}>{t('cancel')}</DialogClose>
         <Button type="submit" disabled={!ready}>
-          {create.isPending ? 'Creating…' : 'Create project'}
+          {create.isPending ? t('creating') : t('create')}
         </Button>
       </DialogFooter>
     </form>

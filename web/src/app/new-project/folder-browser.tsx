@@ -7,7 +7,9 @@ import { CornerLeftUp, Folder, HardDrive } from 'lucide-react'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import type { Dispatch, ReactNode } from 'react'
 import { dirsQuery } from '@/api/directories'
+import { Ltr, useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { newProjectMessages } from './messages'
 import type { FolderAction, FolderState } from './folder-state'
 import { NewFolder } from './new-folder'
 
@@ -18,6 +20,7 @@ export function FolderBrowser({
   state: FolderState
   dispatch: Dispatch<FolderAction>
 }) {
+  const t = useMessages(newProjectMessages)
   const listing = useQuery(dirsQuery(state.at))
   const chosen = state.input.trim()
   const current = listing.data?.path ?? state.at
@@ -32,19 +35,19 @@ export function FolderBrowser({
         }`}
       >
         {current === null ? <HardDrive className="size-3.5" /> : <Folder className="size-3.5" />}
-        <span className="truncate">{current ?? 'This computer'}</span>
+        <span className="truncate">{current === null ? t('thisComputer') : <Ltr>{current}</Ltr>}</span>
       </div>
 
-      <ul className="h-56 overflow-y-auto py-1 text-sm" aria-label="Subfolders">
+      <ul className="h-56 overflow-y-auto py-1 text-sm" aria-label={t('subfolders')}>
         {state.at !== null && (
           <Row onClick={() => dispatch({ type: 'up', parent: listing.data?.parent ?? null })}>
-            <CornerLeftUp className="size-3.5 text-faint-foreground" />
-            <span className="text-muted-foreground">Up</span>
+            <CornerLeftUp className="size-3.5 text-faint-foreground rtl:-scale-x-100" />
+            <span className="text-muted-foreground">{t('up')}</span>
           </Row>
         )}
         {listing.status === 'pending' && (
           <li className="px-3 py-1.5">
-            <SkeletonContent label="Reading folders…" />
+            <SkeletonContent label={t('readingFolders')} />
           </li>
         )}
         {listing.status === 'error' && (
@@ -69,7 +72,7 @@ export function FolderBrowser({
           </Row>
         ))}
         {listing.status === 'success' && listing.data.entries.length === 0 && (
-          <li className="px-3 py-1.5 text-xs text-faint-foreground">No subfolders.</li>
+          <li className="px-3 py-1.5 text-xs text-faint-foreground">{t('noSubfolders')}</li>
         )}
       </ul>
 
@@ -94,7 +97,7 @@ function Row({
       <button
         type="button"
         onClick={onClick}
-        className={`flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors hover:bg-muted ${
+        className={`flex w-full items-center gap-2 px-3 py-1.5 text-start transition-colors hover:bg-muted ${
           selected ? 'bg-secondary text-secondary-foreground' : ''
         }`}
       >

@@ -9,8 +9,11 @@ import { Panel } from '@/components/ui/panel'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { DaemonProblem } from './daemon-status'
 import { useOpenNewProject } from '@/app/new-project'
+import { Ltr, useMessages } from '@/i18n'
+import { homeMessages } from './home-messages'
 
 export function Home() {
+  const t = useMessages(homeMessages)
   const { status, data, error, refetch, isFetching } = useQuery(projectsQuery)
   const openNewProject = useOpenNewProject()
 
@@ -30,12 +33,12 @@ export function Home() {
             <FolderPlus aria-hidden className="size-7 text-accent-line" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-base font-semibold text-foreground">Create your first project</h1>
+            <h1 className="text-base font-semibold text-foreground">{t('firstTitle')}</h1>
             <p className="max-w-sm text-sm text-muted-foreground">
-              A project is a folder on this machine. The Planner reads it and runs there.
+              {t('firstBody')}
             </p>
           </div>
-          <Button onClick={openNewProject} className="pill-active">New project</Button>
+          <Button onClick={openNewProject} className="pill-active">{t('newProject')}</Button>
         </Panel>
       </div>
     )
@@ -43,7 +46,7 @@ export function Home() {
 
   if (status === 'pending') {
     return (
-      <SkeletonContent label="Loading projects…" layout="cards" className="flex-1 overflow-y-auto px-8 py-8" />
+      <SkeletonContent label={t('loading')} layout="cards" className="flex-1 overflow-y-auto px-8 py-8" />
     )
   }
 
@@ -56,7 +59,7 @@ export function Home() {
         <Panel size="lg" className="relative overflow-hidden">
           <div
             aria-hidden
-            className="pointer-events-none absolute -top-20 -right-20 size-64 rounded-full bg-accent-line/15 blur-3xl"
+            className="pointer-events-none absolute -top-20 -end-20 size-64 rounded-full bg-accent-line/15 blur-3xl"
           />
           <div className="relative flex items-start gap-4">
             <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-accent-line/40 bg-accent-line/15">
@@ -67,8 +70,8 @@ export function Home() {
                 <Sparkles aria-hidden className="size-3" />
                 NYLRA · Shadows Planner
               </span>
-              <h1 className="text-lg font-semibold tracking-tight text-foreground">Projects &amp; Architecture</h1>
-              <p className="text-xs text-muted-foreground">Choose a project.</p>
+              <h1 className="text-lg font-semibold tracking-tight text-foreground">{t('title')}</h1>
+              <p className="text-xs text-muted-foreground">{t('choose')}</p>
             </div>
           </div>
         </Panel>
@@ -86,12 +89,12 @@ export function Home() {
                       {project.name}
                     </h2>
                     <span className="rounded-md border border-accent-line/25 bg-accent-line/10 px-2 py-0.5 text-2xs font-medium text-accent-line">
-                      Workspace
+                      {t('workspace')}
                     </span>
                   </div>
                   {project.directory && (
                     <p dir="auto" className="truncate font-mono text-xs text-muted-foreground">
-                      {project.directory}
+                      <Ltr>{project.directory}</Ltr>
                     </p>
                   )}
                 </div>
@@ -101,8 +104,8 @@ export function Home() {
                     params={{ projectId: project.id }}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-accent-line/35 bg-accent-line/15 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent-line/30"
                   >
-                    <span>Open Planner</span>
-                    <ArrowUpRight aria-hidden className="size-3.5" />
+                    <span>{t('openPlanner')}</span>
+                    <ArrowUpRight aria-hidden className="size-3.5 rtl:-scale-x-100" />
                   </Link>
                   <Link
                     to="/projects/$projectId/workspace"
@@ -110,7 +113,7 @@ export function Home() {
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-input-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-accent-line/35 hover:text-foreground"
                   >
                     <Compass aria-hidden className="size-3.5 text-accent-line" />
-                    <span>Design &amp; Map</span>
+                    <span>{t('designMap')}</span>
                   </Link>
                 </div>
               </Panel>

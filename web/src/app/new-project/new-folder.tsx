@@ -8,7 +8,9 @@ import { createDir } from '@/api/directories'
 import { directoryKeys } from '@/api/directories'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { newProjectMessages } from './messages'
 
 export function NewFolder({
   parent,
@@ -17,6 +19,7 @@ export function NewFolder({
   parent: string
   onCreated: (path: string) => void
 }) {
+  const t = useMessages(newProjectMessages)
   const queryClient = useQueryClient()
   const [name, setName] = useState<string | null>(null)
   const create = useMutation({
@@ -36,10 +39,10 @@ export function NewFolder({
           create.reset()
           setName('')
         }}
-        className="flex w-full items-center gap-2 border-t border-border px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="flex w-full items-center gap-2 border-t border-border px-3 py-2 text-start text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <FolderPlus className="size-3.5" />
-        New folder here
+        {t('newFolderHere')}
       </button>
     )
   }
@@ -53,8 +56,8 @@ export function NewFolder({
       <div className="flex items-center gap-2">
         <Input
           autoFocus
-          aria-label="New folder name"
-          placeholder="Folder name"
+          aria-label={t('newFolderName')}
+          placeholder={t('folderName')}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
@@ -71,10 +74,10 @@ export function NewFolder({
           className="h-7 text-xs"
         />
         <Button type="button" size="sm" onClick={submit} disabled={create.isPending}>
-          Create
+          {t('createFolder')}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => setName(null)}>
-          Cancel
+          {t('cancel')}
         </Button>
       </div>
       {create.isError && <ErrorLine error={create.error} />}

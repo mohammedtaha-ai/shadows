@@ -9,11 +9,14 @@ import { waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import { projectsQuery } from '@/api/projects'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { Ltr, useMessages } from '@/i18n'
+import { sidebarMessages } from './messages'
 import { useOpenProjects } from './open-projects'
 import { ThreadList } from './thread-list'
 import { WorkflowList } from './workflow-list'
 
 export function ProjectList({ filter = '' }: { filter?: string }) {
+  const t = useMessages(sidebarMessages)
   // The hidden assistant project belongs to the AYLUL workspace.
   const query = useQuery(projectsQuery)
   const allProjects = query.data?.filter((p) => !p.assistant)
@@ -25,13 +28,13 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
   const { projectId, threadId, workflowId } = useParams({ strict: false })
   const { isOpen, toggle } = useOpenProjects(projectId)
 
-  if (query.isPending) return <SkeletonContent label="Loading project list…" className="px-2" />
+  if (query.isPending) return <SkeletonContent label={t('loadingProjects')} className="px-2" />
   if (allProjects === undefined || projects === undefined) return null
   if (allProjects.length === 0) {
-    return <EmptyLine>No projects yet.</EmptyLine>
+    return <EmptyLine>{t('noProjects')}</EmptyLine>
   }
   if (projects.length === 0) {
-    return <EmptyLine>No matching projects.</EmptyLine>
+    return <EmptyLine>{t('noMatching')}</EmptyLine>
   }
 
   return (
@@ -56,11 +59,11 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
               {open && (
                 <>
                   <Link to="/projects/$projectId/waiting" params={{ projectId: project.id }}
-                    className="ml-6 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+                    className="ms-6 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
                     activeProps={{ 'aria-current': 'page', className: 'pill-active font-medium text-sidebar-foreground' }}>
                     <Clock className="size-3.5 shrink-0" aria-hidden />
-                    Waiting for you
-                    {waiting > 0 && <span className="ml-auto rounded-full bg-warning/15 px-1.5 text-warning">{waiting}</span>}
+                    {t('waitingForYou')}
+                    {waiting > 0 && <span className="ms-auto rounded-full bg-warning/15 px-1.5 text-warning">{waiting}</span>}
                   </Link>
                   <ThreadList
                     projectId={project.id}
@@ -72,10 +75,10 @@ export function ProjectList({ filter = '' }: { filter?: string }) {
                   />
                   <SettingsLink projectId={project.id} />
                   <Link to="/projects/$projectId/workspace" params={{ projectId: project.id }}
-                    className="ml-6 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-all hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+                    className="ms-6 flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-all hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
                     activeProps={{ 'aria-current': 'page', className: 'pill-active font-medium text-sidebar-foreground' }}>
                     <Layers className="size-3.5 shrink-0 text-accent-line/80" aria-hidden />
-                    Workspace
+                    {t('workspace')}
                   </Link>
                 </>
               )}
@@ -114,6 +117,7 @@ function ProjectRow({
   onToggle: () => void
 }) {
   const Icon = open ? FolderOpen : Folder
+  const t = useMessages(sidebarMessages)
   return (
     <div
       className={cn(
@@ -131,7 +135,7 @@ function ProjectRow({
           aria-expanded={open}
           aria-controls={sectionId}
           className={cn(
-            'flex min-w-0 flex-1 items-start gap-2 rounded-xl py-2 ps-2 pe-8 text-left',
+            'flex min-w-0 flex-1 items-start gap-2 rounded-xl py-2 ps-2 pe-8 text-start',
             open || current ? 'font-medium text-sidebar-foreground' : 'text-muted-foreground',
           )}
         >
@@ -139,7 +143,7 @@ function ProjectRow({
             aria-hidden
             className={cn(
               'mt-0.5 size-4 shrink-0 text-faint-foreground transition-transform duration-150',
-              open && 'rotate-90 text-accent-line',
+              open ? 'rotate-90 text-accent-line' : 'rtl:-scale-x-100',
             )}
           />
           <Icon
@@ -155,11 +159,11 @@ function ProjectRow({
             </span>
             {project.directory != null && (
               <span className="block truncate font-mono text-2xs font-normal text-faint-foreground">
-                {project.directory}
+                <Ltr>{project.directory}</Ltr>
               </span>
             )}
           </span>
-          {waiting > 0 && <span role="img" aria-label="Waiting for you"
+          {waiting > 0 && <span role="img" aria-label={t('waitingForYou')}
             className="mt-1.5 size-2 shrink-0 rounded-full bg-warning" />}
         </button>
         {/* The only way to add a conversation: it opens a draft, and the
@@ -167,9 +171,9 @@ function ProjectRow({
         <Link
           to="/projects/$projectId/new"
           params={{ projectId: project.id }}
-          aria-label={`New conversation in ${project.name}`}
-          title="New conversation"
-          className="absolute top-1.5 right-1.5 rounded-lg p-1 text-faint-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-accent/30 hover:text-sidebar-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
+          aria-label={t('newConversationIn', { name: project.name })}
+          title={t('newConversation')}
+          className="absolute top-1.5 end-1.5 rounded-lg p-1 text-faint-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-accent/30 hover:text-sidebar-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <Plus aria-hidden className="size-3.5" />
         </Link>
@@ -178,22 +182,23 @@ function ProjectRow({
 }
 
 function SettingsLink({ projectId }: { projectId: string }) {
+  const t = useMessages(sidebarMessages)
   const isSelected = useLocation().pathname === `/projects/${projectId}/settings`
   return (
-    <div className="mb-1 ml-4 border-l border-sidebar-border/80 pl-2">
+    <div className="mb-1 ms-4 border-s border-sidebar-border/80 ps-2">
       <Link
         to="/projects/$projectId/settings"
         params={{ projectId }}
         aria-current={isSelected ? 'page' : undefined}
         className={cn(
-          'flex items-center gap-2 rounded-r-lg border-l-2 px-2.5 py-1.5 text-xs transition-all',
+          'flex items-center gap-2 rounded-e-lg border-s-2 px-2.5 py-1.5 text-xs transition-all',
           isSelected
             ? 'border-accent-line bg-secondary/90 font-medium text-secondary-foreground'
             : 'border-transparent text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
         )}
       >
         <Settings className="size-3.5 shrink-0" aria-hidden />
-        Project settings
+        {t('projectSettings')}
       </Link>
     </div>
   )
