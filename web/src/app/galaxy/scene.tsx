@@ -411,6 +411,9 @@ function Picking({ layout, faded, onPicker }: SceneProps) {
   return null
 }
 
+const move = (element: HTMLElement, x: number, y: number) => { element.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)` }
+const reveal = (element: HTMLElement, show: boolean) => { element.style.visibility = show ? 'visible' : 'hidden' }
+
 /** Puts each label the page rendered over its body, dropping the ones that would cover a more important one. */
 function Labels({ layout, labels, faded, focus, covered }: SceneProps) {
   const { size, camera, invalidate } = useThree()
@@ -448,10 +451,10 @@ function Labels({ layout, labels, faded, focus, covered }: SceneProps) {
         show = forced || (free && !taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]))
         if (show) {
           taken.push(box)
-          element.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
+          move(element, left, top)
         }
       }
-      element.style.visibility = show ? 'visible' : 'hidden'
+      reveal(element, show)
     }
   })
   return null
