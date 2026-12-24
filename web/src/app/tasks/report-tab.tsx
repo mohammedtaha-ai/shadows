@@ -1,3 +1,4 @@
+import { plainModel } from '@/api/model-groups'
 import { useLocation } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -29,7 +30,7 @@ function AttemptEntry({ a, linked, usage }: { a: Attempt; linked: boolean; usage
         <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span className="text-sm font-semibold text-foreground">Attempt {a.number}</span>
           <span className="rounded-full border border-accent-line/25 bg-accent-line/10 px-2 py-0.5 text-xs font-medium text-accent-line">{attemptLabel(a)}</span>
-          <span className="text-xs text-muted-foreground">Model: <span className="font-mono text-foreground">{a.model}</span></span>
+          <span className="text-xs text-muted-foreground">Model: <span className="font-mono text-foreground">{plainModel(a.model)}</span></span>
         </span>
         <span className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-1.5 text-xs font-medium text-foreground">
           {open ? 'Hide details' : 'Show details'}

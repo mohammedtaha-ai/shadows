@@ -12,6 +12,7 @@ import { AccountSection } from './sections/account'
 import { DesktopPreferencesControls } from './desktop-preferences'
 import { desktopSettingsSections } from '@/app/desktop'
 import { ProvidersSection } from './sections/providers'
+import { RoleModelsSection } from './sections/role-models'
 import { AgentsSection } from './sections/agents'
 import { ExternalAgentsSection } from './sections/external-agents'
 import { UsageSection } from './sections/usage'
@@ -21,7 +22,7 @@ import { useCloseSettings, useOpenSettings } from '@/app/navigation'
 
 // A section with a half-filled form reports it, so nothing but its own Save or Cancel leaves it.
 const CONTENT: Partial<Record<SectionId, ComponentType<{ onUnsavedChange?: (unsaved: boolean) => void }>>> = {
-  general: GeneralSection, account: AccountSection, providers: ProvidersSection, clis: ClisSection, agents: AgentsSection,
+  general: GeneralSection, account: AccountSection, providers: ProvidersSection, 'role-models': RoleModelsSection, clis: ClisSection, agents: AgentsSection,
   'external-agents': ExternalAgentsSection, usage: UsageSection, code: CodeSection, advanced: AdvancedSection,
   window: DesktopPreferencesControls, voice: VoiceSection,
   ...Object.fromEntries(desktopSettingsSections.map(section => [section.id, section.content])),

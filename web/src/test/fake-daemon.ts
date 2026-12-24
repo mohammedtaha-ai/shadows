@@ -165,6 +165,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'PUT /api/aylul/providers/p': saveFakeProvider,
     'POST /api/aylul/providers/fixture-provider/test': { ok: true, listed: false, models: [] },
     'GET /api/harnesses': o.harnesses ?? [claudeHarness, codexHarness],
+    'GET /api/role-models': { general: { planner: null, designer: null, executor: null }, project: null },
     'GET /api/harnesses/claude-code/catalog': {
       harness: 'claude-code',
       models: [

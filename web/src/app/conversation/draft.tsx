@@ -16,6 +16,7 @@ import type { ThreadPlanningAnchor } from '@/api/planning-context'
 import { planVersionsQuery, plansQuery } from '@/api/workflows'
 import { projectsQuery } from '@/api/projects'
 import { agentsQuery, providersQuery, type Provider } from '@/api/aylul-profiles'
+import { roleModelOf, roleModelsQuery } from '@/api/role-models'
 import { ErrorLine } from '../error-line'
 import { draftSession } from './draft-session'
 import { useFirstSend } from './first-send'
@@ -58,9 +59,13 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
 }) {
   const navigate = useNavigate()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
-  const [picked, setHarness] = useState(DEFAULT_HARNESS)
+  const [picked, setHarness] = useState<string | null>(null)
+  const [pickedRole, setRole] = useState(initialDesign ? 'ui_ux' : 'planner')
   // AYLUL's project runs on `aylul` alone.
-  const harness = profile !== undefined || project?.assistant === true ? AYLUL_HARNESS : picked
+  const assistant = profile !== undefined || project?.assistant === true
+  const roleModels = useQuery({ ...roleModelsQuery(projectId), enabled: !assistant && project !== undefined })
+  const startsOn = assistant ? null : roleModelOf(roleModels.data, pickedRole === 'planner' ? 'planner' : 'designer')
+  const harness = assistant ? AYLUL_HARNESS : picked ?? startsOn?.harness ?? DEFAULT_HARNESS
   const harnesses = useQuery(harnessesQuery)
   const info = harnesses.data?.find((h) => h.kind === harness)
   const label = info?.label ?? harness
@@ -68,8 +73,11 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
   const models = catalog.data?.models
   const allowed = project?.allowed_modes[harness]
   const policy = harnesses.data === undefined ? undefined : policyOf(harnesses.data, harness)
-  const ready = useMemo(() => draftSession(policy, allowed, provider, defaultModel, models, info?.remembered),
-    [policy, allowed, provider, defaultModel, models, info?.remembered])
+  // The role's own model where one was chosen and the CLI still offers it, else the one used last.
+  const starts = startsOn?.harness === harness && models?.some(model => model.id === startsOn.model) ? startsOn : info?.remembered
+  const settled = assistant || !roleModels.isPending
+  const ready = useMemo<SessionView>(() => settled ? draftSession(policy, allowed, provider, defaultModel, models, starts) : { state: 'connecting' },
+    [settled, policy, allowed, provider, defaultModel, models, starts])
   // Without the harness list no mode is offered; the composer shows why. A failed
   // refetch over a list already read keeps that list's policy.
   const session: SessionView =
@@ -77,7 +85,6 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       ? { state: 'failed', error: harnesses.error, retry: () => void harnesses.refetch() }
       : ready
   const projectDraft = harness !== AYLUL_HARNESS
-  const [pickedRole, setRole] = useState(initialDesign ? 'ui_ux' : 'planner')
   const role = projectDraft ? pickedRole : 'planner'
   const roles = useQuery({ ...conversationRolesQuery(projectId), enabled: projectDraft && project !== undefined })
   const meta = roles.data?.roles.find(r => r.id === role)
