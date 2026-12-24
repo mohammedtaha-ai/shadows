@@ -36,7 +36,8 @@ pub use core_grants::{ApprovalRequest, ApprovedBy, Approver, PlannerApprover, Wr
 pub use app::CoreParts;
 pub use app::{AppCore, StartConfig};
 pub use codebase::{
-    ActiveHold, Asker, Codebase, CodebaseConfig, IndexState, ProjectLink, ProjectStatus, Skipped,
+    ActiveHold, Asker, CodeSymbol, Codebase, CodebaseConfig, IndexState, ProjectLink,
+    ProjectStatus, Skipped, SymbolMatch, SymbolQuery,
 };
 // `StorageError`, `StartError` and `DirectoryError` are what `CoreError`
 // carries, which each adapter maps.
@@ -182,9 +183,9 @@ pub use project_state::{
 };
 
 pub use code_record::{
-    BuildState, CodeRecord, CodeRecordError, Confirmation, ElementEntry, ElementState, ElementTask,
-    FileEntry, FileTask, Live, Owner, Rank, SymbolEntry, UnrecordedFile, UnrecordedSymbol, UseLine,
-    UsesLive, WhereAnswer, WhereEntry,
+    BuildState, CodeFile, CodeHit, CodeOutline, CodeRecord, CodeRecordError, CodeSymbols,
+    Confirmation, ElementEntry, ElementState, ElementTask, FileEntry, FileTask, FolderCount, Live,
+    OutlineFile, OwnedSymbol, Owner, Rank, SymbolEntry, UseLine, UsesLive, WhereAnswer, WhereEntry,
 };
 
 pub use core_design::{LayoutLayer, LayoutPart, OwnedVia, PathOwner, ProjectLayout, RuleText};

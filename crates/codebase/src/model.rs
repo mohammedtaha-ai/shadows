@@ -252,3 +252,65 @@ pub struct AddedServer {
     /// The file extensions it reads, each starting with `.`.
     pub extensions: Vec<String>,
 }
+
+/// One definition the index holds, or a whole file (`kind` is `file`).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+pub struct CodeSymbol {
+    /// Relative to the project's folder, with '/'.
+    pub path: String,
+    pub name: String,
+    /// `file`, `function`, `method`, `class`, `struct`, `table`, `route`, …
+    pub kind: String,
+    /// The definitions it is inside, outermost first, joined with a dot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parent: Option<String>,
+    /// One-based.
+    pub line: u32,
+    pub end_line: u32,
+    /// The declaration without its body; empty for a file.
+    pub signature: String,
+    /// The first line of its doc comment.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Other files may use it, as its language says it.
+    pub public: bool,
+    /// It is a test, or stands in a test file.
+    pub test: bool,
+}
+
+/// How a search of the index matched, best first.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, utoipa::ToSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SymbolMatch {
+    /// The question is its name or its path.
+    Exact,
+    /// Every word is in its name.
+    Name,
+    /// Every word is in its name, what it is inside, or its path.
+    Place,
+    /// Every word is in one of those, its signature or its doc.
+    Text,
+    /// Some of the words are.
+    Some,
+}
+
+/// What a caller asks the index: words, a name or a path.
+#[derive(Debug, Clone)]
+pub struct SymbolQuery {
+    /// Empty for every symbol under `prefix`, in path order.
+    pub query: String,
+    /// Only files at or under this path.
+    pub prefix: String,
+    pub limit: u16,
+}
+
+/// The index's answer, and how complete the index is.
+#[derive(Debug, Clone)]
+pub struct SymbolHits {
+    pub index: IndexState,
+    /// Best first.
+    pub hits: Vec<(SymbolMatch, CodeSymbol)>,
+    pub more: bool,
+}

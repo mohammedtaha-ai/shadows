@@ -1,4 +1,5 @@
-//! CodeRecord's translation for the Planner: where a topic is in the project.
+//! CodeRecord's translation for agents: where a topic is in the project, and what a
+//! file or a folder holds.
 use super::{
     refusal::{Refusal, answer},
     server::Shadows,
@@ -13,27 +14,35 @@ use shadows_core::{CodeRecord, Grant};
 #[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CodeWhereArgs {
-    /// One short thing, one to three words: a name the person used (login), a path
-    /// (backend/auth), a symbol, or an element id or name. Never a sentence: call again for
-    /// each thing.
+    /// What you look for, in a few words of English ("report sending"), or a symbol
+    /// (ReportService.send), a path (backend/auth), a URL a route answers (/reports), or an
+    /// element id or name.
     topic: String,
+}
+
+#[derive(Debug, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CodeOutlineArgs {
+    /// A file or a folder, relative to the project's folder. Leave it empty for the whole
+    /// project.
+    #[serde(default)]
+    path: String,
 }
 
 /// The tool's description. Its budget is CodeRecord's, read from its constants, so the
 /// text cannot drift from what `code_where` spends.
 fn code_where_description() -> String {
     format!(
-        "Ask where something is in this project before you name a file, a table or a screen. \
-         Ask one short thing per call, one to three words: a name the person used (login), a \
-         path (backend/auth), a symbol, or an element id or name. Make several calls rather \
-         than one with a sentence: every word of a topic must meet in one file or one symbol, \
-         so an empty answer to a long topic is not \"nothing there\"; ask again with each \
-         thing alone. Shadows answers from its record first: each file with the plans and \
-         tasks that made it, its symbols and their contracts, the elements and their states. \
-         Then the language servers confirm: each symbol's line now and who uses it, by part \
-         and layer. Within {asks} asks and {secs} seconds; what they did not reach is marked \
-         unchecked. Files no contract names are listed as not in the record. Ask it before \
-         you read a file yourself; read only what it does not answer.",
+        "Where something is in this project. Ask it before you search or open files: Shadows \
+         keeps an index of what every file defines, whoever wrote it. `code` lists the files \
+         that match now, best first, each with the part and layer it belongs to and the \
+         symbols that matched, with kind, signature and lines. `matched` says how well: \
+         exact, name (every word is in the name), place (the name with its path), text (the \
+         signature or comment), some (only some of the words: a guess). `entries` adds what \
+         done tasks recorded, with who uses each symbol, and the designed tables and screens; \
+         the language servers confirm those within {asks} asks and {secs} seconds. An empty \
+         answer means no name, path or comment holds the words: try the other word the code \
+         may use (login, sign in, auth). `index_note` says when files are still being read.",
         asks = CodeRecord::WHERE_MAX_ASKS,
         secs = CodeRecord::WHERE_LIVE_SECS,
     )
@@ -52,6 +61,27 @@ impl Shadows {
                 .code_record()
                 .code_where(&grant.project_id, &args.topic)
                 .await
+                .map_err(Refusal::from),
+        )
+    }
+
+    #[tool(
+        description = "What one file or folder holds, without opening it: each symbol's lines, \
+                       kind, signature and first comment line. A file lists everything in it; a \
+                       folder lists what each file shares, and a big one counts its folders. \
+                       Then read only the lines you need."
+    )]
+    async fn code_outline(
+        &self,
+        Extension(grant): Extension<Grant>,
+        Parameters(args): Parameters<CodeOutlineArgs>,
+    ) -> CallToolResult {
+        answer(
+            self.core
+                .code_record()
+                .code_outline(&grant.project_id, &args.path)
+                .await
+                .map(|outline| outline.text())
                 .map_err(Refusal::from),
         )
     }

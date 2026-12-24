@@ -25,6 +25,8 @@ pub(super) struct Block {
     pub cuts: Vec<String>,
     /// The code record layer; none where no record was read.
     pub record: Option<Record>,
+    /// What the project's files define now; none where no index was read.
+    pub map: Option<super::map::MapText>,
 }
 
 /// The code record's lines, kept in groups so its cuts shorten them in order.
@@ -73,8 +75,7 @@ impl Record {
         "## Code record (what done tasks built, from the record; no language server asked)";
     const USE: &str = "Plan from it. Ask code_where for a symbol's line now, its uses, \
         or what this block cut; read a file only for what neither gives.";
-    const EMPTY: &str = "No code recorded yet: no done task has recorded a file. Read the files \
-        the plan touches.";
+    const EMPTY: &str = "No done task has recorded a file yet.";
 
     fn is_empty(&self) -> bool {
         self.groups.is_empty() && self.gaps.is_empty()
@@ -306,17 +307,23 @@ impl Block {
             let cuts = record.cut(record_budget);
             self.cuts.extend(cuts);
         }
+        if let Some(map) = &mut self.map {
+            self.cuts.append(&mut map.cuts);
+        }
+        let map = self.map.as_ref().map(|m| m.text.as_str()).unwrap_or_default();
         let index = self.index_text();
         let detail = self.detail_text();
         let record = self.record_text();
         let metadata = self.metadata_text();
-        // The code record counts with the index: both go with every context, anchored or not.
-        let index_tokens = super::budget::Budget::estimate(&format!("{index}{record}{metadata}"));
+        // The code record and the code map count with the index: all three go with every
+        // context, anchored or not.
+        let index_tokens =
+            super::budget::Budget::estimate(&format!("{index}{record}{map}{metadata}"));
         let detail_tokens = super::budget::Budget::estimate(&detail);
         let index_over =
             (super::budget::Budget::estimate(&format!("{index}{metadata}")) - index_budget).max(0);
         let record_over = (super::budget::Budget::estimate(&record) - record_budget).max(0);
-        let text = format!("{index}{detail}{record}{metadata}");
+        let text = format!("{index}{detail}{record}{map}{metadata}");
         CarriedContext {
             digest: format!("{:x}", Sha256::digest(text.as_bytes())),
             text,

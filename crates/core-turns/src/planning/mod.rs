@@ -1,6 +1,7 @@
 //! Planning context compiled through its design, plan and code record owners.
 mod block;
 mod budget;
+mod map;
 
 use crate::{Turns, TurnsError};
 use block::{Record, RecordFile, RecordGroup, RecordSymbol, SourceScope};
@@ -10,6 +11,7 @@ use core_harness::CarriedContext;
 use core_plans::{PlanId, Plans};
 use core_projects::ProjectId;
 use core_threads::ThreadId;
+use std::collections::HashSet;
 
 impl Turns {
     pub async fn planning_context(
@@ -38,6 +40,7 @@ impl Turns {
                     budget::INDEX_TOKENS,
                     budget::DETAIL_TOKENS,
                     budget::RECORD_TOKENS,
+                    budget::MAP_TOKENS,
                 ],
             )
             .await?,
@@ -48,16 +51,17 @@ impl Turns {
 pub struct Planning;
 
 impl Planning {
-    /// `budgets`: the index's, the detail's and the code record's, in estimated tokens.
+    /// `budgets`: the index's, the detail's, the code record's and the code map's, in
+    /// estimated tokens.
     pub async fn compile(
         design: &Design,
         plans: &Plans,
         code_record: &CodeRecord,
         thread: &ThreadId,
         project: &ProjectId,
-        budgets: [i64; 3],
+        budgets: [i64; 4],
     ) -> Result<CarriedContext, TurnsError> {
-        let [index_budget, detail_budget, record_budget] = budgets;
+        let [index_budget, detail_budget, record_budget, map_budget] = budgets;
         let mut block = block::Block::default();
         let vision = design.vision(project).await?;
         block.source("vision", project.as_str(), vision.revision);
@@ -159,6 +163,16 @@ impl Planning {
         // The count of done marks versions the record, so a new mark re-sends it.
         block.source("code_record", project.as_str(), i64::from(digest.marks));
         block.record = Some(Self::record(&digest));
+        // A file the record shows is not shown twice.
+        let shown: HashSet<&str> = (digest.parts.iter().flat_map(|part| &part.files))
+            .chain(&digest.unowned)
+            .map(|file| file.path.as_str())
+            .collect();
+        let map = code_record
+            .code_map(project, &shown)
+            .await
+            .map_err(Self::record_error)?;
+        block.map = Some(map::MapText::of(&map, !shown.is_empty(), map_budget));
         Ok(block.finish(index_budget, detail_budget, record_budget))
     }
 
@@ -167,6 +181,7 @@ impl Planning {
             CodeRecordError::Storage(error) => error.into(),
             CodeRecordError::Design(error) => error.into(),
             CodeRecordError::InvalidTopic(why) => TurnsError::InvalidCommand(why),
+            CodeRecordError::Code(error) => error.into(),
         }
     }
 

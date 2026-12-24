@@ -34,6 +34,7 @@ const THREAD_TOOLS: &[&str] = &[
     "mockup_file",
     "project_state",
     "code_where",
+    "code_outline",
     "workspace_get",
     "project_files",
     "project_refresh",
@@ -64,7 +65,7 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 49] = [
+const PROJECT_TOOLS: [&str; 50] = [
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -93,6 +94,7 @@ const PROJECT_TOOLS: [&str; 49] = [
     "design_elements",
     "project_state",
     "code_where",
+    "code_outline",
     "project_files",
     "project_refresh",
     "task_ready",
@@ -120,9 +122,11 @@ const PROJECT_TOOLS: [&str; 49] = [
 /// contract and the code it needs, and reports the commit it made or the
 /// contract conflict that stops it. It has no fresh `task_context`, so it
 /// never reads a layout its attempt was not given.
-const EXECUTOR_TOOLS: [&str; 6] = [
+const EXECUTOR_TOOLS: [&str; 8] = [
     "task_brief",
     "task_question",
+    "code_where",
+    "code_outline",
     "code_lsp",
     "task_report",
     "task_conflict",
@@ -137,6 +141,8 @@ impl Grants {
                 "design_screens",
                 "design_screen_context",
                 "project_files",
+                "code_where",
+                "code_outline",
                 "code_read",
                 "code_lsp",
                 "mockup_targets",
@@ -159,6 +165,8 @@ impl Grants {
                 "design_screens",
                 "design_screen_context",
                 "project_files",
+                "code_where",
+                "code_outline",
                 "code_read",
                 "code_lsp",
                 "mockup_targets",

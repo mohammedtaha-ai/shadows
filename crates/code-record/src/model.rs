@@ -191,20 +191,201 @@ pub enum Rank {
     Words,
 }
 
-/// The answer to one question, record first.
+/// The answer to one question: the code as it is now, then the record.
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct WhereAnswer {
     pub topic: String,
-    /// Ranked, at most 20.
+    /// What the files hold now, from the symbol index, best file first, at most 12.
+    pub code: Vec<CodeFile>,
+    /// More matched than `code` lists.
+    pub code_more: bool,
+    /// How complete the index is.
+    pub index: codebase::IndexState,
+    /// What a reader must know of an index that is not whole.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub index_note: Option<String>,
+    /// What done tasks recorded, and the designed elements: ranked, at most 20.
     pub entries: Vec<WhereEntry>,
     pub entries_more: u32,
-    pub not_in_record: Vec<UnrecordedFile>,
-    pub not_in_record_more: u32,
     /// Language-server asks spent.
     pub asked: u32,
     /// Why the live half stopped early, when it did.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub budget: Option<String>,
+}
+
+/// One file the index found for a topic.
+#[derive(Debug, Clone, PartialEq, Serialize, ToSchema)]
+pub struct CodeFile {
+    pub path: String,
+    /// How its best hit matched.
+    pub matched: codebase::SymbolMatch,
+    /// The part and layer it belongs to now; none before a map covers it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<Owner>,
+    /// The first line of what the file says of itself.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// The last done task that wrote it, with its purpose.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recorded: Option<FileTask>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// The symbols that matched, best first; empty when only the file did.
+    pub symbols: Vec<CodeHit>,
+    pub symbols_more: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct CodeHit {
+    /// With what it is inside: `ReportService.send`.
+    pub name: String,
+    pub kind: String,
+    /// One-based, first and last.
+    pub line: u32,
+    pub end_line: u32,
+    /// The declaration without its body.
+    pub signature: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+}
+
+/// The index's symbols for a query or a prefix, best first.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct CodeSymbols {
+    pub index: codebase::IndexState,
+    pub symbols: Vec<OwnedSymbol>,
+    pub more: bool,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct OwnedSymbol {
+    pub matched: codebase::SymbolMatch,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<Owner>,
+    #[serde(flatten)]
+    pub symbol: codebase::CodeSymbol,
+}
+
+/// What a file or a folder holds, without a body.
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct CodeOutline {
+    pub path: String,
+    pub index: codebase::IndexState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// In path order.
+    pub files: Vec<OutlineFile>,
+    /// The folders of a big folder, counted instead of listed.
+    pub folders: Vec<FolderCount>,
+}
+
+#[derive(Debug, Clone, Serialize, ToSchema)]
+pub struct OutlineFile {
+    pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub owner: Option<Owner>,
+    pub lines: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// In file order: all of them for one file, the shared ones for a folder's.
+    pub symbols: Vec<codebase::CodeSymbol>,
+    /// Private, test or cut symbols not listed.
+    pub symbols_more: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct FolderCount {
+    pub path: String,
+    pub files: u32,
+    pub symbols: u32,
+}
+
+impl CodeOutline {
+    /// The outline as an agent reads it: a line per file, folder and symbol,
+    /// a third of the same facts as JSON.
+    pub fn text(&self) -> String {
+        let mut out = Vec::new();
+        out.extend(self.note.clone());
+        for folder in &self.folders {
+            out.push(format!(
+                "{}/ · {} files, {} symbols",
+                folder.path, folder.files, folder.symbols
+            ));
+        }
+        for file in &self.files {
+            let mut line = format!("{} ({} lines)", file.path, file.lines);
+            if let Some(owner) = &file.owner {
+                line.push_str(&format!(" · part {}", owner.part_title));
+                if let Some(layer) = &owner.layer {
+                    line.push_str(&format!(", layer {layer}"));
+                }
+            }
+            if let Some(doc) = &file.doc {
+                line.push_str(&format!(" — {doc}"));
+            }
+            out.push(line);
+            for s in &file.symbols {
+                let depth = s.parent.as_ref().map_or(0, |p| p.split('.').count());
+                let doc = s.doc.as_ref().map(|d| format!(" — {d}")).unwrap_or_default();
+                // Go, C++ and Rust write a type's methods outside it.
+                let inside = match &s.parent {
+                    Some(parent) => format!("[{parent}] "),
+                    None => String::new(),
+                };
+                out.push(format!(
+                    "{}{}-{} {} {inside}{}{doc}",
+                    "  ".repeat(depth + 1),
+                    s.line,
+                    s.end_line,
+                    s.kind,
+                    if s.kind == "route" { &s.name } else { &s.signature },
+                ));
+            }
+            if file.symbols_more > 0 {
+                out.push(format!(
+                    "  [{} private, test or cut: code_outline {}]",
+                    file.symbols_more, file.path
+                ));
+            }
+        }
+        out.join("\n")
+    }
+}
+
+/// The whole project in short, for a planning context.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CodeMap {
+    pub index: codebase::IndexState,
+    /// The map's parts that hold files, in map order, then folders by path.
+    pub groups: Vec<MapGroup>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapGroup {
+    /// None for a folder no part owns.
+    pub part_id: Option<core_design::PartId>,
+    /// The part's title, or the folder.
+    pub title: String,
+    pub folder: String,
+    /// The file that says most first.
+    pub files: Vec<MapFile>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapFile {
+    pub path: String,
+    pub doc: Option<String>,
+    pub symbols: Vec<MapSymbol>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct MapSymbol {
+    pub name: String,
+    pub kind: String,
+    pub signature: String,
+    /// The shared methods written under it in this file.
+    pub members: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -316,21 +497,6 @@ pub struct ElementEntry {
     pub rank: Rank,
     pub element: core_design::DesignElement,
     pub state: ElementState,
-}
-
-/// A file that matches the topic and that no done task's contract names.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
-pub struct UnrecordedFile {
-    pub path: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub owner: Option<Owner>,
-    pub symbols: Vec<UnrecordedSymbol>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
-pub struct UnrecordedSymbol {
-    pub name: String,
-    pub line: u32,
 }
 
 /// What the project's done tasks built, read from the record alone (no

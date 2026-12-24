@@ -729,6 +729,7 @@ impl From<code_record::CodeRecordError> for CoreError {
                 message,
             },
             CodeRecordError::Design(error) => error.into(),
+            CodeRecordError::Code(error) => error.into(),
             CodeRecordError::Storage(error) => error.into(),
         }
     }
