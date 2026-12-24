@@ -1,0 +1,105 @@
+// One job: the work going on behind the conversation: executors, the session's own tasks and rechecks.
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import { cn } from 'cn'
+import { Activity, ListChecks } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { invalidateRuns, lastRecheckQuery, projectExecutionsQuery, stopAttempt, type AttemptState, type ProjectExecution } from '@/api/runs'
+import { taskLabel } from '@/api/task-label'
+import { plansQuery } from '@/api/workflows'
+import { BackgroundTasks, duration, StopExecutor } from '@/app/conversation'
+import { useThreadStream, type BackgroundTask } from '@/stream'
+import { ErrorLine } from '../../error-line'
+import { usePanels } from '../panels-context'
+import { type Folds, Quiet, quietLink, Rows, rowButton, Section } from './section'
+
+/** How many ended executors stay listed. */
+const ENDED = 3
+const STATES: Record<AttemptState, { label: string; dot: string }> = {
+  running: { label: 'Running', dot: 'bg-emerald-500 motion-safe:animate-pulse' },
+  committed: { label: 'Committed', dot: 'bg-emerald-500/60' },
+  stopped: { label: 'Stopped', dot: 'bg-faint-foreground' },
+  interrupted: { label: 'Interrupted', dot: 'bg-warning' },
+  failed: { label: 'Failed', dot: 'bg-destructive' },
+}
+
+export function TasksSection(props: { projectId: string; threadId?: string; folds: Folds }) {
+  return props.threadId === undefined ? <Tasks {...props} /> : <ConversationTasks {...props} threadId={props.threadId} />
+}
+
+function ConversationTasks(props: { projectId: string; threadId: string; folds: Folds }) {
+  const stream = useThreadStream(props.threadId, undefined, undefined, props.projectId)
+  return <Tasks {...props} session={stream.tasks} />
+}
+
+/** The clock, ticking only while something runs. */
+function useNow(running: boolean): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!running) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [running])
+  return now
+}
+
+function Tasks({ projectId, threadId, folds, session = [] }: {
+  projectId: string; threadId?: string; folds: Folds; session?: readonly BackgroundTask[]
+}) {
+  const { open } = usePanels()
+  const client = useQueryClient()
+  const stop = useMutation({ mutationFn: stopAttempt, onSettled: () => invalidateRuns(client) })
+  const executions = useQuery(projectExecutionsQuery(projectId))
+  const plans = useQuery(plansQuery(projectId)).data ?? []
+  const rechecks = useQueries({ queries: plans.map(plan => lastRecheckQuery(plan.id)) })
+    .flatMap((query, at) => query.data && query.data.finished_at == null ? [{ plan: plans[at]!, batch: query.data }] : [])
+  const rows = executions.data ?? []
+  const live = rows.filter(row => row.state === 'running')
+  const listed: ProjectExecution[] = [...live, ...rows.filter(row => row.state !== 'running').slice(0, ENDED)]
+  const running = live.length + rechecks.length + session.filter(task => task.state === 'running').length
+  const now = useNow(live.length > 0)
+  return (
+    <Section id="tasks" title="Background tasks" icon={Activity} folds={folds} holds={listed.length + rechecks.length + session.length > 0}
+      summary={running > 0 ? <span className="text-success">{running} running</span> : executions.data ? 'Nothing running' : undefined}>
+      {executions.isError && <div className="p-3"><ErrorLine error={executions.error} onRetry={() => void executions.refetch()} /></div>}
+      {stop.error && <div className="p-3 pb-0"><ErrorLine error={stop.error} /></div>}
+      <Rows>
+        {listed.map(row => {
+          const state = STATES[row.state]
+          const end = row.ended_at == null ? now : Date.parse(row.ended_at)
+          return (
+            <li key={row.id} className="flex items-center">
+              <button type="button" className={rowButton} onClick={() => open('executors', row)}>
+                <span aria-hidden className={cn('mx-1 size-2 shrink-0 rounded-full', state.dot)} />
+                <span className="min-w-0 flex-1">
+                  <bdi className="block truncate text-[13px] font-medium">{taskLabel(row.task)} · {row.task_title ?? row.plan_title ?? 'Task'}</bdi>
+                  <span className="block truncate text-xs text-muted-foreground">
+                    {state.label} · <bdi>{row.model}</bdi> · <span className="tabular-nums">{duration(Math.max(0, end - Date.parse(row.started_at)))}</span>
+                  </span>
+                </span>
+              </button>
+              {row.state === 'running' && <span className="pe-3"><StopExecutor task={row.task} busy={stop.isPending && stop.variables === row.id} stop={() => stop.mutate(row.id)} /></span>}
+            </li>
+          )
+        })}
+        {rechecks.map(({ plan, batch }) => (
+          <li key={batch.recheck_id}>
+            <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: plan.id }} search={{}} className={rowButton}>
+              <ListChecks aria-hidden className="size-4 shrink-0 text-accent-line" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-medium">Rechecking done tasks</span>
+                <bdi className="block truncate text-xs text-muted-foreground">{plan.title}</bdi>
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{batch.counts.unfinished} left</span>
+            </Link>
+          </li>
+        ))}
+      </Rows>
+      {threadId !== undefined && session.length > 0 && <div className="border-t border-border/60 p-3">
+        <BackgroundTasks threadId={threadId} tasks={session} />
+      </div>}
+      {rows.length > listed.length && <Quiet><button type="button" className={quietLink} onClick={() => open('executors')}>All executors</button></Quiet>}
+      {executions.data !== undefined && listed.length + rechecks.length + session.length === 0 && <Quiet>Nothing runs in the background.</Quiet>}
+    </Section>
+  )
+}

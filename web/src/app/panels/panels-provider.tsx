@@ -72,7 +72,12 @@ export function PanelsProvider({ narrow, children }: { narrow: boolean; children
     // The button is back on screen only after the panel has let go of a narrow page.
     requestAnimationFrame(() => toggleRef.current?.focus())
   }, [setOpen])
-  const toggle = useCallback(() => setOpen(!layout.open), [setOpen, layout.open])
+  // The first time a session's panel is asked for, it shows what is going on.
+  const first = layouts[session] === undefined && offered.some(panel => panel.id === 'activity')
+  const toggle = useCallback(() => {
+    if (first && !layout.open) open('activity')
+    else setOpen(!layout.open)
+  }, [first, open, setOpen, layout.open])
 
   const available = offered.length > 0
   useEffect(() => {

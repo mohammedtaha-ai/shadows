@@ -10,3 +10,9 @@ export { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-sur
 export { initialTurnState, runningTurn, turnReducer } from './turn-state'
 
 export { StopExecutor } from './stop-executor'
+// What the side panel reads of a conversation.
+export { useEntryHistory } from './use-entry-history'
+export { editsOf } from './file-edits'
+export { BackgroundTasks } from './background-tasks'
+export { ImageZoom } from './image-zoom'
+export { duration } from './subagent-text'
