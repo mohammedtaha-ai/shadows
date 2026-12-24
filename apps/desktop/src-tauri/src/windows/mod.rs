@@ -118,7 +118,7 @@ pub fn setup(
     }
     tauri::tray::TrayIconBuilder::with_id("shadows")
         .icon(tauri::image::Image::new_owned(pixels, 16, 16))
-        .tooltip("Shadows")
+        .tooltip(app.config().product_name.as_deref().unwrap_or("Shadows"))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -142,8 +142,30 @@ pub fn setup(
             _ => (),
         })
         .build(app)?;
-    app.global_shortcut().register("Ctrl+Alt+Shift+F12")?;
+    if app
+        .global_shortcut()
+        .register(restore_shortcut(&app.config().identifier))
+        .is_err()
+    {
+        eprintln!("Restore shortcut unavailable. Use the tray icon to reopen the window.");
+    }
     open_main(app.handle())?;
     (actions.setup)(app.handle());
     Ok(())
+}
+
+fn restore_shortcut(identifier: &str) -> &'static str {
+    match identifier {
+        "app.elon.next" => "Ctrl+Alt+Shift+F11",
+        _ => "Ctrl+Alt+Shift+F12",
+    }
+}
+
+#[test]
+fn next_does_not_claim_the_installed_app_shortcut() {
+    assert_eq!(
+        restore_shortcut("app.shadows.desktop"),
+        "Ctrl+Alt+Shift+F12"
+    );
+    assert_eq!(restore_shortcut("app.elon.next"), "Ctrl+Alt+Shift+F11");
 }

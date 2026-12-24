@@ -65,6 +65,7 @@ export function Composer({
   pointed,
   onPointed,
   agentProfile,
+  elonModel,
   inputRef,
   agentRole,
   heard,
@@ -99,6 +100,7 @@ export function Composer({
   onPointed: (done: PointedTask) => void
   /** The live AYLUL agent whose settings belong to this conversation. */
   agentProfile?: string
+  elonModel?: boolean
   inputRef?: RefObject<HTMLTextAreaElement | null>
 }) {
   const t = useMessages(conversationMessages)
@@ -449,6 +451,7 @@ export function Composer({
           )}</>} />
         <ComposerBar
           harnessLabel={harnessLabel}
+          elonModel={elonModel}
           session={shownSession}
           settings={settings}
           onSettings={choose}

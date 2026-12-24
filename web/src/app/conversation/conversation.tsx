@@ -329,6 +329,7 @@ function Conversation({
           carried={carried}
           harness={harness}
           harnessLabel={label}
+          elonModel={harness === 'aylul' && thread?.profile === 'elon' && agentLabel === 'Elon'}
           session={session}
           running={c.running}
           directory={project?.directory}

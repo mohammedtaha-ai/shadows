@@ -13,6 +13,7 @@ import { useSettingNames } from '@/app/setting-names'
 
 export function ComposerBar({
   harnessLabel,
+  elonModel = false,
   session,
   settings,
   onSettings,
@@ -27,6 +28,7 @@ export function ComposerBar({
   onOpened,
 }: {
   harnessLabel: string
+  elonModel?: boolean
   session: SessionView
   /** `null` until the session has answered. */
   settings: TurnSettings | null
@@ -55,6 +57,8 @@ export function ComposerBar({
       ? {}
       : { open: opened === setting, onOpenChange: (open: boolean) => onOpened(open ? setting : null) }
   const choices = session.state === 'ready' ? session.choices : null
+  // Only rename the menu entry. The wire ID stays unchanged on send, switch and retry.
+  const alias = elonModel ? 'claude-opus-5-6' : null
   const noMode = choices !== null && !choices.modes.some((m) => m.enabled)
 
   return (
@@ -74,7 +78,9 @@ export function ComposerBar({
             <>
               <SettingMenu
                 title={t('model')}
-                options={choices.models}
+                options={alias === null ? choices.models : choices.models.map(option =>
+                  option.id === alias ? { ...option, label: t('elonModel') } : option)}
+                describe={id => id === alias ? id : null}
                 value={settings.model}
                 disabled={changingModel || (sessionless && !selectableModels)}
                 onChange={(model) => onSettings(withModel(choices, settings, model))}

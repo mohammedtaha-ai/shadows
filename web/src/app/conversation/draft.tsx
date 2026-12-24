@@ -220,6 +220,7 @@ function DraftPage({ initialDesign, projectId, planId, profile, provider, defaul
         {projectDraft && <span className="pointer-events-none absolute end-10.5 bottom-full -mb-1 hidden sm:block"><ActivityMark state="idle" size={40} /></span>}
         <Composer
           agentRole={role}
+          elonModel={profile === 'elon' && agentName === 'Elon' && provider?.preset === 'anthropic'}
           to={{ place, draft, planId: role === 'planner' ? planId : undefined, selectableModels: profile !== undefined || (models?.length ?? 0) > 0, draftModels: models }}
           harness={harness}
           harnessLabel={label}

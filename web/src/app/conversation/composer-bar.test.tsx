@@ -12,6 +12,29 @@ import { answers, codexConfigured } from '@/test/fake-daemon'
 import { composer, start, ready, textarea, turnStarts } from '@/test/composer'
 import { choose, menuItem, typeInto, until } from '@/test/test-app'
 
+it.each(['elon', 'work'])('scopes the Elon model name to its own profile (%s)', async (profile) => {
+  const model = 'claude-opus-5-6'
+  const thread = { ...threadFixture, harness: 'aylul', profile }
+  const agent = { slug: profile, name: profile === 'elon' ? 'Elon' : 'Work', provider: 'anthropic', default_model: model, deleted: false }
+  const session = {
+    ...fakeChoices, current: { ...fakeChoices.current, model },
+    models: [{ ...fakeChoices.models[0]!, id: model, label: model }],
+  }
+  const app = await start('/projects/p1/threads/t1', {
+    ...answers({ session }),
+    'GET /api/projects': [{ ...projectFixture, assistant: true }],
+    'GET /api/projects/p1/threads': [thread],
+    'GET /api/threads/t1': thread,
+    'GET /api/aylul/agents': { project_id: 'p1', agents: [agent] },
+  })
+  await until(() => app.text().includes(agent.name) && app.button('Model') !== undefined)
+  expect(app.button('Model')!.textContent).toBe(profile === 'elon' ? 'Elon' : model)
+  act(() => app.button('Model')!.click())
+  await until(() => document.querySelector('[role="menuitemradio"]') !== null)
+  expect(document.querySelector('[role="menuitemradio"]')!.textContent).toContain(model)
+  expect(turnStarts(app)).toBe(0)
+})
+
 it('Add shows Core image refusal and omits project Plugins, folders and connectors', async () => {
   const app = await start('/projects/p1/threads/t1', answers({ session: { ...fakeChoices, capabilities: { image: false, image_reason: 'Images refused by fixture harness' } } }))
   await until(ready(app))
