@@ -1,10 +1,8 @@
 //! Non-streaming GET routes do not commit database writes.
 use super::*;
+use crate::app;
+use crate::plan;
 use serde_json::json;
-#[path = "../fixtures/app.rs"]
-mod app;
-#[path = "../fixtures/plan.rs"]
-mod plan;
 
 /// Covers successful default reads plus required code query arguments.
 /// SSE and optional-query combinations are outside this test's scope.

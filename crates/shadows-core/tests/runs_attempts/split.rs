@@ -105,7 +105,9 @@ async fn a_divided_task_runs_as_its_parts_and_closes_after_them() {
         matches!(again.await, Err(RunsError::SplitRefused(_))),
         "each piece is given once"
     );
-    // Only its own file: the other part may run beside it.
+    // Only its own file: the other part may run beside it. The turn is held, or on a slow machine
+    // it ends before the undo is asked.
+    f.hold();
     let first = runs.start("one".into(), &f.workflow, 1, one).await.unwrap();
     assert_eq!(first.state, AttemptState::Running);
     let sibling = runs.task(&f.workflow, 1, two).await.unwrap().start;
