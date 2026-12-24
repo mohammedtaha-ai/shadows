@@ -40,8 +40,14 @@ exports:
     file: apps/desktop/src/features/companion/renderer/fuming.ts
   - name: readPersona
     file: apps/desktop/src/features/companion/persona.ts
+  - name: readSuccessFace
+    file: apps/desktop/src/features/companion/persona.ts
   - name: watchPersona
     file: apps/desktop/src/features/companion/persona.ts
+  - name: useLaughSticker
+    file: apps/desktop/src/features/companion/LaughSticker.tsx
+  - name: LaughSticker
+    file: apps/desktop/src/features/companion/LaughSticker.tsx
   - name: useAutomaticFace
     file: apps/desktop/src/features/companion/automatic.ts
   - name: createMotion
@@ -81,10 +87,19 @@ obligations:
   - rule: The bound agent's opaque outfit resolves through catalog.outfitOf; unknown ids draw default in the desktop and reusable Companion.
     tested_by: apps/desktop/tests/companion/desktop-window.spec.ts
     test: the companion window draws the state's outfit
-  - rule: The desktop companion is drawn as the stored character (aylul, laughing, fuming or automatic under shadows.companion.persona). A missing or unknown value draws AYLUL, whose drawing does not change.
+  - rule: The desktop companion is drawn as the stored character (aylul, laughing, fuming, automatic or sticker under shadows.companion.persona). A missing or unknown value draws AYLUL, whose drawing does not change.
     tested_by: apps/desktop/tests/companion/persona.spec.ts
     test: the stored character survives a reload and an unknown one draws AYLUL
-  - rule: Automatic draws Laughing while native presence says success and Fuming while it says a turn failed or was interrupted or something is unavailable; everything else, including blocked for connecting, reconnecting, a waiting question or a missing key, and any unlisted status, is AYLUL. It reads only the presence native already sends and calls nothing.
+  - rule: The laugh sticker is laugh-sticker.gif itself in an img, whole and square, with no frame, crop, shadow, ring or dust. It plays on its own and rests on its first frame only while the person has paused motion or the system asks for reduced motion. It lies over the character canvas, which stays mounted and empty and keeps the gestures and the accessible name.
+    tested_by: apps/desktop/tests/companion/persona.spec.ts
+    test: the laugh sticker is the whole square file, unframed and alone, and rests only for pause or reduced motion
+  - rule: The drawn Laughing stands in for the sticker until its file has loaded, and for good when it cannot load.
+    tested_by: apps/desktop/tests/companion/persona.spec.ts
+    test: a sticker that cannot load leaves Laughing in its place
+  - rule: Automatic celebrates with Laughing or the sticker, as stored under shadows.companion.success; missing or unknown is Laughing. The choice does not touch a character picked by hand.
+    tested_by: apps/desktop/tests/companion/persona.spec.ts
+    test: Automatic celebrates with the chosen face, which another window can change meanwhile
+  - rule: Automatic draws its success face while native presence says success and Fuming while it says a turn failed or was interrupted or something is unavailable; everything else, including blocked for connecting, reconnecting, a waiting question or a missing key, and any unlisted status, is AYLUL. It reads only the presence native already sends and calls nothing.
     tested_by: apps/desktop/tests/companion/persona.spec.ts
     test: Automatic laughs at a finished reply, fumes at a failure and is AYLUL otherwise
   - rule: Native says "Core unavailable" while Core is still starting too, so Automatic fumes at that status only once it has lasted longer than a start may take (35 s; native gives a start 30 s). Hearing it again does not start the wait over.
@@ -111,7 +126,7 @@ obligations:
   - rule: A face is drawn from the frame alone and stays inside the 240 px window with its tears or steam.
     tested_by: apps/desktop/tests/companion/persona.spec.ts
     test: each face moves, repeats exactly and is never cut by the window
-  - rule: The settings page in web/ and this window share the storage key and the character ids.
+  - rule: The settings page in web/ and this window share both storage keys and their ids.
     tested_by: apps/desktop/tests/companion/persona.spec.ts
     test: the settings page offers the characters this window can draw, under the same key
   - rule: Modules reachable from the production companion entry import no studio module, co-located unit test or test fixture, including animation/fixtures/test-fakes.ts.
@@ -221,5 +236,7 @@ gaps:
     gap: Simulated document visibility and Chromium tests do not establish Windows tray-hide suspension, DPI or native rendering cost.
   - at: automatic.ts
     gap: This window cannot see that a Core start failed or was retried, only that Core is unavailable. A failed start therefore shows its anger up to 35 s late, and a Retry pressed during that time does not start the wait over.
+  - at: LaughSticker.tsx
+    gap: The sticker does not follow renderAllowed. An img plays without our frame loop, and the browser engine is trusted to stop it in a window nobody can see; its cost behind a Windows tray-hide is not measured.
   - at: persona.ts
     gap: Two browser pages stand in for the two WebView2 windows. A debug run with --acceptance-root gives each window its own storage folder, so a choice does not reach the companion there.

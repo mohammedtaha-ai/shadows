@@ -131,23 +131,23 @@ persistence or new settings service; the character choice below is kept.
 
 ### The companion character
 
-Rashad asked on 2026-12-24 for two more characters beside AYLUL, which stays the
-default and is drawn exactly as before, and for a mode that picks between the three
-by how the work goes. The person chooses in the settings page:
+AYLUL remains the default. In desktop settings, the person can choose a character
+or let Automatic respond to the bound agent's activity.
 
 | Stored id | Name | What it does |
 | --- | --- | --- |
 | `aylul` | AYLUL | The character of this document |
 | `laughing` | Laughing / ضحكة | Squinting eyes and an open smile; bounces from side to side while tears fly off |
 | `fuming` | Fuming / عصبي | Red, with low brows and gritted teeth; pressure builds, then it shakes and lets out steam |
-| `automatic` | Automatic / تلقائي | One of the three above, by the bound agent's native state |
+| `automatic` | Automatic / تلقائي | One of the others, by the bound agent's native state |
+| `sticker` | Laugh sticker / ملصق الضحكة | The uploaded GIF, `laugh-sticker.gif`, playing on a loop |
 
 Automatic follows the presence native already sends to the companion window. It reads
 no conversation text and makes no request:
 
 | Native state | Face |
 | --- | --- |
-| `success` (a reply is ready; native holds it for two seconds) | Laughing |
+| `success` (a reply is ready; native holds it for two seconds) | Laughing, or the laugh sticker if the person chose it |
 | `blocked` because a turn failed or was interrupted, or Core, the agent, its provider or the conversation is unavailable | Fuming, until the state changes |
 | Everything else: working, idle, stopped by the person, no agent chosen, and `blocked` for "Connecting", "Reconnecting", "Waiting for you" or a missing provider key | AYLUL, with its usual expressions |
 
@@ -156,18 +156,32 @@ no conversation text and makes no request:
 - Native also says "Core unavailable" while Core is starting. That one is a failure only
   after 35 seconds, since a start is given 30. A Core lost while in use has its own text.
 - A character picked by hand never changes with the work.
+- The success face is a second choice, shown in the settings page while Automatic is
+  chosen. It is Laughing until the person picks the sticker, and it is kept when they
+  try another character.
 
-- Both faces are our own Canvas drawings: no image, font glyph, sound or download.
+The laugh sticker is a picture, not a drawing:
+
+- The original GIF plays all 82 frames. The full square remains visible without a
+  border, rounding, crop, shadow, ring or particles underneath.
+- It plays all the time. It rests on its first frame only while motion is paused or the
+  system asks for reduced motion.
+- The character canvas stays under it, empty, and keeps the drag, the panel, the chat and
+  the accessible name. The status text still reports the work.
+- Until the file has loaded, and if it cannot, the drawn Laughing stands in for it.
+
+- Laughing and Fuming are our own Canvas drawings: no image, font glyph, sound or download.
 - They share the frame loop, the pointer look, the poke, the gestures, pause and
   reduced motion. Their motion is computed from the frame's time alone. Under
   reduced motion time stays at zero, so that frame already shows the tears or steam.
-- A face has one mood: it does not take the nine expressions or wear an outfit. The
+- A drawn face has one mood: it does not take the nine expressions or wear an outfit. The
   status text and the ring on the ground still report the work: the ring keeps the
   agent's colour, rose when blocked and gold on success.
 - The panel's agent previews stay AYLUL, since they show each agent's colour and outfit.
-- The choice is a local preference of this computer (`shadows.companion.persona` in
-  the storage both windows share), not of the agent or the account. The companion
-  follows the browser's `storage` event. Missing, unknown or refused storage is AYLUL.
+- Both choices are local preferences of this computer (`shadows.companion.persona` and
+  `shadows.companion.success` in the storage both windows share), not of the agent or the
+  account. The companion follows the browser's `storage` event. Missing, unknown or
+  refused storage is AYLUL, and Laughing for the success face.
 
 Move speech text out of the Canvas drawing routine into an HTML bubble. Use text
 nodes, `dir="auto"` and suitable bidi isolation; do not render supplied text as

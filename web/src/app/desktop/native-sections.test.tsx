@@ -73,9 +73,33 @@ describe('native sections',()=>{
   await act(async()=>root.render(<QueryClientProvider client={client}><I18nProvider><CompanionControls/></I18nProvider></QueryClientProvider>));await flush()
   const group=host.querySelector('fieldset')!
   expect(group.querySelector('legend')?.textContent).toBe('شخصية الرفيق')
-  expect([...group.querySelectorAll('label')].map(label=>label.textContent)).toEqual(['AYLUL','ضحكة','عصبي','تلقائي'])
+  expect([...group.querySelectorAll('label')].map(label=>label.textContent)).toEqual(['AYLUL','ضحكة','عصبي','تلقائي','ملصق الضحكة'])
   const hint=group.querySelector('input[value="automatic"]')!.getAttribute('aria-describedby')!
   expect(document.getElementById(hint)?.textContent).toMatch(/^التلقائي يتبع العمل/)
+  await pick('automatic')
+  const success=host.querySelectorAll('fieldset')[1]
+  expect(success.querySelector('legend')?.textContent).toBe('عند جهوز الرد')
+  expect([...success.querySelectorAll('label')].map(label=>label.textContent)).toEqual(['ضحكة','ملصق الضحكة'])
+ })
+ it('Automatic alone offers how to celebrate, and that choice is kept apart from the character',async()=>{
+  const celebrates=()=>host.querySelector<HTMLInputElement>('input[name="companion-success"]:checked')?.value
+  const saved=()=>['persona','success'].map(key=>localStorage.getItem('shadows.companion.'+key))
+  await act(async()=>root.render(<CompanionControls/>));await flush()
+  await pick('sticker')
+  expect(celebrates()).toBeUndefined()
+  await pick('automatic')
+  expect(celebrates()).toBe('laughing')
+  await act(async()=>host.querySelector<HTMLInputElement>('input[name="companion-success"][value="sticker"]')!.click())
+  expect(celebrates()).toBe('sticker')
+  expect(saved()).toEqual(['automatic','sticker'])
+  await pick('aylul')
+  expect(celebrates()).toBeUndefined()
+  expect(saved()).toEqual(['aylul','sticker'])
+  await pick('automatic')
+  expect(celebrates()).toBe('sticker')
+  localStorage.setItem('shadows.companion.success','laughing')
+  await act(async()=>{window.dispatchEvent(new StorageEvent('storage',{key:'shadows.companion.success',newValue:'laughing'}))})
+  expect(celebrates()).toBe('laughing')
  })
  it('local activity preserves project and session context before an answer',async()=>{
   const pending=[{id:'one',kind:'request' as const,sessionId:'session-one',project:'C:/work/first',tool:'Read',target:'a.ts',reason:null,proposedRule:null,at:'2026-10-20',held:true},

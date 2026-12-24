@@ -6,8 +6,9 @@ import type {MotionInput} from './types.ts';
 import {connectCompanion,dragCompanion,openMainFromCompanion,reportCompanionFailure,setCompanionInput,setCompanionPanel,selectCompanionAgent,type MainTarget,type CompanionState} from '../../platform/companion';
 import {createDesktopGesture} from './desktop-gesture.ts';
 import {createNativePresentation} from './native-presentation.ts';
-import {readPersona,watchPersona} from './persona.ts';
+import {readPersona,readSuccessFace,watchPersona} from './persona.ts';
 import {useAutomaticFace} from './automatic.ts';
+import {LaughSticker,useLaughSticker} from './LaughSticker';
 import {CompanionComposer} from './CompanionComposer';
 import {CompanionPanel} from './panel/CompanionPanel';
 import {createTones} from './audio.ts';
@@ -54,7 +55,11 @@ export function DesktopCompanion():React.JSX.Element {
   },[state?.presence]);
   const choice=React.useSyncExternalStore(watchPersona,readPersona);
   const automatic=useAutomaticFace(presentation.expression,presentation.statusText);
-  const persona=choice==='automatic'?automatic:choice;
+  const success=React.useSyncExternalStore(watchPersona,readSuccessFace);
+  const [sticker,stickerFailed]=useLaughSticker(choice==='sticker'||(choice==='automatic'&&success==='sticker'));
+  const wanted=choice!=='automatic'?choice:automatic==='laughing'?success:automatic;
+  // Until the sticker has loaded, and if it cannot, the drawn Laughing stands in for it.
+  const persona=wanted==='sticker'&&!sticker?'laughing':wanted;
   const input:MotionInput={persona,color:state?.color,viewport:{width:0,height:0,dpr:1},presentation,settings:DEFAULT_SETTINGS,outfit:outfitOf(state?.outfit),scene:'studio',pointer:null,direction:null,perch:null};
   const point=(event:React.PointerEvent)=>({pointerId:event.pointerId,button:event.button,x:event.clientX,y:event.clientY});
   const setInput=(open:boolean)=>{void setCompanionInput(open).catch(()=>setError('Unable to change AYLUL input.'));};
@@ -66,7 +71,9 @@ export function DesktopCompanion():React.JSX.Element {
   const toggleSound=()=>{if(sound){tones.current?.disable();setSound(false);return;}setSoundPending(true);void tones.current?.enable().then(()=>setSound(true)).catch(()=>setError('Sound is unavailable.')).finally(()=>setSoundPending(false));};
   return <div className={`aylul-desktop${composer?.open?' aylul-input-open':''}${panel?.open?' aylul-panel-open':''}`}>
    <div className="aylul-artwork" onPointerDown={event=>{if(event.button===0){event.currentTarget.setPointerCapture(event.pointerId);gestures.down(point(event));}}} onPointerMove={event=>gestures.move(point(event))} onPointerUp={event=>gestures.up(point(event))} onPointerCancel={()=>gestures.cancel()} onLostPointerCapture={()=>gestures.cancel()} onClickCapture={event=>{event.preventDefault();event.stopPropagation();}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();void setCompanionPanel(true).catch(()=>setError('Unable to open the panel.'));}}}>
-    {canvasError?<p role="alert">{canvasError}</p>:<CompanionCanvas input={input} paused={state?.paused??false} renderAllowed={state?.renderAllowed??false} onReady={()=>setReady(true)} onFailure={setCanvasError} actionLabel="Open AYLUL panel or drag AYLUL"/>}
+    {canvasError?<p role="alert">{canvasError}</p>:<><CompanionCanvas input={input} paused={state?.paused??false} renderAllowed={state?.renderAllowed??false} onReady={()=>setReady(true)} onFailure={setCanvasError} actionLabel="Open AYLUL panel or drag AYLUL"/>
+     {persona==='sticker'&&sticker&&<LaughSticker image={sticker} paused={state?.paused??false} onFailure={stickerFailed}/>}
+    </>}
    </div>
     {!canvasError&&<><SpeechBubble message={presentation.message} compact/>
      <button type="button" className="aylul-live-status" aria-label="Talk to AYLUL" aria-expanded={composer?.open??false} onClick={()=>setInput(!composer?.open)}><span role="status" aria-label="AYLUL status">{presentation.statusText}</span></button>

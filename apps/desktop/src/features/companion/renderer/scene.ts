@@ -95,6 +95,8 @@ export function renderScene(
   settings: CompanionSettings,
 ): void {
   const f = frame.character;
+  // The sticker is an image above the canvas, shown alone: no ring, shadow or dust.
+  if (f.persona === "sticker") return;
   const palette = paletteFor(f.color);
   const drawFace = f.persona && faces[f.persona];
   // The dust belongs to AYLUL; a face brings its own tears or steam.

@@ -19,8 +19,11 @@ export type OutfitId =
   | "mask"
   | "halo"
   | "special";
-/** Who the desktop companion is drawn as: AYLUL, or a face with one mood. */
-export type PersonaId = "aylul" | "laughing" | "fuming";
+/**
+ * Who the desktop companion is drawn as: AYLUL, a face with one mood, or the laugh
+ * sticker, which is an image above the canvas (LaughSticker.tsx).
+ */
+export type PersonaId = "aylul" | "laughing" | "fuming" | "sticker";
 export type DirectionId = "front" | "left" | "right" | "up" | "down" | "tilt";
 export type SceneMode = "studio" | "cursor" | "window" | "assistant";
 export type Point = Readonly<{ x: number; y: number }>;

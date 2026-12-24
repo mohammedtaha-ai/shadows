@@ -3,42 +3,66 @@ import {connectCompanion,setCompanionVisible,setCompanionPaused,type CompanionSt
 import {useMessages} from '@/i18n'
 import {desktopMessages} from './messages'
 
-// The companion window reads the same key and ids: apps/desktop/src/features/companion/persona.ts.
+// The companion window reads the same keys and ids: apps/desktop/src/features/companion/persona.ts.
+// The first of each list stands for a missing or unknown choice.
 const personaKey='shadows.companion.persona'
 const personas=[
   {id:'aylul',label:'personaAylul'},
   {id:'laughing',label:'personaLaughing'},
   {id:'fuming',label:'personaFuming'},
   {id:'automatic',label:'personaAutomatic'},
+  {id:'sticker',label:'personaSticker'},
 ] as const
-type PersonaId=(typeof personas)[number]['id']
-function readPersona():PersonaId{
-  try{const saved=window.localStorage.getItem(personaKey);return personas.find(persona=>persona.id===saved)?.id??'aylul'}catch{return 'aylul'}
-}
+const successKey='shadows.companion.success'
+const successFaces=[
+  {id:'laughing',label:'personaLaughing'},
+  {id:'sticker',label:'personaSticker'},
+] as const
+type Option=(typeof personas)[number]|(typeof successFaces)[number]
 
-/** Which character the desktop companion is drawn as. The companion window follows the storage event. */
-function PersonaPicker(){
-  const t=useMessages(desktopMessages)
-  const [chosen,setChosen]=useState(readPersona),[failed,setFailed]=useState(false)
-  const hint=useId()
+function readChoice<Id extends string>(key:string,options:readonly {id:Id}[]):Id{
+  try{const saved=window.localStorage.getItem(key);return options.find(option=>option.id===saved)?.id??options[0].id}catch{return options[0].id}
+}
+/** A choice this computer keeps. The companion window and other settings pages follow the storage event. */
+function useKeptChoice<Id extends string>(key:string,options:readonly {id:Id}[]){
+  const [chosen,setChosen]=useState(()=>readChoice(key,options)),[failed,setFailed]=useState(false)
   useEffect(()=>{
-    const changed=(event:StorageEvent)=>{if(event.key===null||event.key===personaKey)setChosen(readPersona())}
+    const changed=(event:StorageEvent)=>{if(event.key===null||event.key===key)setChosen(readChoice(key,options))}
     window.addEventListener('storage',changed)
     return ()=>window.removeEventListener('storage',changed)
-  },[])
-  function choose(id:PersonaId){
+  },[key,options])
+  function choose(id:Id){
     // An unsaved choice never reaches the companion, so it is not shown as chosen.
-    try{window.localStorage.setItem(personaKey,id)}catch{setFailed(true);return}
+    try{window.localStorage.setItem(key,id)}catch{setFailed(true);return}
     setFailed(false);setChosen(id)
   }
-  return <fieldset className="mt-4">
-    <legend>{t('companionPersona')}</legend>
-    <div className="mt-2 flex flex-wrap gap-4">
-      {personas.map(({id,label})=><label key={id} className="flex gap-2"><input type="radio" name="companion-persona" value={id} checked={chosen===id} aria-describedby={id==='automatic'?hint:undefined} onChange={()=>choose(id)}/>{t(label)}</label>)}
-    </div>
-    <p id={hint} className="mt-2 text-sm text-muted-foreground">{t('personaAutomaticHint')}</p>
-    {failed&&<p role="alert">{t('personaSaveFailed')}</p>}
-  </fieldset>
+  return {chosen,failed,choose}
+}
+function ChoiceRadios<Id extends Option['id']>({name,options,kept,hint}:{name:string;options:readonly {id:Id;label:Option['label']}[];kept:{chosen:Id;choose:(id:Id)=>void};hint?:string}){
+  const t=useMessages(desktopMessages)
+  return <div className="mt-2 flex flex-wrap gap-4">
+    {options.map(({id,label})=><label key={id} className="flex gap-2"><input type="radio" name={name} value={id} checked={kept.chosen===id} aria-describedby={id==='automatic'?hint:undefined} onChange={()=>kept.choose(id)}/>{t(label)}</label>)}
+  </div>
+}
+
+/** Which character the desktop companion is drawn as and, for Automatic, how it celebrates. */
+function PersonaPicker(){
+  const t=useMessages(desktopMessages)
+  const persona=useKeptChoice(personaKey,personas),success=useKeptChoice(successKey,successFaces)
+  const hint=useId()
+  return <>
+    <fieldset className="mt-4">
+      <legend>{t('companionPersona')}</legend>
+      <ChoiceRadios name="companion-persona" options={personas} kept={persona} hint={hint}/>
+      <p id={hint} className="mt-2 text-sm text-muted-foreground">{t('personaAutomaticHint')}</p>
+      {persona.failed&&<p role="alert">{t('personaSaveFailed')}</p>}
+    </fieldset>
+    {persona.chosen==='automatic'&&<fieldset className="mt-4">
+      <legend>{t('successFace')}</legend>
+      <ChoiceRadios name="companion-success" options={successFaces} kept={success}/>
+      {success.failed&&<p role="alert">{t('successFaceSaveFailed')}</p>}
+    </fieldset>}
+  </>
 }
 
 export function CompanionControls(){

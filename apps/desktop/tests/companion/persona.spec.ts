@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {test,expect,type Page} from '@playwright/test';
 import {FAILURE_STATUSES} from '../../src/features/companion/automatic.ts';
-import {PERSONAS,PERSONA_KEY} from '../../src/features/companion/persona.ts';
+import {PERSONAS,PERSONA_KEY,SUCCESS_FACES,SUCCESS_KEY} from '../../src/features/companion/persona.ts';
 import {installComposerNative} from './fakes.ts';
 
 test.beforeEach(async({page})=>{
@@ -20,11 +20,13 @@ test.beforeEach(async({page})=>{
   await page.addInitScript(installComposerNative);
 });
 
+/** What the character's own canvas shows; a resting sticker is a second canvas above it. */
+const picture=(page:Page)=>page.locator('.aylul-poke canvas').evaluate((canvas:HTMLCanvasElement)=>canvas.toDataURL());
 async function image(page:Page){
   await expect.poll(()=>page.evaluate(()=>(window as any).draws)).toBeGreaterThan(0);
-  return page.locator('canvas').evaluate((canvas:HTMLCanvasElement)=>canvas.toDataURL());
+  return picture(page);
 }
-const store=(page:Page,value:string)=>page.evaluate(([key,value])=>localStorage.setItem(key,value),[PERSONA_KEY,value]);
+const store=(page:Page,value:string,key=PERSONA_KEY)=>page.evaluate(([key,value])=>localStorage.setItem(key,value),[key,value]);
 const commands=(page:Page)=>page.evaluate(()=>(window as any).__composerFx.calls.map((call:{command:string})=>call.command));
 
 test('the stored character survives a reload and an unknown one draws AYLUL',async({page})=>{
@@ -100,10 +102,12 @@ test('a paused companion shows the new character once without moving',async({pag
   expect(await image(page)).not.toBe(still);
 });
 
-for(const id of ['laughing','fuming'])test(`${id} keeps the drag, panel and chat gestures`,async({page})=>{
+for(const id of ['laughing','fuming','sticker'])test(`${id} keeps the drag, panel and chat gestures`,async({page})=>{
   await page.addInitScript(([key,value])=>localStorage.setItem(key,value),[PERSONA_KEY,id]);
   await page.goto('/companion.html');
   await image(page);
+  if(id==='sticker')await expect(page.locator('img.aylul-sticker')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Open AYLUL panel or drag AYLUL'})).toBeVisible();
   await page.mouse.move(120,120);await page.mouse.down();await page.mouse.move(150,120);await page.mouse.up();
   await expect.poll(()=>commands(page)).toContain('drag_companion');
   expect(await commands(page)).not.toContain('companion_panel');
@@ -113,7 +117,6 @@ for(const id of ['laughing','fuming'])test(`${id} keeps the drag, panel and chat
   await expect.poll(()=>commands(page)).toContain('companion_panel');
 });
 
-const picture=(page:Page)=>page.locator('canvas').evaluate((canvas:HTMLCanvasElement)=>canvas.toDataURL());
 /** Picks a character the way another window does, without a reload. */
 const pick=(page:Page,value:string)=>page.evaluate(([key,value])=>{
   localStorage.setItem(key,value);
@@ -243,6 +246,131 @@ test('Automatic survives a reload and stays still while paused; a character pick
   expect(await picture(page)).toBe(laughing);
 });
 
+const STICKER_FILE='/src/features/companion/laugh-sticker.gif';
+/** How far the resting sticker is from one frame of the file, as decoded apart from the page: mean difference per channel. */
+const fromFrame=(page:Page,frameIndex:number)=>page.evaluate(async([file,frameIndex])=>{
+  const still=document.querySelector<HTMLCanvasElement>('canvas.aylul-sticker')!,{width,height}=still;
+  const data=await (await fetch(file as string)).arrayBuffer();
+  const {image}=await new (window as any).ImageDecoder({data,type:'image/gif'}).decode({frameIndex});
+  const context=new OffscreenCanvas(width,height).getContext('2d')!;
+  context.drawImage(image,0,0);
+  const frame=context.getImageData(0,0,width,height).data,shown=still.getContext('2d')!.getImageData(0,0,width,height).data;
+  let sum=0;
+  for(let i=0;i<frame.length;i++)sum+=Math.abs(frame[i]-shown[i]);
+  return sum/frame.length;
+},[STICKER_FILE,frameIndex]);
+
+test('the laugh sticker is the whole square file, unframed and alone, and rests only for pause or reduced motion',async({page})=>{
+  await page.goto('/companion.html');
+  await image(page);
+  await store(page,'sticker');
+  await page.reload();
+  const playing=page.locator('img.aylul-sticker'),resting=page.locator('canvas.aylul-sticker');
+  await expect(playing).toBeVisible();
+  expect(await playing.evaluate((img:HTMLImageElement)=>[new URL(img.src).pathname,img.naturalWidth])).toEqual([STICKER_FILE,200]);
+  // Square, in the middle, between the reply bubble and the status line.
+  const box=(await playing.boundingBox())!;
+  expect(box.width).toBe(box.height);
+  expect(box.x+box.width/2).toBe(120);
+  expect(box.y).toBeGreaterThanOrEqual(56);
+  expect(box.y+box.height).toBeLessThanOrEqual(213);
+  const look=(sticker:typeof playing)=>sticker.evaluate(element=>{
+    const {objectFit,borderRadius,borderWidth,boxShadow,clipPath,maskImage,filter}=getComputedStyle(element);
+    return {objectFit,borderRadius,borderWidth,boxShadow,clipPath,maskImage,filter};
+  });
+  const bare={objectFit:'contain',borderRadius:'0px',borderWidth:'0px',boxShadow:'none',clipPath:'none',maskImage:'none',filter:'none'};
+  expect(await look(playing)).toEqual(bare);
+  // The canvas below stays for the gestures and shows nothing: no ring, shadow or dust.
+  const drawn=()=>page.locator('.aylul-poke canvas').evaluate((canvas:HTMLCanvasElement)=>
+    canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height).data.some(value=>value>0));
+  expect(await drawn()).toBe(false);
+  const moves=async(why:string)=>{
+    const first=await playing.screenshot();
+    await expect.poll(async()=>(await playing.screenshot()).equals(first),why).toBe(false);
+  };
+  await moves('playing');
+  const publish=(change:object)=>page.evaluate(change=>(window as any).__composerFx.publish(change),change);
+  const rests:Record<string,[stop:()=>Promise<void>,go:()=>Promise<void>]>={
+    paused:[()=>publish({paused:true}),()=>publish({paused:false})],
+    'reduced motion':[()=>page.emulateMedia({reducedMotion:'reduce'}),()=>page.emulateMedia({reducedMotion:'no-preference'})],
+  };
+  for(const [why,[stop,go]] of Object.entries(rests)){
+    await stop();
+    await expect(resting,why).toHaveCount(1);
+    await expect(playing,why).toHaveCount(0);
+    expect(await fromFrame(page,0),why).toBeLessThan(1);
+    expect(await fromFrame(page,40),why).toBeGreaterThan(5);
+    expect(await look(resting),why).toEqual(bare);
+    expect(await resting.boundingBox(),why).toEqual(box);
+    await go();
+    await expect(playing,why).toBeVisible();
+    await expect(resting,why).toHaveCount(0);
+    await moves(why);
+  }
+  // Another character gets its ring back.
+  await pick(page,'fuming');
+  await expect.poll(drawn).toBe(true);
+  expect((await commands(page)).filter((command:string)=>command==='companion_ready')).toHaveLength(1);
+});
+
+test('Automatic celebrates with the chosen face, which another window can change meanwhile',async({page,context})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/companion.html');
+  await image(page);
+  const sticker=page.locator('.aylul-sticker');
+  await present(page,'success','Reply ready');
+  await pick(page,'laughing');
+  await settled(page);
+  const laughing=await picture(page);
+  // A choice made before the sticker existed goes on laughing as it did.
+  await pick(page,'automatic');
+  await settled(page);
+  expect(await picture(page)).toBe(laughing);
+  const settings=await context.newPage();
+  await settings.goto('/tests/companion/fixture.html');
+  await store(settings,'sticker',SUCCESS_KEY);
+  await expect(sticker).toBeVisible();
+  for(const [expression,status] of [['idle','Ready'],['thinking','Thinking'],['blocked','Waiting for you'],['blocked','Turn failed. Open the conversation.']]){
+    await present(page,expression,status);
+    await expect(sticker,status).toHaveCount(0);
+  }
+  await present(page,'success','Reply ready');
+  await expect(sticker).toBeVisible();
+  // An unknown choice is Laughing.
+  await store(settings,'someone-else',SUCCESS_KEY);
+  await expect(sticker).toHaveCount(0);
+  await settled(page);
+  expect(await picture(page)).toBe(laughing);
+  // It belongs to Automatic alone.
+  await store(settings,'sticker',SUCCESS_KEY);
+  await expect(sticker).toBeVisible();
+  await store(settings,'fuming');
+  await expect(sticker).toHaveCount(0);
+});
+
+test('a sticker that cannot load leaves Laughing in its place',async({page})=>{
+  let refused=0;
+  await page.route('**/laugh-sticker.gif',route=>{refused++;return route.abort();});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/companion.html');
+  await image(page);
+  await present(page,'success','Reply ready');
+  await pick(page,'laughing');
+  await settled(page);
+  const laughing=await picture(page);
+  await store(page,'sticker',SUCCESS_KEY);
+  for(const id of ['sticker','automatic']){
+    const before=refused;
+    await pick(page,'aylul');
+    await pick(page,id);
+    await expect.poll(()=>refused).toBeGreaterThan(before);
+    await settled(page);
+    expect(await picture(page),id).toBe(laughing);
+    await expect(page.locator('.aylul-sticker')).toHaveCount(0);
+  }
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('every failure Automatic knows is a text native still sends',()=>{
   // Matched by text across two languages: a reworded status would silently stop the anger.
   const native=['projection.rs','watcher.rs','core_client/observer.rs'].map(file=>
@@ -288,6 +416,12 @@ test('each face moves, repeats exactly and is never cut by the window',async({pa
 test('the settings page offers the characters this window can draw, under the same key',()=>{
   // Two workspaces with no shared source: a mismatch would silently stop the choice from arriving.
   const settings=readFileSync(new URL('../../../../web/src/app/desktop/companion-controls.tsx',import.meta.url),'utf8');
+  const ids=(list:string)=>{
+    const text=settings.split(`const ${list}=[`)[1].split('] as const')[0];
+    return [...text.matchAll(/\{id:'([a-z]+)',label:/g)].map(match=>match[1]);
+  };
   expect(settings).toContain(`const personaKey='${PERSONA_KEY}'`);
-  expect([...settings.matchAll(/\{id:'([a-z]+)',label:/g)].map(match=>match[1])).toEqual([...PERSONAS]);
+  expect(ids('personas')).toEqual([...PERSONAS]);
+  expect(settings).toContain(`const successKey='${SUCCESS_KEY}'`);
+  expect(ids('successFaces')).toEqual([...SUCCESS_FACES]);
 });

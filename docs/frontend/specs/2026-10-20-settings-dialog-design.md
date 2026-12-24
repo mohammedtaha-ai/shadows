@@ -258,8 +258,9 @@ Today's controls, as switches instead of buttons: show AYLUL on the desktop, mot
 preview. Below them the companion agent picker, its connection tag and a **Retry** button.
 
 Between them, a radio group named **Companion character** (شخصية الرفيق): AYLUL, Laughing (ضحكة),
-Fuming (عصبي) and Automatic (تلقائي), with one line under it saying what Automatic follows. The choice
-applies at once to the companion on the desktop. What each one is and how the choice is kept belongs to the
+Fuming (عصبي), Automatic (تلقائي) and Laugh sticker (ملصق الضحكة), with one line under it saying what
+Automatic follows. While Automatic is chosen, a second group named **When a reply is ready** (عند جهوز
+الرد) picks its celebration: Laughing or Laugh sticker. A choice applies at once to the companion on the desktop. What each one is and how the choice is kept belongs to the
 [character design §5](../../aylul/character/specs/2026-10-16-aylul-in-window-design.md#the-companion-character).
 
 ### Local Core
