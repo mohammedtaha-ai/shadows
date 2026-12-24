@@ -81,7 +81,7 @@ export function MapCanvas({parts,projectId,selected,allowed}: {
         style={THEME}>
         <FitOnLayout ready={laidOut} />
         <Controls showInteractive={false} />
-        <MiniMap pannable zoomable />
+        {parts.length > 8 && <MiniMap pannable zoomable />}
         {allowed && <Panel position="top-right"><Legend /></Panel>}
       </ReactFlow>
     </div>
