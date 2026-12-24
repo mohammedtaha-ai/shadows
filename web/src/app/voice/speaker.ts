@@ -9,9 +9,12 @@ export interface Speaking {
   /** Who is being read: a message's id, or `talk`; `null` when silent. */
   readonly owner: string | null
   readonly error: string | null
+  /** Whose reading failed with `error`. */
+  readonly failed: string | null
 }
 
-let state: Speaking = { owner: null, error: null }
+const SILENT: Speaking = { owner: null, error: null, failed: null }
+let state = SILENT
 const listeners = new Set<() => void>()
 let queue: string[] = []
 /** Raised by every stop: a sentence begun before it says nothing more. */
@@ -34,7 +37,7 @@ export function stopSpeaking() {
   abort.abort()
   abort = new AbortController()
   halt()
-  if (state.owner !== null || state.error !== null) publish({ owner: null, error: null })
+  if (state !== SILENT) publish(SILENT)
 }
 
 /** Adds `parts` to what `owner` is saying; another owner stops at once. */
@@ -43,7 +46,7 @@ export function say(client: QueryClient, owner: string, parts: readonly string[]
   if (state.owner !== owner) {
     stopSpeaking()
     sample = using
-    publish({ owner, error: null })
+    publish({ ...SILENT, owner })
   }
   queue.push(...parts)
   if (!playing) void drain(client)
@@ -73,11 +76,11 @@ async function drain(client: QueryClient) {
       if (mine !== generation) return
       await play(blob, provider.speed)
     }
-    if (mine === generation) publish({ owner: null, error: null })
+    if (mine === generation) publish(SILENT)
   } catch (error) {
     if (mine !== generation) return
     queue = []
-    publish({ owner: null, error: error instanceof Error ? error.message : 'The reply could not be read aloud.' })
+    publish({ owner: null, failed: state.owner, error: error instanceof Error ? error.message : 'The reply could not be read aloud.' })
   } finally {
     if (mine === generation) playing = false
   }

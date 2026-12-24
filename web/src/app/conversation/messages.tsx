@@ -449,7 +449,8 @@ const EntryRow = memo(function EntryRow({
       <div className={cn(fromPerson && 'flex flex-wrap items-center justify-end gap-2')}>
         {!readOnly && fromPerson && planningContext !== null && operationId != null &&
           <ContextMark state={planningContext} onOpen={() => onOpenContext(operationId)} />}
-        <MessageActions text={copyText(entry)} forkPoint={forkPoint} />
+        <MessageActions text={copyText(entry)} forkPoint={forkPoint}
+          readId={entry.kind === 'AgentMessage' ? entry.id : undefined} />
       </div>
     </Wrap>
   )

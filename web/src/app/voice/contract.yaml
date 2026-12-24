@@ -1,0 +1,7 @@
+module: web/src/app/voice
+owns: The microphone, speaking replies aloud, dictation and the talk mode.
+rules:
+  - One voice at a time: a new reading, a recording or a press on stop ends the one playing.
+  - Dictated words go into the box for review unless the person asked to send them.
+  - Code blocks, markup and addresses are not read out.
+  - Without a spoken-answer provider the system's own voice (speechSynthesis) is used.
