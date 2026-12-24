@@ -28,7 +28,7 @@ export function ConnectionIndicator({ projectId }: { projectId?: string }) {
   return (
     <Tooltip>
       <TooltipTrigger render={
-        <p role="status" tabIndex={0} className={cn('grid size-8 place-items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50', className)}>
+        <p aria-live="polite" tabIndex={0} className={cn('grid size-8 place-items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50', className)}>
           <Icon aria-hidden className={cn('size-4', state === 'connecting' && 'motion-safe:animate-spin')} />
           <span className="sr-only">{label} · {DAEMON_HOST}</span>
         </p>

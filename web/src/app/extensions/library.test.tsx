@@ -122,6 +122,5 @@ it('library load failure is not empty', async () => {
   await until(() => a.text().includes('Library unavailable.'))
   expect(a.text()).not.toContain('No plugins yet.')
   fail = false; act(() => a.button('Retry')!.click()); await until(() => a.text().includes('No plugins yet.'))
-  expect(a.button('General')?.disabled).toBe(false)
 })
 

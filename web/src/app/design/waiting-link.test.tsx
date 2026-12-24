@@ -22,7 +22,7 @@ it('counts_the_kinds_waiting_items_and_links_to_the_queue', async () => {
 
 it('shows_nothing_when_the_kind_has_none', async () => {
   const a = app = await startApp('/projects/p1/workspace', answers())
-  await until(() => a.text().includes('Workspace'))
+  await until(() => a.container.querySelector('h1')?.textContent === 'Vision')
   expect(a.text()).not.toContain('0 waiting for you')
 })
 
