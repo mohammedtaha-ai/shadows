@@ -62,7 +62,7 @@ export function ProjectCard({ project }: { project: Project }) {
   const threads = useQuery(threadsQuery(projectId)).data
   const waiting = useQuery(waitingQuery(projectId)).data?.items.length ?? 0
   return (
-    <article className="relative flex flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-colors focus-within:border-accent-line/50 hover:border-accent-line/50">
+    <article className="relative flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4 transition-colors focus-within:border-accent-line/50 hover:border-accent-line/50">
       <div className="min-w-0 space-y-0.5">
         <div className="flex items-center gap-2">
           <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">

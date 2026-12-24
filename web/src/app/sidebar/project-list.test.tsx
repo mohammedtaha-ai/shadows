@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 //
-// The sidebar's projects as a tree: each folds on its own, several stay open,
+// The projects as a tree on Home: each folds on its own, several stay open,
 // the open set outlives a reload, and a row's `+` opens a new conversation's
 // draft, which makes nothing on the daemon.
 
@@ -120,7 +120,7 @@ describe('the project tree', () => {
   it('shows project skeletons until the first answer, then replaces them with projects', async () => {
     let answer!: (response: Response) => void
     const pending = new Promise<Response>(resolve => { answer = resolve })
-    const a = app = await startApp('/', { ...answers(), 'GET /api/projects': () => pending })
+    const a = app = await startApp('/projects', { ...answers(), 'GET /api/projects': () => pending })
     const loading = () => a.container.querySelector('[role="status"][aria-label="Loading projects…"]')
     try {
       await until(() => loading() !== null)
@@ -137,7 +137,7 @@ describe('the project tree', () => {
     let answer!: (response: Response) => void
     const pending = new Promise<Response>(resolve => { answer = resolve })
     let refreshing = false
-    const a = app = await startApp('/', { ...answers(),
+    const a = app = await startApp('/projects', { ...answers(),
       'GET /api/projects': () => refreshing ? pending : Response.json([projectFixture]),
     })
     await until(() => a.container.querySelector('h2')?.textContent === 'Demo')
@@ -162,19 +162,11 @@ describe('the project tree', () => {
     expect(a.container.querySelector('[aria-label="Loading project list…"]')).toBeNull()
   })
 
-  it('folds each project on its own, keeps the conversation, and remembers across a reload', async () => {
-    const a = (app = await startApp('/projects/p1/threads/t1', twoProjects()))
-    // The URL's project opens by itself; the other stays folded.
-    await until(() => link('Conversation 1') !== undefined)
-    expect(expanded('Demo')).toBe(true)
-    expect(expanded('Second')).toBe(false)
+  it('folds each project on its own and remembers across a reload', async () => {
+    const a = (app = await startApp('/', twoProjects()))
+    await until(() => toggleOf('Demo') !== undefined)
     const demo = toggleOf('Demo')
     expect(document.getElementById(demo?.getAttribute('aria-controls') ?? '')).not.toBeNull()
-
-    // Folding the project that holds the conversation stays on it.
-    act(() => toggleOf('Demo')?.click())
-    expect(link('Conversation 1')).toBeUndefined()
-    expect(a.path()).toBe('/projects/p1/threads/t1')
 
     // Two open at once.
     act(() => toggleOf('Second')?.click())
@@ -190,7 +182,7 @@ describe('the project tree', () => {
   })
 
   it('a row’s + opens a draft in that project and creates nothing', async () => {
-    const a = (app = await startApp('/projects/p1/threads/t1', twoProjects()))
+    const a = (app = await startApp('/', twoProjects()))
     // The folded project's + works without opening it.
     const plus = () =>
       document.querySelector<HTMLAnchorElement>('a[aria-label="New conversation in Second"]')
@@ -221,7 +213,7 @@ describe('the project tree', () => {
     expect(toggleOf('Demo')).toBeDefined()
     expect(toggleOf('Second')).toBeUndefined()
     typeFilter('zzz')
-    expect(document.querySelector('nav')?.textContent).toContain('No matching projects.')
+    expect(document.querySelector('#app-sidebar')?.textContent).toContain('No matching projects.')
   })
 
   it('Escape closes the search and clears the filter', async () => {

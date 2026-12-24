@@ -122,22 +122,37 @@ it('the agent list holds the AYLUL project’s stream', async () => {
   })
   await until(() => app!.sources.some(source => source.url.includes('/projects/ay1/')))
 })
-it('shows a static NYLRA only in Shadows', async () => {
-  app = await startApp('/', { ...answers(), 'GET /api/aylul/providers': [{ slug: 'fixture', models: [] }],
+it('the rail goes to a part of the app and comes back to the page it was left on', async () => {
+  app = await startApp('/projects/p1/workspace?view=roadmap', { ...answers(), 'GET /api/aylul/providers': [{ slug: 'fixture', models: [] }],
     'GET /api/aylul/agents': { project_id: 'ay1', agents: [{ slug: 'work', name: 'Work' }] } })
-  await until(() => button('Workspace') !== null)
-  const trigger = () => button('Workspace')!
-  const mark = () => trigger().querySelector('svg[data-activity="idle"]')
-  expect(mark()?.getAttribute('width')).toBe('20')
-  expect(trigger().querySelector('animate')).toBeNull()
-  const item = (name: string) => [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(i => i.textContent?.includes(name))
-  act(() => trigger().click())
-  await until(() => item('AYLUL') !== undefined)
-  act(() => item('AYLUL')!.click())
-  await until(() => trigger().textContent?.includes('AYLUL') === true)
-  expect(mark()).toBeNull()
-  act(() => trigger().click())
-  await until(() => item('Shadows') !== undefined)
+  const rail = (name: string) => document.querySelector<HTMLAnchorElement>(`nav[aria-label="Main"] a[aria-label="${name}"]`)
+  await until(() => rail('Projects')?.getAttribute('aria-current') === 'true')
+  act(() => rail('AYLUL')!.click())
+  await until(() => app!.path() === '/aylul' && rail('AYLUL')?.getAttribute('aria-current') === 'true')
+  await until(() => sidebar()?.textContent?.includes('Work') === true)
+  act(() => rail('Projects')!.click())
+  await until(() => app!.path() === '/projects/p1/workspace')
+  expect(window.location.search).toBe('?view=roadmap')
+  // The open part's own button goes to its first page.
+  act(() => rail('Projects')!.click())
+  await until(() => app!.path() === '/projects')
+})
+it('a conversation is pinned above the rest and put away in the archive, in this browser', async () => {
+  const other = { ...threadFixture, id: 't2', title: 'Second talk' }
+  app = await startApp('/projects/p1/threads/t1', { ...answers(), 'GET /api/projects/p1/threads': [threadFixture, other] })
+  const titles = () => [...sidebar()!.querySelectorAll('a[href*="/threads/"]')].map(link => link.textContent?.trim())
+  const pick = async (title: string, item: string) => {
+    act(() => button(`Conversation options: ${title}`)?.click())
+    const found = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(i => i.textContent?.trim() === item)
+    await until(() => found() !== undefined)
+    act(() => found()!.click())
+  }
+  await until(() => titles().length === 2)
+  await pick('Second talk', 'Pin')
+  await until(() => titles()[0] === 'Second talk')
+  await pick('Second talk', 'Archive')
+  await until(() => titles().length === 1)
+  expect(sidebar()?.textContent).toContain('Archived1')
 })
 it('mirrors the open conversation’s activity beside its own row only', async () => {
   const other = { ...threadFixture, id: 't2', title: 'Another conversation' }

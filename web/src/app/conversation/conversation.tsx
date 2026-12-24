@@ -171,6 +171,7 @@ function Conversation({
     openPanel('record')
   }, [openPanel])
   const edits = useMemo(() => editsOf(c.entries.data ?? []), [c.entries.data])
+  const cliLocked = thread?.agent_role === 'ui_ux' || c.latest !== null || thread?.forked_from_thread != null
   const current = session.state === 'ready' ? session.choices.current : null
   const facts = [
     ...(role ? [{ label: 'Role', value: role.label }] : harness === 'aylul' ? [{ label: 'Agent', value: agentLabel }] : []),
@@ -228,15 +229,15 @@ function Conversation({
             {c.stream.tasks.length > 0 && <button type="button" onClick={() => openPanel('details')} className="text-xs text-muted-foreground hover:text-foreground max-sm:hidden">
               Background tasks: {c.stream.tasks.filter(task => task.state === 'running').length} running
             </button>}
-            <CliPicker
+            <span className={cliLocked ? 'max-sm:hidden' : undefined}><CliPicker
               projectId={projectId}
               threadId={threadId}
               harness={harness}
               label={label}
               assistant={project?.assistant === true}
               // A fork keeps its source's harness because another harness cannot continue that session.
-              locked={thread?.agent_role === 'ui_ux' || c.latest !== null || thread?.forked_from_thread != null}
-            />
+              locked={cliLocked}
+            /></span>
             <UseWithCompanion
               threadId={threadId}
               profile={thread?.profile ?? null}

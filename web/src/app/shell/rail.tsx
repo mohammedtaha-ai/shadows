@@ -23,7 +23,7 @@ const AREAS: { id: Area; label: string; icon: LucideIcon }[] = [
 
 const item = (active: boolean) => cn(
   'relative grid size-10 place-items-center rounded-xl outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50',
-  active ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground',
+  active ? 'bg-sidebar-selected text-accent-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground',
 )
 
 export function Rail({ area }: { area: Area }) {

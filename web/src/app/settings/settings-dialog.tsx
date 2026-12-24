@@ -46,7 +46,7 @@ export function SettingsDialog() {
       >
         <nav
           aria-label="Settings sections"
-          className="flex shrink-0 gap-1 overflow-auto border-b border-border bg-sidebar px-3 py-2.5 pe-12 md:w-56 md:flex-col md:gap-4 md:border-e md:border-b-0 md:py-4 md:pe-3"
+          className="flex shrink-0 gap-1 overflow-auto border-b border-border bg-sidebar px-3 py-2.5 max-md:me-12 max-md:rounded-ee-xl max-md:border-e md:w-56 md:flex-col md:gap-4 md:border-e md:border-b-0 md:py-4"
         >
           {GROUPS.map(group => {
             const items = sections.filter(section => section.group === group)
@@ -62,7 +62,7 @@ export function SettingsDialog() {
                     className={cn(
                       'rounded-lg px-2.5 py-1.5 text-start text-[13px] whitespace-nowrap outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
                       selected?.id === section.id
-                        ? 'bg-accent font-medium text-accent-foreground'
+                        ? 'bg-sidebar-selected font-medium text-accent-foreground'
                         : 'text-muted-foreground hover:bg-sidebar-accent hover:text-foreground',
                     )}
                     onClick={() => open(section.id)}

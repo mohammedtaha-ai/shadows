@@ -72,10 +72,6 @@ function Palette({ onDone }: { onDone: () => void }) {
           {Object.hasOwn(router.routesByPath, '/projects/$projectId/galaxy') &&
             <Item id="galaxy" icon={Orbit} onSelect={run(() => router.history.push(`/projects/${current.id}/galaxy`))}>Galaxy</Item>}
           <Item id="waiting for you" icon={Clock} onSelect={run(() => navigate({ to: '/projects/$projectId/waiting', params: { projectId: current.id } }))}>Waiting for you</Item>
-          {PAGE_GROUPS.map(group => group.pages.map(page => (
-            <Item key={page.id} id={`${page.label} ${group.label}`} icon={page.icon} note={group.label}
-              onSelect={run(() => navigate({ to: page.address.to, params: { projectId: current.id }, search: page.address.search as never }))}>{page.label}</Item>
-          )))}
           <Item id="project settings" icon={Settings} onSelect={run(() => navigate({ to: '/projects/$projectId/settings', params: { projectId: current.id } }))}>Project settings</Item>
         </Group>}
         {scoped.length > 0 && <Group heading="Conversations">
@@ -88,6 +84,12 @@ function Palette({ onDone }: { onDone: () => void }) {
           {ordered.map((project, index) => scoped.includes(project) && plans[index]?.data?.map(plan => (
             <Item key={plan.id} id={`${plan.title} ${plan.id}`} icon={Workflow} note={project === current ? undefined : project.name}
               onSelect={run(() => navigate({ to: '/projects/$projectId/workflows/$workflowId', params: { projectId: project.id, workflowId: plan.id } }))}>{plan.title}</Item>
+          )))}
+        </Group>}
+        {current !== undefined && <Group heading="Pages">
+          {PAGE_GROUPS.map(group => group.pages.map(page => (
+            <Item key={page.id} id={`${page.label} ${group.label}`} icon={page.icon} note={group.label}
+              onSelect={run(() => navigate({ to: page.address.to, params: { projectId: current.id }, search: page.address.search as never }))}>{page.label}</Item>
           )))}
         </Group>}
         <Group heading="Projects">
