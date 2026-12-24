@@ -27,6 +27,7 @@ thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 utoipa = { workspace = true }
+uuid = { workspace = true }
 
 [dev-dependencies]
 core-projects = { path = "../core-projects", features = ["test-support"] }

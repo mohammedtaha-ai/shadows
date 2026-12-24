@@ -20,6 +20,18 @@ const IN_FOLDER: &str = "process.chdir(process.argv[1]);\
     require('node:child_process').spawn(process.argv[2],process.argv.slice(3),\
     {stdio:'inherit',shell:process.platform==='win32'}).on('exit',c=>process.exit(c??1))";
 
+/// How this machine reaches the network, which an agent's session does not pass on: behind a
+/// proxy `npx` would find no package without it.
+const NETWORK: [&str; 7] = [
+    "ALL_PROXY",
+    "HTTPS_PROXY",
+    "HTTP_PROXY",
+    "NODE_EXTRA_CA_CERTS",
+    "NO_PROXY",
+    "NPM_CONFIG_CAFILE",
+    "SSL_CERT_FILE",
+];
+
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, utoipa::ToSchema,
 )]
@@ -358,11 +370,13 @@ impl Extensions {
                 let (command, args) = entry.command(choice, folder, data).map_err(|error| {
                     ExtensionsError::Invalid(format!("{}: {error}", entry.name))
                 })?;
-                let env = entry
+                let network = std::env::vars()
+                    .filter(|(name, _)| NETWORK.contains(&name.to_ascii_uppercase().as_str()));
+                let secrets = entry
                     .secrets
                     .iter()
-                    .filter_map(|secret| Some((secret.name.clone(), value(&secret.name)?)))
-                    .collect();
+                    .filter_map(|secret| Some((secret.name.clone(), value(&secret.name)?)));
+                let env = network.chain(secrets).collect();
                 Some(McpServerConfig::Stdio {
                     name: entry.server.clone(),
                     command,

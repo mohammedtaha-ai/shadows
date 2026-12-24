@@ -201,3 +201,12 @@ pub enum EnvironmentEvent {
     /// This watcher fell behind and lost lines: read the output again.
     Lagged,
 }
+
+/// One open terminal of a project.
+#[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
+pub struct TerminalView {
+    pub id: String,
+    /// What a person tells it apart by: Terminal 1, Terminal 2.
+    pub number: u32,
+    pub opened_at: String,
+}

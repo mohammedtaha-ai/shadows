@@ -14,6 +14,7 @@ modules:
   redact.rs: keeping secret values out of printed text
   run.rs: the running commands of each project
   suggest.rs: reading a project's files for its commands
+  terminal.rs: the terminals a person has open in a project
   values.rs: a project's values on their way to a process
   store/mod.rs: the environment document and its recorded processes
 
@@ -48,3 +49,8 @@ obligations:
       minutes; the same script is not run again after it ended well. A failed one ends the
       attempt with its last lines. A script only the repository's file holds is not run.
     tested_by: setup_runs_once_for_the_executors_and_a_failed_one_says_why
+  - rule: >
+      A terminal is the person's own shell in the project's folder, with the project's values.
+      It outlives the page that shows it and ends with its shell, its project or the daemon.
+      Its bytes go to its viewers only, as they are. It is opened and joined only from this
+      computer: a loopback Host, and an allowed Origin when a browser asks.

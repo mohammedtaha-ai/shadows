@@ -470,6 +470,7 @@ impl Environment {
 
     /// Ends the runs of a project that was removed.
     pub async fn forget(&self, project: &ProjectId) {
+        self.close_terminals(Some(project));
         let _one = self.inner.runs.starting.lock().await;
         for view in self.runs(project) {
             self.end(&(project.clone(), view.command_id)).await;
@@ -477,11 +478,17 @@ impl Environment {
         self.inner.runs.entries().retain(|(of, _), _| of != project);
     }
 
+    pub(crate) fn is_closed(&self) -> bool {
+        let closed = &self.inner.runs.closed;
+        closed.load(std::sync::atomic::Ordering::Acquire)
+    }
+
     /// Ends every run. No run starts after it.
     pub async fn shut_down(&self) {
         let runs = &self.inner.runs;
         runs.closed
             .store(true, std::sync::atomic::Ordering::Release);
+        self.close_terminals(None);
         // Waits for a start in progress, whose process must be ended too.
         let _one = runs.starting.lock().await;
         let keys: Vec<Key> = runs.entries().keys().cloned().collect();

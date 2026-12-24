@@ -53,7 +53,7 @@
     "needs": [{ "program": "npx", "install": "Install Node.js from https://nodejs.org" }, { "program": "node", "install": "Install Node.js from https://nodejs.org" }],
     "roles": ["designer", "executor", "planner"],
     "settings": [],
-    "use": "Component registries: search @shadcn (standard controls) and @magicui (animated and marketing pieces) before you draw a component, and read an item's code before you use it. If the project's own components.json does not name @magicui, add \"@magicui\": \"https://magicui.design/r/{name}.json\" to its registries."
+    "use": "Component registries: search @shadcn (standard controls) and @magicui (animated and marketing pieces) before you draw a component. The tools answer what an item is, not its code: read that at https://ui.shadcn.com/r/styles/new-york-v4/<name>.json or https://magicui.design/r/<name>.json before you use it. If the project's own components.json does not name @magicui, add \"@magicui\": \"https://magicui.design/r/{name}.json\" to its registries."
   },
   {
     "id": "context7",

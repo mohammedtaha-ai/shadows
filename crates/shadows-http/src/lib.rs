@@ -66,6 +66,7 @@ mod transport;
 pub use runtime::RuntimeIdentity;
 mod sse;
 mod streams;
+mod terminals;
 mod thread;
 mod tool_calls;
 mod version;

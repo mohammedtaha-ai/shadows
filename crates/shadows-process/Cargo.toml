@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+portable-pty = { workspace = true }
 process-wrap = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }

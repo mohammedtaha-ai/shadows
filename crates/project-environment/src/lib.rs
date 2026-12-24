@@ -12,16 +12,18 @@ mod redact;
 mod run;
 mod store;
 mod suggest;
+mod terminal;
 mod values;
 
 pub use error::EnvironmentError;
 pub use model::{
     CommandKind, CommandLine, EnvironmentContent, EnvironmentEvent, EnvironmentSource,
     EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState, RunView, SetupScripts,
-    Variable,
+    TerminalView, Variable,
 };
 pub use redact::Redactor;
 pub use run::EnvironmentWatch;
+pub use terminal::{TerminalFrame, TerminalViewer};
 pub use values::EnvironmentValues;
 
 use core_db::{CommandContext, Storage, StorageError};
@@ -42,6 +44,7 @@ struct Inner {
     projects: Projects,
     secrets: Arc<Secrets>,
     runs: run::Runs,
+    terminals: terminal::Terminals,
 }
 
 impl Environment {
@@ -52,6 +55,7 @@ impl Environment {
                 projects,
                 secrets,
                 runs: run::Runs::default(),
+                terminals: terminal::Terminals::default(),
             }),
         }
     }

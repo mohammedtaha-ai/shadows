@@ -2,8 +2,10 @@ mod find;
 mod launch;
 mod leftover;
 mod persistent;
+mod terminal;
 pub use find::find_command;
 pub use persistent::{ProcessIdentity, inspect_process, spawn_persistent};
+pub use terminal::{Terminal, TerminalOutput, open_terminal};
 
 use std::io;
 use std::path::PathBuf;
