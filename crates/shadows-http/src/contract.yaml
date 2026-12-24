@@ -33,7 +33,7 @@ modules:
   planning_context.rs: Planning context HTTP translation
   harness.rs: Harness session HTTP translation
   design.rs: Design service HTTP translation, including the project waiting queue
-  mockups.rs: mockup HTTP translation with inert direct responses and a document policy permitting local scripts only in an opted-in sandbox
+  mockups.rs: mockup HTTP translation, and /mockup/<project>/<mockup>/<revision>/<file>, where a design's own pages run sandboxed with no origin and reach only their revision's files
   # The four decline routes dispatch to Design; decisions carry their revision.
   project_state.rs: ProjectState service HTTP translation
   code_record.rs: CodeRecord service HTTP translation
