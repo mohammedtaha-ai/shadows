@@ -107,7 +107,7 @@ pub struct CoreParts {
          `crates/core-person/src` | \
          `crates/core-person/contract.yaml` |"]
 #[doc = " | `Standards` | \
-         project standards versions | \
+         the structure library and each project's standards | \
          `crates/core-standards/src` | \
          `crates/core-standards/contract.yaml` |"]
 #[doc = " | `Design` | \
@@ -390,6 +390,7 @@ impl AppCore {
         owners.extensions.import_bundled().await?;
         let instructions = Instructions::new(storage.clone());
         let standards = Standards::new(storage.clone());
+        standards.ship().await?;
         let sessions = Harness::with_owners(
             Arc::new(ClaudeAdapter::new(
                 config.node_path.clone(),
@@ -566,6 +567,7 @@ impl AppCore {
             plans.clone(),
             runs.clone(),
             code_record.clone(),
+            standards.clone(),
         );
         let events = Arc::new(Events::new(
             storage.clone(),

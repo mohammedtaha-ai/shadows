@@ -5,6 +5,7 @@
 #[serde(rename_all = "snake_case")]
 pub enum GuideTopic {
     Analysis,
+    Structure,
     Map,
     Plan,
     Contracts,
@@ -15,6 +16,7 @@ impl GuideTopic {
     pub fn text(self) -> &'static str {
         match self {
             Self::Analysis => include_str!("guides/analysis.md"),
+            Self::Structure => include_str!("guides/structure.md"),
             Self::Map => include_str!("guides/map.md"),
             Self::Plan => include_str!("guides/plan.md"),
             Self::Contracts => include_str!("guides/contracts.md"),

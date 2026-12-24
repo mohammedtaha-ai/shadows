@@ -1,4 +1,4 @@
-# Compiled-in base standards. A reviewed change increments version.
+# The Full structure. A change here is a new file with a new version: projects keep the one they use.
 version: 3
 parts:
   - name: backend
@@ -33,6 +33,7 @@ parts:
       The schema and storage: the only part that touches the database;
       migrations are append-only.
     presence: required
+    holds: [table]
     layers:
       - id: schema
         role: "Tables, columns, keys and relations"
@@ -58,6 +59,7 @@ parts:
   - name: frontend
     owns: "The interface only, with no business rules."
     presence: waivable
+    holds: [screen]
     layers:
       - id: screens
         role: "What the person sees: routes and pages"

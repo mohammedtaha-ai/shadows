@@ -95,6 +95,25 @@ pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppStat
     table
         .routes(routes!(crate::standards::get_standards))
         .routes(routes!(crate::standards::save_standards_additions))
+        .routes(routes!(
+            crate::structures::structures,
+            crate::structures::create_structure
+        ))
+        .routes(routes!(crate::structures::import_structure))
+        .routes(routes!(
+            crate::structures::structure,
+            crate::structures::change_structure
+        ))
+        .routes(routes!(crate::structures::save_structure_version))
+        .routes(routes!(crate::structures::export_structure))
+        .routes(routes!(
+            crate::structures::project_structure,
+            crate::structures::choose_project_structure
+        ))
+        .routes(routes!(crate::structures::structure_proposals))
+        .routes(routes!(crate::structures::structure_proposal))
+        .routes(routes!(crate::structures::approve_structure_proposal))
+        .routes(routes!(crate::structures::decline_structure_proposal))
         .routes(routes!(crate::design::get_stage))
         .routes(routes!(crate::design::parts))
         .routes(routes!(crate::design::outcomes))

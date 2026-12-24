@@ -16,7 +16,8 @@ impl Shadows {
     #[tool(
         description = "How one kind of work is done in Shadows. Read a topic once, when you first \
             do that work. topic: analysis (vision, technologies, tables, flows, screens, identity, \
-            the designer), map (parts, layers, roadmap), plan (writing the plan, tasks, links, \
+            the designer), structure (designing how a project's code is divided), map (parts, layers, roadmap), \
+            plan (writing the plan, tasks, links, \
             acceptance), contracts (what an executor builds from), running (starting, judging, \
             correcting)."
     )]

@@ -154,13 +154,15 @@ impl PlansStore {
                 (tied.contains(&part.id) || !paths.is_empty()).then_some(TaskPart { part, paths })
             })
             .collect();
+        // A part that holds screens and nothing else is an interface. One that holds tables too is
+        // the whole program, and most of its tasks draw nothing.
         let builds_interface = !mockup_revisions.is_empty()
             || elements
                 .iter()
                 .any(|e| matches!(e.content, core_design::ElementContent::Screen(_)))
-            || parts.iter().any(|p| {
-                !p.paths.is_empty() && p.part.kind.as_deref().map(str::trim) == Some("frontend")
-            });
+            || parts
+                .iter()
+                .any(|p| !p.paths.is_empty() && p.part.holds == [core_standards::Held::Screen]);
         let identity = if builds_interface {
             Design::identity_brief_in(tx, &plan.project_id).await?
         } else {

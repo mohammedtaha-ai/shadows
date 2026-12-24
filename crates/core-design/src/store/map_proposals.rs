@@ -79,6 +79,7 @@ impl DesignStore {
                     match shape::MapProposalShapeRows::check(
                         &args,
                         &proposed_rows,
+                        &rows,
                         &vision,
                         &standards,
                     ) {

@@ -96,6 +96,8 @@ impl EventsStore {
                                'PlanDependenciesChanged', 'ProjectLinked', 'ProjectUnlinked',
                                'ProjectRemoved', 'AgreementChanged', 'ProjectStandardsSaved',
                                'VisionProposed', 'MapProposed', 'RoadmapProposed',
+                               'StructureProposed', 'StructureProposalAnswered',
+                               'ProjectStructureChanged',
                                'RoadmapApproved', 'DecisionProposed', 'DecisionAccepted',
                                 'VisionProposalDeclined', 'MapProposalDeclined',
                                 'RoadmapProposalDeclined', 'DecisionDeclined',

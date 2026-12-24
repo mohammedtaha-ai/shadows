@@ -204,6 +204,11 @@ impl From<shadows_core::DesignError> for Refusal {
     }
 }
 
+impl From<shadows_core::StandardsError> for Refusal {
+    fn from(error: shadows_core::StandardsError) -> Self {
+        CoreError::from(error).into()
+    }
+}
 impl From<shadows_core::PlansError> for Refusal {
     fn from(error: shadows_core::PlansError) -> Self {
         match error {
@@ -260,6 +265,7 @@ impl From<shadows_core::ProjectStateError> for Refusal {
             }
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
+            ProjectStateError::Standards(error) => error.into(),
             ProjectStateError::Runs(error) => error.into(),
             other @ (ProjectStateError::Storage(_)
             | ProjectStateError::CodeRecord(_)

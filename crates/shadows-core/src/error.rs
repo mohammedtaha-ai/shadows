@@ -400,10 +400,12 @@ impl From<core_instructions::InstructionsError> for CoreError {
 impl From<core_standards::StandardsError> for CoreError {
     fn from(error: core_standards::StandardsError) -> Self {
         match error {
-            core_standards::StandardsError::InvalidAdditions(message) => Self::Refused {
+            core_standards::StandardsError::InvalidAdditions(message)
+            | core_standards::StandardsError::Invalid(message) => Self::Refused {
                 code: ErrorCode::InvalidCommand,
                 message,
             },
+            core_standards::StandardsError::Grants(error) => error.into(),
             core_standards::StandardsError::Storage(error) => Self::Storage(error),
         }
     }
@@ -758,6 +760,7 @@ impl From<project_state::ProjectStateError> for CoreError {
             ProjectStateError::Storage(error) => error.into(),
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
+            ProjectStateError::Standards(error) => error.into(),
             ProjectStateError::Runs(RunsError::Storage(error)) => error.into(),
             ProjectStateError::Runs(RunsError::Grants(error)) => error.into(),
             ProjectStateError::Runs(RunsError::Code(error)) => error.into(),

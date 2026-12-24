@@ -71,6 +71,7 @@ impl Tools {
             + Shadows::run_tool_router()
             + Shadows::environment_tool_router()
             + Shadows::guide_tool_router()
+            + Shadows::structure_tool_router()
             + Shadows::external_tool_router();
         let only = |names: &[&str]| {
             let mut router = every.clone();

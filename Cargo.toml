@@ -75,9 +75,10 @@ tempfile = "3"
 # own package (spec §14.3). An optional dependency of `shadows-core`, enabled
 # only by its `test-support`.
 escargot = "0.5"
-# Parses the compiled-in base standards (§23.2):
-# the maintained successor of the archived `serde_yaml` line.
+# Reads extension manifests: the maintained successor of the archived `serde_yaml` line.
 yaml-rust2 = "0.13"
+# Reads and writes project structures through serde, with limits on what a file may expand to.
+serde-saphyr = "3"
 # `crates/shadows/tests/protocol.rs` drives the real router in-process with `oneshot`. Already
 # in the graph through axum; listed here only to name its `util` trait.
 tower = { version = "0.5", features = ["util"] }

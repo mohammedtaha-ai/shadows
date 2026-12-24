@@ -71,6 +71,7 @@ async fn the_external_inventory_is_the_planners_less_plan_approval_and_conversat
         "plan_approve",
         "plan_show",
         "person_ask",
+        "structure_propose",
         "design_session_offer",
         "design_session_follow_up",
         "design_session_transcript",

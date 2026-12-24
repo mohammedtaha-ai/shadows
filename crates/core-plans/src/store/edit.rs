@@ -478,7 +478,7 @@ async fn element_pin_problem(
     }
     // A flow crosses parts and a technology serves several, so either is built in any file.
     let kind = latest.content.kind();
-    let Some(needed) = kind.part_kind() else {
+    let Some(held) = kind.held().filter(|held| layout.held.contains(held)) else {
         return Ok(None);
     };
     if let Some(part) = &latest.part_id {
@@ -488,25 +488,25 @@ async fn element_pin_problem(
             }),
         );
     }
-    Ok(owner_of_kind(layout, file, needed).is_none().then(|| {
-        format!("T{number} pins {id} in `{file}`, which no {needed} part of the map owns")
+    Ok(owner_holding(layout, file, held).is_none().then(|| {
+        format!(
+            "T{number} pins {id} in `{file}`, which no part of the map that holds a {} owns",
+            held.as_str()
+        )
     }))
 }
 
-/// The part of the wanted kind that owns `file`.
-fn owner_of_kind(
+/// The part that owns `file` and holds this kind of element.
+fn owner_holding(
     layout: &core_design::ProjectLayout,
     file: &str,
-    kind: &str,
+    held: core_standards::Held,
 ) -> Option<core_design::PartId> {
     let owners = layout.owners(file);
     layout
         .parts
         .iter()
-        .find(|part| {
-            part.kind.as_deref().map(str::trim) == Some(kind)
-                && owners.iter().any(|owner| owner.part == part.id)
-        })
+        .find(|part| part.holds.contains(&held) && owners.iter().any(|owner| owner.part == part.id))
         .map(|part| part.id.clone())
 }
 
@@ -533,10 +533,10 @@ async fn settle_elements(
         let found =
             core_design::Design::element_in(conn, project, &pin.id, Some(pin.revision)).await?;
         if let Some(element) = found
-            && let Some(kind) = element.content.kind().part_kind()
+            && let Some(held) = element.content.kind().held()
             && (element.part_id.is_none() || element.outcomes.is_empty())
         {
-            let part = owner_of_kind(&layout, &pin.file, kind);
+            let part = owner_holding(&layout, &pin.file, held);
             core_design::Design::settle_element_in(conn, &element, part.as_ref(), &outcomes)
                 .await?;
         }

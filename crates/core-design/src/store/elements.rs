@@ -532,15 +532,23 @@ async fn check_placement(
                 other => other.into(),
             })?;
         let actual_kind = actual.content.kind.as_deref().map(str::trim);
-        if let Some(required) = kind.part_kind()
-            && actual_kind != Some(required)
-        {
+        let holders = match kind.held() {
+            Some(held) => core_standards::Standards::effective_in(conn, project)
+                .await?
+                .holders(held)
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            None => Vec::new(),
+        };
+        if !holders.is_empty() && !holders.iter().any(|holder| actual_kind == Some(holder)) {
             let actual_kind = actual_kind
                 .filter(|kind| !kind.is_empty())
                 .unwrap_or("of no kind");
             return Err(invalid(format!(
-                "a {} belongs to a part of kind {required}; {part} is {actual_kind}",
-                kind.as_str()
+                "a {} belongs to a part of kind {}; {part} is {actual_kind}",
+                kind.as_str(),
+                holders.join(" or ")
             )));
         }
     }

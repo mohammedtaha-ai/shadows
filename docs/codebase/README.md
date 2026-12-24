@@ -401,12 +401,12 @@ pattern to follow, not merely an example.
 | `crates/core-design/src/workspace.rs` | a grant's read-only view of its project workspace | `crates/core-design/src/workspace.rs` |
 | `crates/core-design/src/outcomes.rs` | outcome service entry points | `crates/core-design/src/outcomes.rs` |
 | `crates/core-design/src/ops.rs` | normalization of workspace edits | `crates/core-design/src/ops.rs` |
-| `crates/core-standards/src/` | project standards versions | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/` | the structure library and each project's standards | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/model.rs` | public standards values | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/base.rs` | bundled base parsing | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/library.rs` | structures, their versions and the one a project uses | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/validation.rs` | project additions validation | `crates/core-standards/contract.yaml` |
 | `crates/core-design/src/stage.rs` | a project's stage from its workspace | `crates/core-design/src/stage.rs` |
-| `crates/core-standards/src/store/` | immutable additions persistence | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/store/` | the library's, the projects' and the proposals' rows | `crates/core-standards/contract.yaml` |
 | `crates/core-turns/src/store/standards.rs` | invocation standards selection | `crates/core-turns/contract.yaml` |
 | `crates/core-design/src/store/stage.rs` | reading a project's stage inputs | `crates/core-design/src/store/stage.rs` |
 | `crates/core-design/src/store/outcomes.rs` | snapshot reads of outcomes | `crates/core-design/src/store/outcomes.rs` |
@@ -649,7 +649,7 @@ file disagrees with either, they are right and this file is the defect.
 
 | `crates/core-standards/src/lib.rs` | project standards boundary | `crates/core-standards/contract.yaml` |
 | `crates/core-standards/src/error.rs` | standards refusals | `crates/core-standards/contract.yaml` |
-| `crates/core-standards/src/standards.yaml` | bundled standards definition | `crates/core-standards/contract.yaml` |
+| `crates/core-standards/src/shipped/` | the structures that come with Shadows, a file a version | `crates/core-standards/contract.yaml` |
 
 | `crates/codebase/src/lib.rs` | the Codebase service boundary | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/error.rs` | index refusals | `crates/codebase/contract.yaml` |

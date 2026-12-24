@@ -3,6 +3,9 @@ use super::{GrantKind, Grants};
 /// Only the Planner may show a plan in a person's conversation.
 const THREAD_TOOLS: &[&str] = &[
     "guide",
+    "structure_list",
+    "structure_get",
+    "structure_propose",
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -77,8 +80,10 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 62] = [
+const PROJECT_TOOLS: [&str; 64] = [
     "guide",
+    "structure_list",
+    "structure_get",
     "vision_approve",
     "map_approve",
     "roadmap_approve",

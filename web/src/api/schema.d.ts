@@ -2146,6 +2146,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/structure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["project_structure"];
+        put: operations["choose_project_structure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/structure/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["structure_proposals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/structure/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["structure_proposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/structure/proposals/{proposal_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_structure_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/structure/proposals/{proposal_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decline_structure_proposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/terminals": {
         parameters: {
             query?: never;
@@ -2520,6 +2600,90 @@ export interface paths {
         get?: never;
         put: operations["replaceSubscriptions"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/structures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["structures"];
+        put?: never;
+        post: operations["create_structure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/structures/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["import_structure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/structures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["structure"];
+        put: operations["change_structure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/structures/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["export_structure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/structures/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Saves the next version. A structure that ships with Shadows is not changed: the answer is
+         *     the copy that carries the change, with its own id.
+         */
+        post: operations["save_structure_version"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3856,9 +4020,14 @@ export interface components {
             outcome: components["schemas"]["WaitOutcome"];
             reports: components["schemas"]["AuthorReport"][];
         };
+        /**
+         * @description The structure version a project uses. `version` is unique across every structure, so one
+         *     integer records what a turn or a card was made under; `structure` says which it is.
+         */
         BaseStandards: {
             parts: components["schemas"]["PartKind"][];
             rules: components["schemas"]["StandardRule"][];
+            structure: components["schemas"]["StructureRef"];
             /** Format: int64 */
             version: number;
         };
@@ -4081,6 +4250,41 @@ export interface components {
             line: string;
             /** @enum {string} */
             type: "shell";
+        };
+        /** @description A write's body: the command's id beside what it writes. */
+        Command_StructureChange: {
+            about?: string | null;
+            archived?: boolean | null;
+            name?: string | null;
+        } & {
+            command_id: string;
+        };
+        /** @description A write's body: the command's id beside what it writes. */
+        Command_StructureChoice: {
+            enforce: components["schemas"]["Enforce"];
+            /** Format: int64 */
+            number: number;
+            structure_id: string;
+        } & {
+            command_id: string;
+        };
+        /** @description A write's body: the command's id beside what it writes. */
+        Command_StructureCreate: {
+            about?: string;
+            content: components["schemas"]["StructureContent"];
+            from?: null | components["schemas"]["VersionRef"];
+            name: string;
+        } & {
+            command_id: string;
+        };
+        /** @description A write's body: the command's id beside what it writes. */
+        Command_StructureSave: {
+            content: components["schemas"]["StructureContent"];
+            /** Format: int64 */
+            expected_latest: number;
+            note?: string;
+        } & {
+            command_id: string;
         };
         /** @enum {string} */
         Confirmation: "file_and_symbol" | "file_only";
@@ -4620,6 +4824,11 @@ export interface components {
             state: components["schemas"]["ElementState"];
         };
         /**
+         * @description What Shadows does when an attempt breaks the layers.
+         * @enum {string}
+         */
+        Enforce: "refuse" | "warn";
+        /**
          * @description One window of history in ascending ordinal. The flags and the head come
          *     from the same read snapshot as the items.
          */
@@ -5017,6 +5226,11 @@ export interface components {
             id: string;
             label: string;
         };
+        /**
+         * @description A kind of design element that needs a home: the part that holds it.
+         * @enum {string}
+         */
+        Held: "table" | "screen";
         /** @description One version of the identity as Design holds it. */
         Identity: {
             approved_at: string | null;
@@ -5259,16 +5473,23 @@ export interface components {
             finished_at: string | null;
             recheck_id: string;
         };
-        /** @description A layer another layer may depend on. No kind means the same part. */
+        /**
+         * @description A layer another layer may depend on. No kind means the same part.
+         *     It is read from `{part_kind, layer}` or from its short form, `layer` or `kind.layer`.
+         */
         LayerRef: {
             layer: string;
-            part_kind?: string | null;
+            part_kind: string | null;
         };
         /** @description One role inside a part kind, from the catalog. */
         LayerSpec: {
+            /** @description Lowercase letters, digits, - and _. */
             id: string;
+            /** @description The layers its code may import: a layer of the same part, or `kind.layer`. */
             may_use: components["schemas"]["LayerRef"][];
+            /** @description true when every part of this kind needs a place for it, or a reason it has none. */
             required: boolean;
+            /** @description What the code in it does, and what does not belong there. */
             role: string;
         };
         LayoutLayer: {
@@ -5281,6 +5502,8 @@ export interface components {
         LayoutPart: {
             folder: string;
             grouping: boolean;
+            /** @description The design elements this part's kind holds. */
+            holds: components["schemas"]["Held"][];
             id: components["schemas"]["PartId"];
             kind?: string | null;
             layers: components["schemas"]["LayoutLayer"][];
@@ -5389,6 +5612,13 @@ export interface components {
             /** Format: int32 */
             count: number;
             plan_id: components["schemas"]["PlanId"];
+        };
+        /** @description A map part that does not fit the project's structure, and what is wrong with it. */
+        MapMisfit: {
+            /** @description Null for a part the structure asks for and the map does not have. */
+            part_id: string | null;
+            problems: string[];
+            title: string;
         };
         MapPlan: {
             goal: string;
@@ -5753,6 +5983,12 @@ export interface components {
             task: components["schemas"]["TaskParent"];
             title: string;
         };
+        /** @description A later version of the structure a project uses, and what differs. */
+        NewerVersion: {
+            changes: string[];
+            /** Format: int64 */
+            number: number;
+        };
         /**
          * @description How far a node's work is.
          * @enum {string}
@@ -5902,9 +6138,18 @@ export interface components {
         PartId: string;
         /** @description One part kind, the layers it owns and how it may be absent. */
         PartKind: {
+            /** @description The design elements that live in a part of this kind. */
+            holds: components["schemas"]["Held"][];
+            /** @description Says on purpose that this kind has no layers. */
+            layerless: boolean;
             layers: components["schemas"]["LayerSpec"][];
+            /** @description Lowercase letters, digits, - and _. */
             name: string;
             owns: string;
+            /**
+             * @description required: every project has one. waivable: it may be left out with a reason.
+             *     optional: nothing asks for it.
+             */
             presence: components["schemas"]["Presence"];
         };
         /**
@@ -6409,9 +6654,26 @@ export interface components {
             state: components["schemas"]["IndexState"];
             updated_at?: string | null;
         };
+        /** @description The structure a project uses, and how strictly it is held to it. */
+        ProjectStructure: {
+            enforce: components["schemas"]["Enforce"];
+            /** Format: int64 */
+            latest: number;
+            newer: null | components["schemas"]["NewerVersion"];
+            /** Format: int64 */
+            number: number;
+            structure: components["schemas"]["StructureName"];
+        };
+        /** @description The structure a project uses, and where its map does not fit it. */
+        ProjectStructureView: components["schemas"]["ProjectStructure"] & {
+            misfits: components["schemas"]["MapMisfit"][];
+        };
         PromptCapabilities: {
             image: boolean;
             image_reason?: string | null;
+        };
+        ProposalAnswer: {
+            command_id: string;
         };
         /** @enum {string} */
         ProposalStatus: "Pending" | "Approved" | "Superseded" | "Declined";
@@ -7109,6 +7371,7 @@ export interface components {
         };
         StandardRule: {
             id: string;
+            /** @description The part kinds it is about; empty for all of them. */
             parts: string[];
             text: string;
         };
@@ -7215,6 +7478,120 @@ export interface components {
             /** Format: int64 */
             revision: number;
             subscriptions: components["schemas"]["Target"][];
+        };
+        Structure: {
+            about: string;
+            archived: boolean;
+            content: components["schemas"]["StructureContent"];
+            id: string;
+            made_from: null | components["schemas"]["StructureRef"];
+            name: string;
+            /**
+             * Format: int64
+             * @description The version `content` is.
+             */
+            number: number;
+            shipped: boolean;
+            /** @description Oldest first. */
+            versions: components["schemas"]["StructureVersion"][];
+        };
+        StructureChange: {
+            about?: string | null;
+            archived?: boolean | null;
+            name?: string | null;
+        };
+        StructureChoice: {
+            enforce: components["schemas"]["Enforce"];
+            /** Format: int64 */
+            number: number;
+            structure_id: string;
+        };
+        /** @description What one version of a structure says. */
+        StructureContent: {
+            parts: components["schemas"]["PartKind"][];
+            rules: components["schemas"]["StandardRule"][];
+        };
+        StructureCreate: {
+            about?: string;
+            content: components["schemas"]["StructureContent"];
+            from?: null | components["schemas"]["VersionRef"];
+            name: string;
+        };
+        StructureImport: {
+            command_id: string;
+            yaml: string;
+        };
+        StructureName: {
+            id: string;
+            name: string;
+        };
+        StructureProposal: {
+            about: string;
+            base: null | components["schemas"]["StructureRef"];
+            /**
+             * @description The files that break it, when it was taken from a project's own code. The layer check
+             *     fills it; without one it is empty.
+             */
+            breaks: Record<string, never>[];
+            changes: string[];
+            content: components["schemas"]["StructureContent"];
+            created_at: string;
+            /**
+             * Format: int64
+             * @description The conversation entry that holds the card.
+             */
+            entry_ordinal: number | null;
+            id: string;
+            made: null | components["schemas"]["StructureRef"];
+            name: string;
+            /** @description true when approving saves the next version of `base`, not a new structure. */
+            new_version: boolean;
+            note: string;
+            /** @description Why a pending proposal can no longer be approved. */
+            outdated: string | null;
+            status: components["schemas"]["StructureProposalStatus"];
+            thread_id: components["schemas"]["ThreadId"];
+            use_here: boolean;
+        };
+        /** @enum {string} */
+        StructureProposalStatus: "Pending" | "Approved" | "Declined" | "Superseded";
+        /** @description One version of one structure, as a person names it. */
+        StructureRef: {
+            id: string;
+            name: string;
+            /** Format: int64 */
+            number: number;
+        };
+        StructureSave: {
+            content: components["schemas"]["StructureContent"];
+            /** Format: int64 */
+            expected_latest: number;
+            note?: string;
+        };
+        StructureSummary: {
+            about: string;
+            archived: boolean;
+            id: string;
+            /** Format: int64 */
+            latest: number;
+            layers: number;
+            name: string;
+            /** @description How many part kinds and layers its latest version has. */
+            parts: number;
+            shipped: boolean;
+            used_by: components["schemas"]["StructureUser"][];
+        };
+        StructureUser: {
+            name: string;
+            /** Format: int64 */
+            number: number;
+            project_id: components["schemas"]["ProjectId"];
+        };
+        StructureVersion: {
+            created_at: string;
+            note: string;
+            /** Format: int64 */
+            number: number;
         };
         SymbolEntry: {
             /** @description The state recorded when its task was marked done. */
@@ -7635,7 +8012,7 @@ export interface components {
          *     Each variant uses its name for storage and serialization.
          * @enum {string}
          */
-        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage" | "MockupSaved" | "DesignHandoff" | "DesignTargetSuggestion";
+        ThreadEntryKind: "UserMessage" | "AgentMessage" | "ToolCall" | "TodoList" | "Subagent" | "PermissionRefused" | "PermissionAsked" | "PermissionAnswered" | "PlanView" | "PlanApproved" | "VisionProposal" | "MapProposal" | "StructureProposal" | "RoadmapProposal" | "DecisionProposal" | "PersonQuestion" | "ProjectChange" | "DesignSessionOffer" | "DesignSessionMessage" | "MockupSaved" | "DesignHandoff" | "DesignTargetSuggestion";
         /** Format: uuid */
         ThreadId: string;
         ThreadPlanningAnchor: {
@@ -7833,6 +8210,12 @@ export interface components {
             version: number;
             workflow_id: components["schemas"]["WorkflowId"];
             written_by: components["schemas"]["WrittenBy"];
+        };
+        /** @description One version of one structure, as a request names it. */
+        VersionRef: {
+            id: string;
+            /** Format: int64 */
+            number: number;
         };
         /** @enum {string} */
         VisionAction: "add" | "edit" | "remove";
@@ -16691,6 +17074,372 @@ export interface operations {
             };
         };
     };
+    project_structure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectStructureView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    choose_project_structure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_StructureChoice"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectStructureView"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    structure_proposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureProposal"][];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    structure_proposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureProposal"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    approve_structure_proposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalAnswer"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureProposal"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    decline_structure_proposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalAnswer"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureProposal"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     project_terminals: {
         parameters: {
             query?: never;
@@ -18024,6 +18773,428 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    structures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructureSummary"][];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_structure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_StructureCreate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Structure"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    import_structure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StructureImport"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Structure"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    structure: {
+        parameters: {
+            query?: {
+                /** @description The latest when left out. */
+                number?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Structure"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    change_structure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_StructureChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Structure"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    export_structure: {
+        parameters: {
+            query?: {
+                /** @description The latest when left out. */
+                number?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/yaml": string;
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    save_structure_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Command_StructureSave"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Structure"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

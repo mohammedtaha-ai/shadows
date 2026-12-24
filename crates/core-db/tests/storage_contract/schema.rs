@@ -128,6 +128,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "project_link",
             "project_mcp",
             "project_mode",
+            "project_structure",
             "queued_message",
             "run_agent_messages",
             "run_attempt_context",
@@ -148,6 +149,9 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "speech_choice",
             "speech_provider",
             "standards_additions_version",
+            "structure",
+            "structure_proposal",
+            "structure_version",
             "task",
             "task_agreement_binding",
             "task_parent",
@@ -182,7 +186,8 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0106 the accounts that wait for a limit, \
          0116 the parts of a divided task, 0117 the checks a divided task kept, \
          0118 the project's environment and its running commands, \
-         0119 the project's add-ons)"
+         0119 the project's add-ons, \
+         0122 the structure library and each project's structure)"
     );
 
     storage.close().await.unwrap();

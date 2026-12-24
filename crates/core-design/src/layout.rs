@@ -1,6 +1,6 @@
 //! Accepted layout values and project-relative path ownership.
 use crate::PartId;
-use core_standards::LayerRef;
+use core_standards::{Held, LayerRef};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -8,6 +8,8 @@ pub struct ProjectLayout {
     pub map_revision: i64,
     pub standards_base: i64,
     pub standards_additions: Option<i64>,
+    /// The elements some part kind of the structure holds; another kind needs no home.
+    pub held: Vec<Held>,
     pub parts: Vec<LayoutPart>,
 }
 
@@ -19,6 +21,8 @@ pub struct LayoutPart {
     pub kind: Option<String>,
     pub folder: String,
     pub grouping: bool,
+    /// The design elements this part's kind holds.
+    pub holds: Vec<Held>,
     pub layers: Vec<LayoutLayer>,
     pub rules: Vec<RuleText>,
 }

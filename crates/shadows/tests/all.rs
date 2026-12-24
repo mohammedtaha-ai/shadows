@@ -96,6 +96,7 @@ mod serve_smoke;
 mod shutdown;
 mod slash_commands;
 mod stream_frames;
+mod structures;
 mod task_conflict_routes;
 mod task_question_mcp;
 mod task_questions_live;
