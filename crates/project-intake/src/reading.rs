@@ -39,7 +39,7 @@ pub enum IntakeNotice {
     Read { read: u32, failed: u32 },
     /// The person chose on the page.
     Chosen {
-        choice: core_intake::Choice,
+        choice: core_intake::IntakeChoice,
         #[schema(required)]
         structure: Option<String>,
     },
@@ -413,7 +413,7 @@ impl Intake {
             }
         };
         let failed = (areas.iter())
-            .filter(|area| area.state == core_intake::AreaState::Failed)
+            .filter(|area| area.state == core_intake::ReadingState::Failed)
             .count() as u32;
         let card = IntakeNotice::Read {
             read: areas.len() as u32 - failed,

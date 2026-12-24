@@ -3,7 +3,9 @@
 
 use core_design::LayerName;
 use core_grants::Grant;
-use core_intake::{Candidate, Finding, Fit, IntakeReport, IntakeView, LayerPlace};
+use core_intake::{
+    CodeFinding, IntakeReport, IntakeView, LayerPlace, StructureCandidate, StructureFit,
+};
 
 use crate::{Intake, ProjectIntakeError, Result};
 
@@ -30,10 +32,10 @@ pub struct IntakeWrite {
     /// What is worth keeping.
     pub good: Vec<String>,
     /// What is wrong, most important first, each with a few `path:line` that show it.
-    pub wrong: Vec<Finding>,
+    pub wrong: Vec<CodeFinding>,
     /// The structure you recommend; left out when its own suits it best.
     #[serde(default)]
-    pub fits: Option<Fit>,
+    pub fits: Option<StructureFit>,
     /// One to three structures of the library, that of its framework first.
     #[serde(default)]
     pub candidates: Vec<CandidateInput>,
@@ -82,7 +84,7 @@ impl Intake {
         &self,
         project: &core_projects::ProjectId,
         input: CandidateInput,
-    ) -> Result<Candidate> {
+    ) -> Result<StructureCandidate> {
         let structure = self.standards.structure(&input.structure, None).await?;
         let mut unknown = Vec::new();
         let mut places = Vec::new();
@@ -119,7 +121,7 @@ impl Intake {
                 trial.empty.join("; ")
             )));
         }
-        Ok(Candidate {
+        Ok(StructureCandidate {
             structure: structure.id,
             name: structure.name,
             number: structure.number,

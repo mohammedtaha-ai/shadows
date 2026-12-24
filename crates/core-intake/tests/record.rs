@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use core_db::{CommandContext, Storage};
 use core_intake::{
-    AreaReport, AreaState, Begin, Choice, IntakeError, IntakeRecord, IntakeReport, IntakeState,
-    ReaderChoice, Settled,
+    AreaReport, Begin, IntakeChoice, IntakeError, IntakeRecord, IntakeReport, IntakeState,
+    ReaderChoice, ReadingState, Settled,
 };
 use core_projects::{ProjectId, Projects};
 
@@ -148,7 +148,7 @@ async fn a_reading_that_breaks_off_goes_on_with_only_what_is_left() {
     assert!(matches!(last, Settled::Last { told: 1, .. }));
     let view = f.record.view(&f.project, false).await.unwrap();
     assert_eq!(view.state, IntakeState::Report);
-    assert_eq!(view.areas[0].state, AreaState::Read);
+    assert_eq!(view.areas[0].state, ReadingState::Read);
     assert_eq!(view.areas[1].reason.as_deref(), Some("it broke"));
 
     let report = IntakeReport {
@@ -167,7 +167,7 @@ async fn a_reading_that_breaks_off_goes_on_with_only_what_is_left() {
     assert_eq!(f.state().await, IntakeState::Choice);
     assert!(!f.may_plan(false).await);
     f.record
-        .choose(command("c"), &f.project, Choice::Keep)
+        .choose(command("c"), &f.project, IntakeChoice::Keep)
         .await
         .unwrap();
     assert_eq!(f.state().await, IntakeState::Recording);

@@ -203,13 +203,13 @@ pub use project_state::{
 };
 
 pub use core_intake::{
-    AreaReport, AreaState as IntakeAreaState, Candidate, Choice as IntakeChoice,
-    Finding as IntakeFinding, Fit, FlowRead, IntakeArea, IntakeError, IntakeReport, IntakeState,
-    IntakeView, LayerPlace, Left, NamedAt, ReaderChoice, TechnologyRead,
+    AreaReport, CodeFinding, FlowRead, IntakeArea, IntakeChoice, IntakeError, IntakeLeft,
+    IntakeReport, IntakeState, IntakeView, LayerPlace, NamedAt, ReaderChoice, ReadingState,
+    StructureCandidate, StructureFit, TechnologyRead,
 };
 pub use project_intake::{
-    CandidateInput, Chosen as IntakeChosen, Intake, IntakeChoose, IntakeNotice, IntakeStart,
-    IntakeWrite, ProjectIntakeError,
+    CandidateInput, Intake, IntakeChoose, IntakeChosen, IntakeNotice, IntakeStart, IntakeWrite,
+    ProjectIntakeError,
 };
 
 pub use code_record::{

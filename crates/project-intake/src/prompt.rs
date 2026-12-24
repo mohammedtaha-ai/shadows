@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use codebase::{CodeArea, Survey};
-use core_intake::{AreaState, IntakeArea};
+use core_intake::{IntakeArea, ReadingState};
 
 const FILES_MAX: usize = 160;
 const NAMES_MAX: usize = 8;
@@ -78,7 +78,7 @@ fn name(folder: &str) -> &str {
 pub(crate) fn done(areas: &[IntakeArea]) -> String {
     let read: Vec<&IntakeArea> = areas
         .iter()
-        .filter(|a| a.state == AreaState::Read)
+        .filter(|a| a.state == ReadingState::Read)
         .collect();
     let mut text = format!(
         "[Shadows] The project's code is read: {} of {} areas.\n",
@@ -87,7 +87,7 @@ pub(crate) fn done(areas: &[IntakeArea]) -> String {
     );
     for area in areas {
         match (&area.report, area.state) {
-            (Some(report), AreaState::Read) => text.push_str(&format!(
+            (Some(report), ReadingState::Read) => text.push_str(&format!(
                 "{}. {} ({} files): {} [{} flows, {} tables, {} screens, {} risks]\n",
                 area.number,
                 area.title,

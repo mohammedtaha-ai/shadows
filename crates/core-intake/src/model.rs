@@ -24,7 +24,7 @@ pub enum IntakeState {
     Report,
     /// The person has the report and chooses.
     Choice,
-    /// Chosen: vision, map and design are being written and approved.
+    /// IntakeChosen: vision, map and design are being written and approved.
     Recording,
     Done,
     /// The person did not want it read.
@@ -43,7 +43,7 @@ pub struct ReaderChoice {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum AreaState {
+pub enum ReadingState {
     Waiting,
     Reading,
     Read,
@@ -53,7 +53,7 @@ pub enum AreaState {
 /// What the person decided about the project's structure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub enum Choice {
+pub enum IntakeChoice {
     /// As it is: its own structure is written down and followed.
     Keep,
     /// The chosen structure holds for new code; the old code's violations stay listed.
@@ -62,7 +62,7 @@ pub enum Choice {
     Reorder,
 }
 
-impl Choice {
+impl IntakeChoice {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Keep => "keep",
@@ -106,7 +106,7 @@ pub struct TechnologyRead {
 
 /// Something wrong or risky, with the lines that show it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, JsonSchema)]
-pub struct Finding {
+pub struct CodeFinding {
     pub what: String,
     /// `path:line`, a few at most.
     pub examples: Vec<String>,
@@ -146,7 +146,7 @@ pub struct AreaReport {
     /// Bugs, holes, code nothing uses, work left half way.
     #[serde(default)]
     #[schema(required = true)]
-    pub risks: Vec<Finding>,
+    pub risks: Vec<CodeFinding>,
 }
 
 /// One area of the project and how its reading stands.
@@ -157,7 +157,7 @@ pub struct IntakeArea {
     /// A folder with all under it, or `folder/*` for the files right in it.
     pub paths: Vec<String>,
     pub files: u32,
-    pub state: AreaState,
+    pub state: ReadingState,
     /// Why it failed, or what went wrong before it was tried again.
     #[schema(required)]
     pub reason: Option<String>,
@@ -179,7 +179,7 @@ pub struct LayerPlace {
 
 /// A structure of the library against the code as it is, counted by Shadows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct Candidate {
+pub struct StructureCandidate {
     pub structure: String,
     pub name: String,
     pub number: i64,
@@ -197,7 +197,7 @@ pub struct Candidate {
 
 /// The structure the Planner recommends.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema, JsonSchema)]
-pub struct Fit {
+pub struct StructureFit {
     /// A structure's id, from structure_list.
     pub structure: String,
     pub why: String,
@@ -209,17 +209,17 @@ pub struct IntakeReport {
     pub what_it_is: String,
     pub how_it_is_divided: String,
     pub good: Vec<String>,
-    pub wrong: Vec<Finding>,
+    pub wrong: Vec<CodeFinding>,
     /// None when no structure of the library suits it: its own is the one to keep.
     #[schema(required)]
-    pub fits: Option<Fit>,
-    pub candidates: Vec<Candidate>,
+    pub fits: Option<StructureFit>,
+    pub candidates: Vec<StructureCandidate>,
     pub written_at: String,
 }
 
 /// How much of the code still goes against the structure that was chosen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
-pub struct Left {
+pub struct IntakeLeft {
     /// Imports that go where their layer may not, those the person allowed left out.
     pub violations: u32,
     /// Files a layer of the map holds, of `files`: the rest is not in order yet.
@@ -248,8 +248,8 @@ pub struct IntakeView {
     #[schema(required)]
     pub report: Option<IntakeReport>,
     #[schema(required)]
-    pub choice: Option<Choice>,
+    pub choice: Option<IntakeChoice>,
     /// Counted once a structure was chosen and the map is approved.
     #[schema(required)]
-    pub left: Option<Left>,
+    pub left: Option<IntakeLeft>,
 }

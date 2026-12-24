@@ -7,7 +7,7 @@ use core_design::Design;
 use core_projects::ProjectId;
 use sqlx::SqliteConnection;
 
-use crate::{AreaState, IntakeError, IntakeRecord, IntakeState};
+use crate::{IntakeError, IntakeRecord, IntakeState, ReadingState};
 
 /// Fewer files of a programming language than this are a scaffold or a first try.
 const REAL_CODE: u32 = 10;
@@ -58,7 +58,7 @@ impl IntakeRecord {
             Some(row) if row.state == "stopped" => IntakeState::Stopped,
             Some(_) => {
                 let areas = Self::areas_in(conn, project).await?;
-                let open = |state| matches!(state, AreaState::Waiting | AreaState::Reading);
+                let open = |state| matches!(state, ReadingState::Waiting | ReadingState::Reading);
                 if areas.iter().any(|area| open(area.state)) {
                     IntakeState::Reading
                 } else {
@@ -130,7 +130,10 @@ impl IntakeRecord {
             }
             IntakeState::Reading | IntakeState::Stopped => {
                 let areas = Self::areas_in(conn, project).await?;
-                let read = areas.iter().filter(|a| a.state == AreaState::Read).count();
+                let read = areas
+                    .iter()
+                    .filter(|a| a.state == ReadingState::Read)
+                    .count();
                 let row = Self::row_in(conn, project).await?;
                 match (state, row.and_then(|row| row.why)) {
                     (IntakeState::Reading, _) => format!(

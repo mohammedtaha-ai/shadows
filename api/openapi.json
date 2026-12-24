@@ -1491,6 +1491,81 @@
         ],
         "type": "object"
       },
+      "AreaReport": {
+        "description": "What one reader says of its area: what the code cannot be asked by an index.",
+        "properties": {
+          "decisions": {
+            "description": "Choices the code shows and keeps to: \"money is kept in cents\".",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "flows": {
+            "items": {
+              "$ref": "#/components/schemas/FlowRead"
+            },
+            "type": "array"
+          },
+          "purpose": {
+            "description": "What this area is for, in two to five sentences.",
+            "type": "string"
+          },
+          "risks": {
+            "description": "Bugs, holes, code nothing uses, work left half way.",
+            "items": {
+              "$ref": "#/components/schemas/CodeFinding"
+            },
+            "type": "array"
+          },
+          "screens": {
+            "description": "What a person sees: pages, views, commands.",
+            "items": {
+              "$ref": "#/components/schemas/NamedAt"
+            },
+            "type": "array"
+          },
+          "tables": {
+            "description": "Tables, collections or files it stores data in.",
+            "items": {
+              "$ref": "#/components/schemas/NamedAt"
+            },
+            "type": "array"
+          },
+          "technologies": {
+            "items": {
+              "$ref": "#/components/schemas/TechnologyRead"
+            },
+            "type": "array"
+          },
+          "tested": {
+            "description": "What its tests hold.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "untested": {
+            "description": "What matters here and no test holds.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "purpose",
+          "flows",
+          "tables",
+          "screens",
+          "technologies",
+          "decisions",
+          "tested",
+          "untested",
+          "risks"
+        ],
+        "type": "object"
+      },
       "AreaState": {
         "enum": [
           "empty",
@@ -2718,6 +2793,26 @@
         ],
         "type": "object"
       },
+      "CodeFinding": {
+        "description": "Something wrong or risky, with the lines that show it.",
+        "properties": {
+          "examples": {
+            "description": "`path:line`, a few at most.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "what": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "examples"
+        ],
+        "type": "object"
+      },
       "CodeHit": {
         "properties": {
           "doc": {
@@ -2793,6 +2888,42 @@
           "index",
           "files",
           "folders"
+        ],
+        "type": "object"
+      },
+      "CodeSize": {
+        "description": "What the index holds of a project, as numbers.",
+        "properties": {
+          "bytes": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "code_files": {
+            "description": "The files of a programming language.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "files": {
+            "description": "Indexed files, those that only style or describe data with them.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "languages": {
+            "description": "The most used first.",
+            "items": {
+              "$ref": "#/components/schemas/LanguageCount"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "files",
+          "code_files",
+          "bytes",
+          "languages"
         ],
         "type": "object"
       },
@@ -6018,6 +6149,39 @@
         ],
         "type": "object"
       },
+      "FlowRead": {
+        "description": "Something the project does, from what starts it to its end.",
+        "properties": {
+          "at": {
+            "description": "The files it passes through, `path` or `path:line`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "steps": {
+            "description": "Who or what starts it, then the steps, the rules and what can go wrong.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "works": {
+            "description": "The code finishes it: false for one that stops half way.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "steps",
+          "at",
+          "works"
+        ],
+        "type": "object"
+      },
       "Focus": {
         "description": "The task a person points at when they send a turn: the task's id, in the\nplan version and at the revision they were looking at. It is checked to\nbelong to that version and kept with their message.",
         "properties": {
@@ -6952,6 +7116,496 @@
         ],
         "type": "object"
       },
+      "IntakeArea": {
+        "description": "One area of the project and how its reading stands.",
+        "properties": {
+          "files": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "number": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "paths": {
+            "description": "A folder with all under it, or `folder/*` for the files right in it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "description": "Why it failed, or what went wrong before it was tried again.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AreaReport"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReadingState"
+          },
+          "thread_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadId",
+                "description": "The reader's own conversation, once it began."
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "title",
+          "paths",
+          "files",
+          "state",
+          "reason",
+          "thread_id",
+          "report"
+        ],
+        "type": "object"
+      },
+      "IntakeChoice": {
+        "description": "What the person decided about the project's structure.",
+        "enum": [
+          "keep",
+          "new_only",
+          "reorder"
+        ],
+        "type": "string"
+      },
+      "IntakeChoose": {
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/IntakeChoice"
+          },
+          "structure": {
+            "description": "The structure's id, for new_only and reorder; the one the report recommends when\nleft out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "type": "object"
+      },
+      "IntakeChosen": {
+        "properties": {
+          "choice": {
+            "$ref": "#/components/schemas/IntakeChoice"
+          },
+          "next": {
+            "description": "What the Planner does next.",
+            "type": "string"
+          },
+          "structure": {
+            "description": "The name of the structure the project follows now; null while it keeps its own, which\nthe Planner writes down.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "choice",
+          "structure",
+          "next"
+        ],
+        "type": "object"
+      },
+      "IntakeCommand_IntakeChoose": {
+        "allOf": [
+          {
+            "properties": {
+              "choice": {
+                "$ref": "#/components/schemas/IntakeChoice"
+              },
+              "structure": {
+                "description": "The structure's id, for new_only and reorder; the one the report recommends when\nleft out.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "choice"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A write's body: the command's id beside what it asks."
+      },
+      "IntakeCommand_IntakeStart": {
+        "allOf": [
+          {
+            "description": "Who reads, and which Planner's conversation hears of it.",
+            "properties": {
+              "reader": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReaderChoice",
+                    "description": "The one it had, or the smallest model there is, when left out."
+                  }
+                ]
+              },
+              "thread_id": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ThreadId"
+                  }
+                ]
+              }
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A write's body: the command's id beside what it asks."
+      },
+      "IntakeLeft": {
+        "description": "How much of the code still goes against the structure that was chosen.",
+        "properties": {
+          "files": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "placed": {
+            "description": "Files a layer of the map holds, of `files`: the rest is not in order yet.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "violations": {
+            "description": "Imports that go where their layer may not, those the person allowed left out.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "violations",
+          "placed",
+          "files"
+        ],
+        "type": "object"
+      },
+      "IntakeNotice": {
+        "description": "The card of a message Shadows sends the Planner about an intake.",
+        "oneOf": [
+          {
+            "description": "Nothing is left to read.",
+            "properties": {
+              "failed": {
+                "format": "int32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "intake": {
+                "enum": [
+                  "read"
+                ],
+                "type": "string"
+              },
+              "read": {
+                "format": "int32",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "read",
+              "failed",
+              "intake"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "The person chose on the page.",
+            "properties": {
+              "choice": {
+                "$ref": "#/components/schemas/IntakeChoice"
+              },
+              "intake": {
+                "enum": [
+                  "chosen"
+                ],
+                "type": "string"
+              },
+              "structure": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "choice",
+              "structure",
+              "intake"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "IntakeReport": {
+        "description": "The Planner's report of the whole project, with Shadows' counts.",
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/StructureCandidate"
+            },
+            "type": "array"
+          },
+          "fits": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StructureFit",
+                "description": "None when no structure of the library suits it: its own is the one to keep."
+              }
+            ]
+          },
+          "good": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "how_it_is_divided": {
+            "type": "string"
+          },
+          "what_it_is": {
+            "type": "string"
+          },
+          "written_at": {
+            "type": "string"
+          },
+          "wrong": {
+            "items": {
+              "$ref": "#/components/schemas/CodeFinding"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "what_it_is",
+          "how_it_is_divided",
+          "good",
+          "wrong",
+          "fits",
+          "candidates",
+          "written_at"
+        ],
+        "type": "object"
+      },
+      "IntakeStart": {
+        "description": "Who reads, and which Planner's conversation hears of it.",
+        "properties": {
+          "reader": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReaderChoice",
+                "description": "The one it had, or the smallest model there is, when left out."
+              }
+            ]
+          },
+          "thread_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadId"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "IntakeState": {
+        "description": "Where a project stands on being known.",
+        "enum": [
+          "known",
+          "indexing",
+          "offered",
+          "reading",
+          "stopped",
+          "report",
+          "choice",
+          "recording",
+          "done",
+          "skipped"
+        ],
+        "type": "string"
+      },
+      "IntakeStep": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id"
+        ],
+        "type": "object"
+      },
+      "IntakeView": {
+        "description": "A project's intake whole.",
+        "properties": {
+          "area_count": {
+            "description": "How many readers it takes, or took.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/IntakeArea"
+            },
+            "type": "array"
+          },
+          "choice": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IntakeChoice"
+              }
+            ]
+          },
+          "estimated_tokens": {
+            "description": "Roughly what the reading uses of the person's limit, all readers together.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "left": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IntakeLeft",
+                "description": "Counted once a structure was chosen and the map is approved."
+              }
+            ]
+          },
+          "reader": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReaderChoice",
+                "description": "Who reads; before it began, who would."
+              }
+            ]
+          },
+          "report": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IntakeReport"
+              }
+            ]
+          },
+          "size": {
+            "$ref": "#/components/schemas/CodeSize"
+          },
+          "state": {
+            "$ref": "#/components/schemas/IntakeState"
+          },
+          "thread_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreadId",
+                "description": "The Planner's conversation that is told."
+              }
+            ]
+          },
+          "why": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "why",
+          "size",
+          "area_count",
+          "estimated_tokens",
+          "reader",
+          "areas",
+          "thread_id",
+          "report",
+          "choice",
+          "left"
+        ],
+        "type": "object"
+      },
       "Inventory": {
         "enum": [
           "complete",
@@ -7281,6 +7935,23 @@
         ],
         "type": "object"
       },
+      "LanguageCount": {
+        "properties": {
+          "files": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "language": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "files"
+        ],
+        "type": "object"
+      },
       "LastEdit": {
         "description": "The edit that set a version's current revision.",
         "properties": {
@@ -7353,6 +8024,24 @@
         "required": [
           "part",
           "layer"
+        ],
+        "type": "object"
+      },
+      "LayerPlace": {
+        "description": "Where the code of one layer lives now.",
+        "properties": {
+          "layer": {
+            "description": "`kind.layer`, as structure_get names it: `app.controllers`.",
+            "type": "string"
+          },
+          "path": {
+            "description": "The folder, or one file.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "layer",
+          "path"
         ],
         "type": "object"
       },
@@ -8806,6 +9495,28 @@
         ],
         "type": "object"
       },
+      "NamedAt": {
+        "description": "A thing and where it is written.",
+        "properties": {
+          "at": {
+            "description": "`path` or `path:line`.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "what": {
+            "description": "In a line: a table's main columns, a screen's route and what it is for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "what",
+          "at"
+        ],
+        "type": "object"
+      },
       "NativeAccess": {
         "properties": {
           "cli": {
@@ -9503,6 +10214,13 @@
       "OutcomeContent": {
         "properties": {
           "acceptance": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "built_from": {
+            "description": "It worked before Shadows planned here: the code it was read from, `path` or\n`path:line`. Empty for every other outcome.",
             "items": {
               "type": "string"
             },
@@ -12538,6 +13256,38 @@
         ],
         "type": "string"
       },
+      "ReaderChoice": {
+        "description": "Who reads: a harness, a model it offers, and an effort where the model has them.",
+        "properties": {
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "harness": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "harness",
+          "model",
+          "effort"
+        ],
+        "type": "object"
+      },
+      "ReadingState": {
+        "enum": [
+          "waiting",
+          "reading",
+          "read",
+          "failed"
+        ],
+        "type": "string"
+      },
       "RecheckBegan": {
         "description": "What began a recheck batch.",
         "oneOf": [
@@ -15078,6 +15828,70 @@
         ],
         "type": "object"
       },
+      "StructureCandidate": {
+        "description": "A structure of the library against the code as it is, counted by Shadows.",
+        "properties": {
+          "examples": {
+            "description": "The first of them, as sentences.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "files": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "outside": {
+            "description": "The folders with the most files no layer holds: `config (12)`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "placed": {
+            "description": "How many of the project's files a layer of it holds: the rest it says nothing of.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/LayerPlace"
+            },
+            "type": "array"
+          },
+          "structure": {
+            "type": "string"
+          },
+          "violations": {
+            "description": "Imports that go where their layer may not.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "structure",
+          "name",
+          "number",
+          "places",
+          "violations",
+          "examples",
+          "placed",
+          "files",
+          "outside"
+        ],
+        "type": "object"
+      },
       "StructureChange": {
         "properties": {
           "about": {
@@ -15207,6 +16021,23 @@
           "state",
           "asked_by",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "StructureFit": {
+        "description": "The structure the Planner recommends.",
+        "properties": {
+          "structure": {
+            "description": "A structure's id, from structure_list.",
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "structure",
+          "why"
         ],
         "type": "object"
       },
@@ -16867,6 +17698,29 @@
           "name",
           "purpose",
           "role"
+        ],
+        "type": "object"
+      },
+      "TechnologyRead": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "used_for": {
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version where a file says it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "used_for"
         ],
         "type": "object"
       },
@@ -28472,6 +29326,476 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/intake": {
+      "get": {
+        "operationId": "project_intake",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Where the project stands on being known: whether it is offered to be read, how far the\nreaders are and what each found, the report, and what was chosen.",
+        "tags": [
+          "intake"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/intake/choice": {
+      "post": {
+        "operationId": "choose_project_intake",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeCommand_IntakeChoose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeChosen"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What happens with the project's structure. The Planner's conversation hears it; it may\nchange until work begins.",
+        "tags": [
+          "intake"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/intake/skip": {
+      "post": {
+        "operationId": "skip_project_intake",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The person wants none of it: the project is planned as it stands.",
+        "tags": [
+          "intake"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/intake/start": {
+      "post": {
+        "operationId": "start_project_intake",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeCommand_IntakeStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "INVALID_COMMAND: nothing to read, or its files are still being listed; SETTING_NOT_OFFERED"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Starts the reading, or goes on with it: what waits and what failed is read, what was read\nstays.",
+        "tags": [
+          "intake"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/intake/stop": {
+      "post": {
+        "operationId": "stop_project_intake",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntakeStep"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntakeView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Stops the readers. What was read stays, and a start goes on with the rest.",
+        "tags": [
+          "intake"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/map-proposals": {
       "get": {
         "operationId": "map_proposals",
@@ -37965,6 +39289,10 @@
     {
       "description": "What a project needs to run, and its running commands",
       "name": "environment"
+    },
+    {
+      "description": "Taking in a project whose code Shadows did not build",
+      "name": "intake"
     },
     {
       "description": "Executor attempts at a task of an approved plan version",

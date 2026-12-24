@@ -9,8 +9,8 @@ use sqlx::SqliteConnection;
 
 use crate::standing::{Standing, estimate};
 use crate::{
-    AreaReport, AreaState, Choice, IntakeArea, IntakeError, IntakeRecord, IntakeReport,
-    IntakeState, IntakeView, ReaderChoice,
+    AreaReport, IntakeArea, IntakeChoice, IntakeError, IntakeRecord, IntakeReport, IntakeState,
+    IntakeView, ReaderChoice, ReadingState,
 };
 
 /// `project_intake` as stored.
@@ -69,7 +69,7 @@ pub enum Settled {
 const SCOPE: &str = "Project";
 
 impl Row {
-    fn choice(&self) -> Result<Option<Choice>, StorageError> {
+    fn choice(&self) -> Result<Option<IntakeChoice>, StorageError> {
         self.choice.as_deref().map(word).transpose()
     }
 
@@ -569,7 +569,7 @@ impl IntakeRecord {
                     }));
                 }
                 let read = Self::areas_in(conn, &project).await?;
-                if !read.iter().any(|area| area.state == AreaState::Read) {
+                if !read.iter().any(|area| area.state == ReadingState::Read) {
                     return Err(IntakeError::Invalid(
                         "no area could be read: intake_run with action start tries them again"
                             .into(),
@@ -595,7 +595,7 @@ impl IntakeRecord {
         &self,
         ctx: CommandContext,
         project: &ProjectId,
-        choice: Choice,
+        choice: IntakeChoice,
     ) -> Result<(), IntakeError> {
         self.command(ctx, project, move |conn, project, ts| {
             Box::pin(async move {

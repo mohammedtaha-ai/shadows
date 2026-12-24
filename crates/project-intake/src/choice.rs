@@ -2,7 +2,7 @@
 
 use core_db::CommandContext;
 use core_grants::Grant;
-use core_intake::Choice;
+use core_intake::IntakeChoice;
 use core_projects::ProjectId;
 use core_standards::{Enforce, StructureChoice};
 
@@ -10,7 +10,7 @@ use crate::{Intake, IntakeNotice, ProjectIntakeError, Result};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct IntakeChoose {
-    pub choice: Choice,
+    pub choice: IntakeChoice,
     /// The structure's id, for new_only and reorder; the one the report recommends when
     /// left out.
     #[serde(default)]
@@ -18,8 +18,8 @@ pub struct IntakeChoose {
 }
 
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
-pub struct Chosen {
-    pub choice: Choice,
+pub struct IntakeChosen {
+    pub choice: IntakeChoice,
     /// The name of the structure the project follows now; null while it keeps its own, which
     /// the Planner writes down.
     #[schema(required)]
@@ -35,7 +35,7 @@ impl Intake {
         command_id: String,
         project: &ProjectId,
         choose: IntakeChoose,
-    ) -> Result<Chosen> {
+    ) -> Result<IntakeChosen> {
         let params = serde_json::json!({ "project": project, "choose": choose });
         let ctx = CommandContext::user(command_id.clone(), "intake.choose", params);
         let chosen = self.choose_with(ctx, project, choose).await?;
@@ -54,7 +54,7 @@ impl Intake {
     }
 
     /// The choice the person said to their Planner, or to an external agent.
-    pub async fn choose_for(&self, grant: &Grant, choose: IntakeChoose) -> Result<Chosen> {
+    pub async fn choose_for(&self, grant: &Grant, choose: IntakeChoose) -> Result<IntakeChosen> {
         Self::plans(grant)?;
         let ctx = Self::command(grant, "intake.choose");
         self.choose_with(ctx, &grant.project_id, choose).await
@@ -65,15 +65,15 @@ impl Intake {
         ctx: CommandContext,
         project: &ProjectId,
         choose: IntakeChoose,
-    ) -> Result<Chosen> {
+    ) -> Result<IntakeChosen> {
         let Some(report) = self.view(project).await?.report else {
             return Err(ProjectIntakeError::Invalid(
                 "there is no report to choose from yet".into(),
             ));
         };
         let structure = match choose.choice {
-            Choice::Keep => None,
-            Choice::NewOnly | Choice::Reorder => {
+            IntakeChoice::Keep => None,
+            IntakeChoice::NewOnly | IntakeChoice::Reorder => {
                 let id = (choose.structure)
                     .or(report.fits.map(|fit| fit.structure))
                     .ok_or_else(|| {
@@ -96,7 +96,7 @@ impl Intake {
             }
         };
         self.record.choose(ctx, project, choose.choice).await?;
-        Ok(Chosen {
+        Ok(IntakeChosen {
             choice: choose.choice,
             next: next(choose.choice, structure.as_deref()),
             structure,
@@ -104,19 +104,21 @@ impl Intake {
     }
 }
 
-fn next(choice: Choice, structure: Option<&str>) -> String {
+fn next(choice: IntakeChoice, structure: Option<&str>) -> String {
     let name = structure.unwrap_or_default();
     match choice {
-        Choice::Keep => "They keep it as it is: propose its own structure from structure_survey \
+        IntakeChoice::Keep => {
+            "They keep it as it is: propose its own structure from structure_survey \
              with structure_propose and use_here, then record what was read. guide intake says \
              in what order."
-            .into(),
-        Choice::NewOnly => format!(
+                .into()
+        }
+        IntakeChoice::NewOnly => format!(
             "New code keeps to {name}, and what the old code breaks stays listed until a task \
              touches it. Record what was read, each layer placed where its code lives now. \
              guide intake says in what order."
         ),
-        Choice::Reorder => format!(
+        IntakeChoice::Reorder => format!(
             "All of it goes in order under {name}. Record what was read, with the map as it \
              should be, then write one plan that moves the code there. guide intake says how to \
              keep it safe."

@@ -17,7 +17,7 @@ use codebase::{Codebase, IndexState};
 use core_db::{CommandContext, Storage, StorageError};
 use core_grants::{Grant, GrantKind};
 use core_harness::Harness;
-use core_intake::{Choice, IntakeRecord, IntakeState, IntakeView, Left, ReaderChoice};
+use core_intake::{IntakeChoice, IntakeLeft, IntakeRecord, IntakeState, IntakeView, ReaderChoice};
 use core_plans::Plans;
 use core_projects::{ProjectId, Projects};
 use core_runs::Runs;
@@ -25,7 +25,7 @@ use core_standards::Standards;
 use core_threads::Threads;
 use core_turns::Turns;
 
-pub use choice::{Chosen, IntakeChoose};
+pub use choice::{IntakeChoose, IntakeChosen};
 pub use error::ProjectIntakeError;
 pub use reading::{IntakeNotice, IntakeStart};
 pub use report::{CandidateInput, IntakeWrite};
@@ -94,10 +94,13 @@ impl Intake {
                 _ => {}
             }
         }
-        let ordered = matches!(view.choice, Some(Choice::NewOnly | Choice::Reorder));
+        let ordered = matches!(
+            view.choice,
+            Some(IntakeChoice::NewOnly | IntakeChoice::Reorder)
+        );
         if ordered && matches!(view.state, IntakeState::Recording | IntakeState::Done) {
             let (placed, files) = self.code_record.placed(project).await?;
-            view.left = (placed > 0).then_some(Left {
+            view.left = (placed > 0).then_some(IntakeLeft {
                 violations: self.code_record.violations(project).await?.count,
                 placed,
                 files,

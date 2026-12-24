@@ -14,8 +14,9 @@ use core_db::Storage;
 
 pub use error::IntakeError;
 pub use model::{
-    AreaReport, AreaState, Candidate, Choice, Finding, Fit, FlowRead, IntakeArea, IntakeReport,
-    IntakeState, IntakeView, LayerPlace, Left, NamedAt, ReaderChoice, TechnologyRead,
+    AreaReport, CodeFinding, FlowRead, IntakeArea, IntakeChoice, IntakeLeft, IntakeReport,
+    IntakeState, IntakeView, LayerPlace, NamedAt, ReaderChoice, ReadingState, StructureCandidate,
+    StructureFit, TechnologyRead,
 };
 pub use store::{Begin, Claimed, Settled};
 
