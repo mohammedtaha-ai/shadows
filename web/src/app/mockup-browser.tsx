@@ -188,7 +188,7 @@ function RevisionPreview({ projectId, revision, parentId, onOpenScreen }: {
         sandbox="allow-scripts allow-forms" referrerPolicy="no-referrer"
         srcDoc={frameDocument(mockupRoot(projectId, revision), mockupPageUrl(projectId, revision, opened.file))}
         style={{ maxWidth: widths[width] }}
-        className="mx-auto min-h-[28rem] w-full flex-1 rounded-lg border border-border bg-white" />
+        className="mx-auto min-h-[max(28rem,72dvh)] w-full flex-1 rounded-lg border border-border bg-white" />
     </div>
   )
 }
