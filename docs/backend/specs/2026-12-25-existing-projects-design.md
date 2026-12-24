@@ -1,6 +1,7 @@
 # Bringing an existing project into Shadows
 
-Mohammed's idea, 2026-12-25. **Status: approved by him the same day; built after the structures.**
+Mohammed's idea, 2026-12-25. **Status: approved by him the same day. Core is built (`crates/project-intake`); the page, and a
+branch of its own for the restructuring, are not.**
 
 Most people arrive with a project that already works, and often one that is badly divided. Shadows takes it
 in before any new task: it learns the project, records what is there, and, if the person wants, puts it in
