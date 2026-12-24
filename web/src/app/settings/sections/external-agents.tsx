@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { ApiError } from '@/api/error'
 import {
@@ -9,11 +9,14 @@ import {
 import { type Project, projectsQuery } from '@/api/projects'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Ltr, useLocale, useMessages } from '@/i18n'
 import { CopyButton } from '../../copy-button'
 import { ErrorLine } from '../../error-line'
+import { externalMessages } from '../external-messages'
 import { type HookClient, type HookPlatform, hookSetup } from './external-hooks'
 
 export function ExternalAgentsSection() {
+  const t = useMessages(externalMessages)
   const queryClient = useQueryClient()
   const projects = useQuery(projectsQuery)
   const connections = useQuery(connectionsQuery)
@@ -44,7 +47,7 @@ export function ExternalAgentsSection() {
 
   return (
     <div className="space-y-6">
-      <form aria-label="Create external connection" className="space-y-3" onSubmit={event => {
+      <form aria-label={t('createForm')} className="space-y-3" onSubmit={event => {
         event.preventDefault()
         if (!canCreate || connect.isPending) return
         const request = { name: name.trim(), projectIds }
@@ -52,28 +55,28 @@ export function ExternalAgentsSection() {
         connect.mutate({ ...request, commandId: pending.current.commandId })
       }}>
         <p className="text-sm text-muted-foreground">
-          Connect an MCP client. Each connection can access the projects you select.
+          {t('intro')}
         </p>
         <label className="block space-y-1 text-sm font-medium">
-          <span>Connection name</span>
+          <span>{t('connectionName')}</span>
           <Input type="text" value={name} onChange={event => setName(event.currentTarget.value)}
-            placeholder="e.g. Laptop Codex" disabled={connect.isPending || issued !== undefined} />
+            placeholder={t('namePlaceholder')} disabled={connect.isPending || issued !== undefined} />
         </label>
         {projects.isError && <ErrorLine error={projects.error} />}
-        {projects.isPending && <p role="status" className="text-sm text-muted-foreground">Loading projects…</p>}
+        {projects.isPending && <p role="status" className="text-sm text-muted-foreground">{t('loadingProjects')}</p>}
         {available && <ProjectChoices projects={available} selected={selected} onChange={setSelected}
           disabled={connect.isPending || issued !== undefined} />}
         <Button type="submit" size="sm" disabled={!canCreate || connect.isPending}>
-          {connect.isPending ? 'Creating…' : 'Create connection'}
+          {connect.isPending ? t('creating') : t('createConnection')}
         </Button>
         {connect.isError && <ErrorLine error={connect.error} />}
       </form>
       {issued && <ConnectionSetup issued={issued} close={closeSetup} />}
-      <section aria-label="Connections" className="space-y-2">
-        <h3 className="text-sm font-medium">Connections</h3>
-        {connections.isPending && <p role="status" className="text-sm text-muted-foreground">Loading connections…</p>}
+      <section aria-label={t('connections')} className="space-y-2">
+        <h3 className="text-sm font-medium">{t('connections')}</h3>
+        {connections.isPending && <p role="status" className="text-sm text-muted-foreground">{t('loadingConnections')}</p>}
         {connections.isError && <ErrorLine error={connections.error} />}
-        {connections.data?.length === 0 && <p className="text-sm text-muted-foreground">No connections yet.</p>}
+        {connections.data?.length === 0 && <p className="text-sm text-muted-foreground">{t('noConnections')}</p>}
         <ul className="divide-y divide-border rounded-md border border-border empty:hidden">
           {connections.data?.map(connection => (
             <ConnectionRow key={connection.id} connection={connection} projects={available}
@@ -93,9 +96,10 @@ function ProjectChoices({ projects, selected, onChange, disabled }: {
   onChange: (ids: string[]) => void
   disabled: boolean
 }) {
+  const t = useMessages(externalMessages)
   return <fieldset className="space-y-2" disabled={disabled}>
-    <legend className="mb-2 text-sm font-medium">Allowed projects</legend>
-    {projects.length === 0 && <p className="text-sm text-muted-foreground">No projects available.</p>}
+    <legend className="mb-2 text-sm font-medium">{t('allowedProjects')}</legend>
+    {projects.length === 0 && <p className="text-sm text-muted-foreground">{t('noProjectsAvailable')}</p>}
     {projects.map(project => (
       <label key={project.id} className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={selected.includes(project.id)} onChange={event => {
@@ -104,59 +108,58 @@ function ProjectChoices({ projects, selected, onChange, disabled }: {
             : selected.filter(id => id !== project.id))
         }} />
         <span dir="auto">{project.name}</span>
-        <span className="text-xs text-muted-foreground">({project.slug})</span>
+        <span className="text-xs text-muted-foreground">(<Ltr>{project.slug}</Ltr>)</span>
       </label>
     ))}
   </fieldset>
 }
 
 function ConnectionSetup({ issued, close }: { issued: IssuedConnection; close: () => void }) {
+  const t = useMessages(externalMessages)
   const [client, setClient] = useState('general')
   return (
-    <section aria-label="Connection setup" className="space-y-3 rounded-lg border border-accent-line bg-accent-softer p-3">
+    <section aria-label={t('setup')} className="space-y-3 rounded-lg border border-accent-line bg-accent-softer p-3">
       {issued.token ? <>
         <label className="flex items-center gap-2 text-sm">
-          Client
+          {t('client')}
           <select value={client} onChange={event => setClient(event.currentTarget.value)}
             className="rounded border border-border bg-background px-2 py-1">
-            <option value="general">General setup</option>
+            <option value="general">{t('generalSetup')}</option>
             <option value="codex">Codex</option>
             <option value="claude">Claude Code</option>
           </select>
         </label>
         {client === 'general' && <>
           <p className="text-xs text-muted-foreground">
-            Add a server named <code>shadows</code> in your MCP client and select Streamable HTTP.
-            Use the URL below and set <code>Authorization</code> to <code>Bearer &lt;token&gt;</code>.
+            {t('generalA')}<Ltr><code>shadows</code></Ltr>{t('generalB')}<Ltr><code>Authorization</code></Ltr>{t('generalC')}<Ltr><code>Bearer &lt;token&gt;</code></Ltr>.
           </p>
-          <CopyLine label="MCP URL" value={issued.mcp_url} />
-          <CopyLine label="Token" value={issued.token} />
+          <CopyLine label={t('mcpUrl')} value={issued.mcp_url} />
+          <CopyLine label={t('token')} value={issued.token} />
         </>}
         {client === 'codex' && <>
           <p className="text-xs text-muted-foreground">
-            Set <code>SHADOWS_TOKEN</code> in the environment that starts Codex,
-            then run the registration command.
+            {t('codexA')}<Ltr><code>SHADOWS_TOKEN</code></Ltr>{t('codexB')}
           </p>
-          <CopyLine label="Token" value={issued.token} />
-          <CopyLine label="Codex command"
+          <CopyLine label={t('token')} value={issued.token} />
+          <CopyLine label={t('codexCommand')}
             value={`codex mcp add shadows --url "${issued.mcp_url}" --bearer-token-env-var SHADOWS_TOKEN`} />
         </>}
-        {client === 'claude' && <CopyLine label="Claude Code command"
+        {client === 'claude' && <CopyLine label={t('claudeCommand')}
           value={`claude mcp add --transport http --scope user shadows "${issued.mcp_url}" --header "Authorization: Bearer ${issued.token}"`} />}
-        <p className="text-xs text-muted-foreground">Copy the details now. The token is shown once.</p>
+        <p className="text-xs text-muted-foreground">{t('shownOnce')}</p>
       </> : <p className="text-sm text-muted-foreground">
-        This connection was already created. Revoke it and connect again if you need a new token.
+        {t('alreadyCreated')}
       </p>}
-      <Button type="button" variant="secondary" size="sm" onClick={close}>Done</Button>
+      <Button type="button" variant="secondary" size="sm" onClick={close}>{t('done')}</Button>
     </section>
   )
 }
 
-function CopyLine({ label, value }: { label: string; value: string }) {
+function CopyLine({ label, value }: { label: ReactNode; value: string }) {
   return <div className="space-y-1">
     <p className="text-xs font-medium">{label}</p>
     <div className="flex items-start gap-2">
-      <pre className="min-w-0 flex-1 overflow-auto rounded bg-background px-2 py-1.5 text-xs">{value}</pre>
+      <pre dir="ltr" className="min-w-0 flex-1 overflow-auto rounded bg-background px-2 py-1.5 text-start text-xs">{value}</pre>
       <CopyButton text={value} size="sm" />
     </div>
   </div>
@@ -167,6 +170,8 @@ function ConnectionRow({ connection, projects, onRevoked }: {
   projects: Project[] | undefined
   onRevoked: () => void
 }) {
+  const t = useMessages(externalMessages)
+  const { locale } = useLocale()
   const queryClient = useQueryClient()
   const [edit, setEdit] = useState<{ revision: number; selected: string[] }>()
   const [hooks, setHooks] = useState(false)
@@ -179,32 +184,33 @@ function ConnectionRow({ connection, projects, onRevoked }: {
       onRevoked()
     },
   })
-  const connected = new Date(connection.created_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+  const connected = new Date(connection.created_at)
+    .toLocaleString(locale === 'ar' ? 'ar' : [], { dateStyle: 'medium', timeStyle: 'short' })
   return <li className="space-y-1 px-3 py-2">
     <div className="flex items-center gap-3 text-sm">
       <div className="min-w-0 flex-1">
-        <p className="break-words font-medium" dir="auto">{connection.name ?? 'Unnamed connection'}</p>
-        <p className="text-xs text-muted-foreground">Created {connected}</p>
+        <p className="break-words font-medium" dir="auto">{connection.name ?? t('unnamed')}</p>
+        <p className="text-xs text-muted-foreground">{t('created', { date: connected })}</p>
         <p className="break-words text-xs text-muted-foreground">
           {connection.project_ids.map(id => projects?.find(project => project.id === id)?.name
-            ?? (projects ? 'Removed project' : id)).join(', ') || 'No projects allowed'}
+            ?? (projects ? t('removedProject') : id)).join(t('listSeparator')) || t('noProjectsAllowed')}
         </p>
       </div>
-      {connection.revoked_at ? <span className="text-xs text-muted-foreground">Revoked</span> :
+      {connection.revoked_at ? <span className="text-xs text-muted-foreground">{t('revoked')}</span> :
         <div className="flex shrink-0 flex-wrap gap-1">
           <Button type="button" size="sm" variant="ghost" aria-expanded={hooks}
             disabled={!projects || !!edit || revoke.isPending} onClick={() => setHooks(open => !open)}>
-            Wait hooks
+            {t('waitHooks')}
           </Button>
           <Button type="button" size="sm" variant="ghost" disabled={!projects || !!edit || revoke.isPending}
             onClick={() => setEdit({ revision: connection.project_revision, selected: connection.project_ids })}>
-            Edit projects
+            {t('editProjects')}
           </Button>
           <Button type="button" size="sm" variant="ghost" disabled={!!edit || revoke.isPending}
-            aria-label={`Revoke connection ${connection.id}`} onClick={() => {
+            aria-label={t('revokeConnection', { id: connection.id })} onClick={() => {
               pending.current = attemptFor(pending.current, { revoke: connection.id })
               revoke.mutate(pending.current.commandId)
-            }}>Revoke</Button>
+            }}>{t('revoke')}</Button>
         </div>}
     </div>
     {revoke.isError && <ErrorLine error={revoke.error} />}
@@ -222,6 +228,7 @@ function ConnectionProjects({ id, initial, projects, close }: {
   projects: Project[]
   close: () => void
 }) {
+  const t = useMessages(externalMessages)
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState(initial.selected)
   const pending = useRef<Attempt | null>(null)
@@ -241,7 +248,7 @@ function ConnectionProjects({ id, initial, projects, close }: {
   const stale = save.error instanceof ApiError && save.error.problem.kind === 'daemon'
     && save.error.problem.code === 'REVISION_CONFLICT'
 
-  return <form aria-label="Edit allowed projects" className="space-y-2 py-2" onSubmit={event => {
+  return <form aria-label={t('editForm')} className="space-y-2 py-2" onSubmit={event => {
     event.preventDefault()
     if (save.isPending || stale) return
     const projectIds = selected.filter(id => projects.some(project => project.id === id)).sort()
@@ -251,17 +258,18 @@ function ConnectionProjects({ id, initial, projects, close }: {
     <ProjectChoices projects={projects} selected={selected} onChange={setSelected}
       disabled={save.isPending || stale} />
     {save.isError && <ErrorLine error={save.error} />}
-    {stale && <p className="text-xs text-muted-foreground">Close and reopen the editor to use the current projects.</p>}
+    {stale && <p className="text-xs text-muted-foreground">{t('staleEditor')}</p>}
     <div className="flex gap-2">
       <Button type="submit" size="sm" disabled={save.isPending || stale}>
-        {save.isPending ? 'Saving…' : 'Save projects'}
+        {save.isPending ? t('saving') : t('saveProjects')}
       </Button>
-      <Button type="button" size="sm" variant="secondary" disabled={save.isPending} onClick={close}>Cancel</Button>
+      <Button type="button" size="sm" variant="secondary" disabled={save.isPending} onClick={close}>{t('cancel')}</Button>
     </div>
   </form>
 }
 
 function WaitHooks({ connection, projects }: { connection: ExternalConnection; projects: Project[] }) {
+  const t = useMessages(externalMessages)
   const allowed = connection.project_ids.flatMap(id => projects.find(project => project.id === id) ?? [])
   const [projectId, setProjectId] = useState(allowed[0]?.id ?? '')
   const [client, setClient] = useState<HookClient>('claude')
@@ -272,42 +280,41 @@ function WaitHooks({ connection, projects }: { connection: ExternalConnection; p
   const setup = project && directory
     ? hookSetup({ client, platform, waitUrl: connection.wait_url, projectId: project.id, directory })
     : undefined
-  return <section aria-label="Wait hooks" className="space-y-3 rounded-lg border border-accent-line bg-accent-softer p-3">
+  return <section aria-label={t('waitHooks')} className="space-y-3 rounded-lg border border-accent-line bg-accent-softer p-3">
     <div className="flex flex-wrap gap-3 text-sm">
       <label className="flex items-center gap-2">
-        Project
+        {t('project')}
         <select value={projectId} onChange={event => setProjectId(event.currentTarget.value)}
           className="rounded border border-border bg-background px-2 py-1">
           {allowed.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
         </select>
       </label>
       <label className="flex items-center gap-2">
-        Client
+        {t('client')}
         <select value={client} onChange={event => setClient(event.currentTarget.value as HookClient)}
           className="rounded border border-border bg-background px-2 py-1">
           <option value="claude">Claude Code</option>
-          <option value="codex">Codex desktop app</option>
+          <option value="codex">{t('codexDesktop')}</option>
         </select>
       </label>
       <label className="flex items-center gap-2">
-        Platform
+        {t('platform')}
         <select value={platform} onChange={event => setPlatform(event.currentTarget.value as HookPlatform)}
           className="rounded border border-border bg-background px-2 py-1">
           <option value="windows">Windows</option>
-          <option value="unix">macOS and Linux</option>
+          <option value="unix">{t('macLinux')}</option>
         </select>
       </label>
     </div>
-    {allowed.length === 0 && <p className="text-sm text-muted-foreground">This connection has no projects.</p>}
-    {project && !directory && <p className="text-sm text-muted-foreground">This project has no folder recorded.</p>}
+    {allowed.length === 0 && <p className="text-sm text-muted-foreground">{t('noConnectionProjects')}</p>}
+    {project && !directory && <p className="text-sm text-muted-foreground">{t('noFolder')}</p>}
     {setup && <>
-      <CopyLine label="Wait address" value={connection.wait_url} />
-      <CopyLine label={`Script, save as ${setup.scriptPath}`} value={setup.script} />
-      <CopyLine label={`Hook entry, add to ${setup.entryPath}`} value={setup.entry} />
+      <CopyLine label={t('waitAddress')} value={connection.wait_url} />
+      <CopyLine label={<>{t('scriptLabel')}<Ltr>{setup.scriptPath}</Ltr></>} value={setup.script} />
+      <CopyLine label={<>{t('entryLabel')}<Ltr>{setup.entryPath}</Ltr></>} value={setup.entry} />
       <p className="text-xs text-muted-foreground">
-        The files hold no token. The script reads <code>SHADOWS_TOKEN</code>, this connection's token
-        saved when it was created, from the environment that starts the client.
-        {platform === 'unix' && ' The script needs curl and jq.'}
+        {t('hooksNoteA')}<Ltr><code>SHADOWS_TOKEN</code></Ltr>{t('hooksNoteB')}
+        {platform === 'unix' && t('needsCurl')}
       </p>
     </>}
   </section>
