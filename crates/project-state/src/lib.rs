@@ -28,6 +28,7 @@ use core_db::Storage;
 use core_design::Design;
 use core_plans::Plans;
 use core_runs::Runs;
+use core_standards::Standards;
 
 /// The project's state. Cheap to clone: each service it reads is.
 #[derive(Clone)]
@@ -38,6 +39,7 @@ pub struct ProjectState {
     plans: Plans,
     runs: Runs,
     code_record: CodeRecord,
+    standards: Standards,
 }
 
 impl ProjectState {
@@ -48,6 +50,7 @@ impl ProjectState {
         plans: Plans,
         runs: Runs,
         code_record: CodeRecord,
+        standards: Standards,
     ) -> Self {
         Self {
             storage,
@@ -55,6 +58,7 @@ impl ProjectState {
             plans,
             runs,
             code_record,
+            standards,
         }
     }
 }

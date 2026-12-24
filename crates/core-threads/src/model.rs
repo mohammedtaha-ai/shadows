@@ -270,6 +270,8 @@ pub enum ThreadEntryKind {
     /// A vision proposal's immutable card.
     VisionProposal,
     MapProposal,
+    /// A project structure proposal's card.
+    StructureProposal,
     /// A roadmap proposal's immutable card.
     RoadmapProposal,
     /// A project decision revision as the Planner proposed it.
@@ -304,6 +306,7 @@ impl ThreadEntryKind {
             Self::PlanApproved => "PlanApproved",
             Self::VisionProposal => "VisionProposal",
             Self::MapProposal => "MapProposal",
+            Self::StructureProposal => "StructureProposal",
             Self::RoadmapProposal => "RoadmapProposal",
             Self::DecisionProposal => "DecisionProposal",
             Self::PersonQuestion => "PersonQuestion",
@@ -331,6 +334,7 @@ impl ThreadEntryKind {
             Self::PlanApproved,
             Self::VisionProposal,
             Self::MapProposal,
+            Self::StructureProposal,
             Self::RoadmapProposal,
             Self::DecisionProposal,
             Self::PersonQuestion,

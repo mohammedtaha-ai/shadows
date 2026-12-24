@@ -13,15 +13,20 @@ workspace = true
 
 [dependencies]
 core-db = { path = "../core-db" }
+core-grants = { path = "../core-grants" }
+core-operations = { path = "../core-operations" }
 core-projects = { path = "../core-projects" }
+core-threads = { path = "../core-threads" }
+futures-core = { workspace = true }
+schemars = { workspace = true }
+serde-saphyr = { workspace = true }
+tokio = { workspace = true }
 uuid = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true }
 thiserror = { workspace = true }
 utoipa = { workspace = true }
-yaml-rust2 = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
-tokio = { workspace = true }

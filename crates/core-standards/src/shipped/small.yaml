@@ -1,0 +1,66 @@
+version: 1
+parts:
+  - name: app
+    owns: "The program: what comes in, what each feature does, and the data it keeps."
+    presence: required
+    holds: [table, screen]
+    layers:
+      - id: entry
+        role: >-
+          Where a request, a command or an event comes in: routes, handlers, the main file.
+          It reads the input, calls a feature and answers
+        required: true
+        may_use: [features, data, shared]
+      - id: features
+        role: "What the app does, one file or folder a feature, with its rules"
+        required: true
+        may_use: [data, shared]
+      - id: data
+        role: >-
+          The only code that talks to the database: the connection, the schema, the
+          migrations and the queries
+        required: true
+        may_use: [shared]
+      - id: shared
+        role: "Small helpers and types that more than one feature needs"
+        required: false
+        may_use: []
+  - name: web
+    owns: "The interface, when it is built apart from the program."
+    presence: waivable
+    holds: [screen]
+    layers:
+      - id: pages
+        role: "What the person sees, one a route, with the state it needs"
+        required: true
+        may_use: [components, client]
+      - id: components
+        role: "Pieces of interface that more than one page uses"
+        required: false
+        may_use: []
+      - id: client
+        role: "The only code that calls the server"
+        required: true
+        may_use: [app.shared]
+rules:
+  - id: M1
+    text: >-
+      Database code lives in the data layer only. Changing the database changes that layer
+      and nothing else.
+    parts: [app]
+  - id: M2
+    text: >-
+      A feature's rule is written once, in its feature. A route and a page call it and do
+      not repeat it.
+    parts: []
+  - id: M3
+    text: "Migrations are never edited; a change is a new migration."
+    parts: [app]
+  - id: M4
+    text: >-
+      Write the direct thing. No interface with one implementation, no layer that only
+      passes a call on, no option nobody asked for.
+    parts: []
+  - id: M5
+    text: "Code moves to shared when a second feature needs it, not before."
+    parts: []

@@ -60,7 +60,8 @@ struct Held {
     grant: Option<GrantId>,
     /// The instructions version its `append` carried.
     instructions: Option<String>,
-    standards: Option<String>,
+    /// The structure version and the additions id its `append` carried.
+    standards: Option<(i64, Option<String>)>,
     /// What the session heard before the command turns that skipped their
     /// changes: the next normal turn compares with it, so it carries every
     /// change since, once, in its current form.
@@ -222,7 +223,7 @@ impl Setups {
             .begin()
             .await
             .map_err(|e| e.to_string())?;
-        let additions = Standards::current_in(&mut snapshot, project)
+        let effective = Standards::effective_in(&mut snapshot, project)
             .await
             .map_err(|e| e.to_string())?;
         let claude = harness == policy::CLAUDE_CODE;
@@ -237,11 +238,10 @@ impl Setups {
                 .await
                 .map_err(|e| e.to_string())?;
         snapshot.commit().await.map_err(|e| e.to_string())?;
-        let standards = additions.as_ref().map(|v| v.id.clone());
-        let effective = EffectiveStandards {
-            base: Standards::base().clone(),
-            additions,
-        };
+        let standards = Some((
+            effective.base.version,
+            effective.additions.as_ref().map(|v| v.id.clone()),
+        ));
         let switched = match &self.aylul_root {
             Some(root) if claude => Some(
                 self.switched_on(root, thread, project)
@@ -672,11 +672,13 @@ impl Setups {
                 standards: None,
             });
         }
-        let base = Standards::base().version;
         self.lock().get(thread).map(|h| Heard {
             ours: true,
             instructions: Some(h.instructions.clone()),
-            standards: Some((Some(base), h.standards.clone())),
+            standards: h
+                .standards
+                .clone()
+                .map(|(base, additions)| (Some(base), additions)),
         })
     }
 

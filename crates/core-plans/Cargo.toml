@@ -17,6 +17,7 @@ codebase = { path = "../codebase" }
 core-design = { path = "../core-design" }
 core-grants = { path = "../core-grants" }
 core-operations = { path = "../core-operations" }
+core-standards = { path = "../core-standards" }
 core-projects = { path = "../core-projects" }
 core-threads = { path = "../core-threads" }
 core-harness = { path = "../core-harness" }

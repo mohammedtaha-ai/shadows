@@ -149,16 +149,15 @@ impl DesignStore {
                     let entry = origin
                         .append_card(conn, ThreadEntryKind::VisionProposal, &body, &json, &ts)
                         .await?;
-                    let additions = match &turn {
+                    let (standards, additions) = match &turn {
                         Some(turn) => {
-                            core_harness::Harness::invocation_standards_in(conn, turn.as_str())
-                                .await?
-                                .1
+                            core_harness::Harness::pinned_standards_in(conn, turn.as_str()).await?
                         }
-                        None => super::map_versions::MapVersionsRows::effective(conn, &project)
-                            .await?
-                            .additions
-                            .map(|version| version.id),
+                        None => {
+                            let now =
+                                core_standards::Standards::effective_in(conn, &project).await?;
+                            (now.base.version, now.additions.map(|version| version.id))
+                        }
                     };
                     sqlx::query(
                         "INSERT INTO design_vision_proposal
@@ -184,7 +183,7 @@ impl DesignStore {
                     .bind(&p.text)
                     .bind(&p.old_text)
                     .bind(p.expected_item_revision)
-                    .bind(core_standards::Standards::base().version)
+                    .bind(standards)
                     .bind(additions)
                     .bind(&ts)
                     .bind(project.as_str())

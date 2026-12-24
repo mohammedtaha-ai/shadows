@@ -4,7 +4,7 @@ use super::DesignStore;
 use crate::{PartContent, StageView, VisionContent, stage};
 use core_db::StorageError;
 use core_projects::ProjectId;
-use core_standards::{EffectiveStandards, Standards};
+use core_standards::Standards;
 
 impl DesignStore {
     pub async fn project_stage(&self, project: &ProjectId) -> Result<StageView, StorageError> {
@@ -44,10 +44,7 @@ impl crate::Design {
             .into_iter()
             .filter_map(|p| p.kind)
             .collect();
-        let effective = EffectiveStandards {
-            base: Standards::base().clone(),
-            additions: Standards::current_in(tx, project).await?,
-        };
+        let effective = Standards::effective_in(tx, project).await?;
         let waived = super::map_versions::MapVersionsRows::waived(tx, project).await?;
         let required: Vec<_> = effective
             .mandatory_parts()

@@ -6,6 +6,7 @@ use core_grants::{Grant, GrantKind};
 use core_plans::{DeliveryRequirement, LiveVersion};
 use core_projects::ProjectId;
 use core_runs::{ConfirmationState, ConfirmationWait, ResultPhase, TaskRun, WaitKind};
+use core_standards::StructureProposalStatus;
 use serde_json::{Value, json};
 
 use crate::model::{Actor, NextStep};
@@ -173,6 +174,15 @@ impl ProjectState {
                     "roadmap",
                     &proposal.id,
                     own(proposal.grant_id.as_ref()),
+                ));
+            }
+        }
+        for proposal in self.standards.structure_proposals(project).await? {
+            if proposal.status == StructureProposalStatus::Pending && proposal.outdated.is_none() {
+                steps.push(NextStep::person(
+                    "conversation",
+                    "approve or decline the proposed structure on its card",
+                    json!({"proposal_id": proposal.id}),
                 ));
             }
         }

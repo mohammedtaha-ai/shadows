@@ -1,157 +1,67 @@
-# Project identities and registration methods are imported from core-projects.
-# Database infrastructure: core-db; domain rules and private stores remain here.
-# Owns the bundled base standards and immutable project additions.
-# Project liveness is checked through Projects in the caller's snapshot.
-# Invocation selection belongs to Turns; this service loads only its own versions.
-# A replay precedes validation and liveness so removal cannot change its result.
-# Saves append foundation JournalEntry values without depending on Events.
+# Project identities come from core-projects, the running turn from core-operations, the
+# Planner's authority from core-grants and the conversation's card from core-threads.
+# Design: docs/backend/specs/2026-12-24-project-structures-design.md
 name: standards
-version: 1
+version: 2
 status: current
 source: crates/core-standards/src
 
 modules:
-  lib.rs: standards command boundary
-  error.rs: standards refusals
-  model.rs: public standards values
-  base.rs: bundled base parsing
-  standards.yaml: bundled standards definition
-  validation.rs: additions validation
-  store/mod.rs: immutable additions persistence
+  lib.rs: a project's effective standards and its additions
+  model.rs: what a structure says, and the standards a project reads
+  library.rs: structures, versions and a project's choice
+  proposals.rs: a structure the Planner proposes and the person approves
+  shipped.rs: the structures that come with Shadows, and Full as the default
+  shipped/*.yaml: one file a shipped version
+  file.rs: a structure as YAML, shipped, exported and imported
+  diff.rs: what changed between two versions, in sentences
+  validation.rs: what a structure and a project's additions must satisfy
+  store/: the tables standards_additions_version, structure, structure_version,
+    project_structure and structure_proposal
 
 dependencies:
   projects: crates/core-projects/contract.yaml
-
-shapes:
-  Standards:
-    store: StandardsStore
-  StandardsStore:
-    storage: Arc<Storage> # Private to standards; shares the existing pool.
-  Presence:
-    values: [required, waivable, optional]
-    # How a kind may be absent. An optional kind is not mandatory.
-  PartKind:
-    name: String
-    owns: String
-    presence: Presence
-    layers: Vec<LayerSpec>
-  LayerSpec:
-    id: String
-    role: String
-    required: bool
-    may_use: Vec<LayerRef>
-  LayerRef:
-    part_kind: Option<String> # None means the same part.
-    layer: String
-  StandardRule:
-    id: String
-    text: String
-    parts: Vec<String>
-  BaseStandards:
-    version: i64
-    parts: Vec<PartKind>
-    rules: Vec<StandardRule>
-  AdditionalPart:
-    name: String
-    owns: String
-  StandardsAdditions:
-    rules: Vec<StandardRule>
-    parts: Vec<AdditionalPart>
-  StandardsAdditionsVersion:
-    id: String # Internal provenance only; serde skips it in public JSON.
-    number: i64
-    content: StandardsAdditions
-    created_at: String
-  EffectiveStandards:
-    base: BaseStandards
-    additions: Option<StandardsAdditionsVersion>
-    # `mandatory_parts` leaves out the optional kinds; `layers(kind)` is empty
-    # for an added or unknown kind.
-
-functions:
-  service:
-    new:
-      signature: "(storage: Arc<Storage>) -> Standards"
-    base:
-      signature: "() -> &'static BaseStandards"
-    current:
-      signature: "(&self, project: &ProjectId) -> Result<Option<StandardsAdditionsVersion>, StandardsError>"
-      # A live project without saves has None; unknown/removed projects refuse.
-    standards:
-      signature: "(&self, project: &ProjectId) -> Result<EffectiveStandards, StandardsError>"
-      # Unknown/removed projects refuse; a live project without saves has null additions.
-    save_standards_additions:
-      signature: "(&self, command_id: String, project: &ProjectId, content: StandardsAdditions) -> Result<StandardsAdditionsVersion, StandardsError>"
-      # StandardsAdditionsSave, User/local, schema 1, Project scope; exact typed fingerprint.
-      # InvalidCommand for invalid additions; command conflicts preserve their taxonomy.
-  validation:
-    validate:
-      signature: "(additions: &StandardsAdditions) -> Result<(), String>"
-      private: true
-  snapshot:
-    current_in:
-      signature: "(conn: &mut SqliteConnection, project: &ProjectId) -> Result<Option<StandardsAdditionsVersion>, StorageError>"
-      # Checks liveness and selects the highest number in the same snapshot.
-    load_version_in:
-      signature: "(conn: &mut SqliteConnection, project: &ProjectId, id: &str) -> Result<StandardsAdditionsVersion, StorageError>"
-      # Only that project's immutable version; NotFound("standards additions") otherwise.
-  store:
-    save_standards_additions:
-      signature: "(&self, ctx: &CommandContext, project: &ProjectId, content: &StandardsAdditions) -> Result<StandardsAdditionsVersion, StorageError>"
-      private: true
-      # classify/replay, validation, live project, checked next number, row, event, command.
-    load_version:
-      signature: "(conn: &mut SqliteConnection, id: &str) -> Result<StandardsAdditionsVersion, StorageError>"
-      private: true
-      # Command replay loads its recorded result, including after project removal.
+  threads: crates/core-threads/contract.yaml
+  grants: crates/core-grants/contract.yaml
+  operations: crates/core-operations/contract.yaml
 
 shared_in_transaction:
-  current_in: "Design stage/map reads and Harness opening use the caller's snapshot."
-  load_version_in: "Design map proposals and Turns' invocation lookup load a project-scoped pin."
-
-called_by_other_services:
-  current: "Turns records the latest additions at turn start."
-  base: "Design, Harness and Turns read the compiled immutable base."
+  effective_in: "Design, Harness and Turns read a project's structure version and additions."
+  version_in: "Turns and Design load the structure version a turn was started under."
+  enforce_in: "Whether a broken layer refuses an attempt or only warns."
+  current_in: "The latest additions, in the caller's snapshot."
+  load_version_in: "One additions version, of the caller's project only."
 
 obligations:
   - rule: >
-      Compiled-in base rules cannot be edited through any route or tool. Additions
-      cannot repeat a base part or refer to an unknown one. Invalid saves
-      produce no version/event; valid saves have consecutive explicit numbers.
-    tested_by: [additions_cannot_repeat_a_base_part_or_name_an_unknown_one]
+      `BaseStandards.version` is one integer, unique across every structure: older rows record
+      the standards they were made under with it. Full's is its own number, the other shipped
+      ones sit in bands of 100 below 1000, and the person's start at 1000. Nobody shows it:
+      `structure` holds the id, name and number a person reads.
+    tested_by: [every_shipped_structure_passes_the_check_a_persons_own_one_does]
   - rule: >
-      The base catalog names each kind's presence and its layers. A layer's
-      may_use resolves to a kind and a layer in the base; the api contract and
-      the domain layers depend on nothing.
-    tested_by: [every_may_use_points_at_a_known_layer]
+      A shipped file never changes and never leaves shipped.rs; a change is a new file with a new
+      number. Its versions are written to the table once, when the daemon starts.
   - rule: >
-      An optional kind is not mandatory: the stage does not ask for it.
+      A new version changes no project. A project without a row uses the newest shipped Full, so
+      the start that brings a newer Full first pins those projects to the one they had.
+    tested_by: [a_newer_full_leaves_an_existing_project_on_the_one_it_had, an_approved_structure_governs_the_map_and_serves_another_project]
   - rule: >
-      Save replay returns the original version including its internal id, even
-      after a newer save or project removal. Reused command identity conflicts.
-      A journal failure rolls back version, command and event together.
-    tested_by: [each_additions_save_is_a_new_version_and_a_replay_saves_nothing, standards_saves_are_atomic_and_survive_restart]
+      A shipped structure is copied, never edited; the copy carries the change under a free name.
+    tested_by: [a_file_joins_the_library_and_comes_back_the_same]
   - rule: >
-      HTTP omits additions row id, translates InvalidCommand to 422, and publishes
-      ProjectStandardsSaved with the number only. A replay emits no second event.
-    tested_by: standards_routes_read_the_base_and_save_additions
+      Every way in (a page, a file, a proposal) passes one check, whose refusal lists all there
+      is to fix.
+    tested_by: [a_broken_file_is_refused_with_everything_to_fix_and_saves_nothing]
+  - rule: >
+      Only the person approves a structure proposal. What approving saves is decided from the
+      library as it is at that moment, by the rule the card was checked with.
+  - rule: >
+      Invalid additions save nothing; valid ones take the next number. A replay answers the
+      original version even after the project is removed.
+    tested_by: [invalid_additions_write_nothing_and_command_identity_is_preserved, additions_reads_keep_the_snapshot_and_scope_versions_to_the_project]
 
 not_the_caller's:
-  - Read standards_additions_version directly or select the latest when a pin is absent.
-  - Rebuild the save fingerprint, validate additions or assign version numbers.
-
-tests:
-  - name: every_may_use_points_at_a_known_layer
-    checks: Every may_use resolves to a kind and a layer in the base.
-  - name: standards_without_additions_are_the_base
-    checks: Base-only live project and missing-project read refusals.
-  - name: each_additions_save_is_a_new_version_and_a_replay_saves_nothing
-    checks: Version order, exact replay, identity conflict, removed-project behavior.
-  - name: additions_cannot_repeat_a_base_part_or_name_an_unknown_one
-    checks: Base collision, invalid names and IDs, unknown rule parts, blank text.
-  - name: standards_saves_are_atomic_and_survive_restart
-    checks: Competing saves, late journal rollback, retry, reopened version and events.
-  - name: standards_routes_read_the_base_and_save_additions
-    checks: Actual routes, private id, invalid save, replay event, missing-project status.
-  - name: additions_reads_keep_the_snapshot_and_scope_versions_to_the_project
-    checks: A captured read retains liveness and version after save/removal; missing or foreign versions refuse; removed-project replay returns its original version.
+  - Name a part kind (backend, database, frontend, ...) in code. A structure's kinds are its own;
+    ask `layers(kind)`, `mandatory_parts` and `holders(Held)`.
+  - Read this service's tables, or compile in the base instead of `effective_in`.

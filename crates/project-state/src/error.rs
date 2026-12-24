@@ -13,6 +13,8 @@ pub enum ProjectStateError {
     #[error(transparent)]
     Design(#[from] core_design::DesignError),
     #[error(transparent)]
+    Standards(#[from] core_standards::StandardsError),
+    #[error(transparent)]
     Plans(#[from] core_plans::PlansError),
     #[error(transparent)]
     Runs(#[from] core_runs::RunsError),

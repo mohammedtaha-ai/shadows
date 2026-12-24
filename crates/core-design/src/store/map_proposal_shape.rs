@@ -201,11 +201,14 @@ impl MapProposalShapeRows {
     pub(super) fn check(
         args: &MapPropose,
         rows: &[MapRow],
+        old: &[MapRow],
         vision: &VisionContent,
         standards: &EffectiveStandards,
     ) -> Result<(), crate::DesignError> {
         let c = MapVersionsRows::contents(rows)?;
-        map_rules::MapRules::check_shape(
+        let old_contents = MapVersionsRows::contents(old)?;
+        map_rules::MapRules::check_change(
+            &MapVersionsRows::views(old, &old_contents),
             &MapVersionsRows::views(rows, &c),
             &MapProposalShapeRows::written(args),
             vision,
@@ -313,13 +316,13 @@ impl MapProposalShapeRows {
         turn: &crate::OperationId,
     ) -> Result<EffectiveStandards, StorageError> {
         let (base, id) = core_harness::Harness::pinned_standards_in(conn, turn.as_str()).await?;
-        let mut standards = super::map_versions::MapVersionsRows::effective(conn, p).await?;
-        standards.base.version = base;
-        standards.additions = match id {
-            None => None,
-            Some(id) => Some(Standards::load_version_in(conn, p, &id).await?),
-        };
-        Ok(standards)
+        Ok(EffectiveStandards {
+            base: Standards::version_in(conn, base).await?,
+            additions: match id {
+                None => None,
+                Some(id) => Some(Standards::load_version_in(conn, p, &id).await?),
+            },
+        })
     }
 }
 

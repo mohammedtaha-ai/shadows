@@ -49,10 +49,10 @@ pub use core_design::ElementSeed;
 pub use core_design::{
     AgreementContent, AgreementId, AgreementIssue, AgreementParty, AgreementRole, AgreementState,
     AgreementVersion, AgreementWriter, ContractHead, Design, DesignAnchor, DesignChange,
-    DesignRevision, KindNeed, LayerNeed, MapAction, MapNeeds, MapProposal, MapPropose, Outcome,
-    OutcomeContent, OutcomeId, OutcomePage, Part, PartContent, PartId, PartLayer, PartPage,
-    PartWaiver, ProposedPart, ProposedWaiver, Stage, StageView, VisionContent, VisionField,
-    VisionItem, VisionView, WorkspaceView,
+    DesignRevision, KindNeed, LayerNeed, MapAction, MapMisfit, MapNeeds, MapProposal, MapPropose,
+    Outcome, OutcomeContent, OutcomeId, OutcomePage, Part, PartContent, PartId, PartLayer,
+    PartPage, PartWaiver, ProposedPart, ProposedWaiver, Stage, StageView, VisionContent,
+    VisionField, VisionItem, VisionView, WorkspaceView,
 };
 pub use core_design::{
     Alternative, Cardinality, ColumnRef, DesignElement, ElementContent, ElementDelete,
@@ -151,8 +151,12 @@ pub use shadows_agent::profile::ClaudeProfile;
 pub use shadows_agent::{AccountKey, ToolCallDetail};
 
 pub use core_standards::{
-    AdditionalPart, BaseStandards, EffectiveStandards, LayerRef, LayerSpec, PartKind, Presence,
-    StandardRule, Standards, StandardsAdditions, StandardsAdditionsVersion,
+    AdditionalPart, BaseStandards, EffectiveStandards, Enforce, Held, LayerRef, LayerSpec,
+    NewerVersion, PartKind, Presence, ProjectStructure, StandardRule, Standards,
+    StandardsAdditions, StandardsAdditionsVersion, Structure, StructureChange, StructureChoice,
+    StructureContent, StructureCreate, StructureName, StructureProposal, StructureProposalStatus,
+    StructurePropose, StructureRef, StructureSave, StructureSummary, StructureUser,
+    StructureVersion, VersionRef,
 };
 
 /// Application error translation for the existing validation entry point.

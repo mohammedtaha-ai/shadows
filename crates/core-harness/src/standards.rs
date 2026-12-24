@@ -6,8 +6,9 @@ impl super::Harness {
     pub(super) fn render(s: &EffectiveStandards) -> String {
         let additions = s.additions.as_ref();
         let mut out = format!(
-            "## Shadows standards (base v{}; project additions {})\n\nParts:\n",
-            s.base.version,
+            "## Shadows standards (structure {} v{}; project additions {})\n\nParts:\n",
+            s.base.structure.name,
+            s.base.structure.number,
             additions.map_or("none".to_string(), |a| format!("v{}", a.number)),
         );
         for p in &s.base.parts {
@@ -16,7 +17,12 @@ impl super::Harness {
                 Presence::Waivable => "waivable with a reason",
                 Presence::Optional => "optional",
             };
-            out.push_str(&format!("- {} ({presence}): {}\n", p.name, p.owns));
+            let holds: String = p
+                .holds
+                .iter()
+                .map(|held| format!(" Holds the design's {}s.", held.as_str()))
+                .collect();
+            out.push_str(&format!("- {} ({presence}): {}{holds}\n", p.name, p.owns));
             for layer in &p.layers {
                 let required = if layer.required {
                     "required"

@@ -3,6 +3,7 @@ use super::map_versions::MapVersionsRows;
 use crate::map_rules::MapRules;
 use crate::{Design, DesignError, LayoutLayer, LayoutPart, PartId, ProjectLayout, RuleText};
 use core_projects::ProjectId;
+use core_standards::Held;
 use sqlx::SqliteConnection;
 
 impl Design {
@@ -35,21 +36,18 @@ impl Design {
             let catalog = effective.layers(kind);
             let mut layers = Vec::new();
             for layer in &content.layers {
-                let spec = catalog
-                    .iter()
-                    .find(|s| s.id == layer.layer)
-                    .ok_or_else(|| {
-                        DesignError::InvalidCommand(format!(
-                            "part {} has unknown layer {}",
-                            content.title, layer.layer
-                        ))
-                    })?;
+                // A project that moved to another structure may still have a layer of the old
+                // one: its place is still true, and the map's misfits name it.
+                let spec = catalog.iter().find(|s| s.id == layer.layer);
                 layers.push(LayoutLayer {
-                    id: spec.id.clone(),
-                    role: spec.role.clone(),
+                    id: layer.layer.clone(),
+                    role: spec.map_or_else(
+                        || format!("not a layer of {}", effective.base.structure.name),
+                        |spec| spec.role.clone(),
+                    ),
                     place: (!layer.place.is_empty()).then(|| layer.place.clone()),
                     not_used: layer.not_used.clone(),
-                    may_use: spec.may_use.clone(),
+                    may_use: spec.map(|spec| spec.may_use.clone()).unwrap_or_default(),
                 });
             }
             let rules = effective
@@ -70,6 +68,13 @@ impl Design {
                 kind: content.kind.clone(),
                 folder: content.folder.clone(),
                 grouping: MapRules::is_grouping(view, &views),
+                holds: effective
+                    .base
+                    .parts
+                    .iter()
+                    .find(|part| part.name == kind)
+                    .map(|part| part.holds.clone())
+                    .unwrap_or_default(),
                 layers,
                 rules,
             });
@@ -77,6 +82,10 @@ impl Design {
         Ok(ProjectLayout {
             map_revision,
             standards_base: effective.base.version,
+            held: [Held::Table, Held::Screen]
+                .into_iter()
+                .filter(|held| !effective.holders(*held).is_empty())
+                .collect(),
             standards_additions: effective.additions.map(|a| a.number),
             parts,
         })

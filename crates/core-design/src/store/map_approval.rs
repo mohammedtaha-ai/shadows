@@ -89,7 +89,9 @@ impl DesignStore {
                     }
                     let old_rows = maps::MapVersionsRows::rows(conn, &p).await?;
                     let new_rows = shape::MapProposalShapeRows::result(&args, &old_rows)?;
-                    shape::MapProposalShapeRows::check(&args, &new_rows, &vision, &standards)?;
+                    shape::MapProposalShapeRows::check(
+                        &args, &new_rows, &old_rows, &vision, &standards,
+                    )?;
                     let findings = shape::MapProposalShapeRows::approvable_in(
                         conn, &p, &args, &vision, &standards, &old_rows, &new_rows,
                     )

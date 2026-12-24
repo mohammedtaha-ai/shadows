@@ -51,12 +51,13 @@ and a project may only add to it. Nothing checks it: agents read it and are trus
 GET    /api/structures                       [{id, name, about, shipped, latest, parts, layers, used_by:[{project_id,name,number}], archived}]
 POST   /api/structures                       {command_id, name, about, content, from?:{id,number}} -> Structure
 GET    /api/structures/{id}?number=          {id, name, about, shipped, versions:[{number, note, created_at}], number, content:{parts, rules}}
-POST   /api/structures/{id}/versions         {command_id, expected_latest, note, content} -> Structure   (a shipped one is copied, not changed)
+POST   /api/structures/{id}/versions         {command_id, expected_latest, note, content} -> Structure   (a shipped one is copied, not changed: the answer has the copy's id)
 PUT    /api/structures/{id}                  {command_id, name?, about?, archived?}
 GET    /api/structures/{id}/export?number=   a YAML file
 POST   /api/structures/import                {command_id, yaml} -> Structure
 GET    /api/projects/{id}/structure          {structure:{id,name}, number, latest, newer?:{number, changes:[text]}, enforce:"refuse"|"warn", violations:{count, checked_at}}
-PUT    /api/projects/{id}/structure          {command_id, structure_id, number, enforce}
+                                             misfits:[{part_id|null, title, problems:[text]}]: what in the approved map does not fit
+PUT    /api/projects/{id}/structure          {command_id, structure_id, number, enforce} -> the same
 GET    /api/projects/{id}/structure/violations   [{path, line, imports, from:{part,layer}, to:{part,layer}, allowed:[..], exception?}]
 GET    /api/projects/{id}/structure/exceptions   [{id, path, to_layer, reason, state:"asked"|"granted", asked_by, created_at}]
 POST   /api/projects/{id}/structure/exceptions        {command_id, path, to_layer, reason}   (the person's: granted at once)
@@ -66,7 +67,12 @@ GET    /api/projects/{id}/structure/survey   {folders:[{path, files, symbols, ki
 ```
 
 A proposal is a card in the Planner's conversation, as a map proposal is:
-`GET /api/projects/{id}/structure/proposals/{p}` and `POST …/{p}/approve|decline`.
+`GET /api/projects/{id}/structure/proposals`, `GET …/{p}` and `POST …/{p}/approve|decline {command_id}`,
+each answering the proposal: `{id, thread_id, base|null, changes:[text], new_version, name, about, note,
+content, use_here, breaks:[violation], status, outdated|null, created_at, entry_ordinal, made|null}`. Only the person approves one.
+
+A part kind also says what it holds (`holds: [table|screen]`), so a table or a screen of the design finds its
+home in any structure, and says `layerless: true` when it has no layers on purpose.
 
 MCP tools: `structure_list`, `structure_get`, `structure_propose`, `structure_survey`,
 `structure_exception_ask`. `GET /api/projects/{id}/standards` keeps its shape, with the structure's name

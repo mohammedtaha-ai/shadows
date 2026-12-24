@@ -421,12 +421,12 @@ impl ElementKind {
         }
     }
 
-    /// The kind of part that holds this element once the project has a map. A flow crosses
-    /// parts and a technology serves several, so neither needs one.
-    pub fn part_kind(&self) -> Option<&'static str> {
+    /// What a part must hold to be this element's home once the project has a map. A flow
+    /// crosses parts and a technology serves several, so neither needs one.
+    pub fn held(&self) -> Option<core_standards::Held> {
         match self {
-            Self::Table => Some("database"),
-            Self::Screen => Some("frontend"),
+            Self::Table => Some(core_standards::Held::Table),
+            Self::Screen => Some(core_standards::Held::Screen),
             Self::Flow | Self::Technology => None,
         }
     }

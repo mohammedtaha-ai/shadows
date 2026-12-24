@@ -21,6 +21,8 @@ async fn no_get_route_changes_state() {
     let mut a = app::test_app_with(tmp.path(), config, acp::MCP_URL)
         .await
         .owning(tmp);
+    // The daemon does it as it starts, before a route is served.
+    a.core.standards().ship().await.unwrap();
     a.core
         .projects()
         .ensure_assistant("aylul", "AYLUL", &home_root)
@@ -226,9 +228,11 @@ async fn no_get_route_changes_state() {
         let Some(get) = methods.get("get") else {
             continue;
         };
-        if get["responses"]["200"]["content"]
-            .get("text/event-stream")
-            .is_some()
+        // `call` reads JSON; neither a stream nor a file is.
+        let content = &get["responses"]["200"]["content"];
+        if ["text/event-stream", "application/yaml"]
+            .iter()
+            .any(|kind| content.get(kind).is_some())
         {
             continue;
         }
@@ -241,6 +245,7 @@ async fn no_get_route_changes_state() {
             let value = match name {
                 "id" if template.starts_with("/api/aylul/agents/") => mcp.id.clone(),
                 "id" if template.starts_with("/api/projects/") => a.project.to_string(),
+                "id" if template.starts_with("/api/structures/") => "small".into(),
                 "id" if template.starts_with("/api/threads/") => a.thread.to_string(),
                 "id" if template.starts_with("/api/workflows/") => workflow.to_string(),
                 "id" if template.starts_with("/api/plans/") => version.plan_id.to_string(),
@@ -264,6 +269,7 @@ async fn no_get_route_changes_state() {
                 "command" => "never-run".into(),
                 "terminal" => "missing-terminal".into(),
                 "mockup_id" => "missing-mockup".into(),
+                "proposal_id" => "missing-proposal".into(),
                 "entry_id" => entry.to_string(),
                 "revision" if template.contains("/mockups/") => "1".into(),
                 _ => panic!("unseeded path parameter {name} in {template}"),
@@ -330,6 +336,7 @@ async fn no_get_route_changes_state() {
         // not found. The project has had no recheck, so its batch is not found.
         let not_found = (template == "/api/attempts/{id}/files" && status == 404)
             || (template.ends_with("/items/{item}") && status == 404)
+            || (template.ends_with("/structure/proposals/{proposal_id}") && status == 404)
             || (template.ends_with("/changes/{command_id}") && status == 404)
             || (template == "/api/attempts/{id}/brief" && status == 409)
             || (template.ends_with("/elements/{element}/revisions") && status == 404)

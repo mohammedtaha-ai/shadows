@@ -2087,6 +2087,7 @@
         "type": "object"
       },
       "BaseStandards": {
+        "description": "The structure version a project uses. `version` is unique across every structure, so one\ninteger records what a turn or a card was made under; `structure` says which it is.",
         "properties": {
           "parts": {
             "items": {
@@ -2100,6 +2101,9 @@
             },
             "type": "array"
           },
+          "structure": {
+            "$ref": "#/components/schemas/StructureRef"
+          },
           "version": {
             "format": "int64",
             "type": "integer"
@@ -2107,6 +2111,7 @@
         },
         "required": [
           "version",
+          "structure",
           "parts",
           "rules"
         ],
@@ -2937,6 +2942,160 @@
             "type": "object"
           }
         ]
+      },
+      "Command_StructureChange": {
+        "allOf": [
+          {
+            "properties": {
+              "about": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "archived": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A write's body: the command's id beside what it writes."
+      },
+      "Command_StructureChoice": {
+        "allOf": [
+          {
+            "properties": {
+              "enforce": {
+                "$ref": "#/components/schemas/Enforce"
+              },
+              "number": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "structure_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "structure_id",
+              "number",
+              "enforce"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A write's body: the command's id beside what it writes."
+      },
+      "Command_StructureCreate": {
+        "allOf": [
+          {
+            "properties": {
+              "about": {
+                "type": "string"
+              },
+              "content": {
+                "$ref": "#/components/schemas/StructureContent"
+              },
+              "from": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/VersionRef"
+                  }
+                ]
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "content"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A write's body: the command's id beside what it writes."
+      },
+      "Command_StructureSave": {
+        "allOf": [
+          {
+            "properties": {
+              "content": {
+                "$ref": "#/components/schemas/StructureContent"
+              },
+              "expected_latest": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "note": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "expected_latest",
+              "content"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A write's body: the command's id beside what it writes."
       },
       "Confirmation": {
         "enum": [
@@ -4917,6 +5076,14 @@
         ],
         "type": "object"
       },
+      "Enforce": {
+        "description": "What Shadows does when an attempt breaks the layers.",
+        "enum": [
+          "refuse",
+          "warn"
+        ],
+        "type": "string"
+      },
       "EntryPage": {
         "description": "One window of history in ascending ordinal. The flags and the head come\nfrom the same read snapshot as the items.",
         "properties": {
@@ -6281,6 +6448,14 @@
         ],
         "type": "object"
       },
+      "Held": {
+        "description": "A kind of design element that needs a home: the part that holds it.",
+        "enum": [
+          "table",
+          "screen"
+        ],
+        "type": "string"
+      },
       "Identity": {
         "description": "One version of the identity as Design holds it.",
         "properties": {
@@ -7070,7 +7245,7 @@
         "type": "object"
       },
       "LayerRef": {
-        "description": "A layer another layer may depend on. No kind means the same part.",
+        "description": "A layer another layer may depend on. No kind means the same part.\nIt is read from `{part_kind, layer}` or from its short form, `layer` or `kind.layer`.",
         "properties": {
           "layer": {
             "type": "string"
@@ -7083,6 +7258,7 @@
           }
         },
         "required": [
+          "part_kind",
           "layer"
         ],
         "type": "object"
@@ -7091,18 +7267,22 @@
         "description": "One role inside a part kind, from the catalog.",
         "properties": {
           "id": {
+            "description": "Lowercase letters, digits, - and _.",
             "type": "string"
           },
           "may_use": {
+            "description": "The layers its code may import: a layer of the same part, or `kind.layer`.",
             "items": {
               "$ref": "#/components/schemas/LayerRef"
             },
             "type": "array"
           },
           "required": {
+            "description": "true when every part of this kind needs a place for it, or a reason it has none.",
             "type": "boolean"
           },
           "role": {
+            "description": "What the code in it does, and what does not belong there.",
             "type": "string"
           }
         },
@@ -7156,6 +7336,13 @@
           "grouping": {
             "type": "boolean"
           },
+          "holds": {
+            "description": "The design elements this part's kind holds.",
+            "items": {
+              "$ref": "#/components/schemas/Held"
+            },
+            "type": "array"
+          },
           "id": {
             "$ref": "#/components/schemas/PartId"
           },
@@ -7196,6 +7383,7 @@
           "title",
           "folder",
           "grouping",
+          "holds",
           "layers",
           "rules"
         ],
@@ -7577,6 +7765,33 @@
           "after",
           "count",
           "broken"
+        ],
+        "type": "object"
+      },
+      "MapMisfit": {
+        "description": "A map part that does not fit the project's structure, and what is wrong with it.",
+        "properties": {
+          "part_id": {
+            "description": "Null for a part the structure asks for and the map does not have.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "part_id",
+          "title",
+          "problems"
         ],
         "type": "object"
       },
@@ -8964,6 +9179,26 @@
         ],
         "type": "object"
       },
+      "NewerVersion": {
+        "description": "A later version of the structure a project uses, and what differs.",
+        "properties": {
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "changes"
+        ],
+        "type": "object"
+      },
       "NodeState": {
         "description": "How far a node's work is.",
         "enum": [
@@ -9550,6 +9785,17 @@
       "PartKind": {
         "description": "One part kind, the layers it owns and how it may be absent.",
         "properties": {
+          "holds": {
+            "description": "The design elements that live in a part of this kind.",
+            "items": {
+              "$ref": "#/components/schemas/Held"
+            },
+            "type": "array"
+          },
+          "layerless": {
+            "description": "Says on purpose that this kind has no layers.",
+            "type": "boolean"
+          },
           "layers": {
             "items": {
               "$ref": "#/components/schemas/LayerSpec"
@@ -9557,19 +9803,23 @@
             "type": "array"
           },
           "name": {
+            "description": "Lowercase letters, digits, - and _.",
             "type": "string"
           },
           "owns": {
             "type": "string"
           },
           "presence": {
-            "$ref": "#/components/schemas/Presence"
+            "$ref": "#/components/schemas/Presence",
+            "description": "required: every project has one. waivable: it may be left out with a reason.\noptional: nothing asks for it."
           }
         },
         "required": [
           "name",
           "owns",
           "presence",
+          "holds",
+          "layerless",
           "layers"
         ],
         "type": "object"
@@ -11451,6 +11701,65 @@
         ],
         "type": "object"
       },
+      "ProjectStructure": {
+        "description": "The structure a project uses, and how strictly it is held to it.",
+        "properties": {
+          "enforce": {
+            "$ref": "#/components/schemas/Enforce"
+          },
+          "latest": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "newer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NewerVersion"
+              }
+            ]
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "structure": {
+            "$ref": "#/components/schemas/StructureName"
+          }
+        },
+        "required": [
+          "structure",
+          "number",
+          "latest",
+          "newer",
+          "enforce"
+        ],
+        "type": "object"
+      },
+      "ProjectStructureView": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProjectStructure"
+          },
+          {
+            "properties": {
+              "misfits": {
+                "items": {
+                  "$ref": "#/components/schemas/MapMisfit"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "misfits"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "The structure a project uses, and where its map does not fit it."
+      },
       "PromptCapabilities": {
         "properties": {
           "image": {
@@ -11465,6 +11774,17 @@
         },
         "required": [
           "image"
+        ],
+        "type": "object"
+      },
+      "ProposalAnswer": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id"
         ],
         "type": "object"
       },
@@ -14078,6 +14398,7 @@
             "type": "string"
           },
           "parts": {
+            "description": "The part kinds it is about; empty for all of them.",
             "items": {
               "type": "string"
             },
@@ -14437,6 +14758,429 @@
           "connection_id",
           "revision",
           "subscriptions"
+        ],
+        "type": "object"
+      },
+      "Structure": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "content": {
+            "$ref": "#/components/schemas/StructureContent"
+          },
+          "id": {
+            "type": "string"
+          },
+          "made_from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StructureRef",
+                "description": "The structure version this one was written from."
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "description": "The version `content` is.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "shipped": {
+            "type": "boolean"
+          },
+          "versions": {
+            "description": "Oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/StructureVersion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "about",
+          "shipped",
+          "archived",
+          "versions",
+          "number",
+          "content",
+          "made_from"
+        ],
+        "type": "object"
+      },
+      "StructureChange": {
+        "properties": {
+          "about": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "archived": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "StructureChoice": {
+        "properties": {
+          "enforce": {
+            "$ref": "#/components/schemas/Enforce"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "structure_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "structure_id",
+          "number",
+          "enforce"
+        ],
+        "type": "object"
+      },
+      "StructureContent": {
+        "description": "What one version of a structure says.",
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/PartKind"
+            },
+            "type": "array"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/StandardRule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "StructureCreate": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "content": {
+            "$ref": "#/components/schemas/StructureContent"
+          },
+          "from": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VersionRef"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "content"
+        ],
+        "type": "object"
+      },
+      "StructureImport": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "yaml": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "command_id",
+          "yaml"
+        ],
+        "type": "object"
+      },
+      "StructureName": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "StructureProposal": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "base": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StructureRef",
+                "description": "The version it started from, and what differs from it."
+              }
+            ]
+          },
+          "breaks": {
+            "description": "The files that break it, when it was taken from a project's own code. The layer check\nfills it; without one it is empty.",
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "content": {
+            "$ref": "#/components/schemas/StructureContent"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "entry_ordinal": {
+            "description": "The conversation entry that holds the card.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "made": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StructureRef",
+                "description": "What approving it saved."
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "new_version": {
+            "description": "true when approving saves the next version of `base`, not a new structure.",
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string"
+          },
+          "outdated": {
+            "description": "Why a pending proposal can no longer be approved.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/StructureProposalStatus"
+          },
+          "thread_id": {
+            "$ref": "#/components/schemas/ThreadId"
+          },
+          "use_here": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "thread_id",
+          "base",
+          "changes",
+          "new_version",
+          "name",
+          "about",
+          "note",
+          "content",
+          "use_here",
+          "breaks",
+          "status",
+          "outdated",
+          "created_at",
+          "entry_ordinal",
+          "made"
+        ],
+        "type": "object"
+      },
+      "StructureProposalStatus": {
+        "enum": [
+          "Pending",
+          "Approved",
+          "Declined",
+          "Superseded"
+        ],
+        "type": "string"
+      },
+      "StructureRef": {
+        "description": "One version of one structure, as a person names it.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "number"
+        ],
+        "type": "object"
+      },
+      "StructureSave": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/StructureContent"
+          },
+          "expected_latest": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_latest",
+          "content"
+        ],
+        "type": "object"
+      },
+      "StructureSummary": {
+        "properties": {
+          "about": {
+            "type": "string"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "latest": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "layers": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parts": {
+            "description": "How many part kinds and layers its latest version has.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shipped": {
+            "type": "boolean"
+          },
+          "used_by": {
+            "items": {
+              "$ref": "#/components/schemas/StructureUser"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "about",
+          "shipped",
+          "latest",
+          "parts",
+          "layers",
+          "used_by",
+          "archived"
+        ],
+        "type": "object"
+      },
+      "StructureUser": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "number"
+        ],
+        "type": "object"
+      },
+      "StructureVersion": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "note",
+          "created_at"
         ],
         "type": "object"
       },
@@ -15862,6 +16606,7 @@
           "PlanApproved",
           "VisionProposal",
           "MapProposal",
+          "StructureProposal",
           "RoadmapProposal",
           "DecisionProposal",
           "PersonQuestion",
@@ -16605,6 +17350,23 @@
           "title",
           "written_by",
           "created_at"
+        ],
+        "type": "object"
+      },
+      "VersionRef": {
+        "description": "One version of one structure, as a request names it.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "number"
         ],
         "type": "object"
       },
@@ -29103,6 +29865,517 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/structure": {
+      "get": {
+        "operationId": "project_structure",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectStructureView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "choose_project_structure",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_StructureChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectStructureView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/structure/proposals": {
+      "get": {
+        "operationId": "structure_proposals",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StructureProposal"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/structure/proposals/{proposal_id}": {
+      "get": {
+        "operationId": "structure_proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureProposal"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/structure/proposals/{proposal_id}/approve": {
+      "post": {
+        "operationId": "approve_structure_proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureProposal"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/structure/proposals/{proposal_id}/decline": {
+      "post": {
+        "operationId": "decline_structure_proposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructureProposal"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/terminals": {
       "get": {
         "operationId": "project_terminals",
@@ -30901,6 +32174,563 @@
         },
         "tags": [
           "stream"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/structures": {
+      "get": {
+        "operationId": "structures",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StructureSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "post": {
+        "operationId": "create_structure",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_StructureCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Structure"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/structures/import": {
+      "post": {
+        "operationId": "import_structure",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StructureImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Structure"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/structures/{id}": {
+      "get": {
+        "operationId": "structure",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The latest when left out.",
+            "in": "query",
+            "name": "number",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Structure"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "put": {
+        "operationId": "change_structure",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_StructureChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Structure"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/structures/{id}/export": {
+      "get": {
+        "operationId": "export_structure",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The latest when left out.",
+            "in": "query",
+            "name": "number",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/yaml": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "structures"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/structures/{id}/versions": {
+      "post": {
+        "operationId": "save_structure_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command_StructureSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Structure"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "Saves the next version. A structure that ships with Shadows is not changed: the answer is\nthe copy that carries the change, with its own id.",
+        "tags": [
+          "structures"
         ],
         "x-shadows-timeout-ms": 35000
       }

@@ -63,6 +63,7 @@ mod routes;
 mod runs;
 mod runtime;
 mod standards;
+mod structures;
 mod transport;
 pub use runtime::{DesktopToken, RuntimeIdentity};
 mod speech;

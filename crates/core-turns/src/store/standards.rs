@@ -20,7 +20,7 @@ impl crate::Turns {
         let thread = operation_row
             .thread_id
             .ok_or(StorageError::NotFound("invocation"))?;
-        let (_, pin) =
+        let (version, pin) =
             core_harness::Harness::invocation_standards_in(conn, operation.as_str()).await?;
         let project =
             core_threads::Threads::project_in(conn, &core_threads::ThreadId::from_recorded(thread))
@@ -49,7 +49,10 @@ impl crate::Turns {
             ),
         };
         Ok(EffectiveStandards {
-            base: Standards::base().clone(),
+            base: match version {
+                Some(version) => Standards::version_in(conn, version).await?,
+                None => Standards::base().clone(),
+            },
             additions,
         })
     }

@@ -132,7 +132,7 @@ impl Shadows {
         another part's id to move it under that part, or none to move it to the top level.
         Include served vision ids, the folder,
         layers with their stack-specific places and contract rules.
-        First-map api/frontend waivers need written reasons.
+        First-map waivers, of waivable kinds, need written reasons.
         One call draws one card. Approval is separate; this tool writes no approved parts.
         Then read `project_state`: its `next` says the step after this one."
     )]
