@@ -6,18 +6,11 @@ use core_projects::ProjectId;
 use crate::{Instructions, InstructionsError, InstructionsVersion, store::InstructionRole};
 
 const BASE_PROMPT: &str = include_str!("../assets/ui-ux/role.md");
-const STARTER_SKILLS: &[DesignerSkill] = &[
-    DesignerSkill {
-        name: "screen-layout",
-        version: 1,
-        body: include_str!("../assets/ui-ux/screen-layout.md"),
-    },
-    DesignerSkill {
-        name: "screen-states",
-        version: 1,
-        body: include_str!("../assets/ui-ux/screen-states.md"),
-    },
-];
+const STARTER_SKILLS: &[DesignerSkill] = &[DesignerSkill {
+    name: "saving-mockups",
+    version: 1,
+    body: include_str!("../assets/ui-ux/saving.md"),
+}];
 
 #[derive(Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct DesignerSkill {

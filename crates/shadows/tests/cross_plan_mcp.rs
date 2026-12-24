@@ -1,14 +1,10 @@
 //! Cross-project plan reads use the grant's one-way project links.
 
 use serde_json::json;
-use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::plan;
 
 use app::other_project;
 use listening::{listening_app, ok, project_client, refused, thread_client};

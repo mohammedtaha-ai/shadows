@@ -333,10 +333,10 @@ it('Back and another section wait while the provider form holds unsaved edits', 
   const a = await setup()
   typeInto(input('Label'), 'typed')
   expect(a.button('Back')!.disabled).toBe(true)
-  expect(a.button('General')!.disabled).toBe(true)
+  expect(a.button('Account')!.disabled).toBe(true)
   act(() => a.button('Cancel')!.click())
   await until(() => a.button('Add provider') !== undefined)
-  expect(a.button('General')!.disabled).toBe(false)
+  expect(a.button('Account')!.disabled).toBe(false)
 })
 it('a tested key keeps the provider form unsaved', async () => {
   const a = await setup('MiniMax', { 'POST /api/aylul/providers/test': { ok: true, listed: true, models: [{ id: 'a' }] } })

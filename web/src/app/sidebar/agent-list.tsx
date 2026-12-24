@@ -10,6 +10,7 @@ import { type Agent, agentsQuery, providersQuery } from '@/api/aylul-profiles'
 import { threadQuery } from '@/api/threads'
 import { useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
+import { navIcon, navRow } from './nav-row'
 import { ThreadList } from './thread-list'
 import { colorOf } from '@/app/agents'
 import { useOpenSettings } from '@/app/navigation'
@@ -104,12 +105,8 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
     <li>
       <div
         className={cn(
-          'group relative flex items-start rounded-xl border transition-all',
-          current
-            ? 'border-accent-line/45 bg-gradient-to-r from-accent/25 via-accent-softer/90 to-transparent'
-            : open
-              ? 'border-border/70 bg-sidebar-accent/70'
-              : 'border-transparent hover:border-border/50 hover:bg-sidebar-accent/50',
+          'group relative flex items-start rounded-lg transition-colors hover:bg-sidebar-accent',
+          current && 'bg-sidebar-accent',
         )}
       >
         <button
@@ -118,7 +115,7 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
           aria-expanded={open}
           aria-controls={sectionId}
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 rounded-xl py-2 ps-2 pe-8 text-left text-sm',
+            'flex min-w-0 flex-1 items-center gap-2 rounded-lg py-1.5 ps-2 pe-8 text-left text-[13px]',
             open || current ? 'font-medium text-sidebar-foreground' : 'text-muted-foreground',
           )}
         >
@@ -154,7 +151,7 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
           <Plus aria-hidden className="size-3.5" />
         </Link>
       </div>
-      <div id={sectionId}>
+      <div id={sectionId} className={cn(open && 'ms-[15px] mb-1.5 border-s border-sidebar-border/80 ps-1.5')}>
         {open && (
           <>
             <ThreadList projectId={projectId} profile={agent.slug} selected={selected} />
@@ -171,21 +168,9 @@ function AgentSettingsLink({ slug }: { slug: string }) {
   const isSelected = search.settings === 'agents' && search.agent === slug
   const openSettings = useOpenSettings()
   return (
-    <div className="mb-1.5 ml-4 border-l border-sidebar-border/80 pl-2">
-      <button
-        type="button"
-        onClick={() => openSettings('agents', slug)}
-        aria-current={isSelected ? 'page' : undefined}
-        className={cn(
-          'flex w-full items-center gap-2 rounded-r-lg border-l-2 px-2.5 py-1.5 text-xs transition-all',
-          isSelected
-            ? 'border-accent-line bg-secondary/90 font-medium text-secondary-foreground'
-            : 'border-transparent text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
-        )}
-      >
-        <Settings className="size-3.5 shrink-0" aria-hidden />
-        Agent settings
-      </button>
-    </div>
+    <button type="button" onClick={() => openSettings('agents', slug)} aria-current={isSelected ? 'page' : undefined} className={navRow(isSelected)}>
+      <Settings className={navIcon} aria-hidden />
+      Agent settings
+    </button>
   )
 }

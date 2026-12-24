@@ -1,8 +1,8 @@
 //! One job: walking a project's folder into its code index.
 //!
 //! Two functions hold the rules, and every path that indexes goes through
-//! them: `keeps`, the walk's filter, and `index_file`, one file read,
-//! checked and written. The scan and the watcher's batches both call them;
+//! them: `keeps`, the walk's filter, and `read_file`, one file checked, read
+//! and parsed. The scan and the watcher's batches both call them;
 //! a second copy of either would drift, and the index would then depend on
 //! which path saw the change.
 
@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::{Instant, UNIX_EPOCH};
 
 use tokio::io::AsyncReadExt;
+use tokio::task::JoinSet;
 
 use super::Codebase;
 use super::inventory::FileStamps;
@@ -24,6 +25,23 @@ use core_projects::ProjectId;
 const MAX_BYTES: u64 = 1_048_576;
 /// A NUL byte in this many first bytes makes a file `binary`.
 const BINARY_PROBE: usize = 8 * 1024;
+/// Files a scan reads and parses at once.
+const READERS: usize = 4;
+/// One write of a scan ends at this many files or symbols, so another write never
+/// waits long for the one write lock.
+const BATCH_FILES: usize = 100;
+const BATCH_SYMBOLS: usize = 1_500;
+/// Folders of other people's code or of a tool's output, whose names would bury
+/// the project's own, with or without a `.gitignore`.
+const NOT_OURS: &[&str] = &[
+    "vendor",
+    "venv",
+    "__pycache__",
+    "bower_components",
+    "Pods",
+    "dist",
+    "coverage",
+];
 
 /// How far a running scan is, and whether its worker is stopping. A scan
 /// checks `stop` between files, so it ends after the file it is on.
@@ -55,6 +73,33 @@ pub(super) struct Scanned {
     pub(super) indexed: u32,
     /// The listing's files with their stamps; `None` when it was not listed.
     pub(super) files: Option<FileStamps>,
+}
+
+/// What reading one file found.
+enum Read {
+    /// Nothing to write.
+    Same,
+    /// Not on disk any more: the row under this key goes.
+    Gone(String),
+    Changed(Box<FileRow>),
+}
+
+/// Files read and not yet written.
+#[derive(Default)]
+struct Batch {
+    rows: Vec<FileRow>,
+    symbols: usize,
+}
+
+impl Batch {
+    fn add(&mut self, row: FileRow) {
+        self.symbols += row.outline.symbols.len();
+        self.rows.push(row);
+    }
+
+    fn full(&self) -> bool {
+        self.rows.len() >= BATCH_FILES || self.symbols >= BATCH_SYMBOLS
+    }
 }
 
 /// The paths a walk is limited to: those files, and the folders above them.
@@ -105,7 +150,7 @@ fn walk(dir: &Path, only: Option<Arc<Only>>) -> Walked {
     let walker = Codebase::walker(dir, true)
         .filter_entry(move |e| {
             let is_dir = e.file_type().is_some_and(|t| t.is_dir());
-            if is_dir && e.file_name().to_str().is_some_and(Codebase::never_walked) {
+            if is_dir && e.file_name().to_str().is_some_and(Codebase::never_indexed) {
                 return false;
             }
             only.as_ref()
@@ -148,33 +193,43 @@ impl Codebase {
         names_itself(real, canonical_dir, path)
     }
 
-    /// Indexes one file, `path` relative to `dir` with '/': skipped
-    /// when its path, size and modified time equal its row, else read, parsed
-    /// on a blocking thread and written in one transaction. A file that is
-    /// gone, or is not a regular file (a link is never followed), has
-    /// its rows deleted, but only while the folder itself exists: a
-    /// folder that vanished keeps its index. Before it opens the file, its
-    /// canonical path must be `path` inside the folder's canonical path, or
-    /// it is skipped and logged. On failure the file keeps its old row, so
-    /// the next scan does it again. `true` when it wrote.
+    /// Indexes one file, `path` relative to `dir` with '/', in one write.
+    /// `true` when it wrote.
     pub(super) async fn index_file(
         &self,
         project: &ProjectId,
         dir: &Path,
         path: &str,
     ) -> anyhow::Result<bool> {
-        self.index_known(project, dir, path, None).await
+        let store = &self.inner.store;
+        match self.read_file(project, dir, path, None).await? {
+            Read::Same => Ok(false),
+            Read::Gone(key) => {
+                store.delete_code_file(project, &key).await?;
+                Ok(true)
+            }
+            Read::Changed(row) => {
+                store.write_code_files(project, vec![*row]).await?;
+                Ok(true)
+            }
+        }
     }
 
-    /// `index_file`, with the stored stamps and the folder's canonical path
-    /// taken from `known` when a scan read them for its whole walk.
-    async fn index_known(
+    /// Reads one file, writing nothing: `Same` when its path, size and modified
+    /// time equal its row, else read, and parsed on a blocking thread. A file that
+    /// is gone, or is not a regular file (a link is never followed), is `Gone`, but
+    /// only while the folder itself exists: a folder that vanished keeps its
+    /// index. Before it opens the file, its canonical path must be `path` inside
+    /// the folder's canonical path, or it is skipped and logged. On failure the
+    /// file keeps its old row, so the next scan does it again. A scan gives the
+    /// stored stamps and the folder's canonical path in `known`.
+    async fn read_file(
         &self,
         project: &ProjectId,
         dir: &Path,
         path: &str,
         known: Option<&Known>,
-    ) -> anyhow::Result<bool> {
+    ) -> anyhow::Result<Read> {
         let store = &self.inner.store;
         let key = Codebase::path_key(path);
         let full = dir.join(path);
@@ -185,14 +240,14 @@ impl Codebase {
             Err(e) => return Err(e.into()),
         };
         let Some(meta) = meta else {
-            if Codebase::folder_exists(dir).await {
-                store.delete_code_file(project, &key).await?;
-                return Ok(true);
-            }
-            return Ok(false);
+            return Ok(if Codebase::folder_exists(dir).await {
+                Read::Gone(key)
+            } else {
+                Read::Same
+            });
         };
-        let Some(language) = Codebase::language_for(Path::new(path)) else {
-            return Ok(false);
+        let Some(language) = shadows_index::Language::of(path) else {
+            return Ok(Read::Same);
         };
         let (size, modified_ms) = Codebase::stamp(&meta);
         let stamp = (path.to_string(), size, modified_ms);
@@ -201,7 +256,7 @@ impl Codebase {
             None => store.code_file_stamp(project, &key).await? == Some(stamp),
         };
         if unchanged {
-            return Ok(false);
+            return Ok(Read::Same);
         }
         let canonical_dir = match known {
             Some(known) => known.canonical_dir.clone(),
@@ -215,7 +270,7 @@ impl Codebase {
                 real = %real.display(),
                 "code.outside_folder"
             );
-            return Ok(false);
+            return Ok(Read::Same);
         }
         // At most one byte past the cap is read: a file that grew past it
         // since its size was taken is too_large, and the next scan sees its
@@ -228,25 +283,42 @@ impl Codebase {
             file.take(MAX_BYTES + 1).read_to_end(&mut bytes).await?;
             Some(bytes).filter(|b| b.len() as u64 <= MAX_BYTES)
         };
-        let skipped = match bytes {
-            None => Some("too_large"),
-            Some(b) if b[..b.len().min(BINARY_PROBE)].contains(&0) => Some("binary"),
-            Some(b) if std::str::from_utf8(&b).is_err() => Some("not_utf8"),
-            Some(_) => None,
-        };
-        let row = FileRow {
+        let at = path.to_string();
+        let (skipped, outline) = tokio::task::spawn_blocking(move || {
+            let text = match bytes {
+                None => Err("too_large"),
+                Some(b) if b[..b.len().min(BINARY_PROBE)].contains(&0) => Err("binary"),
+                Some(b) => String::from_utf8(b).map_err(|_| "not_utf8"),
+            };
+            match text {
+                Ok(text) => (None, language.read(&at, &text)),
+                Err(reason) => (Some(reason), Default::default()),
+            }
+        })
+        .await?;
+        Ok(Read::Changed(Box::new(FileRow {
             path_key: key,
             path: path.to_string(),
             size,
             modified_ms,
-            language,
+            language: language.name(),
             skipped,
-        };
-        store.write_code_file(project, row).await?;
-        Ok(true)
+            outline,
+        })))
     }
 
-    /// Indexes the project's folder, one file after another, reporting
+    /// Writes what the batch gathered and empties it; answers how many files.
+    async fn write_batch(&self, project: &ProjectId, batch: &mut Batch) -> anyhow::Result<u32> {
+        let rows = std::mem::take(batch).rows;
+        let count = rows.len() as u32;
+        if count > 0 {
+            self.inner.store.write_code_files(project, rows).await?;
+        }
+        Ok(count)
+    }
+
+    /// Indexes the project's folder, `READERS` files at a time and one batch of
+    /// changes per write, reporting
     /// into `progress` and ending early when it says stop. A project with no
     /// folder, or whose folder is missing, keeps its index untouched. Logs
     /// `code.scan`; answers how many files it wrote or deleted, and the
@@ -291,28 +363,71 @@ impl Codebase {
             .found
             .store(walked.paths.len() as u32, Ordering::Relaxed);
         progress.done.store(0, Ordering::Relaxed);
-        let mut seen = HashSet::new();
+        let seen: HashSet<String> = walked.paths.iter().map(|p| Codebase::path_key(p)).collect();
+        let known = Arc::new(known);
         let mut indexed = 0;
-        for path in &walked.paths {
+        let mut batch = Batch::default();
+        let mut paths = walked.paths.iter();
+        let mut reading = JoinSet::new();
+        loop {
             if progress.stop.load(Ordering::Relaxed) {
                 return Ok(Scanned {
                     indexed,
                     files: None,
                 });
             }
-            seen.insert(Codebase::path_key(path));
-            match self.index_known(project, &dir, path, known.as_ref()).await {
-                Ok(wrote) => indexed += u32::from(wrote),
-                Err(error) => {
-                    tracing::warn!(
-                        project = project.as_str(),
-                        path = %path,
-                        error = %error,
-                        "code.index_failed"
-                    )
-                }
+            while reading.len() < READERS
+                && let Some(path) = paths.next()
+            {
+                let (code, project, dir) = (self.clone(), project.clone(), dir.clone());
+                let (path, known) = (path.clone(), known.clone());
+                reading.spawn(async move {
+                    let read = code
+                        .read_file(&project, &dir, &path, known.as_ref().as_ref())
+                        .await;
+                    (path, read)
+                });
             }
+            let Some(done) = reading.join_next().await else {
+                break;
+            };
             progress.done.fetch_add(1, Ordering::Relaxed);
+            let Ok((path, read)) = done else {
+                tracing::warn!(project = project.as_str(), "code.index_failed");
+                continue;
+            };
+            let written = match read {
+                Ok(Read::Same) => Ok(0),
+                Ok(Read::Gone(key)) => store
+                    .delete_code_file(project, &key)
+                    .await
+                    .map(|()| 1)
+                    .map_err(anyhow::Error::from),
+                Ok(Read::Changed(row)) => {
+                    batch.add(*row);
+                    if batch.full() {
+                        self.write_batch(project, &mut batch).await
+                    } else {
+                        Ok(0)
+                    }
+                }
+                Err(error) => Err(error),
+            };
+            match written {
+                Ok(written) => indexed += written,
+                Err(error) => tracing::warn!(
+                    project = project.as_str(),
+                    path = %path,
+                    error = %error,
+                    "code.index_failed"
+                ),
+            }
+        }
+        match self.write_batch(project, &mut batch).await {
+            Ok(written) => indexed += written,
+            Err(error) => {
+                tracing::warn!(project = project.as_str(), error = %error, "code.index_failed")
+            }
         }
         let files = self.record_inventory(project, &dir).await;
         // A walk that could not read an entry may have missed files
@@ -349,24 +464,11 @@ impl Codebase {
     }
 }
 
-/// The languages a file's extension names: the extensions without the dot,
-/// lower case. Adding a language is one row here.
-const LANGUAGES: &[(&str, &[&str])] = &[
-    ("rust", &["rs"]),
-    ("typescript", &["ts", "mts", "cts"]),
-    ("tsx", &["tsx"]),
-    ("javascript", &["js", "mjs", "cjs", "jsx"]),
-];
-
 impl Codebase {
     /// The language a path's extension names, or None. The scan writes it on
     /// a file's row and the inventory answers it.
     pub(super) fn language_for(path: &Path) -> Option<&'static str> {
-        let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-        LANGUAGES
-            .iter()
-            .find(|(_, extensions)| extensions.contains(&ext.as_str()))
-            .map(|(name, _)| *name)
+        Some(shadows_index::Language::of(path.to_str()?)?.name())
     }
 }
 
@@ -390,6 +492,11 @@ impl Codebase {
         name == "target" || name == "node_modules"
     }
 
+    /// Folders whose files are listed but never read for what they define.
+    fn never_indexed(name: &str) -> bool {
+        Self::never_walked(name) || NOT_OURS.contains(&name)
+    }
+
     /// The walk's filter for a path relative to the project's folder: nothing
     /// under `target/` or `node_modules/`, nothing hidden, and only a language
     /// the table knows. The ignore files are the walk's own.
@@ -397,7 +504,7 @@ impl Codebase {
         let visible = path.components().all(|c| match c {
             Component::Normal(n) => n
                 .to_str()
-                .is_some_and(|n| !Codebase::never_walked(n) && !n.starts_with('.')),
+                .is_some_and(|n| !Codebase::never_indexed(n) && !n.starts_with('.')),
             _ => false,
         });
         visible && Codebase::language_for(path).is_some()

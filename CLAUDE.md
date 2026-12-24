@@ -39,13 +39,14 @@ never reaches into another's source; it depends on it as a library.
 ```text
 shadows ─┬─► shadows-http ─┐                 ┌─► shadows-agent ─────────────► shadows-process
          ├─► shadows-mcp  ─┼─► shadows-core ─┤                                     ▲
-         └────────────────►┘                 └─► codebase ───► shadows-lsp ─────────┘
+         └────────────────►┘                 └─► codebase ─┬─► shadows-lsp ─────────┘
+                                                              └─► shadows-index
 ```
 
 Dependencies point one way. An adapter (`shadows-http`, `shadows-mcp`, the binary)
 depends on `shadows-core` only. `codebase`, the code service, reaches the language
-servers through `shadows-lsp`: code intelligence is `codebase` asking the
-project's language servers.
+servers through `shadows-lsp`, and what each file defines through `shadows-index`
+(tree-sitter): the index finds a thing in any language, the servers say who uses it.
 
 | Crate | Sole owner of |
 |---|---|
@@ -54,7 +55,8 @@ project's language servers.
 | `shadows-mcp` | Shadows' MCP server at `/mcp` |
 | `shadows-core` | The application. SQLite lives here only, in `db/` and the stores. |
 | `shadows-agent` | The AI subprocess harness (the ACP `Connection`) |
-| `codebase` | The code service: a project's file list and language servers |
+| `codebase` | The code service: a project's file list, symbol index and language servers |
+| `shadows-index` | What one source file defines, by grammar. No database, no project. |
 | `shadows-lsp` | One language server's process and its requests (through `shadows-process`) |
 | `shadows-process` | `tokio::process` / `process-wrap` |
 
@@ -112,6 +114,8 @@ A test earns its place by catching a break a person would notice.
 - A fake (`fake-acp`, `fake-codex`) stands in for a provider, not for our own code.
   Running the program is worth more than another fake scenario.
 - Delete a test that no longer earns its place.
+- `shadows` and `shadows-core` each keep their integration tests in one program: a new file in
+  `tests/` is named in `tests/all.rs`. One file runs with `cargo test -p shadows --test all <file>::`.
 
 ## Checks
 
@@ -121,7 +125,7 @@ A test earns its place by catching a break a person would notice.
   `cargo clippy --workspace -- -D warnings` and `cargo test --workspace`; in `web/`:
   `npm run typecheck`, `npm run lint` and `npm test`.
 - A changed route or served type changes `api/openapi.json`:
-  `UPDATE_OPENAPI=1 cargo test -p shadows --test openapi`, then `npm run gen:api` in `web/`.
+  `UPDATE_OPENAPI=1 cargo test -p shadows --test all openapi::`, then `npm run gen:api` in `web/`.
 - CI runs Linux and Web on every pull request. Windows (`acceptance.yml`) runs on main,
   by hand, or on a pull request labelled `windows`. `.github/flaky-tests.txt` holds
   tests that fail at random, with the reason.

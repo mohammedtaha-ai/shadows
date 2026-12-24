@@ -269,6 +269,43 @@ impl PlanRows {
 
 pub(crate) struct PlanRows;
 impl crate::Plans {
+    /// `task_lineage_in` of every task of `workflow`, by task number.
+    pub async fn task_lineages_in(
+        conn: &mut core_db::Tx,
+        workflow: &crate::WorkflowId,
+    ) -> Result<std::collections::HashMap<u32, Vec<crate::TaskId>>, crate::PlansError> {
+        // The depth bound ends a cycle, which only a damaged file could hold.
+        let rows: Vec<(u32, String)> = sqlx::query_as(
+            "WITH RECURSIVE line(number, id, copied_from, depth) AS (
+               SELECT number, id, copied_from, 0 FROM task WHERE workflow_id = ?1
+               UNION
+               SELECT line.number, t.id, t.copied_from, line.depth + 1
+                 FROM line JOIN task t ON t.id = line.copied_from
+                WHERE line.depth < 10000), part(number, id, copied_from, depth) AS (
+               SELECT number, id, copied_from, 0 FROM task_split_part WHERE workflow_id = ?1
+               UNION
+               SELECT part.number, p.id, p.copied_from, part.depth + 1
+                 FROM part JOIN task_split_part p ON p.id = part.copied_from
+                WHERE part.depth < 10000)
+             SELECT number, id FROM (
+               SELECT number, id, depth FROM line UNION ALL SELECT number, id, depth FROM part)
+             ORDER BY number, depth",
+        )
+        .bind(workflow.as_str())
+        .fetch_all(conn)
+        .await
+        .map_err(core_db::StorageError::from)?;
+        let mut lineages: std::collections::HashMap<u32, Vec<crate::TaskId>> =
+            std::collections::HashMap::new();
+        for (number, id) in rows {
+            lineages
+                .entry(number)
+                .or_default()
+                .push(crate::TaskId::from_stored(id));
+        }
+        Ok(lineages)
+    }
+
     /// The task's own id and its explicitly recorded ancestors, newest first.
     pub async fn task_lineage_in(
         conn: &mut core_db::Tx,
@@ -277,7 +314,11 @@ impl crate::Plans {
     ) -> Result<Vec<crate::TaskId>, crate::PlansError> {
         type Row = (String, Option<String>);
         let mut row: Option<Row> =
-            sqlx::query_as("SELECT id, copied_from FROM task WHERE workflow_id = ? AND number = ?")
+            sqlx::query_as(
+                "SELECT id, copied_from FROM task WHERE workflow_id = ?1 AND number = ?2
+                 UNION ALL
+                 SELECT id, copied_from FROM task_split_part WHERE workflow_id = ?1 AND number = ?2",
+            )
                 .bind(workflow.as_str())
                 .bind(i64::from(task))
                 .fetch_optional(&mut *conn)
@@ -291,11 +332,14 @@ impl crate::Plans {
             }
             ids.push(crate::TaskId::from_stored(id));
             let Some(parent) = parent else { break };
-            row = sqlx::query_as("SELECT id, copied_from FROM task WHERE id = ?")
-                .bind(parent)
-                .fetch_optional(&mut *conn)
-                .await
-                .map_err(core_db::StorageError::from)?;
+            row = sqlx::query_as(
+                "SELECT id, copied_from FROM task WHERE id = ?1
+                 UNION ALL SELECT id, copied_from FROM task_split_part WHERE id = ?1",
+            )
+            .bind(parent)
+            .fetch_optional(&mut *conn)
+            .await
+            .map_err(core_db::StorageError::from)?;
         }
         Ok(ids)
     }

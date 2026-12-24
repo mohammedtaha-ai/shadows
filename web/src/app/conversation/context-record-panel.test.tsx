@@ -10,7 +10,7 @@ import { startApp, until, type TestApp } from '@/test/test-app'
 const path = '/projects/p1/threads/t1'
 const recordRoute = 'GET /api/operations/op1/context'
 const operationsRoute = 'GET /api/threads/t1/operations'
-const panelSelector = 'aside[aria-label="Planning context beside the conversation"]'
+const panelSelector = 'section[aria-label="Planning context beside the conversation"]'
 const heard = 'Planning context · heard'
 const prepared = 'Planning context · not confirmed yet'
 const record: ContextRecord = {

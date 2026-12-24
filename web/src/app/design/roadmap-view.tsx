@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // Navigate outcomes without deriving completion from plan lifecycle.
 import { Link } from '@tanstack/react-router'
@@ -57,7 +58,7 @@ function OutcomeTasks({ projectId, read }: { projectId: string; read: UseQueryRe
           {plan.workflow_id !== null && <ul className="space-y-0.5">{tasks.map(task => <li key={task.number} className="flex flex-wrap gap-x-2">
             <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task"
               params={{ projectId, workflowId: plan.workflow_id!, version: String(plan.version), task: String(task.number) }}
-              className="text-accent-line hover:underline">T{task.number} <span dir="auto">{task.title}</span></Link>
+              className="text-accent-line hover:underline">{taskLabel(task.number)} <span dir="auto">{task.title}</span></Link>
             <span className="text-muted-foreground">{taskStatusLabel(task)}</span>
             {task.access != null && <span className="text-muted-foreground">{accessLabel(task.access)}</span>}
           </li>)}</ul>}

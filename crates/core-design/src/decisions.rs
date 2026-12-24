@@ -13,13 +13,7 @@ impl Design {
         command_id: String,
         input: DecisionInput,
     ) -> Result<DecisionRecord, DesignError> {
-        let (writer, turn) = self
-            .proposal_writer(
-                grant,
-                "decision_propose needs a Planner's conversation",
-                "no turn is running for this conversation",
-            )
-            .await?;
+        let (writer, turn) = self.design_writer(grant, "decision_propose").await?;
         let command_id = if turn.is_none() {
             Self::external_command_id(Some(command_id))?
         } else {

@@ -138,6 +138,9 @@ export function projectWithModes(modes: Record<string, string[]>): Project {
 
 export const projectFixture: Project = projectWithModes({ 'claude-code': ['acceptEdits', 'auto'] })
 
+/** A project whose person holds its agents to a list: the access list shows only there. */
+export const heldProject: Project = { ...projectFixture, agent_tools: 'focused' }
+
 export const threadFixture: PlanningThread = {
   agent_role: 'planner',
   design_origin: null,

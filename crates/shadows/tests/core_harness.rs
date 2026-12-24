@@ -1,9 +1,8 @@
 //! Harness routes preserve model-change ordering: the harness is checked, then the
 //! thread's busyness, before any session is touched.
 
+use crate::app;
 use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
 
 use std::time::Duration;
 

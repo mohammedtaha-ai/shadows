@@ -301,6 +301,13 @@ async fn no_get_route_changes_state() {
             assert_eq!(before, observer.version().await.unwrap());
             continue;
         }
+        if template.ends_with("/theme.css") {
+            let request = Request::get(&path).body(Body::empty()).unwrap();
+            let response = a.router.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(before, observer.version().await.unwrap());
+            continue;
+        }
         if template.ends_with("/attachments/{attachment_id}") {
             let response = a
                 .router
@@ -326,6 +333,8 @@ async fn no_get_route_changes_state() {
             || (template.ends_with("/changes/{command_id}") && status == 404)
             || (template == "/api/attempts/{id}/brief" && status == 409)
             || (template.ends_with("/elements/{element}/revisions") && status == 404)
+            // The seeded task has one thing to do: there is no division to propose.
+            || (template.ends_with("/split") && status == 409)
             || (template.starts_with("/api/rechecks/") && status == 404)
             || (template.contains("/mockups/{mockup_id}/") && status == 404);
         assert!(

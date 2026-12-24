@@ -10,11 +10,8 @@ use shadows_core::ThreadEntryKind;
 use shadows_core::testing::FailureStage;
 use shadows_core::testing::StartedTurn;
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::plan;
 use shadows_core::testing::turn;
 
 use app::{

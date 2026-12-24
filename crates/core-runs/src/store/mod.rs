@@ -15,6 +15,7 @@ pub(super) mod messages;
 pub(super) mod rechecks;
 mod recover;
 pub(super) mod saved;
+mod split;
 
 use std::sync::Arc;
 
@@ -99,6 +100,8 @@ impl TryFrom<ExecutionRow> for ProjectExecution {
 
 pub(super) struct RunsStore {
     storage: Arc<Storage>,
+    /// When this process began: a row still open from before it was left by a stopped daemon.
+    started: String,
     /// Holds the next Start between its preflight and its admission write.
     #[cfg(feature = "test-support")]
     gate: std::sync::Mutex<Option<Gate>>,
@@ -222,6 +225,11 @@ async fn progress_event_in(
 }
 
 impl RunsStore {
+    /// One read snapshot, for an answer made of several reads.
+    pub async fn snapshot(&self) -> Result<sqlx::Transaction<'static, sqlx::Sqlite>, StorageError> {
+        Ok(self.storage.reader().begin().await?)
+    }
+
     /// Settles a person's Stop and records its notice obligation atomically.
     pub async fn finish_owed(&self, id: &AttemptId) -> Result<bool, RunsError> {
         let (id, ts) = (id.clone(), Storage::now());
@@ -346,6 +354,7 @@ impl RunsStore {
     pub fn with_storage(storage: Arc<Storage>) -> Self {
         Self {
             storage,
+            started: Storage::now(),
             #[cfg(feature = "test-support")]
             gate: std::sync::Mutex::new(None),
             #[cfg(feature = "test-support")]
@@ -452,7 +461,7 @@ impl RunsStore {
                     let thread = core_threads::Threads::create_executor_in(
                         conn,
                         &new.project,
-                        format!("T{}", new.task),
+                        core_plans::TaskLabel(new.task).to_string(),
                         &choice.harness,
                     )
                     .await?;

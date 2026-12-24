@@ -8,7 +8,7 @@ import {
 } from '@/api/extensions'
 import { saveProjectAnswer, setPlannerClaudeMd, type Project } from '@/api/projects'
 import { ApiError } from '@/api/error'
-import { useOpenSettings } from '@/app/navigation'
+import { useOpenLibrary } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
@@ -24,7 +24,7 @@ const KINDS: { kind: PlannerExtensionKind; heading: string }[] = [
 
 export function PlannerSwitches({ project }: { project: Project }) {
   const client = useQueryClient()
-  const open = useOpenSettings()
+  const openLibrary = useOpenLibrary()
   const state = useQuery(projectExtensionsQuery(project.id))
   const viewKey = projectExtensionsQuery(project.id).queryKey
   const lists: Record<PlannerExtensionKind, AgentItem[]> | null = state.data
@@ -81,7 +81,7 @@ export function PlannerSwitches({ project }: { project: Project }) {
           </div>
         ))
       )}
-      <Button type="button" variant="link" onClick={() => open('plugins')}>Add to library</Button>
+      <Button type="button" variant="link" onClick={() => openLibrary()}>Add to library</Button>
     </section>
   )
 }

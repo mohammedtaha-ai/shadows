@@ -4,16 +4,11 @@
 //! `subscription` test) and `-- --ignored --test-threads=1`.
 
 use shadows_core::ThreadEntryKind;
-use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/live.rs"]
-mod live;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::live;
+use crate::plan;
 
 /// The Planner lists the project's real files with `project_files` and
 /// names the PHP files the folder holds.

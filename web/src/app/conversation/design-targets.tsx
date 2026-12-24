@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -13,7 +14,7 @@ export function ScopeList({ targets, remove }: { targets: ScreenScope[]; remove?
     {targets.length === 0 && <span className="text-muted-foreground">No targets · discussion only</span>}
     {targets.map(({ screen, task }) => <span key={screen.id} className="inline-flex items-center gap-1 rounded-md bg-accent/20 px-2 py-1">
       <bdi>{screen.id} · r{screen.revision}</bdi>
-      {task && <span title={task.workflow_id}> · v{task.version} T{task.task}</span>}
+      {task && <span title={task.workflow_id}> · v{task.version} {taskLabel(task.task)}</span>}
       {remove && <button type="button" className="px-1 text-base" aria-label={'Remove ' + screen.id} onClick={() => remove(screen.id)}>×</button>}
     </span>)}
   </div>
@@ -102,8 +103,8 @@ export function DesignTargets({ projectId, thread, selected, onChange, onEditing
               {exact ? 'Remove' : current ? 'Reselect' : 'Add'} {t.screen.id}
             </Button> : <p>{t.reason} <Link to="/projects/$projectId/new" params={{ projectId }} className="underline">Open Planner</Link></p>}
             {t.tasks.map(task => <div key={JSON.stringify(task.ref)} className="flex flex-wrap items-center gap-2">
-              <span>{task.state} · v{task.ref.version} T{task.ref.task} · <bdi>{task.title}</bdi> · <bdi>{task.file}</bdi> {task.symbol_id}</span>
-              <Button size="sm" variant="ghost" disabled={!t.eligible || full} onClick={() => choose({ screen: t.screen, task: task.ref })}>Use T{task.ref.task}</Button>
+              <span>{task.state} · v{task.ref.version} {taskLabel(task.ref.task)} · <bdi>{task.title}</bdi> · <bdi>{task.file}</bdi> {task.symbol_id}</span>
+              <Button size="sm" variant="ghost" disabled={!t.eligible || full} onClick={() => choose({ screen: t.screen, task: task.ref })}>Use {taskLabel(task.ref.task)}</Button>
             </div>)}
           </article>
         })}

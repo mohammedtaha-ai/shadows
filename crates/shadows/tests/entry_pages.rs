@@ -1,9 +1,8 @@
 //! Page and targeted reads share the complete conversation projection.
+use crate::app;
 use serde_json::Value;
-use shadows_core::testing::{NewThreadEntry, acp};
+use shadows_core::testing::NewThreadEntry;
 use shadows_core::{Actor, ThreadEntryKind, Threads};
-#[path = "fixtures/app.rs"]
-mod app;
 
 #[tokio::test]
 async fn pages_preserve_history_and_scope_ids() {

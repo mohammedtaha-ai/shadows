@@ -1,9 +1,7 @@
+use crate::cross_plan;
 use serde_json::json;
 use shadows_core::testing::Ops;
 use shadows_core::{AgreementBinding, PlanOp};
-#[path = "fixtures/cross_plan.rs"]
-#[allow(dead_code)]
-mod cross_plan;
 
 #[tokio::test]
 async fn binding_storage_checks_agreed_party_and_exact_operations_atomically() {

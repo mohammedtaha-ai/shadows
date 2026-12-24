@@ -2,7 +2,7 @@
 
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
-import { projectFixture } from '@/test/contract-fixtures'
+import { heldProject } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { startApp, typeInto, until, type TestApp } from '@/test/test-app'
 
@@ -18,7 +18,7 @@ afterEach(() => {
 /** A project whose person holds its agents to a list, which is when the list shows. */
 const held = () => {
   const table = answers()
-  table['GET /api/projects'] = [{ ...projectFixture, agent_tools: 'focused' }]
+  table['GET /api/projects'] = [heldProject]
   return table
 }
 const field = (label: string) => document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`)

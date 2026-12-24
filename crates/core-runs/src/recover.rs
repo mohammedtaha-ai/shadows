@@ -76,6 +76,7 @@ impl Runs {
                 }
                 runs.confirm(&attempt).await;
             }
+            runs.recover_closings().await;
             runs.recover_rechecks(rechecks).await;
         });
         Ok(RecoverReport { interrupted })

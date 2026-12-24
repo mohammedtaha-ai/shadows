@@ -23,6 +23,12 @@ export function useOpenSettings(): (section: SectionId, agent?: string) => void 
   }
 }
 
+/** Opens the Shadows library: what a person imported for AYLUL's and the projects' agents. */
+export function useOpenLibrary(): () => void {
+  const navigate = useNavigate()
+  return () => { void navigate({ to: '/extensions/library' }) }
+}
+
 export function useCloseSettings(): () => void {
   const navigate = useNavigate()
   return () => {

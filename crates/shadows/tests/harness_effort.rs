@@ -4,9 +4,7 @@
 
 use serde_json::{Value, json};
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{App, call, get_json, names, post, start_and_finish, test_app};
 

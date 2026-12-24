@@ -126,7 +126,7 @@ impl DesignStore {
         Self::list_map_proposals_in(&mut tx, p).await
     }
 
-    pub(super) async fn list_map_proposals_in(
+    pub(crate) async fn list_map_proposals_in(
         conn: &mut SqliteConnection,
         p: &ProjectId,
     ) -> Result<Vec<MapProposal>, DesignError> {

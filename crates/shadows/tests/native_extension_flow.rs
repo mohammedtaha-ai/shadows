@@ -1,17 +1,12 @@
+use crate::app;
+use crate::listening;
+use crate::native;
 use serde_json::{Value, json};
 use shadows_core::{
     AylulConfig, NativeCli, NativeProfiles, NativeRole, StorageError, ThreadId, Threads,
     testing::{SessionsConfig, Storage, acp, fake_acp_path},
 };
 use std::path::Path;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/native.rs"]
-mod native;
-#[path = "fixtures/plan.rs"]
-mod plan;
 
 struct PairEvidence {
     linked: Vec<String>,

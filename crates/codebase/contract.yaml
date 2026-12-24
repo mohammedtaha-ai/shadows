@@ -15,10 +15,17 @@
 # to the project's folder with '/'; the key is lowercased on Windows
 # (`path_key`), so `Foo.rs` and `foo.rs` are one row.
 #
+# `code_symbol` holds what each file defines, read by `shadows-index`; row 0 of
+# a file is the file itself. `code_symbol_search` (FTS5, contentless) holds the
+# words of each row, and goes with it by a trigger. `outline_version` names the
+# reader that read a file: raising `shadows_index::VERSION` reads every file once
+# more, and a database from before the index fills itself the same way.
+#
 # Two functions hold the indexing rules and every path that indexes goes
-# through them: `keeps` (the walk's filter) and `index_file` (one file read,
-# checked and written). The scan and the watcher's batches (`files`) call
-# the same two.
+# through them: `keeps` (the walk's filter) and `read_file` (one file checked,
+# read and parsed). The scan reads four files at a time and writes them in
+# batches (100 files or 1,500 symbols), so no other write waits long; the
+# watcher's batches write one file each (`index_file`).
 #
 # Each active project has one worker (`watch.rs`), a tokio task that does its
 # scans and its watcher's batches one after another, so two writes of one
@@ -238,6 +245,8 @@ modules:
   active.rs: active project selection
   content.rs: file content digests a turn's hold compares
   scan.rs: filesystem indexing
+  symbols.rs: the questions the symbol index answers
+  store/symbols.rs: the symbol index's SQL
   scope.rs: question scope validation
   links.rs: reading a project's links
   watch.rs: project indexing worker
@@ -624,7 +633,7 @@ functions:
       # 1 048 576 bytes: too_large, unread; at most one byte past it is
       # read, so a file grown past it since its stat is too_large. A NUL in
       # the first 8 KiB: binary. Not UTF-8: not_utf8. Else no reason.
-      # Then one `write_code_file`. True when it wrote or deleted.
+      # Then one `write_code_files`. True when it wrote or deleted.
     language_for:
       signature: "(path: &Path) -> Option<&'static str>"
       # The `LANGUAGES` row whose extensions hold the path's, lower-cased:
@@ -840,7 +849,7 @@ functions:
       signature: "(&self, project: &ProjectId, folder_key: &str) -> Result<bool, StorageError>"
       # A row at the key or in the byte range `key/` to `key0`, as
       # `inventory_page`: exact on every platform.
-    write_code_file:
+    write_code_files:
       signature: "(&self, project: &ProjectId, file: FileRow) -> Result<(), StorageError>"
       # One write: nothing for a removed project (so a worker finishing a
       # file after a removal writes no row); else upsert its row.
@@ -1169,8 +1178,8 @@ obligations:
       see a new file indexed through the watcher.
 
   - rule: >
-      One short transaction per file: `write_code_file` and
-      `delete_code_file` each run one `write_txn` for one file, and the
+      Short transactions: `write_code_files` runs one `write_txn` for a batch
+      and `delete_code_file` one for a file, and the
       file is read before it, outside any transaction. The watcher's
       handler never awaits.
     tested_by: none

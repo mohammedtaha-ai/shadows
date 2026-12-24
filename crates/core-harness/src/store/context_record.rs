@@ -18,6 +18,28 @@ pub(crate) enum Forgot {
 }
 
 impl crate::Harness {
+    /// What `session` was told since its thread last lost what it heard.
+    pub async fn heard_sources_in(
+        tx: &mut core_db::Tx,
+        thread: &ThreadId,
+        session: &str,
+    ) -> Result<std::collections::HashSet<crate::ContextSource>, StorageError> {
+        let records: Vec<String> = sqlx::query_scalar(
+            "SELECT sources_json FROM invocation_context
+              WHERE thread_id=?1 AND session_id=?2 AND heard=1 AND start_seq > COALESCE(
+                (SELECT MAX(seq) FROM context_forget WHERE thread_id=?1), 0)",
+        )
+        .bind(thread.as_str())
+        .bind(session)
+        .fetch_all(tx)
+        .await?;
+        let mut heard = std::collections::HashSet::new();
+        for record in records {
+            heard.extend(serde_json::from_str::<Vec<crate::ContextSource>>(&record)?);
+        }
+        Ok(heard)
+    }
+
     pub async fn heard_design_references_in(
         tx: &mut core_db::Tx,
         thread: &ThreadId,

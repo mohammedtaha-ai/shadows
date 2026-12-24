@@ -1,8 +1,6 @@
 //! Where a topic is, over HTTP: the route answers CodeRecord's method.
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 #[tokio::test]
 async fn the_route_answers_the_method() {

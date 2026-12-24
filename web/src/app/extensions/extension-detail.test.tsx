@@ -3,6 +3,7 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import type { NativeDetail, NativeItem, NativePage } from '@/api/native-extensions'
+import { projectFixture } from '@/test/contract-fixtures'
 import { answers } from '@/test/fake-daemon'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
 
@@ -26,6 +27,7 @@ const search = () => new URLSearchParams(window.location.search)
 
 it.each(['missing', 'timeout', 'replacement', 'updated'])('missing_package_can_be_revoked_from_agent_access %s', async mode => {
   const table = answers()
+  table['GET /api/projects'] = [{ ...projectFixture, agent_tools: 'focused' }]
   const path = '/api/projects/p1/native-access/codex'
   const saved = { item_key: 'k1', item_revision: 'r2', role: 'ui_ux' }
   const other = { ...saved, role: 'planner' }

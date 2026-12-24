@@ -4,7 +4,9 @@ use axum::{
     Json,
     extract::{Path, Query, State},
 };
-use shadows_core::{CoreError, ElementView, OutcomeId, PartId, ProjectId, ProjectStateView};
+use shadows_core::{
+    CoreError, ElementView, Galaxy, OutcomeId, PartId, ProjectId, ProjectStateView,
+};
 
 #[derive(serde::Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -43,4 +45,17 @@ pub(super) async fn elements(
 ) -> Result<Json<Vec<ElementView>>, Failure> {
     let elements = s.core.project_state().elements(&project).await;
     Ok(Json(elements.map_err(CoreError::from)?))
+}
+
+/// The whole project as nodes and links, in one consistent read.
+#[utoipa::path(get, path = "/api/projects/{id}/galaxy", tag = "design",
+    params(("id" = ProjectId, Path, description = "The project")),
+    responses((status = 200, body = Galaxy),
+        (status = 404, body = ErrorBody), (status = 500, body = ErrorBody)))]
+pub(super) async fn galaxy(
+    State(s): State<AppState>,
+    Path(project): Path<ProjectId>,
+) -> Result<Json<Galaxy>, Failure> {
+    let galaxy = s.core.project_state().galaxy(&project).await;
+    Ok(Json(galaxy.map_err(CoreError::from)?))
 }

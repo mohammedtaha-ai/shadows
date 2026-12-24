@@ -1,7 +1,6 @@
 //! Latest-version resolution and cross-plan approval.
 
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use cross_plan::{SOURCE, TARGET, TARGET_PLAN, command, fixture, task};
 use shadows_core::testing::Writer;

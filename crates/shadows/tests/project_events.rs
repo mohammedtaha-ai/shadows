@@ -8,13 +8,9 @@ use serde_json::json;
 use tokio_stream::StreamExt;
 use tower::ServiceExt;
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
-#[path = "fixtures/stream.rs"]
-mod stream;
+use crate::app;
+use crate::plan;
+use crate::stream;
 
 use stream::next_frame;
 
@@ -377,7 +373,7 @@ async fn element_and_record_changes_reach_the_project_stream() {
     let table = shadows_core::ElementInput {
         id: None,
         expected_revision: None,
-        part_id: seed.database.clone(),
+        part_id: Some(seed.database.clone()),
         outcomes: vec![seed.outcome.clone()],
         content: shadows_core::ElementContent::Table(shadows_core::TableContent {
             name: "users".into(),
@@ -389,6 +385,7 @@ async fn element_and_record_changes_reach_the_project_stream() {
                 primary_key: true,
                 references: None,
             }],
+            relations: vec![],
         }),
     };
     app.core

@@ -23,30 +23,22 @@ version: 1
 status: current
 source: crates/core-design/src
 mockups: >
-  Each offered Screen includes expected_revision, the latest mockup number
-  across Screen edits (zero if absent). Old Screen files remain scoped to
-  their exact offer, except that a designer also lists and reads every
-  approved mockup of the project (mockups_for, mockup_file_for), so a new
-  screen follows the ones already approved; unapproved drafts of other
-  screens stay hidden (Nabd live run, 2026-12-21). AppCore supplies the data root. Files are immutable under
-  projects/<project>/visualizations/<mockup>/v<revision>,
-  with manifests and approval in SQLite. The Planner reads project files
-  through the manifest. Approval compares the live Screen revision and checks
-  that the stored pages still render. Preview preserves inline SVG, forms,
-  event handlers and scripts. It removes submission targets, preserves fragment
-  references and embeds local CSS, images and browser-ready .js/.mjs from
-  the manifest. Broken asset references and nested frames refuse the draft.
-  One exported image without index.html gets a generated entry within the
-  same file and byte limits. Standalone SVG requires a complete SVG root in
-  the SVG namespace. SVG, scripts and source attachments in other languages
-  round-trip as UTF-8. Unrecognized source types are inert text/plain.
-  Each successful save records its exact revision in the design conversation
-  in the same transaction. Replay does not append a second entry.
-  Save and approval decode PNG, JPEG and WebP with a 128 MiB decoder allocation
-  budget per image. Private staging and approval verification run outside
-  the writer. Only the serialized writer can publish after rechecking scope,
-  replay, live Screen and draft head. Approval rechecks replay and live Screen.
-
+  A designer builds in its conversation's workspace, projects/<project>/design/<thread> beside
+  the database and outside the project (Threads::design_workspace). prepare_mockups_for reads the
+  folders a save names from there, or files sent inline; update keeps the latest revision's other
+  files. One command saves every Screen it names or none. A revision holds up to 200 files and
+  10 MiB, immutable under projects/<project>/visualizations/<mockup>/v<revision>, with manifest,
+  summary and approval in SQLite. Files equal to the latest revision's save nothing new. Only a
+  change of that Screen, or a revision another conversation saved and the save does not name,
+  refuses it; an edit of the plan never does. A page that could only show blank (remote,
+  uncompiled or absent scripts and stylesheets) is refused with the fix; what the preview merely
+  misses comes back as a warning. MockupSummary is the designer's notes with the CSS custom
+  properties, page words and data-screen links read from the files: the Planner, mockup_list and
+  the executor's brief carry it, so nobody reads files to learn what a design is. mockup_asset
+  serves one file as the preview needs it; a page starts with assets/mockup-page.js. A designer
+  reads its own Screens and every approved mockup of the project. Approval compares the live
+  Screen revision and checks that the stored files are intact. Each save records its revision in
+  the design conversation in the same transaction, and a replay appends no second entry.
 shapes:
   ElementContent:
     kind: "table: TableContent; screen: ScreenContent"
@@ -383,7 +375,7 @@ functions:
       # Plans reads a pinned revision inside its edit's write and its task context.
     put_element_for:
       signature: "(&self, grant: &Grant, command_id: String, input: ElementInput) -> Result<DesignElement, DesignError>"
-      # An immutable table or screen revision at Plans. A Planner has a running turn;
+      # An immutable element revision at any stage. A Planner or a designer has a running turn;
       # an external project grant supplies its command id. Stores the writer's principal id.
     delete_element_for:
       signature: "(&self, grant: &Grant, command_id: String, input: ElementDelete) -> Result<DesignElement, DesignError>"
@@ -530,12 +522,13 @@ agreements:
 
 shared_in_transaction:
   approve_mockup_in: Records approval of the verified revision in the caller's write.
-  mockup_head_in: Returns the latest mockup number across edits to the Screen, or zero.
-  mockup_page: Reads ordered revision metadata in a private snapshot with optional exact Screen pins; approved_anywhere also admits every approved revision of the project (a designer's read).
+  mockup_head_in: Returns the Screen's latest mockup revision, if any.
+  mockup_page: Reads ordered revision metadata in a private snapshot.
+  mockup_digests: Reads one entry for each Screen, its approved revision and newer draft, limited to exact Screen pins; approved_anywhere also admits every approved revision.
   mockup_revision_in: Reads one project mockup at the requested revision in the caller's snapshot.
   prepare_approval: Checks the stored bundle before the approval write.
-  prepare_mockup: Checks replay and stages a new bundle outside the publication write.
-  publish_mockup_in: Publishes the staged revision with its evidence and conversation entry.
+  prepare_mockups: Reads folders, checks replay and stages new bundles outside the publication write.
+  publish_mockups_in: Publishes the staged revisions with their evidence and conversation entries.
   saved_evidence_in: Reads the task evidence captured for a specific saved revision.
   screens_in: Lists current live Screens in the caller's project snapshot.
   decline: "Private DesignStore entry called only by Design::decline_proposal, owning its transaction, decline state, journal event and command replay."
@@ -543,7 +536,7 @@ shared_in_transaction:
   layout_in: Reads the accepted project layout in the caller snapshot.
   decision_in: "Plans checks a task contract's decision pins in its edit's write, and reads them into TaskContext. Design owns design_decisions."
   element_in: "Reads elements for revision pins inside the caller's transaction. Design owns design_elements."
-  write_element_in: Private owner transaction entry for ElementPut and ElementDelete.
+  write_elements_in: Private owner transaction entry for ElementPut and ElementDelete. A Screen's change moves the taskless design selections that hold it, through Threads.
   elements: Private owner read of latest element revisions in one snapshot.
   element_revisions: Private owner read of element history in one snapshot.
   seed_elements_for_tests: Private test-support seed for database and frontend parts and their outcome.
@@ -597,13 +590,22 @@ obligations:
     tested_by: [an_executor_and_an_idle_planner_cannot_write_elements, an_external_agent_puts_and_deletes_an_element, the_planner_writes_a_table_and_a_new_revision_keeps_its_id, a_stale_revision_is_refused, a_deleted_element_takes_no_new_revision, ids_are_never_reused]
   - rule: An identical command replays its exact revision without a second write or event.
     tested_by: [a_replayed_put_returns_the_first_revision, the_write_journals_design_element_changed]
-  - rule: An element belongs to the required kind of part and serves a local roadmap outcome.
-    tested_by: [a_table_needs_a_database_part_and_a_screen_a_frontend_part, an_element_serves_an_outcome_of_the_project]
-  - rule: Live names and screen routes are unique within their scope. Texts are trimmed and bounded.
-    tested_by: [names_and_texts_are_trimmed_and_bounded, a_column_name_is_unique_ignoring_case, a_route_starts_with_a_slash, a_second_table_with_the_same_name_is_refused, a_screen_leads_only_to_screens_and_its_route_is_unique]
+  - rule: >-
+      A part and outcomes only place an element and are optional until a plan that builds it is
+      approved; a named part is of the required kind and a named outcome is the project's. The
+      same content with another placement makes no revision, so mockups and approvals stay.
+    tested_by: [a_table_needs_a_database_part_and_a_screen_a_frontend_part, an_element_serves_an_outcome_of_the_project, a_batch_is_reviewed_and_approved_at_once]
+  - rule: >-
+      The analysis read informs and refuses nothing. Flows may name a table or a screen that is
+      not written yet; the analysis reports it.
+    tested_by: a_batch_is_reviewed_and_approved_at_once
+  - rule: >-
+      approve_many gives each item its own transaction and its own answer. The identity in use is
+      the version approved last; several drafts are directions and are never approved together.
+    tested_by: [a_batch_is_reviewed_and_approved_at_once, a_designer_settles_the_identity_and_draws_its_own_screen_with_no_plan]
   - rule: References target live elements of the proper kind and protect their target from removal.
     tested_by: [a_foreign_key_names_a_live_table_and_its_column, a_referenced_column_cannot_be_dropped_and_a_referenced_table_cannot_be_deleted, a_screen_leads_only_to_screens_and_its_route_is_unique]
-  - rule: The live element limit counts both kinds and permits revisions at capacity.
+  - rule: The live element limit counts every kind and permits revisions at capacity.
     tested_by: the_project_has_at_most_500_elements
   - rule: Map paths refuse Windows device names.
     tested_by: [windows_device_names_are_refused]
@@ -872,7 +874,10 @@ modules:
   agreement_validation.rs: Offline validation of canonical shared OpenAPI content
   agreements.rs: Design's shared-agreement entry points
   decisions.rs: Project decision entry points with their text limits
-  elements.rs: Project table and screen entry points
+  elements.rs: Project element entry points
+  analysis.rs: How complete the design is, and what does not agree
+  approvals.rs: Approving several items at once
+  identity.rs: The project identity's versions, theme and short text
   error.rs: Design lifecycle refusals with no plan-domain dependency
   map_proposals.rs: Map proposal values
   map_rules.rs: Pure map ownership, dependency

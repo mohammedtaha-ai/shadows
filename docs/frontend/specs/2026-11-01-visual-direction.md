@@ -4,7 +4,9 @@ The web client takes the look Google AI Studio designed for it: its palette, rad
 surfaces and screens (approved by Mohammed; migration in the
 plan, `docs/frontend/plans/2026-11-02-ai-studio-ui-migration.md` at `a7b4009c`).
 
-The existing navigation, page layout and Core behavior stay authoritative. The look makes
+The app is laid out as a complete environment: a rail of its parts, the sidebar of the open part, the page
+under one top bar, and a side panel beside it on every project page ([code map](../codebase/README.md#the-shell)).
+Core behavior stays authoritative. The look makes
 controls, selected items, section headings and real operation states easy to tell apart.
 Light mode keeps the same hierarchy. Color never replaces the text or icon of an operation
 state.
@@ -22,10 +24,9 @@ state.
   Keep existing content during refresh. Offer Retry for safe reads and check uncertain changes first.
 - Motion: bounded. A live activity indicator repeats only while its activity is true; nothing else
   animates continuously. Reduced motion is respected.
-- Identity: the Shadows workspace menu shows NYLRA, a four-piece violet-to-pink leaf, as static
-  inline SVG (20 px in the menu, 33 px in a transcript row, 16 px in the header, 14 px in the
-  sidebar). Its stops are the `--nylra-*` tokens in both themes. The AYLUL workspace keeps its
-  leaf. The mark is decorative: text names every state.
+- Identity: the rail opens with NYLRA, a four-piece violet-to-pink leaf, as static
+  inline SVG (24 px in the rail, 33 px in a transcript row, 16 px in the header, 14 px in the
+  sidebar). Its stops are the `--nylra-*` tokens in both themes. The mark is decorative: text names every state.
 - Poses: thinking, tool, writing, waiting, completed, error and idle, at 1.25x (3.2, 4.8, 7.84,
   5.6, 4.4, 4.0 s). Completed and error play once and hold; the rest repeat only while visible.
   A paused, reduced-motion or 20 px or smaller mark shows a still pose (the middle of the

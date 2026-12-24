@@ -35,9 +35,11 @@ pub use contract_questions::{ConsumerRef, ContractFacts, ContractSelector};
 mod contract_uses;
 mod ops;
 mod rules;
+mod split;
+mod split_proposal;
 mod task_context;
 mod task_contract;
-pub use core_design::MockupFileContent as PinnedMockupFile;
+pub use core_design::{FileLines, MockupFileContent as PinnedMockupFile};
 pub use task_context::{
     ContextPlan, ContextStandards, PhaseDependency, ScopeOwner, ScopePath, TaskContext,
     TaskOwnership, TaskPart, TaskPath,
@@ -65,13 +67,15 @@ pub use map::{MapLink, MapPlan, PlanMap};
 pub use model::{
     AcceptanceItem, Approved, DecisionPin, DeliveryOutcome, DeliveryPart, DeliveryRequirement,
     DraftReadiness, DraftStarted, EditOutcome, LastEdit, Link, LinkKind, LiveFrozen, LiveTask,
-    LiveVersion, Plan, PlanContent, PlanDelivery, PlanId, PlanListing, PlanState, PlanTask,
-    PlanVersions, TaskContent, TaskDelivery, TaskId, VersionLine, WorkflowId, WorkflowState,
-    WrittenBy,
+    LiveVersion, Plan, PlanContent, PlanDelivery, PlanId, PlanListing, PlanOutline, PlanState,
+    PlanTask, PlanVersions, TaskContent, TaskDelivery, TaskId, TaskOutline, VersionLine,
+    WorkflowId, WorkflowState, WrittenBy,
 };
 pub use model::{PlanSummary, TaskSummary};
 pub use ops::{PlanOp, TaskFields};
 pub use rules::Problem;
+pub use split::{Closing, SplitPart, TaskLabel, TaskSplit};
+pub use split_proposal::{SplitBy, SplitProposal};
 
 use scope::Scope;
 
@@ -327,7 +331,7 @@ impl Plans {
             .ok_or_else(|| {
                 Scope::refused(
                     PlansError::InvalidCommand,
-                    format!("T{number} does not exist in this plan"),
+                    format!("{} does not exist in this plan", TaskLabel(number)),
                 )
             })
     }

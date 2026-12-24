@@ -1,7 +1,6 @@
 //! Dependency views read the target's latest content without rewriting links.
 
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use cross_plan::{SOURCE, TARGET, TARGET_PLAN, command, fixture, task};
 use shadows_core::testing::Writer;

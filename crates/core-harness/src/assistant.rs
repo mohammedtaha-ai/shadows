@@ -15,6 +15,7 @@ pub struct AylulConfig {
 impl Sessions {
     fn aylul_setup() -> SessionSetup {
         SessionSetup {
+            directories: vec![],
             mcp: vec![],
             append: None,
             allowed_tools: vec![],

@@ -7,7 +7,7 @@
 //! reaches the checked-in document in the same commit, or the build is red:
 //!
 //! ```text
-//! UPDATE_OPENAPI=1 cargo test --test openapi
+//! UPDATE_OPENAPI=1 cargo test --test all openapi::
 //! ```
 //!
 //! The other tests check what drift cannot: that the document is served, that
@@ -73,7 +73,7 @@ fn the_checked_in_document_matches_the_routes() {
     panic!(
         "api/openapi.json no longer describes the routes.\n\n{mismatch}\n\n\
          Regenerate it and include it in the same commit as the route change:\n\
-         \n    UPDATE_OPENAPI=1 cargo test --test openapi\n"
+         \n    UPDATE_OPENAPI=1 cargo test --test all openapi::\n"
     );
 }
 

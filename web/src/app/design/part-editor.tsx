@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
 // A part edit retains local input until explicitly replaced or saved.
 import { useState } from 'react'
@@ -155,7 +156,7 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
       <h4>Plans adopting this part's contracts</h4>
       {saved?.binding_plans?.map(p => <div key={`${p.workflow_id}:${p.binding.agreement_id}:${p.binding.task}:${p.binding.role}`}
         className="text-sm"><Link to="/projects/$projectId/workflows/$workflowId"
-          params={{ projectId, workflowId: p.workflow_id }}>{p.title} · T{p.binding.task}</Link>
+          params={{ projectId, workflowId: p.workflow_id }}>{p.title} · {taskLabel(p.binding.task)}</Link>
         <p>{p.current ? 'Current' : 'Historical'} · {p.plan_state} · {p.binding.role} · contract v{p.binding.version}</p>
       </div>)}
     </section>}

@@ -27,8 +27,7 @@ use tower::ServiceExt;
 
 use shadows_core::testing::acp;
 
-#[path = "fixtures/process_directory.rs"]
-mod process_directory;
+use crate::process_directory;
 
 struct Fixture {
     storage: Arc<Storage>,
@@ -370,9 +369,9 @@ async fn a_threads_operations_are_listed_newest_first_with_their_status() {
 /// client would read as "Stopping" forever.
 #[tokio::test]
 async fn a_stop_whose_termination_fails_answers_500_and_cancels_nothing() {
-    let Some(root) =
-        process_directory::run("a_stop_whose_termination_fails_answers_500_and_cancels_nothing")
-    else {
+    let Some(root) = process_directory::run(
+        "protocol::a_stop_whose_termination_fails_answers_500_and_cancels_nothing",
+    ) else {
         return;
     };
     let f = fixture_in(&root).await;

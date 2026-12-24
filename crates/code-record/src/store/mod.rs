@@ -12,7 +12,7 @@ use crate::{CodeRecord, CodeRecordError, DoneRecord, SymbolState, Unpromised, Ve
 mod elements;
 mod lookup;
 
-pub(crate) use lookup::{Detail, SymbolRow};
+pub(crate) use lookup::{Detail, FileRow, SymbolRow};
 
 #[derive(Clone)]
 pub(crate) struct CodeRecordStore {

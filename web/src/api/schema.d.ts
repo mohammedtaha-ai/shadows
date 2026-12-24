@@ -1150,6 +1150,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/code/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What one file or folder holds, without a body: every symbol of a file, what each file
+         *     of a folder shares, and a count for each folder of a big one.
+         */
+        get: operations["outline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/code/refresh": {
         parameters: {
             query?: never;
@@ -1196,6 +1216,26 @@ export interface paths {
         };
         /** How the project's index stands. Asking does not make it active. */
         get: operations["status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/code/symbols": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the project's files define, from Shadows' index: best match first. A symbol of
+         *     kind `file` is the file itself.
+         */
+        get: operations["symbols"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1505,6 +1545,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/galaxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole project as nodes and links, in one consistent read. */
+        get: operations["galaxy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/map-proposals": {
         parameters: {
             query?: never;
@@ -1611,22 +1668,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["handoff"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["preview_mockup_revision"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2757,6 +2798,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How the task would divide by rule, for the person to adjust. It writes nothing. */
+        get: operations["propose_split"];
+        put?: never;
+        /**
+         * Divides the parts off a task of the approved version that nothing has begun. The task keeps
+         *     its number and what no part took, and closes after them.
+         */
+        post: operations["split"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Runs the checks a divided task kept again, once its parts are done. Asking while they run
+         *     or after the task is done changes nothing.
+         */
+        post: operations["close_split"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts a divided task back together while none of its parts has begun. */
+        post: operations["unsplit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workflows/{workflow}/versions/{version}/usage": {
         parameters: {
             query?: never;
@@ -3339,6 +3438,90 @@ export interface components {
         Chooser: "person" | "planner" | "external";
         /** @enum {string} */
         ClashReason: "changed" | "committed" | "outside_writes";
+        ClosingCheck: {
+            /** Format: int32 */
+            exit_code: number | null;
+            finished_at: string | null;
+            id: string;
+            outcome: null | components["schemas"]["CheckOutcome"];
+            output: string | null;
+        };
+        ClosingRun: {
+            checks: components["schemas"]["ClosingCheck"][];
+            /** @description `waiting` until the last part is done; `passed` marks the task done. */
+            state: components["schemas"]["ConfirmationState"];
+        };
+        /** @description One file the index found for a topic. */
+        CodeFile: {
+            /** @description The first line of what the file says of itself. */
+            doc?: string | null;
+            /** @description How its best hit matched. */
+            matched: components["schemas"]["SymbolMatch"];
+            note?: string | null;
+            owner?: null | components["schemas"]["Owner"];
+            path: string;
+            recorded?: null | components["schemas"]["FileTask"];
+            /** @description The symbols that matched, best first; empty when only the file did. */
+            symbols: components["schemas"]["CodeHit"][];
+            /** Format: int32 */
+            symbols_more: number;
+        };
+        CodeHit: {
+            doc?: string | null;
+            /** Format: int32 */
+            end_line: number;
+            kind: string;
+            /**
+             * Format: int32
+             * @description One-based, first and last.
+             */
+            line: number;
+            /** @description With what it is inside: `ReportService.send`. */
+            name: string;
+            /** @description The declaration without its body. */
+            signature: string;
+        };
+        /** @description What a file or a folder holds, without a body. */
+        CodeOutline: {
+            /** @description In path order. */
+            files: components["schemas"]["OutlineFile"][];
+            /** @description The folders of a big folder, counted instead of listed. */
+            folders: components["schemas"]["FolderCount"][];
+            index: components["schemas"]["IndexState"];
+            note?: string | null;
+            path: string;
+        };
+        /** @description One definition the index holds, or a whole file (`kind` is `file`). */
+        CodeSymbol: {
+            /** @description The first line of its doc comment. */
+            doc?: string | null;
+            /** Format: int32 */
+            end_line: number;
+            /** @description `file`, `function`, `method`, `class`, `struct`, `table`, `route`, … */
+            kind: string;
+            /**
+             * Format: int32
+             * @description One-based.
+             */
+            line: number;
+            name: string;
+            /** @description The definitions it is inside, outermost first, joined with a dot. */
+            parent?: string | null;
+            /** @description Relative to the project's folder, with '/'. */
+            path: string;
+            /** @description Other files may use it, as its language says it. */
+            public: boolean;
+            /** @description The declaration without its body; empty for a file. */
+            signature: string;
+            /** @description It is a test, or stands in a test file. */
+            test: boolean;
+        };
+        /** @description The index's symbols for a query or a prefix, best first. */
+        CodeSymbols: {
+            index: components["schemas"]["IndexState"];
+            more: boolean;
+            symbols: components["schemas"]["OwnedSymbol"][];
+        };
         ColumnRef: {
             column: string;
             /** @description The target table's element id. */
@@ -4018,11 +4201,66 @@ export interface components {
             task_id: components["schemas"]["TaskId"];
             workflow_id: components["schemas"]["WorkflowId"];
         };
+        FolderCount: {
+            /** Format: int32 */
+            files: number;
+            path: string;
+            /** Format: int32 */
+            symbols: number;
+        };
         /** @description Forks the thread from its last completed entry. */
         ForkThread: {
             at_entry_id: components["schemas"]["ThreadEntryId"];
             /** @description The idempotency key, scoped to the source thread. */
             command_id: string;
+        };
+        /** @description The project drawn as a galaxy: its parts are suns, and everything else orbits one. */
+        Galaxy: {
+            /** @description Both ends of every link are in `nodes`. */
+            links: components["schemas"]["GalaxyLink"][];
+            /**
+             * @description Oldest first, whatever its kind, then every plan's tasks in order: something added later
+             *     comes after its siblings, so a drawing that places them by order moves none.
+             */
+            nodes: components["schemas"]["GalaxyNode"][];
+            project: components["schemas"]["GalaxyProject"];
+            /** @description Some nodes were left out. */
+            truncated: boolean;
+        };
+        GalaxyLink: {
+            from: string;
+            kind: components["schemas"]["LinkRole"];
+            to: string;
+        };
+        GalaxyNode: {
+            /** @description `<kind>:<id>`, and `task:<plan id>/<number>`: the same from one plan version to the next. */
+            id: string;
+            /**
+             * @description `part`, `outcome`, `plan`, `task`, `screen` or `table`. More kinds may come: a reader
+             *     draws one it does not know as a plain node.
+             */
+            kind: string;
+            /** @description The node this one orbits; null for one at the galaxy's centre. */
+            parent: string | null;
+            progress: null | components["schemas"]["Progress"];
+            /** @description What the node's page is opened with. */
+            ref: components["schemas"]["GalaxyRef"];
+            state: components["schemas"]["NodeState"];
+            title: string;
+        };
+        GalaxyProject: {
+            id: components["schemas"]["ProjectId"];
+            name: string;
+        };
+        GalaxyRef: {
+            element_id?: string | null;
+            outcome_id?: null | components["schemas"]["OutcomeId"];
+            part_id?: null | components["schemas"]["PartId"];
+            /** Format: int32 */
+            task?: number | null;
+            /** Format: int64 */
+            version?: number | null;
+            workflow_id?: null | components["schemas"]["WorkflowId"];
         };
         /** Format: uuid */
         GrantId: string;
@@ -4300,6 +4538,11 @@ export interface components {
          * @enum {string}
          */
         LinkKind: "needs" | "completes_after";
+        /**
+         * @description What `from` is to `to`.
+         * @enum {string}
+         */
+        LinkRole: "needs" | "serves" | "leads_to" | "references" | "builds";
         LinkedPhase: {
             broken?: string | null;
             reference: components["schemas"]["PhaseRef"];
@@ -4469,6 +4712,11 @@ export interface components {
         MessageId: string;
         /** @enum {string} */
         MessageKind: "chat" | "notice";
+        MockupAction: {
+            label: string;
+            /** @description The Screen id or page it opens, or what it does. */
+            leads_to?: string;
+        };
         MockupFile: {
             /** Format: int32 */
             bytes: number;
@@ -4476,10 +4724,47 @@ export interface components {
             path: string;
             sha256: string;
         };
+        /** @description The designer's part of the summary. */
+        MockupNotes: {
+            /** @default [] */
+            actions: components["schemas"]["MockupAction"][];
+            /**
+             * @description The components it is built from, with the library when there is one, such as
+             *     "DataTable (shadcn/ui)".
+             * @default []
+             */
+            components: string[];
+            /**
+             * @description The data shown, such as "reports: title, status, sent date".
+             * @default []
+             */
+            data: string[];
+            /**
+             * @description Anything a builder must keep: typography, motion, responsive rules, accessibility.
+             * @default
+             */
+            notes: string;
+            /**
+             * @description What the person does on this Screen, and the idea behind the design.
+             * @default
+             */
+            purpose: string;
+            /**
+             * @description The states drawn and how to see each, such as "empty: empty.html".
+             * @default []
+             */
+            states: string[];
+        };
         MockupPage: {
             items: components["schemas"]["MockupRevision"][];
             /** Format: int64 */
             next?: number | null;
+        };
+        /** @description The words a page shows before its scripts run. */
+        MockupPageText: {
+            page: string;
+            text: string;
+            title: string;
         };
         MockupPin: {
             mockup_id: string;
@@ -4490,10 +4775,12 @@ export interface components {
             /** Format: int64 */
             screen_revision: number;
         };
+        /** @description One named area of the Screen, which a task can be asked to build. */
         MockupRegion: {
             id: string;
             label: string;
-            page: string;
+            /** @description The page it is on; index.html unless given. */
+            page?: string;
         };
         MockupRevision: {
             approved_at?: string | null;
@@ -4507,8 +4794,30 @@ export interface components {
             /** Format: int64 */
             revision: number;
             screen_id: string;
+            /** @description The Screen's name now. */
+            screen_name?: string | null;
             /** Format: int64 */
             screen_revision: number;
+            /** @description What the design is, in a few lines. */
+            summary?: components["schemas"]["MockupSummary"];
+        };
+        MockupSummary: components["schemas"]["MockupNotes"] & {
+            /**
+             * @description The Screens its `data-screen` marks open.
+             * @default []
+             */
+            opens: string[];
+            /** @default [] */
+            pages: components["schemas"]["MockupPageText"][];
+            /** @default [] */
+            tokens: components["schemas"]["MockupToken"][];
+        };
+        /** @description A CSS custom property of the design. */
+        MockupToken: {
+            /** @description The value belongs to the dark theme. */
+            dark?: boolean;
+            name: string;
+            value: string;
         };
         ModelUsage: {
             /** Format: double */
@@ -4650,6 +4959,11 @@ export interface components {
             title: string;
         };
         /**
+         * @description How far a node's work is.
+         * @enum {string}
+         */
+        NodeState: "idea" | "draft" | "approved" | "ready" | "running" | "waiting" | "done" | "gap";
+        /**
          * @description A message sent to the Planner in another's name: an executor's attempt's,
          *     or Shadows' own. The turn it starts is recorded in that name, with its card.
          */
@@ -4731,6 +5045,24 @@ export interface components {
             parts: components["schemas"]["PartId"][];
             plans: components["schemas"]["PlanId"][];
             revision: components["schemas"]["i64"];
+        };
+        OutlineFile: {
+            doc?: string | null;
+            /** Format: int32 */
+            lines: number;
+            owner?: null | components["schemas"]["Owner"];
+            path: string;
+            /** @description In file order: all of them for one file, the shared ones for a folder's. */
+            symbols: components["schemas"]["CodeSymbol"][];
+            /**
+             * Format: int32
+             * @description Private, test or cut symbols not listed.
+             */
+            symbols_more: number;
+        };
+        OwnedSymbol: components["schemas"]["CodeSymbol"] & {
+            matched: components["schemas"]["SymbolMatch"];
+            owner?: null | components["schemas"]["Owner"];
         };
         OwnedVia: "Folder" | {
             Layer: string;
@@ -4927,6 +5259,8 @@ export interface components {
             project_id: components["schemas"]["ProjectId"];
             /** Format: int64 */
             revision: number;
+            /** @description The tasks divided after approval. `tasks` and `links` already show their parts. */
+            splits?: components["schemas"]["TaskSplit"][];
             state: components["schemas"]["WorkflowState"];
             tasks: components["schemas"]["PlanTask"][];
             title: string;
@@ -5049,6 +5383,11 @@ export interface components {
         /** @description One task of a stored version: its storage id beside its content. */
         PlanTask: components["schemas"]["TaskContent"] & {
             id: components["schemas"]["TaskId"];
+            /**
+             * Format: int32
+             * @description The task this one is a part of, when that task was divided after approval.
+             */
+            part_of?: number | null;
         };
         /** @description A plan's live version with each task's line. */
         PlanTasks: {
@@ -5136,6 +5475,12 @@ export interface components {
             /** @description Chosen by the writer, unique within the task: `o1`. */
             id: string;
             symbol_id?: string | null;
+        };
+        Progress: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            total: number;
         };
         Project: {
             /** @description What the project's Planner, designer and executors open with. */
@@ -5751,6 +6096,49 @@ export interface components {
             /** Format: int32 */
             tool_calls: number | null;
         };
+        /**
+         * @description What the parts of a proposal follow.
+         * @enum {string}
+         */
+        SplitBy: "phases" | "files" | "symbols" | "acceptance";
+        SplitCommand: {
+            command_id: string;
+        };
+        /** @description One part to divide off a task: the pieces of the task's contract it takes. */
+        SplitPart: {
+            /** @description Numbers of the task's acceptance items this part meets. */
+            acceptance?: number[];
+            /** @description Ids of the task's checks. */
+            checks?: string[];
+            /** @description Paths of the task's create, modify or delete files. */
+            files?: string[];
+            /** @description What this part is for, when its title does not say enough. */
+            goal?: string;
+            /**
+             * @description The parts that must be done before this one starts, by their place in the list: [1, 3]
+             *     for the first and the third.
+             */
+            needs?: number[];
+            /** @description Ids of the task's symbols. */
+            symbols?: string[];
+            title: string;
+        };
+        /** @description A task divided by rule, for a person to adjust before it is saved. */
+        SplitProposal: {
+            by: components["schemas"]["SplitBy"];
+            /** @description What stays with the task's closing step. */
+            left: components["schemas"]["SplitPart"];
+            /**
+             * Format: int32
+             * @description The most parts this rule can make of the task.
+             */
+            most: number;
+            parts: components["schemas"]["SplitPart"][];
+        };
+        SplitTask: {
+            command_id: string;
+            parts: components["schemas"]["SplitPart"][];
+        };
         /** @enum {string} */
         Stage: "idea" | "vision" | "map" | "roadmap" | "plans";
         StageView: {
@@ -5909,6 +6297,11 @@ export interface components {
          * @enum {string}
          */
         SymbolKind: "function" | "method" | "class";
+        /**
+         * @description How a search of the index matched, best first.
+         * @enum {string}
+         */
+        SymbolMatch: "exact" | "name" | "place" | "text" | "some";
         /**
          * @description Whether the code holds one promised symbol.
          * @enum {string}
@@ -6155,6 +6548,7 @@ export interface components {
         TaskRun: {
             /** @description Whether the latest attempt has a report its external author has not yet acknowledged. */
             author_waiting: boolean;
+            closing?: null | components["schemas"]["ClosingRun"];
             confirmation: null | components["schemas"]["AttemptConfirmation"];
             done: boolean;
             done_at: string | null;
@@ -6165,6 +6559,18 @@ export interface components {
             needs: components["schemas"]["Need"][];
             start: components["schemas"]["StartAnswer"];
             /** Format: int32 */
+            task: number;
+        };
+        /** @description A task divided into parts, as the version shows it now. */
+        TaskSplit: {
+            /** @description The task as it was approved. */
+            original: components["schemas"]["TaskContent"];
+            /** @description The parts' task numbers, in order. */
+            parts: number[];
+            /**
+             * Format: int32
+             * @description The task that was divided. It keeps what no part took and closes after them.
+             */
             task: number;
         };
         TaskStopped: {
@@ -6330,17 +6736,6 @@ export interface components {
         };
         TurnStarted: {
             operation_id: components["schemas"]["OperationId"];
-        };
-        /** @description A file that matches the topic and that no done task's contract names. */
-        UnrecordedFile: {
-            owner?: null | components["schemas"]["Owner"];
-            path: string;
-            symbols: components["schemas"]["UnrecordedSymbol"][];
-        };
-        UnrecordedSymbol: {
-            /** Format: int32 */
-            line: number;
-            name: string;
         };
         UnsupportedDesignerExtension: {
             id: string;
@@ -6512,7 +6907,7 @@ export interface components {
             thread_id: components["schemas"]["ThreadId"];
             title: string;
         };
-        /** @description The answer to one question, record first. */
+        /** @description The answer to one question: the code as it is now, then the record. */
         WhereAnswer: {
             /**
              * Format: int32
@@ -6521,13 +6916,18 @@ export interface components {
             asked: number;
             /** @description Why the live half stopped early, when it did. */
             budget?: string | null;
-            /** @description Ranked, at most 20. */
+            /** @description What the files hold now, from the symbol index, best file first, at most 12. */
+            code: components["schemas"]["CodeFile"][];
+            /** @description More matched than `code` lists. */
+            code_more: boolean;
+            /** @description What done tasks recorded, and the designed elements: ranked, at most 20. */
             entries: components["schemas"]["WhereEntry"][];
             /** Format: int32 */
             entries_more: number;
-            not_in_record: components["schemas"]["UnrecordedFile"][];
-            /** Format: int32 */
-            not_in_record_more: number;
+            /** @description How complete the index is. */
+            index: components["schemas"]["IndexState"];
+            /** @description What a reader must know of an index that is not whole. */
+            index_note?: string | null;
             topic: string;
         };
         WhereEntry: (components["schemas"]["FileEntry"] & {
@@ -11551,6 +11951,64 @@ export interface operations {
             };
         };
     };
+    outline: {
+        parameters: {
+            query?: {
+                /** @description A file or a folder; none for the whole project. */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeOutline"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     refresh: {
         parameters: {
             query?: never;
@@ -11688,6 +12146,68 @@ export interface operations {
                 };
             };
             /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    symbols: {
+        parameters: {
+            query?: {
+                /** @description Words, a symbol or a path; none for every symbol under `prefix`, in path order. */
+                query?: string;
+                /** @description Only files at or under this path of the project. */
+                prefix?: string;
+                /** @description 1 to 200; 50 when absent. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSymbols"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -12730,6 +13250,53 @@ export interface operations {
             };
         };
     };
+    galaxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Galaxy"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     map_proposals: {
         parameters: {
             query?: never;
@@ -13128,56 +13695,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-            /** @description The request ran past its deadline */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorBody"];
-                };
-            };
-        };
-    };
-    preview_mockup_revision: {
-        parameters: {
-            query?: {
-                file?: string;
-            };
-            header?: never;
-            path: {
-                id: components["schemas"]["ProjectId"];
-                mockup_id: string;
-                revision: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
-                };
-            };
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
-                };
-            };
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/html": string;
                 };
             };
             /** @description The request ran past its deadline */
@@ -17353,6 +17870,280 @@ export interface operations {
                 };
             };
             /** @description executor choice refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    propose_split: {
+        parameters: {
+            query?: {
+                /** @description How many parts to propose; as many as fit when left out, at most the rule's `most`. */
+                count?: number;
+            };
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SplitProposal"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    split: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitTask"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused, superseded or command_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    close_split: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRun"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    unsplit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow: components["schemas"]["WorkflowId"];
+                version: number;
+                task: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SplitCommand"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            /** @description no such plan version or task */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description split_refused, superseded or command_conflict */
             409: {
                 headers: {
                     [name: string]: unknown;

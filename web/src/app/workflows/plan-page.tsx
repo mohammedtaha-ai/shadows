@@ -1,3 +1,4 @@
+import { taskLabel } from '@/api/task-label'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, getRouteApi } from '@tanstack/react-router'
@@ -113,7 +114,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
       <nav aria-label="Tasks" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4 py-1.5">
         {p.tasks.map(t => <Button key={t.id} size="sm" variant="ghost" title={t.title}
           ref={button => { if (button) taskButtons.current.set(t.number, button); else taskButtons.current.delete(t.number) }}
-          aria-pressed={selected === t.number} onClick={() => open(t.number)}>T{t.number}</Button>)}
+          aria-pressed={selected === t.number} onClick={() => open(t.number)}>{taskLabel(t.number)}</Button>)}
       </nav>
       <div className="relative min-h-0 flex-1">
         <div id="main-plan-graph" data-main-plan inert={opened} aria-hidden={opened || undefined}
@@ -127,7 +128,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
         {opened && <div className="absolute inset-0">
           {task ? <TaskView plan={p} task={task} onBack={back} onOpenTask={openForeign} />
             : <section role="alert" className="space-y-3 p-6">
-              <p>Task {search.task === undefined ? '' : `T${search.task} `}is unavailable</p>
+              <p>Task {search.task === undefined ? '' : `${taskLabel(search.task)} `}is unavailable</p>
               <Button onClick={back}>Back to plan</Button>
             </section>}
         </div>}
@@ -342,7 +343,7 @@ function PlanProgress({ plan, projectId }: { plan: Plan; projectId: string }) {
                 mark === 'done' && 'border-success/40 bg-success/10 text-success',
                 mark === 'running' && 'animate-pulse border-accent-line/50 bg-accent-line/10 text-accent-line',
                 mark !== 'done' && mark !== 'running' && 'border-border text-faint-foreground')}>
-              T{t.number}
+              {taskLabel(t.number)}
             </Link>
           )
         })}

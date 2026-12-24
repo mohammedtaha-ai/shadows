@@ -29,6 +29,7 @@ it('shows streamed tasks and stops only the selected task', async () => {
   await act(async () => { source.caughtUp(0); source.emit('tasks', JSON.stringify({ op: null, tasks: [task] })) })
   await until(() => a.button('Background tasks: 1 running') !== undefined)
   act(() => a.button('Background tasks: 1 running')!.click())
+  await until(() => document.querySelector('[aria-label="Background tasks"] [aria-label="Running"]') !== null)
   expect(a.text()).toContain('Build')
   act(() => a.button('Stop Build')!.click())
   await until(() => a.calls.includes('POST /api/threads/t1/session/tasks/a/stop'))
@@ -61,6 +62,7 @@ it('finished tasks are listed under the running ones with their state', async ()
   await act(async () => { source.caughtUp(0); source.emit('tasks', JSON.stringify({ op: null, tasks: [failed, task, stopped] })) })
   await until(() => a.button('Background tasks: 1 running') !== undefined)
   act(() => a.button('Background tasks: 1 running')!.click())
+  await until(() => document.querySelector('[aria-label="Background tasks"] [aria-label="Running"]') !== null)
   const running = document.querySelector('section[aria-label="Running"]')!
   const finished = document.querySelector('section[aria-label="Finished"]')!
   expect(running.textContent).toContain('Build')
@@ -80,6 +82,7 @@ it('a stop in flight is pending and a refused stop shows its error', async () =>
   await act(async () => { source.caughtUp(0); source.emit('tasks', JSON.stringify({ op: null, tasks: [task] })) })
   await until(() => a.button('Background tasks: 1 running') !== undefined)
   act(() => a.button('Background tasks: 1 running')!.click())
+  await until(() => document.querySelector('[aria-label="Background tasks"] [aria-label="Running"]') !== null)
   act(() => a.button('Stop Build')!.click())
   await until(() => a.button('Stop Build')!.disabled)
   expect(a.button('Stop Build')!.textContent).toBe('Stopping…')

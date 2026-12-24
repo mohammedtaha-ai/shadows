@@ -4,8 +4,7 @@ use shadows_core::testing::{SessionsConfig, acp};
 use shadows_core::{AgentInput, AylulConfig, ThreadId};
 use std::time::Duration;
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 use app::{App, call};
 
 async fn world() -> (App, ThreadId) {

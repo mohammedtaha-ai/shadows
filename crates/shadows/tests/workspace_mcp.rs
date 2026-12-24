@@ -1,14 +1,10 @@
 //! A Planner reads the workspace a person wrote, and cannot write it.
-use serde_json::json;
-use shadows_core::testing::acp;
-use shadows_core::{DesignOp, PartContent, PartId, VisionField};
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::plan;
 use listening::{listening_app, ok, thread_client};
+use serde_json::json;
+use shadows_core::{DesignOp, PartContent, PartId, VisionField};
 #[path = "workspace_mcp/approval.rs"]
 mod approval;
 #[path = "workspace_mcp/delivery.rs"]

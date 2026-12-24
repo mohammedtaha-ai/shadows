@@ -5,8 +5,7 @@ use serde_json::{Value, json};
 #[allow(unused_imports)]
 use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{App, call, fresh_command, shut_down_app, test_app};
 
