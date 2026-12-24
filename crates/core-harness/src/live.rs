@@ -5,6 +5,8 @@ use super::offers::Offers;
 use super::sessions::{OpenError, OpenSession, Sessions};
 use crate::Forget;
 use core_threads::ThreadId;
+use project_environment::EnvironmentValues;
+use shadows_agent::codex::CodexProgram;
 use shadows_agent::events::HarnessEvent;
 use shadows_agent::{
     AccountKey,
@@ -26,6 +28,8 @@ pub(super) struct Live {
     pub(super) events: Option<mpsc::UnboundedReceiver<HarnessEvent>>,
     pub(super) last_used: Instant,
     pub(super) window: Option<u32>,
+    /// The project values and switches it was opened with.
+    stamp: String,
     /// A failed replacement stays owned for cleanup but must not serve another prompt.
     usable: bool,
 }
@@ -39,6 +43,23 @@ pub(super) type Slot = Arc<Mutex<Option<Live>>>;
 pub(super) type LiveMap = Mutex<HashMap<ThreadId, Slot>>;
 
 impl Sessions {
+    /// The values the thread's project gives its agents. AYLUL's agents have their own. What
+    /// cannot be read opens the session without it: a person locked out of one secret still
+    /// talks to their Planner.
+    async fn project_values(&self, context: &core_threads::TurnContext) -> EnvironmentValues {
+        if context.harness == policy::AYLUL {
+            return EnvironmentValues::default();
+        }
+        match self.owners.environment.values(&context.project_id).await {
+            Ok(values) => values,
+            Err(error) => {
+                tracing::warn!(project_id = %context.project_id, %error,
+                    "sessions.project_values_unread");
+                EnvironmentValues::default()
+            }
+        }
+    }
+
     pub(super) async fn live_session_id(&self, thread: &ThreadId) -> Option<String> {
         let slot = self.live.lock().await.get(thread)?.clone();
         let live = slot.lock().await;
@@ -91,6 +112,8 @@ impl Sessions {
         self.setups
             .executor_for_open(thread, context.kind)
             .map_err(OpenError::Start)?;
+        let values = self.project_values(&context).await;
+        let stamp = values.stamp().to_owned();
         let mut fallback = None;
         loop {
             let replacement = fallback
@@ -130,7 +153,14 @@ impl Sessions {
                 self.forget(thread).await;
             }
             if let Some(current) = live.as_mut() {
+                // A variable or a secret the person just set reaches the conversation that
+                // asked for it: an idle session opened without it is opened again, resumed.
+                let outdated = current.stamp != stamp
+                    && current.events.is_some()
+                    && current.opened.connection.held_permissions().is_empty()
+                    && !self.tasks.running(thread);
                 if current.usable
+                    && !outdated
                     && !current.handle.has_exited()
                     && !current.opened.connection.is_closed()
                 {
@@ -196,7 +226,7 @@ impl Sessions {
             } else {
                 None
             };
-            let spec = if let Some(spec) = acp_spec {
+            let mut spec = if let Some(spec) = acp_spec {
                 spec
             } else {
                 let program = self
@@ -224,6 +254,11 @@ impl Sessions {
                     }
                 }
             };
+            // First, so what the harness sets for itself wins over a project's value.
+            spec.env.splice(0..0, values.for_agents());
+            if is_codex {
+                CodexProgram::keep_project_env(&mut spec);
+            }
             #[cfg(feature = "test-support")]
             self.spawned
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -414,6 +449,7 @@ impl Sessions {
                 events: Some(rx),
                 last_used: Instant::now(),
                 window,
+                stamp: stamp.clone(),
                 usable: true,
             });
             if let Some(selected) = selected_model

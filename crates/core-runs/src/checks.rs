@@ -638,7 +638,14 @@ impl Runs {
                 .code
                 .hold_claiming(&attempt.project_id, |_| true)
                 .await;
-            let mut result = Self::execute_check(&folder, check, live).await;
+            let values = match self.inner.environment.values(&attempt.project_id).await {
+                Ok(values) => values,
+                Err(error) => {
+                    tracing::warn!(attempt=%attempt.id, %error, "runs.check_values_unread");
+                    Default::default()
+                }
+            };
+            let mut result = Self::execute_check(&folder, check, &values, live).await;
             tokio::spawn(async move {
                 tokio::time::sleep(CHECK_CLAIM_AFTER).await;
                 drop(claim);
@@ -717,7 +724,12 @@ impl Runs {
     }
 
     /// Runs the check's command; `live`, for a recheck row, hears its output as it is printed.
-    async fn execute_check(root: &Path, check: &TaskCheck, mut live: Option<LiveRow>) -> Finished {
+    async fn execute_check(
+        root: &Path,
+        check: &TaskCheck,
+        values: &project_environment::EnvironmentValues,
+        mut live: Option<LiveRow>,
+    ) -> Finished {
         let mut result = Finished {
             outcome: CheckOutcome::NotRun,
             exit_code: None,
@@ -762,6 +774,7 @@ impl Runs {
                         .iter()
                         .any(|s| key.starts_with(s)))
             })
+            .chain(values.for_commands())
             .collect();
         let mut handle = match shadows_process::spawn(shadows_process::ProcessSpec {
             executable: PathBuf::from(program),
@@ -783,8 +796,9 @@ impl Runs {
         };
         drop(stdin);
         let (send, mut receive) = tokio::sync::mpsc::channel(16);
-        let out = tokio::spawn(read_check_output(stdout, send.clone()));
-        let err = tokio::spawn(read_check_output(stderr, send.clone()));
+        // The output is stored, shown and given to the Planner, so no secret stays in it.
+        let out = tokio::spawn(read_check_output(stdout, send.clone(), values.redactor()));
+        let err = tokio::spawn(read_check_output(stderr, send.clone(), values.redactor()));
         drop(send);
         let collect = async {
             let mut bytes = VecDeque::new();
@@ -956,14 +970,17 @@ impl Runs {
 async fn read_check_output<T: AsyncRead + Unpin>(
     mut stream: T,
     send: tokio::sync::mpsc::Sender<Vec<u8>>,
+    mut redactor: project_environment::Redactor,
 ) -> std::io::Result<()> {
     let mut buf = [0; 8192];
     loop {
         let n = stream.read(&mut buf).await?;
-        if n == 0 {
-            return Ok(());
-        }
-        if send.send(buf[..n].to_vec()).await.is_err() {
+        let safe = match n {
+            0 => redactor.finish(),
+            _ => redactor.push(&buf[..n]),
+        };
+        let gone = !safe.is_empty() && send.send(safe).await.is_err();
+        if n == 0 || gone {
             return Ok(());
         }
     }

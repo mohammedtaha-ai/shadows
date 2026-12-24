@@ -209,3 +209,8 @@ pub use core_runs::AttemptChecks;
 pub use core_runs::{AttemptOrigin, CheckOutcome, CheckResult};
 
 pub use core_runs::{AgentMessage, AgentMessageId, AgentMessageState, AgentReplyNotice};
+pub use project_environment::{
+    CommandKind, CommandLine, Environment, EnvironmentContent, EnvironmentError, EnvironmentEvent,
+    EnvironmentSource, EnvironmentSuggestion, EnvironmentView, RunCommand, RunOutput, RunState,
+    RunView, SetupScripts, Variable,
+};

@@ -11,6 +11,7 @@
 //! `grants.rs` (external agents' MCP grants), `instructions.rs` (a project's
 //! Planner instructions), `code.rs` (the code index: questions, links, settings), `roadmap.rs`
 //! (roadmap proposals),
+//! `environment.rs` (what a project needs to run, and its running commands),
 //! `routes/` (the order route groups mount in, and each group's routes),
 //! `sse.rs` (the replay-then-live stream), `fs.rs` (choosing a project directory),
 //! `openapi.rs` (the document describing all of it), `failure.rs` (the
@@ -37,6 +38,7 @@ mod deadline;
 pub use deadline::DeadlinePool;
 mod design;
 mod entry_pages;
+mod environment;
 mod external_wait;
 mod failure;
 mod fs;

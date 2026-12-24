@@ -47,6 +47,7 @@ pub struct Events {
     ui: broadcast::Sender<UiSignal>,
     registry: Arc<multiplex::Registry>,
     runs: core_runs::Runs,
+    environment: project_environment::Environment,
 }
 
 impl Events {
@@ -65,6 +66,7 @@ impl Events {
         turns: Turns,
         ui: broadcast::Sender<UiSignal>,
         runs: core_runs::Runs,
+        environment: project_environment::Environment,
     ) -> Self {
         Self {
             store: store::EventsStore::with_storage(storage.clone()),
@@ -74,6 +76,7 @@ impl Events {
             turns,
             ui,
             runs,
+            environment,
             registry: Arc::default(),
         }
     }

@@ -57,6 +57,11 @@ const THREAD_TOOLS: &[&str] = &[
     "message_agent",
     "person_ask",
     "project_change_note",
+    "environment_get",
+    "environment_save",
+    "environment_run",
+    "environment_stop",
+    "environment_output",
 ];
 
 /// External agents work a project as the Planner does, less plan approval and
@@ -64,7 +69,7 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 49] = [
+const PROJECT_TOOLS: [&str; 54] = [
     "vision_approve",
     "map_approve",
     "roadmap_approve",
@@ -114,19 +119,28 @@ const PROJECT_TOOLS: [&str; 49] = [
     "message_agent",
     "project_change_note",
     "task_wait",
+    "environment_get",
+    "environment_save",
+    "environment_run",
+    "environment_stop",
+    "environment_output",
 ];
 
 /// An executor reads the brief its attempt was given, asks about its task's
 /// contract and the code it needs, and reports the commit it made or the
-/// contract conflict that stops it. It has no fresh `task_context`, so it
+/// contract conflict that stops it. It runs the project's commands and changes none. It has no fresh `task_context`, so it
 /// never reads a layout its attempt was not given.
-const EXECUTOR_TOOLS: [&str; 6] = [
+const EXECUTOR_TOOLS: [&str; 10] = [
     "task_brief",
     "task_question",
     "code_lsp",
     "task_report",
     "task_conflict",
     "task_mockup_file",
+    "environment_get",
+    "environment_run",
+    "environment_stop",
+    "environment_output",
 ];
 
 impl Grants {
@@ -143,6 +157,10 @@ impl Grants {
                 "mockup_save",
                 "mockup_list",
                 "mockup_file",
+                "environment_get",
+                "environment_run",
+                "environment_stop",
+                "environment_output",
             ],
             core_threads::DesignOrigin::Linked => Self::tools_for(GrantKind::Designer),
         }
@@ -165,6 +183,10 @@ impl Grants {
                 "mockup_save",
                 "mockup_list",
                 "mockup_file",
+                "environment_get",
+                "environment_run",
+                "environment_stop",
+                "environment_output",
             ],
         }
     }

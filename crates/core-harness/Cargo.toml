@@ -25,6 +25,7 @@ core-providers = { path = "../core-providers" }
 core-secrets = { path = "../core-secrets" }
 core-standards = { path = "../core-standards" }
 core-threads = { path = "../core-threads" }
+project-environment = { path = "../project-environment" }
 dunce = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

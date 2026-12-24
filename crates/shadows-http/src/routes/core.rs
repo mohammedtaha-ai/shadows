@@ -80,6 +80,21 @@ pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppStat
 }
 
 #[inline(never)]
+pub(super) fn environment(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::environment::get, crate::environment::save))
+        .routes(routes!(crate::environment::suggestion))
+        .routes(routes!(crate::environment::write_file))
+        .routes(routes!(
+            crate::environment::set_secret,
+            crate::environment::remove_secret
+        ))
+        .routes(routes!(crate::environment::start))
+        .routes(routes!(crate::environment::stop))
+        .routes(routes!(crate::environment::output))
+}
+
+#[inline(never)]
 pub(super) fn conversation(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(

@@ -740,6 +740,7 @@ dependencies = [
  "core-runtime",
  "core-threads",
  "core-turns",
+ "project-environment",
  "serde",
  "serde_json",
  "shadows-agent",
@@ -833,6 +834,7 @@ dependencies = [
  "core-standards",
  "core-threads",
  "dunce",
+ "project-environment",
  "serde",
  "serde_json",
  "sha2 0.10.9",
@@ -962,7 +964,9 @@ dependencies = [
  "core-plans",
  "core-project-lifecycle",
  "core-projects",
+ "core-secrets",
  "core-threads",
+ "project-environment",
  "serde_json",
  "sqlx",
  "tempfile",
@@ -1022,6 +1026,7 @@ dependencies = [
  "core-projects",
  "core-threads",
  "core-turns",
+ "project-environment",
  "schemars 1.2.2",
  "serde",
  "serde_json",
@@ -3204,6 +3209,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "project-environment"
+version = "0.1.0"
+dependencies = [
+ "core-db",
+ "core-grants",
+ "core-projects",
+ "core-secrets",
+ "dunce",
+ "schemars 1.2.2",
+ "serde",
+ "serde_json",
+ "shadows-process",
+ "sqlx",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "utoipa",
+]
+
+[[package]]
 name = "project-state"
 version = "0.1.0"
 dependencies = [
@@ -4027,6 +4053,7 @@ dependencies = [
  "ignore",
  "image",
  "notify",
+ "project-environment",
  "project-state",
  "serde",
  "serde_json",
