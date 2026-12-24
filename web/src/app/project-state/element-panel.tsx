@@ -7,12 +7,15 @@ import { ErrorLine } from '@/app/error-line'
 import { Button } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { useMessages } from '@/i18n'
+import { projectStateMessages } from './messages'
 import { StateBadge } from './state-badge'
 
 const link = 'text-accent-line hover:underline'
 
 function TaskLines({ projectId, tasks }: { projectId: string; tasks: ElementTask[] }) {
-  if (tasks.length === 0) return <p className="text-muted-foreground">No task yet.</p>
+  const t = useMessages(projectStateMessages)
+  if (tasks.length === 0) return <p className="text-muted-foreground">{t('noTaskYet')}</p>
   return (
     <ul className="space-y-0.5">
       {tasks.map((task, index) => (
@@ -37,7 +40,9 @@ export function ElementPanel({ projectId, view, revision, names, onClose }: {
   names: (id: string) => string | undefined
   onClose: () => void
 }) {
+  const t = useMessages(projectStateMessages)
   const { element, state } = view
+  const kind = element.content.kind === 'table' ? t('kindTable') : t('kindScreen')
   const parts = useQuery(projectStateQuery(projectId))
   const revisions = useQuery(elementRevisionsQuery(projectId, element.id))
   const partTitle = parts.data?.parts.find(part => part.part_id === element.part_id)?.title ?? element.part_id
@@ -45,19 +50,19 @@ export function ElementPanel({ projectId, view, revision, names, onClose }: {
   const built = state.built_revision === null ? undefined : all.find(item => item.revision === state.built_revision)
   const latest = all.find(item => item.revision === element.revision)
   return (
-    <aside aria-label={`Element ${element.id}`}>
+    <aside aria-label={t('elementLabel', { id: element.id })}>
       <Panel className="space-y-3 p-4 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 dir="auto" className="text-sm font-semibold">{element.id} · {element.content.kind} · {element.content.name}</h2>
+          <h2 dir="auto" className="text-sm font-semibold">{element.id} · {kind} · {element.content.name}</h2>
           <StateBadge state={state.state} />
           {element.content.kind === 'screen' && !element.deleted && <Link className={link}
             to="/projects/$projectId/new" params={{ projectId }}
-            search={{ role: 'ui_ux', screen_id: element.id, screen_revision: revision ?? element.revision }}>Design</Link>}
-          <Button variant="outline" size="sm" onClick={onClose}>Close</Button>
+            search={{ role: 'ui_ux', screen_id: element.id, screen_revision: revision ?? element.revision }}>{t('design')}</Link>}
+          <Button variant="outline" size="sm" onClick={onClose}>{t('close')}</Button>
         </div>
         {state.why != null && <p dir="auto" className="text-muted-foreground">{state.why}</p>}
         <p>
-          Part:{' '}
+          {t('partColon')}{' '}
           <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'state', part: element.part_id }}
             dir="auto" className={link}>
             {partTitle}
@@ -65,7 +70,7 @@ export function ElementPanel({ projectId, view, revision, names, onClose }: {
         </p>
         {element.outcomes.length > 0 && (
           <p className="flex flex-wrap gap-x-2">
-            Outcomes:
+            {t('outcomesColon')}
             {element.outcomes.map(id => (
               <Link key={id} to="/projects/$projectId/workspace" params={{ projectId }}
                 search={{ view: 'roadmap', outcome: id }} className={link}>
@@ -74,34 +79,34 @@ export function ElementPanel({ projectId, view, revision, names, onClose }: {
             ))}
           </p>
         )}
-        {state.confirmed === 'file_and_symbol' && <p>File and symbol confirmed</p>}
-        {state.confirmed === 'file_only' && <p>File confirmed</p>}
+        {state.confirmed === 'file_and_symbol' && <p>{t('fileAndSymbolConfirmed')}</p>}
+        {state.confirmed === 'file_only' && <p>{t('fileConfirmed')}</p>}
         {element.content.kind === 'screen' && (
           <Link to="/projects/$projectId/state" params={{ projectId }}
-            search={{ view: 'mockups', element: element.id }} className={link}>Screen mockups</Link>
+            search={{ view: 'mockups', element: element.id }} className={link}>{t('screenMockups')}</Link>
         )}
         <div className="space-y-1">
-          <h3 className="font-medium">Built by</h3>
+          <h3 className="font-medium">{t('builtBy')}</h3>
           <TaskLines projectId={projectId} tasks={state.done} />
         </div>
         <div className="space-y-1">
-          <h3 className="font-medium">Planned in</h3>
+          <h3 className="font-medium">{t('plannedIn')}</h3>
           <TaskLines projectId={projectId} tasks={state.planned} />
         </div>
         <div className="space-y-2">
-          <h3 className="font-medium">Revisions</h3>
-          {revisions.isPending && <SkeletonContent label="Loading revisions…" layout="detail" />}
+          <h3 className="font-medium">{t('revisions')}</h3>
+          {revisions.isPending && <SkeletonContent label={t('revisionsLoading')} layout="detail" />}
           {revisions.isError && <ErrorLine error={revisions.error} />}
           {revisions.isSuccess && (
             <>
               {state.behind && built !== undefined && latest !== undefined && (
                 <>
-                  <section aria-label="Built revision" className="space-y-1 rounded-lg border border-border p-2">
-                    <h4 className="font-medium">Built (r{built.revision})</h4>
+                  <section aria-label={t('builtRevisionLabel')} className="space-y-1 rounded-lg border border-border p-2">
+                    <h4 className="font-medium">{t('builtRevision', { revision: built.revision })}</h4>
                     <ElementContent element={built} names={names} />
                   </section>
-                  <section aria-label="Planned change" className="space-y-1 rounded-lg border border-border p-2">
-                    <h4 className="font-medium">Planned change (r{latest.revision})</h4>
+                  <section aria-label={t('plannedChangeLabel')} className="space-y-1 rounded-lg border border-border p-2">
+                    <h4 className="font-medium">{t('plannedChange', { revision: latest.revision })}</h4>
                     <ElementContent element={latest} names={names} />
                   </section>
                 </>
@@ -110,7 +115,7 @@ export function ElementPanel({ projectId, view, revision, names, onClose }: {
                 <details key={item.revision} open={item.revision === revision}
                   className="rounded-lg border border-border p-2">
                   <summary className="cursor-pointer">
-                    r{item.revision} · {item.created_at}{item.deleted ? ' · deleted' : ''}
+                    r{item.revision} · {item.created_at}{item.deleted ? t('deletedSuffix') : ''}
                   </summary>
                   <div className="mt-2"><ElementContent element={item} names={names} /></div>
                 </details>

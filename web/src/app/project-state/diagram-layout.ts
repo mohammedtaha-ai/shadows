@@ -131,8 +131,13 @@ function edge(id: string, source: string, target: string, label: string): Diagra
   return { id, type: 'diagram', source, target, data: { label, path: '', labelX: 0, labelY: 0 } }
 }
 
+/** The few words a diagram draws itself, so a screen can word them in its language. */
+export interface DiagramWords { key: string; noRoute: string; leadsTo: (screen: string, when: string) => string }
+
+const ENGLISH: DiagramWords = { key: ' · key', noRoute: 'No route', leadsTo: (screen, when) => `→ ${screen} when ${when}` }
+
 /** Tables: one node per table, one edge per foreign key between two shown tables. */
-export function tableDiagram(views: ElementView[]): { nodes: ElementNode[]; edges: DiagramEdge[] } {
+export function tableDiagram(views: ElementView[], words: DiagramWords = ENGLISH): { nodes: ElementNode[]; edges: DiagramEdge[] } {
   const tables = views.filter(view => view.element.content.kind === 'table')
   const shown = new Set(tables.map(view => view.element.id))
   const nameOf = (id: string) => {
@@ -146,7 +151,7 @@ export function tableDiagram(views: ElementView[]): { nodes: ElementNode[]; edge
     if (content.kind !== 'table') continue
     const source = view.element.id
     const rows = content.columns.map(column => {
-      const key = column.primary_key === true ? ' · key' : ''
+      const key = column.primary_key === true ? words.key : ''
       const ref = column.references != null ? ` → ${nameOf(column.references.table)}.${column.references.column}` : ''
       return `${column.name} ${column.type_name}${key}${ref}`
     })
@@ -163,7 +168,7 @@ export function tableDiagram(views: ElementView[]): { nodes: ElementNode[]; edge
 }
 
 /** Screens: one node per screen, one edge per `leads_to` between two shown screens. */
-export function screenDiagram(views: ElementView[]): { nodes: ElementNode[]; edges: DiagramEdge[] } {
+export function screenDiagram(views: ElementView[], words: DiagramWords = ENGLISH): { nodes: ElementNode[]; edges: DiagramEdge[] } {
   const screens = views.filter(view => view.element.content.kind === 'screen')
   const shown = new Set(screens.map(view => view.element.id))
   const nodes: ElementNode[] = []
@@ -174,8 +179,8 @@ export function screenDiagram(views: ElementView[]): { nodes: ElementNode[]; edg
     const source = view.element.id
     // A link to a screen that is not shown cannot be drawn, so its node lists it.
     const hidden = (content.leads_to ?? []).filter(link => !shown.has(link.screen))
-      .map(link => `→ ${link.screen} when ${link.when}`)
-    nodes.push(node(view, [content.route ?? 'No route', content.purpose, ...hidden], SCREEN_WIDTH))
+      .map(link => words.leadsTo(link.screen, link.when))
+    nodes.push(node(view, [content.route ?? words.noRoute, content.purpose, ...hidden], SCREEN_WIDTH))
     ;(content.leads_to ?? []).forEach((link, index) => {
       if (link.screen === source || !shown.has(link.screen)) return
       edges.push(edge(`link:${source}:${index}`, source, link.screen, link.when))

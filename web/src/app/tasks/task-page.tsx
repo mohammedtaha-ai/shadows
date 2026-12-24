@@ -4,7 +4,9 @@ import { getRouteApi, useLocation } from '@tanstack/react-router'
 import { useState } from 'react'
 import { refusedByClash } from '@/api/runs'
 import { planQuery } from '@/api/workflows'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { tasksMessages } from './messages'
 import { AttemptFiles, SavedAttempts } from './attempt-files'
 import { DetailsTab } from './details-tab'
 import { DiffTab } from './diff-tab'
@@ -16,6 +18,7 @@ import { useTaskRun } from './use-task-run'
 
 const route = getRouteApi('/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task')
 const TABS = ['Details', 'Run', 'Diff', 'Report'] as const
+const TAB_KEYS = { Details: 'tabDetails', Run: 'tabRun', Diff: 'tabDiff', Report: 'tabReport' } as const
 type Tab = (typeof TABS)[number]
 
 /** The route's component: one task of one plan version, to run and to read. */
@@ -28,6 +31,7 @@ export function TaskPage() {
 function TaskView({ projectId, workflowId, version, taskNumber }: {
   projectId: string; workflowId: string; version: number; taskNumber: number
 }) {
+  const t = useMessages(tasksMessages)
   const plan = useQuery(planQuery(workflowId))
   const { run, attempts, start, stop, done, executor } = useTaskRun(workflowId, version, taskNumber)
   // A link to one attempt's report (`#attempt-<id>`) opens the Report tab.
@@ -39,12 +43,12 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   if (run.data === undefined || plan.data === undefined) {
     return (
       <div className="p-6 text-sm text-faint-foreground">
-        {failure !== null ? <ErrorLine error={failure} /> : <SkeletonContent label="Reading the task…" layout="detail" />}
+        {failure !== null ? <ErrorLine error={failure} /> : <SkeletonContent label={t('taskLoading')} layout="detail" />}
       </div>
     )
   }
   const planTask = plan.data.tasks.find((t) => t.number === taskNumber)
-  if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">This plan has no T{taskNumber}.</div>
+  if (planTask === undefined) return <div className="p-6 text-sm text-faint-foreground">{t('taskMissing', { task: taskNumber })}</div>
   const latest = run.data.latest
   const history = (attempts.data ?? []).filter(item => item.id !== latest?.id)
   const all = latest ? [latest, ...history] : history
@@ -66,7 +70,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
           <button key={name} type="button" role="tab" aria-selected={tab === name}
             onClick={() => { setSelected(null); setTab(name) }}
             className={`px-3 py-2 text-sm ${tab === name ? 'border-b-2 border-accent-line font-semibold' : 'text-muted-foreground'}`}>
-            {name}
+            {t(TAB_KEYS[name])}
           </button>
         ))}
       </div>

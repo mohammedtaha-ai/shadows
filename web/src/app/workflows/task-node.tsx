@@ -6,6 +6,8 @@
 import { cn } from 'cn'
 import { Handle, type NodeProps, Position } from '@xyflow/react'
 import type { StartNode, TaskNode as TaskNodeType } from './layout'
+import { useMessages } from '@/i18n'
+import { workflowsMessages } from './messages'
 
 /** Edges attach here; nobody drags a new link out of a plan. */
 function Handles() {
@@ -18,13 +20,14 @@ function Handles() {
 }
 
 export function StartNodeView({ data }: NodeProps<StartNode>) {
+  const t = useMessages(workflowsMessages)
   return (
     <div className="box-border flex h-full w-full flex-col overflow-hidden rounded-xl surface-glow px-3 py-2.5">
       <span
         dir="auto"
         className="h-4 text-2xs leading-4 font-semibold tracking-wider text-accent-line uppercase"
       >
-        Plan
+        {t('nodePlan')}
       </span>
       <p dir="auto" className="mt-1 h-5 truncate text-sm leading-5 font-semibold text-foreground">
         {data.title}
@@ -38,6 +41,7 @@ export function StartNodeView({ data }: NodeProps<StartNode>) {
 }
 
 export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
+  const t = useMessages(workflowsMessages)
   const { task, changed, focused } = data
   const outline = focused
     ? 'border-accent-line ring-2 ring-accent-line/60 shadow-lg'
@@ -64,7 +68,7 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
         </span>
         {changed && (
           <span dir="auto" className="rounded bg-accent-line/20 px-1.5 text-secondary-foreground">
-            changed
+            {t('nodeChanged')}
           </span>
         )}
       </div>
@@ -83,7 +87,7 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
           {data.writes.map((path) => (
             <p
               key={path}
-              dir="auto"
+              dir="ltr"
               title={path}
               className="h-4 truncate font-mono text-faint-foreground"
             >
@@ -92,17 +96,17 @@ export function TaskNodeView({ data, selected }: NodeProps<TaskNodeType>) {
           ))}
           {data.moreWrites > 0 && (
             <p dir="auto" className="h-4 text-faint-foreground">
-              +{data.moreWrites} more
+              {t('nodeMoreWrites', { n: data.moreWrites })}
             </p>
           )}
           {data.needs !== null && (
             <p dir="auto" className="h-4 truncate text-success">
-              {data.needs}
+              {t('nodeNeeds', { names: data.needNames.join(', ') })}
             </p>
           )}
-          {data.waits.map((wait) => (
-            <p key={wait} dir="auto" className="h-4 truncate text-warning italic">
-              {wait}
+          {data.waitList.map((wait) => (
+            <p key={`${wait.count}:${wait.name}`} dir="auto" className="h-4 truncate text-warning italic">
+              {t(wait.count === 1 ? 'nodeWaitsOne' : 'nodeWaitsMany', { count: wait.count, name: wait.name })}
             </p>
           ))}
         </div>

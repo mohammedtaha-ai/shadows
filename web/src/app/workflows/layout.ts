@@ -30,6 +30,10 @@ export interface TaskData extends Record<string, unknown> {
   needs: string | null
   /** One "N part(s) wait for T8" per `completes_after` link. */
   waits: string[]
+  /** The names behind `needs`, so a screen words the line in its own language. */
+  needNames: string[]
+  /** The count and name behind each of `waits`. */
+  waitList: { count: number; name: string }[]
 }
 
 export type StartNode = Node<StartData, 'start'>
@@ -117,9 +121,10 @@ export function layoutPlan(plan: Plan): { nodes: PlanNode[]; edges: PlanEdge[] }
 function taskNode(task: PlanTask, plan: Plan, changed: boolean): TaskNode {
   const own = plan.links.filter((l) => l.task === task.number)
   const needs = own.filter((l) => l.kind === 'needs').map((l) => parentName(l.after, plan.linked_tasks))
-  const waits = own
+  const waitList = own
     .filter((l) => l.kind === 'completes_after')
-    .map((l) => waitsFor(Math.max(l.waiting_items?.length ?? 0, 1), parentName(l.after, plan.linked_tasks)))
+    .map((l) => ({ count: Math.max(l.waiting_items?.length ?? 0, 1), name: parentName(l.after, plan.linked_tasks) }))
+  const waits = waitList.map((w) => waitsFor(w.count, w.name))
   const writes = task.writes.slice(0, MAX_WRITES)
   const moreWrites = task.writes.length - writes.length
   const data: TaskData = {
@@ -129,6 +134,8 @@ function taskNode(task: PlanTask, plan: Plan, changed: boolean): TaskNode {
     moreWrites,
     needs: needs.length === 0 ? null : `needs ${needs.join(', ')}`,
     waits,
+    needNames: needs,
+    waitList,
   }
   const lines = writes.length + (moreWrites > 0 ? 1 : 0) + (data.needs === null ? 0 : 1) + waits.length
   return {

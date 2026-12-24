@@ -9,7 +9,7 @@ export interface LinkedData extends Record<string, unknown> {
   foreign: boolean
 }
 export type LinkedNode = Node<LinkedData, 'linked'>
-export interface MissingData extends Record<string, unknown> { number: number; reason: string }
+export interface MissingData extends Record<string, unknown> { number: number; reason: string; defaultReason?: boolean }
 export type MissingNode = Node<MissingData, 'missing'>
 
 export function parentName(after: PlanLink['after'], views: LinkedTask[] = []): string {
@@ -32,7 +32,7 @@ export function linkedLayout(plan: Plan): { nodes: (LinkedNode | MissingNode)[];
       if (!view.incoming) continue
       missing.set(`t${own}`, {
         id: `t${own}`, type: 'missing', position: { x: 0, y: 0 }, width: 256, height: 130,
-        data: { number: own, reason: view.broken ?? `T${own} is missing from this version` },
+        data: { number: own, reason: view.broken ?? `T${own} is missing from this version`, defaultReason: view.broken == null },
       })
     }
     const id = `p${view.plan_id}-t${number}`

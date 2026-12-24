@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ConfirmPanel } from '../confirm-panel'
 import { StopExecutor } from '../conversation'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { attemptLabel } from './use-task-run'
+import { tasksMessages } from './messages'
+import { useAttemptLabel } from './use-task-run'
 
 function needName(need: Need): string {
   return typeof need.task === 'number' ? `T${need.task}` : `${need.task.plan_id.slice(0, 8)} · T${need.task.task}`
@@ -28,6 +30,8 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
   onStop: (attemptId: string) => void
   onDone: (done: boolean, reason?: string) => void
 }) {
+  const t = useMessages(tasksMessages)
+  const label = useAttemptLabel()
   const [reason, setReason] = useState('')
   const [skip, setSkip] = useState<string | null>(null)
   const conflict = JSON.stringify([run.latest?.id, run.start.clash])
@@ -39,33 +43,33 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
       <div className="mt-1 flex flex-wrap items-center gap-3">
         <h1 dir="auto" className="text-lg font-semibold">T{task} · {title}</h1>
         <span className="rounded bg-accent-line/15 px-1.5 py-0.5 text-2xs text-accent-line">
-          {attemptLabel(run.latest)}
+          {label(run.latest)}
         </span>
         {awaitingJudgment(run) && (
           <span className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-            Waiting for the Planner's judgment
+            {t('headerWaitingJudgment')}
           </span>
         )}
         {stoppedOnAdditionCap(run) && (
           <span className="rounded bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground">
-            Stopped after the Planner's third addition; back to you
+            {t('headerStoppedCap')}
           </span>
         )}
         {run.done && <span className="inline-flex items-center gap-1.5 rounded-full border border-success/35 bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">
-          <CircleCheck aria-hidden className="size-3.5" />Done
+          <CircleCheck aria-hidden className="size-3.5" />{t('headerDone')}
         </span>}
       </div>
       {run.author_waiting && (
         <p className="mt-2 text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">Result waits for its external author</span>
-          {" "}It is judged when the agent that wrote this plan waits again.
+          <span className="font-medium text-foreground">{t('headerAuthorWaiting')}</span>
+          {" "}{t('headerAuthorWaitingMore')}
         </p>
       )}
       {run.needs.length > 0 && (
-        <ul aria-label="Needs" className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
+        <ul aria-label={t('needsLabel')} className="mt-2 flex flex-wrap gap-2 text-xs text-muted-foreground">
           {run.needs.map((need) => (
             <li key={needName(need)} className="flex items-center gap-1 rounded border border-border px-1.5 py-0.5">
-              {need.done && <Check aria-label="done" className="size-3" />}
+              {need.done && <Check aria-label={t('needDone')} className="size-3" />}
               <span>{needName(need)} {need.title}</span>
             </li>
           ))}
@@ -75,43 +79,42 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
         {running && run.latest !== null ? (
           <StopExecutor key={run.latest.id} task={task} busy={busy} stop={() => onStop(run.latest!.id)} />
         ) : (
-          <Button size="sm" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}>Start</Button>
+          <Button size="sm" disabled={!run.start.allowed || busy} onClick={() => onStart(false)}>{t('headerStart')}</Button>
         )}
         {!running && !run.start.allowed && run.start.code !== 'saved_clash' && run.start.reason !== null && (
           <span dir="auto" className="text-xs text-muted-foreground">
-            {attemptFinishing(run) ? 'The attempt is finishing and its files are being set aside.' : run.start.reason}
+            {attemptFinishing(run) ? t('headerFinishing') : run.start.reason}
           </span>
         )}
         <Button size="sm" variant="outline" disabled={busy} onClick={() => { onDone(!run.done, run.done ? undefined : reason || undefined) }}>
-          {run.done ? 'Mark not done' : 'Mark done'}
+          {run.done ? t('headerMarkNotDone') : t('headerMarkDone')}
         </Button>
       </div>
       {!running && run.start.code === 'saved_clash' && (
         <div className="mt-2 space-y-2 text-xs">
-          <p className="font-medium">Resolve these conflicts to restore the saved files, or start without them.</p>
+          <p className="font-medium">{t('headerClashIntro')}</p>
           <ul className="max-h-28 space-y-1 overflow-y-auto">{run.start.clash.map(file => <li key={file.path}>
-            <bdi className="break-all font-mono">{file.path}</bdi> · {{
-              changed: 'Changed in the folder', committed: 'Committed since the save',
-              outside_writes: 'Outside this version’s files',
-            }[file.why]}
+            <bdi dir="ltr" className="break-all font-mono">{file.path}</bdi> · {t({
+              changed: 'clashChanged', committed: 'clashCommitted', outside_writes: 'clashOutside',
+            }[file.why] as 'clashChanged')}
           </li>)}</ul>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => setSkip(conflict)}>Start without them</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setSkip(conflict)}>{t('headerStartWithout')}</Button>
           <Dialog open={skip === conflict} onOpenChange={open => { if (!open) setSkip(null) }}>
             <DialogContent>
-              <ConfirmPanel presentation={{ kind: 'dialog' }} question="Start without the saved files?"
-                description="The executor starts from the files as they are now. The saved files are kept aside."
-                error={null} pending={busy} confirmLabel="Start without them"
+              <ConfirmPanel presentation={{ kind: 'dialog' }} question={t('confirmQuestion')}
+                description={t('confirmDescription')}
+                error={null} pending={busy} confirmLabel={t('headerStartWithout')}
                 onConfirm={() => { setSkip(null); onStart(true) }} />
             </DialogContent>
           </Dialog>
         </div>
       )}
       {!run.done && <label className="mt-3 block max-w-xl space-y-1 text-xs text-muted-foreground">
-        <span>Completion reason (optional; explain any checks you accept after review)</span>
-        <textarea aria-label="Completion reason" value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy}
+        <span>{t('completionHint')}</span>
+        <textarea aria-label={t('completionLabel')} value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy}
           rows={2} className="w-full resize-y rounded-md border border-border bg-background px-3 py-2 text-foreground" />
       </label>}
-      {run.done && run.done_reason != null && <p dir="auto" aria-label="Completion reason" className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{run.done_reason}</p>}
+      {run.done && run.done_reason != null && <p dir="auto" aria-label={t('completionLabel')} className="mt-2 whitespace-pre-wrap break-words text-sm text-muted-foreground">{run.done_reason}</p>}
       {error !== null && <div className="mt-2"><ErrorLine error={error} /></div>}
     </header>
   )

@@ -8,6 +8,8 @@ import { StateView } from './state-view'
 import { TablesView } from './tables-view'
 import { WhereView } from './where-view'
 import { MockupBrowser } from '../mockup-browser'
+import { useMessages } from '@/i18n'
+import { projectStateMessages } from './messages'
 
 const tab = (active: boolean) =>
   cn(
@@ -18,6 +20,7 @@ const tab = (active: boolean) =>
 export function ProjectStatePage() {
   const { projectId } = useParams({ from: '/projects/$projectId/state' })
   const { view, part, element, removed, topic, mockup_id, revision } = useSearch({ from: '/projects/$projectId/state' })
+  const t = useMessages(projectStateMessages)
   const navigate = useNavigate()
   const activeView = view ?? 'state'
   return (
@@ -28,14 +31,14 @@ export function ProjectStatePage() {
             <div className="flex size-9 items-center justify-center rounded-xl border border-accent-line/35 bg-accent-line/15">
               <Activity aria-hidden className="size-4 text-accent-line" />
             </div>
-            <h1 className="text-lg font-semibold tracking-tight text-foreground">Project state</h1>
+            <h1 className="text-lg font-semibold tracking-tight text-foreground">{t('pageTitle')}</h1>
           </div>
           <nav
             className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-input-background p-1 text-xs font-medium"
-            aria-label="Project state sections"
+            aria-label={t('sectionsLabel')}
           >
             <Link to="/projects/$projectId/workspace" params={{ projectId }} className={tab(false)}>
-              Workspace
+              {t('tabWorkspace')}
             </Link>
             <Link
               to="/projects/$projectId/state"
@@ -43,7 +46,7 @@ export function ProjectStatePage() {
               search={{ view: 'state' }}
               className={tab(activeView === 'state')}
             >
-              State
+              {t('tabState')}
             </Link>
             <Link
               to="/projects/$projectId/state"
@@ -51,7 +54,7 @@ export function ProjectStatePage() {
               search={{ view: 'tables' }}
               className={tab(activeView === 'tables')}
             >
-              Tables
+              {t('tabTables')}
             </Link>
             <Link
               to="/projects/$projectId/state"
@@ -59,17 +62,17 @@ export function ProjectStatePage() {
               search={{ view: 'screens' }}
               className={tab(activeView === 'screens')}
             >
-              Screens
+              {t('tabScreens')}
             </Link>
             <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: 'mockups' }}
-              className={tab(activeView === 'mockups')}>Mockups</Link>
+              className={tab(activeView === 'mockups')}>{t('tabMockups')}</Link>
             <Link
               to="/projects/$projectId/state"
               params={{ projectId }}
               search={{ view: 'where' }}
               className={tab(activeView === 'where')}
             >
-              Where
+              {t('tabWhere')}
             </Link>
           </nav>
         </Panel>

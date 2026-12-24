@@ -18,6 +18,8 @@ import { THEME } from './flow-theme'
 import { LinkEdge } from './plan-edge'
 import { StartNodeView, TaskNodeView } from './task-node'
 import { LinkedNodeView, MissingTaskNodeView } from './linked-node'
+import { useMessages } from '@/i18n'
+import { workflowsMessages } from './messages'
 
 const nodeTypes = { start: StartNodeView, task: TaskNodeView, linked: LinkedNodeView,
   missing: MissingTaskNodeView, phase: PhaseNodeView, task_group: TaskGroupView, boundary: BoundaryNodeView }
@@ -125,15 +127,16 @@ export function PlanGraph({
 }
 
 export function PlanLegend({ className, phases = false }: { className: string; phases?: boolean }) {
+  const t = useMessages(workflowsMessages)
   return (
     <div data-plan-legend className={className}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-        {phases && <span>then: phase order · waits for: phase prerequisite</span>}
+        {phases && <span>{t('legendThenWaits')}</span>}
         <span className="flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden>
             <line x1="0" y1="3" x2="22" y2="3" stroke="var(--accent-line)" strokeWidth="1.5" />
           </svg>
-          needs: starts after
+          {t('legendNeeds')}
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="22" height="6" aria-hidden>
@@ -147,7 +150,7 @@ export function PlanLegend({ className, phases = false }: { className: string; p
               strokeDasharray="6 5"
             />
           </svg>
-          completes after: parts wait
+          {t('legendCompletes')}
         </span>
       </div>
     </div>

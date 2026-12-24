@@ -6,7 +6,9 @@ import type { Plan, PlanTask } from '@/api/workflows'
 import { elementsQuery, type ElementPin } from '@/api/project-state'
 import { Button } from '@/components/ui/button'
 import { Planned } from '@/components/ui/planned'
+import { useMessages } from '@/i18n'
 import { parentName } from './linked-layout'
+import { workflowsMessages } from './messages'
 import { BindingEditor } from '@/app/agreements'
 
 export function InspectPanel({
@@ -18,6 +20,7 @@ export function InspectPanel({
   task: PlanTask
   onClose: () => void
 }) {
+  const t = useMessages(workflowsMessages)
   const waits = plan.links.filter((l) => l.task === task.number && l.kind === 'completes_after')
   const pins = task.contract?.elements ?? []
   const elements = useQuery({ ...elementsQuery(plan.project_id), enabled: pins.length > 0 })
@@ -27,7 +30,7 @@ export function InspectPanel({
   return (
     <aside
       aria-label={`T${task.number}`}
-      className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-sidebar/95 px-4 py-3 text-sm shadow-lg backdrop-blur-xl"
+      className="flex w-80 shrink-0 flex-col overflow-y-auto border-s border-border bg-sidebar/95 px-4 py-3 text-sm shadow-lg backdrop-blur-xl"
     >
       <header className="mb-3 flex items-start justify-between gap-2 border-b border-border/50 pb-2.5">
         <div className="min-w-0">
@@ -44,7 +47,7 @@ export function InspectPanel({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Close"
+          aria-label={t('close')}
           onClick={onClose}
           className="rounded-full hover:bg-sidebar-accent"
         >
@@ -56,22 +59,22 @@ export function InspectPanel({
         params={{ projectId: plan.project_id, workflowId: plan.id, version: String(plan.version), task: String(task.number) }}
         className="mb-3 inline-block text-xs text-accent-line hover:underline"
       >
-        Open task
+        {t('openTask')}
       </Link>
-      <Section name="Goal">
+      <Section name={t('goal')}>
         <p dir="auto" className="text-muted-foreground leading-relaxed">
           {task.goal}
         </p>
       </Section>
       <BindingEditor key={`${plan.id}:${task.number}`} plan={plan} task={task.number} />
-      <Section name="Reads" badge={task.reads.length}>
+      <Section name={t('reads')} badge={task.reads.length}>
         <Paths paths={task.reads} kind="read" />
       </Section>
-      <Section name="Writes" badge={task.writes.length}>
+      <Section name={t('writes')} badge={task.writes.length}>
         <Paths paths={task.writes} kind="write" />
       </Section>
       {pins.length > 0 && (
-        <Section name="Tables and screens" badge={pins.length}>
+        <Section name={t('tablesAndScreens')} badge={pins.length}>
           <ul className="space-y-1.5">
             {pins.map((pin, index) => (
               <li key={`${pin.id}:${index}`} dir="auto" className="text-xs text-secondary-foreground">
@@ -81,11 +84,11 @@ export function InspectPanel({
           </ul>
         </Section>
       )}
-      <Section name="Acceptance" badge={task.acceptance.length}>
+      <Section name={t('acceptance')} badge={task.acceptance.length}>
         {task.acceptance.length > 0 && (
           <Planned
-            title="Acceptance progress"
-            reason='Planned: docs/core/future.md, "Acceptance ticks"'
+            title={t('acceptanceProgress')}
+            reason={t('acceptanceReason')}
             className="mb-2.5"
           >
             <div className="h-1.5 w-full rounded-full bg-muted ring-1 ring-accent-line/20" />
@@ -112,7 +115,7 @@ export function InspectPanel({
                   </span>
                   {after.length > 0 && (
                     <span dir="auto" className="mt-1 block text-2xs text-warning italic">
-                      waits for {after.join(', ')}
+                      {t('waitsForNames', { names: after.join(', ') })}
                     </span>
                   )}
                 </span>
@@ -144,14 +147,15 @@ function Section({ name, badge, children }: { name: string; badge?: number; chil
 }
 
 function Paths({ paths, kind }: { paths: string[]; kind: 'read' | 'write' }) {
-  if (paths.length === 0) return <p className="text-xs text-faint-foreground">None</p>
+  const t = useMessages(workflowsMessages)
+  if (paths.length === 0) return <p className="text-xs text-faint-foreground">{t('none')}</p>
   const Icon = kind === 'read' ? FileCode2 : FilePenLine
   return (
     <ul className="space-y-1.5">
       {paths.map((p) => (
         <li
           key={p}
-          dir="auto"
+          dir="ltr"
           className="flex items-center gap-1.5 truncate rounded-lg border border-accent-line/25 bg-accent-line/10 px-2 py-1 font-mono text-xs text-secondary-foreground"
           title={p}
         >

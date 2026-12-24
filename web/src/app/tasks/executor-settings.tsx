@@ -3,14 +3,16 @@ import { useState } from 'react'
 import { catalogUnavailable, harnessCatalogQuery, harnessesQuery } from '@/api/harnesses'
 import type { ExecutorChoice, ExecutorInput } from '@/api/runs'
 import { Button } from '@/components/ui/button'
+import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
+import { tasksMessages } from './messages'
 
 const SELECT = 'w-full min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-foreground'
-const CHOSEN_BY: Record<ExecutorChoice['chosen_by'], string> = {
-  person: 'you',
-  planner: 'the Planner',
-  external: 'an external agent',
-}
+const CHOSEN_BY = {
+  person: 'chosenPerson',
+  planner: 'chosenPlanner',
+  external: 'chosenExternal',
+} as const satisfies Record<ExecutorChoice['chosen_by'], string>
 const EMPTY: ExecutorInput ={ harness: '', model: '', effort: null }
 
 export function ExecutorSettings({ saved, pending, error, save }: {
@@ -19,6 +21,7 @@ export function ExecutorSettings({ saved, pending, error, save }: {
   error: Error | null
   save: (input: ExecutorInput) => Promise<ExecutorChoice>
 }) {
+  const t = useMessages(tasksMessages)
   const [edits, setEdits] = useState<ExecutorInput | null>(null)
   const selection = edits ?? saved ?? EMPTY
   const { harness, model, effort } = selection
@@ -35,12 +38,12 @@ export function ExecutorSettings({ saved, pending, error, save }: {
     (efforts.length === 0 || efforts.some(item => item.enabled && item.id === effort))
 
   return (
-    <section aria-label="Executor settings" className="space-y-3 border-t border-border pt-4">
-      <h3 className="font-semibold">Executor</h3>
-      {saved === null ? <p className="text-xs text-muted-foreground">No executor chosen yet</p> : (
+    <section aria-label={t('execSettings')} className="space-y-3 border-t border-border pt-4">
+      <h3 className="font-semibold">{t('execHeading')}</h3>
+      {saved === null ? <p className="text-xs text-muted-foreground">{t('execNone')}</p> : (
         <p className="break-words text-xs text-muted-foreground">
-          Saved: {choices.find(item => item.kind === saved.harness)?.label ?? saved.harness} · {saved.model}
-          {saved.effort === null ? '' : ` · ${saved.effort}`} · Chosen by {CHOSEN_BY[saved.chosen_by]}
+          {t('execSaved', { cli: choices.find(item => item.kind === saved.harness)?.label ?? saved.harness, model: saved.model })}
+          {saved.effort === null ? '' : ` · ${saved.effort}`}{t('execChosenBy', { who: t(CHOSEN_BY[saved.chosen_by]) })}
         </p>
       )}
       {harnesses.error && <ErrorLine error={harnesses.error} />}
@@ -53,10 +56,10 @@ export function ExecutorSettings({ saved, pending, error, save }: {
       }}>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
-            <span>Executor CLI</span>
-            <select aria-label="Executor CLI" className={SELECT} value={harness} disabled={pending || harnesses.data === undefined}
+            <span>{t('execCli')}</span>
+            <select aria-label={t('execCli')} className={SELECT} value={harness} disabled={pending || harnesses.data === undefined}
               onChange={(event) => setEdits({ harness: event.target.value, model: '', effort: null })}>
-              <option value="">Choose CLI</option>
+              <option value="">{t('chooseCli')}</option>
               {harness !== '' && cli === undefined && <option value={harness} disabled>{harness}</option>}
               {choices.map(item => (
                 <option key={item.kind} value={item.kind}
@@ -67,20 +70,20 @@ export function ExecutorSettings({ saved, pending, error, save }: {
             </select>
           </label>
           <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
-            <span>Executor model</span>
-            <select aria-label="Executor model" className={SELECT} value={model} disabled={pending || catalog.data === undefined}
+            <span>{t('execModel')}</span>
+            <select aria-label={t('execModel')} className={SELECT} value={model} disabled={pending || catalog.data === undefined}
               onChange={(event) => setEdits({ harness, model: event.target.value, effort: null })}>
-              <option value="">{catalog.isFetching ? 'Loading models…' : 'Choose model'}</option>
+              <option value="">{catalog.isFetching ? t('loadingModels') : t('chooseModel')}</option>
               {model !== '' && selected === undefined && <option value={model} disabled>{model}</option>}
               {models.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
             </select>
           </label>
           {efforts.length > 0 && (
             <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
-              <span>Executor effort</span>
-              <select aria-label="Executor effort" className={SELECT} value={effort ?? ''} disabled={pending}
+              <span>{t('execEffort')}</span>
+              <select aria-label={t('execEffort')} className={SELECT} value={effort ?? ''} disabled={pending}
                 onChange={(event) => setEdits({ harness, model, effort: event.target.value || null })}>
-                <option value="">Choose effort</option>
+                <option value="">{t('chooseEffort')}</option>
                 {effort !== null && !efforts.some(item => item.id === effort) &&
                   <option disabled value={effort}>{effort}</option>}
                 {efforts.map(item => <option key={item.id} value={item.id} disabled={!item.enabled}>
@@ -93,12 +96,12 @@ export function ExecutorSettings({ saved, pending, error, save }: {
         {cli && !cli.available && cli.reason && <p className="text-xs text-muted-foreground">{cli.reason}</p>}
         {catalog.error && (unavailable ? <ErrorLine error={catalog.error} /> : (
           <div className="flex items-center gap-2 text-xs text-destructive-foreground">
-            <span role="alert">Could not read {cli?.label ?? harness}'s models.</span>
+            <span role="alert">{t('couldNotRead', { cli: cli?.label ?? harness })}</span>
             <Button type="button" size="sm" variant="outline" disabled={catalog.isFetching}
-              onClick={() => { void catalog.refetch() }}>Retry</Button>
+              onClick={() => { void catalog.refetch() }}>{t('retry')}</Button>
           </div>
         ))}
-        <Button type="submit" size="sm" disabled={!canSave || pending}>{pending ? 'Saving…' : 'Save executor'}</Button>
+        <Button type="submit" size="sm" disabled={!canSave || pending}>{pending ? t('saving') : t('saveExecutor')}</Button>
         {error && <ErrorLine error={error} />}
       </form>
     </section>

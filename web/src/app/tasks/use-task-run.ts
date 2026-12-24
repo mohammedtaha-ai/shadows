@@ -6,16 +6,31 @@ import { type Attempt, type AttemptState, type ExecutorInput, type TaskRun, atte
   invalidateRuns, markTaskDone, saveTaskRunAnswer, setTaskExecutor, startAttempt, stopAttempt, taskRunQuery } from '@/api/runs'
 import { ApiError } from '@/api/error'
 import { attemptFor, type Attempt as Command } from '@/api/command-id'
+import { useMessages } from '@/i18n'
+import { tasksMessages } from './messages'
 
 const CLASH_REREAD_MS = 3_000
 
-const LABELS:Record<AttemptState, string> = {
-  running: 'Running', committed: 'Committed', stopped: 'Stopped', interrupted: 'Interrupted', failed: 'Failed',
+const LABEL_KEYS = {
+  running: 'attemptRunning', committed: 'attemptCommitted', stopped: 'attemptStopped',
+  interrupted: 'attemptInterrupted', failed: 'attemptFailed',
+} as const
+
+/** The words for where the latest attempt stands, in the chosen language. */
+export function useAttemptLabel(): (attempt: Attempt | null) => string {
+  const t = useMessages(tasksMessages)
+  return (attempt) => t(attempt === null ? 'attemptNotStarted' : LABEL_KEYS[attempt.state])
 }
 
-/** The words for where the latest attempt stands. */
-export function attemptLabel(attempt: Attempt | null): string {
-  return attempt === null ? 'Not started' : LABELS[attempt.state]
+const STATE_KEYS = {
+  running: 'stateRunning', committed: 'stateCommitted', stopped: 'stateStopped',
+  interrupted: 'stateInterrupted', failed: 'stateFailed',
+} as const
+
+/** The lowercase word for an attempt's state, in the chosen language. */
+export function useAttemptState(): (state: AttemptState) => string {
+  const t = useMessages(tasksMessages)
+  return (state) => t(STATE_KEYS[state])
 }
 
 /** A failed call that got an answer ends the command; only a lost one keeps its key for the retry. */

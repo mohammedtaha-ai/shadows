@@ -3,6 +3,8 @@ import '@xyflow/react/dist/style.css'
 import { BaseEdge, Controls, EdgeLabelRenderer, type EdgeProps, Handle, MarkerType, MiniMap, type NodeMouseHandler, type NodeProps, Position, ReactFlow } from '@xyflow/react'
 import { useMemo } from 'react'
 import { THEME } from '@/app/workflows/flow-theme'
+import { useMessages } from '@/i18n'
+import { projectStateMessages } from './messages'
 import { StateBadge } from './state-badge'
 import { type DiagramEdge, EDGE_LABEL, type ElementNode, NODE_LINES } from './diagram-layout'
 
@@ -11,15 +13,16 @@ const line = (height: number) => ({ height, lineHeight: `${height}px` })
 
 // Every line is drawn at the height diagram-layout counted for it, so the laid-out box holds them all.
 function ElementNodeView({ data }: NodeProps<ElementNode>) {
+  const t = useMessages(projectStateMessages)
   const { element, state } = data.view
   return (
     <article data-element={element.id} data-element-kind={element.content.kind}
-      className="box-border h-full w-full overflow-hidden rounded-lg border border-border bg-card px-3 py-2 text-left">
+      className="box-border h-full w-full overflow-hidden rounded-lg border border-border bg-card px-3 py-2 text-start">
       <p dir="auto" className="truncate text-sm font-medium" style={line(NODE_LINES.name)}>{element.content.name}</p>
-      <p className="truncate text-[11px] text-faint-foreground" style={line(NODE_LINES.meta)}>{element.id} r{element.revision} · as planned</p>
+      <p className="truncate text-[11px] text-faint-foreground" style={line(NODE_LINES.meta)}>{t('asPlanned', { id: element.id, revision: element.revision })}</p>
       <div className="flex items-center" style={{ height: NODE_LINES.badge }}><StateBadge state={state.state} /></div>
       {state.behind && state.built_revision !== null && (
-        <p className="truncate text-[11px] text-muted-foreground" style={line(NODE_LINES.behind)}>built r{state.built_revision}, newer planned</p>
+        <p className="truncate text-[11px] text-muted-foreground" style={line(NODE_LINES.behind)}>{t('builtNewer', { revision: state.built_revision })}</p>
       )}
       <ul style={{ marginTop: NODE_LINES.gap }}>
         {data.rows.map((row, index) => (

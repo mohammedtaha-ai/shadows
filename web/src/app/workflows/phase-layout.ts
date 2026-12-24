@@ -50,7 +50,7 @@ function addPreviews(plan: Plan, nodes: Map<string, PhaseGraphNode>, edges: Map<
       prerequisite = `missing:${waiting}:${JSON.stringify(preview.reference)}`
       nodes.set(prerequisite, { id: prerequisite, type: 'phase', position: { x: 0, y: 0 },
         width: PHASE_WIDTH, height: PHASE_HEIGHT,
-        data: { foreign: true, broken: preview.broken ?? 'Phase is unavailable' } })
+        data: { foreign: true, broken: preview.broken ?? 'Phase is unavailable', unavailable: preview.broken == null } })
     }
     addPhaseEdge(edges, prerequisite, waiting, 'phase_wait', preview.broken != null)
   }

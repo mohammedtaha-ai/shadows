@@ -1,5 +1,7 @@
 import { BaseEdge, EdgeLabelRenderer, type EdgeProps, getSmoothStepPath } from '@xyflow/react'
+import { useMessages } from '@/i18n'
 import type { PlanEdge } from './layout'
+import { workflowsMessages } from './messages'
 
 const STROKE: Record<string, string> = {
   needs: 'var(--accent-line)',
@@ -20,6 +22,7 @@ export function LinkEdge({
   markerEnd,
   data,
 }: EdgeProps<PlanEdge>) {
+  const t = useMessages(workflowsMessages)
   const actualSourceY = sourceY + (data?.sourceYOffset ?? 0)
   const actualTargetY = targetY + (data?.targetYOffset ?? 0)
   const stepPosition = data?.stepPosition ?? 0.5
@@ -35,7 +38,8 @@ export function LinkEdge({
     borderRadius: 14,
   })
   const kind = data?.kind ?? 'needs'
-  const label = data?.label ?? ''
+  // The phase edges carry the client's own words; every other label is the person's or the planner's.
+  const label = kind === 'phase_order' ? t('edgeThen') : kind === 'phase_wait' ? t('edgeWaitsFor') : data?.label ?? ''
   const strokeColor = data?.broken ? 'var(--destructive)' : STROKE[kind]
   return (
     <>
