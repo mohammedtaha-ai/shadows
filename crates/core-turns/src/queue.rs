@@ -24,7 +24,7 @@ impl Turns {
     /// A waiting message on a busy thread; on an idle one, the turn
     /// it starts. A replay answers what the first call answered.
     pub async fn queue(&self, thread: ThreadId, turn: SendTurn) -> Result<Queued, TurnsError> {
-        self.queue_with(thread, turn, None).await
+        Box::pin(self.queue_with(thread, turn, None)).await
     }
 
     /// `queue` in the executor's name: the waiting row, and the turn it
@@ -37,7 +37,7 @@ impl Turns {
         turn: SendTurn,
         notice: Notice,
     ) -> Result<Queued, TurnsError> {
-        self.queue_with(thread, turn, Some(notice)).await
+        Box::pin(self.queue_with(thread, turn, Some(notice))).await
     }
 
     async fn queue_with(
