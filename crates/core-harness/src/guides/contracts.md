@@ -7,6 +7,7 @@ A contract is the executor's whole brief: what to build and what must stay true,
 - produces: what other tasks may rely on: id (o1), a symbol_id or an artifact path, and the acceptance items that prove it.
 - uses: what this task relies on. Another task's output: {"source":{"kind":"task","target":{"kind":"local","task":1},"output":"o1"},"purpose":"..."}, with a link to that task. Existing code: {"source":{"kind":"existing","path":"...","symbol":"..."},"purpose":"..."}, checked with code_where or code_outline; code_lsp says who calls it. Never copy a signature: Shadows sends it.
 - elements: each table or screen the task builds, changes or deletes: {"id":"E3","revision":2,"action":"create","file":"...","symbol_id":"s1"}, at its latest revision. Never copy columns: Shadows sends the revision.
+- elements also pin the flows a task implements, so the executor gets their steps, rules and errors. A flow may sit in any file; a table or screen in a file its kind of part owns.
 - mockups: the approved revision of each screen the task builds, with its screen revision and named regions. Say which part of its summary the task owns; never copy the summary, the executor receives it. It opens the mockup's source/ files only for the detail it builds.
 - decisions: the accepted decisions the task must follow.
 - steps, invariants, forbidden: the order when it matters, what must stay true, what must not change.

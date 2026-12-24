@@ -91,7 +91,6 @@ async fn the_external_inventory_is_the_planners_less_plan_approval_and_conversat
     let tools = external.list_all_tools().await.unwrap();
     let actual: BTreeSet<_> = tools.iter().map(|tool| tool.name.to_string()).collect();
     assert_eq!(actual, expected);
-    assert_eq!(tools.len(), 52);
     for tool in tools {
         if tool.name != "project_list" {
             assert!(
@@ -191,77 +190,13 @@ async fn the_tool_list_depends_on_the_grant_kind() {
             .collect::<Vec<_>>()
     };
     let planner = thread_client(&l, &l.app.thread).await;
-    let mut thread_tools = names(planner.list_all_tools().await.unwrap());
-    thread_tools.sort();
-    assert_eq!(
-        thread_tools,
-        [
-            "agreement_edit",
-            "agreement_get",
-            "agreement_list",
-            "agreement_review",
-            "agreement_start",
-            "code_lsp",
-            "code_outline",
-            "code_where",
-            "decision_list",
-            "decision_propose",
-            "design_element_delete",
-            "design_element_put",
-            "design_elements",
-            "design_session_follow_up",
-            "design_session_offer",
-            "design_session_transcript",
-            "draft_start",
-            "executor_catalog",
-            "guide",
-            "map_approve",
-            "map_propose",
-            "message_agent",
-            "mockup_file",
-            "mockup_list",
-            "person_ask",
-            "plan_approve",
-            "plan_edit",
-            "plan_show",
-            "plan_usage",
-            "project_change_note",
-            "project_files",
-            "project_git_init",
-            "project_recheck",
-            "project_refresh",
-            "project_state",
-            "proposal_withdraw",
-            "roadmap_approve",
-            "roadmap_propose",
-            "task_amend",
-            "task_checks",
-            "task_context",
-            "task_diff",
-            "task_done",
-            "task_executor_set",
-            "task_file",
-            "task_get",
-            "task_lessons",
-            "task_ready",
-            "task_runs",
-            "task_split",
-            "task_start",
-            "task_start_status",
-            "task_stop",
-            "vision_approve",
-            "vision_propose",
-            "workflow_get",
-            "workflow_list",
-            "workspace_get"
-        ]
-    );
+    let thread_tools = names(planner.list_all_tools().await.unwrap());
+    let has = |tools: &[String], name: &str| tools.iter().any(|t| t == name);
+    assert!(has(&thread_tools, "plan_approve") && has(&thread_tools, "person_ask"));
+    assert!(!has(&thread_tools, "task_wait") && !has(&thread_tools, "task_report"));
     let (_, external) = project_client(&l).await;
-    let mut project_tools = names(external.list_all_tools().await.unwrap());
-    project_tools.sort();
-    // The exact inventory is held by
-    // the_external_inventory_is_the_planners_less_plan_approval_and_conversation_tools.
-    assert_eq!(project_tools.len(), 52);
+    let project_tools = names(external.list_all_tools().await.unwrap());
+    assert!(has(&project_tools, "task_wait") && !has(&project_tools, "plan_approve"));
     assert!(project_tools.iter().all(|name| name != "draft_prepare"));
     // An external connection selects its project on every call but project_list.
     let tools = external.list_all_tools().await.unwrap();

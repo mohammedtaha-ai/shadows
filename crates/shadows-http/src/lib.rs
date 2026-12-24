@@ -22,6 +22,7 @@
 //! `axum` stops.
 
 mod agreements;
+mod analysis;
 mod attachments;
 mod aylul_agents;
 mod aylul_env;

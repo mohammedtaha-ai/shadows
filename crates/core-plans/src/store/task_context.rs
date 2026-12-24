@@ -134,7 +134,7 @@ impl PlansStore {
             .filter(|scope| scope.owners.is_empty())
             .map(|scope| scope.path.clone())
             .collect();
-        let parts = layout
+        let parts: Vec<TaskPart> = layout
             .parts
             .into_iter()
             .filter_map(|part| {
@@ -154,7 +154,20 @@ impl PlansStore {
                 (tied.contains(&part.id) || !paths.is_empty()).then_some(TaskPart { part, paths })
             })
             .collect();
+        let builds_interface = !mockup_revisions.is_empty()
+            || elements
+                .iter()
+                .any(|e| matches!(e.content, core_design::ElementContent::Screen(_)))
+            || parts.iter().any(|p| {
+                !p.paths.is_empty() && p.part.kind.as_deref().map(str::trim) == Some("frontend")
+            });
+        let identity = if builds_interface {
+            Design::identity_brief_in(tx, &plan.project_id).await?
+        } else {
+            None
+        };
         Ok(TaskContext {
+            identity,
             phase,
             phase_dependencies,
             plan: ContextPlan {

@@ -31,5 +31,8 @@ export function OpenLink({ projectId, node, className, children }: {
     return <Link {...shared} to="/projects/$projectId/state" params={params}
       search={{ view: node.kind === 'screen' ? 'screens' : 'tables', element: element_id }}>{children}</Link>
   }
+  if (node.kind === 'flow' || node.kind === 'technology') {
+    return <Link {...shared} to="/projects/$projectId/workspace" params={params} search={{ view: 'analysis' }}>{children}</Link>
+  }
   return null
 }

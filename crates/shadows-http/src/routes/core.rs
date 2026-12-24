@@ -48,6 +48,13 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::design::decline_vision_proposal))
         .routes(routes!(crate::design::waiting))
         .routes(routes!(crate::design::decisions))
+        .routes(routes!(crate::analysis::analysis))
+        .routes(routes!(crate::analysis::approve))
+        .routes(routes!(
+            crate::analysis::identity,
+            crate::analysis::save_identity
+        ))
+        .routes(routes!(crate::analysis::theme_css))
         .routes(routes!(crate::design::accept_decision))
         .routes(routes!(crate::design::decline_decision))
         .routes(routes!(crate::project_state::state))

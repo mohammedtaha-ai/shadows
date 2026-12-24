@@ -648,3 +648,20 @@ async fn journal(
     JournalEntry::append_event(conn, event, at).await?;
     Ok(())
 }
+
+impl super::DesignStore {
+    /// The Screens with an approved mockup, at any revision.
+    pub(crate) async fn approved_mockup_screens_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<std::collections::BTreeSet<String>, DesignError> {
+        let ids: Vec<String> = sqlx::query_scalar(
+            "SELECT DISTINCT screen_id FROM mockup_revision
+              WHERE project_id=? AND approved_at IS NOT NULL ORDER BY screen_id",
+        )
+        .bind(project.as_str())
+        .fetch_all(conn)
+        .await?;
+        Ok(ids.into_iter().collect())
+    }
+}

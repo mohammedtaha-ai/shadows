@@ -62,7 +62,7 @@ impl Turns {
                         }
                         .into());
                     }
-                    Self::validate_targets(tx, &row.project_id, &req.targets, false).await?;
+                    Self::validate_targets(tx, &row.project_id, &req.targets).await?;
                     let now = Storage::now();
                     if let Some(entry) = req.suggestion_entry_id {
                         let card = Threads::suggestion_in(tx, &id, &entry).await?;
@@ -164,7 +164,7 @@ impl Turns {
                             "Suggest only new targets within the limit of 32.".into(),
                         ));
                     }
-                    Self::validate_targets(tx, &t.project_id, &candidates, false).await?;
+                    Self::validate_targets(tx, &t.project_id, &candidates).await?;
                     let card = json!({
                     "base_scope_revision":t.scope_revision,"reason":reason,
                     "candidates":candidates,"status":"pending","source_thread_id":id});

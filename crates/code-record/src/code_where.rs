@@ -96,11 +96,11 @@ impl CodeRecord {
                 Ranked::File { rank, path } => {
                     WhereEntry::File(file_entry(rank, path, &detail, &layout)?)
                 }
-                Ranked::Element { rank, .. } => WhereEntry::Element(ElementEntry {
+                Ranked::Element { rank, .. } => WhereEntry::Element(Box::new(ElementEntry {
                     rank,
                     element: matched.next().expect("one matched element per entry"),
                     state: states.next().expect("one state per matched element"),
-                }),
+                })),
             });
         }
         let (index, code, code_more) = self.code_hits(project, &layout, topic).await?;

@@ -301,6 +301,13 @@ async fn no_get_route_changes_state() {
             assert_eq!(before, observer.version().await.unwrap());
             continue;
         }
+        if template.ends_with("/theme.css") {
+            let request = Request::get(&path).body(Body::empty()).unwrap();
+            let response = a.router.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            assert_eq!(before, observer.version().await.unwrap());
+            continue;
+        }
         if template.ends_with("/attachments/{attachment_id}") {
             let response = a
                 .router

@@ -131,7 +131,7 @@ function edge(id: string, source: string, target: string, label: string): Diagra
   return { id, type: 'diagram', source, target, data: { label, path: '', labelX: 0, labelY: 0 } }
 }
 
-/** Tables: one node per table, one edge per foreign key between two shown tables. */
+/** Tables: one node per table, one edge per foreign key or many-to-many relation between two shown tables. */
 export function tableDiagram(views: ElementView[]): { nodes: ElementNode[]; edges: DiagramEdge[] } {
   const tables = views.filter(view => view.element.content.kind === 'table')
   const shown = new Set(tables.map(view => view.element.id))
@@ -155,7 +155,13 @@ export function tableDiagram(views: ElementView[]): { nodes: ElementNode[]; edge
       const target = column.references?.table
       if (column.references == null || target === undefined || target === source || !shown.has(target)) continue
       edges.push(edge(`fk:${source}:${column.name}`, source, target,
-        `${column.name} → ${nameOf(target)}.${column.references.column}`))
+        `${column.references.one_to_one === true ? '1:1' : 'N:1'} · ${column.name} → ${nameOf(target)}.${column.references.column}`))
+    }
+    // A foreign key already draws the other kinds; many to many is the one no column shows.
+    for (const relation of content.relations ?? []) {
+      if (relation.kind !== 'many_to_many' || relation.to === source || !shown.has(relation.to)) continue
+      const through = relation.through == null ? '' : ` through ${nameOf(relation.through)}`
+      edges.push(edge(`many:${source}:${relation.to}`, source, relation.to, `N:M${through}`))
     }
   }
   place(nodes, edges)

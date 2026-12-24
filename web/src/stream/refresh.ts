@@ -34,7 +34,7 @@ const DESIGN_EVENTS = new Set([
   'ProjectDesignChanged', 'ProjectStandardsSaved', 'VisionProposed', 'MapProposed',
   'RoadmapProposed', 'RoadmapApproved', 'DecisionProposed', 'DecisionAccepted',
   'VisionProposalDeclined', 'MapProposalDeclined', 'RoadmapProposalDeclined', 'DecisionDeclined',
-  'ProposalWithdrawn',
+  'ProposalWithdrawn', 'DesignElementChanged', 'IdentityChanged', 'MockupApproved',
 ])
 const STATE_EVENTS = new Set([...PLAN_EVENTS, 'DesignElementChanged', 'CodeRecordChanged', 'TaskProgressChanged', 'TaskSplitChanged', 'ProjectDesignChanged', 'MapProposed', 'RoadmapProposed', 'RoadmapApproved'])
 const REACH_EVENTS = new Set(['PlanDependenciesChanged', 'ProjectLinked', 'ProjectUnlinked', 'ProjectRemoved'])

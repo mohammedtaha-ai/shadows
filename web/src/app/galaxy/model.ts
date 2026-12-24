@@ -19,6 +19,7 @@ export const STATES: { id: GalaxyState; label: string }[] = [
 
 const KIND_LABELS: Record<string, string> = {
   project: 'Project', part: 'Part', outcome: 'Feature', plan: 'Plan', task: 'Task', screen: 'Screen', table: 'Table',
+  flow: 'Flow', technology: 'Technology',
 }
 
 export const stateLabel = (state: GalaxyState) => STATES.find(s => s.id === state)?.label ?? state
