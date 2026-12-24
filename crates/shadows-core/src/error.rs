@@ -36,6 +36,10 @@ pub enum ErrorCode {
     SecretsUnavailable,
     AylulKeyMissing,
     AylulNotConfigured,
+    /// No speech provider is set up for what was asked; 409.
+    SpeechNotConfigured,
+    /// The speech provider refused or could not be reached; 502.
+    SpeechProviderFailed,
     StageBlocked,
     /// A decision revision is not the latest, or not proposed; 409.
     DecisionStale,
@@ -466,6 +470,28 @@ impl From<core_extensions::ExtensionsError> for CoreError {
             ExtensionsError::Agent(error) => error.into(),
             ExtensionsError::Secrets(error) => error.into(),
             ExtensionsError::Storage(error) => error.into(),
+        }
+    }
+}
+
+impl From<core_speech::SpeechError> for CoreError {
+    fn from(error: core_speech::SpeechError) -> Self {
+        use core_speech::SpeechError;
+        let code = match &error {
+            SpeechError::Invalid(_) => ErrorCode::InvalidCommand,
+            SpeechError::NotConfigured => ErrorCode::SpeechNotConfigured,
+            SpeechError::Provider(_) => ErrorCode::SpeechProviderFailed,
+            SpeechError::Secrets(_) | SpeechError::Storage(_) => {
+                return match error {
+                    SpeechError::Secrets(error) => error.into(),
+                    SpeechError::Storage(error) => error.into(),
+                    _ => unreachable!("only owner errors are passed on"),
+                };
+            }
+        };
+        Self::Refused {
+            code,
+            message: error.to_string(),
         }
     }
 }

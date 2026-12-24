@@ -324,6 +324,11 @@ function Conversation({
           agentProfile={configuredAgents.data?.agents.find(a => a.slug === thread?.profile && !a.deleted)?.slug}
           ring={<ContextRing usage={c.context} limits={limits} />}
           onStarted={c.started}
+          heard={{
+            op: c.replyOperationId,
+            text: c.reply === null ? '' : c.reply.cuts.map(cut => cut.text).join('') + c.reply.tail,
+            done: c.running === null || c.reply?.live === false,
+          }}
           pointed={roleId === 'planner' ? pointed : null}
           inputRef={messageBox}
           // A task clicked while a different chip is being dismissed stays selected.

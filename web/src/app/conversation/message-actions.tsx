@@ -13,6 +13,7 @@ import { threadsQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from '../copy-button'
 import { ErrorLine } from '../error-line'
+import { ReadAloud, useSpeaking } from '@/app/voice'
 
 interface ForkPoint {
   projectId: string
@@ -23,8 +24,11 @@ interface ForkPoint {
 export function MessageActions({
   text,
   forkPoint,
+  readId,
 }: {
   text: string
+  /** Present on a reply, which can be read aloud. */
+  readId?: string
   /** Present on the one message a fork may start from. The daemon decides
    * whether it is a valid fork point, and says why when it is not. */
   forkPoint?: ForkPoint
@@ -32,6 +36,8 @@ export function MessageActions({
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const pending = useRef<Attempt | null>(null)
+  const speaking = useSpeaking()
+  const reading = readId !== undefined && (speaking.owner === readId || speaking.failed === readId)
   const fork = useMutation({
     mutationFn: ({ at, commandId }: { at: ForkPoint; commandId: string }) =>
       forkThread(at.threadId, commandId, at.entryId),
@@ -56,8 +62,9 @@ export function MessageActions({
 
   return (
     <div className="space-y-1">
-      <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none">
+      <div data-reading={reading} className="flex items-center gap-1 opacity-0 transition-opacity data-[reading=true]:opacity-100 group-hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none">
         <CopyButton text={text} size="icon-xs" />
+        {readId !== undefined && <ReadAloud id={readId} text={text} />}
         {forkPoint !== undefined && (
           <Button
             variant="ghost"

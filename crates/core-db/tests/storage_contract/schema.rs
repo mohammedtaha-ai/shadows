@@ -145,6 +145,8 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "runtime_instance",
             "secret_env",
             "secret_env_import",
+            "speech_choice",
+            "speech_provider",
             "standards_additions_version",
             "task",
             "task_agreement_binding",

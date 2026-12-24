@@ -11,6 +11,7 @@ import { useCompanionSendProblem } from '@/desktop'
 import { RequestWait } from '../request-wait'
 import { ErrorLine } from '../error-line'
 import { useOpenSettings } from '@/app/navigation'
+import { type HeardReply, TalkButton, TalkStrip, useDictation, useTalk } from '@/app/voice'
 import { type CarriedSend } from './carried-send'
 import { type PendingImage } from './upload-images'
 import { AYLUL_HARNESS } from './cli-picker'
@@ -37,6 +38,7 @@ export type SendTo =
   | { draft: (commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
 
 const NONE: readonly SlashCommand[] = []
+const UNHEARD: HeardReply = { op: null, text: '', done: true }
 
 export function Composer({
   to,
@@ -55,8 +57,11 @@ export function Composer({
   agentProfile,
   inputRef,
   agentRole,
+  heard,
 }: {
   agentRole?: string
+  /** The open conversation's latest reply; given, the person can talk and hear it. */
+  heard?: HeardReply
   to: SendTo
   /** A draft's first message whose turn failed once its thread existed: its
    * text, command and error, shown here as the draft showed them. */
@@ -196,19 +201,34 @@ export function Composer({
     settings !== null &&
     (('draft' in to && to.selectableModels === true) || effortsKnown(choices, settings.model)) &&
     sendable(choices, settings)
-  const canSend = ready && !inFlight && (prompt.trim() !== '' || images.length > 0) &&
+  const canSendText = (text: string) => ready && !inFlight && (text.trim() !== '' || images.length > 0) &&
     !images.some(image => image.error !== undefined) && (anchorRecovery === null || running === null)
+  const canSend = canSendText(prompt)
 
-  const submit = (withoutAnchor = false) => {
-    const command = sessionCommand(prompt, menuChoices)
-    if (command !== null) return act(command)
-    const text = prompt.trim()
-    if (!canSend || settings === null) return
+  /** Sends the box's text, or `said`; answers whether it was taken. */
+  const submit = (withoutAnchor = false, said?: string) => {
+    const typed = said ?? prompt
+    const command = sessionCommand(typed, menuChoices)
+    if (command !== null) { act(command); return true }
+    const text = typed.trim()
+    if (said === undefined ? !canSend : !canSendText(said) || settings === null) return false
+    if (settings === null) return false
     setSlashFromMenu(false)
     setCarriedError(null)
     resetSettingsError()
     deliver({ text, settings, pointed, planId, images }, withoutAnchor)
+    return true
   }
+
+  const dictation = useDictation((words, send) => {
+    const text = prompt.trim() === '' ? words : `${prompt.trimEnd()} ${words}`
+    clearAttempt()
+    setPrompt(text)
+    setDismissed(text)
+    if (send) submit(false, text)
+    else requestAnimationFrame(() => messageBox.current?.focus())
+  })
+  const talk = useTalk(heard ?? UNHEARD, words => submit(false, words))
 
   const error = sendError ?? stopError ?? settingsError ?? carriedError
 
@@ -247,6 +267,8 @@ export function Composer({
         />
 
         {pointed !== null && <FocusChip pointed={pointed} onClear={() => onPointed(pointed)} />}
+        {talk.on ? <TalkStrip phase={talk.phase} level={talk.level} problem={talk.problem}
+          onInterrupt={talk.interrupt} onEnd={talk.stop} /> : dictation.strip}
         <ComposerInput input={{
               ref: messageBox,
               value: prompt,
@@ -310,7 +332,7 @@ export function Composer({
               </div>
             )}
           </>}
-          action={running === null ? (
+          action={<>{!talk.on && dictation.button}{heard !== undefined && <TalkButton on={talk.on} onStart={talk.start} onStop={talk.stop} />}{running === null ? (
             <ComposerSendButton
               onClick={() => submit()}
               disabled={!canSend}
@@ -326,7 +348,7 @@ export function Composer({
               <Square className="size-3 fill-current" />
               {stopLabel}
             </Button>
-          )} />
+          )}</>} />
         <ComposerBar
           harnessLabel={harnessLabel}
           session={session.state === 'ready' && menuChoices !== null ? { state: 'ready', choices: menuChoices } : session}
