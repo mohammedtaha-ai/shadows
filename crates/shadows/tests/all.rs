@@ -1,7 +1,7 @@
 //! Every integration test of this crate, in one program: a program of its own for each file
 //! linked the whole application once per file, and filled the disk. A new file is named here.
 //! One file: `cargo test -p shadows --test all <file>::`.
-//! `acp_log_safety` stays apart: it sets the log level of its whole process.
+//! `acp_log_safety` and `debug_log` stay apart: each owns its whole process's logging.
 
 #[path = "fixtures/app.rs"]
 mod app;
@@ -33,7 +33,6 @@ mod core_harness;
 mod core_turns;
 mod cors;
 mod cross_plan_mcp;
-mod debug_log;
 mod design_handoff;
 mod design_routes;
 mod design_selection;
@@ -120,6 +119,7 @@ fn every_test_file_is_named_here() {
         let name = entry.unwrap().file_name().into_string().unwrap();
         if let Some(name) = name.strip_suffix(".rs")
             && name != "acp_log_safety"
+            && name != "debug_log"
             && name != "all"
         {
             assert!(named.contains(&format!("\nmod {name};\n")), "{name}");

@@ -73,3 +73,7 @@ path = "tests/all.rs"
 [[test]]
 name = "acp_log_safety"
 path = "tests/acp_log_safety.rs"
+
+[[test]]
+name = "debug_log"
+path = "tests/debug_log.rs"
