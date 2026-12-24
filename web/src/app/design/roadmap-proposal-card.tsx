@@ -7,7 +7,7 @@ import type { ThreadEntry } from '@/api/threads'
 import {approveRoadmapProposal,declineRoadmapProposal,type OutcomeContent,type RoadmapProposal} from '@/api/design'
 import { outcomeQuery, partQuery, roadmapProposalsQuery } from '@/api/design'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 const isContent = (c: unknown): c is OutcomeContent => !!c && typeof c === 'object' && !Array.isArray(c)
   && typeof (c as OutcomeContent).title === 'string' && Array.isArray((c as OutcomeContent).acceptance)

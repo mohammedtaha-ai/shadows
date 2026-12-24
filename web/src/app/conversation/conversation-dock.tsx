@@ -67,7 +67,7 @@ export function ConversationDock({
         className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-start text-sm hover:bg-muted"
       >
         <Icon className="size-4 text-accent-line" aria-hidden /> {label}
-        <ChevronRight className="ms-auto size-3.5 text-muted-foreground" aria-hidden />
+        <ChevronRight className="rtl:-scale-x-100 ms-auto size-3.5 text-muted-foreground" aria-hidden />
       </button>
     )
   })

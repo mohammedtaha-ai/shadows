@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { loadTestRouter } from '@/test/load-router'
 import { act } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
@@ -39,7 +40,7 @@ async function open(url: string, language: string, overrides: Record<string, Ans
     return typeof answer === 'function' ? (answer as (r: Request) => Response | Promise<Response>)(request) : Response.json(answer)
   })
   window.history.replaceState(null, '', url)
-  const { router } = await import('@/router')
+  const router = await loadTestRouter()
   const { RouterProvider } = await import('@tanstack/react-router')
   const host = await mountIn(language, async () => <RouterProvider router={router} />)
   await act(async () => { await router.load() })

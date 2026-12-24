@@ -7,7 +7,7 @@ import { useMessages } from '@/i18n'
 import { attemptBriefQuery, contextNotRecorded, type AttemptBrief } from '@/api/runs'
 import { ElementContent } from '../element-content'
 import { ErrorLine } from '../error-line'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 import { MockupReferences } from './mockup-references'
 
 type T = (key: keyof typeof tasksMessages.en, values?: Record<string, string | number>) => string

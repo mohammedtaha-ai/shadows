@@ -9,7 +9,7 @@ import { saveStandardsAnswer } from '@/api/design'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 import { Ltr, useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 const inputClass = 'w-full rounded-md border border-input bg-input-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const empty: StandardsAdditions = { parts: [], rules: [] }

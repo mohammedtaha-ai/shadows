@@ -5,7 +5,7 @@ import { ChevronDown, FileCode2 } from 'lucide-react'
 import { type Attempt, type DiffHunk, attemptDiffQuery, attemptFileQuery } from '@/api/runs'
 import { ErrorLine } from '../error-line'
 import { useMessages } from '@/i18n'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 import { FileView } from './file-view'
 
 /** The attempt's commit, with one changed file expanded at a time. */

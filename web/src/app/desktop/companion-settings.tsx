@@ -8,7 +8,7 @@ import {noteCompanionSend} from '@/desktop'
 import {retryConnection} from '@/desktop'
 import {connectBinding,useCompanionBinding,selectCompanionAgent,setCompanionPreviews,type BindingView} from '@/desktop'
 import {useMessages} from '@/i18n'
-import {agentsMessages,type AgentsKey} from '@/app/agents/messages'
+import {agentsMessages,type AgentsKey} from '@/app/agents'
 import {desktopMessages} from './messages'
 export function CompanionSettings(){
   const t=useMessages(desktopMessages),ta=useMessages(agentsMessages)
@@ -16,7 +16,7 @@ export function CompanionSettings(){
   const agents=useQuery(agentsQuery),providers=useQuery(providersQuery),presets=useQuery(providerPresetsQuery)
   const [binding,setBinding]=useState<BindingView|null>(null),[error,setError]=useState<string|null>(null),[busy,setBusy]=useState(false)
   const receive=(view:BindingView)=>setBinding(previous=>previous&&previous.revision>=view.revision?previous:view)
-  useEffect(()=>connectBinding(receive,()=>setError(t('companionLoadFailed'))),[])
+  useEffect(()=>connectBinding(receive,()=>setError(t('companionLoadFailed'))),[t])
   async function select(agent:string|null){
     setBusy(true);setError(null)
     try{receive(await selectCompanionAgent(agent))}

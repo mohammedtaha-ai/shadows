@@ -1,5 +1,5 @@
 import { defineMessages, useMessages } from '@/i18n'
-import { connectionText } from './connection-text'
+import { arabicConnectionText, connectionText } from './connection-text'
 
 /** Text of the desktop connection, companion and local activity screens. */
 export const desktopMessages = defineMessages({
@@ -156,22 +156,7 @@ export const desktopMessages = defineMessages({
     clearSelection: 'مسح اختيار الرفيق',
     agentsLoadFailed: 'تعذّر تحميل الوكلاء. يبقى ظهور الشخصية وإجراءات الحساب متاحين.',
     useWithCompanion: 'استخدمه مع الرفيق',
-    fieldExecutable: 'ملف Shadows التنفيذي',
-    fieldDb: 'قاعدة البيانات الحالية',
-    fieldNode: 'ملف Node التنفيذي',
-    fieldAdapter: 'مهايئ ACP',
-    fieldHarness: 'ملف Claude Code التنفيذي',
-    fieldAylulConfig: 'إعدادات AYLUL',
-    fieldOrigin: 'عنوان النواة المحلية',
-    localCoreSettings: 'إعدادات النواة المحلية',
-    localCore: 'النواة المحلية',
-    localCoreHint: 'استخدم ملفاتك المحلية الحالية. تبدأ النواة تلقائيًا وتبقى تعمل عند الخروج.',
-    running: 'قيد التشغيل',
-    starting: 'جارٍ البدء…',
-    notRunning: 'غير قيد التشغيل',
-    advanced: 'متقدّم',
-    saveConnection: 'حفظ الاتصال',
-    retry: 'إعادة المحاولة',
+    ...arabicConnectionText,
     localActivityLink: 'النشاط المحلي',
     hideToTray: 'إخفاء في شريط المهام',
     hideFailed: 'تعذّر إخفاء النافذة. أعد المحاولة.',

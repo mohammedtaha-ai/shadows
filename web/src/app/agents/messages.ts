@@ -2,6 +2,7 @@ import { defineMessages } from '@/i18n'
 
 export const agentsMessages = defineMessages({
   en: {
+    modeBadge: 'NYLRA · AYLUL Agent Mode',
     // Environment variables
     envTitle: 'Environment variables',
     envHint: 'Values are encrypted and never shown again. Changes apply to new and resumed conversations.',
@@ -182,6 +183,7 @@ export const agentsMessages = defineMessages({
     plannedList: '{title} list',
   },
   ar: {
+    modeBadge: 'NYLRA · وضع وكلاء أيلول',
     envTitle: 'متغيرات البيئة',
     envHint: 'القيم مشفّرة ولا تُعرض مرة أخرى. تسري التغييرات على المحادثات الجديدة والمستأنفة.',
     envLoading: 'جارٍ تحميل متغيرات البيئة…',

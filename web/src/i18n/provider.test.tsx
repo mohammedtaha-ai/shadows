@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, useState, type ReactNode } from 'react'
+import { act, useEffect, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it } from 'vitest'
 import { savePersonAnswer } from '@/api/person'
 import { defineMessages } from './messages'
 import { Ltr } from './ltr'
-import { I18nProvider, useLocale } from './provider'
+import { I18nProvider } from './provider'
+import { useLocale } from './context'
 import { useMessages } from './use-messages'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -65,7 +66,8 @@ it('keeps component state when the locale changes', async () => {
   let setPreview: (locale: 'ar' | 'en' | null) => void = () => {}
   function Probe() {
     const [count, setCount] = useState(0)
-    setPreview = useLocale().preview
+    const { preview } = useLocale()
+    useEffect(() => { setPreview = preview }, [preview])
     return <button onClick={() => setCount(count + 1)}>{count}</button>
   }
   await mount(<I18nProvider><Probe /></I18nProvider>, 'en')

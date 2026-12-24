@@ -45,7 +45,7 @@ export function TurnHead({ summary, live, open, onToggle }: {
       className="flex w-full items-center gap-2.5 text-start text-xs font-medium text-secondary-foreground transition-colors hover:text-foreground"
     >
       <ChevronRight
-        className={cn('size-4 shrink-0 text-accent-line transition-transform duration-150', open && 'rotate-90')}
+        className={cn('size-4 shrink-0 text-accent-line transition-transform duration-150', open ? 'rotate-90' : 'rtl:-scale-x-100')}
       />
       {live ? (
         <LoaderCircle

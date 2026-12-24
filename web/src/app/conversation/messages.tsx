@@ -41,7 +41,7 @@ import { labelOf } from './turn-settings'
 /** The words each state of the activity mark says to a screen reader. */
 const ACTIVITY_KEYS = {
   thinking: 'actThinking', tool: 'actTool', writing: 'actWriting', waiting: 'actWaiting',
-  completed: 'actCompleted', error: 'actError', idle: 'actIdle',
+  completed: 'actCompleted', error: 'actError', idle: null,
 } as const
 
 const NO_ENTRIES: readonly ThreadEntry[] = []
@@ -267,7 +267,7 @@ export function Messages({
     extras.push(extra('activity', (
       <div data-activity-tail className="flex h-[33px] items-center">
         <ActivityMark key={`${activity.operationId}:${activity.state}`} state={activity.state} size={33} />
-        <span className="sr-only" role="status">{t(ACTIVITY_KEYS[activity.state])}</span>
+        <span className="sr-only" role="status">{activity.state === 'idle' ? null : t(ACTIVITY_KEYS[activity.state])}</span>
       </div>
     )))
   }

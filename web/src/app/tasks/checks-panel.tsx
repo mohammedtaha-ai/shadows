@@ -4,7 +4,7 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { CheckRow } from '../check-row'
 import { ErrorLine } from '../error-line'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 
 type T = ReturnType<typeof useMessages<keyof typeof tasksMessages.en>>
 

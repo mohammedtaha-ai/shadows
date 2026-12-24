@@ -4,6 +4,7 @@
 // languages, over the real routes and the real person query. What a person or the agent
 // wrote, and paths and commands, stay as written; a typed draft survives a switch.
 
+import { loadTestRouter } from '@/test/load-router'
 import { act } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
@@ -15,7 +16,7 @@ import { agentEntry, entryOfKind, toolEntry, userEntry } from '@/test/contract-f
 import { BUILT_FOR } from '@/api/protocols.generated'
 import { answers, entryReadFallback } from '@/test/fake-daemon'
 import { FakeSource } from '@/test/fake-event-source'
-import { interpolate } from '@/i18n/messages'
+import { interpolate } from '@/i18n'
 import { typeInto, until } from '@/test/test-app'
 import { activityMessages } from './activity-messages'
 import type { ToolStep } from './activity-rows'
@@ -69,7 +70,7 @@ async function open(language: string, entries: ThreadEntry[]) {
   const { MotionGlobalConfig } = await import('motion/react')
   MotionGlobalConfig.skipAnimations = true
   const { I18nProvider } = await import('@/i18n')
-  const { router } = await import('@/router')
+  const router = await loadTestRouter()
   const { RouterProvider } = await import('@tanstack/react-router')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await savePersonAnswer(client, { ...person, language })

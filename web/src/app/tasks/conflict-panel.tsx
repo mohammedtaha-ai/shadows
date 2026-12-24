@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { attemptConflictQuery, type TaskConflict } from '@/api/runs'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 import { useAttemptState } from './use-task-run'
 
 const DELIVERY: Record<TaskConflict['delivery'], 'conflictPending' | 'conflictDelivered' | 'conflictNoPlanner'> = {

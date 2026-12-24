@@ -1,6 +1,6 @@
 import type { AttemptFile, DiffHunk } from '@/api/runs'
 import { useMessages } from '@/i18n'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 
 type Mark = 'add' | 'remove' | null
 type Row = { mark: Mark; no: number | null; text: string }

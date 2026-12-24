@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { loadTestRouter } from '@/test/load-router'
 import { act } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
@@ -29,7 +30,7 @@ async function open(section: string, saved: Person) {
   })
   window.history.replaceState(null, '', `/?settings=${section}`)
   const { I18nProvider } = await import('@/i18n')
-  const { router } = await import('@/router')
+  const router = await loadTestRouter()
   const { RouterProvider } = await import('@tanstack/react-router')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await savePersonAnswer(client, saved)

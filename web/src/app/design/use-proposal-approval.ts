@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { designKeys, type MapProposal, type RoadmapProposal, type VisionProposal } from '@/api/design'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 type Proposal = VisionProposal | MapProposal | RoadmapProposal
 

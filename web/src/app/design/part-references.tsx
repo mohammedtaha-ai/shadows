@@ -9,7 +9,7 @@ import { ErrorLine } from '../error-line'
 import { usePartPages } from '@/api/design'
 import { SkeletonContent, SkeletonText } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 interface ChoiceProps { projectId: string; selected: string[]; change: (ids: string[]) => void }
 export function PartReferences(props: ChoiceProps) {
   const t = useMessages(designMessages)

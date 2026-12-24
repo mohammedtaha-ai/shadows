@@ -1,3 +1,5 @@
+import { useMessages } from '@/i18n'
+import { sidebarMessages } from './messages'
 // One job: the sidebar title as the workspace menu — each workspace with its
 // label, what it is for, and a check on the current one.
 
@@ -9,9 +11,9 @@ import {
 import { ActivityMark } from '../activity-mark'
 import type { Workspace } from './workspace'
 
-const WORKSPACES: { id: Workspace; label: string; description: string }[] = [
-  { id: 'shadows', label: 'Shadows', description: 'Plan and build projects' },
-  { id: 'aylul', label: 'AYLUL', description: 'Your agents and their conversations' },
+const WORKSPACES: { id: Workspace; label: string; description: 'shadowsHelp' | 'aylulHelp' }[] = [
+  { id: 'shadows', label: 'Shadows', description: 'shadowsHelp' },
+  { id: 'aylul', label: 'AYLUL', description: 'aylulHelp' },
 ]
 
 /** The leaf mark beside the workspace name; its colours follow the theme tokens. */
@@ -49,11 +51,12 @@ export function WorkspaceSwitcher({ workspace, onSwitch }: {
   workspace: Workspace
   onSwitch: (next: Workspace) => void
 }) {
+  const t = useMessages(sidebarMessages)
   const current = WORKSPACES.find((w) => w.id === workspace) ?? WORKSPACES[0]!
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Workspace"
+        aria-label={t('workspace')}
         className="group -mx-1.5 flex items-center gap-2.5 rounded-xl border border-transparent px-2 py-1.5 outline-none transition-all hover:border-border/70 hover:bg-sidebar-accent/80 focus-visible:ring-3 focus-visible:ring-ring/50 data-[popup-open]:border-border/80 data-[popup-open]:bg-sidebar-accent"
       >
         <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-accent-line/40 bg-gradient-to-br from-accent/35 via-accent-softer to-background text-accent-foreground">
@@ -80,7 +83,7 @@ export function WorkspaceSwitcher({ workspace, onSwitch }: {
             <DropdownMenuRadioItem key={w.id} value={w.id} className="py-2">
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-semibold">{w.label}</span>
-                <span className="text-xs text-muted-foreground">{w.description}</span>
+                <span className="text-xs text-muted-foreground">{t(w.description)}</span>
               </span>
             </DropdownMenuRadioItem>
           ))}

@@ -1,6 +1,6 @@
 // One job: let a plain function word its text in either language, with English as its default.
 
-import { interpolate, type Messages } from '@/i18n/messages'
+import { interpolate, type Messages } from '@/i18n'
 
 /** The translate function `useMessages` gives, for a catalog of keys `K`. */
 export type Say<K extends string> = (key: K, values?: Record<string, string | number>) => string

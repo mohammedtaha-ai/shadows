@@ -6,7 +6,7 @@ import type { PartContent } from '@/api/design'
 import { visionQuery } from '@/api/design'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 /** A child the part groups: a saved part opens on the map, a proposed one is an anchor on its card. */
 type GroupedChild = {title:string} & ({part:string} | {anchor:string})

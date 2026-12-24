@@ -1,3 +1,5 @@
+import { useMessages } from '@/i18n'
+import { sidebarMessages } from './messages'
 // One job: an open project's conversations in the sidebar.
 
 import { cn } from 'cn'
@@ -26,6 +28,7 @@ function RowActivity({ projectId, threadId }: { projectId: string; threadId: str
 }
 
 export function ThreadList({ projectId, selected, profile }: { projectId: string; selected?: string; profile?: string }) {
+  const t = useMessages(sidebarMessages)
   const { data: threads, isPending } = useQuery(profile === undefined ? threadsQuery(projectId) : agentThreadsQuery(profile))
   const { data: catalog } = useQuery({
     ...conversationRolesQuery(projectId),
@@ -35,7 +38,7 @@ export function ThreadList({ projectId, selected, profile }: { projectId: string
   const [open, setOpen] = useState(false)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
-  if (isPending) return <SkeletonContent label="Loading conversations…" className="my-2 ml-4 w-auto pl-2" />
+  if (isPending) return <SkeletonContent label={t('loadThreads')} className="my-2 ms-4 w-auto ps-2" />
 
   const ids = new Set(threads?.map(thread => thread.id))
   const roots = threads?.filter(thread => !thread.design_parent_thread_id || !ids.has(thread.design_parent_thread_id))
@@ -54,11 +57,11 @@ export function ThreadList({ projectId, selected, profile }: { projectId: string
               size="icon"
               variant="ghost"
               className="size-6 shrink-0"
-              aria-label={`Design conversations for ${thread.title}`}
+              aria-label={t('designThreads', { name: thread.title })}
               aria-expanded={showChildren}
               onClick={() => setExpanded(current => ({ ...current, [thread.id]: !showChildren }))}
             >
-              <ChevronRight className={cn('size-3.5', showChildren && 'rotate-90')} aria-hidden />
+              <ChevronRight className={cn('size-3.5', showChildren ? 'rotate-90' : 'rtl:-scale-x-100')} aria-hidden />
             </Button>
           )}
               <Link
@@ -67,14 +70,14 @@ export function ThreadList({ projectId, selected, profile }: { projectId: string
                 aria-current={isSelected ? 'page' : undefined}
                 aria-label={role ? `${thread.title} · ${role.label}` : undefined}
                 className={cn(
-                  'flex min-w-0 flex-1 items-center gap-2 rounded-r-lg border-l-2 px-2.5 py-1.5 text-xs transition-all focus-visible:outline focus-visible:outline-ring',
+                  'flex min-w-0 flex-1 items-center gap-2 rounded-e-lg border-s-2 px-2.5 py-1.5 text-xs transition-all focus-visible:outline focus-visible:outline-ring',
                   isSelected
                     ? 'border-accent-line bg-gradient-to-r from-accent/35 to-secondary/70 font-medium text-secondary-foreground'
                     : 'border-transparent text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
                 )}
               >
                 {role ? <RoleIcon {...role} /> : <MessageSquare aria-hidden className={cn('size-3.5 shrink-0', isSelected && 'text-accent-line')} />}
-                <span dir="auto" className="min-w-0 flex-1 truncate text-left">
+                <span dir="auto" className="min-w-0 flex-1 truncate text-start">
                   {thread.title}
                 </span>
                 {isSelected && <RowActivity projectId={projectId} threadId={thread.id} />}
@@ -85,20 +88,20 @@ export function ThreadList({ projectId, selected, profile }: { projectId: string
                     variant="ghost"
                     size="icon"
                     className="size-6 shrink-0 opacity-70 transition-opacity group-hover/thread:opacity-100"
-                    aria-label={`Conversation options: ${thread.title}`}
+                    aria-label={t('threadOptions', { name: thread.title })}
                   />
                 }>
                   <Ellipsis className="size-3.5" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onClick={() => { setDeleting(thread); setOpen(true) }}>
-                    <Trash2 /> Delete
+                    <Trash2 /> {t('delete')}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
         </div>
         {showChildren && children.length > 0 && (
-          <ul className="ml-5 space-y-0.5 border-l border-sidebar-border/80 pl-2">
+          <ul className="ms-5 space-y-0.5 border-s border-sidebar-border/80 ps-2">
             {children.map(child => renderThread(child))}
           </ul>
         )}
@@ -108,7 +111,7 @@ export function ThreadList({ projectId, selected, profile }: { projectId: string
 
   return (
     <>
-      <ul className="mt-1 mb-1.5 ml-4 space-y-0.5 border-l border-sidebar-border/80 pl-2">
+      <ul className="mt-1 mb-1.5 ms-4 space-y-0.5 border-s border-sidebar-border/80 ps-2">
         {roots?.map(thread => renderThread(thread, threads?.filter(child => child.design_parent_thread_id === thread.id)))}
       </ul>
       {deleting !== null && (

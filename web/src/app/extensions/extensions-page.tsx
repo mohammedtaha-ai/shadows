@@ -82,11 +82,11 @@ export function ExtensionsPage() {
     void navigate({ search: previous => ({ ...previous, item: undefined, marketplace: listing?.marketplace, order: listing?.order === 'installs' ? 'installs' : undefined }) })
   }, [navigate])
   const opened: NativeListing | null = marketplace === undefined ? null : order === undefined ? { marketplace } : { marketplace, order }
-  const open = useCallback((key: string) => {
+  const open = (key: string) => {
     if (item === undefined) listScroll.current = scroller.current?.scrollTop ?? 0
     setTrail(previous => item === undefined ? [tabLabel] : [...previous, t('previousExtension')])
     void navigate({ search: previous => ({ ...previous, item: key }) })
-  }, [item, navigate, tabLabel, t])
+  }
   const back = useCallback(() => {
     returnTo.current = item ?? null
     if (trail.length > 0) {

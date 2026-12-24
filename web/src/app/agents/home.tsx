@@ -52,7 +52,7 @@ export function AylulHome() {
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-1 rounded-full border border-accent-line/35 bg-accent-line/15 px-2.5 py-0.5 text-2xs font-semibold tracking-wider text-accent-line uppercase">
                   <Sparkles aria-hidden className="size-3" />
-                  <Ltr>NYLRA · AYLUL Agent Mode</Ltr>
+                  {t('modeBadge')}
                 </span>
                 <h1 className="text-lg font-semibold tracking-tight text-foreground">{t('homeTitle')}</h1>
                 <p className="text-xs text-muted-foreground">{t('homeSubtitle')}</p>

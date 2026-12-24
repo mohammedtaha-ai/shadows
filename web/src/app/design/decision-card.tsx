@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { DecisionRecord } from '@/api/design'
 import { useMessages } from '@/i18n'
 import { panelVariants } from '@/components/ui/panel'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 export function DecisionCard({ decision, actions }: { decision: DecisionRecord; actions: ReactNode }) {
   const t = useMessages(designMessages)

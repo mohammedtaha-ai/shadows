@@ -10,7 +10,7 @@ import { useOutcomePages } from './use-outcome-pages'
 import { type DesignEditorConfig, useDesignEditor } from './use-design-editor'
 import { PartReferences } from './part-references'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 const EDITOR: DesignEditorConfig<OutcomeView, OutcomeContent> = {
   entityKind: 'Outcome',

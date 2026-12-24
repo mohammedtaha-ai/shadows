@@ -1,5 +1,6 @@
 export { directionOf, normalizeLocale, type Direction, type Locale } from './locale'
-export { defineMessages, type Messages } from './messages'
-export { I18nProvider, useLocale, type LocaleState } from './provider'
+export { defineMessages, interpolate, type Messages } from './messages'
+export { I18nProvider } from './provider'
+export { useLocale, type LocaleState } from './context'
 export { useMessages } from './use-messages'
 export { Ltr } from './ltr'

@@ -42,8 +42,8 @@ export function ConnectionIndicator({ projectId }: { projectId?: string }) {
   return (
     <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
       <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
-      <span className="truncate font-mono text-2xs">
-        {label} · <Ltr>{DAEMON_HOST}</Ltr>
+      <span className="min-w-0 break-words font-mono text-2xs">
+        {label} <span className="inline-block"><Ltr>{DAEMON_HOST}</Ltr></span>
       </span>
     </p>
   )
@@ -65,7 +65,7 @@ export function DaemonProblem({
       <CircleAlert className="text-destructive" />
       <AlertTitle className="text-sm font-semibold text-destructive-foreground">
         {isUnreachable(error)
-          ? <>{t('unreachableBefore')}<Ltr>{DAEMON_URL}</Ltr>{t('unreachableAfter')}</>
+          ? <>{t('unreachableBefore')}<Ltr>{DAEMON_URL}</Ltr></>
           : <>{t('answeredErrorBefore')}<Ltr>{DAEMON_URL}</Ltr>{t('answeredErrorAfter')}</>}
       </AlertTitle>
       <AlertDescription className="mt-2.5 space-y-3 text-muted-foreground">

@@ -48,7 +48,7 @@ function AgentReplyItem({ card }: { card: AgentReplyNotice }) {
   return <section aria-label={say('taskAgentReply')} className="surface-panel rounded-xl p-3">
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}
       className="flex w-full cursor-pointer items-center gap-2 text-start text-xs font-medium">
-      <ChevronRight aria-hidden className={cn('size-4 text-accent-line', open && 'rotate-90')} />
+      <ChevronRight aria-hidden className={cn('size-4 text-accent-line', open ? 'rotate-90' : 'rtl:-scale-x-100')} />
       {noticeTitle(card, say)}
       <span dir="auto" className="truncate font-normal text-muted-foreground">{card.title}</span>
     </button>
@@ -158,7 +158,7 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
           className={cn(lineClass, 'text-secondary-foreground transition-colors hover:text-foreground')}
         >
           <ChevronRight
-            className={cn('size-4 shrink-0 text-accent-line transition-transform duration-150', open && 'rotate-90')}
+            className={cn('size-4 shrink-0 text-accent-line transition-transform duration-150', open ? 'rotate-90' : 'rtl:-scale-x-100')}
           />
           {header}
         </button>

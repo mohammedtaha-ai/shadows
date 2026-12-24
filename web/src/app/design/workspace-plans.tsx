@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { plansQuery } from '@/api/workflows'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 import { planStateText } from './status-text'
 export function WorkspacePlans({ projectId }: { projectId: string }) {
   const t = useMessages(designMessages)

@@ -5,7 +5,7 @@ import type { ExecutorChoice, ExecutorInput } from '@/api/runs'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 
 const SELECT = 'w-full min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-foreground'
 const CHOSEN_BY = {

@@ -41,7 +41,7 @@ export function DockExecutors({ projectId, selected, onSelectAttempt }: {
         <header className="flex shrink-0 items-center gap-2 border-b border-border p-3">
           <button type="button" aria-label={t('backToExecutions')} onClick={() => onSelectAttempt(null)}
             className="grid size-8 shrink-0 place-items-center rounded-md hover:bg-muted"
-          ><ArrowLeft className="size-4" aria-hidden /></button>
+          ><ArrowLeft className="rtl:-scale-x-100 size-4" aria-hidden /></button>
           <div className="min-w-0 flex-1">
             <h2 className="truncate text-sm font-medium"><bdi>{executionLabel(row, t)}</bdi></h2>
             <p className="truncate text-xs text-muted-foreground"><bdi>{row.plan_title ?? t('plan')}</bdi> · v{row.version}</p>
@@ -77,7 +77,7 @@ export function DockExecutors({ projectId, selected, onSelectAttempt }: {
             <span className="block truncate text-xs text-muted-foreground"><bdi>{row.plan_title ?? t('plan')}</bdi> · v{row.version} · {row.harness}</span>
           </span>
           <span className="shrink-0 text-xs text-muted-foreground">{t(STATE_KEYS[row.state])}</span>
-          <ChevronRight className="size-3.5 shrink-0 text-faint-foreground" aria-hidden />
+          <ChevronRight className="rtl:-scale-x-100 size-3.5 shrink-0 text-faint-foreground" aria-hidden />
         </button>
       ))}
     </section>

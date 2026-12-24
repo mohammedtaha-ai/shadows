@@ -8,7 +8,7 @@ import { mapProposalsQuery, partQuery } from '@/api/design'
 import { useQuery } from '@tanstack/react-query'
 import {MapPartDetails} from './map-part-details'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 function snapshot(entry:ThreadEntry): MapProposal | null {
   const card = entry.card

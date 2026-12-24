@@ -32,7 +32,7 @@ export function DockPlans({ projectId, onOpenPlan }: {
             <bdi className="block truncate text-sm font-medium">{plan.title}</bdi>
             <span className="text-xs text-muted-foreground">{stateLabel(plan)}</span>
           </span>
-          <ChevronRight className="size-4 text-faint-foreground" aria-hidden />
+          <ChevronRight className="rtl:-scale-x-100 size-4 text-faint-foreground" aria-hidden />
         </button>
       ))}
     </section>

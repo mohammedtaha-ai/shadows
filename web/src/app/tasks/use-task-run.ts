@@ -7,7 +7,7 @@ import { type Attempt, type AttemptState, type ExecutorInput, type TaskRun, atte
 import { ApiError } from '@/api/error'
 import { attemptFor, type Attempt as Command } from '@/api/command-id'
 import { useMessages } from '@/i18n'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 
 const CLASH_REREAD_MS = 3_000
 

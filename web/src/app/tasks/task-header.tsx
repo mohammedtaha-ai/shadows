@@ -8,7 +8,7 @@ import { ConfirmPanel } from '../confirm-panel'
 import { StopExecutor } from '../conversation'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 import { useAttemptLabel } from './use-task-run'
 
 function needName(need: Need): string {

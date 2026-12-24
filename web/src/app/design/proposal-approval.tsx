@@ -2,7 +2,7 @@ import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 import { useMessages } from '@/i18n'
 import { ApprovedBy } from './approved-by'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 import type { ProposalApprovalState } from './use-proposal-approval'
 
 export function ProposalApproval({ approval, buttonLabel, textClass }: {

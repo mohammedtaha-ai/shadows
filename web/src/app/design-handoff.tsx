@@ -16,7 +16,7 @@ import { tabId } from '@/stream'
 import { ErrorLine } from './error-line'
 import { RoleIcon } from './role-icon'
 import { useMessages } from '@/i18n'
-import { designMessages } from './design/messages'
+import { designMessages } from './design-messages'
 
 function useQuestion() {
   const cache = useQueryClient()

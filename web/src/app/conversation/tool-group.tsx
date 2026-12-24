@@ -184,7 +184,7 @@ function StepLine({
     <>
       {openable ? (
         <ChevronRight
-          className={cn('size-3.5 shrink-0 text-accent-line transition-transform', shown && 'rotate-90')}
+          className={cn('size-3.5 shrink-0 text-accent-line transition-transform', shown ? 'rotate-90' : 'rtl:-scale-x-100')}
         />
       ) : (
         <span aria-hidden className="size-3.5 shrink-0" />
@@ -325,7 +325,7 @@ export const ToolGroup = memo(function ToolGroup({
             <ChevronRight
               className={cn(
                 'size-4 shrink-0 text-accent-line transition-transform duration-150',
-                open && 'rotate-90',
+                open ? 'rotate-90' : 'rtl:-scale-x-100',
               )}
             />
             {busy ? (

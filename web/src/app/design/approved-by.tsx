@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { connectionsQuery } from '@/api/external-connections'
 import type { Plan } from '@/api/workflows'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 export function ApprovedBy({ by, projectId, connectionId }: {
   by: Plan['approved_by'] | null | undefined

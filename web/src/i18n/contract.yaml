@@ -7,6 +7,7 @@ public_api:
   normalizeLocale: "(language: string | null | undefined) => 'ar' | 'en'. Arabic for ar or an ar-* tag; English for anything else."
   directionOf: "(locale: 'ar' | 'en') => 'rtl' | 'ltr'."
   defineMessages: "({ en, ar }) => Messages<K>. Returns the catalog unchanged; a missing Arabic key fails type checking."
+  interpolate: "Fills named fields in a localized string without changing unknown fields."
   useMessages: "(messages: Messages<K>) => (key: K, values?) => string. English with no provider; fills {name} placeholders; an empty Arabic entry shows English."
   I18nProvider: "({ children }) => JSX.Element. Follows the saved person language, sets lang and dir on the document, never remounts children on a switch."
   useLocale: "() => { locale, direction, preview }. English and ltr with a no-op preview when no provider is mounted."
@@ -18,3 +19,5 @@ obligations:
     tested_by: web/src/i18n/provider.test.tsx
   - rule: Only ar and en are supported; every other saved tag shows English.
     tested_by: web/src/i18n/locale.test.ts
+  - rule: Both catalogs expose matching keys with equivalent parameters except implicit Arabic singular or dual counts.
+    tested_by: web/src/test/catalogs.test.ts

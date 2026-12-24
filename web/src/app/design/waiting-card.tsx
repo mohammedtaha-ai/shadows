@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { DecisionCard } from './decision-card'
 import { MapProposalCard } from './map-proposal-card'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 import { RoadmapProposalCard } from './roadmap-proposal-card'
 import { VisionProposalCard } from './vision-proposal-card'
 

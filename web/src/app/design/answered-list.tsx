@@ -1,7 +1,7 @@
 import type { AnsweredItem, WaitingItem } from '@/api/design'
 import { useMessages } from '@/i18n'
 import { ApprovedBy } from './approved-by'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 import { ConnectionName, ProposedBy } from './proposed-by'
 import { waitingIdentity, waitingLabel, type Say } from './waiting-item'
 

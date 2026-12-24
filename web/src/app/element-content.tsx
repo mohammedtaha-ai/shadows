@@ -1,7 +1,7 @@
 // One job: one revision of a table or screen as text, its columns or its links.
 import type { DesignElement } from '@/api/project-state'
 import { Ltr, useMessages } from '@/i18n'
-import { designMessages } from './design/messages'
+import { designMessages } from './design-messages'
 
 export function ElementContent({ element, names }: {
   element: DesignElement

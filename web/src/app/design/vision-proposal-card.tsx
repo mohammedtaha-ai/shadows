@@ -7,7 +7,7 @@ import { approveVisionProposal, declineVisionProposal, type VisionProposal } fro
 import { visionProposalsQuery } from '@/api/design'
 import { VISION_FIELDS, itemLabel } from './vision-fields'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 type Snapshot = Pick<VisionProposal, 'id' | 'action' | 'field' | 'item_id' | 'text' | 'old_text'>
 function proposed(entry: ThreadEntry): Snapshot | null {

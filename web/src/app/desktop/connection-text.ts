@@ -1,4 +1,4 @@
-// The English text of the Local Core form. It lives apart from the catalog because the
+// The bilingual text of the Local Core form. It lives apart from the catalog because the
 // bootstrap form may not import i18n, which reaches the HTTP client; the settings dialog
 // passes the translated text in.
 
@@ -23,3 +23,22 @@ export const connectionText = {
 
 export type ConnectionKey = keyof typeof connectionText
 export type ConnectionText = (key: ConnectionKey) => string
+
+export const arabicConnectionText: Record<ConnectionKey, string> = {
+  fieldExecutable: 'ملف Shadows التنفيذي',
+  fieldDb: 'قاعدة البيانات الحالية',
+  fieldNode: 'ملف Node التنفيذي',
+  fieldAdapter: 'مهايئ ACP',
+  fieldHarness: 'ملف Claude Code التنفيذي',
+  fieldAylulConfig: 'إعدادات AYLUL',
+  fieldOrigin: 'عنوان النواة المحلية',
+  localCoreSettings: 'إعدادات النواة المحلية',
+  localCore: 'النواة المحلية',
+  localCoreHint: 'استخدم ملفاتك المحلية الحالية. تبدأ النواة تلقائيًا وتبقى تعمل عند الخروج.',
+  running: 'قيد التشغيل',
+  starting: 'جارٍ البدء…',
+  notRunning: 'غير قيد التشغيل',
+  advanced: 'متقدّم',
+  saveConnection: 'حفظ الاتصال',
+  retry: 'إعادة المحاولة',
+}

@@ -1,12 +1,9 @@
+import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { useQuery } from '@tanstack/react-query'
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { personQuery } from '@/api/person'
-import { directionOf, normalizeLocale, type Direction, type Locale } from './locale'
-
-export type LocaleState = { locale: Locale; direction: Direction; preview: (locale: Locale | null) => void }
-
-const fallback: LocaleState = { locale: 'en', direction: 'ltr', preview: () => {} }
-const LocaleContext = createContext<LocaleState>(fallback)
+import { directionOf, normalizeLocale, type Locale } from './locale'
+import { LocaleContext } from './context'
 
 /** Follows the saved person language and sets lang and dir on the document. */
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -18,10 +15,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = locale
     document.documentElement.dir = direction
   }, [locale, direction])
+  // The desktop connection form appears before the profile API is reachable.
+  useEffect(() => {
+    if (!person.data) return
+    try { localStorage.setItem('shadows.startupLanguage', normalizeLocale(person.data.language)) } catch { /* Optional startup hint. */ }
+  }, [person.data])
   const value = useMemo(() => ({ locale, direction, preview }), [locale, direction])
-  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>
-}
-
-export function useLocale(): LocaleState {
-  return useContext(LocaleContext)
+  return <LocaleContext.Provider value={value}>
+    <DirectionProvider direction={direction}>{children}</DirectionProvider>
+  </LocaleContext.Provider>
 }

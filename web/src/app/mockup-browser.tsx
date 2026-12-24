@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from './error-line'
 import { useMessages } from '@/i18n'
-import { designMessages } from './design/messages'
+import { designMessages } from './design-messages'
 
 export function MockupBrowser({ projectId, screenId, designThreadId, selection, onSelect, parentId }: {
   projectId: string

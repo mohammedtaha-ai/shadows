@@ -12,7 +12,7 @@ import { usePartPages } from '@/api/design'
 import { type DesignEditorConfig, useDesignEditor } from './use-design-editor'
 import { MapPartDetails } from './map-part-details'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 const FIELD_TEXT = {
   responsibility: ['fieldResponsibility', 'partResponsibility'],

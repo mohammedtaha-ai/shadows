@@ -6,7 +6,7 @@ import type { WaitingItem } from '@/api/design'
 import { connectionsQuery } from '@/api/external-connections'
 import { threadsQuery } from '@/api/threads'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 export function ProposedBy({ item, projectId }: { item: WaitingItem; projectId: string }) {
   const t = useMessages(designMessages)

@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import type { components } from '@/api/schema'
 import { useMessages } from '@/i18n'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 
 type MockupPin = components['schemas']['MockupPin']
 

@@ -2,6 +2,7 @@
 
 // Loaded first: test-app resets the module registry once, and every module this file
 // imports after it must come from the same fresh registry to share one i18n context.
+import { loadTestRouter } from '@/test/load-router'
 import { until } from '@/test/test-app'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, type ReactNode } from 'react'
@@ -55,7 +56,7 @@ async function openPage(language: string): Promise<void> {
   })
   window.history.replaceState(null, '', PAGE)
   const { I18nProvider: Provider } = await import('@/i18n')
-  const { router } = await import('@/router')
+  const router = await loadTestRouter()
   const { RouterProvider } = await import('@tanstack/react-router')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await savePersonAnswer(client, person(language))

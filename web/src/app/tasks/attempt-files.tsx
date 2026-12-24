@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { attemptChangesQuery, type Attempt, type AttemptChanges } from '@/api/runs'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 import { useAttemptState } from './use-task-run'
 
 /** "1 file", "2 files", "5 files" in the chosen language. */

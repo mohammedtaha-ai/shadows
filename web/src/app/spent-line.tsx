@@ -1,6 +1,6 @@
 import type { Spent } from '@/api/runs'
 import { useMessages } from '@/i18n'
-import { tasksMessages } from './tasks/messages'
+import { tasksMessages } from './tasks-messages'
 
 const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
 const count = (value: number) => compact.format(value).toLowerCase()

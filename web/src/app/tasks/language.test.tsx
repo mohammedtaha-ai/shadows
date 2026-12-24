@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { loadTestRouter } from '@/test/load-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -31,7 +32,7 @@ async function startApp(url: string, routes: Record<string, Answer>): Promise<Pa
   const { MotionGlobalConfig } = await import('motion/react')
   MotionGlobalConfig.skipAnimations = true
   const { I18nProvider } = await import('@/i18n')
-  const { router } = await import('@/router')
+  const router = await loadTestRouter()
   const { RouterProvider } = await import('@tanstack/react-router')
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const saved = (routes['GET /api/me'] as (() => Response) | undefined)?.() ?? undefined

@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { interpolate, type Messages } from './messages'
-import { useLocale } from './provider'
+import { useLocale } from './context'
 
 /** A translate function for the current locale; empty Arabic falls back to English. */
 export function useMessages<K extends string>(messages: Messages<K>) {

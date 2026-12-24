@@ -95,7 +95,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
         className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-start hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setDetail(item.key)}>
         <span className="min-w-0 flex-1 break-words">{label}</span>
-        <ChevronRight className="size-4 shrink-0" aria-hidden />
+        <ChevronRight className="rtl:-scale-x-100 size-4 shrink-0" aria-hidden />
       </button> : <div className="min-w-0 flex-1 break-words px-2">{label}</div>}
       <span className="text-xs text-muted-foreground">{scope === 'agent' ? t('scopeAgent') : scope === 'provider' ? t('scopeProvider') : t('scopeBlocked')}</span>
       {scope === 'agent' && !blocked && <input type="checkbox" role="switch" aria-label={item.name}
@@ -127,7 +127,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
         onClick={() => void save(pending)}>{t('retrySave')}</Button>}
       {!visible.length && !legacy.length && <p className="text-xs text-muted-foreground">{t('noExtensions')}</p>}
       {plugin && <Button variant="outline" size="sm" onClick={() => setDetail(undefined)}>
-        <ArrowLeft aria-hidden />{t('backToAccess')}</Button>}
+        <ArrowLeft className="rtl:-scale-x-100" aria-hidden />{t('backToAccess')}</Button>}
       {shared.map(([reason,n]) => <p key={reason} className="border-s-2 border-border ps-3 text-xs text-muted-foreground">
         {reason} <span>{t('itemsCount', { n })}</span>
       </p>)}

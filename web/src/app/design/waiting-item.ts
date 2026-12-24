@@ -1,5 +1,5 @@
 import type { WaitingItem } from '@/api/design'
-import type { designMessages } from './messages'
+import type { designMessages } from '../design-messages'
 
 /** The translate function of the design catalog. */
 export type Say = (key: keyof typeof designMessages.en, values?: Record<string, string | number>) => string

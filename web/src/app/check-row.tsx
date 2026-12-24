@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import type { CheckResult } from '@/api/runs'
 import { useMessages } from '@/i18n'
-import { tasksMessages } from './tasks/messages'
+import { tasksMessages } from './tasks-messages'
 
 const OUTCOME_KEYS = {
   passed: 'outcomePassed', failed: 'outcomeFailed', timed_out: 'outcomeTimedOut',

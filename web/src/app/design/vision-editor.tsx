@@ -13,7 +13,7 @@ import { ErrorLine } from '../error-line'
 import { WaitingLink } from './waiting-link'
 import { VISION_FIELDS, fieldLabel } from './vision-fields'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 function ItemOrigin({projectId,item,titles}: {projectId:string;item:VisionItem;titles:Map<string,string>}) {
   const t = useMessages(designMessages)
   const threadId = item.approved_from

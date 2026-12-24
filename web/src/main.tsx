@@ -5,8 +5,12 @@ const root=document.getElementById('root')
 if(!root)throw new Error('index.html has no #root')
 void bootApplication(capabilities.localCore,async ()=>{
   const desktop=await loadNativeGate()
-  const {ConnectionSettings}=await import('./app/desktop/startup')
-  await desktop.prepareDesktop(<ConnectionSettings/>)
+  const {ConnectionSettings, arabicConnectionText}=await import('./app/desktop/startup')
+  let arabic = false
+  try { arabic = localStorage.getItem('shadows.startupLanguage') === 'ar' } catch { /* English until the profile loads. */ }
+  document.documentElement.lang = arabic ? 'ar' : 'en'
+  document.documentElement.dir = arabic ? 'rtl' : 'ltr'
+  await desktop.prepareDesktop(<ConnectionSettings text={arabic ? key => arabicConnectionText[key] : undefined}/>)
   desktop.externalLinks()
 },async ()=>{
   const {mountApplication}=await import('./app-root')
@@ -26,4 +30,4 @@ void bootApplication(capabilities.localCore,async ()=>{
       }
     },async()=>{await router.load()})
   }
-}).catch(()=>{root.textContent='Unable to start AYLUL. Reload to retry.'})
+}).catch(()=>{root.textContent=document.documentElement.lang === 'ar' ? 'تعذّر بدء أيلول. أعد التحميل للمحاولة مجددًا.' : 'Unable to start AYLUL. Reload to retry.'})

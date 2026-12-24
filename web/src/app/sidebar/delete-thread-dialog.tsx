@@ -1,3 +1,5 @@
+import { useMessages } from '@/i18n'
+import { sidebarMessages } from './messages'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useLayoutEffect, useRef } from 'react'
@@ -16,6 +18,7 @@ export function DeleteThreadDialog({ thread, open, onOpenChange, isCurrent }: {
   onOpenChange: (open: boolean) => void
   isCurrent: boolean
 }) {
+  const t = useMessages(sidebarMessages)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   // A lost response retried after reopening still carries the same command.
@@ -50,9 +53,9 @@ export function DeleteThreadDialog({ thread, open, onOpenChange, isCurrent }: {
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent>
         <ConfirmPanel
-          question={<>Delete "<span dir="auto">{thread.title}</span>"?</>}
-          description="It leaves the list for good. Its plans stay in the project, and their history still names it."
-          error={remove.error} confirmLabel="Delete" pending={remove.isPending} pendingLabel="Deleting…"
+          question={<>{t('deleteStart')}<span dir="auto">{thread.title}</span>{t('deleteEnd')}</>}
+          description={t('deleteHelp')}
+          error={remove.error} confirmLabel={t('delete')} pending={remove.isPending} pendingLabel={t('deleting')}
           cancelDisabledWhilePending onConfirm={confirm} presentation={{ kind: 'dialog' }}
         />
       </DialogContent>

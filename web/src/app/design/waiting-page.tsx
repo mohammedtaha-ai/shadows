@@ -14,7 +14,7 @@ import { AnsweredList } from './answered-list'
 import { WaitingCard } from './waiting-card'
 import { kindLabels, waitingIdentity, type Say } from './waiting-item'
 import { useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 type Answer = 'accept' | 'decline'
 

@@ -1,3 +1,5 @@
+import { useMessages } from '@/i18n'
+import { sidebarMessages } from './messages'
 // One job: the AYLUL workspace's agents as a tree — each folds open to its
 // conversations and settings, and opens a new conversation from its row.
 
@@ -16,6 +18,7 @@ import { useOpenSettings } from '@/app/navigation'
 import { SkeletonContent } from '@/components/ui/skeleton'
 
 export function AgentList({ filter = '' }: { filter?: string }) {
+  const t = useMessages(sidebarMessages)
   const agents = useQuery(agentsQuery)
   const providers = useQuery(providersQuery)
   // The AYLUL project's stream keeps the conversation lists fresh.
@@ -35,16 +38,16 @@ export function AgentList({ filter = '' }: { filter?: string }) {
     <div className="flex min-h-full flex-col gap-2">
       {agents.error !== null && <ErrorLine error={agents.error} />}
       {providers.error !== null && <ErrorLine error={providers.error} />}
-      {agents.isPending && !agents.error && <SkeletonContent label="Loading agents…" className="px-2" />}
+      {agents.isPending && !agents.error && <SkeletonContent label={t('loadAgents')} className="px-2" />}
       {providers.data?.length === 0 ? (
-        <EmptyHint to="providers" action="Add a provider first"
-          detail="A provider is the URL, key and models your agents run on." />
+        <EmptyHint to="providers" action={t('addProvider')}
+          detail={t('providerHelp')} />
       ) : allAgents?.length === 0 ? (
-        <EmptyHint to="agents" action="Add an agent to start"
-          detail="Each agent picks a provider and keeps its own conversations." />
+        <EmptyHint to="agents" action={t('addAgent')}
+          detail={t('agentHelp')} />
       ) : list?.length === 0 ? (
         <div className="rounded-xl border border-border/60 bg-card/40 px-3 py-2.5">
-          <p className="text-xs text-faint-foreground">No matching agents.</p>
+          <p className="text-xs text-faint-foreground">{t('noAgents')}</p>
         </div>
       ) : null}
       {list !== undefined && list.length > 0 && agents.data !== undefined && (
@@ -99,6 +102,7 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
   selected?: string
   onToggle: () => void
 }) {
+  const t = useMessages(sidebarMessages)
   const sectionId = `agent-${agent.slug}-section`
   return (
     <li>
@@ -118,7 +122,7 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
           aria-expanded={open}
           aria-controls={sectionId}
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-2 rounded-xl py-2 ps-2 pe-8 text-left text-sm',
+            'flex min-w-0 flex-1 items-center gap-2 rounded-xl py-2 ps-2 pe-8 text-start text-sm',
             open || current ? 'font-medium text-sidebar-foreground' : 'text-muted-foreground',
           )}
         >
@@ -126,7 +130,7 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
             aria-hidden
             className={cn(
               'size-4 shrink-0 text-faint-foreground transition-transform duration-150',
-              open && 'rotate-90 text-accent-line',
+              open ? 'rotate-90 text-accent-line' : 'rtl:-scale-x-100',
             )}
           />
           <Bot
@@ -147,9 +151,9 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
         <Link
           to="/aylul/agents/$slug/new"
           params={{ slug: agent.slug }}
-          aria-label={`New conversation with ${agent.name}`}
-          title="New conversation"
-          className="absolute top-1.5 right-1.5 rounded-lg p-1 text-faint-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-accent/30 hover:text-sidebar-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
+          aria-label={t('withAgent', { name: agent.name })}
+          title={t('newConversation')}
+          className="absolute top-1.5 end-1.5 rounded-lg p-1 text-faint-foreground opacity-0 transition-all group-hover:opacity-100 hover:bg-accent/30 hover:text-sidebar-foreground focus-visible:opacity-100 pointer-coarse:opacity-100"
         >
           <Plus aria-hidden className="size-3.5" />
         </Link>
@@ -167,24 +171,25 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
 }
 
 function AgentSettingsLink({ slug }: { slug: string }) {
+  const t = useMessages(sidebarMessages)
   const search = useSearch({ from: '__root__' })
   const isSelected = search.settings === 'agents' && search.agent === slug
   const openSettings = useOpenSettings()
   return (
-    <div className="mb-1.5 ml-4 border-l border-sidebar-border/80 pl-2">
+    <div className="mb-1.5 ms-4 border-s border-sidebar-border/80 ps-2">
       <button
         type="button"
         onClick={() => openSettings('agents', slug)}
         aria-current={isSelected ? 'page' : undefined}
         className={cn(
-          'flex w-full items-center gap-2 rounded-r-lg border-l-2 px-2.5 py-1.5 text-xs transition-all',
+          'flex w-full items-center gap-2 rounded-e-lg border-s-2 px-2.5 py-1.5 text-xs transition-all',
           isSelected
             ? 'border-accent-line bg-secondary/90 font-medium text-secondary-foreground'
             : 'border-transparent text-muted-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground',
         )}
       >
         <Settings className="size-3.5 shrink-0" aria-hidden />
-        Agent settings
+        {t('agentSettings')}
       </button>
     </div>
   )

@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 import type { EffectiveStandards, Part } from '@/api/design'
 import { Ltr, useMessages } from '@/i18n'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 import { THEME as FLOW_THEME } from '../workflows/flow-theme'
 
 type PartKind = EffectiveStandards['base']['parts'][number]
@@ -71,7 +71,7 @@ export function MapCanvas({parts,projectId,selected,allowed}: {
         </li>)}</ul>
       </article>},
     }))
-  },[parts,projectId,selected,heights])
+  },[parts,projectId,selected,heights,t])
   const laidOut = parts.every(part => heights[part.id] !== undefined)
   const edges = useMemo<Edge[]>(() => permissions.map(({from,to}) => ({
     id:`allowed:${from.id}:${to.id}`, source:from.id, target:to.id, focusable:false,

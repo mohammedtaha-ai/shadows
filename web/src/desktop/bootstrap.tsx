@@ -7,10 +7,13 @@ import {waitForReady,type ConnectionView} from './runtime'
 export async function prepareDesktop(connectionSettings:ReactNode):Promise<void>{
   const element=document.getElementById('root')
   if(!element)throw new Error('missing_root')
+  const arabic = document.documentElement.lang === 'ar'
+  const starting = arabic ? 'جارٍ تشغيل النواة المحلية…' : 'Starting local Core…'
+  const configure = arabic ? 'اضبط إعدادات النواة المحلية للمتابعة.' : 'Configure local Core to continue.'
   const root=createRoot(element)
   const render=(view:ConnectionView)=>root.render(<main className="mx-auto max-w-2xl p-8">
     <h1 className="mb-4 text-2xl">AYLUL</h1>
-    <p role="status" className="mb-4">{view.state==='starting'?'Starting local Core…':view.error??'Configure local Core to continue.'}</p>
+    <p role="status" className="mb-4">{view.state==='starting'?starting:view.error??configure}</p>
     {connectionSettings}
   </main>)
   try{

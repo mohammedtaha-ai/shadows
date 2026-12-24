@@ -2,7 +2,7 @@ import { getRouteApi, Link } from '@tanstack/react-router'
 import type { PlanDelivery, PlanTask } from '@/api/workflows'
 import type { ReactNode } from 'react'
 import { useMessages } from '@/i18n'
-import { tasksMessages } from './messages'
+import { tasksMessages } from '../tasks-messages'
 import { MockupReferences } from './mockup-references'
 
 type Scope = PlanDelivery['tasks'][number]['ownership']['reads'][number]

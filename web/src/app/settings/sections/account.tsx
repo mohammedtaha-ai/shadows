@@ -23,7 +23,7 @@ function NativeAccount() {
       .catch(() => { if (active) setError(t('checkFailed')) })
       .finally(() => { if (active) setBusy(false) })
     return () => { active = false }
-  }, [])
+  }, [t])
 
   async function action(kind: AuthAction) {
     if (busy) return

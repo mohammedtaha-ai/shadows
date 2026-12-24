@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { waitingQuery, type WaitingItem } from '@/api/design'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
-import { designMessages } from './messages'
+import { designMessages } from '../design-messages'
 
 export function WaitingLink({ projectId, kind }: {
   projectId: string
