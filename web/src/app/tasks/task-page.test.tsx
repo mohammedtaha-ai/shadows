@@ -494,6 +494,8 @@ describe('the task page', () => {
     await openDiff(a)
     await until(() => a.text().includes('first file line'))
     expect(a.text()).not.toContain('second file line')
+    const counts = a.button('Show diff for web/b.ts')!.querySelectorAll('span[dir="ltr"]')
+    expect(Array.from(counts, count => count.textContent)).toEqual(expect.arrayContaining(['+1', '-0']))
     await click(a.button('Show diff for web/b.ts'))
     await until(() => a.text().includes('second file line'))
     expect(a.text()).not.toContain('first file line')

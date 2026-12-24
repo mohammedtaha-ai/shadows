@@ -142,7 +142,8 @@ function Conversation({
   const c = useConversation(threadId, showHere, projectId)
   const activity = useActivityVisual(threadId, c)
   usePublishActivity(projectId, threadId, activity.state)
-  const voiceless = useSpokenReplies(c.entries.data, !c.known || c.running !== null)
+  const [talking, setTalking] = useState(false)
+  const voiceless = useSpokenReplies(c.entries.data, !c.known || c.running !== null, talking)
   // Open the session with the conversation so its menus are ready for the first message.
   const session = useSession(threadId)
   const carried = useCarriedSend(threadId)
@@ -336,6 +337,12 @@ function Conversation({
           agentProfile={configuredAgents.data?.agents.find(a => a.slug === thread?.profile && !a.deleted)?.slug}
           ring={<ContextRing usage={c.context} limits={limits} />}
           onStarted={c.started}
+          onTalkChange={setTalking}
+          heard={{
+            op: c.replyOperationId,
+            text: c.reply === null ? '' : c.reply.cuts.map(cut => cut.text).join('') + c.reply.tail,
+            done: c.running === null || c.reply?.live === false,
+          }}
           pointed={roleId === 'planner' ? pointed : null}
           inputRef={messageBox}
           // A task clicked while a different chip is being dismissed stays selected.

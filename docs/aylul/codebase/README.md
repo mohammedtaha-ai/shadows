@@ -11,9 +11,11 @@ Mobile and semantic project-context integration remain future paths.
 | Source | Owned job | Contract |
 | --- | --- | --- |
 | `.github/workflows/aylul.yml` | Desktop automated gate | Desktop job runs test typechecking (`apps/desktop/tsconfig.test.json`), top-level Node tests, companion unit/source-boundary and production-boundary suites plus native/hook/sidecar checks; separate Windows companion browser job installs Chrome; `RECORD_PURPLE`, `EXPORT_COLORS` and native acceptance scripts stay opt-in; shared-main native parity runs in the root web CI job |
-| `apps/desktop/src-tauri/tests/architecture/` | Shrinking native ownership ratchet | `docs/aylul/native/specs/2026-10-26-desktop-architecture-design.md`; exact baseline, accessor-owner fixtures and guard/grant/wrapper surface parity; scanner behavior in its README |
+| `apps/desktop/src-tauri/src/browser/` | The browser pane: web pages in web views of their own over the place the web panel leaves; which addresses they reach, their picture, and sharing them with the agent on Windows | Pages have no capability (`tests/native-acl.test.mjs`) |
+| `apps/desktop/src-tauri/src/browser/marks.js`, `marks.rs` | The marks a person draws on a page: drawn beside it in a world it cannot see, read back within limits | `web/src/app/page-marks/` holds them until they are sent |
+| `apps/desktop/src-tauri/src/core_connection/programs.rs` | First run: the programs found on this machine and the configuration made of them | `crates/shadows-setup` finds them |
 | `apps/desktop/src-tauri/src/presence/appearance_tests.rs` | Opaque companion appearance regressions | Presence contract |
-| `apps/desktop/src-tauri/src/presence/core_client/` | The companion's only Core HTTP client: blocking binding reads and submission writes, async observer reads and SSE | Presence contract; the architecture ratchet refuses `reqwest` elsewhere in the companion |
+| `apps/desktop/src-tauri/src/presence/core_client/` | The companion's only Core HTTP client: blocking binding reads and submission writes, async observer reads and SSE | Presence contract |
 | `apps/desktop/src-tauri/src/presence/send.rs` | Captured companion submission admission | Presence contract; a newer selection owns binding publication |
 | `apps/desktop/src-tauri/src/presence/send_fixture.rs` | Scripted submission HTTP server | Presence contract; test-only |
 | `apps/desktop/src-tauri/src/presence/send_tests.rs` | Submission admission regressions | Presence contract |
@@ -68,6 +70,8 @@ Mobile and semantic project-context integration remain future paths.
 | `apps/desktop/tests/companion/persona.spec.ts` | Companion character browser acceptance | Companion contract; two pages stand in for the two native windows |
 | `apps/desktop/src/features/companion/` | Compact desktop character/gestures plus reusable presence, procedural Canvas renderer and explicit drawing permission | Colocated `contract.yaml`; excludes separately owned studio |
 | `apps/desktop/src/features/companion/studio/` | Development-only scenes, controlled simulations and PNG export | Colocated `contract.yaml`; excluded from parent scope |
+| `apps/desktop/src-tauri/src/open_url.rs` | Hand a validated external URL to the operating system | Composition contract |
+| `apps/desktop/src-tauri/src/browser/` | Manage isolated browser tabs beside the chat | Colocated `contract.yaml` |
 | `apps/desktop/src-tauri/src/lib.rs` | Register native lifetime adapters | Composition contract |
 | `apps/desktop/src-tauri/src/app.rs` | Assemble the nine native owners with explicit window handles and live close/tray callbacks | `src-tauri/src/contract.yaml` |
 | `apps/desktop/src-tauri/build.rs` | Generate native command permissions | Composition contract; Windows tests declare Common Controls v6 |

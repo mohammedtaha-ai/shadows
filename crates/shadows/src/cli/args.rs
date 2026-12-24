@@ -24,17 +24,17 @@ enum Commands {
         db: PathBuf,
         #[arg(long, default_value = "127.0.0.1:4318")]
         bind: SocketAddr,
-        /// Absolute path to Claude Code. SHADOWS_HARNESS is also explicit
-        /// configuration; a bare name would be resolved through PATH.
+        /// Absolute path to Claude Code, or SHADOWS_HARNESS. Found by itself when left out.
         #[arg(long, env = "SHADOWS_HARNESS", value_parser = parse_harness)]
-        harness: PathBuf,
-        /// Absolute path to the Node.js runtime used for the ACP adapter.
+        harness: Option<PathBuf>,
+        /// Absolute path to Node.js, which runs the ACP adapter. Found by itself when left out.
         #[arg(long, value_parser = parse_harness)]
-        node: PathBuf,
-        /// Absolute entry point of the installed, pinned ACP adapter.
+        node: Option<PathBuf>,
+        /// Absolute entry point of the pinned ACP adapter. Found by itself when left out.
         #[arg(long, value_parser = parse_harness)]
-        adapter: PathBuf,
-        /// Absolute path to the native Codex executable.
+        adapter: Option<PathBuf>,
+        /// Absolute path to the native Codex executable. Left out, Codex is used when it is
+        /// found and `codex-home`, beside the database, is signed in.
         #[arg(long, requires = "codex_home", value_parser = parse_codex)]
         codex: Option<PathBuf>,
         /// Dedicated Shadows Codex home with an existing ChatGPT sign-in.
@@ -111,14 +111,22 @@ impl Cli {
                 desktop_configuration,
             } => {
                 let data_dir = config::data_dir(&db);
+                let programs = super::programs::Programs {
+                    harness,
+                    node,
+                    adapter,
+                    codex: codex.zip(codex_home),
+                }
+                .complete(&data_dir)?;
+                let (codex, codex_home) = programs.codex.unzip();
                 // Held until serve returns, so the file log is flushed.
                 let log = crate::tracing::init(self.verbose, debug.then_some(data_dir.as_path()))?;
                 super::serve(Config {
                     db_path: db,
                     bind,
-                    node_path: node,
-                    adapter_path: adapter,
-                    harness_path: harness,
+                    node_path: programs.node,
+                    adapter_path: programs.adapter,
+                    harness_path: programs.harness,
                     codex_path: codex,
                     codex_home,
                     debug_log: log.as_ref().map(|l| l.path().to_path_buf()),

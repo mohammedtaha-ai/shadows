@@ -8,6 +8,8 @@ use super::Findings;
 
 // Longest module prefix wins; private account primitives remain in Account.
 const OWNERS: &[(&str, &str)] = &[
+    ("open_url", "composition"),
+    ("browser", "Browser"),
     ("core_connection", "CoreConnection"),
     ("presence", "Companion"),
     ("windows::companion", "CompanionWindow"),
@@ -26,6 +28,7 @@ const OWNERS: &[(&str, &str)] = &[
 
 const EDGES: &[(&str, &str)] = &[
     ("commands", "composition"),
+    ("Browser", "CoreConnection"),
     ("Companion", "CoreConnection"),
     ("Companion", "CompanionWindow"),
     ("Companion", "Navigation"),
@@ -35,6 +38,7 @@ const EDGES: &[(&str, &str)] = &[
 
 // Lifecycle owners and OS adapters are composition dependencies; DTOs are ordinary values.
 const SERVICES: &[&str] = &[
+    "browser::Browser",
     "core_connection::Connection",
     "presence::Presence",
     "presence::watcher::PresenceWatcher",
@@ -50,6 +54,10 @@ const SERVICES: &[&str] = &[
 ];
 
 pub(super) fn owner(module: &str) -> Option<&'static str> {
+    // These are imports from the Windows SDK crate, not the desktop windows module.
+    if module.starts_with("windows::Win32::") || module.starts_with("windows::core::") {
+        return None;
+    }
     OWNERS
         .iter()
         .filter(|(prefix, _)| {

@@ -1,6 +1,8 @@
 // Structured fields edit the same OpenAPI document as the JSON view.
 import { useState } from 'react'
+import { cn } from 'cn'
 import { Button } from '@/components/ui/button'
+import { fieldClass } from '@/components/ui/input'
 import { Ltr, useMessages } from '@/i18n'
 import { object } from './agreement-document'
 import { agreementsMessages } from './messages'
@@ -16,7 +18,7 @@ export function OperationsEditor({ value, onChange, readOnly, onValidity }: {
   const update = (oldPath: string, verb: string, op: Record<string, unknown>) =>
     onChange({ ...doc, paths: { ...paths, [oldPath]: { ...object(paths[oldPath]), [verb]: op } } })
   return <section className="space-y-3" aria-label={t('httpOperations')}>
-    <h3 className="font-medium">{t('httpOperations')}</h3>
+    <h3 className="text-sm font-semibold">{t('httpOperations')}</h3>
     {Object.entries(paths).flatMap(([url, item]) => methods.flatMap(verb => {
       const raw = object(item)[verb]
       if (raw === undefined) return []
@@ -32,7 +34,7 @@ export function OperationsEditor({ value, onChange, readOnly, onValidity }: {
           onChange({ ...doc, paths: nextPaths })
         }} />}
         <p className="text-xs text-faint-foreground">{t('operationId', { id: String(op['x-shadows-operation-id'] ?? t('identityMissing')) })}</p>
-        <label className="block">{t('description')}<textarea className="w-full rounded border border-border p-2"
+        <label className="block text-sm">{t('description')}<textarea dir="auto" className={cn(fieldClass, 'mt-1 block')}
           aria-label={t('opDescription', { verb, url })} disabled={readOnly} value={String(op.description ?? '')}
           onChange={e => update(url, verb, { ...op, description: e.target.value })} /></label>
         {(['parameters', 'requestBody', 'responses', 'security'] as const).map(field => <JsonField
@@ -47,10 +49,10 @@ export function OperationsEditor({ value, onChange, readOnly, onValidity }: {
         }}>{t('removeOperation')}</Button>}
       </article>]
     }))}
-    {!readOnly && <div className="flex gap-2">
-      <select aria-label={t('newOperationMethod')} dir="ltr" value={method} onChange={e => setMethod(e.target.value)}>
+    {!readOnly && <div className="flex flex-wrap gap-2">
+      <select className={cn(fieldClass, 'w-auto')} aria-label={t('newOperationMethod')} dir="ltr" value={method} onChange={e => setMethod(e.target.value)}>
         {methods.map(m => <option key={m}>{m}</option>)}</select>
-      <input className="rounded border border-border p-2" dir="ltr" aria-label={t('newOperationPath')} value={path}
+      <input className={cn(fieldClass, 'w-auto min-w-0 flex-1 font-mono')} dir="ltr" aria-label={t('newOperationPath')} value={path}
         onChange={e => setPath(e.target.value)} />
       <Button variant="outline" disabled={!path.startsWith('/') || object(paths[path])[method] !== undefined}
         onClick={() => update(path, method, { 'x-shadows-operation-id': crypto.randomUUID(),
@@ -68,10 +70,10 @@ function OperationAddress({ path, method, occupied, onMove }: {
 }) {
   const t = useMessages(agreementsMessages)
   const [nextPath, setPath] = useState(path), [nextMethod, setMethod] = useState(method)
-  return <div className="flex gap-2">
-    <select aria-label={t('operationMethod', { method, path })} dir="ltr" value={nextMethod} onChange={e => setMethod(e.target.value)}>
+  return <div className="flex flex-wrap gap-2">
+    <select className={cn(fieldClass, 'w-auto')} aria-label={t('operationMethod', { method, path })} dir="ltr" value={nextMethod} onChange={e => setMethod(e.target.value)}>
       {methods.map(m => <option key={m}>{m}</option>)}</select>
-    <input className="rounded border border-border p-2" dir="ltr" aria-label={t('operationPath', { method, path })} value={nextPath}
+    <input className={cn(fieldClass, 'w-auto min-w-0 flex-1 font-mono')} dir="ltr" aria-label={t('operationPath', { method, path })} value={nextPath}
       onChange={e => setPath(e.target.value)} />
     <Button size="sm" variant="outline" disabled={!nextPath.startsWith('/') || occupied(nextPath, nextMethod) ||
       (nextPath === path && nextMethod === method)} onClick={() => onMove(nextPath, nextMethod)}>{t('changeAddress')}</Button>
@@ -85,7 +87,7 @@ function JsonField({ label, value, onChange, disabled, onValidity }: {
   const [error, setError] = useState('')
   const [draft, setDraft] = useState<string | null>(null)
   return <label className="block text-sm">{label}
-    <textarea dir="ltr" className="block min-h-20 w-full rounded border border-border p-2 font-mono text-xs"
+    <textarea dir="ltr" className={cn(fieldClass, 'mt-1 block min-h-16 font-mono text-xs')}
       aria-label={label} disabled={disabled} value={draft ?? JSON.stringify(value ?? null, null, 2)}
       onChange={e => {
         setDraft(e.target.value)

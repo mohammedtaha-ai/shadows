@@ -7,5 +7,6 @@ export const capabilities = {
   get tray(): boolean { return isDesktop() },
   get accountLogin(): boolean { return isDesktop() },
   get windowPreferences(): boolean { return isDesktop() },
+  get browser(): boolean { return isDesktop() },
   get hashRouting(): boolean { return isDesktop() },
 }

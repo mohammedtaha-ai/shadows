@@ -151,6 +151,7 @@ impl Sessions {
             extensions: extensions.clone(),
             environment: owners.environment.clone(),
             data: config.catalog_root.clone(),
+            browser: super::desktop_browser::DesktopBrowser::default(),
         };
         let sessions = Arc::new(Self {
             owners,

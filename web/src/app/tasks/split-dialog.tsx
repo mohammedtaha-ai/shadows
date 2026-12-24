@@ -73,9 +73,9 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
   const rows = (list: Piece[], from: number) => <ul className="space-y-1">
     {list.map(piece => <li key={`${piece.kind}-${piece.id}`} className="flex items-center gap-2 text-xs">
       <span className="w-16 shrink-0 text-faint-foreground">{t(KIND[piece.kind])}</span>
-      <span dir="auto" title={piece.text} className={`min-w-0 flex-1 truncate ${piece.kind === 'acceptance' ? '' : 'font-mono'}`}>{piece.text}</span>
+      <span dir="auto" title={piece.text} className={`min-w-0 flex-1 truncate max-sm:break-all max-sm:whitespace-normal ${piece.kind === 'acceptance' ? '' : 'font-mono'}`}>{piece.text}</span>
       <select aria-label={t('movePiece', { piece: piece.text })} value={from} onChange={event => move(piece, Number(event.target.value))}
-        className="shrink-0 rounded-md border border-border bg-background px-1 py-0.5 text-2xs text-muted-foreground">
+        className="shrink-0 rounded-md border border-input bg-input-background px-1 py-0.5 text-2xs text-muted-foreground">
         {parts.map((_, i) => <option key={i} value={i}>{label(i)}</option>)}
         <option value={-1}>{t('closingStep')}</option>
       </select>
@@ -84,7 +84,7 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
 
   return <>
     <DialogHeader>
-      <DialogTitle dir="auto">{t('splitTitle', { task: taskLabel(task.number), title: task.title })}</DialogTitle>
+      <DialogTitle dir="auto" className="pe-8">{t('splitTitle', { task: taskLabel(task.number), title: task.title })}</DialogTitle>
       <DialogDescription>
         {t('splitAbout')}
       </DialogDescription>
@@ -101,7 +101,7 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
         <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setEdited([...parts, draft({ title: '' })])}>{t('addPart')}</Button>
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pe-1">
-        {parts.map((part, at) => <section key={at} aria-label={label(at)} className="rounded-lg border border-border p-3">
+        {parts.map((part, at) => <section key={at} aria-label={label(at)} className="rounded-xl border border-border bg-muted/40 p-3">
           <div className="mb-2 flex items-center gap-2">
             <span className="font-mono text-xs font-semibold text-accent-line">{label(at)}</span>
             <Input dir="auto" aria-label={t('nameOfPart', { part: label(at) })} placeholder={t('namePart')} value={part.title} onChange={event => change(at, { title: event.target.value })} className="h-8" />
@@ -120,7 +120,7 @@ export function SplitDialog({ plan, task, onDone }: { plan: Plan; task: PlanTask
             </label>)}
           </fieldset>}
         </section>)}
-        <section aria-label={t('closingStep')} className="rounded-lg border border-dashed border-border p-3">
+        <section aria-label={t('closingStep')} className="rounded-xl border border-dashed border-border p-3">
           <h3 className="mb-1 text-xs font-semibold">{taskLabel(task.number)} · {t('closingStep')}</h3>
           <p className="mb-2 text-xs text-muted-foreground">{t('closingAbout')}</p>
           {rows(all.filter(piece => !parts.some(part => holds(part, piece))), -1)}

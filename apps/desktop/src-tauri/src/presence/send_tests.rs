@@ -161,6 +161,7 @@ fn explicit_retry_reconciles_same_configuration_after_verified_runtime_restart()
             origin: api.origin.clone(),
             configuration_id: CONFIG.into(),
             runtime_id: T1.into(),
+            desktop_token: None,
         },
     );
     api.state.lock().unwrap().runtime_changed = true;

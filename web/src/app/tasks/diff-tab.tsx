@@ -51,8 +51,8 @@ function Files({ attemptId }: { attemptId: string }) {
               className="flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 bg-muted/25 px-4 py-3 text-start transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-expanded:bg-accent-line/10">
               <FileCode2 aria-hidden className="size-4 shrink-0 text-accent-line" />
               <span dir="ltr" className="min-w-0 flex-1 break-all font-mono font-medium text-foreground">{file.path}</span>
-              <span className="font-mono text-success">+{file.added}</span>
-              <span className="font-mono text-destructive-foreground">-{file.removed}</span>
+              <span dir="ltr" className="font-mono text-success">+{file.added}</span>
+              <span dir="ltr" className="font-mono text-destructive-foreground">-{file.removed}</span>
               <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                 {expanded ? t('diffHide') : t('diffShow')}
                 <ChevronDown aria-hidden className={`size-4 ${expanded ? 'rotate-180' : ''}`} />

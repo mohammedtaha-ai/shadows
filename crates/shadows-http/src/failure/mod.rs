@@ -211,7 +211,9 @@ impl Failure {
                 ErrorCode::QueuedMessageGone | ErrorCode::ContextNotCarried => {
                     StatusCode::NOT_FOUND
                 }
+                ErrorCode::SpeechProviderFailed => StatusCode::BAD_GATEWAY,
                 ErrorCode::ThreadBusy
+                | ErrorCode::SpeechNotConfigured
                 | ErrorCode::QueuedNoticeKept
                 | ErrorCode::HarnessLocked
                 | ErrorCode::ProjectHasThreads

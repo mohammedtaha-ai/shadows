@@ -8,6 +8,7 @@ import { daemonOrigin } from '@/api/daemon-origin'
 import * as errors from '@/api/error'
 import * as streams from '@/api/streams'
 import { capabilities } from '@/api/version'
+import { capabilities as desktop } from '@/desktop/capabilities'
 import { MAX_KEYS, PortClient, StreamConnection, streamApi, viewOf, type Kind } from './shared-connection'
 import type { EventSourceLike } from './thread-stream'
 
@@ -53,7 +54,9 @@ class Chosen implements Transport {
 }
 
 function startWorker(): SharedWorker | undefined {
-  if (typeof SharedWorker === 'undefined') return undefined
+  // The desktop is one page, with nobody to share with, and its web view does not start a shared
+  // worker from the app's own files, nor say so.
+  if (typeof SharedWorker === 'undefined' || desktop.localCore) return undefined
   try {
     // The name carries the daemon origin the page was configured with.
     return new SharedWorker(new URL('./shared-connection.worker.ts', import.meta.url),

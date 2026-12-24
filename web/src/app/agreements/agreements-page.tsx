@@ -4,7 +4,11 @@ import { Link, useParams, useSearch, useNavigate } from '@tanstack/react-router'
 import { useRef, useState } from 'react'
 import { startAgreement } from '@/api/agreements'
 import { agreementKeys, agreementsQuery, agreementQuery, saveAgreementAnswer } from '@/api/agreements'
+import { cn } from 'cn'
+import { Plus, ScrollText } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { fieldClass } from '@/components/ui/input'
+import { Nothing, rowClass } from '../home/section'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ProjectPageFrame } from '@/app/project/page-frame'
 import { ErrorLine } from '../error-line'
@@ -42,23 +46,29 @@ function AgreementsView({ projectId, id, number }: { projectId: string; id?: str
   return <ProjectPageFrame projectId={projectId} page="contracts">
     {list.isError && <ErrorLine error={list.error} />}
     {list.isPending && <SkeletonContent label={t('contractsLoading')} />}
-    <nav className="flex flex-wrap gap-4" aria-label={t('contracts')}>{list.data?.map(v =>
-      <Link key={v.agreement_id} to="/projects/$projectId/agreements" params={{ projectId }}
-        search={{ agreement: v.agreement_id }}>{v.content.capability} · v{v.version} · {stateText(t, v.state)}</Link>)}</nav>
-    <div className="flex gap-2"><input className="rounded border border-border p-2" dir="auto" aria-label={t('newContractName')}
+    <div className="flex flex-wrap items-center gap-2"><input className={cn(fieldClass, 'w-60 max-sm:w-full')} dir="auto" aria-label={t('newContractName')}
       value={title} disabled={start.isPending || start.isError} onChange={e => setTitle(e.target.value)} />
-      <Button onClick={() => start.mutate('new')} disabled={start.isPending}>{t('newContract')}</Button></div>
+      <Button size="lg" variant={id === undefined ? 'default' : 'outline'} onClick={() => start.mutate('new')} disabled={start.isPending}><Plus aria-hidden />{t('newContract')}</Button></div>
+    {list.data?.length === 0 && <Nothing>{t('noContracts')}</Nothing>}
+    {(list.data?.length ?? 0) > 0 && <nav className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card" aria-label={t('contracts')}>{list.data?.map(v =>
+      <Link key={v.agreement_id} to="/projects/$projectId/agreements" params={{ projectId }}
+        search={{ agreement: v.agreement_id }} aria-current={v.agreement_id === id ? 'page' : undefined}
+        className={cn(rowClass, 'aria-[current=page]:bg-muted')}>
+        <ScrollText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+        <span dir="auto" className="min-w-0 flex-1 truncate text-sm font-medium">{v.content.capability}</span>
+        <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold', v.state === 'Agreed' ? 'bg-success/15 text-success' : 'bg-warning/15 text-warning')}>v{v.version} · {stateText(t, v.state)}</span>
+      </Link>)}</nav>}
     {start.isError && <ErrorLine error={start.error} />}
     {selected.isError && <ErrorLine error={selected.error} />}
     {id !== undefined && selected.isPending && <SkeletonContent label={t('contractLoading')} layout="form" />}
     {selected.data && <>
-      <label>{t('version')}<select aria-label={t('contractVersion')} value={selected.data.version} onChange={e => {
+      <label className="flex items-center gap-2 text-sm text-muted-foreground">{t('version')}<select className={cn(fieldClass, 'w-auto')} aria-label={t('contractVersion')} value={selected.data.version} onChange={e => {
         void navigate({ to: '/projects/$projectId/agreements', params: { projectId },
           search: { agreement: id, version: Number(e.target.value) } })
       }}>{Array.from({ length: list.data?.find(v => v.agreement_id === id)?.version ?? selected.data.version }, (_, i) =>
         <option key={i + 1} value={i + 1}>v{i + 1}</option>)}</select></label>
       {selected.data.state === 'Agreed' && <div className="flex gap-2">
-        <input className="rounded border border-border p-2" dir="auto" aria-label={t('changeReason')} value={reason}
+        <input className={cn(fieldClass, 'min-w-0 flex-1')} dir="auto" aria-label={t('changeReason')} value={reason}
           disabled={start.isPending || start.isError} onChange={e => setReason(e.target.value)} placeholder={t('changeReasonPlaceholder')} />
         <Button disabled={!reason.trim() || start.isPending} onClick={() => start.mutate('continue')}>{t('startNextDraft')}</Button>
       </div>}

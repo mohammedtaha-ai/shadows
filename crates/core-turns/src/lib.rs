@@ -263,7 +263,8 @@ impl Turns {
         turn: SendTurn,
         begun_by: BegunBy,
     ) -> Result<OperationId, TurnsError> {
-        self.send_inner(thread_id, turn, None, true, begun_by).await
+        // Boxed here and in `send_with`: a turn's future is large, and callers hold it in theirs.
+        Box::pin(self.send_inner(thread_id, turn, None, true, begun_by)).await
     }
 
     /// Who the work asked for inside turn `asked_by` acts for: whom that turn does. With no
@@ -285,8 +286,7 @@ impl Turns {
         dequeue: Option<Dequeued>,
         begun_by: BegunBy,
     ) -> Result<OperationId, TurnsError> {
-        self.send_inner(thread_id, turn, dequeue, false, begun_by)
-            .await
+        Box::pin(self.send_inner(thread_id, turn, dequeue, false, begun_by)).await
     }
 
     async fn send_inner(

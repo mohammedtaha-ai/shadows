@@ -261,7 +261,13 @@ fn grants(
         if cap.get("local").and_then(|v| v.as_bool()) == Some(false) {
             continue;
         }
-        for window in cap["windows"].as_array().expect("capability windows") {
+        let targets = match (cap.get("windows"), cap.get("webviews")) {
+            (Some(labels), None) | (None, Some(labels)) => {
+                labels.as_array().expect("capability labels")
+            }
+            _ => panic!("expected exactly one target scope"),
+        };
+        for window in targets {
             for permission in cap["permissions"]
                 .as_array()
                 .expect("capability permissions")

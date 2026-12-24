@@ -1,0 +1,9 @@
+name: browser
+version: 1
+source: apps/desktop/src-tauri/src/browser
+owns: Native web views alongside the conversation
+rules:
+  - Browser commands require the main webview. Child pages never inherit main actions.
+  - Web navigation rejects the application origin and non-web URLs.
+  - Page marks enter the composer through the trusted application shell.
+  - Browser sharing reports its status to the local Core connection.

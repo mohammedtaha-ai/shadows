@@ -25,12 +25,17 @@ const exceptions = new Set<string>([
   'app/conversation/focus-chip.tsx | T', // Stable reference identifier
   'app/conversation/recheck-notice.tsx | T', // Stable reference identifier
   'app/daemon-status.tsx | --allow-origin', // Command syntax
-  'app/daemon-status.tsx | shadows serve --harness &lt;path to claude.exe&gt;', // Command syntax
+  'app/daemon-status.tsx | shadows serve', // Command syntax
+  'app/desktop/found-programs.tsx | CODEX_HOME', // Environment variable
+  'app/desktop/found-programs.tsx | codex login', // CLI command
+  'app/settings/sections/voice.tsx | uv run scripts/local-voice.py', // CLI command
+  'app/voice/dictation-parts.tsx | uv run scripts/local-voice.py', // CLI command
+  'app/settings/sections/voice.tsx | English', // Language autonym
   'app/design-handoff.tsx | T', // Stable reference identifier
   'app/design-handoff.tsx | · v', // Stable reference identifier
   'app/design/identity-board.tsx | Cancel', // Sample of the project's own look, shown in both scripts
-  'app/design/identity-board.tsx | New field report', // Sample of the project's own look, shown in both scripts
-  'app/design/identity-board.tsx | Report 124 was sent and waits for review.', // Sample of the project's own look, shown in both scripts
+  'app/design/identity-board.tsx | Aa', // Sample of the project's own look, shown in both scripts
+  'app/design/identity-board.tsx | Where is the problem?', // Sample of the project's own look, shown in both scripts
   'app/design/identity-board.tsx | Send report', // Sample of the project's own look, shown in both scripts
   'app/design/part-editor.tsx | · T', // Stable reference identifier
   'app/design/parts-view.tsx | T', // Stable reference identifier

@@ -181,6 +181,7 @@ pub(super) fn fixture(bound: bool) -> (Api, tempfile::TempDir, Arc<Presence>) {
             origin: api.origin.clone(),
             configuration_id: CONFIG.into(),
             runtime_id: T2.into(),
+            desktop_token: None,
         },
     );
     let p = Presence::new(root.path().into(), connection);

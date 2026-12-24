@@ -19,6 +19,8 @@ pub struct Receipt {
     pub origin: String,
     pub database: PathBuf,
     pub process: ProcessIdentity,
+    #[serde(default)]
+    pub desktop_token: Option<String>,
 }
 #[derive(Serialize, Deserialize)]
 struct Pending {
@@ -96,8 +98,61 @@ fn verify(
         origin: config.origin.clone(),
         configuration_id: config.configuration_id.clone(),
         runtime_id: identity.runtime_id,
+        desktop_token: receipt.desktop_token.clone(),
     })
 }
+/// What Core keeps of this program's environment: its own system's, and how the person's
+/// network is reached. A key of theirs is not among them.
+const INHERITED: [&str; 31] = [
+    "SystemRoot",
+    "SystemDrive",
+    "ComSpec",
+    "PATHEXT",
+    "PATH",
+    "USERPROFILE",
+    "HOME",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "USERNAME",
+    "USER",
+    "SHELL",
+    "LANG",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "ProgramFiles",
+    "ProgramFiles(x86)",
+    "ProgramData",
+    "NUMBER_OF_PROCESSORS",
+    "PROCESSOR_ARCHITECTURE",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "NODE_EXTRA_CA_CERTS",
+    "SSL_CERT_FILE",
+    "SSL_CERT_DIR",
+    "XDG_RUNTIME_DIR",
+];
+
+/// `path` with the folders of these programs: an app started from the desktop does not have the
+/// shell's own, and Core starts `npx` and `git` by name.
+fn with_programs(path: &str, programs: [&Path; 2]) -> String {
+    let mut folders: Vec<PathBuf> = std::env::split_paths(path).collect();
+    for folder in programs.iter().filter_map(|program| program.parent()) {
+        let folder = dunce::simplified(folder).to_path_buf();
+        if !folders.contains(&folder) {
+            folders.push(folder);
+        }
+    }
+    std::env::join_paths(folders)
+        .ok()
+        .and_then(|joined| joined.into_string().ok())
+        .unwrap_or_else(|| path.to_owned())
+}
+
 pub fn ensure_running(
     config: &LaunchConfig,
     root: &Path,
@@ -140,7 +195,7 @@ pub fn ensure_running(
         // SQLite interprets the verbatim Windows prefix as URL query syntax.
         // Simplify only safe canonical paths at the CLI boundary.
         let text = |path: &Path| dunce::simplified(path).to_string_lossy().into_owned();
-        let args = vec![
+        let mut args = vec![
             "serve".into(),
             "--db".into(),
             text(&config.db),
@@ -159,27 +214,23 @@ pub fn ensure_running(
             "--desktop-configuration".into(),
             config.configuration_id.clone(),
         ];
-        let allowed = [
-            "SystemRoot",
-            "SystemDrive",
-            "ComSpec",
-            "PATHEXT",
-            "PATH",
-            "USERPROFILE",
-            "HOME",
-            "APPDATA",
-            "LOCALAPPDATA",
-            "TEMP",
-            "TMP",
-        ];
-        let env = allowed
-            .into_iter()
-            .filter_map(|key| {
-                std::env::var(key)
-                    .ok()
-                    .map(|value| (key.to_string(), value))
-            })
+        if let Some((codex, home)) = config.codex.as_ref().zip(config.codex_home.as_ref()) {
+            args.extend([
+                "--codex".into(),
+                text(codex),
+                "--codex-home".into(),
+                text(home),
+            ]);
+        }
+        let mut env: Vec<(String, String)> = std::env::vars()
+            .filter(|(name, _)| INHERITED.iter().any(|kept| kept.eq_ignore_ascii_case(name)))
             .collect();
+        if let Some((_, path)) = env
+            .iter_mut()
+            .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+        {
+            *path = with_programs(path, [&config.node, &config.harness]);
+        }
         let process = spawn_persistent(ProcessSpec {
             executable: config.executable.clone(),
             args,

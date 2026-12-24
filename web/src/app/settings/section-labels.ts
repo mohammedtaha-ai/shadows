@@ -5,7 +5,7 @@ import { settingsMessages } from './messages'
 import type { SectionGroup } from './sections'
 
 const SECTION_KEYS = {
-  account: 'sectionAccount', general: 'sectionGeneral', providers: 'sectionProviders', clis: 'sectionClis', agents: 'sectionAgents',
+  account: 'sectionAccount', general: 'sectionGeneral', providers: 'sectionProviders', voice: 'sectionVoice', clis: 'sectionClis', agents: 'sectionAgents',
   'external-agents': 'sectionExternalAgents', code: 'sectionCode', usage: 'sectionUsage', advanced: 'sectionAdvanced',
   window: 'sectionWindow',
 } as const

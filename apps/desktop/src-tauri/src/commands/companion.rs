@@ -28,7 +28,7 @@ pub fn allowed_caller(label: &str, command: &str) -> bool {
         _ => false,
     }
 }
-pub(super) fn guard(window: &tauri::WebviewWindow, name: &str) -> Result<(), String> {
+pub(super) fn guard(window: &tauri::Webview, name: &str) -> Result<(), String> {
     if !allowed_caller(window.label(), name) {
         return Err("surface_refused".into());
     }
@@ -37,15 +37,18 @@ pub(super) fn guard(window: &tauri::WebviewWindow, name: &str) -> Result<(), Str
             .app_handle()
             .get_webview_window("companion")
             .ok_or("surface_refused")?;
-        if window.hwnd().ok() != current.hwnd().ok() {
+        #[cfg(windows)]
+        if window.window().hwnd().ok() != current.hwnd().ok() {
             return Err("surface_refused".into());
         }
+        #[cfg(not(windows))]
+        let _ = current;
     }
     Ok(())
 }
 #[tauri::command]
 pub async fn companion_panel(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     open: bool,
 ) -> Result<CompanionState, String> {
@@ -54,7 +57,7 @@ pub async fn companion_panel(
 }
 #[tauri::command]
 pub async fn answer_companion_permission(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     thread_id: String,
     request_id: String,
@@ -69,7 +72,7 @@ pub async fn answer_companion_permission(
 }
 #[tauri::command]
 pub async fn companion_state(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
 ) -> Result<CompanionState, String> {
     guard(&window, "companion_state")?;
@@ -81,7 +84,7 @@ pub async fn companion_state(
 }
 #[tauri::command]
 pub async fn companion_send(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     submission: crate::presence::Submission,
 ) -> Result<crate::presence::Sent, String> {
@@ -93,7 +96,7 @@ pub async fn companion_send(
 }
 #[tauri::command]
 pub async fn companion_input(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     open: bool,
 ) -> Result<CompanionState, String> {
@@ -106,7 +109,7 @@ pub async fn companion_input(
 }
 #[tauri::command]
 pub async fn companion_ready(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
 ) -> Result<CompanionState, String> {
     guard(&window, "companion_ready")?;
@@ -118,7 +121,7 @@ pub async fn companion_ready(
 }
 #[tauri::command]
 pub async fn companion_failed(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
 ) -> Result<CompanionState, String> {
     guard(&window, "companion_failed")?;
@@ -130,7 +133,7 @@ pub async fn companion_failed(
 }
 #[tauri::command]
 pub async fn set_companion_visible(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     visible: bool,
 ) -> Result<CompanionState, String> {
@@ -143,7 +146,7 @@ pub async fn set_companion_visible(
 }
 #[tauri::command]
 pub async fn set_companion_paused(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     paused: bool,
 ) -> Result<CompanionState, String> {
@@ -155,13 +158,13 @@ pub async fn set_companion_paused(
     .await
 }
 #[tauri::command]
-pub async fn drag_companion(window: tauri::WebviewWindow) -> Result<(), String> {
+pub async fn drag_companion(window: tauri::Webview) -> Result<(), String> {
     guard(&window, "drag_companion")?;
     companion::on_ui(window.app_handle().clone(), companion::drag).await
 }
 #[tauri::command]
 pub async fn open_main_from_companion(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     target: Option<String>,
 ) -> Result<(), String> {

@@ -158,6 +158,7 @@ mistyped fields are rejected by an adversarial in-memory source fixture.
 
 | Field | Type path |
 | --- | --- |
+| `browser` | `Arc<browser::Browser>` |
 | `core_connection` | `Arc<core_connection::Connection>` |
 | `companion` | `Arc<presence::Presence>` |
 | `companion_window` | `windows::companion::Store` |
@@ -167,3 +168,16 @@ mistyped fields are rejected by an adversarial in-memory source fixture.
 | `account` | `Arc<auth::AuthController>` |
 | `activity` | `Arc<sidecar::SidecarState>` |
 | `app_paths` | `app_paths::AppPaths` |
+
+## Browser and discovery integration
+
+The main capability is scoped to the main webview. A child view must never
+inherit this grant. Each browser command also checks the calling webview first.
+The inventory checks both layers. The browser depends on the Core connection.
+
+The integration baseline records 57 occurrences from the imported desktop
+code. They cover command state and registration, browser DTOs, setup access,
+external URL handoff, the browser-to-Core status client and a blocked URL in
+a test. These are exact occurrences, with no exceptions for caller checks
+or capability mismatches. Shrink the list as the adapters move behind their
+module interfaces.

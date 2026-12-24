@@ -37,6 +37,7 @@ use core_runs::Runs;
 use core_runtime::Runtime;
 use core_runtime::StopKind;
 use core_secrets::{KeySource, SecretKey, Secrets};
+use core_speech::SpeechService;
 use core_standards::Standards;
 use core_threads::Threads;
 use core_turns::{Bus, LiveHandles, Turns};
@@ -85,6 +86,10 @@ pub struct CoreParts {
          AYLUL provider configuration | \
          `crates/core-providers/src` | \
          `crates/core-providers/contract.yaml` |"]
+#[doc = " | `SpeechService` | \
+         the person's voice in and replies spoken aloud | \
+         `crates/core-speech/src` | \
+         `crates/core-speech/contract.yaml` |"]
 #[doc = " | `Agents` | \
          permanent AYLUL agent identities | \
          `crates/core-agents/src` | \
@@ -192,6 +197,7 @@ pub struct AppCore {
     storage: Arc<Storage>,
     secrets: Arc<Secrets>,
     providers: Arc<Providers>,
+    speech: Arc<SpeechService>,
     agents: Arc<Agents>,
     extensions: Arc<Extensions>,
     usage: Usage,
@@ -578,6 +584,7 @@ impl AppCore {
         );
         let messages = Messages::new(storage.clone(), agents.clone());
         Arc::new(AppCore {
+            speech: SpeechService::new(storage.clone(), secrets.clone()),
             providers,
             agents,
             extensions,
@@ -613,6 +620,10 @@ impl AppCore {
 
     pub fn providers(&self) -> &Providers {
         &self.providers
+    }
+
+    pub fn speech(&self) -> &SpeechService {
+        &self.speech
     }
 
     pub fn agents(&self) -> &Agents {

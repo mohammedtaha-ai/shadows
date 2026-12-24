@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { PendingImage } from './upload-images'
 import type { Attempt } from '@/api/command-id'
 import { ApiError, uncertain } from '@/api/error'
+import { dropMarks } from '@/app/page-marks'
 import type { ThreadPlanningAnchor } from '@/api/planning-context'
 
 export interface PendingAnchor {
@@ -43,6 +44,8 @@ function subscribeToAnchor(listener: () => void) {
 }
 
 export function carrySend(threadId: string, send: CarriedSend): void {
+  // The message carries its page marks in its words and images from here on.
+  if (send.text !== '') dropMarks()
   carried.set(threadId, send)
   if (send.anchor !== undefined) anchorListeners.forEach(listener => listener())
 }

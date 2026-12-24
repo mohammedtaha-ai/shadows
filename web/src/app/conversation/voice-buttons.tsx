@@ -2,7 +2,7 @@
 // what they say.
 
 import { cn } from 'cn'
-import { AudioLines, Mic } from 'lucide-react'
+import { Volume2, MicVocal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
@@ -17,7 +17,7 @@ export function DictationButton({ dictation, disabled }: { dictation: Dictation;
     <Button variant="ghost" size="icon-sm" aria-label={label} title={label} aria-pressed={dictation.listening}
       disabled={disabled} onClick={dictation.toggle}
       className={cn(dictation.listening && 'bg-accent text-accent-line motion-safe:animate-pulse')}>
-      <Mic aria-hidden className="size-4.5" />
+      <MicVocal aria-hidden className="size-4.5" />
     </Button>
   )
 }
@@ -30,7 +30,7 @@ export function ReadAloudButton({ className }: { className?: string }) {
   return (
     <Button variant="ghost" size="icon-sm" aria-label={label} title={label} aria-pressed={on} onClick={toggle}
       className={cn(on && 'bg-accent text-accent-line', className)}>
-      <AudioLines aria-hidden className="size-4.5" />
+      <Volume2 aria-hidden className="size-4.5" />
     </Button>
   )
 }

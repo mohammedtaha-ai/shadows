@@ -17,6 +17,7 @@ mod catalog;
 mod codex_check;
 mod commands;
 mod context_record;
+mod desktop_browser;
 mod executor;
 mod extension_home;
 mod fork;
@@ -83,6 +84,12 @@ pub struct Harness {
 }
 
 impl Harness {
+    /// The browser open in the desktop, or `None` when it closed; `false` refuses an address
+    /// that is not this machine's.
+    pub fn set_desktop_browser(&self, endpoint: Option<&str>) -> bool {
+        self.sessions.setups.add_ons.browser.set(endpoint)
+    }
+
     /// The open session's id before Turns has recorded it.
     pub async fn live_session_id(&self, thread: &ThreadId) -> Option<String> {
         self.sessions.live_session_id(thread).await

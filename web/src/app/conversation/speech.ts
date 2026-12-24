@@ -58,7 +58,7 @@ export function languageOf(text: string): 'ar' | 'en' {
 /** Reads each reply that lands while the conversation is open, once its turn has
  * ended. Answers true when reading is on and this device has no voice for the
  * last reply. */
-export function useSpokenReplies(entries: readonly ThreadEntry[] | undefined, running: boolean): boolean {
+export function useSpokenReplies(entries: readonly ThreadEntry[] | undefined, running: boolean, talking = false): boolean {
   const on = readAloud.useValue()
   const read = useRef<number | null>(null)
   const latest = entries?.findLast(entry => entry.kind === 'AgentMessage')
@@ -75,7 +75,8 @@ export function useSpokenReplies(entries: readonly ThreadEntry[] | undefined, ru
     }
     if (running || ordinal <= read.current) return
     read.current = ordinal
-    if (!on) return
+    // Talk already reads this turn sentence by sentence. Do not replay it when Talk ends.
+    if (!on || talking) return
     const voice = localVoice(language)
     if (voice === undefined) return
     window.speechSynthesis.cancel()
@@ -85,7 +86,7 @@ export function useSpokenReplies(entries: readonly ThreadEntry[] | undefined, ru
       utterance.lang = voice.lang
       window.speechSynthesis.speak(utterance)
     }
-  }, [loaded, running, ordinal, body, language, on])
+  }, [loaded, running, ordinal, body, language, on, talking])
   useEffect(() => () => window.speechSynthesis?.cancel(), [])
-  return on && body !== '' && voiceless
+  return on && !talking && body !== '' && voiceless
 }

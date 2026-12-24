@@ -2,6 +2,7 @@ import { defineMessages } from '@/i18n'
 
 export const agreementsMessages = defineMessages({
   en: {
+    noContracts: "No contract yet. Name the first one, or ask the Planner to draft what the parts promise each other.",
     // Statuses and roles
     stateDraft: 'Draft',
     stateAgreed: 'Agreed',
@@ -101,6 +102,7 @@ export const agreementsMessages = defineMessages({
     moreParts: 'More parts',
   },
   ar: {
+    noContracts: "لا توجد عقود بعد. سمّ العقد الأول أو اطلب من المخطّط صياغة التزامات الأجزاء تجاه بعضها.",
     stateDraft: 'مسوّدة',
     stateAgreed: 'معتمد',
     roleProvides: 'يوفّر',

@@ -55,6 +55,8 @@ struct Entry {
     /// The MCP server's name, which its tools carry.
     server: String,
     run: Run,
+    /// How it runs instead while the desktop has a browser open that it can work in.
+    in_open_browser: Option<InOpenBrowser>,
     /// Where to start it when the project lacks a file it reads: a folder Shadows writes.
     folder_without: Option<FolderWithout>,
     #[serde(default)]
@@ -77,6 +79,14 @@ struct Entry {
 struct Run {
     program: String,
     args: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InOpenBrowser {
+    /// Followed by the browser's Chrome DevTools address.
+    args: Vec<String>,
+    r#use: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -256,8 +266,17 @@ impl Entry {
         choice: &AddOnChoice,
         project: &Path,
         data: &Path,
+        browser: Option<&str>,
     ) -> std::io::Result<(String, Vec<String>)> {
-        let (program, mut args) = (self.run.program.clone(), self.args(choice));
+        let program = self.run.program.clone();
+        let mut args = match self.in_open_browser.as_ref().zip(browser) {
+            Some((open, address)) => {
+                let mut args = open.args.clone();
+                args.push(address.into());
+                args
+            }
+            None => self.args(choice),
+        };
         if let Some(without) = &self.folder_without
             && !project.join(&without.file).is_file()
         {
@@ -350,13 +369,14 @@ impl Extensions {
     }
 
     /// What a session of `role` opens with. `values` are the project's own, by name; each
-    /// server is given only the ones its entry names.
+    /// server is given only the ones its entry names. `browser` is the desktop's, while it is open.
     pub async fn opened_add_ons(
         &self,
         project: &ProjectId,
         role: AddOnRole,
         folder: &Path,
         data: &Path,
+        browser: Option<&str>,
         value: impl Fn(&str) -> Option<String>,
     ) -> Result<Vec<OpenedAddOn>, ExtensionsError> {
         let (_, choices) = self.store.add_on_choices(project).await?;
@@ -367,9 +387,12 @@ impl Extensions {
             };
             let missing = entry.missing();
             let server = if missing.is_empty() {
-                let (command, args) = entry.command(choice, folder, data).map_err(|error| {
-                    ExtensionsError::Invalid(format!("{}: {error}", entry.name))
-                })?;
+                let (command, args) =
+                    entry
+                        .command(choice, folder, data, browser)
+                        .map_err(|error| {
+                            ExtensionsError::Invalid(format!("{}: {error}", entry.name))
+                        })?;
                 let network = std::env::vars()
                     .filter(|(name, _)| NETWORK.contains(&name.to_ascii_uppercase().as_str()));
                 let secrets = entry
@@ -391,15 +414,36 @@ impl Extensions {
                 name: entry.name.clone(),
                 server,
                 asks: entry.asks,
-                about: entry.r#use.clone(),
+                about: match entry.in_open_browser.as_ref().zip(browser) {
+                    Some((open, _)) => open.r#use.clone(),
+                    None => entry.r#use.clone(),
+                },
                 missing,
             });
         }
         Ok(opened)
     }
 
-    /// Changes whenever the project's choices do.
-    pub async fn add_on_stamp(&self, project: &ProjectId) -> Result<String, ExtensionsError> {
-        self.store.add_on_stamp(project).await
+    /// Changes whenever the project's choices do, and when `browser`, the desktop's, opens or
+    /// closes under an add-on that works in it.
+    pub async fn add_on_stamp(
+        &self,
+        project: &ProjectId,
+        browser: Option<&str>,
+    ) -> Result<String, ExtensionsError> {
+        let stamp = self.store.add_on_stamp(project).await?;
+        let Some(browser) = browser else {
+            return Ok(stamp);
+        };
+        let (_, choices) = self.store.add_on_choices(project).await?;
+        let uses = |entry: &Entry| {
+            let choice = choices.get(&entry.id);
+            entry.in_open_browser.is_some() && choice.is_some_and(|c| !c.roles.is_empty())
+        };
+        Ok(if CATALOG.iter().any(uses) {
+            format!("{stamp} {browser}")
+        } else {
+            stamp
+        })
     }
 }

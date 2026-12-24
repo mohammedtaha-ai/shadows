@@ -70,7 +70,10 @@ describe('dictation', () => {
     await until(() => mic() !== undefined && !mic()!.disabled)
     expect(FakeRecognition.asked.every(asked => asked.processLocally)).toBe(true)
     typeInto(box()!, 'Plan')
+    const providerMic = () => document.querySelector('[aria-label="Speak your message"]')
+    expect(providerMic()).not.toBeNull()
     act(() => mic()!.click())
+    expect(providerMic()).toBeNull()
     const recognition = FakeRecognition.last!
     expect(recognition).toMatchObject({ started: true, processLocally: true, interimResults: false })
     expect(mic()!.getAttribute('aria-pressed')).toBe('true')
@@ -79,6 +82,7 @@ describe('dictation', () => {
     expect(box()!.value).toBe('Plan the release')
     act(() => mic()!.click())
     expect(recognition.started).toBe(false)
+    expect(providerMic()).not.toBeNull()
     expect(mic()!.getAttribute('aria-pressed')).toBe('false')
     expect(app.calls.filter(call => !call.startsWith('GET '))).toEqual([])
   })

@@ -267,9 +267,12 @@ async fn reserved_variable_row_fails_opening() {
         .execute(w.storage.reader())
         .await
         .unwrap();
+    let opened = w.core.harness().open_session(&w.thread).await;
+    // Reserved names are refused before the moved value can be opened.
+    let refused = opened.map_err(CoreError::from).err();
     assert!(
-        matches!(w.core.harness().open_session(&w.thread).await.map_err(CoreError::from),
-        Err(CoreError::SecretNameReserved(name)) if name == "ANTHROPIC_BASE_URL")
+        matches!(&refused, Some(CoreError::SecretNameReserved(name)) if name == "ANTHROPIC_BASE_URL"),
+        "{refused:?}"
     );
     assert_eq!(w.sessions.live_count().await, 0);
 

@@ -10,7 +10,7 @@ void bootApplication(capabilities.localCore,async ()=>{
   try { arabic = localStorage.getItem('shadows.startupLanguage') === 'ar' } catch { /* English until the profile loads. */ }
   document.documentElement.lang = arabic ? 'ar' : 'en'
   document.documentElement.dir = arabic ? 'rtl' : 'ltr'
-  await desktop.prepareDesktop(<ConnectionSettings text={arabic ? key => arabicConnectionText[key] : undefined}/>)
+  await desktop.prepareDesktop(<ConnectionSettings welcome text={arabic ? key => arabicConnectionText[key] : undefined}/>)
   desktop.externalLinks()
 },async ()=>{
   const {mountApplication}=await import('./app-root')

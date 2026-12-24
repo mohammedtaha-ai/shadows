@@ -14,7 +14,7 @@ impl Runs {
     /// Files it left are set aside first; a check running in the folder holds
     /// that up in the background, and the Stop answers without waiting for it.
     pub async fn stop(&self, attempt: &AttemptId) -> Result<Attempt, RunsError> {
-        self.stop_by(attempt, Stopper::Person).await
+        Box::pin(self.stop_by(attempt, Stopper::Person)).await
     }
 
     async fn stop_by(&self, attempt: &AttemptId, by: Stopper) -> Result<Attempt, RunsError> {
@@ -44,7 +44,7 @@ impl Runs {
         let thread = &current.thread_id;
         let freed = self.release(attempt, thread).await?;
         let (runs, stopped) = (self.clone(), attempt.clone());
-        let then = async move { runs.after_stop(&stopped, owed).await };
+        let then = Box::pin(async move { runs.after_stop(&stopped, owed).await });
         self.once_free(freed, attempt, thread, then).await;
         self.inner.store.get(attempt).await
     }
@@ -102,7 +102,7 @@ impl Runs {
         if self.inner.store.stop_replayed(&command, attempt).await? {
             return self.inner.store.get(attempt).await;
         }
-        let stopped = self.stop_by(attempt, stopper).await?;
+        let stopped = Box::pin(self.stop_by(attempt, stopper)).await?;
         self.inner.store.record_stop(command, attempt).await?;
         Ok(stopped)
     }

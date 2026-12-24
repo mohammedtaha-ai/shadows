@@ -40,3 +40,16 @@ export async function waitForReady(
     }).catch(error=>{disposed=true;off?.();reject(error)})
   })
 }
+const PROBLEMS:Record<string,string>={
+  core_config_invalid:'The saved settings cannot be read. Start with the programs found below.',
+  core_config_unavailable:'The settings file cannot be opened. Check that the disk is not full or read-only.',
+  core_path_invalid:'A program or file Shadows used is gone. Start with the programs found below.',
+  core_programs_missing:'Something Shadows needs is missing.',
+  core_origin_invalid:'The address must be this computer, such as http://127.0.0.1:4318.',
+  core_address_in_use:'Another program is already using Shadows\u2019 address. If it is a `shadows serve` you started, stop it and retry.',
+  core_start_failed:'Shadows stopped while it was starting. Retry; if it stops again, look at the programs below.',
+  core_start_timeout:'Shadows is taking longer than usual. Retry in a moment.',
+  core_identity_mismatch:'A different Shadows answers at this address. Stop it and retry.',
+}
+/** What a native error code means to the person. */
+export const connectionProblem=(code:string):string=>PROBLEMS[code]??'Shadows is not answering. Retry.'

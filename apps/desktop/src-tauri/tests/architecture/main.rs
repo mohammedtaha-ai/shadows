@@ -134,8 +134,8 @@ fn assert_desktop_owners(source: &str) {
     let expected = expected_desktop_owners();
     assert_eq!(
         expected.len(),
-        9,
-        "the owner table declares D-0's nine owners"
+        10,
+        "the owner table includes the browser alongside the original nine owners"
     );
     assert_eq!(
         actual, expected,
@@ -161,4 +161,12 @@ fn composition_inventory_rejects_renamed_extra_and_wrong_type_fields() {
             "a renamed, extra or mistyped owner must fail: {invalid}"
         );
     }
+}
+
+#[test]
+fn the_browser_child_does_not_inherit_the_main_page_grant() {
+    let cap: serde_json::Value =
+        serde_json::from_str(include_str!("../../capabilities/main.json")).unwrap();
+    assert!(cap.get("windows").is_none());
+    assert_eq!(cap["webviews"], serde_json::json!(["main"]));
 }

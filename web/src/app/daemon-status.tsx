@@ -72,7 +72,7 @@ export function DaemonProblem({
         {isUnreachable(error) ? (
           <>
             <p>{t('startInTerminal')}</p>
-            <Command>shadows serve --harness &lt;path to claude.exe&gt;</Command>
+            <Command>shadows serve</Command>
             <p>{t('alreadyRunning')}</p>
             <Command>--allow-origin {window.location.origin}</Command>
           </>

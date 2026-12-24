@@ -1,7 +1,7 @@
 import { capabilities } from '@/desktop'
 import { type DesktopSectionId, visibleDesktopSettingsSections } from '@/app/desktop'
 
-export type SectionId = 'account' | 'general' | 'providers' | 'clis' | 'agents' | 'external-agents' | 'code' | 'usage' | 'advanced' | 'window' | DesktopSectionId
+export type SectionId = 'account' | 'general' | 'providers' | 'voice' | 'clis' | 'agents' | 'external-agents' | 'code' | 'usage' | 'advanced' | 'window' | DesktopSectionId
 export type SectionGroup = 'General' | 'Agents & models' | 'Code' | 'Desktop' | 'More'
 export const GROUPS: readonly SectionGroup[] = ['General', 'Agents & models', 'Code', 'Desktop', 'More']
 
@@ -17,6 +17,7 @@ const SECTIONS: Section[] = [
   { id: 'general', label: 'Appearance & language', group: 'General', words: ['theme', 'dark', 'light', 'general'] },
   { id: 'account', label: 'Account', group: 'General', words: ['name', 'you', 'sign in'] },
   { id: 'providers', label: 'Providers', group: 'Agents & models', words: ['key', 'model', 'api'] },
+  { id: 'voice', label: 'Voice', group: 'Agents & models', words: ['speech', 'microphone', 'speak', 'read aloud', 'tts'] },
   { id: 'clis', label: 'Claude Code & Codex', group: 'Agents & models', words: ['cli', 'limits', 'harness'] },
   { id: 'agents', label: 'AYLUL agents', group: 'Agents & models' },
   { id: 'external-agents', label: 'External agents', group: 'Agents & models', words: ['mcp', 'hooks', 'connect'] },

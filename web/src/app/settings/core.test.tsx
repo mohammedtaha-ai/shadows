@@ -14,7 +14,8 @@ beforeEach(() => {
   Object.assign(window, { __TAURI_INTERNALS__: {} })
   host = document.createElement('div'); document.body.append(host); root = createRoot(host)
   listen.mockReset().mockResolvedValue(() => {})
-  invoke.mockReset().mockImplementation(async (command: string) => command === 'desktop_connection' ? view : {
+  invoke.mockReset().mockImplementation(async (command: string) => command === 'desktop_connection' ? view
+    : command === 'found_programs' ? { programs: [], codexHome: '', codexSignedIn: false } : {
     configurationId: 'local', executable: 'shadows.exe', db: 'existing.sqlite', node: 'node.exe', adapter: 'adapter.js', harness: 'claude.exe', aylulConfig: 'aylul.json', origin: view.origin,
   })
 })

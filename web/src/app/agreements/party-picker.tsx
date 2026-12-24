@@ -14,7 +14,7 @@ export function PartyPicker({ projectId, parties, onChange, disabled }: {
   const t = useMessages(agreementsMessages)
   const [path, setPath] = useState<{ id: string; title: string }[]>([])
   const parent = path.at(-1)?.id
-  return <fieldset className="space-y-2"><legend>{t('declaredParticipants')}</legend>
+  return <fieldset className="space-y-2 text-sm"><legend className="mb-2 text-sm font-semibold">{t('declaredParticipants')}</legend>
     <nav className="flex gap-2" aria-label={t('partPath')}>
       <Button size="sm" variant="outline" onClick={() => setPath([])}>{t('project')}</Button>
       {path.map((p, i) => <Button key={p.id} size="sm" variant="outline"
@@ -22,7 +22,7 @@ export function PartyPicker({ projectId, parties, onChange, disabled }: {
     </nav>
     <Branch key={parent ?? 'root'} projectId={projectId} parent={parent} parties={parties}
       disabled={disabled} onChange={onChange} onOpen={part => setPath([...path, part])} />
-    <ul className="text-xs text-faint-foreground">{parties.map(p => <li key={`${p.part_id}:${p.role}`}>
+    <ul className="text-xs text-muted-foreground">{parties.map(p => <li key={`${p.part_id}:${p.role}`}>
       {roleText(t, p.role)} · <PartName projectId={projectId} id={p.part_id} />{!disabled && <Button size="sm" variant="ghost" onClick={() =>
         onChange(parties.filter(n => !(n.part_id === p.part_id && n.role === p.role)))}>{t('removeParty')}</Button>}
     </li>)}</ul>

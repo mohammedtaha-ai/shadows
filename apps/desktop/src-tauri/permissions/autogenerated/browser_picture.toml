@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-picture"
+description = "Enables the browser_picture command without any pre-configured scope."
+commands.allow = ["browser_picture"]
+
+[[permission]]
+identifier = "deny-browser-picture"
+description = "Denies the browser_picture command without any pre-configured scope."
+commands.deny = ["browser_picture"]

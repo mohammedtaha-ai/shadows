@@ -8,6 +8,8 @@ import type { Part, PartContent, PartView } from '@/api/design'
 import { partQuery, partsQuery, visionQuery, standardsQuery } from '@/api/design'
 import { plansQuery } from '@/api/workflows'
 import { Button } from '@/components/ui/button'
+import { fieldClass } from '@/components/ui/input'
+import { cn } from 'cn'
 import { ErrorLine } from '../error-line'
 import { usePartPages } from '@/api/design'
 import { type DesignEditorConfig, useDesignEditor } from './use-design-editor'
@@ -66,8 +68,8 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
     ...draft, layers: [...(draft.layers ?? []).filter(item => item.layer !== layer.layer), layer],
   })
   const removeLayer = (id: string) => setDraft({...draft, layers: (draft.layers ?? []).filter(layer => layer.layer !== id)})
-  return <div className="space-y-3 rounded border p-4">
-    <h3>{base ? t('partDesign') : t('newPart')}</h3>
+  return <div className="space-y-4 rounded-xl border border-border bg-card p-4">
+    <h3 className="text-sm font-semibold">{base ? t('partDesign') : t('newPart')}</h3>
     {saved && <nav aria-label={t('partBreadcrumb')} className="flex flex-wrap gap-2 text-sm">
       <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'map' }}>{t('project')}</Link>
       {saved.ancestors.map(p => <Link key={p.id} to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'map', part: p.id }}>/ <bdi>{p.content.title}</bdi></Link>)}
@@ -76,10 +78,10 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
     {newer && <div role="status">{t('newerPart')}
       <Button size="sm" variant="secondary" disabled={save.isPending || reloading} onClick={() => void reload()}>{t('reload')}</Button></div>}
     <fieldset disabled={save.isPending || reloading} className="min-w-0 space-y-3">
-      <label className="block text-sm">{t('title')}<input aria-label={t('partTitle')} dir="auto" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} className="block w-full rounded border bg-transparent p-2" /></label>
-      {(['responsibility', 'design', 'kind'] as const).map(field => <label key={field} className="block text-sm">{t(FIELD_TEXT[field][0])}
-        <textarea aria-label={t(FIELD_TEXT[field][1])} dir="auto" rows={field === 'design' ? 5 : 2} value={draft[field] ?? ''} onChange={e => setDraft({ ...draft, [field]: field === 'kind' ? e.target.value || null : e.target.value })} className="block w-full rounded border bg-transparent p-2" /></label>)}
-      <section className="space-y-2" aria-label={t('servedVisionItems')}><h4>{t('servedVisionItems')}</h4>
+      <label className="block text-sm">{t('title')}<input aria-label={t('partTitle')} dir="auto" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} className={cn(fieldClass, 'mt-1')} /></label>
+      {(['responsibility', 'design', 'kind'] as const).map(field => <label key={field} className="block text-sm capitalize">{t(FIELD_TEXT[field][0])}
+        <textarea aria-label={t(FIELD_TEXT[field][1])} dir="auto" rows={field === 'design' ? 5 : 2} value={draft[field] ?? ''} onChange={e => setDraft({ ...draft, [field]: field === 'kind' ? e.target.value || null : e.target.value })} className={cn(fieldClass, 'mt-1')} /></label>)}
+      <section className="space-y-2" aria-label={t('servedVisionItems')}><h4 className="text-sm font-medium">{t('servedVisionItems')}</h4>
         {served.length === 0 && <p className="text-sm text-muted-foreground">{t('noLinkedItems')}</p>}
         {served.map(id => <div key={id} className="flex items-center gap-2 text-sm">
           <span className="shrink-0 self-start font-medium">{id}</span>
@@ -89,7 +91,7 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
         </div>)}
         {unserved.length > 0 && <div className="flex flex-wrap items-center gap-2 text-sm">
           <select aria-label={t('visionItemToServe')} value={adding} onChange={e => setAdding(e.target.value)}
-            className="w-full min-w-0 flex-1 rounded border bg-background p-2">
+            className={cn(fieldClass, 'min-w-0 flex-1')}>
             <option value="">{t('chooseVisionItem')}</option>
             {unserved.map(item => <option key={item.id} value={item.id}>{item.id} · {item.text}</option>)}
           </select>
@@ -100,7 +102,7 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
       </section>
       <label className="block text-sm">{t('folder')}<input aria-label={t('partFolder')} dir="ltr"
         value={draft.folder ?? ''} onChange={e => setDraft({...draft,folder:e.target.value})}
-        className="block w-full rounded border bg-transparent p-2" /></label>
+        className={cn(fieldClass, 'mt-1')} /></label>
       {grouping && children.pending && <SkeletonContent label={t('loadingChildParts')} />}
       {grouping && children.error && <ErrorLine error={children.error} />}
       {grouping && children.next && <div className="space-y-2 text-sm">
@@ -125,15 +127,15 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
             <p className="text-muted-foreground">{spec.role}</p>
             {spec.required ? <label>{t('usage')}<select aria-label={t('layerUsage', { id: spec.id })} value={unused ? 'not-used' : 'used'}
               onChange={e => changeLayer({...value,place:'',not_used:e.target.value === 'not-used' ? '' : null})}
-              className="ms-2 rounded border bg-input-background p-2">
+              className={cn(fieldClass, 'ms-2 w-auto')}>
               <option value="used">{t('used')}</option><option value="not-used">{t('notUsed')}</option>
             </select></label> : <Button size="sm" variant="ghost" onClick={() => removeLayer(spec.id)}>{t('removeLayer', { id: spec.id })}</Button>}
             {unused ? <label className="block">{t('reason')}<input aria-label={t('layerReason', { id: spec.id })} dir="auto"
               value={value.not_used ?? ''} onChange={e => changeLayer({...value,not_used:e.target.value})}
-              className="block w-full rounded border bg-input-background p-2" /></label>
+              className={cn(fieldClass, 'mt-1')} /></label>
               : <label className="block">{t('place')}<input aria-label={t('layerPlace', { id: spec.id })} aria-describedby={`${id}-layer-places`} dir="ltr" value={value.place}
                 onChange={e => changeLayer({...value,place:e.target.value})}
-                className="block w-full rounded border bg-input-background p-2" /></label>}
+                className={cn(fieldClass, 'mt-1')} /></label>}
           </div>
         })}
         {offCatalog.map(layer => <div key={layer.layer} className="space-y-2 rounded-lg border border-border bg-card p-3 text-sm">
@@ -147,11 +149,11 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
       <label className="block text-sm">{t('contractHeader')}<textarea aria-label={t('partContractHeader')} dir="auto"
         value={draft.contract?.header ?? ''} onChange={e => setDraft({...draft,
           contract:{header:e.target.value,rules:draft.contract?.rules ?? []}})}
-        className="block w-full rounded border bg-transparent p-2" /></label>
+        className={cn(fieldClass, 'mt-1')} /></label>
       <label className="block text-sm">{t('contractRuleIds')}<textarea aria-label={t('partContractRules')} dir="ltr"
         value={(draft.contract?.rules ?? []).join('\n')} onChange={e => setDraft({...draft,
           contract:{header:draft.contract?.header ?? '',rules:e.target.value.split('\n')}})}
-        className="block w-full rounded border bg-transparent p-2" /></label>
+        className={cn(fieldClass, 'mt-1')} /></label>
       <MapPartDetails content={draft} projectId={projectId}
         groups={groups.map(child => ({title:child.content.title,part:child.id}))} />
       {base && <label className="block text-sm"><input type="checkbox" checked={moving} onChange={e => { setMoving(e.target.checked); setBefore('') }} /> {t('movePartTo', { destination: destination?.content.title ?? t('projectRoot') })}</label>}
@@ -162,7 +164,7 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
       </div>
     </fieldset>
     {(saved?.binding_plans?.length ?? 0) > 0 && <section className="space-y-2">
-      <h4>{t('plansAdopting')}</h4>
+      <h4 className="text-sm font-medium">{t('plansAdopting')}</h4>
       {saved?.binding_plans?.map(p => <div key={`${p.workflow_id}:${p.binding.agreement_id}:${p.binding.task}:${p.binding.role}`}
         className="text-sm"><Link to="/projects/$projectId/workflows/$workflowId"
           params={{ projectId, workflowId: p.workflow_id }}>{p.title} · {taskLabel(p.binding.task)}</Link>
@@ -178,7 +180,7 @@ export function PartEditor({ projectId, saved, destination, onCreated }: {
 function PartOrder({ projectId, parent, id, value, change }: { projectId: string; parent?: string; id: string; value: string; change: (value: string) => void }) {
   const t = useMessages(designMessages)
   const branch = usePartPages(projectId, parent)
-  return <div><label className="block text-sm">{t('placeBefore')}<select aria-label={t('placeBefore')} className="ms-2 max-w-full rounded border bg-background p-2" value={value} onChange={e => change(e.target.value)}>
+  return <div><label className="block text-sm">{t('placeBefore')}<select aria-label={t('placeBefore')} className={cn(fieldClass, 'ms-2 w-auto max-w-full')} value={value} onChange={e => change(e.target.value)}>
     <option value="">{t('endOfBranch')}</option>{branch.items.filter(p => p.id !== id).map(p => <option value={p.id} key={p.id}>{p.content.title}</option>)}
   </select></label>
     {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>{t('moreDestinations')}</Button>}

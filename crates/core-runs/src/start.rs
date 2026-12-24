@@ -374,7 +374,7 @@ impl Runs {
         let freed = self.release_logged(id, thread).await;
         let failed = self.inner.store.get(id).await?;
         let (runs, ended) = (self.clone(), failed.clone());
-        let then = async move { runs.after_abandon(&ended).await };
+        let then = Box::pin(async move { runs.after_abandon(&ended).await });
         self.once_free(freed, id, thread, then).await;
         Ok(failed)
     }

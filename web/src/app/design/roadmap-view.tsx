@@ -3,7 +3,10 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 // Navigate outcomes without deriving completion from plan lifecycle.
 import { Link } from '@tanstack/react-router'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { cn } from 'cn'
+import { ChevronRight, CornerDownRight, Plus } from 'lucide-react'
 import { useState } from 'react'
+import { Nothing, Section } from '../home/section'
 import { type Outcome } from '@/api/design'
 import { outcomeQuery } from '@/api/design'
 import { projectStateQuery, type OutcomeDelivery, type ProjectStateView } from '@/api/project-state'
@@ -21,15 +24,21 @@ export function RoadmapView({ projectId, selected }: { projectId: string; select
   const [creating, setCreating] = useState(false)
   const detail = useQuery({ ...outcomeQuery(projectId, selected ?? ''), enabled: selected !== undefined })
   const delivery = useQuery({ ...projectStateQuery(projectId, undefined, selected), enabled: selected !== undefined })
-  return <div className="grid gap-6 lg:grid-cols-[minmax(220px,1fr)_2fr]">
-    <section aria-label={t('roadmapOutcomes')} className="space-y-3">
-      <div className="flex gap-2"><Button size="sm" onClick={() => setCreating(true)}>{t('createOutcome')}</Button>
-        <Button size="sm" variant="secondary" onClick={() => setDestination(null)}>{t('useRoadmapRoot')}</Button></div>
-      <p className="text-sm text-muted-foreground">{t('destination', { destination: destination?.content.title ?? t('roadmapRoot') })}</p>
+  const side = creating || selected !== undefined
+  return <div className={cn('grid gap-6', side && 'lg:grid-cols-[minmax(220px,1fr)_2fr]')}>
+    <section aria-label={t('roadmapOutcomes')} className="min-w-0 space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="lg" onClick={() => setCreating(true)}><Plus aria-hidden />{t('createOutcome')}</Button>
+        {destination !== null && <span className="ms-auto flex items-center gap-2 text-xs text-muted-foreground">
+          {t('destination', { destination: destination.content.title })}
+          <Button size="xs" variant="ghost" onClick={() => setDestination(null)}>{t('useRoadmapRoot')}</Button>
+        </span>}
+      </div>
       <WaitingLink projectId={projectId} kind="roadmap" />
-      <OutcomeBranch projectId={projectId} choose={setDestination} />
+      <OutcomeBranch projectId={projectId} choose={setDestination} empty={t('noOutcomes')} />
+      {!side && <p className="text-xs text-muted-foreground">{t('openOutcome')}</p>}
     </section>
-    <section className="space-y-4">
+    {side && <section className="min-w-0 space-y-4">
       {creating && <OutcomeEditor key="create" projectId={projectId} destination={destination} onCreated={() => setCreating(false)} />}
       {detail.isPending && selected && <SkeletonContent label={t('loadingOutcome')} layout="form" />}{detail.error && <ErrorLine error={detail.error} />}
       {detail.data !== undefined && <Link to="/projects/$projectId/new" params={{ projectId }}
@@ -37,9 +46,8 @@ export function RoadmapView({ projectId, selected }: { projectId: string; select
         className="inline-flex text-sm text-accent-line hover:underline">{t('planFromHere')}</Link>}
       {selected !== undefined && detail.data && <OutcomeTasks projectId={projectId} read={delivery} />}
       {detail.data && <OutcomeEditor key={selected} projectId={projectId} saved={detail.data} destination={destination} />}
-      {detail.data && selected && <section aria-label={t('selectedOutcomeChildren')}><h3 className="text-sm">{t('children')}</h3><OutcomeBranch key={selected} projectId={projectId} parent={selected} choose={setDestination} /></section>}
-      {!creating && !selected && <p className="text-sm text-muted-foreground">{t('openOutcome')}</p>}
-    </section>
+      {detail.data && selected && <section aria-label={t('selectedOutcomeChildren')}><Section title={t('children')}><OutcomeBranch key={selected} projectId={projectId} parent={selected} choose={setDestination} /></Section></section>}
+    </section>}
   </div>
 }
 /** Task progress of the plans serving the selected outcome, as State reports it. It says nothing of acceptance. */
@@ -73,10 +81,11 @@ function OutcomeTasks({ projectId, read }: { projectId: string; read: UseQueryRe
     </>}
   </section>
 }
-function OutcomeBranch({ projectId, parent, choose }: { projectId: string; parent?: string; choose: (outcome: Outcome) => void }) {
+function OutcomeBranch({ projectId, parent, choose, empty }: { projectId: string; parent?: string; choose: (outcome: Outcome) => void; empty?: string }) {
   const t = useMessages(designMessages)
   const branch = useOutcomePages(projectId, parent)
-  return <div className="space-y-1">{branch.pending && <SkeletonContent label={t('loadingOutcomes')} />}
+  return <div className="space-y-2">{branch.pending && <SkeletonContent label={t('loadingOutcomes')} />}
+    {empty !== undefined && !branch.pending && !branch.error && branch.items.length === 0 && <Nothing>{empty}</Nothing>}
     {branch.items.map(o => <OutcomeRow key={o.id} projectId={projectId} outcome={o} choose={choose} />)}
     {branch.next && <Button size="sm" variant="secondary" disabled={branch.loading} onClick={() => void branch.more()}>{t('loadMore')}</Button>}{branch.error && <ErrorLine error={branch.error} />}
   </div>
@@ -84,9 +93,10 @@ function OutcomeBranch({ projectId, parent, choose }: { projectId: string; paren
 function OutcomeRow({ projectId, outcome, choose }: { projectId: string; outcome: Outcome; choose: (outcome: Outcome) => void }) {
   const t = useMessages(designMessages)
   const [expanded, setExpanded] = useState(false)
-  return <div><div className="flex gap-2 rounded border p-2 text-sm">
-    <button aria-label={t(expanded ? 'collapseRow' : 'expandRow', { title: outcome.content.title })} onClick={() => setExpanded(!expanded)}>{expanded ? '−' : '+'}</button>
-    <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'roadmap', outcome: outcome.id }} className="flex-1" dir="auto">{outcome.content.title}</Link>
-    <button aria-label={t('destinationOf', { title: outcome.content.title })} title={t('useAsDestination')} onClick={() => choose(outcome)}>↳</button>
-  </div>{expanded && <div className="ms-4 border-s ps-2"><OutcomeBranch projectId={projectId} parent={outcome.id} choose={choose} /></div>}</div>
+  return <div><div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">
+    <Button size="icon-sm" variant="ghost" aria-label={t(expanded ? 'collapseRow' : 'expandRow', { title: outcome.content.title })} onClick={() => setExpanded(!expanded)}>
+      <ChevronRight aria-hidden className={cn('rtl:rotate-180', expanded && 'rotate-90 rtl:rotate-90')} /></Button>
+    <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'roadmap', outcome: outcome.id }} className="min-w-0 flex-1 font-medium hover:underline" dir="auto">{outcome.content.title}</Link>
+    <Button size="icon-sm" variant="ghost" aria-label={t('destinationOf', { title: outcome.content.title })} title={t('useAsDestination')} onClick={() => choose(outcome)}><CornerDownRight aria-hidden className="rtl:-scale-x-100" /></Button>
+  </div>{expanded && <div className="ms-4 mt-2 border-s border-border ps-2"><OutcomeBranch projectId={projectId} parent={outcome.id} choose={choose} /></div>}</div>
 }

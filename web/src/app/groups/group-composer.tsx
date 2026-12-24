@@ -6,6 +6,7 @@ import { ComposerFrame, ComposerInput, ComposerSendButton } from '@/app/conversa
 import { ErrorLine } from '../error-line'
 import { useMessages } from '@/i18n'
 import { groupsMessages } from './messages'
+import { useDictation } from '@/app/voice'
 import { MentionMenu, type Mentionable } from './mention-menu'
 
 export function GroupComposer({ groupId, members }: { groupId: string; members: readonly Mentionable[] }) {
@@ -37,6 +38,12 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
     ? members.filter(member => member.slug.startsWith(mention[1].toLowerCase()))
     : []
 
+  // Spoken words land in the box; a group message is always sent by the person's own press.
+  const dictation = useDictation(words => {
+    setText(current => current.trim() === '' ? words : `${current.trimEnd()} ${words}`)
+    requestAnimationFrame(() => input.current?.focus())
+  }, { sends: false })
+
   function submit() {
     if (locked.current || text.trim() === '') return
     locked.current = true
@@ -59,6 +66,7 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
   return (
     <form onSubmit={event => { event.preventDefault(); submit() }}>
       <ComposerFrame>
+        {dictation.strip}
         <ComposerInput input={{
           ref: input, 'aria-label': t('groupMessage'), placeholder: t('writePlaceholder'),
           value: text, readOnly: send.isPending,
@@ -73,7 +81,7 @@ export function GroupComposer({ groupId, members }: { groupId: string; members: 
           <div className="absolute inset-x-0 bottom-full z-10 mb-3">
             <MentionMenu members={options} onPick={pick} />
           </div>
-        )} action={<ComposerSendButton type="submit" label={t('sendMessage')} disabled={send.isPending || text.trim() === ''} />} />
+        )} action={<>{dictation.button}<ComposerSendButton type="submit" label={t('sendMessage')} disabled={send.isPending || text.trim() === ''} /></>} />
         {send.error && <ErrorLine error={send.error} />}
       </ComposerFrame>
     </form>
