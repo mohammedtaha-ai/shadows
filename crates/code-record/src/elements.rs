@@ -19,7 +19,19 @@ impl CodeRecord {
         elements: &[DesignElement],
         planned: &[PlannedPin],
     ) -> Result<Vec<ElementState>, CodeRecordError> {
-        let mut done = self.store.element_pins(project).await?;
+        let done = self.store.element_pins(project).await?;
+        Ok(self.judge_elements(project, elements, planned, done).await)
+    }
+
+    /// `element_states` over pins the caller read itself (`element_pins_in`), so a reader
+    /// that keeps one snapshot looks at the folder only after closing it.
+    pub async fn judge_elements(
+        &self,
+        project: &ProjectId,
+        elements: &[DesignElement],
+        planned: &[PlannedPin],
+        mut done: BTreeMap<String, Vec<ElementTask>>,
+    ) -> Vec<ElementState> {
         for pins in done.values_mut() {
             if let Some(highest) = pins.iter().map(|pin| pin.revision).max() {
                 pins.retain(|pin| pin.revision == highest);
@@ -68,7 +80,7 @@ impl CodeRecord {
                 symbol_state: None,
             });
         }
-        Ok(elements
+        elements
             .iter()
             .map(|element| {
                 judge(
@@ -79,7 +91,7 @@ impl CodeRecord {
                     folder_error.as_deref(),
                 )
             })
-            .collect())
+            .collect()
     }
 }
 

@@ -15,6 +15,7 @@ source: crates/project-state/src
 
 modules:
   lib.rs: the ProjectState service
+  galaxy.rs: the whole project as nodes and links
   error.rs: project state refusals
   model.rs: the project's state as its readers receive it
   next.rs: the agent's available project steps
@@ -62,7 +63,7 @@ shapes:
 functions:
   service:
     new:
-      signature: "(design: Design, plans: Plans, runs: Runs, code_record: CodeRecord) -> ProjectState"
+      signature: "(storage: Arc<Storage>, design: Design, plans: Plans, runs: Runs, code_record: CodeRecord) -> ProjectState"
   reads:
     agent_state_for:
       signature: "(&self, grant: &Grant, part: Option<&PartId>, outcome: Option<&OutcomeId>) -> Result<AgentStateView, ProjectStateError>"
@@ -111,6 +112,16 @@ functions:
     elements:
       signature: "(&self, project: &ProjectId) -> Result<Vec<ElementView>, ProjectStateError>"
       rule: facts, then every element at its latest revision with its state, by element number (Design bounds them at 500).
+    galaxy:
+      signature: "(&self, project: &ProjectId) -> Result<Galaxy, ProjectStateError>"
+      rule: >
+        The whole project as nodes (parts, outcomes, elements, plans, tasks; at most NODES_MAX =
+        6000, the last tasks left out and truncated set) and links whose two ends are nodes, all
+        read in one snapshot of the database. A plan orbits its first part (its saved links in
+        map order, then the parts it writes) and serves the others; a task orbits its plan; an
+        element its part; an outcome its first part. A Draft-only plan is drawn with its tasks,
+        state draft and no progress. A node over others is running or gap when one of them is,
+        done only when all are.
     facts:
       signature: "(&self, project: &ProjectId) -> Result<Facts, ProjectStateError>"
       private: true

@@ -97,6 +97,41 @@ impl DesignStore {
 }
 
 impl crate::Design {
+    /// Every outcome of `project` in roadmap order, each with the parts it names.
+    pub async fn outcomes_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<Vec<(Outcome, Vec<PartId>)>, StorageError> {
+        let rows: Vec<OutcomeRow> = sqlx::query_as(
+            "SELECT id,parent_id,revision,ordinal,content_json FROM design_outcome \
+             WHERE project_id=? ORDER BY parent_id IS NOT NULL,ordinal,id",
+        )
+        .bind(project.as_str())
+        .fetch_all(&mut *conn)
+        .await?;
+        let named: Vec<(String, String)> = sqlx::query_as(
+            "SELECT outcome_id,part_id FROM design_outcome_part \
+             WHERE project_id=? ORDER BY outcome_id,part_id",
+        )
+        .bind(project.as_str())
+        .fetch_all(&mut *conn)
+        .await?;
+        let mut parts: std::collections::HashMap<String, Vec<PartId>> =
+            std::collections::HashMap::new();
+        for (outcome, part) in named {
+            parts
+                .entry(outcome)
+                .or_default()
+                .push(PartId::from_recorded(part));
+        }
+        rows.into_iter()
+            .map(|row| {
+                let named = parts.remove(&row.id).unwrap_or_default();
+                Ok((row.domain()?, named))
+            })
+            .collect()
+    }
+
     /// `id` must be an outcome of `project`: a plan serves no other.
     pub async fn require_outcome_in(
         conn: &mut SqliteConnection,

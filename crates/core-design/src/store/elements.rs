@@ -45,6 +45,15 @@ impl ElementRow {
 }
 
 impl Design {
+    /// Every element of `project` at its latest revision, removed ones included, by element number.
+    pub async fn elements_in(
+        tx: &mut core_db::Tx,
+        project: &ProjectId,
+    ) -> Result<Vec<DesignElement>, DesignError> {
+        Projects::require_live_in(tx, project).await?;
+        latest_elements(tx, project, true).await
+    }
+
     pub async fn screens_in(
         tx: &mut core_db::Tx,
         project: &ProjectId,

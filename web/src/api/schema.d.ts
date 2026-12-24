@@ -1505,6 +1505,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/galaxy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The whole project as nodes and links, in one consistent read. */
+        get: operations["galaxy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/map-proposals": {
         parameters: {
             query?: never;
@@ -4024,6 +4041,54 @@ export interface components {
             /** @description The idempotency key, scoped to the source thread. */
             command_id: string;
         };
+        /** @description The project drawn as a galaxy: its parts are suns, and everything else orbits one. */
+        Galaxy: {
+            /** @description Both ends of every link are in `nodes`. */
+            links: components["schemas"]["GalaxyLink"][];
+            /**
+             * @description Parts, outcomes, elements, plans, then tasks; a node comes after the one it orbits,
+             *     except that a part may come before its parent.
+             */
+            nodes: components["schemas"]["GalaxyNode"][];
+            project: components["schemas"]["GalaxyProject"];
+            /** @description Some nodes were left out. */
+            truncated: boolean;
+        };
+        GalaxyLink: {
+            from: string;
+            kind: components["schemas"]["LinkRole"];
+            to: string;
+        };
+        GalaxyNode: {
+            /** @description `<kind>:<id>`, and `task:<plan id>/<number>`: the same from one plan version to the next. */
+            id: string;
+            /**
+             * @description `part`, `outcome`, `plan`, `task`, `screen` or `table`. More kinds may come: a reader
+             *     draws one it does not know as a plain node.
+             */
+            kind: string;
+            /** @description The node this one orbits; null for one at the galaxy's centre. */
+            parent: string | null;
+            progress: null | components["schemas"]["Progress"];
+            /** @description What the node's page is opened with. */
+            ref: components["schemas"]["GalaxyRef"];
+            state: components["schemas"]["NodeState"];
+            title: string;
+        };
+        GalaxyProject: {
+            id: components["schemas"]["ProjectId"];
+            name: string;
+        };
+        GalaxyRef: {
+            element_id?: string | null;
+            outcome_id?: null | components["schemas"]["OutcomeId"];
+            part_id?: null | components["schemas"]["PartId"];
+            /** Format: int32 */
+            task?: number | null;
+            /** Format: int64 */
+            version?: number | null;
+            workflow_id?: null | components["schemas"]["WorkflowId"];
+        };
         /** Format: uuid */
         GrantId: string;
         Group: {
@@ -4300,6 +4365,11 @@ export interface components {
          * @enum {string}
          */
         LinkKind: "needs" | "completes_after";
+        /**
+         * @description What `from` is to `to`.
+         * @enum {string}
+         */
+        LinkRole: "needs" | "serves" | "leads_to" | "references" | "builds";
         LinkedPhase: {
             broken?: string | null;
             reference: components["schemas"]["PhaseRef"];
@@ -4649,6 +4719,11 @@ export interface components {
             task: components["schemas"]["TaskParent"];
             title: string;
         };
+        /**
+         * @description How far a node's work is.
+         * @enum {string}
+         */
+        NodeState: "idea" | "draft" | "approved" | "ready" | "running" | "waiting" | "done" | "gap";
         /**
          * @description A message sent to the Planner in another's name: an executor's attempt's,
          *     or Shadows' own. The turn it starts is recorded in that name, with its card.
@@ -5136,6 +5211,12 @@ export interface components {
             /** @description Chosen by the writer, unique within the task: `o1`. */
             id: string;
             symbol_id?: string | null;
+        };
+        Progress: {
+            /** Format: int32 */
+            done: number;
+            /** Format: int32 */
+            total: number;
         };
         Project: {
             /** @description What the project's Planner, designer and executors open with. */
@@ -12711,6 +12792,53 @@ export interface operations {
                 };
             };
             /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    galaxy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Galaxy"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;

@@ -20,6 +20,7 @@ mod live_versions;
 pub use design_targets::DesignTask;
 mod map;
 pub(super) mod notifications;
+mod outline;
 mod phase_projection;
 mod phase_refs;
 mod plan;

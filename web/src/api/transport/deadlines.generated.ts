@@ -67,6 +67,7 @@ export const deadlines: [string,string,number|null][] = [
   ["GET","/api/projects/{id}/elements/{element}/revisions",35000],
   ["GET","/api/projects/{id}/events",null],
   ["GET","/api/projects/{id}/executions",35000],
+  ["GET","/api/projects/{id}/galaxy",35000],
   ["GET","/api/projects/{id}/map-proposals",35000],
   ["GET","/api/projects/{id}/mockups",35000],
   ["GET","/api/projects/{id}/mockups/{mockup_id}/revisions/{revision}",35000],

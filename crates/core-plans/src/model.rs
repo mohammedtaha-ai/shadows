@@ -461,6 +461,32 @@ pub struct LiveTask {
     pub ownership: crate::TaskOwnership,
 }
 
+/// An Active plan with the shape of its tasks: what `outlines_in` answers.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlanOutline {
+    pub plan_id: PlanId,
+    pub workflow_id: WorkflowId,
+    pub version: i64,
+    /// False for a plan with only a Draft.
+    pub approved: bool,
+    /// A newer Draft follows this version, so none of its tasks may start.
+    pub superseded: bool,
+    pub title: String,
+    /// Saved links in map order, then the parts its tasks write into.
+    pub parts: Vec<core_design::PartId>,
+    pub outcomes: Vec<core_design::OutcomeId>,
+    pub tasks: Vec<TaskOutline>,
+}
+
+/// One task of an outline: what it waits for and the elements it works on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TaskOutline {
+    pub number: u32,
+    pub title: String,
+    pub needs: Vec<TaskParent>,
+    pub elements: Vec<crate::ElementPin>,
+}
+
 /// What a plan still needs before approval: a part it changes, then a roadmap
 /// outcome it serves.
 #[derive(
