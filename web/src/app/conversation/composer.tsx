@@ -63,10 +63,10 @@ export function Composer({
   inputRef,
   agentRole,
   heard,
-  limit = null,
+  stopped = null,
 }: {
-  /** The usage limit that stopped the conversation's latest turn. */
-  limit?: Operation['limit']
+  /** The conversation's latest turn, when none runs: a usage limit may have stopped it. */
+  stopped?: Operation | null
   agentRole?: string
   /** The open conversation's latest reply; given, the person can talk and hear it. */
   heard?: HeardReply
@@ -387,8 +387,8 @@ export function Composer({
               {stopLabel}
             </Button>
           )}</>} />
-        {limit !== null && running === null && (
-          <LimitNote cut={limit} whose={choices?.models.find(model => model.id === choices.current.model)?.provider ?? `your ${harnessLabel} account`}>
+        {stopped?.limit != null && running === null && (
+          <LimitNote cut={stopped.limit} model={stopped.invocation?.requested_model} account={`your ${harnessLabel} account`}>
             {harness === 'claude-code' && (choices?.models.some(model => model.provider !== null)
               ? <Button type="button" variant="outline" size="xs" onClick={() => setOpened('model')}>Go on with another model</Button>
               : <Button type="button" variant="outline" size="xs" onClick={() => openSettings('providers')}>Add a provider</Button>)}

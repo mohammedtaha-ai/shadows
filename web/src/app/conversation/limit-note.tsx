@@ -1,5 +1,7 @@
 // One job: saying that a usage limit stopped the latest turn, and how to go on without waiting.
+import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
+import { providersQuery } from '@/api/aylul-profiles'
 import type { Operation } from '@/api/threads'
 
 type Cut = NonNullable<Operation['limit']>
@@ -15,12 +17,17 @@ function until(cut: Cut): string {
   return ` It lifts ${cut.reported ? 'at' : 'around'} ${text}.`
 }
 
-export function LimitNote({ cut, whose, children }: {
+export function LimitNote({ cut, model, account, children }: {
   cut: Cut
-  /** Whose limit: "your Claude Code account" or a provider's name. */
-  whose: string
+  /** The model the stopped turn ran on, as its id: `provider:<slug>/<model>` for a saved provider's. */
+  model: string | undefined
+  /** What to call the account of a model that is no provider's: "your Claude Code account". */
+  account: string
   children?: ReactNode
 }) {
+  const slug = /^provider:([^/]+)\//.exec(model ?? '')?.[1]
+  const providers = useQuery({ ...providersQuery, enabled: slug !== undefined })
+  const whose = slug === undefined ? account : providers.data?.find(provider => provider.slug === slug)?.name ?? slug
   return (
     <div role="status" className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
       <span className="min-w-0 flex-1">The usage limit of {whose} stopped this turn.{until(cut)}</span>

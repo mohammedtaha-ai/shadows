@@ -324,7 +324,7 @@ function Conversation({
           agentProfile={configuredAgents.data?.agents.find(a => a.slug === thread?.profile && !a.deleted)?.slug}
           ring={<ContextRing usage={c.context} limits={limits} />}
           onStarted={c.started}
-          limit={c.running === null ? c.operations?.[0]?.limit ?? null : null}
+          stopped={c.running === null ? c.operations?.[0] ?? null : null}
           heard={{
             op: c.replyOperationId,
             text: c.reply === null ? '' : c.reply.cuts.map(cut => cut.text).join('') + c.reply.tail,

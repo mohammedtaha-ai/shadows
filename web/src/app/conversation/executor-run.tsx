@@ -25,7 +25,7 @@ function RunThread({ attempt, projectId }: { attempt: ExecutorThread; projectId:
   const cut = run.running === null ? run.operations?.[0]?.limit ?? null : null
   return <>
     {cut !== null && <div className="px-6 py-3">
-      <LimitNote cut={cut} whose="the executor’s account"><span>Choose another executor in Details, then start again.</span></LimitNote>
+      <LimitNote cut={cut} model={attempt.model} account="the executor’s account"><span>Choose another executor in Details, then start again.</span></LimitNote>
     </div>}
     {run.entries.error !== null && <div className="px-6 py-4"><ErrorLine error={run.entries.error} /></div>}
     <Messages entries={run.entries.data} history={run.entries} loading={!run.stream.caughtUp && !run.entries.isError}
