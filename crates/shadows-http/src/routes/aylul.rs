@@ -9,6 +9,7 @@ use crate::AppState;
 pub(super) fn configuration(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::runtime::identity))
+        .routes(routes!(crate::runtime::desktop_browser))
         .routes(routes!(
             crate::aylul_person::person,
             crate::aylul_person::update_person

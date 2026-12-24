@@ -22,6 +22,7 @@ shadows-core = { path = "../shadows-core" }
 shadows-http = { path = "../shadows-http" }
 shadows-mcp = { path = "../shadows-mcp" }
 shadows-process = { path = "../shadows-process" }
+shadows-setup = { path = "../shadows-setup" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }

@@ -61,7 +61,7 @@ mod runs;
 mod runtime;
 mod standards;
 mod transport;
-pub use runtime::RuntimeIdentity;
+pub use runtime::{DesktopToken, RuntimeIdentity};
 mod sse;
 mod streams;
 mod thread;

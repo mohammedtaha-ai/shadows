@@ -1,8 +1,9 @@
+pub mod browser;
 pub mod companion;
 pub mod desktop;
 pub mod preferences;
 #[tauri::command]
-pub fn hide_main(window: tauri::WebviewWindow) -> Result<(), String> {
+pub fn hide_main(window: tauri::Webview) -> Result<(), String> {
     if window.label() != "main" {
         return Err("main surface required".into());
     }
@@ -11,7 +12,7 @@ pub fn hide_main(window: tauri::WebviewWindow) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn auth_action(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     action: String,
 ) -> Result<crate::auth::service::View, String> {
@@ -25,7 +26,7 @@ pub async fn auth_action(
 }
 #[tauri::command]
 pub fn cancel_login(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
 ) -> Result<(), String> {
     if window.label() != "main" {
@@ -37,7 +38,7 @@ pub fn cancel_login(
 
 #[tauri::command]
 pub async fn aylul_call(
-    window: tauri::WebviewWindow,
+    window: tauri::Webview,
     desktop: tauri::State<'_, std::sync::Arc<crate::app::DesktopApp>>,
     method: String,
     params: serde_json::Value,

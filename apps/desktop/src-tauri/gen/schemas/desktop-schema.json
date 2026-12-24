@@ -201,6 +201,54 @@
           "markdownDescription": "Enables the aylul_call command without any pre-configured scope."
         },
         {
+          "description": "Enables the browser_act command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-act",
+          "markdownDescription": "Enables the browser_act command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_navigate command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-navigate",
+          "markdownDescription": "Enables the browser_navigate command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-open",
+          "markdownDescription": "Enables the browser_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-pick",
+          "markdownDescription": "Enables the browser_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_pick_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-pick-stop",
+          "markdownDescription": "Enables the browser_pick_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_picture command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-picture",
+          "markdownDescription": "Enables the browser_picture command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_place command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-place",
+          "markdownDescription": "Enables the browser_place command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the browser_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-browser-state",
+          "markdownDescription": "Enables the browser_state command without any pre-configured scope."
+        },
+        {
           "description": "Enables the cancel_login command without any pre-configured scope.",
           "type": "string",
           "const": "allow-cancel-login",
@@ -273,10 +321,22 @@
           "markdownDescription": "Enables the drag_companion command without any pre-configured scope."
         },
         {
+          "description": "Enables the found_programs command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-found-programs",
+          "markdownDescription": "Enables the found_programs command without any pre-configured scope."
+        },
+        {
           "description": "Enables the hide_main command without any pre-configured scope.",
           "type": "string",
           "const": "allow-hide-main",
           "markdownDescription": "Enables the hide_main command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the install_adapter command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-install-adapter",
+          "markdownDescription": "Enables the install_adapter command without any pre-configured scope."
         },
         {
           "description": "Enables the navigation_snapshot command without any pre-configured scope.",
@@ -351,6 +411,12 @@
           "markdownDescription": "Enables the target_companion_thread command without any pre-configured scope."
         },
         {
+          "description": "Enables the use_found_programs command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-use-found-programs",
+          "markdownDescription": "Enables the use_found_programs command without any pre-configured scope."
+        },
+        {
           "description": "Local companion presentation, closed navigation and binding-scoped explicit text submission.",
           "type": "string",
           "const": "companion-actions",
@@ -379,6 +445,54 @@
           "type": "string",
           "const": "deny-aylul-call",
           "markdownDescription": "Denies the aylul_call command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_act command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-act",
+          "markdownDescription": "Denies the browser_act command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_navigate command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-navigate",
+          "markdownDescription": "Denies the browser_navigate command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-open",
+          "markdownDescription": "Denies the browser_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_pick command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-pick",
+          "markdownDescription": "Denies the browser_pick command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_pick_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-pick-stop",
+          "markdownDescription": "Denies the browser_pick_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_picture command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-picture",
+          "markdownDescription": "Denies the browser_picture command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_place command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-place",
+          "markdownDescription": "Denies the browser_place command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the browser_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-browser-state",
+          "markdownDescription": "Denies the browser_state command without any pre-configured scope."
         },
         {
           "description": "Denies the cancel_login command without any pre-configured scope.",
@@ -453,10 +567,22 @@
           "markdownDescription": "Denies the drag_companion command without any pre-configured scope."
         },
         {
+          "description": "Denies the found_programs command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-found-programs",
+          "markdownDescription": "Denies the found_programs command without any pre-configured scope."
+        },
+        {
           "description": "Denies the hide_main command without any pre-configured scope.",
           "type": "string",
           "const": "deny-hide-main",
           "markdownDescription": "Denies the hide_main command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the install_adapter command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-install-adapter",
+          "markdownDescription": "Denies the install_adapter command without any pre-configured scope."
         },
         {
           "description": "Denies the navigation_snapshot command without any pre-configured scope.",
@@ -529,6 +655,12 @@
           "type": "string",
           "const": "deny-target-companion-thread",
           "markdownDescription": "Denies the target_companion_thread command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the use_found_programs command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-use-found-programs",
+          "markdownDescription": "Denies the use_found_programs command without any pre-configured scope."
         },
         {
           "description": "Account, local sidecar and companion controls for main only.",

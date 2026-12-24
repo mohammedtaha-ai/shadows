@@ -1,0 +1,245 @@
+import { cn } from 'cn'
+import {
+  ArrowLeft, ArrowRight, Bot, Camera, ExternalLink, Globe, MonitorSmartphone, MousePointerClick, Plus, RotateCw, X,
+} from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { browser, openExternal, type BrowserPicture, type BrowserTab, type BrowserView } from '@/desktop'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { shortAddress, toAddress } from './address'
+import { pictureBytes, sendToChat } from './to-chat'
+import { useBrowser } from './use-browser'
+import { usePlacement } from './use-placement'
+
+const DEVICES = [
+  { id: 'fit', label: 'Fit the panel', width: null },
+  { id: 'phone', label: 'Phone', width: 390 },
+  { id: 'tablet', label: 'Tablet', width: 820 },
+  { id: 'desktop', label: 'Desktop', width: 1280 },
+] as const
+type Device = (typeof DEVICES)[number]['id']
+const ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 2]
+
+const PROBLEMS: Record<string, string> = {
+  browser_address_invalid: 'Only web addresses open here.',
+  browser_address_own: 'That is Shadows itself. It does not open inside its own browser.',
+  browser_tabs_full: 'Close a tab first: twelve are open.',
+  browser_picture_failed: 'The page gave no picture. Try again when it has loaded.',
+  browser_tab_gone: 'That tab is closed.',
+  no_message_box: 'Open a conversation first: the picture goes into its message box.',
+}
+const problemText = (reason: unknown) => {
+  const code = reason instanceof Error ? reason.message : String(reason)
+  return PROBLEMS[code] ?? 'The page could not do that. Try again.'
+}
+
+export function DesktopBrowser({ ask, taken }: { ask?: string; taken: () => void }) {
+  const place = useRef<HTMLDivElement>(null)
+  const [device, setDevice] = useState<Device>('fit')
+  const [zoom, setZoom] = useState(1)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [busy, setBusy] = useState<'pick' | 'picture' | null>(null)
+  const [still, setStill] = useState<string | null>(null)
+  const view = useBrowser()
+  const active = view?.tabs.find(tab => tab.id === view.active)
+  const activeId = active?.id
+
+  // A menu over the page shows its last picture beneath, for the page itself has to leave.
+  const leaving = useCallback(async () => {
+    if (activeId === undefined) return
+    const picture = await Promise.race([browser.picture(activeId), new Promise<null>(done => { setTimeout(() => done(null), 200) })])
+    if (picture === null) return
+    const next = URL.createObjectURL(pictureBytes(picture.png))
+    setStill(before => { if (before !== null) URL.revokeObjectURL(before); return next })
+  }, [activeId])
+  const width = DEVICES.find(entry => entry.id === device)!.width
+  const hidden = usePlacement(place, { device: width, zoom }, active !== undefined, leaving)
+
+  const attempt = (work: Promise<unknown>) => {
+    setProblem(null)
+    void work.catch(reason => setProblem(problemText(reason)))
+  }
+  const asked = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (ask === undefined) { asked.current = undefined; return }
+    if (asked.current === ask) return
+    asked.current = ask
+    const already = view?.tabs.find(tab => tab.url === ask || tab.url === `${ask}/`)
+    if (view === null) { asked.current = undefined; return }
+    void (already === undefined ? browser.open(ask) : browser.act(already.id, 'show')).catch(reason => setProblem(problemText(reason)))
+    taken()
+  }, [ask, view, taken])
+
+  const go = (typed: string) => {
+    const address = toAddress(typed)
+    if (address === null) return
+    attempt(active === undefined ? browser.open(address) : browser.navigate(active.id, address))
+  }
+  const send = async (kind: 'pick' | 'picture', take: (tab: number) => Promise<BrowserPicture | null>) => {
+    if (active === undefined || busy !== null) return
+    setBusy(kind)
+    setProblem(null)
+    try {
+      const picture = await take(active.id)
+      if (picture !== null && !await sendToChat(picture)) throw new Error('no_message_box')
+    } catch (reason) { setProblem(problemText(reason)) } finally { setBusy(null) }
+  }
+  const [starting, setStarting] = useState(false)
+  const start = starting || active === undefined
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {view !== null && view.tabs.length > 0 && (
+        <Tabs view={view} starting={starting} onShow={id => { setStarting(false); attempt(browser.act(id, 'show')) }}
+          onClose={id => attempt(browser.act(id, 'close'))} onNew={() => setStarting(true)} />
+      )}
+      <div className="flex shrink-0 items-center gap-0.5 border-b border-border/70 px-2 py-1.5">
+        <Tool label="Back" disabled={start || !active.canGoBack} onClick={() => active && attempt(browser.act(active.id, 'back'))}><ArrowLeft /></Tool>
+        <Tool label="Forward" disabled={start || !active.canGoForward} onClick={() => active && attempt(browser.act(active.id, 'forward'))}><ArrowRight /></Tool>
+        <Tool label={active?.loading ? 'Stop' : 'Reload'} disabled={start}
+          onClick={() => active && attempt(browser.act(active.id, active.loading ? 'stop' : 'reload'))}>{active?.loading ? <X /> : <RotateCw />}</Tool>
+        <Address key={start ? 'new' : active.id} url={start ? '' : active.url} loading={!start && active.loading} focus={start}
+          onGo={typed => {
+            if (!start) return go(typed)
+            const address = toAddress(typed)
+            if (address === null) return
+            setStarting(false)
+            attempt(browser.open(address))
+          }} />
+        <Tool label={busy === 'pick' ? 'Stop choosing' : 'Choose an element for the chat'} disabled={start || busy === 'picture'} pressed={busy === 'pick'}
+          onClick={() => { if (busy === 'pick') attempt(browser.stopPicking()); else void send('pick', browser.pick) }}><MousePointerClick /></Tool>
+        <Tool label="Picture of the page to the chat" disabled={start || busy !== null} onClick={() => void send('picture', browser.picture)}><Camera /></Tool>
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Size and zoom" disabled={start} />}><MonitorSmartphone /></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Page width</DropdownMenuLabel>
+              <DropdownMenuRadioGroup value={device} onValueChange={(next: Device) => setDevice(next)}>
+                {DEVICES.map(entry => (
+                  <DropdownMenuRadioItem key={entry.id} value={entry.id}>
+                    {entry.label}{entry.width !== null && <span className="ms-auto text-xs text-muted-foreground">{entry.width}</span>}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuGroup>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Zoom</DropdownMenuLabel>
+              <div className="flex items-center gap-1 px-1 pb-1">
+                <Button variant="ghost" size="icon-sm" aria-label="Zoom out" disabled={width !== null || zoom === ZOOMS[0]}
+                  onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) - 1])}>−</Button>
+                <span className="flex-1 text-center text-xs tabular-nums">{width === null ? `${Math.round(zoom * 100)}%` : 'Fits the width'}</span>
+                <Button variant="ghost" size="icon-sm" aria-label="Zoom in" disabled={width !== null || zoom === ZOOMS.at(-1)}
+                  onClick={() => setZoom(ZOOMS[ZOOMS.indexOf(zoom) + 1])}>+</Button>
+              </div>
+            </DropdownMenuGroup>
+            <DropdownMenuItem onClick={() => active && attempt(openExternal(active.url))}><ExternalLink /> Open in my browser</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      {(problem !== null || busy === 'pick' || view?.notice === 'download') && (
+        <p role="status" className="flex shrink-0 items-center gap-2 border-b border-border/70 bg-accent/40 px-3 py-1.5 text-xs">
+          {problem ?? (busy === 'pick' ? 'Click an element in the page. Escape stops.' : 'Downloads stay out of this browser. Open the page in your own to save the file.')}
+        </p>
+      )}
+      <div ref={place} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+        {start ? <Start agent={view?.agent} /> : hidden && still !== null
+          ? <img src={still} alt="" className="mx-auto h-full object-contain object-top" style={{ maxWidth: width ?? undefined }} /> : null}
+      </div>
+      {!start && view !== null && <AgentLine agent={view.agent} />}
+    </div>
+  )
+}
+
+function Tool({ label, pressed, disabled, onClick, children }: {
+  label: string; pressed?: boolean; disabled: boolean; onClick: () => void; children: ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}
+        className={cn(pressed && 'bg-accent text-accent-foreground')} />}>{children}</TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+function Address({ url, loading, focus, onGo }: { url: string; loading: boolean; focus: boolean; onGo: (typed: string) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+  const box = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (focus) box.current?.focus() }, [focus])
+  return (
+    <form className="relative mx-1 min-w-0 flex-1" onSubmit={event => {
+      event.preventDefault()
+      onGo(typed ?? url)
+      setTyped(null)
+      box.current?.blur()
+    }}>
+      <input ref={box} aria-label="Address" dir="ltr" spellCheck={false} autoCapitalize="off" placeholder="Search or enter an address"
+        value={typed ?? url} onChange={event => setTyped(event.target.value)}
+        onFocus={event => event.target.select()} onBlur={() => setTyped(null)}
+        onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setTyped(null); box.current?.blur() } }}
+        className="h-7 w-full rounded-full border border-input bg-input-background px-3 text-xs outline-none placeholder:text-faint-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+      {loading && <span aria-hidden className="absolute inset-x-3 bottom-0 h-px animate-pulse bg-accent-line motion-reduce:animate-none" />}
+    </form>
+  )
+}
+
+function Tabs({ view, starting, onShow, onClose, onNew }: {
+  view: BrowserView; starting: boolean; onShow: (id: number) => void; onClose: (id: number) => void; onNew: () => void
+}) {
+  return (
+    <div className="flex shrink-0 items-center gap-1 px-2 pt-1.5">
+      <div role="tablist" aria-label="Pages" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+        {view.tabs.map(tab => <PageTab key={tab.id} tab={tab} active={!starting && tab.id === view.active} onShow={onShow} onClose={onClose} />)}
+      </div>
+      <Button variant="ghost" size="icon-xs" aria-label="New page" aria-pressed={starting} onClick={onNew}><Plus /></Button>
+    </div>
+  )
+}
+
+function PageTab({ tab, active, onShow, onClose }: { tab: BrowserTab; active: boolean; onShow: (id: number) => void; onClose: (id: number) => void }) {
+  const name = tab.title || shortAddress(tab.url)
+  return (
+    <div role="presentation" className={cn('group/page flex w-40 min-w-24 shrink items-center rounded-md text-muted-foreground hover:text-foreground', active && 'bg-muted text-foreground')}>
+      <button type="button" role="tab" aria-selected={active} title={tab.url} onClick={() => onShow(tab.id)}
+        className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-1 ps-2 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <Globe aria-hidden className={cn('size-3 shrink-0', tab.loading && 'animate-pulse text-accent-line motion-reduce:animate-none')} />
+        <span dir="auto" className="truncate">{name}</span>
+      </button>
+      <button type="button" aria-label={`Close ${name}`} onClick={() => onClose(tab.id)}
+        className="mx-0.5 grid size-4 shrink-0 place-items-center rounded opacity-0 outline-none group-hover/page:opacity-70 hover:bg-background/60 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/50">
+        <X className="size-2.5" aria-hidden />
+      </button>
+    </div>
+  )
+}
+
+function Start({ agent }: { agent?: BrowserView['agent'] }) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+      <span className="grid size-12 place-items-center rounded-2xl bg-accent text-accent-foreground"><Globe className="size-5" aria-hidden /></span>
+      <div className="max-w-xs space-y-1">
+        <h3 className="text-sm font-medium">Open a page beside the conversation</h3>
+        <p className="text-xs text-muted-foreground">Type your running app's address, such as localhost:5173, or search the web. Click any part of a page to talk about it.</p>
+      </div>
+      <p className="max-w-xs text-xs text-faint-foreground">{agent === 'own' ? AGENT_OWN : 'An agent with the Playwright add-on works in these same pages while they are open.'}</p>
+    </div>
+  )
+}
+
+const AGENT_OWN = 'On this system the agent uses a browser of its own: these pages are only yours.'
+const AGENT: Record<BrowserView['agent'], string> = {
+  shared: 'Agents with the Playwright add-on work in these pages.',
+  off: 'Connecting agents to these pages…',
+  own: AGENT_OWN,
+}
+function AgentLine({ agent }: { agent: BrowserView['agent'] }) {
+  return (
+    <p className="flex shrink-0 items-center gap-1.5 border-t border-border/70 px-3 py-1 text-[0.7rem] text-faint-foreground">
+      <Bot className="size-3" aria-hidden /> {AGENT[agent]}
+    </p>
+  )
+}

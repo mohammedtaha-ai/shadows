@@ -14,6 +14,7 @@ import { useOpenSettings } from '@/app/navigation'
 import { type CarriedSend } from './carried-send'
 import { type PendingImage } from './upload-images'
 import { AYLUL_HARNESS } from './cli-picker'
+import { useComposerInbox } from './composer-inbox'
 import { ComposerBar } from './composer-bar'
 import { draftEffort } from './draft-session'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
@@ -173,6 +174,12 @@ export function Composer({
   const { images, imageReason, filePicker, add: addImages, pick: pickPhotos, retry, remove, drop: dropImages, imagesChanged } = useImages(
     choices, threadId, inFlight, clearAttempt, setCarriedError, carried?.images,
   )
+  useComposerInbox(({ text, images: offered }) => {
+    clearAttempt()
+    setPrompt(now => now.trim() === '' ? text : `${now.trimEnd()}\n\n${text}`)
+    if (offered.length > 0) addImages(offered)
+    messageBox.current?.focus()
+  })
   const busy = sending || running !== null
   const { settings, note, choose: chooseSetting, switching, error: settingsError, resetError: resetSettingsError } =
     useSessionSettings(choices, busy, threadId, clearAttempt, threadId === null ? harness : undefined)

@@ -11,6 +11,8 @@ export interface LaunchConfig {
   harness:string
   aylulConfig:string
   origin:string
+  codex?:string
+  codexHome?:string
 }
 export function nativeCall<T>(command:string,args?:Record<string,unknown>):Promise<T>{
   if(!isDesktop())return Promise.reject(new Error('desktop_required'))
@@ -25,6 +27,17 @@ export const retryConnection=()=>nativeCall<ConnectionView>('retry_desktop_conne
 export async function saveConnection(config:LaunchConfig):Promise<void>{
   const changed=await nativeCall<boolean>('save_desktop_connection',{config})
   if(changed){window.location.hash='/settings';window.location.reload()}
+}
+export interface FoundPrograms {
+  programs:{id:string;name:string;path:string|null;version:string|null;required:boolean;install:string}[]
+  codexHome:string
+  codexSignedIn:boolean
+}
+export const foundPrograms=()=>nativeCall<FoundPrograms>('found_programs')
+export const installAdapter=()=>nativeCall<FoundPrograms>('install_adapter')
+/** Core starts with what native found: this page names no path. */
+export async function startWithFoundPrograms():Promise<void>{
+  await nativeCall<boolean>('use_found_programs')
 }
 export const openExternal=(url:string)=>nativeCall<void>('open_external',{url})
 

@@ -1,5 +1,6 @@
 pub mod config;
 pub mod launch;
+pub mod programs;
 use config::{read_json, write_json, Failure, LaunchConfig};
 use serde::Serialize;
 use std::{
@@ -13,6 +14,8 @@ pub struct ReadyConnection {
     pub origin: String,
     pub configuration_id: String,
     pub runtime_id: String,
+    /// What Core gave this desktop alone, in the launch receipt, to prove a request is its own.
+    pub desktop_token: Option<String>,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -90,6 +93,9 @@ impl Connection {
     }
     pub fn configured(&self) -> Option<LaunchConfig> {
         self.inner.lock().unwrap().config.clone()
+    }
+    pub fn root(&self) -> &std::path::Path {
+        &self.root
     }
     pub fn ready(&self) -> Option<ReadyConnection> {
         self.inner.lock().unwrap().ready.clone()

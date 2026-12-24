@@ -4150,6 +4150,19 @@
         ],
         "type": "object"
       },
+      "DesktopBrowser": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoint": {
+            "description": "`http://127.0.0.1:<port>`, where the open browser takes Chrome DevTools commands; null\nwhen it closed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "DiffHunk": {
         "properties": {
           "lines": {
@@ -19154,6 +19167,81 @@
         "summary": "Switches a server off, or back on. Shadows' code answers get worse without it.",
         "tags": [
           "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/desktop/browser": {
+      "put": {
+        "operationId": "desktop_browser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesktopBrowser"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Known until it closes or the daemon stops"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not this daemon's own desktop"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "RUNTIME_NOT_CONFIGURED"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The desktop says whether its browser is open, so that an agent's browser tools drive the\npages the person sees.",
+        "tags": [
+          "meta"
         ],
         "x-shadows-timeout-ms": 35000
       }

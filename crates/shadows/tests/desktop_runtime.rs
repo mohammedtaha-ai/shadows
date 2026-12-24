@@ -73,6 +73,7 @@ async fn server() -> Server {
             process: shadows_process::inspect_process(std::process::id())
                 .unwrap()
                 .unwrap(),
+            desktop_token: String::new(),
         },
     };
     // A cold CI runner starts Core in more than five seconds.
@@ -248,12 +249,14 @@ fn desktop_metadata_rejects_non_loopback_bind() {
 }
 
 #[tokio::test]
-async fn native_origin_is_added_without_replacing_browser_origins() {
+async fn only_the_desktops_own_page_reaches_its_daemon() {
     let server = server().await;
-    for origin in [
-        "http://tauri.localhost",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
+    let native = shadows::desktop_runtime::NATIVE_ORIGIN;
+    // A project the person develops is served at Vite's address and open in the desktop's browser.
+    for (origin, status) in [
+        (native, 200),
+        ("http://localhost:5173", 403),
+        ("https://foreign.invalid", 403),
     ] {
         let response = client()
             .get(format!("{}/api/runtime", server.receipt.origin))
@@ -261,22 +264,26 @@ async fn native_origin_is_added_without_replacing_browser_origins() {
             .send()
             .await
             .unwrap();
-        assert_eq!(
-            response.status(),
-            200,
-            "configured origin must remain allowed"
-        );
-        assert_eq!(response.headers()["access-control-allow-origin"], origin);
+        assert_eq!(response.status(), status, "{origin}");
     }
-    for origin in ["null", "http://127.0.0.1:49999", "https://foreign.invalid"] {
-        let response = client()
-            .get(format!("{}/api/runtime", server.receipt.origin))
-            .header("Origin", origin)
+}
+
+#[tokio::test]
+async fn the_desktop_names_its_open_browser_with_the_receipts_token() {
+    let server = server().await;
+    let put = |token: String, endpoint: &'static str| {
+        client()
+            .put(format!("{}/api/desktop/browser", server.receipt.origin))
+            .bearer_auth(token)
+            .json(&serde_json::json!({ "endpoint": endpoint }))
             .send()
-            .await
-            .unwrap();
-        assert_eq!(response.status(), 403, "foreign origin must remain refused");
-    }
+    };
+    let token = server.receipt.desktop_token.clone();
+    let here = "http://127.0.0.1:9222";
+    assert_eq!(put("guess".into(), here).await.unwrap().status(), 403);
+    assert_eq!(put(token.clone(), here).await.unwrap().status(), 204);
+    let elsewhere = put(token, "http://browser.example:9222").await.unwrap();
+    assert_eq!(elsewhere.status(), 400);
 }
 
 #[test]

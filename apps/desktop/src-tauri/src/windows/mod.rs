@@ -36,8 +36,9 @@ impl MainWindow {
     // Foreground activation is reserved for explicit tray, shortcut and launch actions.
     // Opening reads only the live "main" window, so it needs no managed-state lookup.
     pub fn open(app: &tauri::AppHandle) -> Result<(), tauri::Error> {
+        // The window, not its webview: a browser pane is a second webview in it.
         let w = app
-            .get_webview_window("main")
+            .get_window("main")
             .expect("main exists for app lifetime");
         w.unminimize()?;
         w.show()?;

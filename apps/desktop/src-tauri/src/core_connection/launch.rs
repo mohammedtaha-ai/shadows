@@ -19,6 +19,8 @@ pub struct Receipt {
     pub origin: String,
     pub database: PathBuf,
     pub process: ProcessIdentity,
+    #[serde(default)]
+    pub desktop_token: Option<String>,
 }
 #[derive(Serialize, Deserialize)]
 struct Pending {
@@ -96,6 +98,7 @@ fn verify(
         origin: config.origin.clone(),
         configuration_id: config.configuration_id.clone(),
         runtime_id: identity.runtime_id,
+        desktop_token: receipt.desktop_token.clone(),
     })
 }
 pub fn ensure_running(
@@ -140,7 +143,7 @@ pub fn ensure_running(
         // SQLite interprets the verbatim Windows prefix as URL query syntax.
         // Simplify only safe canonical paths at the CLI boundary.
         let text = |path: &Path| dunce::simplified(path).to_string_lossy().into_owned();
-        let args = vec![
+        let mut args = vec![
             "serve".into(),
             "--db".into(),
             text(&config.db),
@@ -159,6 +162,14 @@ pub fn ensure_running(
             "--desktop-configuration".into(),
             config.configuration_id.clone(),
         ];
+        if let Some((codex, home)) = config.codex.as_ref().zip(config.codex_home.as_ref()) {
+            args.extend([
+                "--codex".into(),
+                text(codex),
+                "--codex-home".into(),
+                text(home),
+            ]);
+        }
         let allowed = [
             "SystemRoot",
             "SystemDrive",
