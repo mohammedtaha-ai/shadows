@@ -140,9 +140,28 @@ fn validate_mcp_format(name: &str) -> Result<(), SecretsError> {
 /// An MCP server's values live in the scope `mcp/{id}`.
 const MCP_SCOPE_PREFIX: &str = "mcp/";
 
+/// A project's secrets live in the scope `project/{id}`.
+const PROJECT_SCOPE_PREFIX: &str = "project/";
+
 /// A provider key lives in the scope `provider/{slug}` under one fixed name.
 const PROVIDER_SCOPE_PREFIX: &str = "provider/";
 const PROVIDER_KEY_NAME: &str = "PROVIDER_API_KEY";
+
+/// A project's variables are its programs' own, so any case and any name is taken: whoever
+/// starts an agent leaves out the ones that would redirect it.
+fn validate_project_format(name: &str) -> Result<(), SecretsError> {
+    let bytes = name.as_bytes();
+    let valid = (1..=128).contains(&bytes.len())
+        && !bytes[0].is_ascii_digit()
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'_');
+    if valid {
+        Ok(())
+    } else {
+        Err(SecretsError::NameInvalid(name.into()))
+    }
+}
 
 fn validate_value(name: &str, value: &str) -> Result<(), SecretsError> {
     if value.is_empty() || value.len() > 32768 || value.contains('\0') {
@@ -254,6 +273,62 @@ impl Secrets {
             &Self::mcp_scope(id),
             name,
         ))
+    }
+
+    /// The scope a project's secrets are stored under.
+    pub fn project_scope(project: &str) -> String {
+        format!("{PROJECT_SCOPE_PREFIX}{project}")
+    }
+
+    /// Checks a project variable's name, secret or plain.
+    pub fn validate_project_name(name: &str) -> Result<(), SecretsError> {
+        validate_project_format(name)
+    }
+
+    /// Whether this Core can store and read secrets at all.
+    pub fn available(&self) -> bool {
+        self.keys.is_some()
+    }
+
+    /// Seals one project secret under its project's scope.
+    pub fn project_secret_write(
+        &self,
+        command_id: String,
+        project: &str,
+        name: &str,
+        value: &str,
+    ) -> Result<EnvWrite, SecretsError> {
+        let scope = Self::project_scope(project);
+        let value = self.seal_named(&scope, name, value, validate_project_format)?;
+        Ok(Self::write_command(command_id, &scope, name, value))
+    }
+
+    pub fn project_secret_removal(
+        &self,
+        command_id: String,
+        project: &str,
+        name: &str,
+    ) -> Result<EnvRemoval, SecretsError> {
+        validate_project_format(name)?;
+        Ok(Self::removal_command(
+            command_id,
+            &Self::project_scope(project),
+            name,
+        ))
+    }
+
+    /// The names of a project's secrets and when each was last set, never a value. They are
+    /// listed without a master key too, so a person sees what this Core cannot read.
+    pub async fn project_secrets(&self, project: &str) -> Result<Vec<EnvEntry>, SecretsError> {
+        Ok(self.store.list(&Self::project_scope(project)).await?)
+    }
+
+    /// A project's secrets in clear, for the processes started for that project only.
+    pub async fn resolve_project(
+        &self,
+        project: &str,
+    ) -> Result<Vec<(String, String)>, SecretsError> {
+        self.open_scope(&Self::project_scope(project)).await
     }
 
     /// The provider key write: its scope and name are this service's.
@@ -443,18 +518,27 @@ impl Secrets {
     }
 
     pub async fn resolve_env(&self, profile: &str) -> Result<Vec<(String, String)>, SecretsError> {
+        let values = self.open_scope(profile).await?;
+        match values
+            .iter()
+            .find(|(name, _)| Self::reserved_env_name(name))
+        {
+            Some((name, _)) => Err(SecretsError::NameReserved(name.clone())),
+            None => Ok(values),
+        }
+    }
+
+    async fn open_scope(&self, scope: &str) -> Result<Vec<(String, String)>, SecretsError> {
+        let rows = self.store.rows(scope).await?;
+        if rows.is_empty() && self.keys.is_none() && scope.starts_with(PROJECT_SCOPE_PREFIX) {
+            return Ok(Vec::new());
+        }
         let keys = self.keys()?;
-        self.store
-            .rows(profile)
-            .await?
-            .into_iter()
+        rows.into_iter()
             .map(|(name, sealed)| {
-                if Self::reserved_env_name(&name) {
-                    return Err(SecretsError::NameReserved(name));
-                }
                 let value = keys
                     .aead
-                    .open(&aad(profile, &name), &sealed)
+                    .open(&aad(scope, &name), &sealed)
                     .map_err(|_| SecretsError::Unreadable(name.clone()))?;
                 Ok((name, value))
             })

@@ -12,7 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-axum = { workspace = true, features = ["multipart"] }
+axum = { workspace = true, features = ["multipart", "ws"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 shadows-core = { path = "../shadows-core" }

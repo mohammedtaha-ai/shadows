@@ -40,15 +40,15 @@ async fn a_designer_settles_the_identity_and_draws_its_own_screen_with_no_plan()
     let saved = listening::ok(
         &designer,
         "mockup_save",
-        json!({"command_id":"draw","screen":screen,"expected_revision":0,"files":[
-            {"path":"index.html","encoding":"utf8","content":"<main>Home</main>"}]}),
+        json!({"command_id":"draw","mockups":[{"screen":screen["id"],"files":[
+            {"path":"index.html","encoding":"utf8","content":"<main>Home</main>"}]}]}),
     )
     .await;
 
     // The person approves the look and everything written, still with no plan.
     let approve = format!(
         "/api/projects/{project}/mockups/{}/revisions/1/approve",
-        saved["mockup_id"].as_str().unwrap()
+        saved[0]["mockup_id"].as_str().unwrap()
     );
     let body = json!({"command_id":"look-ok","expected_screen_revision":1});
     let (status, approved) = app::post(&server.app, &approve, body).await;

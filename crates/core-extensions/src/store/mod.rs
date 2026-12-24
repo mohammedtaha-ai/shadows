@@ -1,5 +1,6 @@
 //! Transactional extension library metadata and per-agent and per-project enablement.
 use crate::mcp::PreparedMcp;
+mod add_ons;
 mod native_access;
 mod native_changes;
 use crate::model::Holder;

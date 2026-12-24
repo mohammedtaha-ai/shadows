@@ -10,6 +10,8 @@ pub enum StreamKey {
     Thread(core_threads::ThreadId),
     Project(core_projects::ProjectId),
     Recheck(String),
+    /// A project's commands: what runs, and what each prints.
+    Environment(core_projects::ProjectId),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StreamTarget {

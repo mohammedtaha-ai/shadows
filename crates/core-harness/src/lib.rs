@@ -9,6 +9,7 @@ pub const TEST_PROMPT: &str = include_str!("prompt.txt");
 
 mod access;
 mod account;
+mod add_ons;
 mod error;
 pub use error::HarnessError;
 mod assistant;
@@ -76,7 +77,6 @@ pub struct Harness {
     store: store::HarnessStore,
     operations: core_operations::Operations,
     sessions: Arc<Sessions>,
-    desktop_browser: Arc<desktop_browser::DesktopBrowser>,
     projects: Projects,
     catalogs: catalog::Catalogs,
     /// Bounds the blocking workers that scan transcripts for a tool call.
@@ -87,12 +87,7 @@ impl Harness {
     /// The browser open in the desktop, or `None` when it closed; `false` refuses an address
     /// that is not this machine's.
     pub fn set_desktop_browser(&self, endpoint: Option<&str>) -> bool {
-        self.desktop_browser.set(endpoint)
-    }
-
-    /// Where a session's browser tools find the pages the person sees, while they are open.
-    pub async fn desktop_browser(&self) -> Option<String> {
-        self.desktop_browser.endpoint().await
+        self.sessions.setups.add_ons.browser.set(endpoint)
     }
 
     /// The open session's id before Turns has recorded it.
@@ -139,7 +134,6 @@ impl Harness {
             store: store::HarnessStore::with_storage(storage),
             operations,
             sessions,
-            desktop_browser: Arc::default(),
             projects,
             catalogs: catalog::Catalogs::default(),
             transcript_reads: Arc::new(tokio::sync::Semaphore::new(2)),

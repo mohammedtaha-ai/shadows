@@ -17,6 +17,7 @@ mod code_tools;
 mod decision_tools;
 mod design_session_tools;
 mod element_tools;
+mod environment_tools;
 mod external_tools;
 mod guide_tools;
 mod identity_tools;

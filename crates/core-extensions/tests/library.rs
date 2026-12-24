@@ -1697,3 +1697,75 @@ async fn without_aylul_a_project_view_is_empty_and_a_switch_not_found() {
         Err(ExtensionsError::NotFound)
     ));
 }
+
+#[tokio::test]
+async fn an_add_on_opens_only_for_its_role_with_only_its_own_secret() {
+    use core_extensions::{AddOnChoice, AddOnRole, McpServerConfig};
+    let w = world().await;
+    let folder = w._tmp.path().join("shop");
+    std::fs::create_dir(&folder).unwrap();
+    let project = Projects::new(w.storage.clone())
+        .create("p".into(), "shop", "Shop", folder.to_str().unwrap())
+        .await
+        .unwrap()
+        .id;
+    let choice = |role| AddOnChoice {
+        roles: vec![role],
+        ..Default::default()
+    };
+    w.extensions
+        .set_add_on(
+            "on".into(),
+            &project,
+            "context7",
+            choice(AddOnRole::Planner),
+        )
+        .await
+        .unwrap();
+    assert!(
+        w.extensions
+            .set_add_on("no".into(), &project, "context7", choice(AddOnRole::Aylul))
+            .await
+            .is_err()
+    );
+    let opened = async |role| {
+        w.extensions
+            .opened_add_ons(&project, role, &folder, w._tmp.path(), None, |name| {
+                (name == "CONTEXT7_API_KEY").then(|| "its key".to_owned())
+            })
+            .await
+            .unwrap()
+    };
+    assert!(opened(AddOnRole::Designer).await.is_empty());
+    let planner = opened(AddOnRole::Planner).await;
+    assert_eq!(planner.len(), 1);
+    match &planner[0].server {
+        Some(McpServerConfig::Stdio { env, .. }) => {
+            let key = ("CONTEXT7_API_KEY".to_owned(), "its key".to_owned());
+            assert!(env.contains(&key));
+        }
+        Some(_) => panic!("a program was expected"),
+        // A machine without Node.js.
+        None => assert_eq!(planner[0].missing[0].program, "npx"),
+    }
+
+    // The browser the person has open takes the place of one of the agent's own.
+    let choice = choice(AddOnRole::Designer);
+    let set = w.extensions.set_add_on("web".into(), &project, "playwright", choice);
+    set.await.unwrap();
+    let there = Some("http://127.0.0.1:9222");
+    let opened = w.extensions.opened_add_ons(
+        &project,
+        AddOnRole::Designer,
+        &folder,
+        w._tmp.path(),
+        there,
+        |_| None,
+    );
+    if let Some(McpServerConfig::Stdio { args, .. }) = &opened.await.unwrap()[0].server {
+        assert_eq!(args.last().map(String::as_str), there);
+        assert!(!args.iter().any(|arg| arg == "--isolated"));
+    }
+    let stamp = async |browser| w.extensions.add_on_stamp(&project, browser).await.unwrap();
+    assert_ne!(stamp(None).await, stamp(there).await);
+}

@@ -130,6 +130,15 @@ impl Runs {
         prompt: String,
         begun_by: BegunBy,
     ) -> Result<Attempt, RunsError> {
+        // Its project is prepared before an executor spends a token in it.
+        if let Err(error) = self
+            .inner
+            .environment
+            .ensure_setup(&attempt.project_id)
+            .await
+        {
+            return self.abandon(attempt, error.to_string()).await;
+        }
         let model = attempt.model.clone();
         let scope = TaskScope {
             workflow: attempt.workflow_id.as_str().to_string(),

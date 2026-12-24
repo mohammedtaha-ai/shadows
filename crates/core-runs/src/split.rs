@@ -257,7 +257,8 @@ impl Runs {
             let claim = (self.inner.code)
                 .hold_claiming(&plan.project_id, |_| true)
                 .await;
-            let mut result = Self::execute_check(&folder, check, None).await;
+            let values = self.check_values(&plan.project_id).await;
+            let mut result = Self::execute_check(&folder, check, &values, None).await;
             drop(claim);
             result.head = Git::at(&folder).head().await;
             if !(self.overlapped(&plan.project_id, &start, &Storage::now())).await? {

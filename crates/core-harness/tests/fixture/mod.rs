@@ -34,6 +34,11 @@ pub async fn fixture() -> (tempfile::TempDir, Arc<Storage>, Arc<Harness>) {
         None,
     );
     let owners = AylulOwners {
+        environment: project_environment::Environment::new(
+            storage.clone(),
+            projects.clone(),
+            secrets.clone(),
+        ),
         extensions: Extensions::new(storage.clone(), secrets, agents.clone(), None),
         agents,
         providers,

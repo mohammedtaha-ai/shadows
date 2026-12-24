@@ -1,0 +1,58 @@
+// One job: starting, restarting and stopping one command, and saying how it stands.
+import { useMutation } from '@tanstack/react-query'
+import { cn } from 'cn'
+import { ExternalLink, Play, RotateCw, Square } from 'lucide-react'
+import { startCommand, stopCommand, type RunView } from '@/api/environment'
+import { Button } from '@/components/ui/button'
+import { ErrorLine } from '../error-line'
+
+function standing(run: RunView | undefined): { label: string; tone: string } {
+  if (run === undefined) return { label: 'Not running', tone: 'bg-faint-foreground' }
+  if (run.state === 'running') return { label: 'Running', tone: 'bg-emerald-500' }
+  if (run.state === 'stopped') return { label: 'Stopped', tone: 'bg-faint-foreground' }
+  return run.exit_code === 0 ? { label: 'Finished', tone: 'bg-emerald-500/60' }
+    : { label: run.exit_code == null ? 'Ended' : `Failed (exit ${run.exit_code})`, tone: 'bg-destructive' }
+}
+
+export function RunState({ run }: { run: RunView | undefined }) {
+  const { label, tone } = standing(run)
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+      <span aria-hidden className={cn('size-1.5 rounded-full', tone, run?.state === 'running' && 'animate-pulse')} />{label}
+    </span>
+  )
+}
+
+/** The address a running command answers on. */
+export function RunAddress({ run }: { run: RunView | undefined }) {
+  if (run?.state !== 'running' || run.url == null) return null
+  return (
+    <a href={run.url} target="_blank" rel="noreferrer" dir="ltr"
+      className="inline-flex items-center gap-1 rounded font-mono text-xs text-primary underline-offset-4 hover:underline"
+    >{run.url.replace(/^https?:\/\//u, '').replace(/\/$/u, '')}<ExternalLink aria-label="Opens in a new tab" className="size-3" /></a>
+  )
+}
+
+export function RunControls({ projectId, command, name, run, disabled }: {
+  projectId: string; command: string; name: string; run: RunView | undefined
+  /** Unsaved edits would not be what runs. */
+  disabled?: string
+}) {
+  const start = useMutation({ retry: false, mutationFn: (restart: boolean) => startCommand(projectId, command, restart) })
+  const stop = useMutation({ retry: false, mutationFn: () => stopCommand(projectId, command) })
+  const running = run?.state === 'running'
+  const busy = start.isPending || stop.isPending
+  const error = start.error ?? stop.error
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {running && <Button size="icon-sm" variant="ghost" aria-label={`Restart ${name}`} title="Restart" disabled={busy}
+        onClick={() => start.mutate(true)}><RotateCw /></Button>}
+      {running
+        ? <Button size="sm" variant="outline" aria-label={`Stop ${name}`} disabled={busy} onClick={() => stop.mutate()}>
+            <Square />{stop.isPending ? 'Stopping…' : 'Stop'}</Button>
+        : <Button size="sm" variant="outline" aria-label={`Run ${name}`} title={disabled} disabled={busy || disabled !== undefined}
+            onClick={() => start.mutate(false)}><Play />Run</Button>}
+      {error !== null && <div className="basis-full"><ErrorLine error={error} /></div>}
+    </div>
+  )
+}

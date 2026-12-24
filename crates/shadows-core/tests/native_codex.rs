@@ -158,6 +158,15 @@ impl World {
         let server = tokio::spawn(async move {
             axum::serve(listener, router).await.unwrap();
         });
+        // Item-by-item access is what a person sets on a project held to a list.
+        core.projects()
+            .set_agent_tools(
+                "held".into(),
+                &project,
+                shadows_core::ToolAccess::Focused,
+            )
+            .await
+            .unwrap();
         Self {
             core,
             project,

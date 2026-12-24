@@ -94,6 +94,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "design_vision_version",
             "design_workspace",
             "durable_event",
+            "environment_process",
             "external_connection",
             "external_connection_project",
             "harness_account",
@@ -120,7 +121,9 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "planner_instructions_version",
             "planning_thread",
             "project",
+            "project_add_on",
             "project_agent_setup",
+            "project_environment",
             "project_extension",
             "project_link",
             "project_mcp",
@@ -175,7 +178,9 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0093 mockup revisions, 0096 design target suggestion resolutions, \
          0104 the files an ended attempt left, 0105 the account each CLI is on, \
          0106 the accounts that wait for a limit, \
-         0116 the parts of a divided task, 0117 the checks a divided task kept)"
+         0116 the parts of a divided task, 0117 the checks a divided task kept, \
+         0118 the project's environment and its running commands, \
+         0119 the project's add-ons)"
     );
 
     storage.close().await.unwrap();
