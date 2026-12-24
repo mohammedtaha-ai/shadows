@@ -2,6 +2,7 @@
 // One job: an executor's notice drawn as an item of the Planner's activity,
 // the look of a tool group, with its report under a header that opens and closes.
 
+import { plainModel } from '@/api/model-groups'
 import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
 import { Bell, ChevronRight } from 'lucide-react'
@@ -18,7 +19,7 @@ const LONG_CHARS = 1200
 
 /** Who sent it: the executor, by the model it ran on. */
 export function noticeName(card: AgentNotice | null): string {
-  return card === null ? 'Executor' : 'message' in card ? 'Task agent' : `Executor (${card.model})`
+  return card === null ? 'Executor' : 'message' in card ? 'Task agent' : `Executor (${plainModel(card.model)})`
 }
 
 /** The outcome as the header says it; a Stop is the person's own act. */

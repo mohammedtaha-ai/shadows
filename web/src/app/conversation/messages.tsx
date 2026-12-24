@@ -1,6 +1,7 @@
 // One job: the conversation's messages — the durable entries in order, then
 // whatever the running turn is saying.
 
+import { plainModel } from '@/api/model-groups'
 import { cn } from 'cn'
 import { Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -497,7 +498,7 @@ function answeredNotes(
     const { requested_model: requested, observed_model: observed } = invocation
     // The request names the harness's option ("sonnet"), the answer a model
     // id ("claude-sonnet-5"): an id that contains the option is the same one.
-    if (observed === null || observed.includes(requested)) continue
+    if (observed === null || observed.includes(plainModel(requested))) continue
     notes.set(entryId, `Asked for ${labelOf(models, requested)} · answered by ${observed}`)
   }
   return notes

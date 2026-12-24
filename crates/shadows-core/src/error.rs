@@ -163,7 +163,7 @@ pub enum CoreError {
     SecretUnreadable(String),
     #[error("encrypted environment storage is unavailable")]
     SecretsUnavailable,
-    #[error("AYLUL key is missing: {0}")]
+    #[error("no key is saved for {0}: add it in Settings, Providers")]
     AylulKeyMissing(String),
     #[error("AYLUL is not configured")]
     AylulNotConfigured,
@@ -346,6 +346,9 @@ impl From<core_providers::ProvidersError> for CoreError {
                 Self::ProfileInvalidField { field, message }
             }
             ProvidersError::KeyMissing(slug) => Self::AylulKeyMissing(slug),
+            error @ ProvidersError::Unreachable { .. } => {
+                Self::HarnessStartFailed(error.to_string())
+            }
             ProvidersError::Secrets(error) => error.into(),
             ProvidersError::Storage(error) => error.into(),
         }

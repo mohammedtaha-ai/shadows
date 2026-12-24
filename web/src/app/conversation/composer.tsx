@@ -18,6 +18,9 @@ import { type PendingImage } from './upload-images'
 import { AYLUL_HARNESS } from './cli-picker'
 import { useComposerInbox } from './composer-inbox'
 import { ComposerBar } from './composer-bar'
+import { LimitNote } from './limit-note'
+import { OtherModel } from './other-model'
+import type { Operation } from '@/api/threads'
 import { draftEffort } from './draft-session'
 import { ComposerFrame, ComposerInput, ComposerSendButton } from './composer-surface'
 import { FocusChip, type PointedTask } from './focus-chip'
@@ -60,7 +63,10 @@ export function Composer({
   inputRef,
   agentRole,
   heard,
+  limit = null,
 }: {
+  /** The usage limit that stopped the conversation's latest turn. */
+  limit?: Operation['limit']
   agentRole?: string
   /** The open conversation's latest reply; given, the person can talk and hear it. */
   heard?: HeardReply
@@ -381,6 +387,13 @@ export function Composer({
               {stopLabel}
             </Button>
           )}</>} />
+        {limit !== null && running === null && (
+          <LimitNote cut={limit} whose={choices?.models.find(model => model.id === choices.current.model)?.provider ?? `your ${harnessLabel} account`}>
+            {harness === 'claude-code' && (choices?.models.some(model => model.provider !== null)
+              ? <Button type="button" variant="outline" size="xs" onClick={() => setOpened('model')}>Go on with another model</Button>
+              : <Button type="button" variant="outline" size="xs" onClick={() => openSettings('providers')}>Add a provider</Button>)}
+          </LimitNote>
+        )}
         <ComposerBar
           harnessLabel={harnessLabel}
           session={session.state === 'ready' && menuChoices !== null ? { state: 'ready', choices: menuChoices } : session}
@@ -396,6 +409,8 @@ export function Composer({
           opened={opened}
           onOpened={setOpened}
           messageBox={messageBox}
+          elsewhere={threadId !== null && harness === 'claude-code'
+            ? <OtherModel threadId={threadId} harness={harness} account={`Your ${harnessLabel} account`} /> : undefined}
           imageReason={imageReason}
           onPhotos={pickPhotos}
           onSlashCommands={() => {

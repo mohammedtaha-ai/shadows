@@ -1,4 +1,5 @@
 // One job: a waiting item and an executor run, each as a row that opens where it is dealt with.
+import { plainModel } from '@/api/model-groups'
 import { cn } from 'cn'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight, CircleAlert, CircleCheck, CircleStop, Flag, Gavel, Layers, LoaderCircle, Network, Target } from 'lucide-react'
@@ -61,7 +62,7 @@ export function ExecutionRow({ of: { project, item }, named }: { of: InProject<P
         <span className="min-w-0 flex-1">
           <span dir="auto" className="block truncate text-left text-sm font-medium">T{item.task} · {item.task_title ?? 'Task'}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {named && <><bdi>{project.name}</bdi> · </>}<bdi>{item.plan_title ?? 'Plan'}</bdi> · {item.model}
+            {named && <><bdi>{project.name}</bdi> · </>}<bdi>{item.plan_title ?? 'Plan'}</bdi> · {plainModel(item.model)}
           </span>
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">{label} · {ago(item.ended_at ?? item.started_at)}</span>

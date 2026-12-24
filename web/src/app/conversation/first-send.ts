@@ -4,6 +4,7 @@ import type { PlanningThread } from '@/api/threads'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
+import { plainModel } from '@/api/model-groups'
 import { type TurnSettings, changeModel, openSession } from '@/api/sessions'
 import { createThread, startTurn, threadsQuery } from '@/api/threads'
 import { type Attempt, attemptFor } from '@/api/command-id'
@@ -77,7 +78,10 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
         anchorAttempt = null
         await saveAnchorAnswer(queryClient, thread.id, saved)
       }
-      let choices = await openSession(thread.id)
+      // A saved provider's model opens its session there at once, never the account's first.
+      let choices = plainModel(chosen.model) === chosen.model
+        ? await openSession(thread.id)
+        : await changeModel(thread.id, chosen.model)
       if (profile !== undefined && chosen.model !== choices.current.model) {
         choices = await changeModel(thread.id, chosen.model)
       }

@@ -187,6 +187,7 @@ fn choice(id: &str, label: &str, description: Option<String>) -> Choice {
         description,
         enabled: true,
         reason: None,
+        provider: None,
     }
 }
 

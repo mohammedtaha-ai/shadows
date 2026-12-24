@@ -131,6 +131,29 @@ impl Threads {
             .collect()
     }
 
+    /// The newest `limit` messages anyone wrote in the conversation, oldest first.
+    pub async fn latest_messages_in(
+        conn: &mut Tx,
+        thread: &ThreadId,
+        limit: u32,
+    ) -> Result<Vec<crate::ThreadEntry>, StorageError> {
+        let rows: Vec<super::entry::EntryRow> = sqlx::query_as(
+            "SELECT id, thread_id, ordinal, kind, author_kind, author_id, body, refs_json,
+                    created_at, operation_id, card_json, attachments_json
+             FROM thread_entry WHERE thread_id=?
+               AND kind IN ('DesignSessionMessage','UserMessage','AgentMessage')
+             ORDER BY ordinal DESC LIMIT ?",
+        )
+        .bind(thread.as_str())
+        .bind(limit)
+        .fetch_all(conn)
+        .await?;
+        rows.into_iter()
+            .rev()
+            .map(ThreadsStore::into_entry)
+            .collect()
+    }
+
     pub async fn designer_offer_in(
         conn: &mut Tx,
         thread: &ThreadId,

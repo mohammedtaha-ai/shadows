@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { projectsQuery, saveProjectAnswer, setAgentTools } from '@/api/projects'
 import { type ProjectSettingsSearch, useChangeProjectSettings } from '@/app/navigation'
+import { RoleModels } from '../role-models'
 import { RoleIcon } from '../role-icon'
 import { SavingSwitch } from '../saving-switch'
 import { DesignerSettings } from './designer-settings'
@@ -53,6 +54,13 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
 
   return (
     <div className="space-y-6">
+      <section className="space-y-3">
+        <div className="space-y-1">
+          <h2 className="text-sm font-medium">Who runs on what</h2>
+          <p className="text-xs text-muted-foreground">What new conversations and tasks of this project start on.</p>
+        </div>
+        <RoleModels projectId={projectId} />
+      </section>
       <div role="group" aria-label="Agent" className="flex flex-wrap gap-2">
         {ROLES.map(({ id, fallback }) => {
           const look = roleAppearance(catalog, id, fallback)

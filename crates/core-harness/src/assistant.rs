@@ -81,11 +81,19 @@ impl Sessions {
 
     pub(super) async fn opening(
         &self,
+        thread: &core_threads::ThreadId,
         context: &TurnContext,
         selected: Option<&str>,
+        provider: Option<core_providers::Provider>,
     ) -> Result<Opening, OpenError> {
         if context.harness != policy::AYLUL {
             let cwd = workspace(context).map_err(OpenError::Workspace)?;
+            if let Some(provider) = provider {
+                let model = selected.map(crate::model_name).ok_or_else(|| {
+                    HarnessError::ProfileInvalid(format!("{} offers no model", provider.name))
+                })?;
+                return self.provider_opening(thread, cwd, provider, model).await;
+            }
             let setup = SessionSetup::default();
             return Ok(Opening {
                 acp_spec: (context.harness != policy::CODEX)
@@ -154,13 +162,7 @@ impl Sessions {
         ] {
             env.push((name.into(), agent.default_model.clone()));
         }
-        env.push(("CLAUDE_CODE_MAX_CONTEXT_TOKENS".into(), window.to_string()));
-        if window >= 100_000 {
-            env.push((
-                "CLAUDE_CODE_AUTO_COMPACT_WINDOW".into(),
-                window.min(1_000_000).to_string(),
-            ));
-        }
+        env.extend(window_env(window));
         let profile = ClaudeProfile::new(slug.into(), home.clone(), env);
         let spec = self
             .adapter
@@ -187,6 +189,18 @@ impl Sessions {
             window: Some(window),
         })
     }
+}
+
+/// How much the CLI may hold of a model it does not know.
+pub(super) fn window_env(window: u32) -> Vec<(String, String)> {
+    let mut env = vec![("CLAUDE_CODE_MAX_CONTEXT_TOKENS".into(), window.to_string())];
+    if window >= 100_000 {
+        env.push((
+            "CLAUDE_CODE_AUTO_COMPACT_WINDOW".into(),
+            window.min(1_000_000).to_string(),
+        ));
+    }
+    env
 }
 
 impl super::Harness {
