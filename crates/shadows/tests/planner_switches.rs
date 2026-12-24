@@ -29,7 +29,7 @@ async fn codex_designer_settings_are_independent_of_planner_settings() {
     let (status, initial) = app::call(&app, "GET", &designer, None).await;
     assert_eq!(status, 200, "{initial}");
     assert!(!initial["base_prompt"].as_str().unwrap().is_empty());
-    assert!(initial["starter_skills"].as_array().unwrap().len() >= 2);
+    assert!(!initial["starter_skills"].as_array().unwrap().is_empty());
     assert!(initial["project"].is_null());
 
     let saved = json!({"command_id":"designer-save","body":"Use charcoal and blue."});

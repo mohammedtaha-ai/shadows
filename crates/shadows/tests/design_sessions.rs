@@ -277,34 +277,68 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     let targets = listening::ok(&child_mcp, "mockup_targets", json!({})).await;
     assert_eq!(targets[0]["id"], screen["id"]);
     assert_eq!(targets[0]["expected_revision"], 0);
-    assert_eq!(targets[0]["workflow_revision"], 1);
+    // The pages come from a folder the designer built in, with their readable source.
+    let workspace = server
+        .app
+        .core
+        .design()
+        .design_workspace(project, &child_id)
+        .unwrap();
+    std::fs::create_dir_all(workspace.join("login/dist/node_modules")).unwrap();
+    std::fs::create_dir_all(workspace.join("login/src")).unwrap();
+    for (path, content) in [
+        ("dist/index.html", "<main><h1>Login</h1></main>"),
+        (
+            "dist/add-error.html",
+            "<button data-screen=E99>Try</button><script src='app.js'></script>",
+        ),
+        (
+            "dist/app.js",
+            "document.querySelector('button').onclick = () => false",
+        ),
+        ("dist/node_modules/big.js", "never saved"),
+        ("src/Login.dart", "class Login {}"),
+    ] {
+        std::fs::write(workspace.join("login").join(path), content).unwrap();
+    }
+    // An edit of another task moves the draft on; it is no reason to refuse a design.
+    let mut other = plan::task(2, "Write the release notes");
+    other.reads.clear();
+    other.writes = vec!["NOTES.md".into()];
+    let edited = [shadows_core::PlanOp::TaskAdd { task: other }];
+    plan::edit(&server.app, &workflow, 1, &edited).await;
     let mut input = json!({
-        "command_id":"save-login", "screen":{"id":screen["id"],"revision":screen["revision"]},
-        "expected_revision":0,"expected_workflow_revision":1,
-        "files":[
-            {"path":"index.html","encoding":"utf8","content":"<main><h1>Login</h1></main>"},
-            {"path":"add-error.html","encoding":"utf8",
-                "content":concat!(
-                    "<form><svg><path d='M1 2h8'/></svg><button>Try</button></form>",
-                    "<script src='app.js'></script>"
-                )},
-            {"path":"app.js","encoding":"utf8",
-                "content":"document.querySelector('button').onclick = () => false"},
-            {"path":"Login.dart","encoding":"utf8","content":"class Login {}"}
-        ],
+        "command_id":"save-login",
+        "mockups":[{
+            "screen":screen["id"], "folder":"login/dist", "source":"login/src",
+            "summary":{"purpose":"Sign in","components":["Button"]}
+        }],
     });
-    let mut stale = input.clone();
-    stale["expected_workflow_revision"] = 0.into();
-    assert!(listening::call(&child_mcp, "mockup_save", stale).await.0);
-    let first = listening::ok(&child_mcp, "mockup_save", input.clone()).await;
+    let mut outside = input.clone();
+    outside["mockups"][0]["folder"] = "../..".into();
+    assert!(listening::call(&child_mcp, "mockup_save", outside).await.0);
+    let first = listening::ok(&child_mcp, "mockup_save", input.clone()).await[0].clone();
+    assert_eq!(first["revision"], 1);
+    assert_eq!(first["files"], 4, "{first}");
+    assert!(first["warnings"].to_string().contains("E99"), "{first}");
+    let mut again = input.clone();
+    again["command_id"] = "save-same-login".into();
+    let again = listening::ok(&child_mcp, "mockup_save", again).await;
+    assert_eq!(again[0]["unchanged"], true);
+    assert_eq!(again[0]["revision"], 1);
     let updated = listening::ok(&child_mcp, "mockup_targets", json!({})).await;
     assert_eq!(updated[0]["expected_revision"], 1);
     let id = first["mockup_id"].as_str().unwrap();
     let list = format!("/api/projects/{project}/mockups");
     let (_, listed) = app::call(&server.app, "GET", &list, None).await;
-    assert_eq!(listed["items"], json!([first]));
+    assert_eq!(listed["items"].as_array().unwrap().len(), 1);
+    assert_eq!(listed["items"][0]["screen_name"], "Login");
     let designer_list = listening::ok(&child_mcp, "mockup_list", json!({})).await;
-    assert_eq!(designer_list["items"], json!([first]));
+    assert_eq!(designer_list[0]["draft"]["summary"]["purpose"], "Sign in");
+    assert_eq!(
+        designer_list[0]["draft"]["summary"]["pages"][1]["text"],
+        "Login"
+    );
     let (status, approved) = app::post(
         &server.app,
         &format!("{list}/{id}/revisions/1/approve"),
@@ -314,7 +348,7 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(status, 200, "{approved}");
     assert!(approved["approved_at"].is_string());
     assert_eq!(
-        listening::ok(&child_mcp, "mockup_save", input.clone()).await,
+        listening::ok(&child_mcp, "mockup_save", input.clone()).await[0],
         first
     );
     let (_, child_entries) = app::call(
@@ -361,6 +395,10 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(entries[0]["kind"], "DesignHandoff");
     assert_eq!(entries[0]["card"]["revision"], 1);
     assert_eq!(entries[0]["card"]["source_thread_id"], child["id"]);
+    assert_eq!(
+        entries[0]["card"]["design"]["summary"]["components"],
+        json!(["Button"])
+    );
     let another = json!({
         "command_id":"more",
         "destination":{"kind":"existing","thread_id":new_id},
@@ -428,12 +466,21 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     let (_, queued) = app::post(&server.app, &queue, ask_body.clone()).await;
     assert_eq!(queued["status"], "waiting", "{queued}");
     assert_eq!(app::post(&server.app, &queue, ask_body).await.1, queued);
-    input["command_id"] = json!("save-login-2");
-    input["expected_revision"] = json!(1);
-    input["files"][0]["content"] = json!("<main><h1>Sign in</h1></main>");
+    input = json!({"command_id":"save-login-2", "mockups":[{
+        "screen":screen["id"], "update":true,
+        "files":[{"path":"index.html","content":"<main><h1>Sign in</h1>\n</main>"}]
+    }]});
     let second = listening::ok(&child_mcp, "mockup_save", input).await;
-    assert_eq!(second["revision"], 2);
-    assert!(second["approved_at"].is_null());
+    assert_eq!(second[0]["revision"], 2);
+    assert_eq!(second[0]["files"], 4, "the rest of the revision stays");
+    let line = listening::ok(
+        &child_mcp,
+        "mockup_file",
+        json!({"mockup_id":id,"revision":2,"path":"index.html","from_line":2,"to_line":2}),
+    )
+    .await;
+    assert_eq!(line["content"], "</main>");
+    assert_eq!(line["total_lines"], 2);
     let file = listening::ok(
         &planner,
         "mockup_file",
@@ -443,14 +490,6 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     )
     .await;
     assert_eq!(file["content"], "<main><h1>Login</h1></main>");
-    let stored = server
-        .app
-        .core
-        .design()
-        .mockup_preview(project, id, 1, "index.html")
-        .await
-        .unwrap();
-    assert!(stored.contains("<h1>Login</h1>"));
     let (_, shutdown) = tokio::sync::watch::channel(false);
     let origin = "http://localhost:5173";
     let router = shadows::cli::router(shadows_http::AppState {
@@ -458,44 +497,45 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         allowed_origins: vec![origin.into()],
         shutdown,
     });
-    let preview = router
-        .oneshot(
-            Request::builder()
-                .uri(format!("{list}/{id}/revisions/1/preview"))
-                .header(header::ORIGIN, origin)
-                .header("sec-fetch-site", "cross-site")
-                .body(Body::empty())
-                .unwrap(),
-        )
+    // A sandboxed page asks for its own files as a page of another site would.
+    let ask = |path: String| {
+        let request = Request::builder()
+            .uri(path)
+            .header(header::HOST, "127.0.0.1:4317")
+            .header(header::ORIGIN, "null")
+            .header("sec-fetch-site", "cross-site")
+            .body(Body::empty())
+            .unwrap();
+        router.clone().oneshot(request)
+    };
+    let preview = ask(format!("/mockup/{project}/{id}/1/index.html"))
         .await
         .unwrap();
     assert_eq!(preview.status(), StatusCode::OK);
     let policy = preview.headers()[header::CONTENT_SECURITY_POLICY]
         .to_str()
-        .unwrap();
-    assert!(policy.starts_with("sandbox;"));
-    assert!(policy.contains("script-src 'none'"));
-    assert_eq!(
-        preview.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
-        origin
-    );
-    let bytes = to_bytes(preview.into_body(), 4096).await.unwrap();
+        .unwrap()
+        .to_owned();
+    assert!(policy.starts_with("sandbox allow-scripts allow-forms; default-src 'none';"));
+    assert!(!policy.contains("allow-same-origin") && !policy.contains("'self'"));
+    assert!(policy.contains(&format!(
+        "connect-src http://127.0.0.1:4317/mockup/{project}/{id}/1/ "
+    )));
+    let bytes = to_bytes(preview.into_body(), 16 * 1024).await.unwrap();
     let document = std::str::from_utf8(&bytes).unwrap();
-    assert!(document.contains("http-equiv=\"Content-Security-Policy\""));
-    assert!(document.contains("script-src 'unsafe-inline' data:"));
-    assert!(document.contains("form-action 'none'"));
-    assert!(document.contains("connect-src 'none'"));
-    assert!(document.contains("<h1>Login</h1>"));
+    assert!(document.starts_with("<!doctype html><script>"));
+    assert!(document.ends_with("<main><h1>Login</h1></main>"));
+    for (path, status) in [
+        (format!("/mockup/{project}/{id}/1/app.js"), StatusCode::OK),
+        (
+            format!("/mockup/{project}/{id}/1/..%2Findex.html"),
+            StatusCode::NOT_FOUND,
+        ),
+        (list.clone(), StatusCode::FORBIDDEN),
+    ] {
+        assert_eq!(ask(path.clone()).await.unwrap().status(), status, "{path}");
+    }
     verify_task_mockup(&server, id, &screen, workflow).await;
-    assert!(
-        server
-            .app
-            .core
-            .design()
-            .mockup_preview(project, id, 1, "../index.html")
-            .await
-            .is_err()
-    );
     app::start_and_finish_on(
         &server.app,
         child_id.as_str(),
@@ -691,10 +731,10 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
     assert_eq!(targets[0]["expected_revision"], 2);
     // The revised screen's designer reads the earlier approved mockup, never the
     // unapproved revision saved after it.
-    let seen = listening::ok(&designer, "mockup_list", json!({})).await["items"].clone();
+    let seen = listening::ok(&designer, "mockup_list", json!({})).await;
     assert_eq!(seen.as_array().unwrap().len(), 1, "{seen}");
-    assert_eq!(seen[0]["revision"], 1);
-    assert!(seen[0]["approved_at"].is_string());
+    assert_eq!(seen[0]["approved"]["revision"], 1);
+    assert!(seen[0]["draft"].is_null());
     let earlier = listening::ok(
         &designer,
         "mockup_file",
@@ -712,19 +752,19 @@ async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {
         .0,
         "an unapproved revision outside its offer stays hidden"
     );
-    let third = listening::ok(
-        &designer,
-        "mockup_save",
-        json!({
-            "command_id":"save-revised-login", "screen":target,
-            "expected_revision":targets[0]["expected_revision"],
-            "expected_workflow_revision":targets[0]["workflow_revision"],
-            "files":[{"path":"index.html","encoding":"utf8","content":"<main>Email login</main>"}]
-        }),
-    )
-    .await;
-    assert_eq!(third["revision"], 3);
-    assert_eq!(third["mockup_id"], id);
+    // Another conversation's design is written over only when its revision is named.
+    let mut over = json!({"command_id":"save-revised-login", "mockups":[{
+        "screen":target["id"], "files":[{"path":"index.html","content":"<main>Email login</main>"}]
+    }]});
+    assert!(
+        listening::call(&designer, "mockup_save", over.clone())
+            .await
+            .0
+    );
+    over["mockups"][0]["expected_revision"] = targets[0]["expected_revision"].clone();
+    let third = listening::ok(&designer, "mockup_save", over).await;
+    assert_eq!(third[0]["revision"], 3);
+    assert_eq!(third[0]["mockup_id"], id);
     designer.cancel().await.unwrap();
 
     server
@@ -858,7 +898,7 @@ async fn verify_task_mockup(
         &executor,
         "task_mockup_file",
         json!({
-            "mockup_id":mockup,"revision":1,"path":"Login.dart"
+            "mockup_id":mockup,"revision":1,"path":"source/Login.dart"
         }),
     )
     .await;

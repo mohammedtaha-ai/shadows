@@ -52,6 +52,15 @@ impl CodexProgram {
         let (_, token) = planner_server(setup)?;
         let mut spec = self.catalog_spec(cwd)?;
         spec.env.push((GRANT_ENV.into(), token.into()));
+        if !setup.directories.is_empty() {
+            let project = cwd
+                .to_str()
+                .ok_or(ConnectionError::Protocol("project path is not UTF-8"))?;
+            let plain = Self::ask_filesystem(project, &[]);
+            for arg in spec.args.iter_mut().filter(|arg| **arg == plain) {
+                *arg = Self::ask_filesystem(project, &setup.directories);
+            }
+        }
         self.apply_native(&mut spec, setup)?;
         Ok(spec)
     }
@@ -153,7 +162,7 @@ impl CodexProgram {
         );
         let shell = format!("shell_environment_policy.exclude=[\"{GRANT_ENV}\"]");
         let profile = format!("default_permissions=\"{}\"", session::ASK_PROFILE);
-        let filesystem = Self::ask_filesystem(project);
+        let filesystem = Self::ask_filesystem(project, &[]);
         for setting in [
             "features.apps=false",
             "features.plugins=false",
@@ -195,7 +204,7 @@ impl CodexProgram {
     /// approval; `.git/hooks` and `.git/config` read-only and `.git/config.lock` denied, since a
     /// hook or a `core.hooksPath` would run outside the sandbox on the person's next git
     /// command; the temporary folder writable; everything else readable.
-    fn ask_filesystem(project: &str) -> String {
+    fn ask_filesystem(project: &str, directories: &[std::path::PathBuf]) -> String {
         let root = project.replace('\\', "/");
         let root = root.trim_end_matches('/');
         let entries = [
@@ -207,7 +216,14 @@ impl CodexProgram {
             (format!("{root}/.git/config"), "read"),
             (format!("{root}/.git/config.lock"), "deny"),
         ]
+        .into_iter()
+        .chain(
+            directories
+                .iter()
+                .map(|path| (path.to_string_lossy().replace('\\', "/"), "write")),
+        )
         .map(|(path, access)| format!("{}=\"{access}\"", json!(path)))
+        .collect::<Vec<_>>()
         .join(",");
         format!(
             "permissions.{}.filesystem={{{entries}}}",

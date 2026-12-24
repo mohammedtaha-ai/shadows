@@ -56,7 +56,6 @@ pub(super) fn design(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> 
         .routes(routes!(crate::design::element_revisions))
         .routes(routes!(crate::mockups::list))
         .routes(routes!(crate::mockups::revision))
-        .routes(routes!(crate::mockups::preview))
         .routes(routes!(crate::mockups::approve))
         .routes(routes!(crate::mockups::handoff))
 }
