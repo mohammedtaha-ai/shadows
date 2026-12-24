@@ -1,12 +1,12 @@
 // One job: draw a structure: parts as containers, layers as nodes, arrows for "may use". The layer
 // under the pointer or focus lights what it may use and what may use it. A list on a phone.
 import '@xyflow/react/dist/style.css'
-import { Controls, Handle, MarkerType, type Edge, type Node, type NodeProps, Position, ReactFlow } from '@xyflow/react'
+import { BaseEdge, Controls, Handle, MarkerType, type Edge, type EdgeProps, type Node, type NodeProps, Position, ReactFlow } from '@xyflow/react'
 import { cn } from 'cn'
 import { useMemo, useState } from 'react'
 import type { StructureContent } from '@/api/structures'
 import { THEME } from '@/app/workflows/flow-theme'
-import { arrowsOf, layerKey, layoutStructure, refKey } from './layout'
+import { arrowsOf, layerKey, layoutStructure, PART, refKey } from './layout'
 
 type Tone = 'plain' | 'active' | 'uses' | 'usedBy' | 'dim'
 type LayerData = { name: string; folders: string[]; tone: Tone; role: string; show: (on: boolean) => void }
@@ -28,6 +28,8 @@ function LayerNode({ data }: NodeProps<Node<LayerData>>) {
     {data.folders.length > 0 && <bdi dir="ltr" className="max-w-full truncate font-mono text-[10px] font-normal text-muted-foreground">{data.folders.join(', ')}</bdi>}
     <Handle type="target" position={Position.Top} isConnectable={false} className="opacity-0" />
     <Handle type="source" position={Position.Bottom} isConnectable={false} className="opacity-0" />
+    <Handle id="side" type="target" position={Position.Right} isConnectable={false} className="opacity-0" />
+    <Handle id="side" type="source" position={Position.Right} isConnectable={false} className="opacity-0" />
   </button>
 }
 function PartNode({ data }: NodeProps<Node<PartData>>) {
@@ -36,6 +38,12 @@ function PartNode({ data }: NodeProps<Node<PartData>>) {
   </div>
 }
 const nodeTypes = { layer: LayerNode, part: PartNode }
+
+function LaneEdge({ sourceX, sourceY, targetX, targetY, markerEnd, style, data }: EdgeProps<Edge<{ x: number }>>) {
+  const x = data?.x ?? sourceX
+  return <BaseEdge path={`M${sourceX},${sourceY} H${x - 10} Q${x},${sourceY} ${x},${sourceY + 10} V${targetY - 10} Q${x},${targetY} ${x - 10},${targetY} H${targetX}`} markerEnd={markerEnd} style={style} />
+}
+const edgeTypes = { lane: LaneEdge }
 
 export function StructurePicture({ content, folders = {}, label }: {
   content: StructureContent; folders?: Record<string, string[]>; label: string
@@ -57,10 +65,15 @@ export function StructurePicture({ content, folders = {}, label }: {
       data: { name: layer.id, folders: folders[layer.key] ?? [], tone: toneOf(layer.key), role: specs.get(layer.key)?.role ?? '',
         show: (on: boolean) => setActive(on ? layer.key : undefined) } })),
   ])
+  const laneX = (key: string, lane: number) => {
+    const box = layout.boxes.find(box => key.startsWith(`${box.name}/`))
+    return box ? box.x + box.width - PART.pad / 2 - lane * PART.lane : 0
+  }
   const edges: Edge[] = layout.arrows.map(arrow => {
     const lit = arrow.from === active ? 'var(--success)' : arrow.to === active ? 'var(--warning)' : undefined
     const color = lit ?? 'var(--muted-foreground)'
-    return { id: `${arrow.from}>${arrow.to}`, source: arrow.from, target: arrow.to, focusable: false, zIndex: lit ? 3 : 1,
+    return { id: `${arrow.from}>${arrow.to}`, source: arrow.from, target: arrow.to, focusable: false,
+      ...(arrow.lane === undefined ? {} : { type: 'lane', sourceHandle: 'side', targetHandle: 'side', data: { x: laneX(arrow.from, arrow.lane) } }), zIndex: lit ? 3 : 1,
       markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color },
       style: { stroke: color, strokeWidth: lit ? 2.5 : 1.25, opacity: lit ? 1 : active === undefined ? 0.45 : 0.08 } }
   })
@@ -72,7 +85,7 @@ export function StructurePicture({ content, folders = {}, label }: {
 
   return <section aria-label={label} className="space-y-2">
     <div className="hidden overflow-hidden rounded-2xl border border-border bg-card/40 sm:block" style={{ height: tall }}>
-      <ReactFlow key={layout.boxes.map(box => `${box.name}:${box.layers.length}`).join()} nodes={nodes} edges={edges} nodeTypes={nodeTypes}
+      <ReactFlow key={layout.boxes.map(box => `${box.name}:${box.layers.length}`).join()} nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
         nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
         zoomOnScroll={false} preventScrolling={false} fitView fitViewOptions={{ padding: 0.06, maxZoom: 1.1 }} minZoom={0.3} style={THEME}>
         <Controls showInteractive={false} />

@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { answers } from '@/test/fake-daemon'
+import { layoutStructure } from './layout'
 import { type TestApp, startApp, typeInto, until } from '@/test/test-app'
 
 let app: TestApp | null = null
@@ -29,4 +30,11 @@ it('saves the edited structure as shown, and keeps the edits when the save is re
   expect(a.bodies.at(-1)).toMatchObject({ expected_latest: 1, content: { rules: [{ id: 'P1', text: 'قاعدة', parts: ['app'] }], parts: [{ holds: ['table'], layers: [
     { id: 'screens', may_use: [{ part_kind: null, layer: 'rules' }] }, { id: 'rules', may_use: [] }] }] } })
   expect(names()[1]!.value).toBe('rules')
+})
+
+it('leads an arrow that skips a layer down the side, where the layer between does not hide it', () => {
+  const layer = (id: string, ...uses: string[]) => ({ id, role: id, required: true, may_use: uses.map(layer => ({ layer, part_kind: null })) })
+  const { arrows } = layoutStructure({ rules: [], parts: [{ name: 'service', owns: '', presence: 'required', holds: [], layerless: false,
+    layers: [layer('core'), layer('store', 'core'), layer('http', 'core', 'store')] }] })
+  expect(arrows.filter(arrow => arrow.lane !== undefined).map(arrow => `${arrow.from}>${arrow.to}`)).toEqual(['service/http>service/core'])
 })
