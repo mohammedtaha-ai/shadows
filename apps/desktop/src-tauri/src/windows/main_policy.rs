@@ -21,7 +21,7 @@ pub(super) fn build(
             // WebKit asks for a page's frames here too: a mockup is the one page that has any.
             #[cfg(not(windows))]
             if url.scheme() == "about"
-                || (url.path().contains("/mockups/")
+                || (url.path().starts_with("/mockup/")
                     && framed().is_some_and(|core| url.origin().ascii_serialization() == core))
             {
                 return true;
@@ -42,6 +42,8 @@ pub(super) fn build(
                     // Pictures chosen or taken here are shown before they are sent.
                     also("img-src", "blob:");
                     also("img-src", "data:");
+                    // A reply read aloud plays from memory.
+                    also("media-src", "blob:");
                     if let Some(origin) = configured_origin() {
                         // A terminal's socket goes to the same daemon.
                         also("connect-src", &origin.replacen("http", "ws", 1));
