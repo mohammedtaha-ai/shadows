@@ -81,7 +81,9 @@ function waitsFor(count: number, after: number | string): string {
 /** The plan's nodes and edges, placed left to right: a task is always right
  * of every task it waits for. Deterministic: the same plan lays out the same. */
 export function layoutPlan(plan: Plan): { nodes: PlanNode[]; edges: PlanEdge[] } {
-  const changed = new Set(plan.last_edit?.changed_tasks ?? [])
+  // An edit that wrote every task is the plan's first writing: marking them all would say nothing.
+  const edited = plan.last_edit?.changed_tasks ?? []
+  const changed = new Set(edited.length < plan.tasks.length || plan.tasks.length === 1 ? edited : [])
   const start: StartNode = {
     id: 'start',
     type: 'start',
