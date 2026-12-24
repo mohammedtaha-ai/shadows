@@ -25,7 +25,9 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
 - A test that fails because another task's code does not exist yet is expected. Name it in your
   report; do not work around it.
 - If the plan is wrong or cannot be carried out, stop and say why, with the evidence.
-- Ask `code_lsp` (definitions, references, symbols) before you search the tree yourself.
+- To find anything, ask `code_where` in a few words ("report sending") before you search the
+  tree: it gives the file, the symbol and its lines. `code_outline` lists what a file or a folder
+  holds; read only the lines you need. `code_lsp` gives definitions and who uses a symbol.
 - Ask `task_question` whether a function you use or build exists, what it returns and which task
   plans to use your output: it answers what your plan version promises (`planning`) apart from
   what the code shows now (`code`). A planned consumer is a task that will call it, not code that

@@ -1219,23 +1219,28 @@ attachments:
     - queued_and_steered_messages_keep_images
 
 planning_context:
-  modules: [planning/mod.rs, planning/block.rs, planning/budget.rs]
+  modules: [planning/mod.rs, planning/block.rs, planning/map.rs, planning/budget.rs]
   dependency: Design and CodeRecord are passed once by AppCore.
   method: planning_context reads Design, Plans and CodeRecord APIs; AYLUL and executor threads receive none.
   code_record: >
     After the detail, a "## Code record" block renders CodeRecord::digest: a group per part
     ("Part <title> (<id>):"), each file "  <path> [<layer>]: <purpose>" and each symbol
     "    <name> (<kind>): <input: type, ...> -> <return type>"; then "Files no part owns:";
-    then "Elements in gap or unchecked:". An empty record is one line: "No code recorded yet:
-    no done task has recorded a file. Read the files the plan touches." Budget 3000 estimated
+    then "Elements in gap or unchecked:". An empty record is one line. Budget 3000 estimated
     tokens (RECORD_TOKENS), counted with the index; cut order: inputs and returns ("code record
     inputs and returns"), then symbols ("code record symbols"; each file keeps "[n symbols]"),
     then files a whole group at a time from the last ("<n> files under <part> · ask code_where
     with a path"); gaps are never cut. Its source is ("code_record", project, marks), so a new
     done mark changes the digest and the block is sent again. Tested by
-    an_empty_record_says_so_in_one_line,
     the_record_block_is_sent_and_a_new_done_mark_sends_it_again and
     an_over_budget_record_cuts_signatures_then_symbols_then_files.
+  code_map: >
+    Last, a "## Code map" block renders CodeRecord::code_map: what every other file of the
+    project defines now, by part then by folder, within MAP_TOKENS (3000). Each group shows its
+    declarations if its share holds them, else its names, else the files that say most, with
+    "[cut: <n> files under <folder> · code_outline <folder>]". It holds no line number and no
+    body, so only a changed declaration sends the context again. Tested by
+    code_no_task_wrote_is_mapped_and_only_a_changed_declaration_sends_it_again.
   executor: >
     An executor's prompts carry no planning context and no stage line, so it reads only its
     task. Tested by an_executors_first_turn_hears_no_planner_instructions and

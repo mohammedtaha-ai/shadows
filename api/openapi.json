@@ -2096,6 +2096,237 @@
         ],
         "type": "string"
       },
+      "CodeFile": {
+        "description": "One file the index found for a topic.",
+        "properties": {
+          "doc": {
+            "description": "The first line of what the file says of itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "matched": {
+            "$ref": "#/components/schemas/SymbolMatch",
+            "description": "How its best hit matched."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Owner",
+                "description": "The part and layer it belongs to now; none before a map covers it."
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "recorded": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FileTask",
+                "description": "The last done task that wrote it, with its purpose."
+              }
+            ]
+          },
+          "symbols": {
+            "description": "The symbols that matched, best first; empty when only the file did.",
+            "items": {
+              "$ref": "#/components/schemas/CodeHit"
+            },
+            "type": "array"
+          },
+          "symbols_more": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "matched",
+          "symbols",
+          "symbols_more"
+        ],
+        "type": "object"
+      },
+      "CodeHit": {
+        "properties": {
+          "doc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_line": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "line": {
+            "description": "One-based, first and last.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "description": "With what it is inside: `ReportService.send`.",
+            "type": "string"
+          },
+          "signature": {
+            "description": "The declaration without its body.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "line",
+          "end_line",
+          "signature"
+        ],
+        "type": "object"
+      },
+      "CodeOutline": {
+        "description": "What a file or a folder holds, without a body.",
+        "properties": {
+          "files": {
+            "description": "In path order.",
+            "items": {
+              "$ref": "#/components/schemas/OutlineFile"
+            },
+            "type": "array"
+          },
+          "folders": {
+            "description": "The folders of a big folder, counted instead of listed.",
+            "items": {
+              "$ref": "#/components/schemas/FolderCount"
+            },
+            "type": "array"
+          },
+          "index": {
+            "$ref": "#/components/schemas/IndexState"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "index",
+          "files",
+          "folders"
+        ],
+        "type": "object"
+      },
+      "CodeSymbol": {
+        "description": "One definition the index holds, or a whole file (`kind` is `file`).",
+        "properties": {
+          "doc": {
+            "description": "The first line of its doc comment.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_line": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "description": "`file`, `function`, `method`, `class`, `struct`, `table`, `route`, …",
+            "type": "string"
+          },
+          "line": {
+            "description": "One-based.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parent": {
+            "description": "The definitions it is inside, outermost first, joined with a dot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "Relative to the project's folder, with '/'.",
+            "type": "string"
+          },
+          "public": {
+            "description": "Other files may use it, as its language says it.",
+            "type": "boolean"
+          },
+          "signature": {
+            "description": "The declaration without its body; empty for a file.",
+            "type": "string"
+          },
+          "test": {
+            "description": "It is a test, or stands in a test file.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "kind",
+          "line",
+          "end_line",
+          "signature",
+          "public",
+          "test"
+        ],
+        "type": "object"
+      },
+      "CodeSymbols": {
+        "description": "The index's symbols for a query or a prefix, best first.",
+        "properties": {
+          "index": {
+            "$ref": "#/components/schemas/IndexState"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "symbols": {
+            "items": {
+              "$ref": "#/components/schemas/OwnedSymbol"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "index",
+          "symbols",
+          "more"
+        ],
+        "type": "object"
+      },
       "ColumnRef": {
         "additionalProperties": false,
         "properties": {
@@ -4556,6 +4787,29 @@
           "workflow_id",
           "task_id",
           "revision"
+        ],
+        "type": "object"
+      },
+      "FolderCount": {
+        "properties": {
+          "files": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "type": "string"
+          },
+          "symbols": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "files",
+          "symbols"
         ],
         "type": "object"
       },
@@ -7727,6 +7981,82 @@
           "plans"
         ],
         "type": "object"
+      },
+      "OutlineFile": {
+        "properties": {
+          "doc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Owner"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "symbols": {
+            "description": "In file order: all of them for one file, the shared ones for a folder's.",
+            "items": {
+              "$ref": "#/components/schemas/CodeSymbol"
+            },
+            "type": "array"
+          },
+          "symbols_more": {
+            "description": "Private, test or cut symbols not listed.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "lines",
+          "symbols",
+          "symbols_more"
+        ],
+        "type": "object"
+      },
+      "OwnedSymbol": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/CodeSymbol"
+          },
+          {
+            "properties": {
+              "matched": {
+                "$ref": "#/components/schemas/SymbolMatch"
+              },
+              "owner": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Owner"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "matched"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "OwnedVia": {
         "oneOf": [
@@ -12178,6 +12508,17 @@
         ],
         "type": "string"
       },
+      "SymbolMatch": {
+        "description": "How a search of the index matched, best first.",
+        "enum": [
+          "exact",
+          "name",
+          "place",
+          "text",
+          "some"
+        ],
+        "type": "string"
+      },
       "SymbolState": {
         "description": "Whether the code holds one promised symbol.",
         "enum": [
@@ -13697,52 +14038,6 @@
         ],
         "type": "object"
       },
-      "UnrecordedFile": {
-        "description": "A file that matches the topic and that no done task's contract names.",
-        "properties": {
-          "owner": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/Owner"
-              }
-            ]
-          },
-          "path": {
-            "type": "string"
-          },
-          "symbols": {
-            "items": {
-              "$ref": "#/components/schemas/UnrecordedSymbol"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "path",
-          "symbols"
-        ],
-        "type": "object"
-      },
-      "UnrecordedSymbol": {
-        "properties": {
-          "line": {
-            "format": "int32",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "line"
-        ],
-        "type": "object"
-      },
       "UnsupportedDesignerExtension": {
         "properties": {
           "id": {
@@ -14431,7 +14726,7 @@
         "type": "object"
       },
       "WhereAnswer": {
-        "description": "The answer to one question, record first.",
+        "description": "The answer to one question: the code as it is now, then the record.",
         "properties": {
           "asked": {
             "description": "Language-server asks spent.",
@@ -14446,8 +14741,19 @@
               "null"
             ]
           },
+          "code": {
+            "description": "What the files hold now, from the symbol index, best file first, at most 12.",
+            "items": {
+              "$ref": "#/components/schemas/CodeFile"
+            },
+            "type": "array"
+          },
+          "code_more": {
+            "description": "More matched than `code` lists.",
+            "type": "boolean"
+          },
           "entries": {
-            "description": "Ranked, at most 20.",
+            "description": "What done tasks recorded, and the designed elements: ranked, at most 20.",
             "items": {
               "$ref": "#/components/schemas/WhereEntry"
             },
@@ -14458,16 +14764,16 @@
             "minimum": 0,
             "type": "integer"
           },
-          "not_in_record": {
-            "items": {
-              "$ref": "#/components/schemas/UnrecordedFile"
-            },
-            "type": "array"
+          "index": {
+            "$ref": "#/components/schemas/IndexState",
+            "description": "How complete the index is."
           },
-          "not_in_record_more": {
-            "format": "int32",
-            "minimum": 0,
-            "type": "integer"
+          "index_note": {
+            "description": "What a reader must know of an index that is not whole.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "topic": {
             "type": "string"
@@ -14475,10 +14781,11 @@
         },
         "required": [
           "topic",
+          "code",
+          "code_more",
+          "index",
           "entries",
           "entries_more",
-          "not_in_record",
-          "not_in_record_more",
           "asked"
         ],
         "type": "object"
@@ -21218,6 +21525,88 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/code/outline": {
+      "get": {
+        "operationId": "outline",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "A file or a folder; none for the whole project.",
+            "in": "query",
+            "name": "path",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeOutline"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What one file or folder holds, without a body: every symbol of a file, what each file\nof a folder shares, and a count for each folder of a big one.",
+        "tags": [
+          "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/code/refresh": {
       "post": {
         "operationId": "refresh",
@@ -21414,6 +21803,108 @@
           }
         },
         "summary": "How the project's index stands. Asking does not make it active.",
+        "tags": [
+          "code"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/code/symbols": {
+      "get": {
+        "operationId": "symbols",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "Words, a symbol or a path; none for every symbol under `prefix`, in path order.",
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only files at or under this path of the project.",
+            "in": "query",
+            "name": "prefix",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 200; 50 when absent.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CodeSymbols"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "What the project's files define, from Shadows' index: best match first. A symbol of\nkind `file` is the file itself.",
         "tags": [
           "code"
         ],

@@ -1150,6 +1150,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/code/outline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What one file or folder holds, without a body: every symbol of a file, what each file
+         *     of a folder shares, and a count for each folder of a big one.
+         */
+        get: operations["outline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/code/refresh": {
         parameters: {
             query?: never;
@@ -1196,6 +1216,26 @@ export interface paths {
         };
         /** How the project's index stands. Asking does not make it active. */
         get: operations["status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/code/symbols": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the project's files define, from Shadows' index: best match first. A symbol of
+         *     kind `file` is the file itself.
+         */
+        get: operations["symbols"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3340,6 +3380,77 @@ export interface components {
         Chooser: "person" | "planner" | "external";
         /** @enum {string} */
         ClashReason: "changed" | "committed" | "outside_writes";
+        /** @description One file the index found for a topic. */
+        CodeFile: {
+            /** @description The first line of what the file says of itself. */
+            doc?: string | null;
+            /** @description How its best hit matched. */
+            matched: components["schemas"]["SymbolMatch"];
+            note?: string | null;
+            owner?: null | components["schemas"]["Owner"];
+            path: string;
+            recorded?: null | components["schemas"]["FileTask"];
+            /** @description The symbols that matched, best first; empty when only the file did. */
+            symbols: components["schemas"]["CodeHit"][];
+            /** Format: int32 */
+            symbols_more: number;
+        };
+        CodeHit: {
+            doc?: string | null;
+            /** Format: int32 */
+            end_line: number;
+            kind: string;
+            /**
+             * Format: int32
+             * @description One-based, first and last.
+             */
+            line: number;
+            /** @description With what it is inside: `ReportService.send`. */
+            name: string;
+            /** @description The declaration without its body. */
+            signature: string;
+        };
+        /** @description What a file or a folder holds, without a body. */
+        CodeOutline: {
+            /** @description In path order. */
+            files: components["schemas"]["OutlineFile"][];
+            /** @description The folders of a big folder, counted instead of listed. */
+            folders: components["schemas"]["FolderCount"][];
+            index: components["schemas"]["IndexState"];
+            note?: string | null;
+            path: string;
+        };
+        /** @description One definition the index holds, or a whole file (`kind` is `file`). */
+        CodeSymbol: {
+            /** @description The first line of its doc comment. */
+            doc?: string | null;
+            /** Format: int32 */
+            end_line: number;
+            /** @description `file`, `function`, `method`, `class`, `struct`, `table`, `route`, … */
+            kind: string;
+            /**
+             * Format: int32
+             * @description One-based.
+             */
+            line: number;
+            name: string;
+            /** @description The definitions it is inside, outermost first, joined with a dot. */
+            parent?: string | null;
+            /** @description Relative to the project's folder, with '/'. */
+            path: string;
+            /** @description Other files may use it, as its language says it. */
+            public: boolean;
+            /** @description The declaration without its body; empty for a file. */
+            signature: string;
+            /** @description It is a test, or stands in a test file. */
+            test: boolean;
+        };
+        /** @description The index's symbols for a query or a prefix, best first. */
+        CodeSymbols: {
+            index: components["schemas"]["IndexState"];
+            more: boolean;
+            symbols: components["schemas"]["OwnedSymbol"][];
+        };
         ColumnRef: {
             column: string;
             /** @description The target table's element id. */
@@ -4018,6 +4129,13 @@ export interface components {
             revision: number;
             task_id: components["schemas"]["TaskId"];
             workflow_id: components["schemas"]["WorkflowId"];
+        };
+        FolderCount: {
+            /** Format: int32 */
+            files: number;
+            path: string;
+            /** Format: int32 */
+            symbols: number;
         };
         /** @description Forks the thread from its last completed entry. */
         ForkThread: {
@@ -4856,6 +4974,24 @@ export interface components {
             parts: components["schemas"]["PartId"][];
             plans: components["schemas"]["PlanId"][];
             revision: components["schemas"]["i64"];
+        };
+        OutlineFile: {
+            doc?: string | null;
+            /** Format: int32 */
+            lines: number;
+            owner?: null | components["schemas"]["Owner"];
+            path: string;
+            /** @description In file order: all of them for one file, the shared ones for a folder's. */
+            symbols: components["schemas"]["CodeSymbol"][];
+            /**
+             * Format: int32
+             * @description Private, test or cut symbols not listed.
+             */
+            symbols_more: number;
+        };
+        OwnedSymbol: components["schemas"]["CodeSymbol"] & {
+            matched: components["schemas"]["SymbolMatch"];
+            owner?: null | components["schemas"]["Owner"];
         };
         OwnedVia: "Folder" | {
             Layer: string;
@@ -6041,6 +6177,11 @@ export interface components {
          */
         SymbolKind: "function" | "method" | "class";
         /**
+         * @description How a search of the index matched, best first.
+         * @enum {string}
+         */
+        SymbolMatch: "exact" | "name" | "place" | "text" | "some";
+        /**
          * @description Whether the code holds one promised symbol.
          * @enum {string}
          */
@@ -6462,17 +6603,6 @@ export interface components {
         TurnStarted: {
             operation_id: components["schemas"]["OperationId"];
         };
-        /** @description A file that matches the topic and that no done task's contract names. */
-        UnrecordedFile: {
-            owner?: null | components["schemas"]["Owner"];
-            path: string;
-            symbols: components["schemas"]["UnrecordedSymbol"][];
-        };
-        UnrecordedSymbol: {
-            /** Format: int32 */
-            line: number;
-            name: string;
-        };
         UnsupportedDesignerExtension: {
             id: string;
             name: string;
@@ -6643,7 +6773,7 @@ export interface components {
             thread_id: components["schemas"]["ThreadId"];
             title: string;
         };
-        /** @description The answer to one question, record first. */
+        /** @description The answer to one question: the code as it is now, then the record. */
         WhereAnswer: {
             /**
              * Format: int32
@@ -6652,13 +6782,18 @@ export interface components {
             asked: number;
             /** @description Why the live half stopped early, when it did. */
             budget?: string | null;
-            /** @description Ranked, at most 20. */
+            /** @description What the files hold now, from the symbol index, best file first, at most 12. */
+            code: components["schemas"]["CodeFile"][];
+            /** @description More matched than `code` lists. */
+            code_more: boolean;
+            /** @description What done tasks recorded, and the designed elements: ranked, at most 20. */
             entries: components["schemas"]["WhereEntry"][];
             /** Format: int32 */
             entries_more: number;
-            not_in_record: components["schemas"]["UnrecordedFile"][];
-            /** Format: int32 */
-            not_in_record_more: number;
+            /** @description How complete the index is. */
+            index: components["schemas"]["IndexState"];
+            /** @description What a reader must know of an index that is not whole. */
+            index_note?: string | null;
             topic: string;
         };
         WhereEntry: (components["schemas"]["FileEntry"] & {
@@ -11682,6 +11817,64 @@ export interface operations {
             };
         };
     };
+    outline: {
+        parameters: {
+            query?: {
+                /** @description A file or a folder; none for the whole project. */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeOutline"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
     refresh: {
         parameters: {
             query?: never;
@@ -11819,6 +12012,68 @@ export interface operations {
                 };
             };
             /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    symbols: {
+        parameters: {
+            query?: {
+                /** @description Words, a symbol or a path; none for every symbol under `prefix`, in path order. */
+                query?: string;
+                /** @description Only files at or under this path of the project. */
+                prefix?: string;
+                /** @description 1 to 200; 50 when absent. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The project */
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSymbols"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             500: {
                 headers: {
                     [name: string]: unknown;

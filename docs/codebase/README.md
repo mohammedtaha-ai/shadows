@@ -394,6 +394,10 @@ pattern to follow, not merely an example.
 | `crates/core-design/src/store/` | persistence of the design workspace | `crates/core-design/src/store/vision.rs` |
 | `crates/core-design/src/store/vision.rs` | atomic workspace edits with immutable replay results | `crates/core-design/src/store/vision.rs` |
 | `crates/codebase/src/` | a project's code on disk | `crates/codebase/src/lib.rs` |
+| `crates/codebase/src/symbols.rs` | the questions the symbol index answers | `crates/codebase/contract.yaml` |
+| `crates/shadows-index/src/` | what one source file defines | `crates/shadows-index/src/lib.rs` |
+| `crates/code-record/src/code_index.rs` | the symbol index read through the project's map | `crates/code-record/contract.yaml` |
+| `crates/core-turns/src/planning/map.rs` | the code map's lines in a planning context | `crates/core-turns/contract.yaml` |
 | `crates/codebase/src/model.rs` | the code index types callers meet | `crates/codebase/src/model.rs` |
 | `crates/codebase/src/store/` | private CodeStore index persistence | `crates/codebase/src/store/mod.rs` |
 | `crates/codebase/src/store/links.rs` | transactional code link persistence | `crates/codebase/src/store/links.rs` |

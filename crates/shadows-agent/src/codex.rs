@@ -178,17 +178,7 @@ impl CodexProgram {
         }
         #[cfg(windows)]
         args.extend(["-c".into(), "windows.sandbox=\"mxc\"".into()]);
-        let mut env: Vec<_> = [
-            "PATH",
-            "HOME",
-            "TMPDIR",
-            "LANG",
-            "LOCALAPPDATA",
-            "PROGRAMDATA",
-        ]
-        .into_iter()
-        .filter_map(|key| std::env::var(key).ok().map(|value| (key.into(), value)))
-        .collect();
+        let mut env = crate::inherited();
         env.push(("CODEX_HOME".into(), home.into()));
         Ok(ProcessSpec {
             executable: self.executable.clone(),

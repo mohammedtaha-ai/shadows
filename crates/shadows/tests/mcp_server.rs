@@ -202,6 +202,7 @@ async fn the_tool_list_depends_on_the_grant_kind() {
             "agreement_review",
             "agreement_start",
             "code_lsp",
+            "code_outline",
             "code_where",
             "decision_list",
             "decision_propose",
