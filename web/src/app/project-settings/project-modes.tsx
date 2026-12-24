@@ -9,11 +9,14 @@ import { type Attempt, attemptFor } from '@/api/command-id'
 import { harnessesQuery, policyOf } from '@/api/harnesses'
 import { saveProjectAnswer } from '@/api/projects'
 import { ErrorLine } from '../error-line'
+import { useMessages } from '@/i18n'
+import { projectSettingsMessages } from './messages'
 
 type Allowed = Record<string, string[]>
 
 export function ProjectModes({ project }: { project: Project }) {
   const queryClient = useQueryClient()
+  const t = useMessages(projectSettingsMessages)
   const harnesses = useQuery(harnessesQuery).data
   const pending = useRef<Attempt | null>(null)
   // Keep the requested set through cache notification so rapid clicks use the latest choice.
@@ -55,8 +58,8 @@ export function ProjectModes({ project }: { project: Project }) {
   }
 
   return (
-    <section className="w-full max-w-sm space-y-3 text-left">
-      <h2 className="text-sm font-medium">Allowed modes</h2>
+    <section className="w-full max-w-sm space-y-3 text-start">
+      <h2 className="text-sm font-medium">{t('allowedModes')}</h2>
       {(harnesses ?? []).map((h) => {
         const modes = allowed[h.kind] ?? []
         return (
@@ -64,7 +67,7 @@ export function ProjectModes({ project }: { project: Project }) {
             <legend className="text-xs text-muted-foreground">{h.label}</legend>
             {h.modes.length === 0 ? (
               <p className="text-xs text-faint-foreground">
-                Modes are decided when {h.label} is enabled.
+                {t('modesDecidedBefore')}{h.label}{t('modesDecidedAfter')}
               </p>
             ) : (
               <>
@@ -81,7 +84,7 @@ export function ProjectModes({ project }: { project: Project }) {
                 ))}
                 {modes.length === 0 && (
                   <p className="text-xs text-destructive-foreground">
-                    No mode left: turns cannot start on {h.label} in this project.
+                    {t('noModeLeftBefore')}{h.label}{t('noModeLeftAfter')}
                   </p>
                 )}
               </>

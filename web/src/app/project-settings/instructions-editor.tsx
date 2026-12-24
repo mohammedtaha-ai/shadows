@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 import { useInstructionDraft } from './settings-drafts'
 import { when } from './when'
+import { useMessages } from '@/i18n'
+import { projectSettingsMessages } from './messages'
 
 /** The role's instructions, folded away until asked for; `onOpen` reports the person's choice. */
 export function InstructionsPanel({ open, onOpen, children }: {
@@ -19,9 +21,10 @@ export function InstructionsPanel({ open, onOpen, children }: {
   onOpen: (open: boolean) => void
   children: ReactNode
 }) {
+  const t = useMessages(projectSettingsMessages)
   return (
     <details open={open} onToggle={event => { if (event.currentTarget.open !== open) onOpen(event.currentTarget.open) }} className="space-y-3">
-      <summary className="cursor-pointer text-sm font-medium">Instructions</summary>
+      <summary className="cursor-pointer text-sm font-medium">{t('instructions')}</summary>
       {children}
     </details>
   )
@@ -32,17 +35,18 @@ export function InstructionsEditor({ projectId, open, onOpen }: {
   open: boolean
   onOpen: (open: boolean) => void
 }) {
+  const t = useMessages(projectSettingsMessages)
   const saved = useQuery(instructionsQuery(projectId))
 
   return (
     <InstructionsPanel open={open} onOpen={onOpen}>
       <div className="space-y-1">
-        <h2 className="text-sm font-medium">Planner instructions</h2>
+        <h2 className="text-sm font-medium">{t('plannerInstructions')}</h2>
         <p className="text-xs text-muted-foreground">
-          Given to the Planner in this project, after Shadows&apos; own instructions.
+          {t('plannerInstructionsHint')}
         </p>
       </div>
-      {saved.isPending && <SkeletonContent label="Loading instructions…" layout="form" />}
+      {saved.isPending && <SkeletonContent label={t('loadingInstructions')} layout="form" />}
       {saved.error !== null && <ErrorLine error={saved.error} />}
       {saved.data !== undefined && <InstructionFields projectId={projectId} saved={saved.data} />}
     </InstructionsPanel>
@@ -54,6 +58,7 @@ export function InstructionFields({ projectId, saved, designer = false }: {
   saved: InstructionsVersion | null
   designer?: boolean
 }) {
+  const t = useMessages(projectSettingsMessages)
   const queryClient = useQueryClient()
   const stored = useInstructionDraft(projectId, designer ? 'designer-codex' : 'planner')
   const [draft, setDraftState] = useState(stored.text ?? saved?.body ?? '')
@@ -96,26 +101,26 @@ export function InstructionFields({ projectId, saved, designer = false }: {
     <div className="space-y-2">
       <textarea
         dir="auto"
-        aria-label={designer ? 'Codex designer instructions' : 'Planner instructions'}
+        aria-label={designer ? t('designerInstructionsLabel') : t('plannerInstructions')}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         rows={10}
-        placeholder={designer ? 'Project-specific design instructions…' : 'How the Planner should work in this project…'}
+        placeholder={designer ? t('designerPlaceholder') : t('plannerPlaceholder')}
         className="w-full resize-y rounded-lg border border-input bg-input-background px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
       />
       <div className="flex items-center gap-3">
         <Button size="sm" onClick={submit} disabled={save.isPending || unchanged}>
-          {designer ? 'Save designer instructions' : 'Save'}
+          {designer ? t('saveDesigner') : t('save')}
         </Button>
         {!unchanged && (
           <Button size="sm" variant="outline" onClick={() => { stored.discard(); setDraftState(saved?.body ?? '') }}>
-            Discard changes
+            {t('discard')}
           </Button>
         )}
         <span className="text-xs text-faint-foreground">
           {saved === null
-            ? 'Not saved yet'
-            : `Last changed ${when(saved.created_at)} · version ${saved.number}`}
+            ? t('notSavedYet')
+            : t('lastChanged', { when: when(saved.created_at), number: saved.number })}
         </span>
       </div>
       {save.error !== null && <ErrorLine error={save.error} />}

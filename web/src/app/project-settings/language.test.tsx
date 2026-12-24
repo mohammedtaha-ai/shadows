@@ -1,0 +1,115 @@
+// @vitest-environment happy-dom
+
+// Loaded first: test-app resets the module registry once, and every module this file
+// imports after it must come from the same fresh registry to share one i18n context.
+import { until } from '@/test/test-app'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, type ReactNode } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { savePersonAnswer, type Person } from '@/api/person'
+import { I18nProvider } from '@/i18n'
+import { answers } from '@/test/fake-daemon'
+import { FakeSource } from '@/test/fake-event-source'
+import { ConfirmPanel } from '../confirm-panel'
+import { CopyButton } from '../copy-button'
+import { ErrorLine } from '../error-line'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const PAGE = '/projects/p1/settings?section=general'
+const person = (language: string | null): Person => ({ name: null, aylul_calls_me: null, language, theme: 'system', updated_at: null })
+
+let unmount: (() => void) | null = null
+afterEach(() => {
+  unmount?.()
+  unmount = null
+  vi.unstubAllGlobals()
+  document.documentElement.removeAttribute('lang')
+  document.documentElement.removeAttribute('dir')
+})
+
+/** Mounts the node under the real provider over a saved person with the given language. */
+async function mount(node: ReactNode, language: string | null): Promise<void> {
+  unmount?.()
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } })
+  await savePersonAnswer(client, person(language))
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root: Root = createRoot(host)
+  unmount = () => { act(() => root.unmount()); host.remove() }
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><I18nProvider>{node}</I18nProvider></QueryClientProvider>)
+  })
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+}
+
+/** Mounts the real routes at the project settings page under the real provider. */
+async function openPage(language: string): Promise<void> {
+  vi.stubGlobal('EventSource', FakeSource)
+  const routes = answers({ person: person(language) })
+  vi.stubGlobal('fetch', async (request: Request) => {
+    const answer = routes[`${request.method} ${new URL(request.url).pathname}`]
+    if (answer === undefined) return new Response('no such route', { status: 404 })
+    return typeof answer === 'function' ? (answer as (r: Request) => Response | Promise<Response>)(request) : Response.json(answer)
+  })
+  window.history.replaceState(null, '', PAGE)
+  const { I18nProvider: Provider } = await import('@/i18n')
+  const { router } = await import('@/router')
+  const { RouterProvider } = await import('@tanstack/react-router')
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  await savePersonAnswer(client, person(language))
+  const host = document.createElement('div')
+  document.body.append(host)
+  const root: Root = createRoot(host)
+  unmount = () => { act(() => root.unmount()); host.remove() }
+  await act(async () => {
+    root.render(<QueryClientProvider client={client}><Provider><RouterProvider router={router} /></Provider></QueryClientProvider>)
+  })
+  await act(async () => { await router.load() })
+}
+const text = () => document.body.textContent ?? ''
+
+describe('project settings language', () => {
+  it('shows the page, its navigation and the removal line in Arabic', async () => {
+    await openPage('ar')
+    await until(() => text().includes('إعدادات المشروع'))
+    expect(document.querySelector('nav[aria-label="أقسام إعدادات المشروع"]')).not.toBeNull()
+    await until(() => text().includes('يحتوي هذا المشروع على محادثة واحدة. احذفها من الشريط الجانبي أولًا.'))
+    expect(document.documentElement.dir).toBe('rtl')
+  })
+
+  it('keeps every English text and accessible name under en', async () => {
+    await openPage('en')
+    await until(() => text().includes('Project settings'))
+    expect(document.querySelector('nav[aria-label="Project settings sections"]')).not.toBeNull()
+    await until(() => text().includes('This project has 1 conversation. Delete them from the sidebar first.'))
+  })
+})
+
+describe('shared widgets language', () => {
+  const widgets = <>
+    <CopyButton text="x" size="sm" />
+    <ConfirmPanel question="q" error={null} confirmLabel="ok" pending={false} onCancel={() => {}} onConfirm={() => {}}
+      presentation={{ kind: 'inline', ariaLabel: 'panel', className: 'x' }} />
+  </>
+  const buttons = () => [...document.querySelectorAll('button')].map(button => button.textContent)
+
+  it('names the copy and cancel buttons in Arabic', async () => {
+    await mount(widgets, 'ar')
+    expect(document.querySelector('button[aria-label="نسخ"]')).not.toBeNull()
+    expect(buttons()).toContain('إلغاء')
+  })
+
+  it('keeps the English names under en', async () => {
+    await mount(widgets, null)
+    expect(document.querySelector('button[aria-label="Copy"]')).not.toBeNull()
+    expect(buttons()).toContain('Cancel')
+  })
+
+  it('shows a daemon error text unchanged and left-to-right under Arabic', async () => {
+    await mount(<ErrorLine error={new Error('settings.json: unexpected token at C:\\work\\a')} onRetry={() => {}} />, 'ar')
+    expect(document.querySelector('bdi[dir="ltr"]')?.textContent).toBe('settings.json: unexpected token at C:\\work\\a')
+    expect(document.querySelector('button')?.textContent).toBe('إعادة المحاولة')
+  })
+})

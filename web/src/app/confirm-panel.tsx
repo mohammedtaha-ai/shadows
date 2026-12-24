@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ErrorLine } from './error-line'
+import { useMessages } from '@/i18n'
+import { sharedMessages } from './shared-messages'
 
 type Presentation =
   | { kind: 'dialog'; className?: string }
@@ -9,7 +11,7 @@ type Presentation =
 
 export function ConfirmPanel({
   question, description, error, confirmLabel, pending, pendingLabel = confirmLabel,
-  cancelLabel = 'Cancel', cancelDisabledWhilePending = false, onCancel, onConfirm, presentation,
+  cancelLabel: cancelLabelProp, cancelDisabledWhilePending = false, onCancel, onConfirm, presentation,
 }: {
   question: ReactNode
   description?: ReactNode
@@ -23,6 +25,8 @@ export function ConfirmPanel({
   onConfirm: () => void
   presentation: Presentation
 }) {
+  const t = useMessages(sharedMessages)
+  const cancelLabel = cancelLabelProp ?? t('cancel')
   const cancel = onCancel
     ? <Button type="button" variant="outline" disabled={cancelDisabledWhilePending && pending} onClick={onCancel}>{cancelLabel}</Button>
     : <DialogClose render={<Button type="button" variant="outline" disabled={cancelDisabledWhilePending && pending} />}>{cancelLabel}</DialogClose>

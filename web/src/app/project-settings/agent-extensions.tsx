@@ -7,6 +7,8 @@ import { ApiError } from '@/api/error'
 import type { NativeCli } from '@/api/native-extensions'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
+import { Ltr, useMessages } from '@/i18n'
+import { projectSettingsMessages } from './messages'
 
 type Props = { projectId: string; cli: NativeCli; role: NativeRole }
 type Rule = NativeAccess['rules'][number]
@@ -14,6 +16,7 @@ type Change = AccessEdit['changes'][number]
 
 export function AgentExtensions({ projectId, cli, role }: Props) {
   const navigate = useNavigate()
+  const t = useMessages(projectSettingsMessages)
   const origin = {projectId, role, cli, panel:'access' as const}
   const access = useQuery(nativeAccessQuery(projectId, cli))
   const [detail, setDetail] = useState<string>()
@@ -49,8 +52,8 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
       const fresh = await access.refetch()
       if (fresh.isError || ack.project_id !== projectId || ack.cli !== cli ||
           ack.profile_id !== body.expected_profile || fresh.data?.profile_id !== ack.profile_id ||
-          fresh.data.revision !== ack.revision) setMessage('Access changed. Review the latest settings.')
-      else setMessage('Access saved.')
+          fresh.data.revision !== ack.revision) setMessage(t('accessChanged'))
+      else setMessage(t('accessSaved'))
     } catch (error) {
       if (error instanceof ApiError && 'status' in error.problem && error.problem.status !== undefined && error.problem.status < 500) {
         setRetry(undefined)
@@ -58,7 +61,7 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
         await access.refetch()
       } else {
         setRetry(body)
-        setMessage('Save not confirmed. Retry the same request.')
+        setMessage(t('saveNotConfirmed'))
       }
     } finally {
       lock.current = false
@@ -81,22 +84,22 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
     const label = <>
       <span className="block font-medium"><bdi>{item.name}</bdi></span>
       <span className="block text-xs text-muted-foreground">
-        {group ? <>{item.marketplace} · {list.filter(c => c.enabled).length} of {list.length} skills</> : item.description || item.marketplace}
+        {group ? <>{item.marketplace} · {t('skillsOf', { n: list.filter(c => c.enabled).length, total: list.length })}</> : item.description || item.marketplace}
       </span>
       {group && plugin && <span className="block text-xs text-muted-foreground">{item.description}</span>}
       {reason && reasons.get(reason) === 1 && <span className="block text-xs text-muted-foreground">{reason}</span>}
-      {blocked && <span className="block text-xs text-muted-foreground">Remove the earlier grant first.</span>}
+      {blocked && <span className="block text-xs text-muted-foreground">{t('removeEarlierFirst')}</span>}
     </>
     return <li key={item.key} className="flex items-center gap-3 py-3 text-sm">
       {group && !plugin ? <button type="button" aria-label={item.name} title={item.key}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-2 text-start hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setDetail(item.key)}>
         <span className="min-w-0 flex-1 break-words">{label}</span>
         <ChevronRight className="size-4 shrink-0" aria-hidden />
       </button> : <div className="min-w-0 flex-1 break-words px-2">{label}</div>}
-      <span className="text-xs text-muted-foreground">{scope === 'agent' ? 'Agent' : scope === 'provider' ? 'Provider' : 'Blocked'}</span>
+      <span className="text-xs text-muted-foreground">{scope === 'agent' ? t('scopeAgent') : scope === 'provider' ? t('scopeProvider') : t('scopeBlocked')}</span>
       {scope === 'agent' && !blocked && <input type="checkbox" role="switch" aria-label={item.name}
-        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/50 before:absolute before:left-0.5 before:top-0.5 before:size-4 before:rounded-full before:bg-white checked:bg-primary checked:before:left-[18px] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+        className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-muted-foreground/50 before:absolute before:start-0.5 before:top-0.5 before:size-4 before:rounded-full before:bg-white checked:bg-primary checked:before:start-[18px] focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         disabled={disabled || !data?.complete || (!!item.parent_key && !plugin?.enabled)}
         checked={enabled} onChange={() => change({role,item_key:item.key,item_revision:item.revision,enabled:!enabled})} />}
     </li>
@@ -105,43 +108,43 @@ export function AgentExtensions({ projectId, cli, role }: Props) {
   const section = (name:string, entries:Rule[]) => entries.length > 0 &&
     <div><h3 className="text-xs font-semibold text-muted-foreground">{name}</h3>
       <ul className="divide-y divide-border">{entries.map(row)}</ul></div>
-  return <section aria-label="Agent access" className="space-y-3">
+  return <section aria-label={t('agentAccess')} className="space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 tabIndex={-1} id="agent-access" className="flex items-center gap-2 text-sm font-medium">
-        <KeyRound aria-hidden className="size-4 text-primary" />Agent access
+        <KeyRound aria-hidden className="size-4 text-primary" />{t('agentAccess')}
       </h2>
       <Button size="sm" variant="outline" onClick={() => void navigate({
         to:'/extensions', search: prev => ({settings:prev.settings,agent:prev.agent,
           origin,cli,tab:'marketplace',project:projectId,agent_role:role}),
-      })}>Browse marketplace</Button>
+      })}>{t('browseMarketplace')}</Button>
     </div>
-    {access.isPending && <p role="status" className="text-xs">Loading access…</p>}
-    {access.error && <><ErrorLine error={access.error} /><Button size="sm" variant="outline" onClick={() => void access.refetch()}>Retry access</Button></>}
+    {access.isPending && <p role="status" className="text-xs">{t('loadingAccess')}</p>}
+    {access.error && <><ErrorLine error={access.error} /><Button size="sm" variant="outline" onClick={() => void access.refetch()}>{t('retryAccess')}</Button></>}
     {data && <>
       {data.reason && <p role="status" className="text-xs text-muted-foreground">{data.reason}</p>}
       {message && <p role="status" className="text-xs">{message}</p>}
       {pending && <Button size="sm" disabled={busy}
-        onClick={() => void save(pending)}>Retry save</Button>}
-      {!visible.length && !legacy.length && <p className="text-xs text-muted-foreground">No extensions listed for this agent.</p>}
+        onClick={() => void save(pending)}>{t('retrySave')}</Button>}
+      {!visible.length && !legacy.length && <p className="text-xs text-muted-foreground">{t('noExtensions')}</p>}
       {plugin && <Button variant="outline" size="sm" onClick={() => setDetail(undefined)}>
-        <ArrowLeft aria-hidden />Back to access</Button>}
+        <ArrowLeft aria-hidden />{t('backToAccess')}</Button>}
       {shared.map(([reason,n]) => <p key={reason} className="border-s-2 border-border ps-3 text-xs text-muted-foreground">
-        {reason} <span>({n} items)</span>
+        {reason} <span>{t('itemsCount', { n })}</span>
       </p>)}
-      {section('Plugins', plugin ? [plugin] : plugins)}
-      {section('Skills', plugin ? children(plugin.item.key) : standalone)}
+      {section(t('plugins'), plugin ? [plugin] : plugins)}
+      {section(t('skills'), plugin ? children(plugin.item.key) : standalone)}
       {!plugin && legacy.map(s => <div key={s.item_key} className="flex items-center gap-3 text-xs">
         {rules.some(r => r.item.key === s.item_key)
-          ? <span className="min-w-0 flex-1 break-all">Earlier grant · {rules.find(r => r.item.key === s.item_key)?.item.name} · {s.item_revision.slice(0,12)}</span>
-          : <button type="button" className="min-w-0 flex-1 break-all text-left hover:underline" title={s.item_key}
+          ? <span className="min-w-0 flex-1 break-all">{t('earlierGrant')} · <bdi>{rules.find(r => r.item.key === s.item_key)?.item.name}</bdi> · <Ltr>{s.item_revision.slice(0,12)}</Ltr></span>
+          : <button type="button" className="min-w-0 flex-1 break-all text-start hover:underline" title={s.item_key}
               onClick={() => void navigate({to:'/extensions',search:previous => ({
                 settings:previous.settings,agent:previous.agent,origin,cli,item:s.item_key,
                 project:projectId,profile:data.profile_id,agent_role:role,
-              })})}>Unavailable · {s.item_key.slice(0,12)}</button>}
+              })})}>{t('unavailable')} · <Ltr>{s.item_key.slice(0,12)}</Ltr></button>}
         <Button size="sm" variant="outline" disabled={disabled}
-          onClick={() => change({role,item_key:s.item_key,item_revision:s.item_revision,enabled:false})}>Remove</Button>
+          onClick={() => change({role,item_key:s.item_key,item_revision:s.item_revision,enabled:false})}>{t('remove')}</Button>
       </div>)}
-      <p className="text-xs text-muted-foreground">Changes apply when this agent next opens a session.</p>
+      <p className="text-xs text-muted-foreground">{t('changesApply')}</p>
     </>}
   </section>
 }

@@ -6,10 +6,13 @@ import { CodeIndex } from './code-index'
 import { ProjectModes } from './project-modes'
 import { RemoveProject } from './remove-project'
 import { SettingsNav } from './settings-nav'
+import { Ltr, useMessages } from '@/i18n'
+import { projectSettingsMessages } from './messages'
 
 const route = getRouteApi('/projects/$projectId/settings')
 
 export function ProjectSettings() {
+  const t = useMessages(projectSettingsMessages)
   const { projectId } = route.useParams()
   const { setup, section, agent_role: role, cli, panel } = route.useSearch()
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
@@ -20,12 +23,12 @@ export function ProjectSettings() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl space-y-6 px-6 py-8">
         <header className="space-y-1">
-          <h1 className="text-base font-medium">Project settings</h1>
+          <h1 className="text-base font-medium">{t('pageTitle')}</h1>
           {project !== undefined && (
             <p className="text-xs text-faint-foreground">
               <span dir="auto">{project.name}</span>
               {project.directory != null && (
-                <span className="ml-2 font-mono">{project.directory}</span>
+                <span className="ms-2 font-mono"><Ltr>{project.directory}</Ltr></span>
               )}
             </p>
           )}

@@ -6,9 +6,12 @@ import { agentSetupQuery, saveAgentSetupAnswer, setAgentSetup, type AgentSetupAc
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
+import { useMessages } from '@/i18n'
+import { projectSettingsMessages } from './messages'
 
 export function AgentSetup({ projectId, focused }: { projectId: string; focused: boolean }) {
   const client = useQueryClient()
+  const t = useMessages(projectSettingsMessages)
   const navigate = useNavigate()
   const panel = useRef<HTMLElement>(null)
   const attempt = useRef<Attempt | null>(null)
@@ -42,67 +45,67 @@ export function AgentSetup({ projectId, focused }: { projectId: string; focused:
   const runs = status === 'installed' || status === 'update_available'
   return (
     <section ref={panel} tabIndex={-1} aria-labelledby="claude-designer-setup" className="surface-panel space-y-3 rounded-lg p-4">
-      <h2 id="claude-designer-setup" className="text-sm font-medium">Claude UI/UX designer</h2>
+      <h2 id="claude-designer-setup" className="text-sm font-medium">{t('setupTitle')}</h2>
       {runs && (
         <p className="text-xs text-muted-foreground">
-          Claude designs with this project&apos;s agent. Codex is available independently.
+          {t('setupRuns')}
         </p>
       )}
       {status === 'update_available' && !later && (
         <p className="text-sm" role="status">
-          The designer was updated in Shadows. Update the local copy?
+          {t('setupUpdateAsk')}
         </p>
       )}
       {status === 'update_available' && later && (
         <p className="text-sm" role="status">
-          Claude keeps using the local copy until you update it.
+          {t('setupUpdateLater')}
         </p>
       )}
       {status !== undefined && !runs && (
         <p className="text-xs text-muted-foreground">
-          Install the project agent to design with Claude. You can set it up later. Codex is available independently.
+          {t('setupInstallHint')}
         </p>
       )}
-      {setup.isPending && <SkeletonContent label="Checking the Claude project agent…" />}
+      {setup.isPending && <SkeletonContent label={t('setupChecking')} />}
       {setup.error && <ErrorLine error={setup.error} />}
       {status === 'conflict' && (
         <p className="text-sm" role="status">
-          Shadows could not use the existing agent path <code>{setup.data?.path}</code>. Check that path before retrying.
+          {t('setupConflictBefore')}<code dir="ltr">{setup.data?.path}</code>{t('setupConflictAfter')}
         </p>
       )}
-      {status === 'installed' && <p className="text-sm" role="status">Claude designer agent installed</p>}
-      {status === 'skipped' && <p className="text-sm" role="status">Setup skipped</p>}
+      {status === 'installed' && <p className="text-sm" role="status">{t('setupInstalled')}</p>}
+      {status === 'skipped' && <p className="text-sm" role="status">{t('setupSkipped')}</p>}
       {decision.error && <ErrorLine error={decision.error} />}
       <div className="flex flex-wrap gap-2">
         {status === 'update_available' && (
           <Button type="button" size="sm" variant={later ? 'outline' : 'default'} disabled={decision.isPending}
             onClick={() => decision.mutate('update')}>
-            Update
+            {t('update')}
           </Button>
         )}
         {status === 'update_available' && !later && (
           <Button type="button" size="sm" variant="outline" disabled={decision.isPending} onClick={() => setLater(true)}>
-            Later
+            {t('later')}
           </Button>
         )}
         {status && !runs && (
           <Button type="button" size="sm" disabled={decision.isPending} onClick={() => decision.mutate('install')}>
-            Install agent
+            {t('installAgent')}
           </Button>
         )}
         {status && status !== 'skipped' && !runs && (
           <Button type="button" size="sm" variant="outline" disabled={decision.isPending} onClick={() => decision.mutate('skip')}>
-            Skip
+            {t('skip')}
           </Button>
         )}
         {focused && (status === 'installed' || status === 'skipped' || setup.error) && (
           <Button type="button" size="sm" variant="outline" onClick={() => { void openProject() }}>
-            Open project
+            {t('openProject')}
           </Button>
         )}
         {setup.error && (
           <Button type="button" size="sm" variant="outline" onClick={() => { void setup.refetch() }}>
-            Retry setup check
+            {t('retrySetup')}
           </Button>
         )}
       </div>

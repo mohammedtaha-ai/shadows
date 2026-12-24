@@ -18,8 +18,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { ErrorLine } from '../error-line'
+import { useMessages } from '@/i18n'
+import { projectSettingsMessages } from './messages'
 
 export function CodeIndex({ project }: { project: Project }) {
+  const t = useMessages(projectSettingsMessages)
   const links = useQuery(codeLinksQuery(project.id))
   const projects = useQuery(projectsQuery).data ?? []
 
@@ -29,10 +32,10 @@ export function CodeIndex({ project }: { project: Project }) {
   return (
     <section className="space-y-3">
       <div className="space-y-2">
-        <h2 className="text-sm font-medium">Reads code from</h2>
+        <h2 className="text-sm font-medium">{t('readsCodeFrom')}</h2>
         {links.error !== null && <ErrorLine error={links.error} />}
         {links.data !== undefined && links.data.length === 0 && (
-          <p className="text-xs text-faint-foreground">Only this project.</p>
+          <p className="text-xs text-faint-foreground">{t('onlyThisProject')}</p>
         )}
         <ul className="divide-y divide-border rounded-md border border-border empty:hidden">
           {links.data?.map((l) => (
@@ -45,8 +48,7 @@ export function CodeIndex({ project }: { project: Project }) {
           ))}
         </ul>
         <p className="text-xs text-faint-foreground">
-          Questions asked in this project also search these projects. A link goes one way: they do
-          not search this one.
+          {t('linkExplain')}
         </p>
         <LinkPicker projectId={project.id} candidates={candidates} />
       </div>
@@ -66,6 +68,7 @@ function LinkedRow({
   projectId: string
 }) {
   const queryClient = useQueryClient()
+  const t = useMessages(projectSettingsMessages)
   const pending = useRef<Attempt | null>(null)
   const unlink = useMutation({
     mutationFn: ({ linkedId, commandId }: { linkedId: string; commandId: string }) =>
@@ -92,7 +95,7 @@ function LinkedRow({
             {name}
           </span>
           {linked?.directory != null && (
-            <span className="block truncate font-mono text-[11px] text-faint-foreground">
+            <span dir="ltr" className="block truncate font-mono text-[11px] text-faint-foreground">
               {linked.directory}
             </span>
           )}
@@ -102,8 +105,8 @@ function LinkedRow({
           variant="ghost"
           onClick={startUnlink}
           disabled={linked === undefined || unlink.isPending}
-          aria-label={`Unlink ${name}`}
-          title="Unlink"
+          aria-label={t('unlinkNamed', { name })}
+          title={t('unlink')}
         >
           <X />
         </Button>
@@ -116,6 +119,7 @@ function LinkedRow({
 /** "Link a project…": the other projects, not yet linked, to choose one from. */
 function LinkPicker({ projectId, candidates }: { projectId: string; candidates: Project[] }) {
   const queryClient = useQueryClient()
+  const t = useMessages(projectSettingsMessages)
   const pending = useRef<Attempt | null>(null)
   const link = useMutation({
     mutationFn: ({ linkedId, commandId }: { linkedId: string; commandId: string }) =>
@@ -144,7 +148,7 @@ function LinkPicker({ projectId, candidates }: { projectId: string; candidates: 
             />
           }
         >
-          Link a project…
+          {t('linkProject')}
           <ChevronDown aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent>
@@ -155,7 +159,7 @@ function LinkPicker({ projectId, candidates }: { projectId: string; candidates: 
                   {p.name}
                 </span>
                 {p.directory != null && (
-                  <span className="block truncate font-mono text-[11px] text-faint-foreground">
+                  <span dir="ltr" className="block truncate font-mono text-[11px] text-faint-foreground">
                     {p.directory}
                   </span>
                 )}

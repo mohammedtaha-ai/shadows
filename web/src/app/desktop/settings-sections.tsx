@@ -4,6 +4,8 @@ import { capabilities } from '@/desktop'
 import { CompanionControls } from './companion-controls'
 import { CompanionSettings } from './companion-settings'
 import { ConnectionSettings } from './connection-settings'
+import { useMessages } from '@/i18n'
+import { desktopMessages } from './messages'
 
 export type DesktopSectionId = 'character' | 'core'
 
@@ -12,7 +14,8 @@ export function CharacterSection() {
 }
 
 export function CoreSection() {
-  return <ConnectionSettings />
+  const t = useMessages(desktopMessages)
+  return <ConnectionSettings text={t} />
 }
 
 export const desktopSettingsSections: {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { attemptFor } from '@/api/command-id'
 import { RequestWait } from '../request-wait'
@@ -8,16 +8,19 @@ import type { NativeCli, NativeDetail } from '@/api/native-extensions'
 import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { previousChange, remember } from './change-attempt'
+import { Ltr, useMessages } from '@/i18n'
+import { extensionMessages } from './messages'
 
 type Props = { cli: NativeCli; item: string; detail?: NativeDetail }
 type Operation = 'submit' | 'check' | 'reconcile'
 
 export function ChangeReview({ cli, item, detail }: Props) {
   const client = useQueryClient()
+  const t = useMessages(extensionMessages)
   const provider = cli === 'codex' ? 'Codex' : 'Claude Code'
   const [pending, setPending] = useState(() => previousChange(cli, item, detail?.profile_id))
   const [review, setReview] = useState<NativeDetail>()
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState<ReactNode>('')
   const [retry, setRetry] = useState(false)
   const [unknown, setUnknown] = useState(false)
   const [temporary, setTemporary] = useState(false)
@@ -49,7 +52,7 @@ export function ChangeReview({ cli, item, detail }: Props) {
         : operation === 'reconcile' ? await reconcileNative(cli, body.command_id, crypto.randomUUID())
         : await changeNative(cli, body).catch(error=>{
           if(!uncertain(error)) throw error
-          setMessage('The result is not confirmed. Checking its status…')
+          setMessage(t('checkingStatus'))
           return nativeReceipt(cli,body.command_id)
         })
       if (receipt.command_id !== body.command_id || receipt.action !== body.action ||
@@ -57,60 +60,60 @@ export function ChangeReview({ cli, item, detail }: Props) {
       const state = receipt.state
       if (state === 'unknown' || state === 'running') {
         setUnknown(state === 'unknown')
-        setMessage(receipt.reason ?? (state === 'running' ? 'Change in progress.' : 'Outcome unknown.'))
+        setMessage(receipt.reason != null ? <Ltr>{receipt.reason}</Ltr> : state === 'running' ? t('changeInProgress') : t('outcomeUnknown'))
         return
       }
       finish()
       if (state === 'failed') {
-        setMessage(receipt.reason ?? 'The provider could not complete this change.')
+        setMessage(receipt.reason != null ? <Ltr>{receipt.reason}</Ltr> : t('providerFailed'))
         return
       }
-      setMessage(state === 'observed_present' ? 'Observed installed. The original outcome is unknown.'
-        : state === 'observed_absent' ? 'Observed absent. The original outcome is unknown.'
-        : body.action === 'install' ? 'Installed. Review agent access below.' : 'Removed from the profile.')
+      setMessage(state === 'observed_present' ? t('observedInstalled')
+        : state === 'observed_absent' ? t('observedAbsent')
+        : body.action === 'install' ? t('installedReview') : t('removedFromProfile'))
       void client.invalidateQueries({ queryKey: providerKey(cli) })
     } catch (error) {
       const status = error instanceof ApiError && error.problem.kind !== 'unreachable' ? error.problem.status : 0
       if (operation === 'submit' && (status === 409 || status === 422)) {
         finish()
-        setMessage('Review again. ' + (error instanceof Error ? error.message : 'The request changed.'))
+        setMessage(<>{t('reviewAgain')} {error instanceof Error ? <Ltr>{error.message}</Ltr> : t('requestChanged')}</>)
         void client.invalidateQueries({ queryKey: providerKey(cli) })
       } else {
         const missing = operation === 'check' && status === 404
         setRetry(missing)
-        setMessage(missing ? 'Receipt not found. The original request may have been accepted.' : 'Could not verify the outcome.')
+        setMessage(missing ? t('receiptNotFound') : t('couldNotVerify'))
       }
     } finally { lock.current = false; setBusy(false) }
   }
   if (!pending && !message && !canReview && !review) return null
-  return <section aria-label="Package change" className="space-y-3 text-sm">
+  return <section aria-label={t('packageChange')} className="space-y-3 text-sm">
     <RequestWait pending={busy} requestKey={pending?.command_id ?? item}/>
     {message && <p role="status">{message}</p>}
-    {temporary && pending && <p role="alert">Recovery is limited to this page. Keep it open.</p>}
+    {temporary && pending && <p role="alert">{t('recoveryLimited')}</p>}
     {pending ? <div className="flex flex-wrap items-center gap-2">
-      <span>{provider} · {pending.action} · {busy ? 'Waiting for the provider…' : 'Unconfirmed'}</span>
-      <Button size="sm" disabled={busy} onClick={() => void send('check')}>Check status</Button>
-      {unknown && <Button size="sm" disabled={busy} onClick={() => void send('reconcile')}>Reconcile</Button>}
+      <span>{provider} · <Ltr>{pending.action}</Ltr> · {busy ? t('waitingProvider') : t('unconfirmed')}</span>
+      <Button size="sm" disabled={busy} onClick={() => void send('check')}>{t('checkStatus')}</Button>
+      {unknown && <Button size="sm" disabled={busy} onClick={() => void send('reconcile')}>{t('reconcile')}</Button>}
       {retry && detail?.profile_id === pending.expected_profile &&
-        <Button size="sm" disabled={busy} onClick={() => void send('submit')}>Retry same request</Button>}
+        <Button size="sm" disabled={busy} onClick={() => void send('submit')}>{t('retrySame')}</Button>}
     </div> : review ? <div className="space-y-3" onKeyDown={e => { if (e.key === 'Escape') setReview(undefined) }}>
       <h3 className="text-base font-semibold break-words">{review.item.name} · {provider} / {review.profile_label}</h3>
-      <p className="text-xs text-muted-foreground break-words">{review.item.marketplace} · {review.item.scope} · {review.item.version ?? 'Version unknown'}</p>
-      <p className="text-xs text-muted-foreground">{review.inventory === 'unknown' ? 'Component inventory unavailable.' :
-        'Includes ' + (review.components.map(c => c.name).join(', ') || 'no listed components')}</p>
+      <p className="text-xs text-muted-foreground break-words">{review.item.marketplace} · <Ltr>{review.item.scope}</Ltr> · {review.item.version ?? t('versionUnknown')}</p>
+      <p className="text-xs text-muted-foreground">{review.inventory === 'unknown' ? t('inventoryUnknownLine') :
+        t('includes', { names: review.components.map(c => c.name).join(', ') || t('noListedComponents') })}</p>
       <p className="text-xs text-muted-foreground">{review.impact} {review.item.installed
-        ? 'Removal can affect every project using this profile.'
-        : 'The provider may enable this package by default. This does not grant agent access.'}</p>
-      {!current && <p role="alert">Details changed. Cancel and review again.</p>}
+        ? t('removalAffects')
+        : t('mayEnableDefault')}</p>
+      {!current && <p role="alert">{t('detailsChanged')}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={() => setReview(undefined)}>Cancel</Button>
+        <Button variant="outline" onClick={() => setReview(undefined)}>{t('cancel')}</Button>
         <Button autoFocus variant={review.item.installed ? 'destructive' : 'default'} className="font-semibold" disabled={!current || busy} onClick={() => void send('submit')}>
           {!review.item.installed && <Download aria-hidden />}
-          {review.item.installed ? 'Remove from ' : 'Install in '}{provider}
+          {review.item.installed ? t('removeFrom', { provider }) : t('installIn', { provider })}
         </Button>
       </div>
     </div> : canReview && <Button variant={action === 'install' ? 'default' : 'outline'} onClick={() => { setMessage(''); setReview(detail) }}>
-      {action === 'install' ? 'Review installation' : 'Review removal'}
+      {action === 'install' ? t('reviewInstallation') : t('reviewRemoval')}
     </Button>}
   </section>
 }

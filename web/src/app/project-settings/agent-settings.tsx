@@ -9,6 +9,8 @@ import { DesignerSettings } from './designer-settings'
 import { InstructionsEditor } from './instructions-editor'
 import { PlannerSwitches } from './planner-switches'
 import { AgentExtensions } from './agent-extensions'
+import { useMessages } from '@/i18n'
+import { projectSettingsMessages } from './messages'
 
 type Role = NonNullable<ProjectSettingsSearch['agent_role']>
 type Cli = NonNullable<ProjectSettingsSearch['cli']>
@@ -22,9 +24,9 @@ export interface AgentSettingsProps {
   focusSetup?: boolean
 }
 
-const ROLES: { id: Role; fallback: string }[] = [
-  { id: 'planner', fallback: 'Planner' },
-  { id: 'ui_ux', fallback: 'UI/UX Designer' },
+const ROLES: { id: Role; fallback: 'rolePlanner' | 'roleDesigner' }[] = [
+  { id: 'planner', fallback: 'rolePlanner' },
+  { id: 'ui_ux', fallback: 'roleDesigner' },
 ]
 const CLIS: { id: Cli; label: string }[] = [
   { id: 'claude-code', label: 'Claude Code' },
@@ -34,6 +36,7 @@ const CLIS: { id: Cli; label: string }[] = [
 const FALLBACK_CLI: Record<Role, Cli> = { planner: 'claude-code', ui_ux: 'codex' }
 
 export function AgentSettings({ projectId, role = 'planner', cli, panel = 'access', focusSetup = false }: AgentSettingsProps) {
+  const t = useMessages(projectSettingsMessages)
   const catalog = useQuery(conversationRolesQuery(projectId)).data
   const project = useQuery(projectsQuery).data?.find(p => p.id === projectId)
   const change = useChangeProjectSettings()
@@ -56,9 +59,9 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
 
   return (
     <div className="space-y-6">
-      <div role="group" aria-label="Agent" className="flex flex-wrap gap-2">
+      <div role="group" aria-label={t('roleGroup')} className="flex flex-wrap gap-2">
         {ROLES.map(({ id, fallback }) => {
-          const look = roleAppearance(catalog, id, fallback)
+          const look = roleAppearance(catalog, id, t(fallback))
           return (
             <button
               key={id}
@@ -76,7 +79,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
           )
         })}
       </div>
-      <div role="group" aria-label="Command line" className="flex flex-wrap gap-2">
+      <div role="group" aria-label={t('cliGroup')} className="flex flex-wrap gap-2">
         {CLIS.map(({ id, label }) => (
           <button
             key={id}
@@ -96,7 +99,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
       </div>
       {unknownRole && (
         <p role="status" className="text-sm text-muted-foreground">
-          Core does not list this agent for the project, so nothing can be changed here.
+          {t('unknownRole')}
         </p>
       )}
       {/* Setup comes first: until the Claude agent is installed it is the next thing to do. */}
@@ -109,7 +112,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
         <>
           <InstructionsEditor key={`instructions-${projectId}`} projectId={projectId} open={instructionsOpen} onOpen={onInstructions} />
           {chosen === 'claude-code' && project !== undefined && <>
-            <h2 className="text-sm font-medium">Local library</h2>
+            <h2 className="text-sm font-medium">{t('localLibrary')}</h2>
             <PlannerSwitches key={`planner-${projectId}`} project={project} />
           </>}
         </>

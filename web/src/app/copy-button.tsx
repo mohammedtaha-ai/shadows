@@ -4,6 +4,8 @@
 import { Check, Copy } from 'lucide-react'
 import { type ComponentProps, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { useMessages } from '@/i18n'
+import { sharedMessages } from './shared-messages'
 
 /** How long "Copied" shows after a copy. */
 const COPIED_MS = 1500
@@ -15,6 +17,7 @@ export function CopyButton({
   text: string
   size: ComponentProps<typeof Button>['size']
 }) {
+  const t = useMessages(sharedMessages)
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     if (!copied) return
@@ -36,8 +39,8 @@ export function CopyButton({
       variant="ghost"
       size={size}
       onClick={copy}
-      aria-label={copied ? 'Copied' : 'Copy'}
-      title={copied ? 'Copied' : 'Copy'}
+      aria-label={copied ? t('copied') : t('copy')}
+      title={copied ? t('copied') : t('copy')}
     >
       {copied ? <Check /> : <Copy />}
     </Button>

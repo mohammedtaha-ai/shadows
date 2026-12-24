@@ -12,11 +12,14 @@ import { projectsReachabilityQuery } from '@/api/projects'
 import { useProjectConnection } from '@/stream'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Ltr, useMessages } from '@/i18n'
+import { sharedMessages } from './shared-messages'
 
 const DAEMON_HOST = new URL(DAEMON_URL).host
 
 /** A dot and a line: connecting, connected, or why not. */
 export function ConnectionIndicator({ projectId }: { projectId?: string }) {
+  const t = useMessages(sharedMessages)
   const connection = useProjectConnection(projectId)
   // With a project open its stream answers; the list is read only without one.
   const { status, error } = useQuery({ ...projectsReachabilityQuery(projectId !== undefined), enabled: projectId === undefined })
@@ -24,23 +27,23 @@ export function ConnectionIndicator({ projectId }: { projectId?: string }) {
   const [dot, label] =
     connection !== undefined
       ? connection === 'live'
-        ? ['bg-success shadow-[0_0_8px_var(--success)]', 'Connected']
+        ? ['bg-success shadow-[0_0_8px_var(--success)]', t('connected')]
         : connection === 'failed'
-          ? ['bg-destructive', 'Not reachable']
-          : ['animate-pulse bg-faint-foreground', 'Connecting']
+          ? ['bg-destructive', t('notReachable')]
+          : ['animate-pulse bg-faint-foreground', t('connecting')]
       : status === 'success'
-      ? ['bg-success shadow-[0_0_8px_var(--success)]', 'Connected']
+      ? ['bg-success shadow-[0_0_8px_var(--success)]', t('connected')]
       : status === 'pending'
-        ? ['animate-pulse bg-faint-foreground', 'Connecting']
+        ? ['animate-pulse bg-faint-foreground', t('connecting')]
         : isUnreachable(error)
-          ? ['bg-destructive', 'Not reachable']
-          : ['bg-destructive', 'Daemon error']
+          ? ['bg-destructive', t('notReachable')]
+          : ['bg-destructive', t('daemonError')]
 
   return (
     <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
       <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
       <span className="truncate font-mono text-2xs">
-        {label} · {DAEMON_HOST}
+        {label} · <Ltr>{DAEMON_HOST}</Ltr>
       </span>
     </p>
   )
@@ -56,37 +59,35 @@ export function DaemonProblem({
   retry: () => void
   retrying: boolean
 }) {
+  const t = useMessages(sharedMessages)
   return (
     <Alert className="surface-panel max-w-lg border-destructive-border/80 p-5">
       <CircleAlert className="text-destructive" />
       <AlertTitle className="text-sm font-semibold text-destructive-foreground">
         {isUnreachable(error)
-          ? `Shadows can't reach its daemon at ${DAEMON_URL}`
-          : `The daemon at ${DAEMON_URL} answered with an error`}
+          ? <>{t('unreachableBefore')}<Ltr>{DAEMON_URL}</Ltr>{t('unreachableAfter')}</>
+          : <>{t('answeredErrorBefore')}<Ltr>{DAEMON_URL}</Ltr>{t('answeredErrorAfter')}</>}
       </AlertTitle>
       <AlertDescription className="mt-2.5 space-y-3 text-muted-foreground">
         {isUnreachable(error) ? (
           <>
-            <p>Start it in a terminal:</p>
+            <p>{t('startInTerminal')}</p>
             <Command>shadows serve --harness &lt;path to claude.exe&gt;</Command>
-            <p>
-              Already running? It must allow this page's origin, which it does by default for
-              Vite's dev server; otherwise start it with:
-            </p>
+            <p>{t('alreadyRunning')}</p>
             <Command>--allow-origin {window.location.origin}</Command>
           </>
         ) : (
           <p>
             {error instanceof ApiError && error.problem.kind === 'daemon' && (
-              <code className="mr-2 font-mono text-destructive-foreground">
+              <code className="me-2 font-mono text-destructive-foreground">
                 {error.problem.code}
               </code>
             )}
-            {error.message}
+            <Ltr>{error.message}</Ltr>
           </p>
         )}
         <Button variant="outline" size="sm" onClick={retry} disabled={retrying}>
-          {retrying ? 'Trying…' : 'Try again'}
+          {retrying ? t('trying') : t('tryAgain')}
         </Button>
       </AlertDescription>
     </Alert>
@@ -95,7 +96,7 @@ export function DaemonProblem({
 
 function Command({ children }: { children: ReactNode }) {
   return (
-    <pre className="overflow-x-auto rounded-lg border border-border/80 bg-input-background px-3.5 py-2.5 font-mono text-xs text-foreground shadow-inner">
+    <pre dir="ltr" className="overflow-x-auto rounded-lg border border-border/80 bg-input-background px-3.5 py-2.5 font-mono text-xs text-foreground shadow-inner">
       {children}
     </pre>
   )

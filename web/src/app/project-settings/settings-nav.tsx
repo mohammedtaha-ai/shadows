@@ -1,19 +1,22 @@
 import { cn } from 'cn'
 import { type ProjectSettingsSearch, useChangeProjectSettings } from '@/app/navigation'
+import { useMessages } from '@/i18n'
+import { projectSettingsMessages } from './messages'
 
 export type SettingsSection = NonNullable<ProjectSettingsSearch['section']>
 
-const SECTIONS: { id: SettingsSection; label: string }[] = [
-  { id: 'agents', label: 'Agents' },
-  { id: 'general', label: 'General' },
-  { id: 'modes', label: 'Allowed modes' },
-  { id: 'code', label: 'Code access' },
+const SECTIONS: { id: SettingsSection; label: 'sectionAgents' | 'sectionGeneral' | 'sectionModes' | 'sectionCode' }[] = [
+  { id: 'agents', label: 'sectionAgents' },
+  { id: 'general', label: 'sectionGeneral' },
+  { id: 'modes', label: 'sectionModes' },
+  { id: 'code', label: 'sectionCode' },
 ]
 
 export function SettingsNav({ section }: { section: SettingsSection }) {
   const change = useChangeProjectSettings()
+  const t = useMessages(projectSettingsMessages)
   return (
-    <nav aria-label="Project settings sections" className="flex flex-wrap gap-1 border-b border-border">
+    <nav aria-label={t('navLabel')} className="flex flex-wrap gap-1 border-b border-border">
       {SECTIONS.map(({ id, label }) => (
         <button
           key={id}
@@ -25,7 +28,7 @@ export function SettingsNav({ section }: { section: SettingsSection }) {
             section === id ? 'border-foreground font-medium' : 'border-transparent text-muted-foreground hover:text-foreground',
           )}
         >
-          {label}
+          {t(label)}
         </button>
       ))}
     </nav>

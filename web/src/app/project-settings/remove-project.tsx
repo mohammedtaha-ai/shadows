@@ -15,8 +15,11 @@ import { saveRemovedProjectAnswer } from '@/api/projects'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { ConfirmPanel } from '../confirm-panel'
+import { useMessages } from '@/i18n'
+import { projectSettingsMessages } from './messages'
 
 export function RemoveProject({ project }: { project: Project }) {
+  const t = useMessages(projectSettingsMessages)
   const threads = useQuery(threadsQuery(project.id)).data
   const [open, setOpen] = useState(false)
   // The removal last sent and not answered. Kept here, not in the dialog,
@@ -33,11 +36,11 @@ export function RemoveProject({ project }: { project: Project }) {
     <section className="space-y-3 rounded-md border border-destructive-border p-4">
       <div className="flex items-start justify-between gap-4">
         <div className="space-y-1">
-          <h2 className="text-sm font-medium text-destructive-foreground">Remove project</h2>
+          <h2 className="text-sm font-medium text-destructive-foreground">{t('removeProject')}</h2>
           <p className="text-xs text-muted-foreground">
             {count !== undefined && count > 0
-              ? `This project has ${count} ${count === 1 ? 'conversation' : 'conversations'}. Delete them from the sidebar first.`
-              : 'Hide this project from Shadows. Its folder on disk is not touched.'}
+              ? t(count === 1 ? 'hasOne' : count === 2 ? 'hasTwo' : count % 100 >= 3 && count % 100 <= 10 ? 'hasFew' : 'hasMany', { count })
+              : t('removeHint')}
           </p>
         </div>
         <Button
@@ -48,7 +51,7 @@ export function RemoveProject({ project }: { project: Project }) {
           disabled={count !== 0}
         >
           <Trash2 />
-          Remove
+          {t('remove')}
         </Button>
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -73,6 +76,7 @@ function ConfirmRemove({
   settled: () => void
 }) {
   const queryClient = useQueryClient()
+  const t = useMessages(projectSettingsMessages)
   const navigate = useNavigate()
 
   const remove = useMutation({
@@ -95,13 +99,11 @@ function ConfirmRemove({
 
   return (
     <ConfirmPanel
-      question={<>Remove <span dir="auto">{project.name}</span>?</>}
+      question={<>{t('removeQuestionBefore')}<span dir="auto">{project.name}</span>{t('removeQuestionAfter')}</>}
       description={<>
-        The project is hidden from Shadows, and its code index and links are dropped. Its folder
-        on disk is not touched. Its slug, <code className="font-mono">{project.slug}</code>,
-        stays taken.
+        {t('removeDescBefore')}<code className="font-mono" dir="ltr">{project.slug}</code>{t('removeDescAfter')}
       </>}
-      error={remove.error} confirmLabel="Remove project" pending={remove.isPending} pendingLabel="Removing…"
+      error={remove.error} confirmLabel={t('removeProject')} pending={remove.isPending} pendingLabel={t('removing')}
       onConfirm={confirm} presentation={{ kind: 'dialog', className: 'grid gap-4' }}
     />
   )
