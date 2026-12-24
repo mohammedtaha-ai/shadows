@@ -127,7 +127,9 @@ async fn an_outcome_anchored_draft_links_once_and_a_removed_anchor_rolls_back() 
             content: OutcomeContent {
                 title: format!("Outcome {i}"),
                 intended_result: "A result".into(),
-                acceptance: vec![], built_from: vec![] },
+                acceptance: vec![],
+                built_from: vec![],
+            },
         })
         .collect();
     let start = workspace_revision(&l, &p).await;
@@ -211,7 +213,9 @@ async fn an_outcome_anchored_draft_links_once_and_a_removed_anchor_rolls_back() 
                 content: OutcomeContent {
                     title: "Renamed".into(),
                     intended_result: "A result".into(),
-                    acceptance: vec![], built_from: vec![] },
+                    acceptance: vec![],
+                    built_from: vec![],
+                },
             }],
         )
         .await

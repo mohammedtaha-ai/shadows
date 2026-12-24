@@ -102,14 +102,14 @@ impl Codebase {
 impl CodeArea {
     /// Whether `path` is one of the area's files.
     pub fn holds(&self, path: &str) -> bool {
-        self.paths
-            .iter()
-            .any(|own| match own.strip_suffix('*').map(|p| p.trim_end_matches('/')) {
+        self.paths.iter().any(
+            |own| match own.strip_suffix('*').map(|p| p.trim_end_matches('/')) {
                 Some(folder) => above(path) == folder,
                 None => path
                     .strip_prefix(own.as_str())
                     .is_some_and(|rest| rest.starts_with('/')),
-            })
+            },
+        )
     }
 }
 
@@ -162,11 +162,19 @@ fn cut(folder: &Folder, path: &str, limit: (u32, u64), out: &mut Vec<Piece>) {
         return;
     }
     if folder.own.0 > 0 {
-        let own = if path.is_empty() { "*".into() } else { format!("{path}/*") };
+        let own = if path.is_empty() {
+            "*".into()
+        } else {
+            format!("{path}/*")
+        };
         out.push((own, folder.own));
     }
     for (name, inside) in &folder.inside {
-        let path = if path.is_empty() { name.clone() } else { format!("{path}/{name}") };
+        let path = if path.is_empty() {
+            name.clone()
+        } else {
+            format!("{path}/{name}")
+        };
         cut(inside, &path, limit, out);
     }
 }
@@ -231,11 +239,18 @@ mod tests {
         // A folder whose name begins another's is not its parent.
         files.push(("a/part1/deep2/x.py".into(), 10));
         let areas = divide(&files);
-        assert!(areas.len() <= AREAS_MAX && areas.len() > 4, "{}", areas.len());
+        assert!(
+            areas.len() <= AREAS_MAX && areas.len() > 4,
+            "{}",
+            areas.len()
+        );
         for (path, _) in &files {
             assert_eq!(held(&areas, path), 1, "{path}");
         }
-        assert_eq!(areas.iter().map(|a| a.files as usize).sum::<usize>(), files.len());
+        assert_eq!(
+            areas.iter().map(|a| a.files as usize).sum::<usize>(),
+            files.len()
+        );
     }
 
     #[test]

@@ -442,6 +442,22 @@ impl crate::Plans {
         Ok(plan)
     }
 
+    /// The project a plan version is of.
+    pub async fn project_of_in(
+        conn: &mut SqliteConnection,
+        workflow: &WorkflowId,
+    ) -> Result<ProjectId, StorageError> {
+        let project: Option<String> = sqlx::query_scalar(
+            "SELECT p.project_id FROM workflow w JOIN plan p ON p.id=w.plan_id WHERE w.id=?",
+        )
+        .bind(workflow.as_str())
+        .fetch_optional(conn)
+        .await?;
+        project
+            .map(ProjectId::from_recorded)
+            .ok_or(StorageError::NotFound("workflow"))
+    }
+
     /// Membership of a workflow in the project, inside the caller's snapshot.
     pub async fn workflow_in_project_in(
         conn: &mut SqliteConnection,

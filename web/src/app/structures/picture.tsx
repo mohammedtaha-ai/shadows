@@ -85,7 +85,7 @@ export function StructurePicture({ content, folders = {}, label }: {
 
   return <section aria-label={label} className="space-y-2">
     <div className="hidden overflow-hidden rounded-2xl border border-border bg-card/40 sm:block" style={{ height: tall }}>
-      <ReactFlow key={layout.boxes.map(box => `${box.name}:${box.layers.length}`).join()} nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
+      <ReactFlow key={`${layout.boxes.map(box => `${box.name}:${box.layers.length}`).join()} ${layout.width}x${layout.height}`} nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
         nodesDraggable={false} nodesConnectable={false} nodesFocusable={false} edgesFocusable={false} elementsSelectable={false}
         zoomOnScroll={false} preventScrolling={false} fitView fitViewOptions={{ padding: 0.06, maxZoom: 1.1 }} minZoom={0.3} style={THEME}>
         <Controls showInteractive={false} />

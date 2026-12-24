@@ -57,7 +57,10 @@ pub struct Claimed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Settled {
     /// Nothing is left to read: the Planner hears it as message `told`.
-    Last { told: u32, thread: Option<ThreadId> },
+    Last {
+        told: u32,
+        thread: Option<ThreadId>,
+    },
     More,
     /// The area was no longer this reader's.
     Gone,
@@ -144,7 +147,11 @@ impl IntakeRecord {
         Ok(IntakeView {
             state,
             size,
-            area_count: if areas.is_empty() { cut.len() } else { areas.len() } as u32,
+            area_count: if areas.is_empty() {
+                cut.len()
+            } else {
+                areas.len()
+            } as u32,
             estimated_tokens: estimate(&cut),
             why: row.as_ref().and_then(|row| row.why.clone()),
             reader: row.as_ref().and_then(Row::reader),
@@ -628,7 +635,10 @@ impl IntakeRecord {
                 Box::pin(async move {
                     let ts = Storage::now();
                     let own = project.as_str().to_string();
-                    if CommandContext::classify(conn, &ctx, SCOPE, &own).await?.is_some() {
+                    if CommandContext::classify(conn, &ctx, SCOPE, &own)
+                        .await?
+                        .is_some()
+                    {
                         return Ok(());
                     }
                     Projects::require_live_in(conn, &project).await?;
@@ -638,10 +648,8 @@ impl IntakeRecord {
                         id: ctx.principal_id.clone(),
                     };
                     changed(conn, &project, actor, &ts).await?;
-                    CommandContext::record_command(
-                        conn, &ctx, SCOPE, &own, "Intake", &own, &ts,
-                    )
-                    .await?;
+                    CommandContext::record_command(conn, &ctx, SCOPE, &own, "Intake", &own, &ts)
+                        .await?;
                     Ok(())
                 })
             })
@@ -649,8 +657,7 @@ impl IntakeRecord {
     }
 }
 
-type Written<'c> =
-    std::pin::Pin<Box<dyn Future<Output = Result<(), IntakeError>> + Send + 'c>>;
+type Written<'c> = std::pin::Pin<Box<dyn Future<Output = Result<(), IntakeError>> + Send + 'c>>;
 
 /// The reading stops: the areas in a reader's hands wait again, unless it had reported.
 async fn halt(

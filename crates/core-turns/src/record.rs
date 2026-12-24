@@ -66,11 +66,14 @@ impl Turns {
         let allowed = match context.kind {
             ThreadKind::Executor => {
                 use shadows_agent::policy::{executor_mode, reader_mode};
-                [executor_mode(&context.harness), reader_mode(&context.harness)]
-                    .into_iter()
-                    .flatten()
-                    .map(str::to_owned)
-                    .collect()
+                [
+                    executor_mode(&context.harness),
+                    reader_mode(&context.harness),
+                ]
+                .into_iter()
+                .flatten()
+                .map(str::to_owned)
+                .collect()
             }
             ThreadKind::Planning => {
                 self.projects

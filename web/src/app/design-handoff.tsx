@@ -1,3 +1,4 @@
+import { plainModel } from '@/api/model-groups'
 import { taskLabel } from '@/api/task-label'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -36,7 +37,7 @@ function QuestionReceipt({ thread, ask, send }: { thread: string; ask: HandoffAs
   if (send.data) return <strong role="status">{send.data.status === 'started' ? 'Question started' : 'Question queued'}</strong>
   const contextStart = ask.prompt.lastIndexOf('\n\n[Shadows] Approved design reference:')
   return <div className="space-y-1">
-    <p>Message delivery unconfirmed · {ask.model} · {ask.mode} · {ask.effort ?? 'Default effort'}</p>
+    <p>Message delivery unconfirmed · {plainModel(ask.model)} · {ask.mode} · {ask.effort ?? 'Default effort'}</p>
     <p dir="auto" className="whitespace-pre-wrap">{contextStart < 0 ? ask.prompt : ask.prompt.slice(0, contextStart)}</p>
     {send.error && <ErrorLine error={send.error} />}
     <Button size="sm" variant="outline" onClick={() => send.mutate({ thread, ask })}>Retry message</Button>

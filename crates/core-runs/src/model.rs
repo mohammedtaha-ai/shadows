@@ -14,6 +14,8 @@ pub enum Chooser {
     Person,
     Planner,
     External,
+    /// Nobody chose for this task: the default for executors, which is never stored with it.
+    Default,
 }
 
 impl Chooser {
@@ -22,6 +24,7 @@ impl Chooser {
             Self::Person => "person",
             Self::Planner => "planner",
             Self::External => "external",
+            Self::Default => "default",
         }
     }
 }

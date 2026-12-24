@@ -72,7 +72,11 @@ impl ExecutorSession {
 
     /// The built-in tools `executor.md`'s front matter names, in its order, or a reader's.
     pub(crate) fn tools(&self, harness: &str) -> Option<Vec<String>> {
-        let tools: &[&str] = if self.reads() { &READER_TOOLS } else { &EXECUTOR.0 };
+        let tools: &[&str] = if self.reads() {
+            &READER_TOOLS
+        } else {
+            &EXECUTOR.0
+        };
         (harness == policy::CLAUDE_CODE)
             .then(|| tools.iter().map(|tool| tool.to_string()).collect())
     }
@@ -163,10 +167,12 @@ impl Harness {
         };
         let mode = mode
             .ok_or_else(|| OpenError::Start(format!("{} is not an executor", context.harness)))?;
-        self.sessions
-            .setups
-            .expect_executor(thread, session);
-        let opened = self.sessions.open(thread).await?;
+        self.sessions.setups.expect_executor(thread, session);
+        let opened = if context.harness == policy::CLAUDE_CODE {
+            self.sessions.open_on(thread, &model, false).await?
+        } else {
+            self.sessions.open(thread).await?
+        };
         let refused = |what: &str, error: String| OpenError::Start(format!("{what}: {error}"));
         let offered = self
             .sessions
@@ -245,7 +251,10 @@ mod tests {
                 .denied("claude-code")
                 .contains(&"Read(**/.env)".into())
         );
-        assert_eq!(shadows_agent::policy::reader_mode("codex"), Some("read-only"));
+        assert_eq!(
+            shadows_agent::policy::reader_mode("codex"),
+            Some("read-only")
+        );
     }
 
     #[test]

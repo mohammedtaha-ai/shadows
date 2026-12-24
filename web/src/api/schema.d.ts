@@ -2524,6 +2524,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/role-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The model new Planner and designer conversations and tasks without a choice start on. */
+        get: operations["role_models"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/role-models/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Saves or clears one role's model. What is already open or running keeps its own. */
+        put: operations["set_role_model"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runtime": {
         parameters: {
             query?: never;
@@ -4162,6 +4196,8 @@ export interface components {
             efforts: components["schemas"]["Choice"][];
             id: string;
             label: string;
+            /** @description The saved provider this model runs on, by name; null for the CLI's own account. */
+            provider: string | null;
         };
         /** @description The effort a person picked. */
         ChangeEffort: {
@@ -4225,10 +4261,12 @@ export interface components {
             enabled: boolean;
             id: string;
             label: string;
+            /** @description The saved provider this model runs on, by name; null for what the CLI itself offers. */
+            provider: string | null;
             reason: string | null;
         };
         /** @enum {string} */
-        Chooser: "person" | "planner" | "external";
+        Chooser: "person" | "planner" | "external" | "default";
         /** @enum {string} */
         ClashReason: "changed" | "committed" | "outside_writes";
         ClosingCheck: {
@@ -7090,6 +7128,8 @@ export interface components {
             /** @description When the agent that proposed it withdrew it; its status is then Superseded. */
             withdrawn_at: string | null;
         };
+        /** @enum {string} */
+        Role: "planner" | "designer" | "executor";
         RoleCatalog: {
             default_role: string;
             roles: components["schemas"]["ProjectRole"][];
@@ -7100,6 +7140,23 @@ export interface components {
             kind: string;
             reason?: string | null;
             recovery?: string | null;
+        };
+        /** @description A CLI and one model of its catalog. `effort` is null for a model that offers none. */
+        RoleModel: {
+            effort: string | null;
+            harness: string;
+            model: string;
+        };
+        /** @description What each role starts on; null where nothing was chosen. */
+        RoleModels: {
+            designer: null | components["schemas"]["RoleModel"];
+            executor: null | components["schemas"]["RoleModel"];
+            planner: null | components["schemas"]["RoleModel"];
+        };
+        /** @description What was chosen for every project, and for the one asked about. A project's choice wins. */
+        RoleModelsAnswer: {
+            general: components["schemas"]["RoleModels"];
+            project: null | components["schemas"]["RoleModels"];
         };
         RuleText: {
             id: string;
@@ -7307,6 +7364,11 @@ export interface components {
             efforts: components["schemas"]["Choice"][];
             models: components["schemas"]["Choice"][];
             modes: components["schemas"]["Choice"][];
+            /**
+             * @description The conversation already has a session. Choosing a model of another provider, or going
+             *     back to the account's, then starts a new one that is told the latest messages.
+             */
+            started: boolean;
         };
         SetAddOn: components["schemas"]["AddOnChoice"] & {
             command_id: string;
@@ -7328,6 +7390,11 @@ export interface components {
         };
         SetExecutor: components["schemas"]["ExecutorInput"] & {
             command_id: string;
+        };
+        SetRoleModel: {
+            choice: null | components["schemas"]["RoleModel"];
+            command_id: string;
+            project_id?: null | components["schemas"]["ProjectId"];
         };
         SetSecret: {
             command_id: string;
@@ -18770,6 +18837,124 @@ export interface operations {
             };
             /** @description STORAGE_UNAVAILABLE */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    role_models: {
+        parameters: {
+            query?: {
+                project_id?: components["schemas"]["ProjectId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleModelsAnswer"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_role_model: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: components["schemas"]["Role"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRoleModel"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleModelsAnswer"];
+                };
+            };
+            /** @description INVALID_COMMAND: no such project */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description COMMAND_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description SETTING_NOT_OFFERED: not in the CLI's catalog; HARNESS_UNAVAILABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description HARNESS_START_FAILED */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -24,6 +24,12 @@ export function ProvidersSection({ onUnsavedChange }: { onUnsavedChange?: (unsav
     {providers.error && <ErrorLine error={providers.error} />}
     {step !== 'list' && <Button type="button" variant="ghost" aria-label="Back" disabled={dirty} onClick={() => setStep(step === 'setup' && slug === null ? 'choose' : 'list')}>←</Button>}
     {step === 'list' && <>
+      <p className="text-sm text-muted-foreground">
+        A saved provider’s models are offered to AYLUL’s agents, the Planner, the designer and the executors. Claude Code runs them, and
+        Anthropic’s documentation says it does not support Claude Code on other companies’ models: an update of the CLI may break it.
+        In Auto mode the provider’s own model checks each risky command. Claude Code ends that check for other companies’ models on
+        February 16, 2027; from then on such commands are refused to executors, and a conversation asks you.
+      </p>
       <Button type="button" onClick={() => { setSlug(null); setStep('choose') }}>Add provider</Button>
       {providers.isPending && <SkeletonContent label="Loading providers…" />}
       {providers.data && <ul aria-label="Saved providers" className="divide-y divide-border">

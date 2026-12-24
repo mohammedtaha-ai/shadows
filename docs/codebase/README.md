@@ -68,6 +68,8 @@ pattern to follow, not merely an example.
 | `crates/core-plans/src/signal.rs` | live plan-show vocabulary | `crates/core-plans/contract.yaml` |
 | `crates/core-harness/src/owners.rs` | harness configuration dependencies | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/live.rs` | live adapter opening | `crates/core-harness/contract.yaml` |
+| `crates/core-harness/src/route.rs` | whether a session runs on the CLI's account or a saved provider | `crates/core-harness/contract.yaml` |
+| `crates/shadows-http/src/relay.rs` | `/provider`, where a session on a provider finds its API | `crates/shadows-http/src/relay.rs` |
 | `crates/core-harness/src/tasks.rs` | session background task state | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/permissions.rs` | live permission commands | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/store/permission.rs` | permission command persistence | `crates/core-harness/contract.yaml` |

@@ -274,8 +274,19 @@ type GrantRow = (
 );
 
 fn into_grant(g: GrantRow) -> Result<Grant, StorageError> {
-    let (id, kind, project, thread, created_at, revoked_at, workflow, version, task, designer, reader) =
-        g;
+    let (
+        id,
+        kind,
+        project,
+        thread,
+        created_at,
+        revoked_at,
+        workflow,
+        version,
+        task,
+        designer,
+        reader,
+    ) = g;
     let kind = match kind.as_str() {
         "thread" if designer => GrantKind::Designer,
         "thread" if reader => GrantKind::Reader,

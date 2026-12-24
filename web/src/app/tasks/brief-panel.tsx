@@ -1,3 +1,4 @@
+import { plainModel } from '@/api/model-groups'
 import { taskLabel } from '@/api/task-label'
 import { Link } from '@tanstack/react-router'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -120,7 +121,7 @@ function Brief({ brief }: { brief: AttemptBrief }) {
         search={{ role: 'ui_ux', workflow_id: attempt.workflow_id, version: attempt.version, task: attempt.task }}>Design screens</Link>
       <p dir="auto" className="whitespace-pre-wrap break-words">{context.task.goal}</p>
       <p className="text-muted-foreground">
-        base {attempt.model} · map revision {context.map_revision} · standards {context.standards.base}
+        base {plainModel(attempt.model)} · map revision {context.map_revision} · standards {context.standards.base}
         {context.standards.additions != null && ` with ${context.standards.additions} additions`}
       </p>
       <p>

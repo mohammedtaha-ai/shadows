@@ -99,14 +99,12 @@ impl Planning {
         }
         let outcomes = design.outcomes(project, None, None).await?;
         for outcome in &outcomes.items {
-            block
-                .index
-                .push(format!(
-                    "Outcome {}: {}{}",
-                    outcome.id,
-                    outcome.content.title,
-                    Self::works(&outcome.content)
-                ));
+            block.index.push(format!(
+                "Outcome {}: {}{}",
+                outcome.id,
+                outcome.content.title,
+                Self::works(&outcome.content)
+            ));
             block.source("outcome", outcome.id.as_str(), outcome.revision);
             let children = design.outcomes(project, Some(&outcome.id), None).await?;
             for child in children.items {

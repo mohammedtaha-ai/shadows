@@ -9,8 +9,11 @@ pub enum ProvidersError {
     InvalidProfile(String),
     #[error("{message}")]
     InvalidField { field: String, message: String },
-    #[error("AYLUL key is missing: {0}")]
+    #[error("no key is saved for {0}: add it in Settings, Providers")]
     KeyMissing(String),
+    /// The provider did not answer. `reason` names no address and no header.
+    #[error("{provider} did not answer: {reason}")]
+    Unreachable { provider: String, reason: String },
     #[error(transparent)]
     Secrets(#[from] core_secrets::SecretsError),
     #[error(transparent)]

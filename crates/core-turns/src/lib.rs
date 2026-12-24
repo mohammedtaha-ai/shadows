@@ -364,7 +364,12 @@ impl Turns {
         let hold = self.code.hold_comparing(&context.project_id).await;
         let opened = self
             .sessions
-            .open_for_images(&thread_id, !attachments.is_empty())
+            .open_for_model(
+                &thread_id,
+                &context.harness,
+                &settings.model,
+                !attachments.is_empty(),
+            )
             .await?;
         self.sessions
             .require_images(&opened, !attachments.is_empty())?;

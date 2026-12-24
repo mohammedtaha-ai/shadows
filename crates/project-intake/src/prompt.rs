@@ -45,11 +45,19 @@ pub(crate) fn area(
             own.len() - FILES_MAX
         ));
     }
-    let inside = |folder: &str| area.holds(&format!("{folder}/x")) || (folder.is_empty() && area.holds("x"));
+    let inside =
+        |folder: &str| area.holds(&format!("{folder}/x")) || (folder.is_empty() && area.holds("x"));
     let uses: Vec<String> = (survey.uses.iter())
         .filter(|used| inside(&used.from) != inside(&used.to))
         .take(USES_MAX)
-        .map(|used| format!("{} uses {} ({})", name(&used.from), name(&used.to), used.count))
+        .map(|used| {
+            format!(
+                "{} uses {} ({})",
+                name(&used.from),
+                name(&used.to),
+                used.count
+            )
+        })
         .collect();
     if !uses.is_empty() {
         text.push_str(&format!("\nAcross its edge:\n{}\n", uses.join("\n")));
@@ -59,12 +67,19 @@ pub(crate) fn area(
 }
 
 fn name(folder: &str) -> &str {
-    if folder.is_empty() { "the project folder" } else { folder }
+    if folder.is_empty() {
+        "the project folder"
+    } else {
+        folder
+    }
 }
 
 /// The Planner's message once nothing is left to read.
 pub(crate) fn done(areas: &[IntakeArea]) -> String {
-    let read: Vec<&IntakeArea> = areas.iter().filter(|a| a.state == AreaState::Read).collect();
+    let read: Vec<&IntakeArea> = areas
+        .iter()
+        .filter(|a| a.state == AreaState::Read)
+        .collect();
     let mut text = format!(
         "[Shadows] The project's code is read: {} of {} areas.\n",
         read.len(),

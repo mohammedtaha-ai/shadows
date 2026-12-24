@@ -57,7 +57,7 @@ impl Intake {
         standards: Standards,
         projects: Projects,
         threads: Arc<Threads>,
-            harness: Arc<Harness>,
+        harness: Arc<Harness>,
         turns: Turns,
         runs: Runs,
     ) -> Self {
@@ -130,7 +130,10 @@ impl Intake {
                     .filter(|effort| effort.enabled)
                     .map(|effort| effort.id.as_str())
                     .collect();
-                let effort = efforts.iter().find(|id| **id == "medium").or(efforts.first());
+                let effort = efforts
+                    .iter()
+                    .find(|id| **id == "medium")
+                    .or(efforts.first());
                 return Some(ReaderChoice {
                     harness: harness.to_string(),
                     model: model.id.clone(),

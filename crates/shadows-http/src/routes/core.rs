@@ -133,6 +133,16 @@ pub(super) fn workspace(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppStat
 }
 
 #[inline(never)]
+pub(super) fn intake(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
+    table
+        .routes(routes!(crate::intake::get))
+        .routes(routes!(crate::intake::start))
+        .routes(routes!(crate::intake::stop))
+        .routes(routes!(crate::intake::skip))
+        .routes(routes!(crate::intake::choose))
+}
+
+#[inline(never)]
 pub(super) fn environment(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
     table
         .routes(routes!(crate::environment::get, crate::environment::save))
@@ -189,6 +199,8 @@ pub(super) fn session(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState>
         .routes(routes!(crate::harness::list_harnesses))
         .routes(routes!(crate::harness::catalog))
         .routes(routes!(crate::harness::account))
+        .routes(routes!(crate::role_models::role_models))
+        .routes(routes!(crate::role_models::set_role_model))
         .routes(routes!(
             crate::harness::waiting_permissions,
             crate::harness::answer_permission

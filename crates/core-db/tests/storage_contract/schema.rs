@@ -103,6 +103,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "harness_model_effort",
             "harness_preference",
             "harness_thread_mode",
+            "intake_area",
             "invocation_context",
             "mcp_grant",
             "message",
@@ -126,11 +127,14 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "project_agent_setup",
             "project_environment",
             "project_extension",
+            "project_intake",
             "project_link",
             "project_mcp",
             "project_mode",
             "project_structure",
+            "provider_session",
             "queued_message",
+            "role_model",
             "run_agent_messages",
             "run_attempt_context",
             "run_attempt_saved",
@@ -189,7 +193,8 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0116 the parts of a divided task, 0117 the checks a divided task kept, \
          0118 the project's environment and its running commands, \
          0119 the project's add-ons, \
-         0122 the structure library and each project's structure)"
+         0122 the structure library and each project's structure, \
+         0126 the saved provider a session ran on, 0127 the model each role starts on)"
     );
 
     storage.close().await.unwrap();

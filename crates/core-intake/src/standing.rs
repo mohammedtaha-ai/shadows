@@ -147,13 +147,17 @@ impl IntakeRecord {
                     ),
                 }
             }
-            IntakeState::Report => "The project's code is read. Read the areas with intake_get and \
+            IntakeState::Report => {
+                "The project's code is read. Read the areas with intake_get and \
                  write the report with intake_report; guide intake says how."
-                .into(),
-            IntakeState::Choice => "The person has your report of their project and has not chosen \
+                    .into()
+            }
+            IntakeState::Choice => {
+                "The person has your report of their project and has not chosen \
                  yet: keep its structure, a structure for new work only, or put all of it in \
                  order. When they say it, intake_choose."
-                .into(),
+                    .into()
+            }
             IntakeState::Recording => "The project was taken in. Record what was read (vision, \
                  map, technologies, tables, screens, flows, decisions, environment, and what \
                  already works as finished outcomes); guide intake says how."

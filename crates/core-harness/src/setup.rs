@@ -69,6 +69,8 @@ struct Held {
     /// What this turn compared with, kept until `withhold` learns whether the
     /// turn carried its changes.
     pending: Option<Heard>,
+    /// What was said before this session took the conversation over, until a turn tells it.
+    handover: Option<String>,
 }
 
 /// The versions a session last heard. `None` is unknown, so sent again.
@@ -328,6 +330,7 @@ impl Setups {
                 standards,
                 withheld: None,
                 pending: None,
+                handover: None,
             },
         );
         let mut append = format!("{}\n\n{}", ours(), Harness::render(&effective));
@@ -473,6 +476,7 @@ impl Setups {
                     standards: None,
                     withheld: None,
                     pending: None,
+                    handover: None,
                 },
             );
         }
@@ -544,6 +548,7 @@ impl Setups {
                 standards: None,
                 withheld: None,
                 pending: None,
+                handover: None,
             },
         );
         Ok(SessionSetup {
@@ -576,10 +581,20 @@ impl Setups {
         invocation: Option<InvocationContext>,
         stage: String,
     ) -> Result<ContextFacts, HarnessError> {
+        let changes = self.context_before_turn(thread, invocation).await?;
+        let handover = self.lock().get(thread).and_then(|h| h.handover.clone());
+        let parts: Vec<String> = changes.into_iter().chain(handover).collect();
         Ok(ContextFacts {
-            changes: self.context_before_turn(thread, invocation).await?,
+            changes: (!parts.is_empty()).then(|| parts.join("\n\n")),
             stage,
         })
+    }
+
+    /// The next turn that can carry it tells the session what was said before it.
+    pub(crate) fn hand_over(&self, thread: &ThreadId, said: Option<String>) {
+        if let Some(held) = self.lock().get_mut(thread) {
+            held.handover = said;
+        }
     }
 
     /// Called once the turn has started, which is when the session hears it.
@@ -589,6 +604,9 @@ impl Setups {
         if let Some(held) = self.lock().get_mut(thread) {
             let pending = held.pending.take();
             held.withheld = pending.filter(|_| skipped);
+            if !skipped {
+                held.handover = None;
+            }
         }
     }
 
