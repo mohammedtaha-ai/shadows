@@ -39,8 +39,11 @@ pub struct CodeArea {
     pub bytes: u64,
 }
 
-/// Languages that say how data looks, not what a program does.
-const NOT_CODE: &str = "('css', 'scss', 'sql', 'graphql', 'protobuf', 'prisma')";
+/// What styles, describes or configures: a project of these alone is no program yet.
+const NOT_CODE: &str = "('css', 'scss', 'sql', 'graphql', 'protobuf', 'prisma', 'json', 'yaml', \
+                        'toml', 'markdown', 'html')";
+/// More of one file than this is a bundle or data, which nobody reads whole.
+const FILE_BYTES: u64 = 40_000;
 /// What an area aims to hold; a big project's areas grow so that there are `AREAS_MAX`.
 const AREA_BYTES: u64 = 90_000;
 const AREA_FILES: u32 = 24;
@@ -77,7 +80,11 @@ impl Codebase {
         conn: &mut SqliteConnection,
         project: &ProjectId,
     ) -> Result<Vec<CodeArea>, StorageError> {
-        Ok(divide(&CodeStore::file_sizes(conn, project).await?))
+        let mut files = CodeStore::file_sizes(conn, project).await?;
+        for (_, bytes) in &mut files {
+            *bytes = (*bytes).min(FILE_BYTES);
+        }
+        Ok(divide(&files))
     }
 
     /// The public names each file defines at its top, by path; a test's are left out.
