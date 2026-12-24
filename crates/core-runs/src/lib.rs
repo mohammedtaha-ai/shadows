@@ -42,6 +42,7 @@ mod recover;
 mod report;
 mod saved;
 mod scope;
+mod split;
 mod start;
 mod stop;
 mod store;
@@ -69,6 +70,7 @@ pub use model::{AttemptUsage, PlanUsage, TaskUsage};
 pub use model::{AuthorReport, AuthorWait, WaitOutcome};
 pub use model::{Chooser, ExecutorChoice, ExecutorInput, ProjectRecheck};
 pub use model::{ClashReason, SavedClash, SavedFile, SavedState, SavedWork};
+pub use model::{ClosingCheck, ClosingRun};
 pub use model::{LastRecheck, RecheckBegan, RecheckCounts, RecheckOutput, RecheckRow};
 pub use question::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 pub use recheck_live::RecheckWatch;
@@ -93,7 +95,7 @@ type AttemptRecord = (
 /// What every executor is first asked to do. It names only the task number:
 /// `task_brief` answers the context saved for the executor's own attempt. It
 /// says how the work ends, because the executor makes its own commit.
-const FIRST_PROMPT: &str = "Do task T{n}. Read it first: call task_brief, which answers the task \
+const FIRST_PROMPT: &str = "Do task {n}. Read it first: call task_brief, which answers the task \
     and the context saved for this attempt. When its contract names symbols, Shadows checks \
     by name that each one exists in its file after your commit: keep the names as written. \
     {commit} If nothing needs to change, commit nothing and end with a last message saying why.";
@@ -236,6 +238,7 @@ impl Runs {
             executor: self.inner.store.executor_choice(workflow, task).await?,
             author_waiting,
             confirmation,
+            closing: self.closing_run(&plan, task).await?,
         })
     }
 
@@ -410,6 +413,9 @@ impl Runs {
         if let Some((attempt, thread)) = marked.judged {
             self.release_after_mark(&attempt, &thread).await;
         }
+        if done {
+            self.part_done(workflow, version, task).await;
+        }
         if let Some(batch) = marked.recheck {
             let runs = self.clone();
             tokio::spawn(async move {
@@ -558,7 +564,7 @@ impl Runs {
             .clone()
             .unwrap_or_else(|| {
                 let mut prompt = FIRST_PROMPT
-                    .replace("{n}", &task.to_string())
+                    .replace("{n}", &core_plans::TaskLabel(task).to_string())
                     .replace("{commit}", COMMIT);
                 if let saved::Earlier::Skipped(save) = earlier {
                     prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));

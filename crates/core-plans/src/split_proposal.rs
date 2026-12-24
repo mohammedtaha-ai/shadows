@@ -186,7 +186,9 @@ impl SplitProposal {
     /// The only place `found` holds.
     fn one(found: impl Iterator<Item = usize>) -> Option<usize> {
         let found: BTreeSet<usize> = found.collect();
-        (found.len() == 1).then(|| found.into_iter().next()).flatten()
+        (found.len() == 1)
+            .then(|| found.into_iter().next())
+            .flatten()
     }
 
     /// Gives each acceptance item, then each check, to the one part it belongs to.
@@ -213,9 +215,7 @@ impl SplitProposal {
                     .collect::<Vec<_>>()
             };
             // What it says and what proves it must agree; an output it proves settles a tie.
-            let named = holds(&|part| {
-                Self::mentions(contract, part, &item.text) || proving(part)
-            });
+            let named = holds(&|part| Self::mentions(contract, part, &item.text) || proving(part));
             let home = Self::one(named.iter().copied())
                 .or_else(|| Self::one(holds(&made).into_iter()).filter(|_| named.is_empty()));
             if let Some(at) = home {

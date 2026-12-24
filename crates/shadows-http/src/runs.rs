@@ -605,3 +605,120 @@ pub(super) async fn changes(
 ) -> Result<Json<AttemptChanges>, RunFailure> {
     Ok(Json(s.core.runs().changes(&attempt).await?))
 }
+
+#[derive(serde::Deserialize, utoipa::IntoParams)]
+#[into_params(parameter_in = Query)]
+pub(super) struct SplitCount {
+    /// How many parts to propose; as many as fit when left out, at most the rule's `most`.
+    count: Option<u32>,
+}
+
+/// How the task would divide by rule, for the person to adjust. It writes nothing.
+#[utoipa::path(
+    get, path = "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split",
+    tag = "runs",
+    params(("workflow" = WorkflowId, Path), ("version" = i64, Path), ("task" = u32, Path),
+        SplitCount),
+    responses(
+        (status = 200, body = shadows_core::SplitProposal),
+        (status = 404, description = "no such plan version or task", body = ErrorBody),
+        (status = 409, description = "split_refused", body = RunRefusal),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn propose_split(
+    State(s): State<AppState>,
+    Path((workflow, version, task)): TaskPath,
+    Query(query): Query<SplitCount>,
+) -> Result<Json<shadows_core::SplitProposal>, RunFailure> {
+    let runs = s.core.runs();
+    Ok(Json(
+        runs.propose_split(&workflow, version, task, query.count)
+            .await?,
+    ))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct SplitTask {
+    command_id: String,
+    parts: Vec<shadows_core::SplitPart>,
+}
+
+/// Divides the parts off a task of the approved version that nothing has begun. The task keeps
+/// its number and what no part took, and closes after them.
+#[utoipa::path(
+    post, path = "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split",
+    tag = "runs",
+    params(("workflow" = WorkflowId, Path), ("version" = i64, Path), ("task" = u32, Path)),
+    request_body = SplitTask,
+    responses(
+        (status = 200, body = shadows_core::Plan),
+        (status = 404, description = "no such plan version or task", body = ErrorBody),
+        (status = 409, description = "split_refused, superseded or command_conflict",
+         body = RunRefusal),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn split(
+    State(s): State<AppState>,
+    Path((workflow, version, task)): TaskPath,
+    Json(body): Json<SplitTask>,
+) -> Result<Json<shadows_core::Plan>, RunFailure> {
+    let runs = s.core.runs();
+    Ok(Json(
+        runs.split_task(body.command_id, &workflow, version, task, body.parts)
+            .await?,
+    ))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct SplitCommand {
+    command_id: String,
+}
+
+/// Puts a divided task back together while none of its parts has begun.
+#[utoipa::path(
+    post, path = "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/undo",
+    tag = "runs",
+    params(("workflow" = WorkflowId, Path), ("version" = i64, Path), ("task" = u32, Path)),
+    request_body = SplitCommand,
+    responses(
+        (status = 200, body = shadows_core::Plan),
+        (status = 404, description = "no such plan version or task", body = ErrorBody),
+        (status = 409, description = "split_refused, superseded or command_conflict",
+         body = RunRefusal),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn unsplit(
+    State(s): State<AppState>,
+    Path((workflow, version, task)): TaskPath,
+    Json(body): Json<SplitCommand>,
+) -> Result<Json<shadows_core::Plan>, RunFailure> {
+    let runs = s.core.runs();
+    Ok(Json(
+        runs.unsplit_task(body.command_id, &workflow, version, task)
+            .await?,
+    ))
+}
+
+/// Runs the checks a divided task kept again, once its parts are done. Asking while they run
+/// or after the task is done changes nothing.
+#[utoipa::path(
+    post, path = "/api/workflows/{workflow}/versions/{version}/tasks/{task}/split/close",
+    tag = "runs",
+    params(("workflow" = WorkflowId, Path), ("version" = i64, Path), ("task" = u32, Path)),
+    responses(
+        (status = 200, body = TaskRun),
+        (status = 404, description = "no such plan version or task", body = ErrorBody),
+        (status = 409, description = "split_refused", body = RunRefusal),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn close_split(
+    State(s): State<AppState>,
+    Path((workflow, version, task)): TaskPath,
+) -> Result<Json<TaskRun>, RunFailure> {
+    let runs = s.core.runs();
+    Ok(Json(runs.close_split(&workflow, version, task).await?))
+}

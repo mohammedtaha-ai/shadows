@@ -331,7 +331,7 @@ impl Plans {
             .ok_or_else(|| {
                 Scope::refused(
                     PlansError::InvalidCommand,
-                    format!("T{number} does not exist in this plan"),
+                    format!("{} does not exist in this plan", TaskLabel(number)),
                 )
             })
     }

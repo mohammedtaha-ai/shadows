@@ -490,6 +490,8 @@ pub struct PlanOutline {
     /// A newer Draft follows this version, so none of its tasks may start.
     pub superseded: bool,
     pub title: String,
+    /// When the plan was started.
+    pub created_at: String,
     /// Saved links in map order, then the parts its tasks write into.
     pub parts: Vec<core_design::PartId>,
     pub outcomes: Vec<core_design::OutcomeId>,

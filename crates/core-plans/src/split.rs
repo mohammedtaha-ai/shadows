@@ -400,10 +400,13 @@ impl Splits {
     ) -> Result<Vec<SplitPart>, Vec<Problem>> {
         const MOST: usize = 20;
         let whole = TaskLabel(rest.number);
-        let mut problems = Vec::new();
-        let mut say = |m: String| problems.push(Problem::new(m));
+        let problems = std::cell::RefCell::new(Vec::<Problem>::new());
+        let say = |m: String| problems.borrow_mut().push(Problem::new(m));
         if parts.is_empty() || parts.len() > MOST {
-            say(format!("a split has 1 to {MOST} parts, not {}", parts.len()));
+            say(format!(
+                "a split has 1 to {MOST} parts, not {}",
+                parts.len()
+            ));
         }
         let files: Vec<&str> = (rest.contract.iter().flat_map(|c| &c.files))
             .filter(|file| file.action != FileAction::Read)
@@ -413,7 +416,11 @@ impl Splits {
         let checks: Vec<&str> = (rest.contract.iter().flat_map(|c| &c.checks))
             .map(|check| check.id.as_str())
             .collect();
-        let items: Vec<String> = rest.acceptance.iter().map(|a| a.number.to_string()).collect();
+        let items: Vec<String> = rest
+            .acceptance
+            .iter()
+            .map(|a| a.number.to_string())
+            .collect();
         let mut taken: BTreeSet<(&str, String)> = BTreeSet::new();
         for (at, part) in parts.iter().enumerate() {
             let name = format!("part {}", at + 1);
@@ -424,13 +431,13 @@ impl Splits {
             let mut take = |what: &'static str, id: String, known: bool| {
                 any = true;
                 if !known {
-                    problems.push(Problem::new(format!(
+                    say(format!(
                         "{name} takes {what} `{id}`, which {whole} does not hold"
-                    )));
+                    ));
                 } else if !taken.insert((what, id.clone())) {
-                    problems.push(Problem::new(format!(
+                    say(format!(
                         "{name} takes {what} `{id}`, which an earlier part took"
-                    )));
+                    ));
                 }
             };
             for item in &part.acceptance {
@@ -448,7 +455,6 @@ impl Splits {
             for id in &part.checks {
                 take("check", id.clone(), checks.contains(&id.as_str()));
             }
-            let mut say = |m: String| problems.push(Problem::new(m));
             if !any {
                 say(format!(
                     "{name} takes nothing: give it acceptance items, files, symbols or checks"
@@ -462,6 +468,7 @@ impl Splits {
                 }
             }
         }
+        let problems = problems.into_inner();
         if !problems.is_empty() {
             return Err(problems);
         }
@@ -545,7 +552,11 @@ impl Plan {
     /// What task `number` still holds once its parts are done; none for an undivided task.
     pub fn closing(&self, number: u32) -> Option<Closing> {
         self.splits.iter().find(|split| split.task == number)?;
-        let task = &self.tasks.iter().find(|t| t.content.number == number)?.content;
+        let task = &self
+            .tasks
+            .iter()
+            .find(|t| t.content.number == number)?
+            .content;
         let checks = (task.contract.as_ref().map(|c| c.checks.clone())).unwrap_or_default();
         let builds = task.contract.iter().any(|contract| {
             !contract.symbols.is_empty()

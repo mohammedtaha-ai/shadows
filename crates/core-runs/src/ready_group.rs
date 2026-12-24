@@ -58,6 +58,7 @@ impl Runs {
                 .await?
                 .is_some_and(|m| m.0);
             if marked
+                || self.closes_itself(plan, number).await?
                 || !self
                     .attempts(&plan.id, plan.version, number)
                     .await?

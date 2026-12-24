@@ -149,8 +149,10 @@ impl Verdict {
                 }
             } else {
                 out.push(format!(
-                    "T{} promises {} in {}; the code does not have it.",
-                    self.task, s.name, s.path
+                    "{} promises {} in {}; the code does not have it.",
+                    core_plans::TaskLabel(self.task),
+                    s.name,
+                    s.path
                 ));
             }
         }

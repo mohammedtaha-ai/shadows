@@ -226,7 +226,10 @@ impl RunsStore {
                         if let Some((id, state)) = candidate {
                             if state == "running" {
                                 return Err(RunsError::ChecksNotConfirmed {
-                                    checks: vec![format!("T{task} executor is still running")],
+                                    checks: vec![format!(
+                                        "{} executor is still running",
+                                        core_plans::TaskLabel(task)
+                                    )],
                                 });
                             }
                             let id = crate::AttemptId::from_recorded(id);
@@ -356,7 +359,7 @@ impl RunsStore {
         expected.extend(rows.iter().map(|row| (row.0, row.1.clone())));
         let (mut failed, mut missing) = (Vec::new(), Vec::new());
         for (for_task, check) in &expected {
-            let name = format!("T{for_task} {check}");
+            let name = format!("{} {check}", core_plans::TaskLabel(*for_task));
             let row = rows
                 .iter()
                 .find(|row| row.0 == *for_task && row.1 == *check && row.3.is_some());

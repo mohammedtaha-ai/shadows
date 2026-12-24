@@ -8,7 +8,9 @@ use crate::contract_questions::ConsumerRef;
 use crate::dependencies::TaskParent;
 use crate::model::PlanContent;
 use crate::rules::Problem;
-use crate::task_contract::{ContractRules, ContractSource, ContractTarget, ResolvedContract};
+use crate::task_contract::{
+    ContractRules, ContractSource, ContractTarget, ResolvedContract, TaskContract,
+};
 
 impl ContractRules {
     /// What blocks approval: a use whose producer, output or link is missing.

@@ -15,10 +15,11 @@ impl Plans {
         layout: &ProjectLayout,
     ) -> Result<Vec<PlanOutline>, PlansError> {
         // `Frozen` sorts after `Draft`, so an approved version is chosen before a Draft.
-        let rows: Vec<(String, String, i64, String, String, bool)> = sqlx::query_as(
+        let rows: Vec<(String, String, i64, String, String, bool, String)> = sqlx::query_as(
             "SELECT p.id, w.id, w.version, w.state, w.title,
                     EXISTS(SELECT 1 FROM workflow n WHERE n.plan_id = p.id
-                            AND n.version > w.version)
+                            AND n.version > w.version),
+                    p.created_at
                FROM plan p JOIN workflow w ON w.id = (
                     SELECT v.id FROM workflow v WHERE v.plan_id = p.id
                      ORDER BY v.state DESC, v.version DESC LIMIT 1)
@@ -30,7 +31,7 @@ impl Plans {
         .await
         .map_err(core_db::StorageError::from)?;
         let mut outlines = Vec::with_capacity(rows.len());
-        for (plan, workflow, version, state, title, superseded) in rows {
+        for (plan, workflow, version, state, title, superseded, created_at) in rows {
             let (plan_id, workflow_id) = (
                 PlanId::from_recorded(plan),
                 WorkflowId::from_recorded(workflow),
@@ -77,6 +78,7 @@ impl Plans {
                 version,
                 approved: state == "Frozen",
                 superseded,
+                created_at,
                 title,
                 tasks,
             });

@@ -244,6 +244,7 @@ async fn the_tool_list_depends_on_the_grant_kind() {
             "task_lessons",
             "task_ready",
             "task_runs",
+            "task_split",
             "task_start",
             "task_start_status",
             "task_stop",

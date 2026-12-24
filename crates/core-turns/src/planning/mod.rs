@@ -342,9 +342,11 @@ impl Planning {
                 plan.plan_id, plan.version, plan.title, plan.goal
             ));
             for task in &plan.tasks {
-                block
-                    .detail
-                    .push(format!("T{}: {}", task.content.number, task.content.title));
+                block.detail.push(format!(
+                    "{}: {}",
+                    core_plans::TaskLabel(task.content.number),
+                    task.content.title
+                ));
             }
             if let Some(reason) = &plan.change_reason {
                 block.detail.push(format!("Rationale: {reason}"));

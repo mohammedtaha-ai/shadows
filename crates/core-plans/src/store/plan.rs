@@ -336,10 +336,10 @@ impl crate::Plans {
                 "SELECT id, copied_from FROM task WHERE id = ?1
                  UNION ALL SELECT id, copied_from FROM task_split_part WHERE id = ?1",
             )
-                .bind(parent)
-                .fetch_optional(&mut *conn)
-                .await
-                .map_err(core_db::StorageError::from)?;
+            .bind(parent)
+            .fetch_optional(&mut *conn)
+            .await
+            .map_err(core_db::StorageError::from)?;
         }
         Ok(ids)
     }

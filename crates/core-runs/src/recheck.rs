@@ -300,7 +300,7 @@ impl Runs {
                     .iter()
                     .find(|task| task.content.number == row.task)
                     .map(|task| task.content.title.clone())
-                    .unwrap_or_else(|| format!("T{}", row.task));
+                    .unwrap_or_else(|| format!("{}", core_plans::TaskLabel(row.task)));
                 failed.push(RecheckFailure {
                     workflow_id: plan.id.clone(),
                     version: row.version,
@@ -332,8 +332,9 @@ impl Runs {
             let asker = batch.asker_thread_id.is_some() || batch.asker_grant_id.is_some();
             let why = match (batch.asked, asker) {
                 (false, _) => format!(
-                    "After T{} of version {} was marked done and completed its plan",
-                    batch.cause_task, batch.cause_version
+                    "After {} of version {} was marked done and completed its plan",
+                    core_plans::TaskLabel(batch.cause_task),
+                    batch.cause_version
                 ),
                 (true, true) => "As you asked".to_string(),
                 (true, false) => "As the person asked".to_string(),

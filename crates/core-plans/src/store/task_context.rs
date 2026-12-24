@@ -57,12 +57,13 @@ impl PlansStore {
                 "task_context needs an approved plan version".into(),
             ));
         }
+        let label = crate::TaskLabel(number);
         let task = plan
             .tasks
             .iter()
             .find(|t| t.content.number == number)
             .ok_or_else(|| {
-                PlansError::InvalidCommand(format!("T{number} does not exist in this plan"))
+                PlansError::InvalidCommand(format!("{label} does not exist in this plan"))
             })?
             .content
             .clone();
@@ -76,9 +77,7 @@ impl PlansStore {
                     .iter()
                     .find(|p| p.id == *id)
                     .cloned()
-                    .ok_or_else(|| {
-                        PlansError::InvalidCommand(format!("T{number} has no phase {id}"))
-                    })
+                    .ok_or_else(|| PlansError::InvalidCommand(format!("{label} has no phase {id}")))
             })
             .transpose()?;
         let mut phase_dependencies = Vec::new();

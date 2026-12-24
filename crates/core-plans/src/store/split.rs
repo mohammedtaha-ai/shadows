@@ -181,9 +181,11 @@ impl Plans {
             .fetch_optional(&mut *tx)
             .await?
             .flatten();
-            let same = (before.iter().find(|t| Some(t.id.as_str()) == copy.as_deref()))
-                .zip(plan.tasks.iter().find(|t| t.content.number == row.parent))
-                .is_some_and(|(old, new)| old.content == new.content);
+            let same = (before
+                .iter()
+                .find(|t| Some(t.id.as_str()) == copy.as_deref()))
+            .zip(plan.tasks.iter().find(|t| t.content.number == row.parent))
+            .is_some_and(|(old, new)| old.content == new.content);
             if !same {
                 continue;
             }
