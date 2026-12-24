@@ -2,11 +2,13 @@
 //! names the executable, the root and each file's text.
 
 mod client;
+mod version;
 
 use std::path::PathBuf;
 
 pub use client::{Document, Server};
 pub use shadows_process::find_command;
+pub use version::major_version;
 
 /// How to start one language server: its command and the folder it serves.
 #[derive(Debug, Clone)]
@@ -15,6 +17,8 @@ pub struct ServerSpec {
     pub args: Vec<String>,
     pub root: PathBuf,
     pub env: Vec<(String, String)>,
+    /// The server's own `initializationOptions`; null for none.
+    pub options: serde_json::Value,
 }
 
 /// What happened to a file on disk, told to the server so it reads it again.

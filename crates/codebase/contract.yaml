@@ -296,7 +296,8 @@ functions:
       signature: "() -> &'static [CatalogEntry]"
       # `catalog.json`, parsed once: the twelve upstream definitions
       # (LICENSE-claude-plugins-official) with Shadows' install lines. typescript
-      # departs: it runs TypeScript 7's `tsc --lsp --stdio`, since TypeScript 7 ships
+      # departs: it runs TypeScript 7's `tsc --lsp --stdio`, and `typescript-language-server`
+      # where the installed `tsc` is older (`at_least`, `otherwise`), since TypeScript 7 ships
       # no tsserver.js (spec 2026-11-13-language-servers-design, Install lines).
       # A line that installs through a cross-platform toolchain (npm, go, rustup,
       # gem, dotnet) is written for Windows, macOS and Linux alike; Homebrew gives

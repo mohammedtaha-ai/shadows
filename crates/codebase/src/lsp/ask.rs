@@ -191,10 +191,26 @@ impl Codebase {
             let Some((wanted, running)) = self.running_server(project, &wanted.id).await else {
                 continue;
             };
-            let answer = running
-                .request("workspace/symbol", json!({ "query": query }), ANSWER_WAIT)
-                .await
-                .map_err(|e| Codebase::unavailable(&wanted.id, e))?;
+            let params = json!({ "query": query });
+            let mut answer = running
+                .request("workspace/symbol", params.clone(), ANSWER_WAIT)
+                .await;
+            // typescript-language-server knows no project before a file of it is open.
+            if matches!(answer, Err(shadows_lsp::LspError::Server { .. }))
+                && let Some((path, language, text)) = self.any_file_of(project, &wanted).await?
+            {
+                answer = running
+                    .ask(
+                        &path,
+                        &language,
+                        text,
+                        "workspace/symbol",
+                        params,
+                        ANSWER_WAIT,
+                    )
+                    .await;
+            }
+            let answer = answer.map_err(|e| Codebase::unavailable(&wanted.id, e))?;
             merged.extend(answer.as_array().cloned().unwrap_or_default());
             servers.push(wanted.id);
         }
@@ -213,6 +229,22 @@ impl Codebase {
             result,
             truncated,
         })
+    }
+
+    /// A file of the project that `server` reads: its path, language and text.
+    async fn any_file_of(
+        &self,
+        project: &ProjectId,
+        server: &Wanted,
+    ) -> Result<Option<(PathBuf, String, String)>, CodebaseError> {
+        let files = self.inner.store.known_files(project).await?;
+        let found = (files.keys()).find_map(|path| Some((path, server.language(path)?)));
+        let (Some((path, language)), Some(dir)) = (found, self.folder(project).await) else {
+            return Ok(None);
+        };
+        let full = dir.join(path);
+        let text = tokio::fs::read_to_string(&full).await.ok();
+        Ok(text.map(|text| (full, language.to_string(), text)))
     }
 
     /// The server that reads `rel`, whether or not it runs or is switched off.

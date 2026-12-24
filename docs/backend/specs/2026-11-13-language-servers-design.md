@@ -239,7 +239,7 @@ its own only when it needs it.
   | ruby-lsp | `ruby-lsp` | `gem install ruby-lsp` | same | same |
   | rust-analyzer | `rust-analyzer` | `rustup component add rust-analyzer` | same | same |
   | sourcekit-lsp | `sourcekit-lsp` | none known | none known | none known |
-  | typescript | `tsc --lsp --stdio` | `npm install -g typescript` | same | same |
+  | typescript | `tsc --lsp --stdio` from TypeScript 7; `typescript-language-server --stdio` where the installed `tsc` is older | `npm install -g typescript` | same | same |
 
   The winget ids are mine and are checked by the builder before they go in. The first
   column is the server's id as the upstream catalog writes it: Lua's is `lua` (its

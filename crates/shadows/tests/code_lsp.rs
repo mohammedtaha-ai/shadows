@@ -113,7 +113,7 @@ fn places(answer: &serde_json::Value) -> Vec<(String, u64)> {
 }
 
 #[tokio::test]
-#[ignore = "needs TypeScript 7 (npm install -g typescript)"]
+#[ignore = "needs TypeScript 7 (npm install -g typescript), or typescript-language-server with an older one"]
 async fn code_lsp_answers_typescript_with_tsc() {
     let l = listening_app().await;
     let dir = folder(&l).await;

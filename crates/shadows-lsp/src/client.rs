@@ -166,6 +166,7 @@ impl Server {
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| "root".into()),
             }]),
+            initialization_options: Some(spec.options).filter(|options| !options.is_null()),
             capabilities: ClientCapabilities {
                 workspace: Some(WorkspaceClientCapabilities {
                     did_change_watched_files: Some(DidChangeWatchedFilesClientCapabilities {

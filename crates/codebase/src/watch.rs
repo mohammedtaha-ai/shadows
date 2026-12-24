@@ -412,7 +412,7 @@ impl Run {
             }
         }
         let path = std::env::var_os("PATH").unwrap_or_default();
-        for server in wanted {
+        for mut server in wanted {
             if self.servers.contains_key(&server.id) {
                 continue;
             }
@@ -427,7 +427,7 @@ impl Run {
                 }
                 _ => {}
             }
-            let Some(executable) = Codebase::find_command(&server.command, &path) else {
+            let Some(executable) = server.find(&path).await else {
                 states.remove(&server.id);
                 continue;
             };
@@ -442,6 +442,7 @@ impl Run {
                 args: server.args.clone(),
                 root: self.dir.clone(),
                 env: std::env::vars().collect(),
+                options: server.options.clone(),
             };
             let started = self.started.clone();
             tokio::spawn(async move {

@@ -44,6 +44,7 @@ async fn start(executable: &str, args: &[&str]) -> Result<Server, LspError> {
             args: args.iter().map(|a| (*a).to_owned()).collect(),
             root: dir.path().to_path_buf(),
             env: std::env::vars().collect(),
+            options: serde_json::Value::Null,
         },
         Duration::from_secs(20),
     )

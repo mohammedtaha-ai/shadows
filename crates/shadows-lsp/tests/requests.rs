@@ -67,6 +67,7 @@ async fn a_servers_requests_are_answered() {
             args: vec!["-e".into(), ASKS_FIRST.into()],
             root: dir.path().to_path_buf(),
             env: std::env::vars().collect(),
+            options: serde_json::Value::Null,
         },
         Duration::from_secs(20),
     )
@@ -153,6 +154,7 @@ async fn a_question_dropped_while_held_closes_its_document() {
                 ],
                 root: dir.path().to_path_buf(),
                 env: std::env::vars().collect(),
+                options: serde_json::Value::Null,
             },
             Duration::from_secs(20),
         )
@@ -210,6 +212,7 @@ async fn an_open_past_its_deadline_while_another_holds_the_lock_times_out() {
             ],
             root: dir.path().to_path_buf(),
             env: std::env::vars().collect(),
+            options: serde_json::Value::Null,
         },
         Duration::from_secs(20),
     )
