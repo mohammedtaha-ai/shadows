@@ -2,7 +2,7 @@
 //! definitions; everything else (what encloses each, its signature, its doc
 //! line) is read the same way for every language.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use tree_sitter::{Node, Parser, QueryCursor, StreamingIterator};
 
@@ -62,6 +62,11 @@ pub(crate) fn symbols(
             f.name_at.start_byte(),
         )
     });
+    if language.name() == "css" {
+        // A style sheet says one class or variable again for each state and theme.
+        let mut said = HashSet::new();
+        found.retain(|f| said.insert((f.kind, f.name.clone())));
+    }
     let mut open: Vec<Open> = Vec::new();
     let mut symbols = Vec::new();
     for f in &found {
@@ -376,7 +381,7 @@ fn body(node: Node<'_>) -> Option<Node<'_>> {
         }
         // Go's `type X struct { … }` keeps its fields one level down.
         if matches!(value.kind(), "struct_type" | "interface_type") {
-            return (0..value.child_count() as u32)
+            return (0..value.child_count())
                 .filter_map(|i| value.child(i))
                 .find(|c| c.kind() == "field_declaration_list" || c.kind() == "{");
         }
@@ -384,7 +389,7 @@ fn body(node: Node<'_>) -> Option<Node<'_>> {
             return Some(value);
         }
     }
-    (0..node.child_count() as u32)
+    (0..node.child_count())
         .filter_map(|i| node.child(i))
         .find(|c| BODIES.contains(&c.kind()))
 }
@@ -426,7 +431,7 @@ fn body_in(call: Node<'_>) -> Option<usize> {
 fn after_decorators(outer: Node<'_>, node: Node<'_>) -> usize {
     let mut end = outer.start_byte();
     for around in [outer, node] {
-        for i in 0..around.child_count() as u32 {
+        for i in 0..around.child_count() {
             let Some(child) = around.child(i) else { break };
             if !matches!(
                 child.kind(),
