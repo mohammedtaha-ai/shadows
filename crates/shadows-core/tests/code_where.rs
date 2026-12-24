@@ -503,10 +503,7 @@ async fn a_found_symbol_has_its_line_and_its_uses_grouped_by_part() {
         ]
     );
     assert_eq!(symbol.uses_total, Some(2));
-    assert_eq!(
-        answer.asked, 3,
-        "the workspace ask, documentSymbol, findReferences"
-    );
+    assert_eq!(answer.asked, 2, "documentSymbol, findReferences");
     f.close().await;
 }
 
@@ -542,10 +539,6 @@ async fn an_absent_file_is_a_gap_and_is_not_asked() {
         contract("db/users.py", "create", "users", &["load_user"]),
     )
     .await;
-    f.answer(
-        "#workspace:load_user",
-        RecordedAnswer::Workspace(serde_json::json!([])),
-    );
     let answer = f.ask("load_user").await;
     let entry = file(&answer, "db/users.py");
     assert_eq!(
@@ -554,7 +547,7 @@ async fn an_absent_file_is_a_gap_and_is_not_asked() {
             why: "db/users.py is absent now".into()
         }
     );
-    assert_eq!(answer.asked, 1, "only the workspace ask");
+    assert_eq!(answer.asked, 0);
     f.close().await;
 }
 
@@ -598,10 +591,6 @@ async fn no_server_makes_the_file_unchecked_and_the_record_still_answers() {
 #[tokio::test]
 async fn the_budget_stops_at_thirty_asks_and_says_so() {
     let f = Fixture::new().await;
-    f.answer(
-        "#workspace:budget",
-        RecordedAnswer::Workspace(serde_json::json!([])),
-    );
     for n in 0..25u32 {
         let path = format!("api/f{n:02}.py");
         let (a, b) = (format!("a{n}"), format!("b{n}"));
@@ -724,18 +713,16 @@ async fn a_truncated_reference_answer_keeps_its_uses_and_has_no_total() {
 #[tokio::test]
 async fn a_budget_spent_after_the_line_skips_the_lookup_and_says_so() {
     let f = Fixture::new().await;
-    f.answer(
-        "#workspace:spent",
-        RecordedAnswer::Workspace(serde_json::json!([])),
-    );
-    // One workspace ask, then two asks per file: the 15th file's documentSymbol is the 30th.
+    // Three asks for the first file, which holds two symbols, then two a file: the
+    // 15th file's documentSymbol is the 30th.
     for n in 0..15u32 {
         let path = format!("api/f{n:02}.py");
         let name = format!("a{n}");
-        f.done(1, n + 1, contract(&path, "create", "spent files", &[&name]))
+        let names: &[&str] = if n == 0 { &[&name, "more"] } else { &[&name] };
+        f.done(1, n + 1, contract(&path, "create", "spent files", names))
             .await;
         f.write(&path, "pass\n");
-        f.answer(&path, functions(&[(&name, 4)]));
+        f.answer(&path, functions(&[(&name, 4), ("more", 4)]));
         f.answer(&format!("{path}#references@4"), references(&[], false));
     }
     let answer = f.ask("spent").await;
@@ -755,7 +742,7 @@ async fn a_budget_spent_after_the_line_skips_the_lookup_and_says_so() {
 async fn words_find_code_no_task_recorded_and_follow_the_file_as_it_changes() {
     let f = Fixture::new().await;
     f.write(
-        "api/mail/service.py",
+        "db/mail/service.py",
         "class ReportMailer:\n    \"\"\"Mails reports.\"\"\"\n    def send_report(self, id):\n        pass\n",
     );
     f.write(
@@ -767,7 +754,7 @@ async fn words_find_code_no_task_recorded_and_follow_the_file_as_it_changes() {
     for topic in ["report sending", "where do we send reports", "SendReport"] {
         let answer = f.ask(topic).await;
         let first = &answer.code[0];
-        assert_eq!(first.path, "api/mail/service.py", "{topic}: {answer:?}");
+        assert_eq!(first.path, "db/mail/service.py", "{topic}: {answer:?}");
         let hit = &first.symbols[0];
         assert_eq!(
             (hit.name.as_str(), hit.kind.as_str(), hit.line),
@@ -776,11 +763,11 @@ async fn words_find_code_no_task_recorded_and_follow_the_file_as_it_changes() {
         assert_eq!(hit.signature, "def send_report(self, id)");
         assert!(first.owner.is_some());
     }
-    f.write("api/mail/service.py", "def renamed():\n    pass\n");
+    f.write("db/mail/service.py", "def renamed():\n    pass\n");
     f.core.codebase().scan_for_test(&f.project).await.unwrap();
     let answer = f.ask("ReportMailer").await;
     assert!(
-        answer.code.iter().all(|c| c.path != "api/mail/service.py"),
+        answer.code.iter().all(|c| c.path != "db/mail/service.py"),
         "{answer:?}"
     );
     f.close().await;
