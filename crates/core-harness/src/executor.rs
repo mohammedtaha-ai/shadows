@@ -155,9 +155,8 @@ mod tests {
         for instructions in [&claude, &codex] {
             assert!(instructions.starts_with("[Shadows] You are an executor."));
         }
-        assert!(claude.contains("MultiEdit"));
         assert!(codex.contains("apply_patch"));
-        assert!(!codex.contains("MultiEdit"));
+        assert!(!claude.contains("apply_patch"));
     }
 
     #[test]

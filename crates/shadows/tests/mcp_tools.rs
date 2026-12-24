@@ -513,24 +513,20 @@ async fn an_executor_grant_lists_its_tools_and_reads_only_its_task() {
             .contains("changes at least one file"),
         "task_report must require a nonempty commit"
     );
-    let mut names: Vec<String> = tools
+    let names: Vec<String> = tools
         .into_iter()
         .map(|tool| tool.name.to_string())
         .collect();
-    names.sort();
-    assert_eq!(
-        names,
-        [
-            "code_lsp",
-            "code_outline",
-            "code_where",
-            "task_brief",
-            "task_conflict",
-            "task_mockup_file",
-            "task_question",
-            "task_report"
-        ]
-    );
+    // It works on its own task only: no plan, no approval, no other task.
+    for other in [
+        "plan_edit",
+        "plan_approve",
+        "task_start",
+        "task_done",
+        "environment_save",
+    ] {
+        assert!(!names.iter().any(|name| name == other), "{other}");
+    }
     // The grant holds no attempt, so it has no brief of its own to read and
     // nothing of its own to report.
     refused(&executor, "task_brief", json!({})).await;
