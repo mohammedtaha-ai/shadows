@@ -62,7 +62,8 @@ boundaries do not exempt their sources from the other architecture rules.
 
 | Owner | Sources | Entry | Contract | Allowed dependencies |
 |---|---|---|---|---|
-| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions` |
+| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell.tsx, app/home.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, conversation, design, galaxy, project-state, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, extensions` |
+| `galaxy` | `app/galaxy/**` | `app/galaxy/galaxy-page.tsx` | `app/galaxy/contract.yaml` | `api, ui, shared` |
 | `extensions` | `app/extensions/**` | `app/extensions/extensions-page.tsx` | `app/extensions/contract.yaml` | `api, ui, shared, navigation` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
 | `api` | `api/**` | `api/*` | `api/contract.yaml` | `-` |
@@ -561,6 +562,23 @@ it is that folder's `contract.yaml`.
 | `web/src/stream/recheck-output.ts` | Holds one project recheck batch's live output stream | `web/src/stream/contract.yaml` |
 | `web/src/stream/use-thread-stream.ts` | Bind a registry subscription to a component | `web/src/stream/contract.yaml` |
 | `web/src/stream/index.ts` | Expose stream public capabilities | `web/src/stream/contract.yaml` |
+| `web/src/api/galaxy.ts` | The galaxy read and its types | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/galaxy-page.tsx` | The galaxy page: selection, filter, view | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/model.ts` | Look up the galaxy graph | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/layout.ts` | Place every body from the hierarchy | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/stage.tsx` | Point at the 3D view | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/scene.tsx` | Draw the galaxy in 3D | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/shaders.ts` | Hold the galaxy's GLSL | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/colors.ts` | Read the theme's galaxy colours | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/names.tsx` | Render the floating names | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/naming.ts` | Choose which nodes are named | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/side-card.tsx` | Show the selected node | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/finder.tsx` | Find a node by name | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/legend.tsx` | Count and filter states and kinds | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/outline.tsx` | List the project as a tree | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/open-link.tsx` | Link a node to its page | `web/src/app/galaxy/contract.yaml` |
+| `web/src/app/galaxy/state-dot.tsx` | Show a state's colour | `web/src/app/galaxy/contract.yaml` |
+| `web/src/test/galaxy-fixture.ts` | Sample galaxy projects | `web/src/app/galaxy/contract.yaml` |
 | `web/src/test/composer.ts` | Shared session-ready composer fixtures | `web/src/app/conversation/contract.yaml` |
 | `web/src/test/contract-fixtures.ts` | Sample daemon values typed against `schema.d.ts` | `web/src/test/fake-daemon.ts` |
 | `web/src/test/fake-daemon.ts` | Route table of a fake one-project daemon, with Codex listed unconfigured or configured | `web/src/test/contract-fixtures.ts` |
