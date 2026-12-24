@@ -159,6 +159,7 @@ mod tests {
             map_revision: 1,
             standards_base: 1,
             standards_additions: None,
+            held: vec![],
             parts: vec![LayoutPart {
                 id: PartId::from_recorded("db".into()),
                 parent: None,
@@ -166,6 +167,7 @@ mod tests {
                 kind: None,
                 folder: "db".into(),
                 grouping: false,
+                holds: vec![],
                 layers: vec![],
                 rules: vec![],
             }],

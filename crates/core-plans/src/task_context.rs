@@ -227,6 +227,7 @@ mod tests {
             kind: None,
             folder: folder.into(),
             grouping: false,
+            holds: vec![],
             layers,
             rules: Vec::new(),
         }
@@ -246,6 +247,7 @@ mod tests {
             map_revision: 1,
             standards_base: 1,
             standards_additions: None,
+            held: vec![],
             parts: vec![
                 part(&water, "water", Vec::new()),
                 part(&store, "water/internal/store", Vec::new()),

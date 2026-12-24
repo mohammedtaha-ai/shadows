@@ -9,13 +9,17 @@ parts:
           routes/: a URL, a command or a schedule and the controller it reaches, with its
           middleware and name. No logic
         required: true
-        may_use: [controllers]
+        may_use: [controllers, middleware, console, jobs]
       - id: controllers
         role: >-
-          app/Http/Controllers, and middleware: takes a validated request, calls one action
-          and answers with a page, a resource or a redirect
+          app/Http/Controllers: takes a validated request, calls one action and answers with a
+          page, a resource or a redirect
         required: true
         may_use: [requests, actions, models, resources, policies]
+      - id: middleware
+        role: "app/Http/Middleware: what is checked or shared before a request reaches a controller"
+        required: false
+        may_use: [models, resources]
       - id: requests
         role: "app/Http/Requests: Form Requests that validate the input and authorise it"
         required: true
@@ -29,7 +33,7 @@ parts:
       - id: models
         role: "app/Models: Eloquent models, with their relations, casts, scopes and enums"
         required: true
-        may_use: []
+        may_use: [jobs, policies, database.factories]
       - id: resources
         role: "app/Http/Resources: what a model looks like to the client"
         required: false
@@ -51,7 +55,7 @@ parts:
       - id: providers
         role: "app/Providers: bindings, gates and what starts with the application"
         required: false
-        may_use: [actions, models, policies, jobs]
+        may_use: [actions, models, policies, jobs, middleware]
   - name: database
     owns: "The database's shape: migrations, and the data that seeds it."
     presence: required
