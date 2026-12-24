@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { Activity, ListChecks } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { plainModel } from '@/api/model-groups'
 import { invalidateRuns, lastRecheckQuery, projectExecutionsQuery, stopAttempt, type AttemptState, type ProjectExecution } from '@/api/runs'
 import { taskLabel } from '@/api/task-label'
 import { plansQuery } from '@/api/workflows'
@@ -74,7 +75,7 @@ function Tasks({ projectId, threadId, folds, session = [] }: {
                 <span className="min-w-0 flex-1">
                   <bdi className="block truncate text-[13px] font-medium">{taskLabel(row.task)} · {row.task_title ?? row.plan_title ?? 'Task'}</bdi>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {state.label} · <bdi>{row.model}</bdi> · <span className="tabular-nums">{duration(Math.max(0, end - Date.parse(row.started_at)))}</span>
+                    {state.label} · <bdi>{plainModel(row.model)}</bdi> · <span className="tabular-nums">{duration(Math.max(0, end - Date.parse(row.started_at)))}</span>
                   </span>
                 </span>
               </button>
