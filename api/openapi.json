@@ -4576,6 +4576,179 @@
         ],
         "type": "object"
       },
+      "Galaxy": {
+        "description": "The project drawn as a galaxy: its parts are suns, and everything else orbits one.",
+        "properties": {
+          "links": {
+            "description": "Both ends of every link are in `nodes`.",
+            "items": {
+              "$ref": "#/components/schemas/GalaxyLink"
+            },
+            "type": "array"
+          },
+          "nodes": {
+            "description": "Parts, outcomes, elements, plans, then tasks; a node comes after the one it orbits,\nexcept that a part may come before its parent.",
+            "items": {
+              "$ref": "#/components/schemas/GalaxyNode"
+            },
+            "type": "array"
+          },
+          "project": {
+            "$ref": "#/components/schemas/GalaxyProject"
+          },
+          "truncated": {
+            "description": "Some nodes were left out.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "project",
+          "nodes",
+          "links",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "GalaxyLink": {
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LinkRole"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "GalaxyNode": {
+        "properties": {
+          "id": {
+            "description": "`<kind>:<id>`, and `task:<plan id>/<number>`: the same from one plan version to the next.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`part`, `outcome`, `plan`, `task`, `screen` or `table`. More kinds may come: a reader\ndraws one it does not know as a plain node.",
+            "type": "string"
+          },
+          "parent": {
+            "description": "The node this one orbits; null for one at the galaxy's centre.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Progress",
+                "description": "The live tasks under this node; null where none are."
+              }
+            ]
+          },
+          "ref": {
+            "$ref": "#/components/schemas/GalaxyRef",
+            "description": "What the node's page is opened with."
+          },
+          "state": {
+            "$ref": "#/components/schemas/NodeState"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "parent",
+          "title",
+          "state",
+          "progress",
+          "ref"
+        ],
+        "type": "object"
+      },
+      "GalaxyProject": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ProjectId"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "GalaxyRef": {
+        "properties": {
+          "element_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OutcomeId"
+              }
+            ]
+          },
+          "part_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartId"
+              }
+            ]
+          },
+          "task": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "workflow_id": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WorkflowId"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "GrantId": {
         "format": "uuid",
         "type": "string"
@@ -5563,6 +5736,17 @@
         "enum": [
           "needs",
           "completes_after"
+        ],
+        "type": "string"
+      },
+      "LinkRole": {
+        "description": "What `from` is to `to`.",
+        "enum": [
+          "needs",
+          "serves",
+          "leads_to",
+          "references",
+          "builds"
         ],
         "type": "string"
       },
@@ -7036,6 +7220,20 @@
           "done"
         ],
         "type": "object"
+      },
+      "NodeState": {
+        "description": "How far a node's work is.",
+        "enum": [
+          "idea",
+          "draft",
+          "approved",
+          "ready",
+          "running",
+          "waiting",
+          "done",
+          "gap"
+        ],
+        "type": "string"
       },
       "Notice": {
         "description": "A message sent to the Planner in another's name: an executor's attempt's,\nor Shadows' own. The turn it starts is recorded in that name, with its card.",
@@ -8996,6 +9194,25 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "Progress": {
+        "properties": {
+          "done": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
         ],
         "type": "object"
       },
@@ -22533,6 +22750,69 @@
         "summary": "The project's running and recently ended attempts.",
         "tags": [
           "runs"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/galaxy": {
+      "get": {
+        "operationId": "galaxy",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galaxy"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "summary": "The whole project as nodes and links, in one consistent read.",
+        "tags": [
+          "design"
         ],
         "x-shadows-timeout-ms": 35000
       }

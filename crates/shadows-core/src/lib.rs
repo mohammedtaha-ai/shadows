@@ -175,10 +175,10 @@ pub use core_project_lifecycle::ProjectLifecycleError;
 pub use core_events::EventsError;
 
 pub use project_state::{
-    Actor as NextActor, AgentStateView, ElementGap, ElementView, NextStep, OutcomeDelivery,
-    OutcomePlanProgress, OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks,
-    ProjectState, ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts,
-    TaskLine,
+    Actor as NextActor, AgentStateView, ElementGap, ElementView, Galaxy, GalaxyLink, GalaxyNode,
+    GalaxyProject, GalaxyRef, LinkRole, NextStep, NodeState, OutcomeDelivery, OutcomePlanProgress,
+    OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectState,
+    ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts, TaskLine,
 };
 
 pub use code_record::{

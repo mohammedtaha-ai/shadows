@@ -269,6 +269,36 @@ impl PlanRows {
 
 pub(crate) struct PlanRows;
 impl crate::Plans {
+    /// `task_lineage_in` of every task of `workflow`, by task number.
+    pub async fn task_lineages_in(
+        conn: &mut core_db::Tx,
+        workflow: &crate::WorkflowId,
+    ) -> Result<std::collections::HashMap<u32, Vec<crate::TaskId>>, crate::PlansError> {
+        // The depth bound ends a cycle, which only a damaged file could hold.
+        let rows: Vec<(u32, String)> = sqlx::query_as(
+            "WITH RECURSIVE line(number, id, copied_from, depth) AS (
+               SELECT number, id, copied_from, 0 FROM task WHERE workflow_id = ?
+               UNION
+               SELECT line.number, t.id, t.copied_from, line.depth + 1
+                 FROM line JOIN task t ON t.id = line.copied_from
+                WHERE line.depth < 10000)
+             SELECT number, id FROM line ORDER BY number, depth",
+        )
+        .bind(workflow.as_str())
+        .fetch_all(conn)
+        .await
+        .map_err(core_db::StorageError::from)?;
+        let mut lineages: std::collections::HashMap<u32, Vec<crate::TaskId>> =
+            std::collections::HashMap::new();
+        for (number, id) in rows {
+            lineages
+                .entry(number)
+                .or_default()
+                .push(crate::TaskId::from_stored(id));
+        }
+        Ok(lineages)
+    }
+
     /// The task's own id and its explicitly recorded ancestors, newest first.
     pub async fn task_lineage_in(
         conn: &mut core_db::Tx,
