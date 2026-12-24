@@ -191,6 +191,8 @@ pub struct Candidate {
     /// How many of the project's files a layer of it holds: the rest it says nothing of.
     pub placed: u32,
     pub files: u32,
+    /// The folders with the most files no layer holds: `config (12)`.
+    pub outside: Vec<String>,
 }
 
 /// The structure the Planner recommends.

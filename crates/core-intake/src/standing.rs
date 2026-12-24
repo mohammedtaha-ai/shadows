@@ -12,9 +12,9 @@ use crate::{AreaState, IntakeError, IntakeRecord, IntakeState};
 /// Fewer files of a programming language than this are a scaffold or a first try.
 const REAL_CODE: u32 = 10;
 /// What one reader spends beside the code: its instructions, tools and report.
-const TOKENS_PER_AREA: u64 = 60_000;
-/// Text is read more than once in a conversation.
-const TOKENS_PER_BYTE: f64 = 1.0;
+const TOKENS_PER_AREA: u64 = 45_000;
+/// Measured with a small model over a real project; what a cache answers is counted a tenth.
+const TOKENS_PER_BYTE: f64 = 0.8;
 
 /// The state with what it was told from.
 pub(crate) struct Standing {

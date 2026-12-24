@@ -130,6 +130,7 @@ impl Intake {
                 .collect(),
             placed: trial.placed,
             files: trial.files,
+            outside: trial.outside,
         })
     }
 }

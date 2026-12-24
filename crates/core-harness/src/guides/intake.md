@@ -11,7 +11,7 @@ The project works already and nobody here knows it. Learn it before you plan any
 Recording it, in this order. The person approves each as usual, all at once if they like (design_approve).
 - keep: its own structure first, structure_propose with use_here, from what repeats in the survey.
 - The vision: what the code does for whom. What you cannot know from code (why, for whom, what next), ask.
-- map_propose first: one part for each area of responsibility, each layer placed at the folder that holds it. For reorder, the places the code should move to.
+- map_propose first, once the vision is approved (it is refused before): one part for each area of responsibility, each layer placed at the folder that holds it. For reorder, the places the code should move to.
 - design_elements_put, everything the readers found in one or two calls: technologies, tables, screens, flows. The decisions the code keeps to with decision_propose, those that bind new work.
 - environment_get with suggest, then environment_save: the commands that run and test it.
 - roadmap_propose first: what already works as outcomes with built_from, the files that show it. They count as done. Invent no past task and no plan for them. What the person wants next, or what is half done, is an outcome without built_from.

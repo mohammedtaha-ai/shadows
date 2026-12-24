@@ -195,6 +195,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-http/src/grants.rs` | the routes over external agents' MCP grants | `crates/shadows-http/src/grants.rs` |
 | `crates/shadows-http/src/external_wait.rs` | an external connection's wait for its reports over HTTP | `crates/shadows-http/src/external_wait.rs` |
 | `crates/shadows-http/src/instructions.rs` | the routes over a project's Planner instructions | `crates/shadows-http/src/instructions.rs` |
+| `crates/shadows-http/src/intake.rs` | the routes of taking in a project whose code Shadows did not build | `crates/shadows-http/src/intake.rs` |
 | `crates/shadows-http/src/design.rs` | the routes over a project's design workspace | `crates/shadows-http/src/design.rs` |
 | `crates/shadows-http/src/project_state.rs` | ProjectState service HTTP translation | `crates/shadows-http/src/contract.yaml` |
 | `crates/shadows-http/src/code_record.rs` | CodeRecord service HTTP translation | `crates/shadows-http/src/contract.yaml` |
@@ -429,6 +430,7 @@ pattern to follow, not merely an example.
 | `crates/codebase/src/store/reach.rs` | live one-way project reach in a snapshot | `crates/codebase/src/store/reach.rs` |
 | `crates/codebase/src/scan.rs` | walking a project's folder into the index | `crates/codebase/src/scan.rs` |
 | `crates/codebase/src/scope.rs` | what a code question may read | `crates/codebase/src/scope.rs` |
+| `crates/codebase/src/size.rs` | how much code a project holds and its areas of a like size | `crates/codebase/src/size.rs` |
 | `crates/codebase/src/watch.rs` | one active project's worker | `crates/codebase/src/watch.rs` |
 | `crates/codebase/src/active.rs` | which projects are active | `crates/codebase/src/active.rs` |
 | `crates/codebase/src/content.rs` | file content digests a turn's hold compares | `crates/codebase/src/content.rs` |
@@ -456,6 +458,12 @@ pattern to follow, not merely an example.
 | `crates/project-environment/src/terminal.rs` | the terminals a person has open in a project | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/values.rs` | a project's values on their way to a process | `crates/project-environment/contract.yaml` |
 | `crates/project-environment/src/store/` | the environment's persistence | `crates/project-environment/contract.yaml` |
+| `crates/project-intake/src/` | taking in a project whose code Shadows did not build | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/choice.rs` | the person's choice of a structure put in force | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/error.rs` | refusals of an intake | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/prompt.rs` | a reader's first message and the Planner's | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/reading.rs` | the readers from start to the Planner's message | `crates/project-intake/contract.yaml` |
+| `crates/project-intake/src/report.rs` | the report, each candidate structure measured against the code | `crates/project-intake/contract.yaml` |
 | `crates/project-state/src/` | the project's state as Shadows knows it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/error.rs` | project state refusals | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/galaxy.rs` | the whole project as nodes and links | `crates/project-state/contract.yaml` |
@@ -601,6 +609,11 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-plans/src/store/event_projection.rs` | identifier-only plan event projection | `crates/core-plans/contract.yaml` |
 | `crates/core-events/src/store.rs` | private journal replay persistence | `crates/core-events/contract.yaml` |
 | `crates/core-events/src/store_tests.rs` | terminal turn replay tests | `crates/core-events/contract.yaml` |
+| `crates/core-intake/src/` | what is known of a project Shadows did not build | `crates/core-intake/contract.yaml` |
+| `crates/core-intake/src/error.rs` | refusals of the intake record | `crates/core-intake/contract.yaml` |
+| `crates/core-intake/src/model.rs` | the values readers, Planner and person meet | `crates/core-intake/contract.yaml` |
+| `crates/core-intake/src/standing.rs` | the intake's state, the Planner's line, and whether new work may be planned | `crates/core-intake/contract.yaml` |
+| `crates/core-intake/src/store.rs` | the intake's rows, one guarded write per step | `crates/core-intake/contract.yaml` |
 | `crates/core-messages/src/lib.rs` | group messaging boundary | `crates/core-messages/contract.yaml` |
 | `crates/core-messages/src/model.rs` | group messaging values | `crates/core-messages/contract.yaml` |
 | `crates/core-messages/src/error.rs` | group messaging refusals | `crates/core-messages/contract.yaml` |
@@ -681,6 +694,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-harness/src/error.rs` | harness failure vocabulary | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/prompt.txt` | Planner opening instructions | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/executor.md` | executor instructions with their tool list | `crates/core-harness/contract.yaml` |
+| `crates/core-harness/src/reader.md` | what a reader of an existing project is told | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/executor_tools_claude.md` | Claude Code executor tool instructions | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/executor_tools_codex.md` | Codex executor tool instructions | `crates/core-harness/contract.yaml` |
 | `crates/core-harness/src/schema_descriptions/` | harness wire description metadata | `crates/core-harness/contract.yaml` |

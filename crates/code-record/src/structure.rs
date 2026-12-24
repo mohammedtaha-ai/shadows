@@ -16,6 +16,9 @@ use core_standards::{
 
 use crate::{CodeRecord, CodeRecordError};
 
+/// Folders named among those no layer holds.
+const OUTSIDE_MAX: usize = 8;
+
 /// One import that goes where its layer may not.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
 pub struct Violation {
@@ -63,6 +66,8 @@ pub struct Trial {
     /// The project's source files, tests left out, and how many of them a layer holds.
     pub files: u32,
     pub placed: u32,
+    /// The folders with the most files no layer holds: `config (12)`.
+    pub outside: Vec<String>,
     /// Places that hold no file, as they were given.
     pub empty: Vec<String>,
 }
@@ -172,6 +177,15 @@ impl CodeRecord {
             .map(|(name, place)| format!("{name} at {place}"))
             .collect();
         let (placed, files) = held(&layout, known.keys());
+        let mut loose: BTreeMap<&str, u32> = BTreeMap::new();
+        for path in source(known.keys()).filter(|path| layout.layer_of(path).is_none()) {
+            let folder = path
+                .rsplit_once('/')
+                .map_or("the project folder", |(at, _)| at);
+            *loose.entry(folder).or_default() += 1;
+        }
+        let mut loose: Vec<_> = loose.into_iter().collect();
+        loose.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
         let rules = Rules {
             layout,
             exceptions: Vec::new(),
@@ -180,6 +194,9 @@ impl CodeRecord {
             violations: rules.judge(&self.code.imports(project).await?.found),
             files,
             placed,
+            outside: (loose.iter().take(OUTSIDE_MAX))
+                .map(|(folder, count)| format!("{folder} ({count})"))
+                .collect(),
             empty,
         })
     }
@@ -259,12 +276,15 @@ impl CodeRecord {
     }
 }
 
+/// The files a structure speaks of: code, no test.
+fn source<'p>(paths: impl Iterator<Item = &'p String>) -> impl Iterator<Item = &'p String> {
+    paths.filter(|path| Codebase::reads_symbols(path) && !Codebase::is_test(path))
+}
+
 fn held<'p>(layout: &ProjectLayout, paths: impl Iterator<Item = &'p String>) -> (u32, u32) {
-    paths
-        .filter(|path| Codebase::reads_symbols(path) && !Codebase::is_test(path))
-        .fold((0, 0), |(held, all), path| {
-            (held + u32::from(layout.layer_of(path).is_some()), all + 1)
-        })
+    source(paths).fold((0, 0), |(held, all), path| {
+        (held + u32::from(layout.layer_of(path).is_some()), all + 1)
+    })
 }
 
 /// What an import or a path ends with, without an extension: `db` for `../data/db.js`,
