@@ -8,6 +8,7 @@ import { PartsView } from './parts-view'
 import { RoadmapView } from './roadmap-view'
 import { WorkspacePlans } from './workspace-plans'
 import { StandardsView } from './standards-view'
+import { ProjectStructureView } from '@/app/structures/project-structure'
 
 export function WorkspacePage() {
   const { projectId } = useParams({ from: '/projects/$projectId/workspace' })
@@ -17,7 +18,10 @@ export function WorkspacePage() {
       {view === 'analysis' ? (
         <AnalysisView key={projectId} projectId={projectId} />
       ) : view === 'standards' ? (
-        <StandardsView key={projectId} projectId={projectId} />
+        <div key={projectId} className="space-y-8">
+          <ProjectStructureView projectId={projectId} />
+          <StandardsView projectId={projectId} />
+        </div>
       ) : view === 'map' ? (
         <PartsView key={projectId} projectId={projectId} selected={part} />
       ) : view === 'roadmap' ? (

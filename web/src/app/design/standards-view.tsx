@@ -1,5 +1,5 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
-// Only project additions are editable; the base standards remain read-only.
+// Only the project's additions are edited here; its structure is changed on the structure's own page.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { type EffectiveStandards, type StandardsAdditions, saveStandardsAdditions } from '@/api/design'
@@ -8,7 +8,7 @@ import { standardsQuery, stageQuery } from '@/api/design'
 import { saveStandardsAnswer } from '@/api/design'
 import { Button } from '@/components/ui/button'
 import { fieldClass as inputClass } from '@/components/ui/input'
-import { Nothing, Rows, Section } from '../home/section'
+import { Nothing, Section } from '../home/section'
 import { ErrorLine } from '../error-line'
 
 const empty: StandardsAdditions = { parts: [], rules: [] }
@@ -24,42 +24,14 @@ function contentOf(draft: Draft): StandardsAdditions {
 }
 function same(a: Draft, b: Draft) { return JSON.stringify(a) === JSON.stringify(b) }
 
+/** What this project adds on top of its structure. */
 export function StandardsView({ projectId }: { projectId: string }) {
   const saved = useQuery(standardsQuery(projectId))
-  return <section className="space-y-8">
-    {saved.isPending && <SkeletonContent label="Loading standards…" layout="form" />}
+  return <>
+    {saved.isPending && <SkeletonContent label="Loading the project's additions…" layout="form" />}
     {saved.error !== null && <ErrorLine error={saved.error} />}
-    {saved.data !== undefined && <>
-      <Section title={`Part kinds · base v${saved.data.base.version}`}>
-        <div className="grid gap-3">{saved.data.base.parts.map(part => <div key={part.name} className="overflow-hidden rounded-xl border border-border bg-card">
-          <div className="px-4 py-3">
-            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold"><bdi>{part.name}</bdi>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-2xs font-medium text-muted-foreground">{part.presence === 'waivable' ? 'waivable with a reason' : part.presence}</span></p>
-            <p dir="auto" className="mt-1 text-sm text-muted-foreground">{part.owns}</p>
-          </div>
-          {part.layers.length === 0 ? <p className="border-t border-border/70 px-4 py-2.5 text-xs text-muted-foreground">No layers in the catalog.</p>
-            : <details className="border-t border-border/70"><summary className="cursor-pointer px-4 py-2.5 text-xs text-muted-foreground hover:text-foreground">
-              {part.layers.length === 1 ? '1 layer' : `${part.layers.length} layers`}: {part.layers.map(layer => layer.id).join(', ')}</summary>
-              <div className="overflow-x-auto"><table className="w-full text-start text-xs" aria-label={`${part.name} layers`}>
-            <thead className="text-muted-foreground"><tr>{['Layer','Role','Required','May use'].map(label => <th key={label} className="px-4 py-2 text-start font-medium">{label}</th>)}</tr></thead>
-            <tbody>{part.layers.map(layer => <tr key={layer.id} className="border-t border-border/70 align-top">
-              <th scope="row" className="px-4 py-2 text-start font-medium">{layer.id}</th><td className="px-4 py-2" dir="auto">{layer.role}</td>
-              <td className="px-4 py-2">{layer.required ? 'Yes' : 'No'}</td>
-              <td className="px-4 py-2 text-muted-foreground">{layer.may_use.map(ref => ref.part_kind ? `${ref.part_kind}.${ref.layer}` : ref.layer).join(', ') || 'Nothing'}</td>
-            </tr>)}</tbody>
-          </table></div></details>}
-        </div>)}</div>
-      </Section>
-      <Section title="Rules" count={saved.data.base.rules.length}>
-        <Rows>{saved.data.base.rules.map(rule => <li key={rule.id} className="flex gap-3 px-4 py-3 text-sm">
-          <span className="w-8 shrink-0 pt-0.5 font-mono text-2xs text-faint-foreground"><bdi>{rule.id}</bdi></span>
-          <span dir="auto" className="min-w-0 flex-1">{rule.text}</span>
-          <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden"><bdi>{rule.parts.length > 0 ? rule.parts.join(', ') : 'all parts'}</bdi></span>
-        </li>)}</Rows>
-      </Section>
-      <Editor key={projectId} projectId={projectId} saved={saved.data} />
-    </>}
-  </section>
+    {saved.data !== undefined && <Editor key={projectId} projectId={projectId} saved={saved.data} />}
+  </>
 }
 
 function Editor({ projectId, saved }: { projectId: string; saved: EffectiveStandards }) {
@@ -90,7 +62,7 @@ function Editor({ projectId, saved }: { projectId: string; saved: EffectiveStand
     setDraft({ ...draft, rules: [...draft.rules, { id: `P${number}`, text: '', partsText: '' }] })
   }
   const dirty = JSON.stringify(contentOf(draft)) !== JSON.stringify(contentOf(draftOf(saved.additions?.content ?? empty)))
-  return <Section title="Project additions">
+  return <Section title="This project’s additions">
     {draft.parts.length === 0 && draft.rules.length === 0 && <Nothing>Nothing added yet. Add a rule this project must keep, or a part kind of its own.</Nothing>}
     {draft.parts.map((part, index) => <div key={index} className="space-y-2 rounded-xl border border-border bg-card p-4">
       <label className="block space-y-1 text-sm"><span>Part name</span>

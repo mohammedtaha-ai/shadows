@@ -7,6 +7,8 @@ export const LAYER = { width: 156, height: 40, folder: 15, gap: 14, row: 34 } as
 export const PART = { pad: 14, head: 30 } as const
 const ACROSS = 3
 
+/** A `part.layer` reference as a person reads it. */
+export const layerName = (ref: string) => ref.replace('.', ' · ')
 export const layerKey = (part: string, layer: string) => `${part}/${layer}`
 export const refKey = (own: string, ref: LayerRef) => layerKey(ref.part_kind ?? own, ref.layer)
 

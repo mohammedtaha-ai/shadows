@@ -10,6 +10,9 @@ import {
 import { ApiError } from '@/api/error'
 import { useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
+import { exceptionsQuery } from '@/api/structures'
+import { ExceptionRequest } from '@/app/structures/exception-request'
+import { Rows, Section } from '../home/section'
 import { AnsweredList } from './answered-list'
 import { WaitingCard } from './waiting-card'
 import { kindLabels, waitingIdentity } from './waiting-item'
@@ -50,6 +53,8 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
   const client = useQueryClient()
   const query = useQuery(waitingQuery(projectId))
   const items = query.data?.items ?? []
+  const exceptions = useQuery(exceptionsQuery(projectId))
+  const asked = exceptions.data?.filter(item => item.state === 'asked') ?? []
   const [selected, setSelected] = useState<{ key: string; index: number }>()
   const selectedIndex = items.findIndex(item => waitingIdentity(item) === selected?.key)
   const index = selectedIndex < 0 ? (selected?.index ?? 0) % Math.max(items.length, 1) : selectedIndex
@@ -89,7 +94,10 @@ function ProjectWaiting({ projectId }: { projectId: string }) {
           respond.reset()
         }} />}
       {next && <p className="text-sm text-muted-foreground">Next: {next}</p>}
-      {query.data && !current && <div className="space-y-2">
+      {asked.length > 0 && <Section title="Exceptions agents ask for" count={asked.length}>
+        <Rows>{asked.map(item => <ExceptionRequest key={item.id} projectId={projectId} exception={item} />)}</Rows>
+      </Section>}
+      {query.data && !current && asked.length === 0 && <div className="space-y-2">
         <p>Nothing is waiting for you.</p>
         <Link className="text-sm underline" to="/projects/$projectId/workspace" params={{ projectId }}>Open workspace</Link>
       </div>}
