@@ -101,6 +101,7 @@ html[data-theme="light"] {
   --palette-danger-text: #991b1b;
   --palette-success: #059669;
   --palette-overlay: #17112670;
+  --rail: color-mix(in srgb, var(--palette-sidebar) 86%, var(--palette-accent-line));
   --primary-foreground: #ffffff;
   --sidebar-primary-foreground: #ffffff;
 }
@@ -130,6 +131,8 @@ html[data-theme="light"] {
   --input: var(--palette-border);
   --ring: var(--palette-accent-line);
 
+  /* The rail is one step under the sidebar beside it. */
+  --rail: color-mix(in srgb, var(--palette-sidebar) 55%, var(--palette-background));
   --sidebar: var(--palette-sidebar);
   --sidebar-foreground: var(--palette-text);
   --sidebar-primary: var(--palette-accent);
@@ -181,6 +184,7 @@ html[data-theme="light"] {
   --color-input: var(--input);
   --color-ring: var(--ring);
 
+  --color-rail: var(--rail);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

@@ -6,15 +6,14 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import type { SideShown } from './plan-side-panel'
 
-export function DockPlans({ projectId, onOpenPlan }: {
+export function PlanList({ projectId, onOpenPlan }: {
   projectId: string
   onOpenPlan: (shown: SideShown) => void
 }) {
   const plans = useQuery(plansQuery(projectId))
   return (
     <section className="min-h-0 flex-1 overflow-y-auto p-3" aria-label="Project plans">
-      <h2 className="mb-2 px-2 text-sm font-medium">Project plans</h2>
-      {plans.isError && <ErrorLine error={plans.error} />}
+            {plans.isError && <ErrorLine error={plans.error} />}
       {plans.data === undefined && plans.isPending && <SkeletonContent label="Reading plans…" layout="detail" />}
       {plans.data?.length === 0 && <p className="px-2 text-sm text-muted-foreground">No plans yet.</p>}
       {plans.data?.map(plan => (

@@ -26,7 +26,6 @@ function same(a: Draft, b: Draft) { return JSON.stringify(a) === JSON.stringify(
 export function StandardsView({ projectId }: { projectId: string }) {
   const saved = useQuery(standardsQuery(projectId))
   return <section className="space-y-5">
-    <h2 className="text-lg font-medium">Standards</h2>
     {saved.isPending && <SkeletonContent label="Loading standards…" layout="form" />}
     {saved.error !== null && <ErrorLine error={saved.error} />}
     {saved.data !== undefined && <>

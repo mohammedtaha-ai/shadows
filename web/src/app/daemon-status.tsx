@@ -4,7 +4,7 @@
 
 import { cn } from 'cn'
 import { useQuery } from '@tanstack/react-query'
-import { CircleAlert } from 'lucide-react'
+import { CircleAlert, LoaderCircle, PlugZap, Unplug } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { DAEMON_URL } from '@/api/projects'
 import { ApiError } from '@/api/error'
@@ -12,39 +12,38 @@ import { projectsReachabilityQuery } from '@/api/projects'
 import { useProjectConnection } from '@/stream'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
 const DAEMON_HOST = new URL(DAEMON_URL).host
 
-/** A dot and a line: connecting, connected, or why not. */
+/** Whether the daemon answers, as one icon with its words beside the pointer. */
 export function ConnectionIndicator({ projectId }: { projectId?: string }) {
   const connection = useProjectConnection(projectId)
   // With a project open its stream answers; the list is read only without one.
   const { status, error } = useQuery({ ...projectsReachabilityQuery(projectId !== undefined), enabled: projectId === undefined })
-
-  const [dot, label] =
-    connection !== undefined
-      ? connection === 'live'
-        ? ['bg-success shadow-[0_0_8px_var(--success)]', 'Connected']
-        : connection === 'failed'
-          ? ['bg-destructive', 'Not reachable']
-          : ['animate-pulse bg-faint-foreground', 'Connecting']
-      : status === 'success'
-      ? ['bg-success shadow-[0_0_8px_var(--success)]', 'Connected']
-      : status === 'pending'
-        ? ['animate-pulse bg-faint-foreground', 'Connecting']
-        : isUnreachable(error)
-          ? ['bg-destructive', 'Not reachable']
-          : ['bg-destructive', 'Daemon error']
-
+  const state = connection !== undefined
+    ? connection === 'live' ? 'connected' : connection === 'failed' ? 'unreachable' : 'connecting'
+    : status === 'success' ? 'connected' : status === 'pending' ? 'connecting' : isUnreachable(error) ? 'unreachable' : 'error'
+  const { Icon, label, className } = LOOKS[state]
   return (
-    <p className="flex items-center gap-2 text-xs text-muted-foreground" aria-live="polite">
-      <span aria-hidden className={cn('size-2 shrink-0 rounded-full', dot)} />
-      <span className="truncate font-mono text-2xs">
-        {label} · {DAEMON_HOST}
-      </span>
-    </p>
+    <Tooltip>
+      <TooltipTrigger render={
+        <p role="status" tabIndex={0} className={cn('grid size-8 place-items-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50', className)}>
+          <Icon aria-hidden className={cn('size-4', state === 'connecting' && 'motion-safe:animate-spin')} />
+          <span className="sr-only">{label} · {DAEMON_HOST}</span>
+        </p>
+      } />
+      <TooltipContent side="right">{label} · <span className="font-mono">{DAEMON_HOST}</span></TooltipContent>
+    </Tooltip>
   )
 }
+
+const LOOKS = {
+  connected: { Icon: PlugZap, label: 'Connected', className: 'text-success' },
+  connecting: { Icon: LoaderCircle, label: 'Connecting', className: 'text-faint-foreground' },
+  unreachable: { Icon: Unplug, label: 'Not reachable', className: 'bg-destructive/15 text-destructive-foreground' },
+  error: { Icon: Unplug, label: 'Daemon error', className: 'bg-destructive/15 text-destructive-foreground' },
+} as const
 
 /** What went wrong reaching the daemon, and the command that fixes the usual case. */
 export function DaemonProblem({

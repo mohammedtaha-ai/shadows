@@ -33,8 +33,19 @@ export function ContextRing({
       <PopoverContent
         side="top"
         align="end"
-        className="surface-glow w-72 space-y-3.5 rounded-xl p-4 text-xs"
+        className="surface-glow w-72 rounded-xl p-4"
       >
+        <ContextFiguresView usage={usage} limits={limits} now={now} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** The figures themselves: how full the context is, and the account's limits as last reported. */
+export function ContextFiguresView({ usage, limits, now }: { usage: ContextFigures | null; limits: Limits | null; now: number }) {
+  const shown = usage === null ? null : contextShown(usage.contextUsed, usage.contextWindow)
+  return (
+    <div className="space-y-3.5 text-xs">
         <section className="space-y-1.5">
           <h2 className="text-xs font-semibold tracking-wide text-foreground">Context</h2>
           <p className="font-mono text-muted-foreground tabular-nums">
@@ -65,8 +76,7 @@ export function ContextRing({
         <p className="border-t border-border/70 pt-2.5 text-2xs text-muted-foreground">
           Type /context in the conversation for the full breakdown.
         </p>
-      </PopoverContent>
-    </Popover>
+    </div>
   )
 }
 

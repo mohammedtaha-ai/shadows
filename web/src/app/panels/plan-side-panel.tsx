@@ -1,5 +1,5 @@
 import { SkeletonContent } from '@/components/ui/skeleton'
-// The conversation supplies the exact plan version selected for the dock.
+// One job: one plan version in the side panel, as a graph.
 
 import { ArrowLeft } from 'lucide-react'
 import type { Viewport } from '@xyflow/react'
@@ -7,7 +7,7 @@ import type { Plan, PlanTask } from '@/api/workflows'
 import { ErrorLine } from '../error-line'
 import { PlanGraph } from '@/app/workflows'
 import { usePlan } from '@/app/workflows'
-import { PlanHeading } from './plan-card'
+import { PlanHeading } from '@/app/conversation/plan-card'
 
 /** The version shown beside the conversation and its optional focused task. */
 export interface SideShown {

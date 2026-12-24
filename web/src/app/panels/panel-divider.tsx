@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent } from 'react'
 
-export function DockDivider({ width, min, max, onWidthChange }: {
+export function PanelDivider({ width, min, max, onWidthChange }: {
   width: number
   min: number
   max: number
@@ -25,7 +25,7 @@ export function DockDivider({ width, min, max, onWidthChange }: {
     <div role="separator" aria-label="Resize side panel" aria-orientation="vertical"
       aria-valuenow={width} aria-valuemin={min} aria-valuemax={max} aria-valuetext={`${width} pixels`}
       tabIndex={0} onKeyDown={keyDown}
-      className="relative w-2 shrink-0 touch-none cursor-col-resize bg-border/40 hover:bg-accent/30 focus-visible:bg-accent/30 focus-visible:outline-2 focus-visible:outline-accent-line"
+      className="group/divider relative z-10 -mx-1 w-2 shrink-0 touch-none cursor-col-resize outline-none"
       onPointerDown={event => {
         if (!event.isPrimary || event.button !== 0) return
         drag.current = { pointerId: event.pointerId, x: event.clientX, width }
@@ -45,7 +45,7 @@ export function DockDivider({ width, min, max, onWidthChange }: {
         if (drag.current?.pointerId === event.pointerId) drag.current = null
       }}
     >
-      <span className="absolute inset-y-[calc(50%-10px)] left-0.5 w-0.5 rounded-full bg-muted-foreground/60" aria-hidden />
+      <span className="absolute inset-y-0 left-[3.5px] w-px bg-border transition-colors group-hover/divider:w-0.5 group-hover/divider:bg-accent-line group-focus-visible/divider:w-0.5 group-focus-visible/divider:bg-accent-line" aria-hidden />
     </div>
   )
 }
