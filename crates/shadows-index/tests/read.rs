@@ -275,3 +275,136 @@ fn a_packed_or_broken_file_never_breaks_the_index() {
     );
     assert!(read("empty.rs", "").is_empty());
 }
+
+/// `line name`, one per import.
+fn imports(path: &str, text: &str) -> Vec<String> {
+    let read = Language::of(path).expect(path).read(path, text);
+    let mut all: Vec<String> = read.package.iter().map(|p| format!("in {p}")).collect();
+    all.extend(
+        read.imports
+            .iter()
+            .map(|i| format!("{} {}", i.line, i.name)),
+    );
+    all
+}
+
+#[test]
+fn each_language_gives_its_imports_with_their_lines() {
+    let script = "import a, { b } from './a'\nexport * from '../b'\nimport 'side'\n\
+                  const c = require('./c')\nasync function f() { await import('@/d') }\n\
+                  import type { T } from './t'\nlazy(() => import(`./${x}`))\n";
+    let listed = ["1 ./a", "2 ../b", "3 side", "4 ./c", "5 @/d", "6 ./t"];
+    assert_eq!(imports("a.ts", script), listed);
+    assert_eq!(imports("a.jsx", &script.replace(" type", "")), listed);
+    assert_eq!(
+        imports(
+            "a.vue",
+            "<template/>\n<script setup>\nimport x from './x.vue'\n</script>\n"
+        ),
+        ["3 ./x.vue"]
+    );
+    assert_eq!(
+        imports(
+            "a.py",
+            "import os, app.db as d\nfrom .models import User, Team as T\nfrom . import x\n\
+             from ..core import *\ndef f():\n    from app import late\n"
+        ),
+        [
+            "1 os",
+            "1 app.db",
+            "2 .models.User",
+            "2 .models.Team",
+            "3 .x",
+            "4 ..core",
+            "6 app.late"
+        ]
+    );
+    assert_eq!(
+        imports(
+            "a.go",
+            "package a\nimport (\n  \"fmt\"\n  db \"acme.io/shop/db\"\n)\nimport \"x/y\"\n"
+        ),
+        ["3 fmt", "4 acme.io/shop/db", "6 x/y"]
+    );
+    assert_eq!(
+        imports(
+            "a.rs",
+            "use crate::{store::{self, Row}, model::*};\npub use super::x as y;\nmod child;\n\
+             fn f() { crate::db::pool(); String::new(); core_db::Storage::open(); }\n\
+             #[cfg(test)]\nmod tests { use crate::fake::Db; }\n"
+        ),
+        [
+            "1 crate::store",
+            "1 crate::store::Row",
+            "1 crate::model::*",
+            "2 super::x",
+            "4 crate::db::pool",
+            "4 core_db::Storage::open"
+        ]
+    );
+    assert_eq!(
+        imports(
+            "a.php",
+            "<?php\nnamespace App\\Http;\nuse App\\Models\\User;\nuse App\\Services\\{Mail, Sms as S};\n\
+             use function App\\helper;\nrequire_once __DIR__ . '/../boot.php';\n\
+             class A { use HasX; function f() { return \\App\\Data\\Db::get(); } }\n"
+        ),
+        [
+            "in App\\Http",
+            "3 App\\Models\\User",
+            "4 App\\Services\\Mail",
+            "4 App\\Services\\Sms",
+            "5 App\\helper",
+            "6 ./../boot.php",
+            "7 App\\Data\\Db"
+        ]
+    );
+    assert_eq!(
+        imports(
+            "A.java",
+            "package com.acme.web;\nimport com.acme.data.Users;\nimport static com.acme.X.of;\n\
+             import com.acme.model.*;\nclass A {}\n"
+        ),
+        [
+            "in com.acme.web",
+            "2 com.acme.data.Users",
+            "3 com.acme.X.of",
+            "4 com.acme.model.*"
+        ]
+    );
+    assert_eq!(
+        imports(
+            "A.kt",
+            "package com.acme.web\n\nimport com.acme.data.Users\nimport com.acme.model.*\n\
+             import com.acme.X as Y\nclass A\n"
+        ),
+        [
+            "in com.acme.web",
+            "3 com.acme.data.Users",
+            "4 com.acme.model.*",
+            "5 com.acme.X"
+        ]
+    );
+    assert_eq!(
+        imports(
+            "A.cs",
+            "using Acme.Data;\nusing static Acme.X.Y;\nusing Db = Acme.Data.Db;\n\
+             namespace Acme.Web;\nclass A { void F() { using (var x = y) {} } }\n"
+        ),
+        ["in Acme.Web", "1 Acme.Data", "2 Acme.X.Y", "3 Acme.Data.Db"]
+    );
+    assert_eq!(
+        imports(
+            "a.rb",
+            "require 'json'\nrequire_relative '../data/db'\nload x\n"
+        ),
+        ["1 json", "2 ./../data/db"]
+    );
+    assert_eq!(
+        imports(
+            "a.dart",
+            "import 'package:shop/data/db.dart' as db;\nimport '../x.dart' show X;\nexport 'y.dart';\n"
+        ),
+        ["1 package:shop/data/db.dart", "2 ../x.dart", "3 y.dart"]
+    );
+}

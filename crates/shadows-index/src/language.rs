@@ -236,17 +236,17 @@ impl Language {
         let mut read = Outline {
             doc: outline::file_doc(text),
             lines,
-            symbols: Vec::new(),
+            ..Outline::default()
         };
         if Self::generated(path, text) {
             return read;
         }
-        read.symbols = match self.reader {
-            Reader::Grammar(grammar, _) => outline::symbols(self, &grammar(), text),
-            Reader::Patterns(_) => self.compiled_patterns().symbols(text),
-            Reader::Scripts => script::symbols(text),
-            Reader::FileOnly => Vec::new(),
-        };
+        match self.reader {
+            Reader::Grammar(grammar, _) => outline::read(self, &grammar(), text, &mut read),
+            Reader::Patterns(_) => read.symbols = self.compiled_patterns().symbols(text),
+            Reader::Scripts => script::read(text, &mut read),
+            Reader::FileOnly => {}
+        }
         if Self::test_path(path) {
             for symbol in &mut read.symbols {
                 symbol.test = true;
