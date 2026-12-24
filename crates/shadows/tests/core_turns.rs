@@ -1,9 +1,7 @@
 //! Turn routes preserve send ordering: the harness is checked, then the
 //! thread's busyness, before any session is touched.
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{
     create_thread, default_settings, http_start, start_settled, test_app, test_app_at,

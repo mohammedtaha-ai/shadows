@@ -40,7 +40,7 @@ AYLUL Character Studio (`apps/desktop/studio.html`) links to it.
 
 `src/api/schema.d.ts` is generated from the daemon's OpenAPI document,
 `../api/openapi.json`, and committed. After a protocol change (the daemon side
-is `UPDATE_OPENAPI=1 cargo test --test openapi`), regenerate it:
+is `UPDATE_OPENAPI=1 cargo test --test all openapi::`), regenerate it:
 
 ```sh
 npm run gen:api

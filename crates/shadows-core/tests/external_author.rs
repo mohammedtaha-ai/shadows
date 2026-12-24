@@ -1,9 +1,7 @@
 //! An attempt of a plan an external agent wrote keeps its report for that author: one row,
 //! addressed to the grant that wrote the attempt's own version, and no thread notice.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

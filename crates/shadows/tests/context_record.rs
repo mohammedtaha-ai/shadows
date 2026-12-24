@@ -1,8 +1,7 @@
+use crate::app;
 use serde_json::{Value, json};
-use shadows_core::testing::{CommandContext, acp};
+use shadows_core::testing::CommandContext;
 use shadows_core::{CarriedContext, Forget, HarnessError, OperationId, StorageError, Turns};
-#[path = "fixtures/app.rs"]
-mod app;
 
 fn carried(text: &str) -> CarriedContext {
     CarriedContext {

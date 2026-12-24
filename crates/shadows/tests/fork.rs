@@ -10,9 +10,7 @@ use shadows_core::ThreadId;
 use shadows_core::testing::NewThreadEntry;
 use shadows_core::testing::PlannerTurn;
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{
     App, default_settings, get_json, last_agent_entry_on, post, start_and_finish,

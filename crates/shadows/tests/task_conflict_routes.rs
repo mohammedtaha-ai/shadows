@@ -8,12 +8,9 @@ use serde_json::{Value, json};
 #[allow(unused_imports)]
 use shadows_core::testing::acp;
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::plan;
 
 use listening::{listening_app, project_client, refused, thread_client};
 use plan::approved_v1;

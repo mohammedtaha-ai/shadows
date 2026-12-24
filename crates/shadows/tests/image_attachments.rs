@@ -1,17 +1,15 @@
 //! Images cross the real HTTP, command, storage and ACP boundaries.
+use crate::app;
+use app::{App, call, default_settings, get_json, post, test_app, wait_terminal};
 use axum::{
     body::{Body, to_bytes},
     http::Request,
 };
 use base64::Engine;
 use serde_json::{Value, json};
-use shadows_core::testing::acp;
 use shadows_core::{OperationId, ThreadId};
 use tokio_stream::StreamExt;
 use tower::ServiceExt;
-#[path = "fixtures/app.rs"]
-mod app;
-use app::{App, call, default_settings, get_json, post, test_app, wait_terminal};
 
 const STAGE: &str = concat!(
     "[Shadows] Stage: analysis and design. Settle with the person the vision, technologies, ",

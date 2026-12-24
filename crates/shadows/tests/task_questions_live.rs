@@ -18,14 +18,10 @@ use shadows_core::{
     SymbolWork, TaskContent, TaskContract, ThreadEntry, ThreadEntryKind, ThreadId, WorkflowId,
 };
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/live.rs"]
-mod live;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::live;
+use crate::plan;
 
 const GO_MOD: &str = "module example.com/demo\n\ngo 1.21\n";
 const GREET_GO: &str = "package demo\n\n// Hello answers a greeting.\nfunc Hello() string {\n\

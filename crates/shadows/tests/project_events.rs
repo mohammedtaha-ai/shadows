@@ -8,13 +8,9 @@ use serde_json::json;
 use tokio_stream::StreamExt;
 use tower::ServiceExt;
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
-#[path = "fixtures/stream.rs"]
-mod stream;
+use crate::app;
+use crate::plan;
+use crate::stream;
 
 use stream::next_frame;
 

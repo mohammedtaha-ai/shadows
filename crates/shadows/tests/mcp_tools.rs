@@ -9,13 +9,9 @@ use shadows_core::ThreadId;
 use shadows_core::WorkflowId;
 use shadows_core::testing::CommandContext;
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::plan;
 
 use app::{App, ctx, other_project, start_settled};
 use listening::{call, listening_app, ok, project_client, refused, thread_client};

@@ -1,12 +1,7 @@
 //! A designer conversation before any map, roadmap or plan.
+use crate::app;
+use crate::listening;
 use serde_json::json;
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
 
 #[tokio::test]
 async fn a_designer_settles_the_identity_and_draws_its_own_screen_with_no_plan() {

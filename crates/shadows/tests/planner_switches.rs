@@ -10,8 +10,7 @@ use serde_json::{Value, json};
 use shadows_core::testing::{SessionsConfig, Token, acp};
 use shadows_core::{AylulConfig, ExtensionKind, McpInput, ThreadId, ToolAccess};
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{
     App, create_thread, default_settings, fresh_command, last_agent_entry_on, shut_down_app,

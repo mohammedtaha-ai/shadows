@@ -1,8 +1,6 @@
 //! External project grants use the same task lifecycle as Planner grants.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use std::path::Path;
 use std::sync::Arc;

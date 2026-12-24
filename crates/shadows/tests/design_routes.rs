@@ -1,7 +1,6 @@
+use crate::app;
 use serde_json::{Value, json};
-use shadows_core::testing::{EventCursor, acp};
-#[path = "fixtures/app.rs"]
-mod app;
+use shadows_core::testing::EventCursor;
 
 #[tokio::test]
 async fn proposals_are_declined_over_http() {

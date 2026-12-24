@@ -12,15 +12,11 @@ use shadows_core::testing::SessionsConfig;
 use shadows_core::testing::Storage;
 use shadows_core::{PlanId, ThreadId, WorkflowId, WrittenBy};
 
+use crate::app;
+use crate::listening;
+use crate::plan;
+use crate::serve;
 use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
-#[path = "fixtures/serve.rs"]
-mod serve;
 
 use app::{
     App, call, default_settings, last_agent_entry, last_agent_entry_on, post, shut_down_app,

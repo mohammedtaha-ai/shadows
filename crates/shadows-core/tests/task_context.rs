@@ -1,6 +1,4 @@
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 use cross_plan::{SOURCE, command, fixture, task};
 use shadows_core::{AppCore, Grant, Grants, OwnedVia, ProjectId, ThreadId, WorkflowId, Writer};
 

@@ -11,9 +11,7 @@ mod changes;
 mod checks;
 #[path = "runs_attempts/contract_check.rs"]
 mod contract_check;
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 #[path = "runs_attempts/executor_choice.rs"]
 mod executor_choice;
 #[path = "runs_attempts/init.rs"]

@@ -1,8 +1,6 @@
 //! A task contract through real storage.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 use cross_plan::{SOURCE, command, fixture, task};
 use shadows_core::{
     AppCore, Grant, Grants, Link, LinkKind, PlanOp, PlansError, TaskContent, TaskContract,

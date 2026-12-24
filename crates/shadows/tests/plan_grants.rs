@@ -7,14 +7,10 @@ use shadows_core::testing::ProjectDirectory;
 use shadows_core::testing::Writer;
 use shadows_core::{DraftStarted, ProjectId, WrittenBy};
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::plan;
 
-#[path = "fixtures/listening.rs"]
-mod listening;
+use crate::listening;
 
 use app::{App, ctx, test_app};
 use listening::{listening_app, ok, project_client, refused};

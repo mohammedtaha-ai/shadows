@@ -858,6 +858,85 @@
         ],
         "type": "object"
       },
+      "Alternative": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "why_not": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "why_not"
+        ],
+        "type": "object"
+      },
+      "Analysis": {
+        "properties": {
+          "areas": {
+            "items": {
+              "$ref": "#/components/schemas/AreaReadiness"
+            },
+            "type": "array"
+          },
+          "elements": {
+            "description": "The live tables, screens, flows and technologies.",
+            "items": {
+              "$ref": "#/components/schemas/DesignElement"
+            },
+            "type": "array"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/IdentityView"
+          },
+          "open": {
+            "description": "How many things are missing or do not agree, over every area.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pending": {
+            "items": {
+              "$ref": "#/components/schemas/PendingApproval"
+            },
+            "type": "array"
+          },
+          "relations": {
+            "items": {
+              "$ref": "#/components/schemas/Relation"
+            },
+            "type": "array"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          }
+        },
+        "required": [
+          "stage",
+          "areas",
+          "open",
+          "pending",
+          "relations",
+          "elements",
+          "identity"
+        ],
+        "type": "object"
+      },
+      "AnalysisArea": {
+        "enum": [
+          "vision",
+          "technologies",
+          "tables",
+          "flows",
+          "screens",
+          "identity",
+          "decisions",
+          "map"
+        ],
+        "type": "string"
+      },
       "AnchorResponse": {
         "properties": {
           "anchor": {
@@ -934,6 +1013,137 @@
         ],
         "type": "string"
       },
+      "ApprovalItem": {
+        "oneOf": [
+          {
+            "description": "A pending vision card, by its proposal id.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "vision"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A pending map card, by its proposal id.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "map"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "decision"
+                ],
+                "type": "string"
+              },
+              "version": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "A table, screen, flow or technology at its latest revision.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "element"
+                ],
+                "type": "string"
+              },
+              "revision": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "revision",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "identity"
+                ],
+                "type": "string"
+              },
+              "version": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "version",
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ApprovalOutcome": {
+        "properties": {
+          "approved": {
+            "type": "boolean"
+          },
+          "error": {
+            "description": "Why it was refused.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item": {
+            "$ref": "#/components/schemas/ApprovalItem"
+          }
+        },
+        "required": [
+          "item",
+          "approved",
+          "error"
+        ],
+        "type": "object"
+      },
       "ApprovalRequest": {
         "properties": {
           "entry_id": {
@@ -951,6 +1161,40 @@
           "thread_id",
           "entry_id",
           "ordinal"
+        ],
+        "type": "object"
+      },
+      "ApprovalResults": {
+        "properties": {
+          "results": {
+            "description": "One for each item, in order; a refused item stops no other.",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalOutcome"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
+      "ApproveMany": {
+        "properties": {
+          "command_id": {
+            "type": "string"
+          },
+          "items": {
+            "description": "1 to 600 items, as the analysis lists them in `pending`.",
+            "items": {
+              "$ref": "#/components/schemas/ApprovalItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "command_id",
+          "items"
         ],
         "type": "object"
       },
@@ -1038,6 +1282,54 @@
           "agent"
         ],
         "type": "object"
+      },
+      "AreaReadiness": {
+        "properties": {
+          "approved": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "area": {
+            "$ref": "#/components/schemas/AnalysisArea"
+          },
+          "conflicts": {
+            "description": "What does not agree with the rest of the design.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AreaState"
+          },
+          "written": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "area",
+          "state",
+          "written",
+          "approved",
+          "missing",
+          "conflicts"
+        ],
+        "type": "object"
+      },
+      "AreaState": {
+        "enum": [
+          "empty",
+          "open",
+          "agreed"
+        ],
+        "type": "string"
       },
       "AskRecheck": {
         "description": "What a project recheck takes.",
@@ -1755,6 +2047,16 @@
         ],
         "type": "string"
       },
+      "Cardinality": {
+        "description": "How many rows of the first table meet how many of the second.",
+        "enum": [
+          "one_to_one",
+          "one_to_many",
+          "many_to_one",
+          "many_to_many"
+        ],
+        "type": "string"
+      },
       "CarriedContext": {
         "description": "Planning material prepared for one invocation.",
         "properties": {
@@ -2397,8 +2699,12 @@
           "column": {
             "type": "string"
           },
+          "one_to_one": {
+            "description": "One row here for each row there. Without it, many rows here point at one there.",
+            "type": "boolean"
+          },
           "table": {
-            "description": "The target table's element id.",
+            "description": "The target table: its element id, or its name.",
             "type": "string"
           }
         },
@@ -3081,6 +3387,14 @@
         ],
         "type": "string"
       },
+      "Density": {
+        "enum": [
+          "compact",
+          "comfortable",
+          "spacious"
+        ],
+        "type": "string"
+      },
       "DesignAnchor": {
         "oneOf": [
           {
@@ -3158,8 +3472,15 @@
         "type": "object"
       },
       "DesignElement": {
-        "description": "One revision of a table or screen as Design holds it.",
+        "description": "One revision of a table, screen, flow or technology as Design holds it.",
         "properties": {
+          "approved_at": {
+            "description": "When the person approved this revision.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "content": {
             "$ref": "#/components/schemas/ElementContent"
           },
@@ -3179,7 +3500,15 @@
             "type": "array"
           },
           "part_id": {
-            "$ref": "#/components/schemas/PartId"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartId",
+                "description": "The part that holds it; none while the project has no map or nobody placed it."
+              }
+            ]
           },
           "project_id": {
             "$ref": "#/components/schemas/ProjectId"
@@ -3189,7 +3518,7 @@
             "type": "integer"
           },
           "written_by": {
-            "description": "The Planner's thread id.",
+            "description": "The writing conversation's thread id, or an external agent's grant id.",
             "type": "string"
           }
         },
@@ -4081,6 +4410,48 @@
                 "type": "object"
               }
             ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FlowContent"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "flow"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TechnologyContent"
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "technology"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "type": "object"
+              }
+            ]
           }
         ]
       },
@@ -4116,7 +4487,14 @@
             "type": "string"
           },
           "part_id": {
-            "$ref": "#/components/schemas/PartId"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartId"
+              }
+            ]
           },
           "state": {
             "$ref": "#/components/schemas/BuildState"
@@ -4138,7 +4516,9 @@
       "ElementKind": {
         "enum": [
           "table",
-          "screen"
+          "screen",
+          "flow",
+          "technology"
         ],
         "type": "string"
       },
@@ -4833,6 +5213,91 @@
         ],
         "type": "object"
       },
+      "FlowContent": {
+        "additionalProperties": false,
+        "description": "One piece of business logic from its trigger to its result. Tables and screens are named by\nelement id or by name; a name not written yet stays, and the analysis reports it.",
+        "properties": {
+          "actor": {
+            "description": "Who or what does it: a kind of user, a schedule, another system.",
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/FlowError"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "reads": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "result": {
+            "type": "string"
+          },
+          "rules": {
+            "description": "What must always hold: permissions, limits, how a value is worked out.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "screens": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "steps": {
+            "description": "What happens, in order, one step each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "writes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "actor",
+          "trigger",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "FlowError": {
+        "additionalProperties": false,
+        "properties": {
+          "then": {
+            "description": "What the person sees and what the system does.",
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "when",
+          "then"
+        ],
+        "type": "object"
+      },
       "Focus": {
         "description": "The task a person points at when they send a turn: the task's id, in the\nplan version and at the revision they were looking at. It is checked to\nbelong to that version and kept with their message.",
         "properties": {
@@ -5326,6 +5791,276 @@
           "id",
           "label",
           "description"
+        ],
+        "type": "object"
+      },
+      "Identity": {
+        "description": "One version of the identity as Design holds it.",
+        "properties": {
+          "approved_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "approved_by": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ApprovedBy"
+              }
+            ]
+          },
+          "content": {
+            "$ref": "#/components/schemas/IdentityContent"
+          },
+          "contrast": {
+            "description": "Pairs of text and background that are hard to read.",
+            "items": {
+              "$ref": "#/components/schemas/LowContrast"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "label": {
+            "description": "The name of this direction, such as \"Calm green\".",
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "written_by": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "label",
+          "content",
+          "contrast",
+          "written_by",
+          "created_at",
+          "approved_at",
+          "approved_by"
+        ],
+        "type": "object"
+      },
+      "IdentityBrief": {
+        "description": "The approved identity as an executor reads it.",
+        "properties": {
+          "css": {
+            "description": "The theme's CSS variables.",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "text",
+          "css"
+        ],
+        "type": "object"
+      },
+      "IdentityContent": {
+        "additionalProperties": false,
+        "description": "Everything has a default, so a direction can start from three colours and grow.",
+        "properties": {
+          "components": {
+            "description": "The component library the interface is built with, such as shadcn/ui.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dark": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The same roles for the dark scheme; empty when the product has none.",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "density": {
+            "$ref": "#/components/schemas/Density"
+          },
+          "images": {
+            "description": "Logos and reference images: a project path or a link, and what each is for.",
+            "items": {
+              "$ref": "#/components/schemas/IdentityImage"
+            },
+            "type": "array"
+          },
+          "light": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Colours of the light scheme by role: background, surface, text, muted, border, primary,\non_primary, secondary, on_secondary, accent, success, warning, danger, and any role of\nyour own. Values are CSS colours (hex, rgb, hsl, oklch).",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "description": "The product's name as people see it.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Anything else to follow: icon style, motion, when to use which colour.",
+            "type": "string"
+          },
+          "radius": {
+            "description": "Corner radius in px.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "shadow": {
+            "description": "A CSS box-shadow for raised surfaces.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "spacing": {
+            "description": "The spacing unit in px that every gap is a multiple of.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "typography": {
+            "$ref": "#/components/schemas/IdentityType"
+          },
+          "voice": {
+            "description": "How the product speaks, and what it should feel like.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "IdentityImage": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "source"
+        ],
+        "type": "object"
+      },
+      "IdentityInput": {
+        "description": "What a write of the identity carries.",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/IdentityContent"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "type": "object"
+      },
+      "IdentityType": {
+        "additionalProperties": false,
+        "properties": {
+          "arabic": {
+            "description": "The font family for Arabic text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "base_size": {
+            "description": "Body text size in px.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "heading": {
+            "description": "The family of headings, when it differs from the text's.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latin": {
+            "description": "The font family for Latin text.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mono": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scale": {
+            "description": "The ratio from one text size to the next, such as 1.2.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "IdentityView": {
+        "properties": {
+          "current": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Identity",
+                "description": "The approved version, or the newest draft while none is approved."
+              }
+            ]
+          },
+          "versions": {
+            "description": "Every version, newest first. Drafts newer than the approved one are the open directions.",
+            "items": {
+              "$ref": "#/components/schemas/Identity"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "versions"
         ],
         "type": "object"
       },
@@ -6281,6 +7016,31 @@
             "type": "object"
           }
         ]
+      },
+      "LowContrast": {
+        "properties": {
+          "background": {
+            "type": "string"
+          },
+          "ratio": {
+            "format": "double",
+            "type": "number"
+          },
+          "scheme": {
+            "description": "`light` or `dark`.",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "scheme",
+          "text",
+          "background",
+          "ratio"
+        ],
+        "type": "object"
       },
       "MapAction": {
         "enum": [
@@ -8444,6 +9204,22 @@
           "part",
           "ancestors",
           "plans"
+        ],
+        "type": "object"
+      },
+      "PendingApproval": {
+        "description": "Something the person can approve now.",
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/ApprovalItem"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "title"
         ],
         "type": "object"
       },
@@ -11065,6 +11841,44 @@
         ],
         "type": "object"
       },
+      "Relation": {
+        "description": "One line of a diagram of the tables. `from` holds the first side of `kind`.",
+        "properties": {
+          "columns": {
+            "description": "The foreign key columns of the table that holds them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Cardinality"
+          },
+          "meaning": {
+            "type": "string"
+          },
+          "through": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "kind",
+          "columns",
+          "meaning"
+        ],
+        "type": "object"
+      },
       "RememberedSettings": {
         "description": "The model and effort last chosen for this harness.",
         "properties": {
@@ -11378,6 +12192,24 @@
         "format": "uuid",
         "type": "string"
       },
+      "SaveIdentity": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IdentityInput"
+          },
+          {
+            "properties": {
+              "command_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "command_id"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "SaveInstructions": {
         "properties": {
           "body": {
@@ -11581,7 +12413,7 @@
         "additionalProperties": false,
         "properties": {
           "screen": {
-            "description": "The target screen's element id.",
+            "description": "The target screen: its element id, or its name.",
             "type": "string"
           },
           "when": {
@@ -12840,12 +13672,46 @@
           },
           "purpose": {
             "type": "string"
+          },
+          "relations": {
+            "description": "Relations no single column shows, such as many-to-many. A foreign key is said once, on\nits column.",
+            "items": {
+              "$ref": "#/components/schemas/TableRelation"
+            },
+            "type": "array"
           }
         },
         "required": [
           "name",
           "purpose",
           "columns"
+        ],
+        "type": "object"
+      },
+      "TableRelation": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Cardinality"
+          },
+          "meaning": {
+            "type": "string"
+          },
+          "through": {
+            "description": "The table that joins the two, for many_to_many.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "description": "The other table: its element id, or its name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "kind"
         ],
         "type": "object"
       },
@@ -13069,11 +13935,22 @@
             "type": "array"
           },
           "elements": {
-            "description": "The task contract's pinned table and screen revisions in contract order.",
+            "description": "The task contract's pinned design elements in contract order.",
             "items": {
               "$ref": "#/components/schemas/DesignElement"
             },
             "type": "array"
+          },
+          "identity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IdentityBrief",
+                "description": "The project's approved identity, for a task that builds an interface."
+              }
+            ]
           },
           "map_revision": {
             "format": "int64",
@@ -13774,6 +14651,56 @@
         },
         "required": [
           "project_id"
+        ],
+        "type": "object"
+      },
+      "TechnologyContent": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/Alternative"
+            },
+            "type": "array"
+          },
+          "licence": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "link": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The chosen technology, such as PostgreSQL.",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "What it does in this project.",
+            "type": "string"
+          },
+          "role": {
+            "description": "Its place in the stack, such as database, backend framework or maps.",
+            "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "role"
         ],
         "type": "object"
       },
@@ -21309,6 +22236,160 @@
         "x-shadows-timeout-ms": 35000
       }
     },
+    "/api/projects/{id}/analysis": {
+      "get": {
+        "operationId": "analysis",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analysis"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "design"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/approvals": {
+      "post": {
+        "operationId": "approve",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApproveMany"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApprovalResults"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "design"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
     "/api/projects/{id}/code-where": {
       "get": {
         "operationId": "code_where",
@@ -23709,6 +24790,240 @@
           }
         },
         "summary": "The whole project as nodes and links, in one consistent read.",
+        "tags": [
+          "design"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/identity": {
+      "get": {
+        "operationId": "get_identity",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityView"
+                }
+              }
+            },
+            "description": ""
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "design"
+        ],
+        "x-shadows-timeout-ms": 35000
+      },
+      "post": {
+        "operationId": "save_identity",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveIdentity"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            },
+            "description": "The new version"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Shadows is busy; retry after Retry-After"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
+        "tags": [
+          "design"
+        ],
+        "x-shadows-timeout-ms": 35000
+      }
+    },
+    "/api/projects/{id}/identity/theme.css": {
+      "get": {
+        "operationId": "get_theme_css",
+        "parameters": [
+          {
+            "description": "The project",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "description": "A version of the identity; the current one when left out.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/css": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "CSS variables; a neutral theme while the project has no identity"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request ran past its deadline"
+          }
+        },
         "tags": [
           "design"
         ],

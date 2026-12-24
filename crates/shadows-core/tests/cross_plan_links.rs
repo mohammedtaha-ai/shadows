@@ -6,8 +6,7 @@ use shadows_core::Link;
 use shadows_core::testing::{Storage, Writer};
 use shadows_core::{PlanId, PlanOp, ProjectId, TaskParent, WorkflowId};
 
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 use cross_plan::{SOURCE, TARGET, TARGET_PLAN, command, fixture, task};
 
 #[tokio::test]

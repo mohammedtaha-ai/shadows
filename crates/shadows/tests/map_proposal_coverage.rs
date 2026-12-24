@@ -1,7 +1,5 @@
-use shadows_core::testing::acp;
+use crate::app;
 use shadows_core::{DesignOp, MapAction, MapPropose, PartContent, ProposedPart, VisionField};
-#[path = "fixtures/app.rs"]
-mod app;
 
 #[tokio::test]
 async fn a_map_answer_lists_the_unserved_vision_items() {

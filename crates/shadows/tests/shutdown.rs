@@ -31,8 +31,7 @@ use tower::ServiceExt;
 use shadows_core::testing::acp;
 use shadows_core::testing::turn;
 
-#[path = "fixtures/process_directory.rs"]
-mod process_directory;
+use crate::process_directory;
 
 type Bus = tokio::sync::broadcast::Sender<(ThreadId, OperationId, HarnessEvent)>;
 
@@ -269,7 +268,7 @@ async fn a_turn_whose_outcome_is_still_being_written_is_terminal_before_graceful
 #[tokio::test]
 async fn a_termination_failure_during_shutdown_is_escalated_and_never_cancelled() {
     let Some(root) = process_directory::run(
-        "a_termination_failure_during_shutdown_is_escalated_and_never_cancelled",
+        "shutdown::a_termination_failure_during_shutdown_is_escalated_and_never_cancelled",
     ) else {
         return;
     };

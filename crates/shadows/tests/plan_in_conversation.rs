@@ -10,13 +10,9 @@ use shadows_core::OperationId;
 use shadows_core::{EntryRef, ThreadEntryKind};
 use shadows_core::{TaskId, WorkflowId};
 
-use shadows_core::testing::acp;
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::plan;
 
 use app::{
     App, default_settings, entries, frames_until, fresh_command, http_start, last_agent_entry,

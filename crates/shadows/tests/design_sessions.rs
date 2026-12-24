@@ -3,15 +3,11 @@ use axum::{
     http::{Request, StatusCode, header},
 };
 use serde_json::json;
-use shadows_core::testing::acp;
 use tower::ServiceExt;
 
-#[path = "fixtures/app.rs"]
-mod app;
-#[path = "fixtures/listening.rs"]
-mod listening;
-#[path = "fixtures/plan.rs"]
-mod plan;
+use crate::app;
+use crate::listening;
+use crate::plan;
 
 #[tokio::test]
 async fn a_planner_offer_opens_one_fresh_child_with_the_selected_harness() {

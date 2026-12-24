@@ -114,6 +114,8 @@ A test earns its place by catching a break a person would notice.
 - A fake (`fake-acp`, `fake-codex`) stands in for a provider, not for our own code.
   Running the program is worth more than another fake scenario.
 - Delete a test that no longer earns its place.
+- `shadows` and `shadows-core` each keep their integration tests in one program: a new file in
+  `tests/` is named in `tests/all.rs`. One file runs with `cargo test -p shadows --test all <file>::`.
 
 ## Checks
 
@@ -123,7 +125,7 @@ A test earns its place by catching a break a person would notice.
   `cargo clippy --workspace -- -D warnings` and `cargo test --workspace`; in `web/`:
   `npm run typecheck`, `npm run lint` and `npm test`.
 - A changed route or served type changes `api/openapi.json`:
-  `UPDATE_OPENAPI=1 cargo test -p shadows --test openapi`, then `npm run gen:api` in `web/`.
+  `UPDATE_OPENAPI=1 cargo test -p shadows --test all openapi::`, then `npm run gen:api` in `web/`.
 - CI runs Linux and Web on every pull request. Windows (`acceptance.yml`) runs on main,
   by hand, or on a pull request labelled `windows`. `.github/flaky-tests.txt` holds
   tests that fail at random, with the reason.

@@ -3,9 +3,7 @@
 //! permission rules, and a thread no conversation list shows. `fake_acp`'s
 //! `report` prompt answers with what its session was opened with.
 
-#[allow(dead_code)]
-#[path = "fixtures/cross_plan.rs"]
-mod cross_plan;
+use crate::cross_plan;
 
 use std::sync::Arc;
 use std::time::Duration;

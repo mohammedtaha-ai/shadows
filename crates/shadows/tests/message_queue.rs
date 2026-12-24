@@ -1,11 +1,9 @@
 //! Writing while a turn runs — the queue and Send now.
 
-#[path = "fixtures/app.rs"]
-mod app;
+use crate::app;
 
 use app::{call, ctx, default_settings, fresh_command, post, test_app};
 use serde_json::{Value, json};
-use shadows_core::testing::acp;
 use shadows_core::testing::queue::{QueueAnswer, new_queued};
 use shadows_core::testing::turn::{new_turn, turn_command};
 
