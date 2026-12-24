@@ -9,10 +9,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ConfirmPanel } from '../../confirm-panel'
 import { ErrorLine } from '../../error-line'
+import { Ltr, useMessages } from '@/i18n'
+import { codeMessages } from '../code-messages'
 
-const STATE_LABEL: Record<ServerStatus['state']['state'], string> = {
-  idle: 'Idle', starting: 'Starting', running: 'Running', not_installed: 'Not installed', off: 'Off', failed: 'Failed',
-}
+const STATE_KEY = {
+  idle: 'stateIdle', starting: 'stateStarting', running: 'stateRunning', not_installed: 'stateNotInstalled', off: 'stateOff', failed: 'stateFailed',
+} as const satisfies Record<ServerStatus['state']['state'], string>
 
 const STATE_DOT: Record<ServerStatus['state']['state'], string> = {
   idle: 'bg-muted-foreground', starting: 'bg-amber-500', running: 'bg-emerald-500',
@@ -40,11 +42,13 @@ const languageName = (id: string) => LANGUAGE[id] ?? id
 
 export function CodeSection() {
   const { projectId } = useParams({ strict: false })
-  if (!projectId) return <p role="status" className="text-sm text-muted-foreground">Open a project to see its language servers.</p>
+  const t = useMessages(codeMessages)
+  if (!projectId) return <p role="status" className="text-sm text-muted-foreground">{t('openProject')}</p>
   return <Servers projectId={projectId} />
 }
 
 function Servers({ projectId }: { projectId: string }) {
+  const t = useMessages(codeMessages)
   const servers = useQuery(codeServersQuery(projectId))
   const [open, setOpen] = useState(false)
   const [showMore, setShowMore] = useState(false)
@@ -52,38 +56,38 @@ function Servers({ projectId }: { projectId: string }) {
   const wanted = servers.data?.filter(server => server.wanted) ?? []
   const others = servers.data?.filter(server => !server.wanted) ?? []
   const running = servers.data?.filter(server => server.state.state === 'running').length ?? 0
-  const summary = running > 0 ? `${running} running` : 'None running'
-  const list = (items: ServerStatus[]) => <ul aria-label="Language servers" className="divide-y divide-border">
+  const summary = running > 0 ? t('runningCount', { n: running }) : t('noneRunning')
+  const list = (items: ServerStatus[]) => <ul aria-label={t('languageServers')} className="divide-y divide-border">
     {items.map(server => <ServerRow key={server.id} projectId={projectId} server={server} />)}
   </ul>
   return (
     <div className="divide-y divide-border">
       {servers.error && <ErrorLine error={servers.error} />}
-      {servers.isPending && !servers.error && <SkeletonContent label="Loading servers…" />}
+      {servers.isPending && !servers.error && <SkeletonContent label={t('loadingServers')} />}
       {servers.data && <div className="py-3">
         <button
           type="button"
           aria-expanded={open}
-          aria-label="Language servers"
-          className="flex w-full items-center gap-4 text-left"
+          aria-label={t('languageServers')}
+          className="flex w-full items-center gap-4 text-start"
           onClick={() => setOpen(value => !value)}
         >
           <span className="flex-1">
-            <span className="block font-medium">Language servers</span>
-            <span className="block text-sm text-muted-foreground">Help the Planner read your code. It installs what's missing when it needs it.</span>
+            <span className="block font-medium">{t('languageServers')}</span>
+            <span className="block text-sm text-muted-foreground">{t('serversHelp')}</span>
           </span>
           <span className="text-sm text-muted-foreground">{summary}</span>
-          <ChevronRight aria-hidden className={`size-4 text-muted-foreground transition-transform ${open ? 'rotate-90' : ''}`} />
+          <ChevronRight aria-hidden className={`size-4 text-muted-foreground transition-transform ${open ? 'rotate-90' : 'rtl:rotate-180'}`} />
         </button>
-        {open && <div className="mt-3 space-y-3 pl-4">
+        {open && <div className="mt-3 space-y-3 ps-4">
           {list(wanted)}
           {others.length > 0 && !showMore && <button type="button" className="block text-sm text-muted-foreground underline" onClick={() => setShowMore(true)}>
-            {others.length} more {others.length === 1 ? 'language' : 'languages'}
+            {t(others.length === 1 ? 'moreLanguage' : 'moreLanguages', { n: others.length })}
           </button>}
           {showMore && list(others)}
           {adding
             ? <AddServer projectId={projectId} />
-            : <button type="button" className="block text-sm text-muted-foreground underline" onClick={() => setAdding(true)}>Add a server</button>}
+            : <button type="button" className="block text-sm text-muted-foreground underline" onClick={() => setAdding(true)}>{t('addServerLink')}</button>}
         </div>}
       </div>}
     </div>
@@ -91,6 +95,7 @@ function Servers({ projectId }: { projectId: string }) {
 }
 
 function ServerRow({ projectId, server }: { projectId: string; server: ServerStatus }) {
+  const t = useMessages(codeMessages)
   const client = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const attempt = useRef<Attempt | null>(null)
@@ -113,33 +118,33 @@ function ServerRow({ projectId, server }: { projectId: string; server: ServerSta
   return (
     <li className="space-y-2 py-3">
       <div className="flex flex-wrap items-center gap-3">
-        <span className="flex-1 font-medium">{name}</span>
+        <span className="flex-1 font-medium"><Ltr>{name}</Ltr></span>
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <span aria-hidden className={`size-2 rounded-full ${STATE_DOT[server.state.state]}`} />
-          {STATE_LABEL[server.state.state]}
+          {t(STATE_KEY[server.state.state])}
         </span>
         <button
           type="button"
           role="switch"
           aria-checked={!off}
-          aria-label={`${name} on`}
+          aria-label={t('switchOnLabel', { name })}
           disabled={toggle.isPending}
           className="rounded-full border border-border px-3 py-1 text-xs aria-checked:pill-active"
           onClick={() => { if (off) toggle.mutate(false); else setConfirming(true) }}
-        >{off ? 'Off' : 'On'}</button>
-        {server.added && <Button type="button" variant="outline" size="sm" disabled={remove.isPending} onClick={() => remove.mutate()}>Remove</Button>}
+        >{off ? t('off') : t('on')}</button>
+        {server.added && <Button type="button" variant="outline" size="sm" disabled={remove.isPending} onClick={() => remove.mutate()}>{t('remove')}</Button>}
       </div>
-      {server.state.state === 'failed' && server.state.error && <p className="text-xs text-muted-foreground">{server.state.error}</p>}
+      {server.state.state === 'failed' && server.state.error && <p className="text-xs text-muted-foreground"><Ltr>{server.state.error}</Ltr></p>}
       {confirming && <ConfirmPanel
-        question="Switch off?"
-        description="Shadows' answers about this language get worse while it is off. Off in every project."
+        question={t('switchOffQuestion')}
+        description={t('switchOffDescription')}
         error={toggle.error}
-        confirmLabel="Switch off"
+        confirmLabel={t('switchOff')}
         pending={toggle.isPending}
-        pendingLabel="Switching off…"
+        pendingLabel={t('switchingOff')}
         onCancel={() => { setConfirming(false); toggle.reset(); attempt.current = null }}
         onConfirm={() => toggle.mutate(true)}
-        presentation={{ kind: 'inline', ariaLabel: `Switch off ${name}`, className: 'space-y-2 rounded-lg border border-border p-3 text-sm', heading: true }}
+        presentation={{ kind: 'inline', ariaLabel: t('switchOffNamed', { name }), className: 'space-y-2 rounded-lg border border-border p-3 text-sm', heading: true }}
       />}
       {!confirming && toggle.error && <ErrorLine error={toggle.error} />}
       {remove.error && <ErrorLine error={remove.error} />}
@@ -148,6 +153,7 @@ function ServerRow({ projectId, server }: { projectId: string; server: ServerSta
 }
 
 function AddServer({ projectId }: { projectId: string }) {
+  const t = useMessages(codeMessages)
   const client = useQueryClient()
   const empty = { id: '', command: '', args: '', extensions: '' }
   const [form, setForm] = useState(empty)
@@ -171,15 +177,15 @@ function AddServer({ projectId }: { projectId: string }) {
   })
   const submit = (event: SyntheticEvent) => { event.preventDefault(); add.mutate() }
   return (
-    <form aria-label="Add a server" onSubmit={submit} className="space-y-3 rounded-lg border border-border p-4">
-      <h2 className="text-sm font-medium">Add a server</h2>
-      <label className="grid gap-1 text-sm">Server id<Input value={form.id} onChange={set('id')} /></label>
-      <label className="grid gap-1 text-sm">Command<Input value={form.command} onChange={set('command')} /></label>
-      <label className="grid gap-1 text-sm">Arguments<Input value={form.args} onChange={set('args')} /></label>
-      <label className="grid gap-1 text-sm">Extensions (comma-separated)<Input value={form.extensions} placeholder=".ts, .tsx" onChange={set('extensions')} /></label>
-      <p className="text-xs text-muted-foreground">A server you add runs on your machine on your responsibility.</p>
+    <form aria-label={t('addServerTitle')} onSubmit={submit} className="space-y-3 rounded-lg border border-border p-4">
+      <h2 className="text-sm font-medium">{t('addServerTitle')}</h2>
+      <label className="grid gap-1 text-sm">{t('serverId')}<Input dir="ltr" value={form.id} onChange={set('id')} /></label>
+      <label className="grid gap-1 text-sm">{t('command')}<Input dir="ltr" value={form.command} onChange={set('command')} /></label>
+      <label className="grid gap-1 text-sm">{t('arguments')}<Input dir="ltr" value={form.args} onChange={set('args')} /></label>
+      <label className="grid gap-1 text-sm">{t('extensions')}<Input dir="ltr" value={form.extensions} placeholder=".ts, .tsx" onChange={set('extensions')} /></label>
+      <p className="text-xs text-muted-foreground">{t('responsibility')}</p>
       {add.error && <ErrorLine error={add.error} />}
-      <Button type="submit" disabled={add.isPending}>Add server</Button>
+      <Button type="submit" disabled={add.isPending}>{t('addServerButton')}</Button>
     </form>
   )
 }

@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { getDesktopPreferences, setDesktopPreferences, type DesktopPreferences } from '@/desktop'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { useMessages } from '@/i18n'
+import { codeMessages } from './code-messages'
 
 export function DesktopPreferencesControls() {
+  const t = useMessages(codeMessages)
   const [preferences, setPreferences] = useState<DesktopPreferences | null>(null)
   const [busy, setBusy] = useState(true)
   const [readFailed, setReadFailed] = useState(false)
@@ -41,20 +44,20 @@ export function DesktopPreferencesControls() {
     } finally { if (generation.current === owner) { locked.current = false; setBusy(false) } }
   }
   const disabled = busy || readFailed || !preferences
-  return <section aria-label="Desktop preferences" className="space-y-4 rounded-lg border border-border p-4">
-    <h2 className="font-medium">This machine</h2>
+  return <section aria-label={t('desktopPreferences')} className="space-y-4 rounded-lg border border-border p-4">
+    <h2 className="font-medium">{t('thisMachine')}</h2>
     {busy && (preferences === null
-      ? <SkeletonContent label="Loading desktop settings…" layout="form" />
-      : <p role="status">Updating desktop settings…</p>)}
+      ? <SkeletonContent label={t('loadingDesktop')} layout="form" />
+      : <p role="status">{t('updatingDesktop')}</p>)}
     <div hidden={preferences === null} className="space-y-4">
-    <label className="flex items-center justify-between gap-3 text-sm">Start AYLUL with Windows
-      <input type="checkbox" role="switch" aria-label="Start AYLUL with Windows" disabled={disabled} checked={preferences?.launchAtLogin ?? false} onChange={event => { void change({ launchAtLogin: event.target.checked }) }} />
+    <label className="flex items-center justify-between gap-3 text-sm">{t('startWithWindows')}
+      <input type="checkbox" role="switch" aria-label={t('startWithWindows')} disabled={disabled} checked={preferences?.launchAtLogin ?? false} onChange={event => { void change({ launchAtLogin: event.target.checked }) }} />
     </label>
-    <label className="flex items-center justify-between gap-3 text-sm">Closing the window hides it to the tray
-      <input type="checkbox" role="switch" aria-label="Closing the window hides it to the tray" disabled={disabled} checked={preferences?.closeToTray ?? false} onChange={event => { void change({ closeToTray: event.target.checked }) }} />
+    <label className="flex items-center justify-between gap-3 text-sm">{t('closeToTray')}
+      <input type="checkbox" role="switch" aria-label={t('closeToTray')} disabled={disabled} checked={preferences?.closeToTray ?? false} onChange={event => { void change({ closeToTray: event.target.checked }) }} />
     </label>
     </div>
-    {changeFailed && <p role="alert">Could not change this setting.</p>}
-    {readFailed && <div className="space-y-3"><p role="alert">Could not load desktop settings.</p><Button type="button" variant="outline" disabled={busy} onClick={() => { void retry() }}>Retry desktop settings</Button></div>}
+    {changeFailed && <p role="alert">{t('changeFailed')}</p>}
+    {readFailed && <div className="space-y-3"><p role="alert">{t('loadFailed')}</p><Button type="button" variant="outline" disabled={busy} onClick={() => { void retry() }}>{t('retryDesktop')}</Button></div>}
   </section>
 }
