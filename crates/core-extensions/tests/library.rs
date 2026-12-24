@@ -1751,7 +1751,9 @@ async fn an_add_on_opens_only_for_its_role_with_only_its_own_secret() {
 
     // The browser the person has open takes the place of one of the agent's own.
     let choice = choice(AddOnRole::Designer);
-    let set = w.extensions.set_add_on("web".into(), &project, "playwright", choice);
+    let set = w
+        .extensions
+        .set_add_on("web".into(), &project, "playwright", choice);
     set.await.unwrap();
     let there = Some("http://127.0.0.1:9222");
     let opened = w.extensions.opened_add_ons(

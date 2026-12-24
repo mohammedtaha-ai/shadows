@@ -53,7 +53,11 @@ impl DesktopRuntime {
                 runtime_id: uuid::Uuid::new_v4().to_string(),
                 configuration_id: launch.configuration_id.clone(),
             },
-            token: format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple()),
+            token: format!(
+                "{}{}",
+                uuid::Uuid::new_v4().simple(),
+                uuid::Uuid::new_v4().simple()
+            ),
         })
     }
     pub fn identity(&self) -> RuntimeIdentity {

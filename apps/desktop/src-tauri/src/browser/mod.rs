@@ -13,7 +13,9 @@ use std::{
     time::Duration,
 };
 use tauri::{
-    webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, PermissionResponse, WebviewBuilder},
+    webview::{
+        DownloadEvent, NewWindowResponse, PageLoadEvent, PermissionResponse, WebviewBuilder,
+    },
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, Webview, WebviewUrl,
 };
 
@@ -220,64 +222,67 @@ impl Browser {
         Ok(self.view())
     }
 
-    fn builder(self: &Arc<Self>, app: &AppHandle, id: u32, url: url::Url) -> WebviewBuilder<tauri::Wry> {
+    fn builder(
+        self: &Arc<Self>,
+        app: &AppHandle,
+        id: u32,
+        url: url::Url,
+    ) -> WebviewBuilder<tauri::Wry> {
         let browser = Arc::downgrade(self);
         let going = browser.clone();
         let (opener, opening) = (app.clone(), browser.clone());
         let titled = browser.clone();
         let loaded = browser.clone();
         let fetched = browser.clone();
-        let mut builder =
-            WebviewBuilder::new(format!("browser-{id}"), WebviewUrl::External(url))
-                .data_directory(self.data.clone())
-                .on_navigation(move |url| {
-                    going
-                        .upgrade()
-                        .is_some_and(|browser| address::allowed(url, browser.core().as_deref()))
-                })
-                // Shadows' own files are not served to these pages, not even in a frame.
-                .on_web_resource_request(|_, response| {
-                    *response.status_mut() = tauri::http::StatusCode::FORBIDDEN;
-                    *response.body_mut() = std::borrow::Cow::Borrowed(b"");
-                })
-                .on_new_window(move |url, _| {
-                    if let Some(browser) = opening.upgrade() {
-                        let app = opener.clone();
-                        tauri::async_runtime::spawn(async move {
-                            let _ = browser.open(&app, url.as_str()).await;
-                        });
-                    }
-                    NewWindowResponse::Deny
-                })
-                .on_document_title_changed(move |webview, title| {
-                    if let Some(browser) = titled.upgrade() {
-                        browser.edit_tab(webview.app_handle(), id, |tab| {
-                            tab.title = title.chars().take(300).collect();
-                        });
-                    }
-                })
-                .on_page_load(move |webview, page| {
-                    let Some(browser) = loaded.upgrade() else {
-                        return;
-                    };
-                    let loading = matches!(page.event(), PageLoadEvent::Started);
-                    let url = page.url().to_string();
-                    browser.edit_tab(webview.app_handle(), id, |tab| {
-                        tab.url = url;
-                        tab.loading = loading;
+        let mut builder = WebviewBuilder::new(format!("browser-{id}"), WebviewUrl::External(url))
+            .data_directory(self.data.clone())
+            .on_navigation(move |url| {
+                going
+                    .upgrade()
+                    .is_some_and(|browser| address::allowed(url, browser.core().as_deref()))
+            })
+            // Shadows' own files are not served to these pages, not even in a frame.
+            .on_web_resource_request(|_, response| {
+                *response.status_mut() = tauri::http::StatusCode::FORBIDDEN;
+                *response.body_mut() = std::borrow::Cow::Borrowed(b"");
+            })
+            .on_new_window(move |url, _| {
+                if let Some(browser) = opening.upgrade() {
+                    let app = opener.clone();
+                    tauri::async_runtime::spawn(async move {
+                        let _ = browser.open(&app, url.as_str()).await;
                     });
-                })
-                .on_permission_request(|_, _| PermissionResponse::Deny)
-                .on_download(move |webview, event| {
-                    if let (Some(browser), DownloadEvent::Requested { .. }) =
-                        (fetched.upgrade(), event)
-                    {
-                        browser.change(webview.app_handle(), |inner| {
-                            inner.notice = Some("download");
-                        });
-                    }
-                    false
+                }
+                NewWindowResponse::Deny
+            })
+            .on_document_title_changed(move |webview, title| {
+                if let Some(browser) = titled.upgrade() {
+                    browser.edit_tab(webview.app_handle(), id, |tab| {
+                        tab.title = title.chars().take(300).collect();
+                    });
+                }
+            })
+            .on_page_load(move |webview, page| {
+                let Some(browser) = loaded.upgrade() else {
+                    return;
+                };
+                let loading = matches!(page.event(), PageLoadEvent::Started);
+                let url = page.url().to_string();
+                browser.edit_tab(webview.app_handle(), id, |tab| {
+                    tab.url = url;
+                    tab.loading = loading;
                 });
+            })
+            .on_permission_request(|_, _| PermissionResponse::Deny)
+            .on_download(move |webview, event| {
+                if let (Some(browser), DownloadEvent::Requested { .. }) = (fetched.upgrade(), event)
+                {
+                    browser.change(webview.app_handle(), |inner| {
+                        inner.notice = Some("download");
+                    });
+                }
+                false
+            });
         #[cfg(target_os = "macos")]
         {
             // macOS keeps a profile by its name, not by a folder.
@@ -470,7 +475,10 @@ impl Browser {
         let mut element = None;
         while tokio::time::Instant::now() < until && self.inner.lock().unwrap().picking == turn {
             tokio::time::sleep(Duration::from_millis(120)).await;
-            let read = Self::ask(&webview, "window.__shadowsPick ? window.__shadowsPick.read() : null");
+            let read = Self::ask(
+                &webview,
+                "window.__shadowsPick ? window.__shadowsPick.read() : null",
+            );
             // Null when the page left for another: there is nothing to choose any more.
             let Some(state) = read.await.filter(serde_json::Value::is_object) else {
                 break;

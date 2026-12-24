@@ -19980,16 +19980,6 @@
           "204": {
             "description": "Known until it closes or the daemon stops"
           },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": ""
-          },
           "403": {
             "content": {
               "application/json": {
@@ -20009,6 +19999,16 @@
               }
             },
             "description": "RUNTIME_NOT_CONFIGURED"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": ""
           },
           "503": {
             "content": {

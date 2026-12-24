@@ -46,7 +46,7 @@ pub struct DesktopBrowser {
     put, path = "/api/desktop/browser", tag = "meta", request_body = DesktopBrowser,
     responses(
         (status = 204, description = "Known until it closes or the daemon stops"),
-        (status = 400, body = ErrorBody),
+        (status = 422, body = ErrorBody),
         (status = 403, description = "Not this daemon's own desktop", body = ErrorBody),
         (status = 404, description = "RUNTIME_NOT_CONFIGURED", body = ErrorBody)
     )
@@ -63,7 +63,9 @@ pub(super) async fn desktop_browser(
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "));
     if given != Some(token.as_str()) {
-        return Err(Failure::origin_refused("only this daemon's own desktop says this"));
+        return Err(Failure::origin_refused(
+            "only this daemon's own desktop says this",
+        ));
     }
     let endpoint = browser.endpoint.as_deref();
     if !state.core.harness().set_desktop_browser(endpoint) {

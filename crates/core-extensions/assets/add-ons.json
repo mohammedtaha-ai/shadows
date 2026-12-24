@@ -9,7 +9,7 @@
     "run": { "program": "npx", "args": ["-y", "@playwright/mcp@latest", "--isolated"] },
     "in_open_browser": {
       "args": ["-y", "@playwright/mcp@latest", "--cdp-endpoint"],
-      "use": "The browser open in Shadows: the person sees the pages you use, and you see theirs. Open a new tab for your own work and leave their tabs as they are unless they ask. Look at a screen after you build or change it."
+      "use": "The browser open in Shadows: the person sees the pages you use, and you see theirs. Leave their tabs as they are unless they ask, and work in one of your own: if the browser refuses a new tab, run `window.open('<address>')` in a page and it opens there. Look at a screen after you build or change it."
     },
     "needs": [{ "program": "npx", "install": "Install Node.js from https://nodejs.org" }],
     "roles": ["planner", "designer", "executor", "aylul"],

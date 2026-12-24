@@ -387,9 +387,12 @@ impl Extensions {
             };
             let missing = entry.missing();
             let server = if missing.is_empty() {
-                let (command, args) = entry.command(choice, folder, data, browser).map_err(|error| {
-                    ExtensionsError::Invalid(format!("{}: {error}", entry.name))
-                })?;
+                let (command, args) =
+                    entry
+                        .command(choice, folder, data, browser)
+                        .map_err(|error| {
+                            ExtensionsError::Invalid(format!("{}: {error}", entry.name))
+                        })?;
                 let network = std::env::vars()
                     .filter(|(name, _)| NETWORK.contains(&name.to_ascii_uppercase().as_str()));
                 let secrets = entry

@@ -184,7 +184,13 @@ pub fn install_adapter(root: &Path) -> Result<(), Failure> {
     // The optional packages are copies of Claude Code; the person's own is used.
     let done = quiet(&node)
         .arg(npm)
-        .args(["ci", "--omit=optional", "--ignore-scripts", "--no-audit", "--no-fund"])
+        .args([
+            "ci",
+            "--omit=optional",
+            "--ignore-scripts",
+            "--no-audit",
+            "--no-fund",
+        ])
         .current_dir(&home)
         .stdout(Stdio::null())
         .status()
@@ -205,4 +211,37 @@ fn quiet(program: &Path) -> Command {
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
     command
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn found_programs_make_a_configuration_without_typed_paths() {
+        let root = tempfile::tempdir().unwrap();
+        let program = std::env::current_exe().unwrap();
+        let found = |id, path| FoundProgram {
+            id,
+            name: id,
+            path,
+            version: None,
+            required: true,
+            install: "",
+        };
+        let mut all = Found {
+            programs: ["shadows", "node", "claude", "adapter"]
+                .map(|id| found(id, Some(program.clone())))
+                .into(),
+            codex_home: root.path().join("codex-home"),
+            codex_signed_in: false,
+        };
+        let made = all.configuration(root.path()).unwrap();
+        assert!(made.normalized().is_ok());
+        all.programs[2].path = None;
+        assert_eq!(
+            all.configuration(root.path()).err(),
+            Some("core_programs_missing")
+        );
+    }
 }

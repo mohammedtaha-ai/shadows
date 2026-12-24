@@ -2,12 +2,12 @@
 //! Other systems have no store here yet, so an account sign-in says it cannot be kept.
 use super::random;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+#[cfg(windows)]
+use std::ptr;
 use std::{
     io::{self, Read, Write},
     path::Path,
 };
-#[cfg(windows)]
-use std::ptr;
 #[cfg(windows)]
 use windows_sys::Win32::{Foundation::LocalFree, Security::Cryptography::*};
 

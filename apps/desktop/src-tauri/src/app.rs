@@ -1,6 +1,7 @@
 //! Native owner assembly and lifetime.
 use crate::{
-    app_paths, auth, browser, core_connection, desktop_preferences, navigation, presence, sidecar, windows,
+    app_paths, auth, browser, core_connection, desktop_preferences, navigation, presence, sidecar,
+    windows,
 };
 use std::sync::Arc;
 use tauri::{Emitter, Manager};

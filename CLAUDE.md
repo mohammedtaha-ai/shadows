@@ -59,6 +59,7 @@ servers through `shadows-lsp`, and what each file defines through `shadows-index
 | `shadows-index` | What one source file defines, by grammar. No database, no project. |
 | `shadows-lsp` | One language server's process and its requests (through `shadows-process`) |
 | `shadows-process` | `tokio::process` / `process-wrap` |
+| `shadows-setup` | Finding Node, Claude Code, Codex and the adapter on this machine; the desktop uses it too |
 
 ## Code structure
 

@@ -283,7 +283,7 @@ async fn the_desktop_names_its_open_browser_with_the_receipts_token() {
     assert_eq!(put("guess".into(), here).await.unwrap().status(), 403);
     assert_eq!(put(token.clone(), here).await.unwrap().status(), 204);
     let elsewhere = put(token, "http://browser.example:9222").await.unwrap();
-    assert_eq!(elsewhere.status(), 400);
+    assert_eq!(elsewhere.status(), 422);
 }
 
 #[test]

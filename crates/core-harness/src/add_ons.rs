@@ -32,14 +32,7 @@ impl AddOns {
         let browser = self.browser.endpoint().await;
         let opened = match self
             .extensions
-            .opened_add_ons(
-                project,
-                role,
-                folder,
-                &self.data,
-                browser.as_deref(),
-                value,
-            )
+            .opened_add_ons(project, role, folder, &self.data, browser.as_deref(), value)
             .await
         {
             Ok(opened) => opened,

@@ -60,7 +60,13 @@ impl Machine {
         // A link in a `bin` folder is followed to the program. Not on Windows, where the answer
         // is a verbatim path that Node does not take.
         let beside = std::env::current_exe()
-            .and_then(|exe| if cfg!(windows) { Ok(exe) } else { exe.canonicalize() })
+            .and_then(|exe| {
+                if cfg!(windows) {
+                    Ok(exe)
+                } else {
+                    exe.canonicalize()
+                }
+            })
             .unwrap_or_default();
         let shadows = data.iter().cloned();
         let shadows = shadows.chain(beside.ancestors().skip(1).map(Path::to_path_buf));
@@ -145,7 +151,9 @@ impl Machine {
                 self.below("APPDATA", &["fnm/node-versions"]),
                 "installation",
             ));
-            places.extend(self.below_home(&["scoop/apps/nodejs-lts/current", "scoop/apps/nodejs/current"]));
+            places.extend(
+                self.below_home(&["scoop/apps/nodejs-lts/current", "scoop/apps/nodejs/current"]),
+            );
             return places;
         }
         let mut places = common();
@@ -308,7 +316,10 @@ mod tests {
         let here = project.to_str().unwrap();
         for path in [here, ".", "", &format!("{here}/../project")] {
             let found = machine(root.path(), path).find(Program::Claude);
-            assert!(found.is_none_or(|found| !found.starts_with(&project)), "{path}");
+            assert!(
+                found.is_none_or(|found| !found.starts_with(&project)),
+                "{path}"
+            );
         }
     }
 
@@ -324,7 +335,12 @@ mod tests {
         assert_eq!(machine.find(Program::Claude), Some(claude));
         assert_eq!(machine.find(Program::Adapter), Some(adapter));
         for version in ["v9.1.0", "v22.3.0", "v22.10.0"] {
-            program(&home.join(".nvm/versions/node").join(version).join("bin/node"));
+            program(
+                &home
+                    .join(".nvm/versions/node")
+                    .join(version)
+                    .join("bin/node"),
+            );
         }
         let first = newest(vec![home.join(".nvm/versions/node")], "bin/node");
         assert!(first[0].ends_with("v22.10.0/bin/node"));

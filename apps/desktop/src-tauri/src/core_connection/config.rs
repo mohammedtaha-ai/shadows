@@ -54,8 +54,14 @@ impl LaunchConfig {
             *path = fs::canonicalize(&*path).map_err(|_| "core_path_invalid")?;
         }
         // Codex is an extra: one that went away does not stop Shadows.
-        let codex = self.codex.take().filter(|path| path.is_absolute() && path.is_file());
-        let home = self.codex_home.take().filter(|path| path.is_absolute() && path.is_dir());
+        let codex = self
+            .codex
+            .take()
+            .filter(|path| path.is_absolute() && path.is_file());
+        let home = self
+            .codex_home
+            .take()
+            .filter(|path| path.is_absolute() && path.is_dir());
         (self.codex, self.codex_home) = codex.zip(home).unzip();
         self.origin = format!("http://{socket}");
         self.configuration_id.clear();
