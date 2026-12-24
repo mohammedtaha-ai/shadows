@@ -279,8 +279,12 @@ impl ProjectState {
                     .outcomes(project, parent.as_ref(), after.as_ref())
                     .await?;
                 for outcome in page.items {
-                    outcomes
-                        .push(json!({"outcome_id": outcome.id, "title": outcome.content.title}));
+                    let mut row =
+                        json!({"outcome_id": outcome.id, "title": outcome.content.title});
+                    if !outcome.content.built_from.is_empty() {
+                        row["works_already"] = json!(true);
+                    }
+                    outcomes.push(row);
                     parents.push_back(Some(outcome.id));
                 }
                 after = page.next;

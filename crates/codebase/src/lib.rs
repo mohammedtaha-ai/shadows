@@ -9,7 +9,8 @@
 //! commands, `inventory` the paged file list, `inputs` the real-path check
 //! of a project path, `symbols` the questions the symbol index answers, `imports`
 //! which file uses which, by its imports (`resolve` finds the file a name stands
-//! for, with the project's own `settings`), `lsp` the language servers.
+//! for, with the project's own `settings`), `size` how much there is and its areas, `lsp`
+//! the language servers.
 
 mod active;
 mod content;
@@ -23,6 +24,7 @@ mod resolve;
 mod scan;
 mod scope;
 mod settings;
+mod size;
 mod source;
 mod store;
 mod symbols;
@@ -41,6 +43,7 @@ pub use model::{
     Survey, SurveyFolder, SymbolHits, SymbolMatch, SymbolQuery, TextImports,
 };
 pub use scope::Asker;
+pub use size::{CodeArea, CodeSize, LanguageCount};
 
 mod error;
 pub use error::CodebaseError;

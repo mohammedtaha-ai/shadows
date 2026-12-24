@@ -281,8 +281,7 @@ async fn an_external_agent_approves_its_own_map_and_roadmap() {
                     content: shadows_core::OutcomeContent {
                         title: "Login".into(),
                         intended_result: "Login works".into(),
-                        acceptance: vec!["Login is accepted".into()],
-                    },
+                        acceptance: vec!["Login is accepted".into()], built_from: vec![] },
                     parts: parts.clone(),
                 }],
                 outcome_id: None,

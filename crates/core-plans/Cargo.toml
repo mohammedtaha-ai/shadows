@@ -16,6 +16,7 @@ core-db = { path = "../core-db" }
 codebase = { path = "../codebase" }
 core-design = { path = "../core-design" }
 core-grants = { path = "../core-grants" }
+core-intake = { path = "../core-intake" }
 core-operations = { path = "../core-operations" }
 core-standards = { path = "../core-standards" }
 core-projects = { path = "../core-projects" }

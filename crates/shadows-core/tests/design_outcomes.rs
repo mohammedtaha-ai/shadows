@@ -53,8 +53,7 @@ fn outcome(id: &OutcomeId, parent: Option<&OutcomeId>, title: &str) -> DesignOp 
         content: OutcomeContent {
             title: title.into(),
             intended_result: " دخول آمن ".into(),
-            acceptance: vec!["المستخدم يدخل".into(), "يمكنه الخروج".into()],
-        },
+            acceptance: vec!["المستخدم يدخل".into(), "يمكنه الخروج".into()], built_from: vec![] },
     }
 }
 fn part(id: &PartId, title: &str) -> DesignOp {
@@ -238,8 +237,7 @@ async fn outcome_spans_parts_without_copying_them() {
                         content: OutcomeContent {
                             title: "must rollback".into(),
                             intended_result: "".into(),
-                            acceptance: vec![]
-                        }
+                            acceptance: vec![], built_from: vec![] }
                     },
                     DesignOp::OutcomePartPut {
                         outcome: o.clone(),

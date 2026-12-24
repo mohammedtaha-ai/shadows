@@ -15,6 +15,20 @@ impl DesignStore {
     }
 }
 impl crate::Design {
+    /// The approved revisions of the project's map and roadmap; 0 where none was approved.
+    pub async fn approved_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<(i64, i64), StorageError> {
+        let row: Option<(i64, i64)> = sqlx::query_as(
+            "SELECT map_revision, roadmap_revision FROM design_workspace WHERE project_id=?",
+        )
+        .bind(project.as_str())
+        .fetch_optional(conn)
+        .await?;
+        Ok(row.unwrap_or_default())
+    }
+
     pub async fn stage_view_in(
         tx: &mut sqlx::SqliteConnection,
         project: &ProjectId,

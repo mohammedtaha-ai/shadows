@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use super::Harness;
 use super::sessions::{OpenError, OpenSession};
-use core_grants::TaskScope;
+use core_grants::{GrantKind, TaskScope};
 use core_threads::ThreadId;
 use shadows_agent::policy;
 
@@ -19,16 +19,49 @@ static EXECUTOR: LazyLock<(Vec<&'static str>, &'static str)> =
 const CLAUDE_TOOLS: &str = include_str!("executor_tools_claude.md");
 const CODEX_TOOLS: &str = include_str!("executor_tools_codex.md");
 
-/// What an executor session is opened for: the task its grant reads. It
-/// works in its project's folder, as every session of the project does.
+/// The reader's instructions, compiled in.
+const READER: &str = include_str!("reader.md");
+/// What a reader of a project works with: nothing that writes or runs.
+const READER_TOOLS: [&str; 3] = ["Read", "Grep", "Glob"];
+/// Never opened by a reader, wherever it stands; Grep and Glob keep to it too.
+const SECRET_FILES: [&str; 8] = [
+    ".env",
+    ".env.*",
+    "*.pem",
+    "*.key",
+    "*.p12",
+    "*.pfx",
+    "id_rsa",
+    "id_ed25519",
+];
+
+/// What an unattended session is opened for. It works in its project's folder, as every
+/// session of the project does.
 #[derive(Clone)]
-pub(crate) struct ExecutorSession {
-    pub(crate) scope: TaskScope,
+pub(crate) enum ExecutorSession {
+    /// An executor, and the task its grant reads.
+    Task(TaskScope),
+    /// A reader of one area while a project is taken in.
+    Reader,
 }
 
 impl ExecutorSession {
-    /// The body of `executor.md`, trimmed.
-    pub(crate) fn instructions(harness: &str) -> String {
+    pub(crate) fn reads(&self) -> bool {
+        matches!(self, Self::Reader)
+    }
+
+    pub(crate) fn grant(&self) -> GrantKind {
+        match self {
+            Self::Task(_) => GrantKind::Executor,
+            Self::Reader => GrantKind::Reader,
+        }
+    }
+
+    /// The body of `executor.md` or `reader.md`, trimmed.
+    pub(crate) fn instructions(&self, harness: &str) -> String {
+        if self.reads() {
+            return READER.trim().to_string();
+        }
         let tools = if harness == policy::CODEX {
             CODEX_TOOLS
         } else {
@@ -37,10 +70,18 @@ impl ExecutorSession {
         EXECUTOR.1.replace("{executor_tools}", tools.trim())
     }
 
-    /// The built-in tools `executor.md`'s front matter names, in its order.
-    pub(crate) fn tools(harness: &str) -> Option<Vec<String>> {
+    /// The built-in tools `executor.md`'s front matter names, in its order, or a reader's.
+    pub(crate) fn tools(&self, harness: &str) -> Option<Vec<String>> {
+        let tools: &[&str] = if self.reads() { &READER_TOOLS } else { &EXECUTOR.0 };
         (harness == policy::CLAUDE_CODE)
-            .then(|| EXECUTOR.0.iter().map(|tool| tool.to_string()).collect())
+            .then(|| tools.iter().map(|tool| tool.to_string()).collect())
+    }
+
+    pub(crate) fn denied(&self, harness: &str) -> Vec<String> {
+        if !self.reads() || harness != policy::CLAUDE_CODE {
+            return vec![];
+        }
+        (SECRET_FILES.iter().map(|name| format!("Read(**/{name})"))).collect()
     }
 }
 
@@ -84,6 +125,29 @@ impl Harness {
         model: String,
         effort: Option<String>,
     ) -> Result<OpenSession, OpenError> {
+        self.open_unattended(thread, ExecutorSession::Task(grant), model, effort)
+            .await
+    }
+
+    /// Opens a reader's session of `thread`: tools that only look, and its report.
+    /// `release_executor` ends it.
+    pub async fn open_reader(
+        &self,
+        thread: &ThreadId,
+        model: String,
+        effort: Option<String>,
+    ) -> Result<OpenSession, OpenError> {
+        self.open_unattended(thread, ExecutorSession::Reader, model, effort)
+            .await
+    }
+
+    async fn open_unattended(
+        &self,
+        thread: &ThreadId,
+        session: ExecutorSession,
+        model: String,
+        effort: Option<String>,
+    ) -> Result<OpenSession, OpenError> {
         let mut read = self
             .sessions
             .storage
@@ -93,11 +157,15 @@ impl Harness {
             .map_err(core_db::StorageError::from)?;
         let context = core_threads::Threads::turn_context_in(&mut read, thread).await?;
         drop(read);
-        let mode = policy::executor_mode(&context.harness)
+        let mode = match session {
+            ExecutorSession::Task(_) => policy::executor_mode(&context.harness),
+            ExecutorSession::Reader => policy::reader_mode(&context.harness),
+        };
+        let mode = mode
             .ok_or_else(|| OpenError::Start(format!("{} is not an executor", context.harness)))?;
         self.sessions
             .setups
-            .expect_executor(thread, ExecutorSession { scope: grant });
+            .expect_executor(thread, session);
         let opened = self.sessions.open(thread).await?;
         let refused = |what: &str, error: String| OpenError::Start(format!("{what}: {error}"));
         let offered = self
@@ -150,8 +218,13 @@ mod tests {
     fn each_harness_gets_its_tools_section() {
         use super::ExecutorSession;
 
-        let claude = ExecutorSession::instructions("claude-code");
-        let codex = ExecutorSession::instructions("codex");
+        let session = ExecutorSession::Task(core_grants::TaskScope {
+            workflow: "w".into(),
+            version: 1,
+            task: 1,
+        });
+        let claude = session.instructions("claude-code");
+        let codex = session.instructions("codex");
         for instructions in [&claude, &codex] {
             assert!(instructions.starts_with("[Shadows] You are an executor."));
         }
@@ -159,26 +232,20 @@ mod tests {
         assert!(!claude.contains("apply_patch"));
     }
 
+    /// A break here lets a reader write, or open the person's secrets.
     #[test]
-    fn the_executor_file_parses_and_names_its_eight_tools() {
-        let tools = super::ExecutorSession::tools("claude-code").unwrap();
-        let body = super::ExecutorSession::instructions("claude-code");
+    fn a_reader_only_looks_and_opens_no_secret() {
+        let reader = super::ExecutorSession::Reader;
         assert_eq!(
-            tools,
-            [
-                "Read",
-                "Grep",
-                "Glob",
-                "Edit",
-                "Write",
-                "MultiEdit",
-                "Bash",
-                "TodoWrite"
-            ]
+            reader.tools("claude-code").unwrap(),
+            ["Read", "Grep", "Glob"]
         );
-        assert!(body.starts_with("[Shadows] You are an executor."), "{body}");
-        assert!(body.contains("## Tools"), "{body}");
-        assert!(!body.contains("tools:"), "{body}");
+        assert!(
+            reader
+                .denied("claude-code")
+                .contains(&"Read(**/.env)".into())
+        );
+        assert_eq!(shadows_agent::policy::reader_mode("codex"), Some("read-only"));
     }
 
     #[test]

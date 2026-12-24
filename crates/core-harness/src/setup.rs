@@ -183,9 +183,13 @@ impl Setups {
         harness: &str,
         cwd: &Path,
     ) -> Result<SessionSetup, String> {
+        let reads = matches!(self.executor_for_open(thread, kind)?, Some(e) if e.reads());
         let mut setup = self
             .for_role(thread, project, kind, design_offer, harness, cwd)
             .await?;
+        if reads {
+            return Ok(setup);
+        }
         let role = match (kind, design_offer) {
             (ThreadKind::Executor, _) => AddOnRole::Executor,
             (_, Some(_)) => AddOnRole::Designer,
@@ -342,6 +346,7 @@ impl Setups {
             tools: (!full).then_some(tools),
             setting_sources: None,
             permissions: vec![],
+            denied: vec![],
             plugins,
             skills: skills.filter(|_| !full),
             claude_agent: None,
@@ -486,7 +491,8 @@ impl Setups {
         executor: ExecutorSession,
         harness: &str,
     ) -> Result<SessionSetup, String> {
-        let full = {
+        // A reader is held to its few tools whatever the project lets its agents use.
+        let full = !executor.reads() && {
             let mut read = self
                 .storage
                 .reader()
@@ -501,16 +507,22 @@ impl Setups {
         let (grant, mcp) = match &self.mcp_url {
             Some(url) => {
                 let (thread, project) = (thread.clone(), project.clone());
-                let scope = executor.scope.clone();
+                let executor = executor.clone();
                 let (grant, token) = self
                     .storage
                     .write_txn(move |conn| {
                         Box::pin(async move {
                             core_threads::Threads::require_live_in(conn, &thread).await?;
-                            core_grants::Grants::issue_executor_grant_in(
-                                conn, &project, &thread, scope,
-                            )
-                            .await
+                            use core_grants::Grants;
+                            match executor {
+                                ExecutorSession::Task(scope) => {
+                                    Grants::issue_executor_grant_in(conn, &project, &thread, scope)
+                                        .await
+                                }
+                                ExecutorSession::Reader => {
+                                    Grants::issue_reader_grant_in(conn, &project, &thread).await
+                                }
+                            }
                         })
                     })
                     .await
@@ -536,15 +548,16 @@ impl Setups {
         );
         Ok(SessionSetup {
             mcp,
-            append: Some(ExecutorSession::instructions(harness)),
+            append: Some(executor.instructions(harness)),
             directories: vec![],
             allowed_tools: vec![ALLOWED.to_string()],
             full,
-            tools: ExecutorSession::tools(harness).filter(|_| !full),
+            tools: executor.tools(harness).filter(|_| !full),
             // The project's settings and not the person's: an executor carries out one task,
             // and every plugin the person has would ride in each task's context.
             setting_sources: full.then(|| vec!["project".into(), "local".into()]),
             permissions: vec![],
+            denied: executor.denied(harness),
             plugins: vec![],
             skills: None,
             claude_agent: None,

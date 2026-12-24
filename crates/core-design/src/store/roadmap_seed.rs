@@ -88,6 +88,7 @@ impl DesignStore {
                         title: "Delivery fixture outcome".into(),
                         intended_result: "Plans in tests serve a result".into(),
                         acceptance: vec![],
+                        built_from: vec![],
                     })?;
                     let existing: Option<String> = sqlx::query_scalar(
                         "SELECT id FROM design_outcome WHERE project_id=? AND content_json=?
@@ -140,6 +141,7 @@ impl DesignStore {
                         title: "Seeded elements outcome".into(),
                         intended_result: "Exercise tables and screens".into(),
                         acceptance: vec![],
+                        built_from: vec![],
                     };
                     let content = serde_json::to_string(&content)?;
                     let existing: Option<String> = sqlx::query_scalar(

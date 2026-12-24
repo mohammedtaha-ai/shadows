@@ -7,8 +7,8 @@
 
 use std::collections::BTreeMap;
 
-use codebase::{FileUse, IndexState};
-use core_design::{LayerName, ProjectLayout};
+use codebase::{Codebase, FileUse, IndexState};
+use core_design::{LayerName, LayoutLayer, LayoutPart, PartId, ProjectLayout};
 use core_projects::ProjectId;
 use core_standards::{
     Enforce, ExceptionInput, ExceptionState, StandardsError, StructureContent, StructureException,
@@ -56,6 +56,17 @@ pub struct Rewritten {
     pub after: Option<String>,
 }
 
+/// A structure's layers set over the code where somebody says each lives.
+#[derive(Debug, Clone)]
+pub struct Trial {
+    pub violations: Vec<Violation>,
+    /// The project's source files, tests left out, and how many of them a layer holds.
+    pub files: u32,
+    pub placed: u32,
+    /// Places that hold no file, as they were given.
+    pub empty: Vec<String>,
+}
+
 impl Violation {
     /// `path:line imports …`, with both layers and what is allowed: what an agent
     /// reads to fix it.
@@ -100,6 +111,77 @@ impl CodeRecord {
         let mut found = rules.judge(&self.code.imports(project).await?.found);
         found.retain(|v| v.exception.is_none());
         Ok(Some(found))
+    }
+
+    /// How many source files a layer of the project's map holds, of how many there are,
+    /// tests left out.
+    pub async fn placed(&self, project: &ProjectId) -> Result<(u32, u32), CodeRecordError> {
+        let layout = self.design.layout(project).await?;
+        Ok(held(&layout, self.code.definitions(project).await?.keys()))
+    }
+
+    /// What would break `content` were each of its layers (`kind.layer`) where `places`
+    /// says: a project with no map yet, measured against a structure before it is chosen.
+    pub async fn violations_at(
+        &self,
+        project: &ProjectId,
+        content: &StructureContent,
+        places: &[(LayerName, String)],
+    ) -> Result<Trial, CodeRecordError> {
+        let parts = (content.parts.iter())
+            .map(|kind| LayoutPart {
+                id: PartId::generate(),
+                parent: None,
+                title: kind.name.clone(),
+                kind: Some(kind.name.clone()),
+                folder: String::new(),
+                grouping: false,
+                holds: kind.holds.clone(),
+                layers: (places.iter())
+                    .filter(|(name, _)| name.part == kind.name)
+                    .filter_map(|(name, place)| {
+                        let layer = kind.layers.iter().find(|layer| layer.id == name.layer)?;
+                        Some(LayoutLayer {
+                            id: layer.id.clone(),
+                            role: layer.role.clone(),
+                            place: Some(place.trim_matches('/').to_string()),
+                            not_used: None,
+                            may_use: layer.may_use.clone(),
+                            foreign: false,
+                        })
+                    })
+                    .collect(),
+                rules: Vec::new(),
+            })
+            .collect();
+        let layout = ProjectLayout {
+            map_revision: 0,
+            standards_base: 0,
+            standards_additions: None,
+            held: Vec::new(),
+            parts,
+        };
+        let known = self.code.definitions(project).await?;
+        let holds = |place: &str, path: &str| {
+            let place = place.trim_matches('/').to_lowercase();
+            (path.to_lowercase().strip_prefix(&place))
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        };
+        let empty = (places.iter())
+            .filter(|(_, place)| !place.contains('{') && !known.keys().any(|p| holds(place, p)))
+            .map(|(name, place)| format!("{name} at {place}"))
+            .collect();
+        let (placed, files) = held(&layout, known.keys());
+        let rules = Rules {
+            layout,
+            exceptions: Vec::new(),
+        };
+        Ok(Trial {
+            violations: rules.judge(&self.code.imports(project).await?.found),
+            files,
+            placed,
+            empty,
+        })
     }
 
     /// The violations `files` hold now and did not before, none the person
@@ -175,6 +257,14 @@ impl CodeRecord {
             exceptions: self.standards.exceptions(project).await?,
         })
     }
+}
+
+fn held<'p>(layout: &ProjectLayout, paths: impl Iterator<Item = &'p String>) -> (u32, u32) {
+    paths
+        .filter(|path| Codebase::reads_symbols(path) && !Codebase::is_test(path))
+        .fold((0, 0), |(held, all), path| {
+            (held + u32::from(layout.layer_of(path).is_some()), all + 1)
+        })
 }
 
 /// What an import or a path ends with, without an extension: `db` for `../data/db.js`,

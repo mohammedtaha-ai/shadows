@@ -20,6 +20,23 @@ pub struct HarnessCatalog {
     pub models: Vec<CatalogModel>,
 }
 
+impl HarnessCatalog {
+    /// What of a model and an effort it does not offer, as `setting: value`; None when an
+    /// unattended session can run on them.
+    pub fn refusal(&self, model: &str, effort: Option<&str>) -> Option<String> {
+        let Some(found) = self.models.iter().find(|m| m.id == model) else {
+            return Some(format!("model: {model}"));
+        };
+        match effort {
+            None if !found.efforts.is_empty() => Some("effort: required".into()),
+            Some(id) if !found.efforts.iter().any(|e| e.id == id && e.enabled) => {
+                Some(format!("effort: {id}"))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// The model and effort last chosen for this harness.
 #[derive(serde::Serialize, utoipa::ToSchema)]
 #[schema(description = include_str!("schema_descriptions/preferences.txt").replace("\r\n", "\n"))]

@@ -337,6 +337,14 @@ impl Plans {
             })
     }
 
+    /// Whether the project was ever planned here, an archived plan included.
+    pub async fn planned_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+    ) -> Result<bool, StorageError> {
+        store::PlansStore::planned_in(conn, project).await
+    }
+
     /// `draft_start`: the Planner's in its own thread, an external agent's
     /// under its `command_id`.
     pub async fn start_draft(
@@ -347,7 +355,7 @@ impl Plans {
         let started = match grant.kind {
             GrantKind::Thread => self.planner_draft(grant, args).await,
             GrantKind::Project => self.external_draft(grant, args).await,
-            GrantKind::Executor | GrantKind::Designer => Err(PlansError::OutsideGrant),
+            GrantKind::Executor | GrantKind::Designer | GrantKind::Reader => Err(PlansError::OutsideGrant),
         };
         match started {
             // A request missing its reason, not an invalid plan.
@@ -374,7 +382,7 @@ impl Plans {
                     .running_for(Scope::own_thread(grant)?)
                     .await?
             }
-            GrantKind::Project | GrantKind::Executor | GrantKind::Designer => None,
+            GrantKind::Project | GrantKind::Executor | GrantKind::Designer | GrantKind::Reader => None,
         };
         let expected = args.expected_revision;
         let params = json!({ "workflow": plan.id, "expected_revision": expected, "ops": args.ops });

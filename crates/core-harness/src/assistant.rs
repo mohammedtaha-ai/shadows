@@ -23,6 +23,7 @@ impl Sessions {
             tools: None,
             setting_sources: Some(vec!["user".into()]),
             permissions: vec![],
+            denied: vec![],
             plugins: vec![],
             skills: None,
             ..SessionSetup::default()

@@ -40,6 +40,15 @@ pub fn executor_mode(kind: &str) -> Option<&'static str> {
     }
 }
 
+/// The mode a reader's session of harness `kind` runs in, unattended: its tools only look.
+/// Codex's sandbox holds it to that; Claude Code is given no other tool.
+pub fn reader_mode(kind: &str) -> Option<&'static str> {
+    match kind {
+        CODEX => Some(CODEX_READ_ONLY),
+        kind => executor_mode(kind),
+    }
+}
+
 /// Every harness Shadows knows, in the order a client lists them.
 pub const KNOWN: [&str; 3] = [CLAUDE_CODE, CODEX, AYLUL];
 

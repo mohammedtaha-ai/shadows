@@ -24,6 +24,7 @@ struct WriterGrantRow {
     thread_id: Option<String>,
     project_id: String,
     designer: bool,
+    reader: bool,
 }
 
 impl GrantsStore {
@@ -49,7 +50,7 @@ impl GrantsStore {
                     core_projects::Projects::require_live_in(conn, &project).await?;
                     let actor = Actor::user(&ctx.principal_id);
                     let (grant, token) =
-                        insert_grant(conn, &project, None, None, actor, &ts).await?;
+                        insert_grant(conn, &project, None, None, false, actor, &ts).await?;
                     CommandContext::record_command(
                         conn,
                         &ctx,
@@ -78,6 +79,7 @@ impl GrantsStore {
             project,
             Some(thread),
             None,
+            false,
             Actor::system(),
             &Storage::now(),
         )
@@ -94,10 +96,19 @@ impl GrantsStore {
             project,
             Some(thread),
             Some(scope),
+            false,
             Actor::system(),
             &Storage::now(),
         )
         .await
+    }
+    pub(super) async fn issue_reader_grant_in(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        thread: &ThreadId,
+    ) -> Result<(Grant, Token), StorageError> {
+        let (actor, ts) = (Actor::system(), Storage::now());
+        insert_grant(conn, project, Some(thread), None, true, actor, &ts).await
     }
     #[cfg(feature = "test-support")]
     pub(super) async fn revoke_grant(
@@ -169,7 +180,7 @@ impl GrantsStore {
                 Box::pin(async move {
                     let live: Vec<GrantRow> = sqlx::query_as(
                         "SELECT id, kind, project_id, thread_id, created_at, revoked_at,
-                scope_workflow, scope_version, scope_task, designer \
+                scope_workflow, scope_version, scope_task, designer, reader \
                         FROM mcp_grant\n                      \
                         WHERE kind IN ('thread', 'executor') AND revoked_at IS NULL \
                         ORDER BY id",
@@ -210,7 +221,7 @@ impl GrantsStore {
     pub(super) async fn grant_for_token(&self, raw: &str) -> Result<Option<Grant>, StorageError> {
         let row: Option<GrantRow> = sqlx::query_as(
             "SELECT id, kind, project_id, thread_id, created_at, revoked_at,
-                scope_workflow, scope_version, scope_task, designer FROM mcp_grant \
+                scope_workflow, scope_version, scope_task, designer, reader FROM mcp_grant \
             WHERE token_hash = ? AND revoked_at IS NULL
               AND NOT EXISTS (SELECT 1 FROM external_connection_project
                               WHERE grant_id = mcp_grant.id)",
@@ -233,7 +244,7 @@ impl GrantsStore {
         }
         let rows: Vec<GrantRow> = sqlx::query_as(
             "SELECT g.id, g.kind, g.project_id, g.thread_id, g.created_at, g.revoked_at,
-                    g.scope_workflow, g.scope_version, g.scope_task, g.designer
+                    g.scope_workflow, g.scope_version, g.scope_task, g.designer, g.reader
                FROM mcp_grant g
                JOIN durable_event e
                  ON e.kind = 'McpGrantIssued' AND e.project_id = g.project_id
@@ -259,12 +270,15 @@ type GrantRow = (
     Option<i64>,
     Option<i64>,
     bool,
+    bool,
 );
 
 fn into_grant(g: GrantRow) -> Result<Grant, StorageError> {
-    let (id, kind, project, thread, created_at, revoked_at, workflow, version, task, designer) = g;
+    let (id, kind, project, thread, created_at, revoked_at, workflow, version, task, designer, reader) =
+        g;
     let kind = match kind.as_str() {
         "thread" if designer => GrantKind::Designer,
+        "thread" if reader => GrantKind::Reader,
         "thread" => GrantKind::Thread,
         "project" => GrantKind::Project,
         "executor" => GrantKind::Executor,
@@ -296,7 +310,7 @@ async fn find_grant(
 ) -> Result<Option<Grant>, StorageError> {
     let row: Option<GrantRow> = sqlx::query_as(
         "SELECT id, kind, project_id, thread_id, created_at, revoked_at,
-                scope_workflow, scope_version, scope_task, designer FROM mcp_grant WHERE \
+                scope_workflow, scope_version, scope_task, designer, reader FROM mcp_grant WHERE \
         id = ?",
     )
     .bind(id.as_str())
@@ -315,6 +329,7 @@ async fn insert_grant(
     project: &ProjectId,
     thread: Option<&ThreadId>,
     scope: Option<TaskScope>,
+    reader: bool,
     actor: Actor,
     ts: &str,
 ) -> Result<(Grant, Token), StorageError> {
@@ -332,8 +347,8 @@ async fn insert_grant(
     let (id, token) = (GrantId::generate(), Token::generate());
     sqlx::query(
         "INSERT INTO mcp_grant (id, kind, thread_id, project_id, token_hash, created_at,
-                                scope_workflow, scope_version, scope_task, designer)
-         VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                scope_workflow, scope_version, scope_task, designer, reader)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     )
     .bind(id.as_str())
     .bind(kind.as_str())
@@ -345,9 +360,14 @@ async fn insert_grant(
     .bind(scope.as_ref().map(|s| s.version))
     .bind(scope.as_ref().map(|s| i64::from(s.task)))
     .bind(designer)
+    .bind(reader)
     .execute(&mut *conn)
     .await?;
-    let role = if designer { GrantKind::Designer } else { kind };
+    let role = match kind {
+        _ if designer => GrantKind::Designer,
+        _ if reader => GrantKind::Reader,
+        kind => kind,
+    };
     let payload = serde_json::json!({ "grant_id": id, "kind": role.as_str() });
     let event = JournalEntry::new("McpGrantIssued", actor).with_project(project.as_str());
     let event = match thread {
@@ -411,7 +431,7 @@ impl Grants {
     ) -> Result<(), StorageError> {
         let live: Vec<GrantRow> = sqlx::query_as(
             "SELECT id, kind, project_id, thread_id, created_at, revoked_at,
-                scope_workflow, scope_version, scope_task, designer FROM mcp_grant
+                scope_workflow, scope_version, scope_task, designer, reader FROM mcp_grant
           WHERE kind = 'project' AND project_id = ? AND revoked_at IS NULL ORDER BY id",
         )
         .bind(project.as_str())
@@ -430,7 +450,7 @@ impl Grants {
     ) -> Result<(), StorageError> {
         let live: Vec<GrantRow> = sqlx::query_as(
             "SELECT id, kind, project_id, thread_id, created_at, revoked_at,
-                scope_workflow, scope_version, scope_task, designer FROM mcp_grant
+                scope_workflow, scope_version, scope_task, designer, reader FROM mcp_grant
           WHERE kind IN ('thread','executor') AND thread_id = ?
             AND revoked_at IS NULL ORDER BY id",
         )
@@ -454,7 +474,7 @@ impl Grants {
             return Ok(());
         };
         let row: WriterGrantRow = sqlx::query_as(
-            "SELECT kind, thread_id, project_id, designer FROM mcp_grant
+            "SELECT kind, thread_id, project_id, designer, reader FROM mcp_grant
              WHERE id = ? AND revoked_at IS NULL",
         )
         .bind(grant.as_str())
@@ -467,6 +487,7 @@ impl Grants {
             } => {
                 row.kind == "thread"
                     && !row.designer
+                    && !row.reader
                     && row.thread_id.as_deref() == Some(own_thread.as_str())
                     && row.project_id == project.as_str()
             }

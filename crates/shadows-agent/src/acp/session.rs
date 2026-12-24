@@ -61,10 +61,16 @@ impl SessionSetup {
         if let Some(agent) = self.claude_agent {
             options.insert("agent".into(), serde_json::json!(agent));
         }
-        if !self.permissions.is_empty() {
+        let mut rules = serde_json::Map::new();
+        for (word, list) in [("allow", &self.permissions), ("deny", &self.denied)] {
+            if !list.is_empty() {
+                rules.insert(word.into(), serde_json::json!(list));
+            }
+        }
+        if !rules.is_empty() {
             options.insert(
                 "settings".into(),
-                serde_json::json!({ "permissions": { "allow": self.permissions } }),
+                serde_json::json!({ "permissions": rules }),
             );
         }
         if !self.plugins.is_empty() {

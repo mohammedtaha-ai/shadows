@@ -3,6 +3,10 @@ use super::{GrantKind, Grants};
 /// Only the Planner may show a plan in a person's conversation.
 const THREAD_TOOLS: &[&str] = &[
     "guide",
+    "intake_get",
+    "intake_run",
+    "intake_report",
+    "intake_choose",
     "structure_list",
     "structure_get",
     "structure_propose",
@@ -82,8 +86,12 @@ const THREAD_TOOLS: &[&str] = &[
 /// map and roadmap proposals, and accept their own decisions, only after the
 /// person said yes in their own conversation. They alone wait for their plans'
 /// attempts with `task_wait`: the Planner is told in its thread.
-const PROJECT_TOOLS: [&str; 66] = [
+const PROJECT_TOOLS: [&str; 70] = [
     "guide",
+    "intake_get",
+    "intake_run",
+    "intake_report",
+    "intake_choose",
     "structure_list",
     "structure_get",
     "vision_approve",
@@ -171,6 +179,9 @@ const EXECUTOR_TOOLS: [&str; 13] = [
     "environment_output",
 ];
 
+/// A reader of one area while a project is taken in: it asks the index and reports.
+const READER_TOOLS: [&str; 3] = ["area_report", "code_where", "code_outline"];
+
 impl Grants {
     pub fn designer_tools(origin: core_threads::DesignOrigin) -> &'static [&'static str] {
         match origin {
@@ -210,6 +221,7 @@ impl Grants {
             GrantKind::Thread => THREAD_TOOLS,
             GrantKind::Project => &PROJECT_TOOLS,
             GrantKind::Executor => &EXECUTOR_TOOLS,
+            GrantKind::Reader => &READER_TOOLS,
             GrantKind::Designer => &[
                 "design_session_report",
                 "design_session_transcript",

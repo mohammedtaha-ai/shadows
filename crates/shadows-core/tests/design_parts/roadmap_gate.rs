@@ -54,8 +54,7 @@ async fn outcomes(core: &AppCore, p: &ProjectId, n: usize) -> Vec<OutcomeId> {
             content: OutcomeContent {
                 title: format!("Outcome {id}"),
                 intended_result: "served".into(),
-                acceptance: vec![],
-            },
+                acceptance: vec![], built_from: vec![] },
         })
         .collect();
     link(core, p, &format!("outcomes-{}", ids[0]), ops)
@@ -326,8 +325,7 @@ async fn hand_outcome_edits_wait_for_the_first_roadmap() {
         content: OutcomeContent {
             title: "Ship".into(),
             intended_result: "shipped".into(),
-            acceptance: vec![],
-        },
+            acceptance: vec![], built_from: vec![] },
     };
     blocked(
         core.plans()

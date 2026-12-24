@@ -282,7 +282,13 @@ impl ProjectState {
                 id,
                 kind: "outcome".into(),
                 title: outcome.content.title.clone(),
-                state: own.and_then(Under::state).unwrap_or(NodeState::Idea),
+                state: own.and_then(Under::state).unwrap_or(
+                    if outcome.content.built_from.is_empty() {
+                        NodeState::Idea
+                    } else {
+                        NodeState::Done
+                    },
+                ),
                 progress: own.and_then(|own| own.progress),
                 reference: GalaxyRef {
                     outcome_id: Some(outcome.id.clone()),
