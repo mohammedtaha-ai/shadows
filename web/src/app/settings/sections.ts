@@ -1,6 +1,7 @@
+import { capabilities } from '@/desktop'
 import { type DesktopSectionId, visibleDesktopSettingsSections } from '@/app/desktop'
 
-export type SectionId = 'account' | 'general' | 'providers' | 'clis' | 'agents' | 'external-agents' | 'code' | 'usage' | 'advanced' | DesktopSectionId
+export type SectionId = 'account' | 'general' | 'providers' | 'clis' | 'agents' | 'external-agents' | 'code' | 'usage' | 'advanced' | 'window' | DesktopSectionId
 export type SectionGroup = 'General' | 'Agents & models' | 'Code' | 'Desktop' | 'More'
 export const GROUPS: readonly SectionGroup[] = ['General', 'Agents & models', 'Code', 'Desktop', 'More']
 
@@ -26,7 +27,8 @@ const SECTIONS: Section[] = [
 
 export function visibleSections(): readonly Section[] {
   const [more, rest] = [SECTIONS.filter(section => section.group === 'More'), SECTIONS.filter(section => section.group !== 'More')]
-  return [...rest, ...visibleDesktopSettingsSections(), ...more]
+  const window: Section[] = capabilities.windowPreferences ? [{ id: 'window', label: 'Window & startup', group: 'Desktop', words: ['tray', 'login'] }] : []
+  return [...rest, ...window, ...visibleDesktopSettingsSections(), ...more]
 }
 
 /** The library was a settings section; its address still opens it, where it now lives. */

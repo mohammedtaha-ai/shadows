@@ -4,7 +4,8 @@ import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { LoaderCircle, SquareTerminal } from 'lucide-react'
 import { projectExecutionsQuery } from '@/api/runs'
-import { NavFold, navLink } from './nav-item'
+import { NavFold } from './nav-item'
+import { navLink } from './nav-row'
 
 const SHOWN = 8
 

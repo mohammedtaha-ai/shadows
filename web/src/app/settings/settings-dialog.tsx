@@ -9,6 +9,7 @@ import { AdvancedSection } from './sections/advanced'
 import { ClisSection } from './sections/clis'
 import { GeneralSection } from './sections/general'
 import { AccountSection } from './sections/account'
+import { DesktopPreferencesControls } from './desktop-preferences'
 import { desktopSettingsSections } from '@/app/desktop'
 import { ProvidersSection } from './sections/providers'
 import { AgentsSection } from './sections/agents'
@@ -21,6 +22,7 @@ import { useCloseSettings, useOpenSettings } from '@/app/navigation'
 const CONTENT: Partial<Record<SectionId, ComponentType<{ onUnsavedChange?: (unsaved: boolean) => void }>>> = {
   general: GeneralSection, account: AccountSection, providers: ProvidersSection, clis: ClisSection, agents: AgentsSection,
   'external-agents': ExternalAgentsSection, usage: UsageSection, code: CodeSection, advanced: AdvancedSection,
+  window: DesktopPreferencesControls,
   ...Object.fromEntries(desktopSettingsSections.map(section => [section.id, section.content])),
 }
 

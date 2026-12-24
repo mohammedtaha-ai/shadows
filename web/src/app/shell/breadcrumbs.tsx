@@ -13,7 +13,7 @@ interface Crumb { key: string; label: string; link?: (content: ReactNode) => Rea
 
 function useCrumbs(): Crumb[] {
   const { pathname, search } = useLocation()
-  const { projectId, workflowId, slug, groupId } = useParams({ strict: false })
+  const { projectId, workflowId, threadId, slug, groupId } = useParams({ strict: false })
   const projects = useQuery(projectsQuery)
   const plan = useQuery({ ...planQuery(workflowId ?? ''), enabled: workflowId !== undefined })
   const agents = useQuery({ ...agentsQuery, enabled: slug !== undefined })
@@ -43,6 +43,8 @@ function useCrumbs(): Crumb[] {
   }
   const found = pageAt(pathname, (search as { view?: string }).view)
   if (found !== undefined) return [...crumbs, { key: 'group', label: found.group.label }, { key: 'page', label: found.page.label }]
+  // A conversation names itself in the bar once it is read.
+  if (threadId !== undefined) return [...crumbs, { key: 'page', label: 'Conversation' }]
   const own = pathname.slice(`/projects/${projectId}/`.length)
   const named: Record<string, string> = {
     '': 'Overview', new: 'New conversation', waiting: 'Waiting for you', settings: 'Project settings', galaxy: 'Galaxy',

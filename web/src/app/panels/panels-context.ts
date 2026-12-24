@@ -25,6 +25,8 @@ export interface Panels {
   close(): void
   readonly toggleRef: RefObject<HTMLButtonElement | null>
   readonly conversation: RefObject<ConversationActions | null>
+  /** The open conversation offers its actions, and takes them back when it closes. */
+  offerConversation(actions: ConversationActions): () => void
   /** Where the conversation draws the panels only it can fill, by panel id. */
   readonly slots: Readonly<Record<string, HTMLElement | null>>
   setSlot(id: string, slot: HTMLElement | null): void

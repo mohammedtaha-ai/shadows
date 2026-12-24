@@ -66,17 +66,22 @@ export function ContextFiguresView({ usage, limits, now }: { usage: ContextFigur
           <p className="rounded-lg border border-border/50 bg-background/40 px-2.5 py-1.5 text-muted-foreground">
             Limits: no figures yet
           </p>
-        ) : (
-          <section className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5">
-            <Bar name="5-hour limit" window={limits.fiveHour} now={now} />
-            <Bar name="Weekly" window={limits.sevenDay} now={now} />
-            <p className="text-faint-foreground">updated {clock(limits.observedAt)}</p>
-          </section>
-        )}
+        ) : <LimitBars limits={limits} now={now} />}
         <p className="border-t border-border/70 pt-2.5 text-2xs text-muted-foreground">
           Type /context in the conversation for the full breakdown.
         </p>
     </div>
+  )
+}
+
+/** The account's limit windows as bars, and when they were last reported. */
+export function LimitBars({ limits, now }: { limits: Limits; now: number }) {
+  return (
+    <section aria-label="Limits" className="space-y-2.5 rounded-lg border border-border/50 bg-background/40 p-2.5 text-xs">
+      <Bar name="5-hour limit" window={limits.fiveHour} now={now} />
+      <Bar name="Weekly" window={limits.sevenDay} now={now} />
+      <p className="text-faint-foreground">updated {clock(limits.observedAt)}</p>
+    </section>
   )
 }
 

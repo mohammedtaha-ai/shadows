@@ -5,7 +5,7 @@ import {
   setDesignerExtension,
 } from '@/api/extensions'
 import { designerInstructionsQuery } from '@/api/projects'
-import { useOpenSettings } from '@/app/navigation'
+import { useOpenLibrary } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
@@ -18,7 +18,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
   onInstructions: (open: boolean) => void
 }) {
   const client = useQueryClient()
-  const open = useOpenSettings()
+  const openLibrary = useOpenLibrary()
   const instructions = useQuery(designerInstructionsQuery(projectId))
   const extensions = useQuery(designerExtensionsQuery(projectId))
   const lists = [
@@ -70,7 +70,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
       {extensions.data?.unsupported.map(item => (
         <p key={item.id} className="text-xs text-muted-foreground">{item.name} · {item.reason}</p>
       ))}
-      <Button type="button" variant="link" onClick={() => open('plugins')}>Add to designer library</Button>
+      <Button type="button" variant="link" onClick={() => openLibrary()}>Add to designer library</Button>
     </section>
   )
 }

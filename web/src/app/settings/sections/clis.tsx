@@ -1,5 +1,6 @@
 // One job: the command lines Shadows runs agents on: which are ready, why one is not, and what is left of the account's limits.
 import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
 import { harnessesQuery, modeLabel } from '@/api/harnesses'
@@ -10,6 +11,7 @@ import { ErrorLine } from '../../error-line'
 
 export function ClisSection() {
   const harnesses = useQuery(harnessesQuery)
+  const [now] = useState(() => Math.floor(Date.now() / 1000))
   if (harnesses.error !== null) return <ErrorLine error={harnesses.error} onRetry={() => void harnesses.refetch()} />
   if (harnesses.data === undefined) return <SkeletonContent label="Asking which command lines are ready…" />
   return (
@@ -26,7 +28,7 @@ export function ClisSection() {
             </div>
             {harness.reason !== null && <p className="text-sm text-muted-foreground">{harness.reason}</p>}
             {harness.initial_mode !== null && <p className="text-xs text-muted-foreground">New conversations start in {modeLabel(harness, harness.initial_mode)} mode.</p>}
-            {harness.limits !== null && <LimitBars limits={toLimits(harness.limits)} now={Math.floor(Date.now() / 1000)} />}
+            {harness.limits !== null && <LimitBars limits={toLimits(harness.limits)} now={now} />}
             {(harness.kind === 'claude-code' || harness.kind === 'codex') && <Link to="/extensions" search={{ cli: harness.kind }}
               className="inline-block text-xs font-medium text-accent-line hover:underline">Its plugins, skills and MCP servers</Link>}
           </li>

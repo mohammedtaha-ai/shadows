@@ -69,7 +69,7 @@ function PlanTasks({ projectId, plan: listing, filter }: { projectId: string; pl
         const content = <>
           <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
           <span className="w-8 shrink-0 font-mono text-xs text-muted-foreground">T{task.number}</span>
-          <span dir="auto" className="min-w-0 flex-1 truncate text-start text-sm">{task.title}</span>
+          <span dir="auto" className="min-w-0 flex-1 truncate text-left text-sm">{task.title}</span>
           <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
         </>
         return <li key={task.id}>

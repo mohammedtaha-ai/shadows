@@ -4,12 +4,12 @@ import { agentExtensionsQuery, setAgentExtension, saveAgentExtensionAnswer } fro
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
 import { SavingSwitch } from '../saving-switch'
-import { useOpenSettings } from '@/app/navigation'
+import { useOpenLibrary } from '@/app/navigation'
 import { ToolRules } from './tool-rules'
 
 export function AgentExtensions({ slug }: { slug: string }) {
   const state = useQuery(agentExtensionsQuery(slug))
-  const open = useOpenSettings()
+  const openLibrary = useOpenLibrary()
   const client = useQueryClient()
   return (
     <section role="group" aria-label="Capabilities" className="space-y-3">
@@ -58,7 +58,7 @@ export function AgentExtensions({ slug }: { slug: string }) {
           ))}
         </>
       )}
-      <Button type="button" variant="link" onClick={() => open('plugins')}>Add to library</Button>
+      <Button type="button" variant="link" onClick={() => openLibrary()}>Add to library</Button>
     </section>
   )
 }

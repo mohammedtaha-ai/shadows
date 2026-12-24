@@ -1,15 +1,8 @@
-// One job: how a row, a section heading and a fold of the sidebar look, whatever part of the app fills it.
+// One job: the sidebar's section headings and the rows that open to more rows.
 import { cn } from 'cn'
 import { ChevronRight, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-
-export const navRow = (selected = false) => cn(
-  'group/row flex h-8 w-full min-w-0 items-center gap-2 rounded-lg px-2 text-start text-[13px] outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-10',
-  selected ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground',
-)
-/** The same row, for a Link that marks itself. */
-export const navLink = cn(navRow(), 'aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground')
-export const navIcon = 'size-4 shrink-0'
+import { navIcon, navRow } from './nav-row'
 
 export function NavHeading({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return <div className="flex h-7 items-center justify-between ps-2 pe-0.5">

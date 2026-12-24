@@ -8,7 +8,7 @@ import { waitingQuery } from '@/api/design'
 import type { Project } from '@/api/projects'
 import { projectsQuery } from '@/api/projects'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { navIcon, navLink } from './nav-item'
+import { navIcon, navLink } from './nav-row'
 import { useOpenProjects } from './open-projects'
 import { ThreadList } from './thread-list'
 

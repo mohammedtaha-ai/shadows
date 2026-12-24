@@ -126,15 +126,11 @@ function Conversation({
     [],
   )
   // The plan panel points the next message at a task; on a narrow page it then closes, and the person types.
-  const { conversation, narrow } = panels
-  useEffect(() => {
-    const actions = { pointAt: (plan: Plan, task: PlanTask) => {
-      onPointAt(plan, task)
-      if (narrow) requestAnimationFrame(() => messageBox.current?.focus())
-    } }
-    conversation.current = actions
-    return () => { if (conversation.current === actions) conversation.current = null }
-  }, [conversation, narrow, onPointAt])
+  const { offerConversation, narrow } = panels
+  useEffect(() => offerConversation({ pointAt: (plan, task) => {
+    onPointAt(plan, task)
+    if (narrow) requestAnimationFrame(() => messageBox.current?.focus())
+  } }), [offerConversation, narrow, onPointAt])
   const c = useConversation(threadId, showHere, projectId)
   const activity = useActivityVisual(threadId, c)
   usePublishActivity(projectId, threadId, activity.state)

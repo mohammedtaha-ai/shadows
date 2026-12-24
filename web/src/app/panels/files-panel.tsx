@@ -32,6 +32,7 @@ export function FilesPanel({ context: { projectId }, state, onState }: PanelProp
   const entries = useMemo(() => pages?.flatMap(page => page.entries) ?? [], [pages])
   const rows = useMemo(() => fileRows(entries, open, filter), [entries, open, filter])
   const scroller = useRef<HTMLDivElement>(null)
+  // oxlint-disable-next-line react/incompatible-library -- The virtualizer is read only here, never passed down.
   const list = useVirtualizer({ count: rows.length, getScrollElement: () => scroller.current, estimateSize: () => ROW, overscan: 12 })
   const listing = pages?.at(-1)?.state
 

@@ -8,7 +8,8 @@ import { useProjectEvents } from '@/stream'
 import { ErrorLine } from '../error-line'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { stateLabel } from '@/app/workflows/plan-state'
-import { NavFold, navIcon, navRow } from './nav-item'
+import { NavFold } from './nav-item'
+import { navIcon, navRow } from './nav-row'
 
 export function WorkflowList({ projectId, selected }: { projectId: string; selected?: string }) {
   useProjectEvents(projectId)

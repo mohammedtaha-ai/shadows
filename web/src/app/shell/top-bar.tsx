@@ -18,17 +18,17 @@ export function TopBarProvider({ children }: { children: ReactNode }) {
 
 export function TopBar({ sidebarShown, onShowSidebar }: { sidebarShown: boolean; onShowSidebar: () => void }) {
   const { setSlot, claims } = useTopBarSlot()
-  const panels = usePanels()
+  const { offered, layout, toggle, toggleRef } = usePanels()
   return (
     <div data-top-bar className="flex h-12 shrink-0 items-center gap-1.5 border-b border-border/70 bg-background/80 px-2.5 backdrop-blur-xl">
       {!sidebarShown && <SidebarToggle shown={false} onToggle={onShowSidebar} />}
       <div ref={setSlot} className={claims > 0 ? 'flex min-w-0 flex-1 items-center' : 'hidden'} />
       {claims === 0 && <div className="min-w-0 flex-1 px-1.5"><Breadcrumbs /></div>}
-      {panels.offered.length > 0 && (
+      {offered.length > 0 && (
         <Tooltip>
           <TooltipTrigger render={
-            <Button ref={panels.toggleRef} variant="ghost" size="icon" aria-label="Side panel" aria-expanded={panels.layout.open}
-              onClick={panels.toggle} className="aria-expanded:bg-accent aria-expanded:text-accent-foreground">
+            <Button ref={toggleRef} variant="ghost" size="icon" aria-label="Side panel" aria-expanded={layout.open}
+              onClick={toggle} className="aria-expanded:bg-accent aria-expanded:text-accent-foreground">
               <PanelRight aria-hidden />
             </Button>
           } />

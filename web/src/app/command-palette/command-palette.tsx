@@ -128,7 +128,7 @@ function Item({ id, keywords, icon: Icon, note, onSelect, children }: {
     <Command.Item value={id} keywords={keywords} onSelect={onSelect}
       className="flex cursor-default items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground">
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <bdi className="min-w-0 flex-1 truncate">{children}</bdi>
+      <span dir="auto" className="min-w-0 flex-1 truncate text-left">{children}</span>
       {note !== undefined && <bdi className="max-w-40 shrink-0 truncate text-xs text-faint-foreground">{note}</bdi>}
     </Command.Item>
   )

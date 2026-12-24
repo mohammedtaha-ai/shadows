@@ -30,7 +30,7 @@ export function WaitingRow({ of: { project, item }, named }: { of: InProject<Wai
       <Link to="/projects/$projectId/waiting" params={{ projectId: project.id }} className={rowClass}>
         <Icon aria-hidden className="size-4 shrink-0 text-warning" />
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-start text-sm font-medium">{text !== '' ? text : waitingLabel(item)}</span>
+          <span dir="auto" className="block truncate text-left text-sm font-medium">{text !== '' ? text : waitingLabel(item)}</span>
           <span className="block truncate text-xs text-muted-foreground">
             {text !== '' && waitingLabel(item)}{named && <>{text !== '' && ' · '}<bdi>{project.name}</bdi></>} · {ago(item.created_at)}
           </span>
@@ -58,7 +58,7 @@ export function ExecutionRow({ of: { project, item }, named }: { of: InProject<P
         params={{ projectId: project.id, workflowId: item.workflow_id, version: String(item.version), task: String(item.task) }}>
         <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-start text-sm font-medium">T{item.task} · {item.task_title ?? 'Task'}</span>
+          <span dir="auto" className="block truncate text-left text-sm font-medium">T{item.task} · {item.task_title ?? 'Task'}</span>
           <span className="block truncate text-xs text-muted-foreground">
             {named && <><bdi>{project.name}</bdi> · </>}<bdi>{item.plan_title ?? 'Plan'}</bdi> · {item.model}
           </span>

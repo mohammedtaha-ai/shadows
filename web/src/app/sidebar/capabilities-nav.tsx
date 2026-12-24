@@ -2,7 +2,8 @@
 import { Link, useLocation } from '@tanstack/react-router'
 import { Blocks, FolderGit2, Library } from 'lucide-react'
 import { useWorkProjects } from '@/app/home/feed'
-import { NavHeading, navIcon, navLink, navRow } from './nav-item'
+import { NavHeading } from './nav-item'
+import { navIcon, navLink, navRow } from './nav-row'
 
 const LIBRARY = [['plugin', 'Plugins'], ['skill', 'Skills'], ['mcp', 'MCP tools']] as const
 const NATIVE = [['marketplace', 'Marketplace'], ['installed', 'Installed'], ['skills', 'Skills'], ['mcp', 'MCP servers']] as const

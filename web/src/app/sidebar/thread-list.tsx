@@ -18,7 +18,8 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { DeleteThreadDialog } from './delete-thread-dialog'
-import { NavFold, navRow } from './nav-item'
+import { NavFold } from './nav-item'
+import { navRow } from './nav-row'
 import { markThread, useThreadMarks } from './thread-marks'
 
 /** What the open conversation is doing, beside its own row; its own slot, apart from the role icon and the arrow. */

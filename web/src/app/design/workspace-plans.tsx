@@ -21,7 +21,7 @@ export function WorkspacePlans({ projectId }: { projectId: string }) {
       <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: p.id }} className={rowClass}>
         <Workflow aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-start text-sm font-medium">{p.title}</span>
+          <span dir="auto" className="block truncate text-left text-sm font-medium">{p.title}</span>
           <span className="block text-xs text-muted-foreground">{stateLabel(p)}{p.plan_state === 'Archived' ? ' · Archived' : ''}</span>
         </span>
         <PlanProgressBar plan={p} />

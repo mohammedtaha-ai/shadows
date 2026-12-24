@@ -35,6 +35,10 @@ export function PanelsProvider({ narrow, children }: { narrow: boolean; children
 
   const toggleRef = useRef<HTMLButtonElement | null>(null)
   const conversation = useRef<ConversationActions | null>(null)
+  const offerConversation = useCallback((actions: ConversationActions) => {
+    conversation.current = actions
+    return () => { if (conversation.current === actions) conversation.current = null }
+  }, [])
   const [slots, setSlots] = useState<Record<string, HTMLElement | null>>({})
   const setSlot = useCallback((id: string, slot: HTMLElement | null) => {
     setSlots(current => current[id] === slot ? current : { ...current, [id]: slot })
@@ -81,8 +85,8 @@ export function PanelsProvider({ narrow, children }: { narrow: boolean; children
   }, [available, toggle])
 
   const value = useMemo<Panels>(
-    () => ({ context, offered: offered.filter(panel => panel.transient !== true), layout, narrow, open, closeTab, setState, toggle, close, toggleRef, conversation, slots, setSlot }),
-    [context, offered, layout, narrow, open, closeTab, setState, toggle, close, slots, setSlot],
+    () => ({ context, offered: offered.filter(panel => panel.transient !== true), layout, narrow, open, closeTab, setState, toggle, close, toggleRef, conversation, offerConversation, slots, setSlot }),
+    [context, offered, layout, narrow, open, closeTab, setState, toggle, close, offerConversation, slots, setSlot],
   )
   return <PanelsContext.Provider value={value}>{children}</PanelsContext.Provider>
 }
