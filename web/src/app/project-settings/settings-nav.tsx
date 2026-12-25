@@ -6,6 +6,7 @@ export type SettingsSection = NonNullable<ProjectSettingsSearch['section']>
 const SECTIONS: { id: SettingsSection; label: string }[] = [
   { id: 'agents', label: 'Agents' },
   { id: 'environment', label: 'Environment' },
+  { id: 'branches', label: 'Branches' },
   { id: 'general', label: 'General' },
   { id: 'modes', label: 'Allowed modes' },
   { id: 'code', label: 'Code access' },

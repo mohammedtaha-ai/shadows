@@ -3,7 +3,7 @@ import { MessageSquare, Send } from 'lucide-react'
 import type { Branch } from '@/api/branches'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
-import { useAct } from './actions'
+import { useAct } from './use-act'
 
 export function Comments({ workflowId, branch }: { workflowId: string; branch: Branch }) {
   const act = useAct(workflowId, branch.task)

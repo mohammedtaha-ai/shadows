@@ -71,6 +71,8 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     if (event.kind === 'PlanBranchChanged' || event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
       targets.push({ kind: 'branches' })
     }
+    // A merge ends what tasks of any plan waited for: read every task again.
+    if (event.kind === 'PlanBranchChanged') targets.push({ kind: 'executor-choices' })
     if (event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
       targets.push({ kind: 'waiting-checks', projectId })
     }
@@ -129,7 +131,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
   for (const target of targets) {
     switch (target.kind) {
       case 'workflows': invalidateWorkflows(client); break
-      case 'branches': invalidateBranches(client); void invalidateExecutorChoices(client); break
+      case 'branches': invalidateBranches(client); break
       case 'project-workflows': invalidateProjectWorkflows(client, target.projectId); break
       case 'design': invalidateDesign(client, target.projectId); break
       case 'agreements': invalidateAgreements(client, target.projectId); break

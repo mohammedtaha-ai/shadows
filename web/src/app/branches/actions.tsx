@@ -1,33 +1,13 @@
 // One job: what the person can do with a branch now: one next step, the quieter ones beside it, and
 // the reason where there is none. What is allowed, and why not, is Core's.
-import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { GitMerge, GitPullRequestCreate, RefreshCw } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { actOnBranch, invalidateBranches, savePlanBranchAnswer, type Branch, type BranchAct, type ProjectBranching } from '@/api/branches'
-import { attemptFor, type Attempt } from '@/api/command-id'
+import { useState } from 'react'
+import type { Branch, BranchAct, ProjectBranching } from '@/api/branches'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ErrorLine } from '../error-line'
+import { useAct } from './use-act'
 import { mergeWords } from './words'
-
-export function useAct(workflowId: string, task: number | null) {
-  const cache = useQueryClient()
-  const attempt = useRef<Attempt | null>(null)
-  return useMutation({
-    retry: false,
-    mutationFn: (act: BranchAct) => {
-      attempt.current = attemptFor(attempt.current, { workflowId, task, act })
-      return actOnBranch(workflowId, attempt.current.commandId, act, task)
-    },
-    onSuccess: async saved => {
-      attempt.current = null
-      await savePlanBranchAnswer(cache, workflowId, saved)
-      invalidateBranches(cache)
-    },
-    // A refusal means what was shown is old: read it again.
-    onError: () => { attempt.current = null; invalidateBranches(cache) },
-  })
-}
 
 type Asked = 'merge' | 'merge_anyway' | 'close'
 

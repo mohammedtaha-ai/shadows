@@ -18,6 +18,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { PlanBranchStrip } from '../branches/plan-strip'
 import { ErrorLine } from '../error-line'
 import { SpentLine } from '../spent-line'
 import { ApproveBar } from './approve-bar'
@@ -111,6 +112,7 @@ function PlanView({ projectId, workflowId, savedViewport, onViewportChange }: {
           <ErrorLine error={plan.error} />
         </div>
       )}
+      {!opened && <PlanBranchStrip projectId={projectId} plan={p} archived={p.plan_state === 'Archived'} />}
       <nav aria-label="Tasks" className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-4 py-1.5">
         {p.tasks.map(t => <Button key={t.id} size="sm" variant="ghost" title={t.title}
           ref={button => { if (button) taskButtons.current.set(t.number, button); else taskButtons.current.delete(t.number) }}

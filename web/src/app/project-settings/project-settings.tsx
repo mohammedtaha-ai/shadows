@@ -3,6 +3,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { projectsQuery } from '@/api/projects'
 import { EnvironmentSettings } from '@/app/environment'
 import { AgentSettings } from './agent-settings'
+import { Branches } from './branches'
 import { CodeIndex } from './code-index'
 import { ProjectModes } from './project-modes'
 import { RemoveProject } from './remove-project'
@@ -41,6 +42,7 @@ export function ProjectSettings() {
             />
           )}
           {shown === 'environment' && <EnvironmentSettings key={`environment-${projectId}`} projectId={projectId} />}
+          {shown === 'branches' && <Branches key={`branches-${projectId}`} projectId={projectId} />}
           {shown === 'modes' && project !== undefined && <ProjectModes key={`modes-${projectId}`} project={project} />}
           {shown === 'code' && project !== undefined && <CodeIndex key={`code-${projectId}`} project={project} />}
           {shown === 'general' && project !== undefined && <RemoveProject key={`remove-${projectId}`} project={project} />}
