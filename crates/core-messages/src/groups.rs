@@ -81,6 +81,13 @@ impl Messages {
         Store::member_threads(&mut conn).await
     }
 
+    /// What waits for the person in the groups, by group: the first message that calls them and
+    /// that they have written nothing after.
+    pub async fn calls(&self) -> Result<Vec<Message>, MessagesError> {
+        let mut conn = self.storage.reader().begin().await?;
+        Store::calls(&mut conn).await
+    }
+
     pub async fn group(&self, id: &GroupId) -> Result<Group, MessagesError> {
         let mut conn = self.storage.reader().begin().await?;
         Store::group(&mut conn, id).await

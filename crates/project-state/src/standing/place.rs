@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use core_db::Storage;
 use core_design::WaitingItem;
+use core_messages::{Message, Speaker};
 use core_operations::{OperationRecord, StopCause};
 use core_plans::WorkflowId;
 use core_projects::ProjectId;
@@ -22,6 +23,8 @@ const QUIET_AFTER: i64 = 5 * MINUTE;
 /// A tool may run this long without a word before its agent counts as quiet.
 const QUIET_TOOL_AFTER: i64 = 15 * MINUTE;
 const STOPPED_SHOWN_FOR: i64 = 14 * 24 * 60 * MINUTE;
+/// Characters kept of a message's first line.
+const MESSAGE_TITLE: usize = 200;
 
 const PLANNER: &str = "Planner";
 const EXECUTOR: &str = "Executor";
@@ -106,6 +109,12 @@ pub(super) fn standing(facts: Facts) -> Standing {
             placed.placed_in(&project, StandingPart::Plans, done);
         }
     }
+    // The groups are AYLUL's, and so is what of them could not be read.
+    if let Some(aylul) = placed.rows.values_mut().find(|row| row.assistant)
+        && let Err(reason) = facts.calls.and_then(|calls| aylul.calls(calls))
+    {
+        aylul.unread_part(StandingPart::Messages, reason);
+    }
     placed.finish(order)
 }
 
@@ -123,6 +132,16 @@ fn thread_of(turn: &OperationRecord) -> Option<ThreadId> {
 fn seconds(stored: &str) -> Read<i64> {
     let nanos = Storage::instant(stored).map_err(|error| error.to_string())?;
     Ok(i64::try_from(nanos / 1_000_000_000).unwrap_or(i64::MAX))
+}
+
+/// The first line of a message that says anything, which names it in a list.
+fn first_line(body: &str) -> String {
+    let line = body.lines().map(str::trim).find(|line| !line.is_empty());
+    let line = line.unwrap_or_default();
+    match line.char_indices().nth(MESSAGE_TITLE) {
+        Some((end, _)) => format!("{}…", line[..end].trim_end()),
+        None => line.to_string(),
+    }
 }
 
 /// What a conversation's agent is called.
@@ -669,6 +688,29 @@ impl ProjectStanding {
         if !self.unread.iter().any(|unread| unread.part == part) {
             self.unread.push(UnreadPart { part, reason });
         }
+    }
+
+    /// What was written to the person in the groups. Its writer goes on without an answer.
+    fn calls(&mut self, calls: Vec<Message>) -> Read<()> {
+        for call in calls {
+            self.waiting.push(StandingWaiting {
+                kind: WaitingKind::Message,
+                title: first_line(&call.body),
+                agent: match call.speaker {
+                    Speaker::Agent { name, .. } => Some(name),
+                    Speaker::Person | Speaker::Shadows => None,
+                },
+                since: seconds(&call.created_at)?,
+                blocks_agent: WaitingKind::Message.blocks_agent(),
+                held: None,
+                at: StandingPlace {
+                    group_id: Some(call.group_id),
+                    item_id: Some(call.id.as_str().to_string()),
+                    ..StandingPlace::default()
+                },
+            });
+        }
+        Ok(())
     }
 
     fn stopped_at(&mut self, now: i64, stopped: StandingStopped) {

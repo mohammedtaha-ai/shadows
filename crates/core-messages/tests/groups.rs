@@ -48,6 +48,10 @@ async fn needs_you_since_is_the_first_unanswered_call() {
     let waiting = f.messages.group(&group.id).await.unwrap();
     assert!(waiting.needs_you);
     assert_eq!(waiting.needs_you_since.as_deref(), Some(first));
+    let calls = f.messages.calls().await.unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].id.as_str(), "call-1");
+    assert_eq!(calls[0].group_id, group.id);
 
     let answer = f
         .messages
@@ -57,6 +61,7 @@ async fn needs_you_since_is_the_first_unanswered_call() {
     let cleared = f.messages.group(&group.id).await.unwrap();
     assert!(!cleared.needs_you);
     assert_eq!(cleared.needs_you_since, None);
+    assert!(f.messages.calls().await.unwrap().is_empty());
 
     insert_call(answer.seq + 1, next).await;
     let waiting = f.messages.groups().await.unwrap().pop().unwrap();

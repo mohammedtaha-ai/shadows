@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use core_design::WaitingItem;
 use core_harness::WaitingPermission;
-use core_messages::GroupId;
+use core_messages::{GroupId, Message};
 use core_operations::{OperationId, OperationRecord};
 use core_plans::{LatestDraft, WorkflowId};
 use core_projects::Project;
@@ -40,6 +40,7 @@ pub(super) struct Facts {
     pub works: Read<WorkFacts>,
     pub proposals: Read<BTreeMap<ProjectKey, Read<Vec<WaitingItem>>>>,
     pub drafts: Read<BTreeMap<ProjectKey, Read<Vec<LatestDraft>>>>,
+    pub calls: Read<Vec<Message>>,
 }
 
 /// A project's id as text, which orders.
@@ -75,7 +76,7 @@ impl ProjectState {
     pub async fn standing(&self) -> Result<Standing, ProjectStateError> {
         let projects = self.projects.list().await?;
         // Boxed: together these futures are large for one thread's stack.
-        let (talks, permissions, questions, turns, runs, works, proposals, drafts) = tokio::join!(
+        let (talks, permissions, questions, turns, runs, works, proposals, drafts, calls) = tokio::join!(
             Box::pin(bounded(StandingPart::Turns, self.talks())),
             Box::pin(bounded(StandingPart::Permissions, async {
                 let held = self.harness.waiting_permissions_within(SESSIONS_BOUND);
@@ -90,6 +91,7 @@ impl ProjectState {
             Box::pin(bounded(StandingPart::Works, self.work_facts())),
             Box::pin(self.proposals()),
             Box::pin(self.ready_drafts()),
+            Box::pin(bounded(StandingPart::Messages, self.messages.calls())),
         );
         Ok(place::standing(Facts {
             projects,
@@ -101,6 +103,7 @@ impl ProjectState {
             works,
             proposals,
             drafts,
+            calls,
         }))
     }
 

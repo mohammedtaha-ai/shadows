@@ -41,7 +41,7 @@ dependencies:
   operations: "crates/core-operations/contract.yaml # standing: latest_of_threads, records"
   turns: "crates/core-turns/contract.yaml # standing: open_questions, queued_counts, signs"
   harness: "crates/core-harness/contract.yaml # standing: waiting_permissions_within"
-  messages: "crates/core-messages/contract.yaml # standing: member_threads"
+  messages: "crates/core-messages/contract.yaml # standing: member_threads, calls"
   agents: "crates/core-agents/contract.yaml # standing_for_assistant: readable_projects"
   workspaces: "crates/core-workspaces/contract.yaml # standing: waiting"
 
@@ -115,10 +115,11 @@ functions:
       signature: "(&self) -> Result<Standing, ProjectStateError>"
       rule: >
         Every project at once, in a fixed number of reads besides one for each project with
-        open proposals and each draft. Only a failed project list fails it. Each part
-        (permissions, questions, proposals, plans, turns, runs, works) may take 2 seconds; one that
-        fails or passes that is named in unread, on the project when it is one project's, and the
-        rest is answered. An executor's thread is never a row: its task's attempt is. A
+        open proposals, each draft and each group. Only a failed project list fails it. Each part
+        (permissions, questions, proposals, plans, turns, runs, works, messages) may take 2
+        seconds; one that fails or passes that is named in unread, on the project when it is one
+        project's (messages are AYLUL's alone), and the rest is answered. A group is one message
+        row, its first call to the person that they have written nothing after. An executor's thread is never a row: its task's attempt is. A
         conversation works while its newest turn is open and it holds no permission and no open
         question, and is stopped when that turn failed or was interrupted, never by the person's
         own Stop. It is quiet when nothing was heard for 5 minutes and no tool call begun in the
@@ -245,8 +246,8 @@ obligations:
     tested_by: [project_state_next, an_external_agent_is_told_to_ask_then_approve_its_own_proposal, a_first_map_with_a_waiver_is_left_to_the_person, next_leads_a_draft_to_approval, next_leads_from_a_report_to_done, next_waits_while_checks_run, next_does_not_review_an_attempt_without_a_commit, next_reviews_an_attempt_past_its_additions, next_keeps_the_task_that_unblocks, next_leads_from_an_approved_plan_to_a_start, next_names_who_hears_an_attempt, the_executor_step_names_task_numbers]
     note: The tests live in crates/shadows-core/tests/project_state_next.rs.
   - rule: What waits, works, stopped or is unsettled is listed in its own project with the place it is answered at; what could not be read is named, never shown as empty.
-    tested_by: [what_waits_and_what_works_is_listed_in_its_own_project, a_conversation_is_stopped_by_its_latest_turn_and_never_by_the_person, a_part_that_cannot_be_read_is_named_and_the_rest_is_served, an_executor_is_one_row_and_its_task_speaks_for_it, a_task_waits_for_the_person_once_its_additions_are_spent, a_done_task_whose_recheck_fails_no_longer_holds, a_draft_waits_once_nobody_is_writing_it, a_part_past_its_bound_is_unread, a_work_with_its_own_folder_waits_for_the_person_until_it_is_refused, a_result_no_planner_of_ours_hears_is_the_persons, a_result_its_planner_hears_adds_no_row]
-    note: The tests live in crates/shadows-core/tests/standing.rs, crates/shadows-core/tests/runs_attempts/standing.rs and standing/read.rs.
+    tested_by: [what_waits_and_what_works_is_listed_in_its_own_project, a_conversation_is_stopped_by_its_latest_turn_and_never_by_the_person, a_part_that_cannot_be_read_is_named_and_the_rest_is_served, an_executor_is_one_row_and_its_task_speaks_for_it, a_task_waits_for_the_person_once_its_additions_are_spent, a_done_task_whose_recheck_fails_no_longer_holds, a_draft_waits_once_nobody_is_writing_it, a_part_past_its_bound_is_unread, a_work_with_its_own_folder_waits_for_the_person_until_it_is_refused, a_result_no_planner_of_ours_hears_is_the_persons, a_result_its_planner_hears_adds_no_row, a_reply_to_the_person_only_wakes_no_one_and_marks_needs_you]
+    note: The tests live in crates/shadows-core/tests/standing.rs, crates/shadows-core/tests/runs_attempts/standing.rs, standing/read.rs and, for a group's message, crates/shadows/tests/group_routes.rs.
 
 not_the_caller's:
   - Count a part's tasks or elements, or judge an element's state, outside this service.

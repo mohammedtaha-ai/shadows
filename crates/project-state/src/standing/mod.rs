@@ -71,6 +71,8 @@ pub enum StandingPart {
     Turns,
     Runs,
     Works,
+    /// What was written to the person in the groups, which are all AYLUL's.
+    Messages,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
@@ -108,6 +110,9 @@ pub enum WaitingKind {
     /// A finished work to accept, send back or reject: it has a folder of its own, or no agent
     /// here hears of it. Also one that Shadows stopped half way, with `held`.
     Result,
+    /// A member called the person in a group: one row a group, its first call that they have
+    /// written nothing after.
+    Message,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
@@ -191,7 +196,8 @@ pub enum UnsettledKind {
 pub struct StandingPlace {
     #[schema(required)]
     pub thread_id: Option<ThreadId>,
-    /// The group whose member's conversation it is: it is answered on the group's page.
+    /// The group of the message, or whose member's conversation it is: it is answered on the
+    /// group's page.
     #[schema(required)]
     pub group_id: Option<GroupId>,
     #[schema(required)]
@@ -209,7 +215,7 @@ pub struct StandingPlace {
     /// The permission request.
     #[schema(required)]
     pub request_id: Option<String>,
-    /// The question, the proposal or the decision.
+    /// The question, the proposal, the decision or the message.
     #[schema(required)]
     pub item_id: Option<String>,
 }

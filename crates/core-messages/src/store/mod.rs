@@ -72,8 +72,21 @@ impl Store {
                 thread_id: ThreadId::from_recorded(thread),
             })
             .collect();
-        let needs_you_since: Option<String> = sqlx::query_scalar(
-            "SELECT m.created_at FROM message m
+        let call = Self::first_call(conn, id).await?;
+        Ok(Group {
+            id: id.clone(),
+            name,
+            members,
+            needs_you: call.is_some(),
+            needs_you_since: call.map(|call| call.created_at),
+            created_at,
+        })
+    }
+
+    /// The first message that calls the person and that they have written nothing after.
+    async fn first_call(conn: &mut Tx, group: &GroupId) -> Result<Option<Message>, MessagesError> {
+        let seq: Option<i64> = sqlx::query_scalar(
+            "SELECT m.seq FROM message m
              WHERE m.group_id = ?1
                AND m.seq > COALESCE((
                  SELECT MAX(seq) FROM message
@@ -85,17 +98,23 @@ impl Store {
                )
              ORDER BY m.seq LIMIT 1",
         )
-        .bind(id.as_str())
-        .fetch_optional(conn)
+        .bind(group.as_str())
+        .fetch_optional(&mut *conn)
         .await?;
-        Ok(Group {
-            id: id.clone(),
-            name,
-            members,
-            needs_you: needs_you_since.is_some(),
-            needs_you_since,
-            created_at,
-        })
+        let Some(seq) = seq else { return Ok(None) };
+        let mut found = Self::messages_between(conn, group, seq - 1, seq, 1).await?;
+        Ok(found.pop())
+    }
+
+    pub(super) async fn calls(conn: &mut Tx) -> Result<Vec<Message>, MessagesError> {
+        let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM message_group ORDER BY id")
+            .fetch_all(&mut *conn)
+            .await?;
+        let mut calls = Vec::new();
+        for id in ids {
+            calls.extend(Self::first_call(conn, &GroupId::from_stored(id)).await?);
+        }
+        Ok(calls)
     }
 
     pub(super) async fn groups(conn: &mut Tx) -> Result<Vec<Group>, MessagesError> {

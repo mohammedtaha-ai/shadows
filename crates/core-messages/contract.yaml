@@ -28,6 +28,7 @@ functions:
   groups: Lists groups in name and id order.
   group: Reads one group with its members and current attention flag.
   member_threads: Reads which group each member's hidden thread belongs to, for ProjectState's standing read.
+  calls: Reads each group's first unanswered call, one message a group, for ProjectState's standing read.
   messages: Reads a group's durable messages after its group-local cursor.
   send: Atomically records a person message with its bounded delivery intents.
   listen: Runs the dispatcher and journal consumer in one worker.
@@ -38,7 +39,7 @@ obligations:
     tested_by: [a_group_refuses_seven_members]
   - rule: Messages come back in their group-local sequence after the caller's cursor.
     tested_by: [messages_come_back_in_seq_order]
-  - rule: A group needs the person when it has an unanswered call; its waiting time is the timestamp of the first such call by group sequence.
+  - rule: A group needs the person when it has an unanswered call, which is what `calls` tells of it; its waiting time is the timestamp of the first such call by group sequence.
     tested_by: [needs_you_since_is_the_first_unanswered_call]
   - rule: MessageAdded records the group id, sequence and whether an agent called the person so a subscriber can alert without fetching the log.
     tested_by: [a_message_reaches_the_project_stream, a_reply_to_the_person_only_wakes_no_one_and_marks_needs_you]
