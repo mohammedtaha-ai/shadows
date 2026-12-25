@@ -99,7 +99,8 @@ functions:
         Only an assistant's grant; the agent is its conversation's. The person's choice is read
         before the standing and again after it, so a project taken back is not told even by a
         reading under way. With nothing chosen the answer says so and names nothing else. A link
-        is the page `web/src/app/home/place.ts` opens for the same row.
+        is the page `web/src/app/home/place.ts` opens for the same row. Each time stands with how
+        many minutes before the reading it was.
     standing:
       signature: "(&self) -> Result<Standing, ProjectStateError>"
       rule: >
