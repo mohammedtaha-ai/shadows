@@ -115,7 +115,7 @@ export function markOf(day: Marked): MarkState | null {
 
 /** One row's own name, the same in every reading while it stands. */
 export function rowId(kind: string, at: StandingPlace): string {
-  return [kind, at.item_id ?? at.request_id ?? at.attempt_id ?? '', at.workflow_id ?? '', at.version ?? '', at.task ?? '', at.thread_id ?? ''].join(':')
+  return [kind, at.item_id ?? at.request_id ?? at.attempt_id ?? at.work_id ?? '', at.workflow_id ?? '', at.version ?? '', at.task ?? '', at.thread_id ?? ''].join(':')
 }
 
 export interface FinishedRun { readonly project: Project; readonly run: ProjectExecution }

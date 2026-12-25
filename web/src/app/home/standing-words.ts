@@ -12,6 +12,7 @@ import { useMessages } from '@/i18n'
 import { turnStopMessages } from '../conversation/turn-stop-messages'
 import { homeMessages } from '../home-messages'
 import { type Look, TASK_STATE_LOOK, useTaskStateWord } from '../task-state'
+import { useHeldWord } from '../works/held-word'
 import { useClock } from './ago'
 import { type Marked, type MarkState, markOf } from './feed'
 
@@ -65,6 +66,7 @@ export function useStandingWords() {
   const t = useMessages(homeMessages)
   const stop = useMessages(turnStopMessages)
   const state = useTaskStateWord()
+  const keeps = useHeldWord()
   const clock = useClock()
 
   /** Why it stopped, short enough to stand in a line. */
@@ -83,14 +85,18 @@ export function useStandingWords() {
     cause,
     /** An AYLUL agent goes by its own name; an external one has none here. */
     agent: (name: string | null): string => name === null ? t('outsideAgent') : AGENT[name] === undefined ? name : t(AGENT[name]),
-    /** `held` says that something keeps a finished work out. */
-    waits: (kind: StandingWaiting['kind'], held = false): string => {
+    /** `held` is what keeps a finished work out; without it only the person's word is missing. */
+    waits: ({ kind, held }: Pick<StandingWaiting, 'kind' | 'held'>): string => {
       switch (kind) {
         case 'permission': return t('asksPermission')
         case 'question': return t('asksYou')
         case 'conflict': return t('waitsConflict')
         case 'handed_back': return state('handed_back')
-        case 'result': return t(held ? 'waitsHeld' : 'waitsResult')
+        case 'result': {
+          if (held == null) return t('waitsResult')
+          const by = keeps(held.kind)
+          return by === undefined ? t('waitsHeld') : `${t('waitsHeld')}: ${by}`
+        }
         default: return t(known(PROPOSED, kind) ?? 'waitsOther')
       }
     },

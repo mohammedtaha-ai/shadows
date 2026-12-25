@@ -7,6 +7,8 @@ import { isProposal } from './feed'
 export function placeOf(projectId: string, kind: string, at: StandingPlace) {
   // A proposal or a decision is answered on the project's page of them, whatever conversation it came from.
   if (isProposal(kind) && at.item_id !== null) return linkOptions({ to: '/projects/$projectId/waiting', params: { projectId }, hash: at.item_id })
+  // A finished work is accepted, sent back or rejected where its files are read.
+  if (kind === 'result' && at.work_id != null) return linkOptions({ to: '/projects/$projectId/works/$workId', params: { projectId, workId: at.work_id } })
   if (at.workflow_id !== null && at.version !== null && at.task !== null) {
     return linkOptions({
       to: '/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task',

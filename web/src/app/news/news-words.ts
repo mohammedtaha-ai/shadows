@@ -17,7 +17,7 @@ export function useNewsWords() {
 
   const kind = ({ project, row }: NewsItem): string => {
     switch (row.list) {
-      case 'waiting': return words.waits(row.item.kind, row.item.held != null)
+      case 'waiting': return words.waits(row.item)
       case 'stopped': return markName({ waiting: [], stopped: [{ project, item: row.item }], working: [], unread: [] }) ?? ''
       case 'unsettled': return words.unsettled(row.item.kind)
     }

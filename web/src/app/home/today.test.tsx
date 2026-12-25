@@ -189,8 +189,8 @@ it('opens each row at the exact place it is dealt with', async () => {
 })
 
 it.each([
-  { person: english, needs: 'Needs you', decide: 'Finished work waits for your decision', held: 'Finished work is not in your files yet', part: 'finished works (Demo)' },
-  { person: arabic, needs: 'يحتاج إليك', decide: 'عمل منتهٍ ينتظر قرارك', held: 'عمل منتهٍ لم يدخل ملفاتك بعد', part: 'الأعمال المنتهية (Demo)' },
+  { person: english, needs: 'Needs you', decide: 'Finished work waits for your decision', held: 'Finished work is not in your files yet: your own edits are in the way', part: 'finished works (Demo)' },
+  { person: arabic, needs: 'يحتاج إليك', decide: 'عمل منتهٍ ينتظر قرارك', held: 'عمل منتهٍ لم يدخل ملفاتك بعد: تعديلاتك أنت في طريقه', part: 'الأعمال المنتهية (Demo)' },
 ])('tells a finished work that waits from one that something keeps out, in $person.language', async t => {
   await open(t.person, { 'GET /api/standing': reading([stands(projectFixture, {
     waiting: [
@@ -203,7 +203,7 @@ it.each([
   expect(linkTo('Paint the page')!.textContent).toContain(t.decide)
   expect(hrefOf('Paint the page')).toBe('/projects/p1/workflows/w1/versions/1/tasks/1#attempt-a7')
   expect(linkTo('Wire the form')!.textContent).toContain(t.held)
-  expect(hrefOf('Wire the form')).toBe('/projects/p1/threads/t4')
+  expect(hrefOf('Wire the form')).toBe('/projects/p1/works/work4')
   expect(said()).toContain(t.part)
 })
 

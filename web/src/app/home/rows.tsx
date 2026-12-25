@@ -64,7 +64,7 @@ interface RowOf<T> { of: Placed<T>; named?: boolean }
 export function WaitingRow({ of: { project, item }, named = false }: RowOf<StandingWaiting>) {
   const words = useStandingWords()
   const ago = useAgo()
-  const waits = words.waits(item.kind, item.held != null)
+  const waits = words.waits(item)
   const asks = item.kind === 'permission' || item.kind === 'question'
   // Some proposals carry no words of their own; what they are is their title then.
   const bare = item.title === ''
