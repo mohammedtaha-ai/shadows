@@ -25,6 +25,7 @@ async fn no_get_route_changes_state() {
         .ensure_assistant("aylul", "AYLUL", &home_root)
         .await
         .unwrap();
+    a.core.standards().start().await.unwrap();
     a.core
         .providers()
         .create_provider(
