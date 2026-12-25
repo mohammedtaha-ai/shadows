@@ -77,8 +77,9 @@ path a shell command names. The page never says "isolated" alone: it says the *f
     project setting, never survives its end, and is listed and withdrawn in one place. Withdrawing it while
     the agent works stops the agent.
 13. **Autonomous needs a policy.** No policy, an incomplete one, a check that did not pass, no checks at all,
-    a path the policy calls sensitive, a size over its limit, a conflict, or the person's uncommitted edits
-    in the way: the result waits for the person, with the reason written on it.
+    a path the policy calls sensitive, a size over its limit, a conflict, the person's uncommitted edits
+    in the way, or a file its agent's own edits changed outside its folder: the result waits for the person,
+    with the reason written on it.
 14. **Settings: the closest one wins, the stricter one when in doubt.** Task, then role, then project, then the
     default. A value that cannot be read, or a policy that no longer parses, counts as Isolated. The effective
     mode is always shown with where it came from.
