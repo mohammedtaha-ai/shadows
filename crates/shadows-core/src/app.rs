@@ -42,6 +42,7 @@ use core_standards::Standards;
 use core_threads::Threads;
 use core_turns::{Bus, LiveHandles, Turns};
 use core_usage::Usage;
+use core_workspaces::Workspaces;
 use project_environment::Environment;
 use project_state::ProjectState;
 
@@ -170,6 +171,10 @@ pub struct CoreParts {
          executor attempts at plan tasks | \
          `crates/core-runs/src` | \
          `crates/core-runs/contract.yaml` |"]
+#[doc = " | `Workspaces` | \
+         each work's own folder and branch | \
+         `crates/core-workspaces/src` | \
+         `crates/core-workspaces/contract.yaml` |"]
 #[doc = " | `ProjectState` | \
          the project's state as Shadows knows it | \
          `crates/project-state/src` | \
@@ -208,6 +213,7 @@ pub struct AppCore {
     operations: Operations,
     turns: Turns,
     runs: Runs,
+    workspaces: Workspaces,
     harness: Arc<Harness>,
     projects: Projects,
     project_lifecycle: ProjectLifecycle,
@@ -440,6 +446,7 @@ impl AppCore {
             projects,
             data_dir,
         );
+        core.recover_workspaces().await;
         // No attempt survives its daemon: settle them before anything is served.
         let recovered = core.runs.recover().await?;
         tracing::info!(interrupted = recovered.interrupted, "recovery.runs_settled");
@@ -478,6 +485,22 @@ impl AppCore {
             projects,
             data_dir,
         )
+    }
+
+    /// Settles every folder and branch an earlier daemon left half made, before a run or a
+    /// person looks at one. What cannot be settled is on its work's row and never stops the
+    /// daemon: the next start, or the next command there, tries again.
+    async fn recover_workspaces(&self) {
+        match self.workspaces.recover().await {
+            Ok(found) => {
+                let (finished, taken_back) = (found.finished.len(), found.taken_back.len());
+                tracing::info!(finished, taken_back, "recovery.workspaces_settled");
+                for (workspace, error) in found.failed {
+                    tracing::warn!(%workspace, %error, "recovery.workspace_left");
+                }
+            }
+            Err(error) => tracing::warn!(%error, "recovery.workspaces_failed"),
+        }
     }
 
     fn data_dir(db_path: &Path) -> PathBuf {
@@ -525,6 +548,12 @@ impl AppCore {
             person,
             environment,
         } = owners;
+        let workspaces = Workspaces::new(
+            storage.clone(),
+            projects.clone(),
+            code.clone(),
+            data_dir.join("works"),
+        );
         let design = Design::new(storage.clone(), operations.clone(), data_dir);
         let plans = Plans::new(
             storage.clone(),
@@ -605,6 +634,7 @@ impl AppCore {
             grants,
             turns,
             runs,
+            workspaces,
             operations,
             harness,
             projects,
@@ -682,6 +712,10 @@ impl AppCore {
 
     pub fn runs(&self) -> &Runs {
         &self.runs
+    }
+
+    pub fn workspaces(&self) -> &Workspaces {
+        &self.workspaces
     }
 
     pub fn harness(&self) -> &Harness {
@@ -936,6 +970,70 @@ mod startup_tests {
             .await
             .unwrap();
         assert_eq!(project.id, again.id);
+        core.storage.close().await.unwrap();
+    }
+
+    /// A daemon that died while it made a work's folder, then a start without the repository's
+    /// drive, then one with it.
+    #[tokio::test]
+    async fn a_start_settles_a_half_made_workspace_or_says_why_it_cannot() {
+        let root = tempfile::tempdir().unwrap();
+        let data = root.path().join("data");
+        let repository = root.path().join("repo");
+        std::fs::create_dir_all(&data).unwrap();
+        std::fs::create_dir_all(&repository).unwrap();
+        let git = |args: &[&str]| {
+            let git = std::process::Command::new("git")
+                .args(["-c", "user.name=Test", "-c", "user.email=test@test.invalid"])
+                .args(args)
+                .current_dir(&repository)
+                .output()
+                .unwrap();
+            assert!(git.status.success(), "{git:?}");
+        };
+        git(&["init", "-q", "-b", "main"]);
+        git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+
+        let start = || async {
+            let core = AppCore::start(&config(&data, false), String::new()).await;
+            core.unwrap()
+        };
+        let core = start().await;
+        let folder = repository.to_str().unwrap();
+        let project = core.projects().create("p".into(), "repo", "Repo", folder);
+        let project = project.await.unwrap().id;
+        let thread_id = "one".to_string();
+        let owner = core_workspaces::WorkOwner::Thread { thread_id };
+        let work = core.workspaces().open(&project, &owner, &[]).await.unwrap();
+        let work = work.workspace;
+        assert!(Path::new(&work.folder).starts_with(data.join("works")));
+        let died = core.storage.write_txn(|conn| {
+            Box::pin(async move {
+                let died = "UPDATE workspace SET state = 'opening'";
+                sqlx::query(died).execute(conn).await?;
+                Ok(())
+            })
+        });
+        died.await.unwrap();
+        core.storage.close().await.unwrap();
+        drop(core);
+
+        let away = root.path().join("away");
+        std::fs::rename(&repository, &away).unwrap();
+        let core = start().await;
+        let left = core.workspaces().get(&work.id).await.unwrap();
+        assert_eq!(left.state, core_workspaces::WorkspaceState::Opening);
+        assert!(matches!(
+            left.reason,
+            Some(core_workspaces::Held::Failed { .. })
+        ));
+        core.storage.close().await.unwrap();
+        drop(core);
+
+        std::fs::rename(&away, &repository).unwrap();
+        let core = start().await;
+        assert!(core.workspaces().list(&project).await.unwrap().is_empty());
+        assert!(!Path::new(&work.folder).exists());
         core.storage.close().await.unwrap();
     }
 

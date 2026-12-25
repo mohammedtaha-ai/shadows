@@ -4251,6 +4251,7 @@ dependencies = [
  "core-threads",
  "core-turns",
  "core-usage",
+ "core-workspaces",
  "dunce",
  "escargot",
  "ignore",

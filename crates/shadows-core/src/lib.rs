@@ -142,6 +142,8 @@ pub use core_turns::{
     Asked, BegunBy, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption,
     Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
 };
+/// The works' own types keep their module: short names such as `Mode` mean other things elsewhere.
+pub use core_workspaces as workspaces;
 pub use core_usage::{ModelUsage, ProviderUsage, Usage, UsageReport};
 pub use error::{CoreError, ErrorCode};
 // `Harness`'s session methods answer `shadows-agent`'s `SessionChoices`, which
