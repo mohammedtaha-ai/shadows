@@ -141,6 +141,7 @@ pattern to follow, not merely an example.
 | `crates/core-speech/src/store/` | speech settings SQL | `crates/core-speech/contract.yaml` |
 | `crates/core-secrets/src/crypto.rs` | authenticated environment encryption | `crates/core-secrets/src/crypto.rs` |
 | `crates/core-grants/src/approval.rs` | transaction-local approval provenance | `docs/core/specs/2026-10-08-approval-authority-design.md` |
+| `crates/core-db/src/template.rs` | test-only migrated database, made once a program and copied | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/write_observer.rs` | test-only committed-write observation | `crates/shadows/tests/openapi/read_only.rs` |
 | `crates/core-design/src/decisions.rs` | project decision entry points | `crates/core-design/contract.yaml` |
 | `crates/core-design/src/waiting.rs` | waiting proposal classification | `crates/core-design/contract.yaml` |

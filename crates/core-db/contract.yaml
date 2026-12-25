@@ -252,6 +252,7 @@ modules:
   embedded_migrations.rs: SQLx migration catalog validation
   error.rs: Database failure vocabulary
   id.rs: Exported newtype_id macro with service-owned id declarations
+  template.rs: Feature-gated migrated database that each test copies
   write_observer.rs: Feature-gated committed-write observation
 
 structure_removal_migrations: 0048 removes starter files from Design parts and map versions; 0049 drops structure-write bookkeeping without touching disk.

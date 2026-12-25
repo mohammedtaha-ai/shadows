@@ -16,6 +16,8 @@ mod error;
 mod id;
 mod journal;
 #[cfg(feature = "test-support")]
+mod template;
+#[cfg(feature = "test-support")]
 mod write_observer;
 
 pub use error::StorageError;
@@ -77,6 +79,9 @@ impl Storage {
     }
 
     pub async fn open(db_path: &Path) -> Result<Self, StorageError> {
+        #[cfg(feature = "test-support")]
+        template::Template::place(db_path).await?;
+
         // The path as given: a URL would percent-decode it and stop at a `?`.
         let opts = SqliteConnectOptions::new()
             .filename(db_path)
