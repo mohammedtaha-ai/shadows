@@ -39,7 +39,7 @@ async fn asked(f: &Fixture, workflow: &WorkflowId, command: &str) -> Option<Stri
         .recheck_id
 }
 
-async fn cause(f: &Fixture) {
+pub(super) async fn cause(f: &Fixture) {
     asked(f, &f.workflow, "cause").await;
 }
 
@@ -133,7 +133,7 @@ async fn the_person_asks_for_a_recheck_and_the_plans_planner_hears_it() {
     f.finish().await;
 }
 
-async fn finished(f: &Fixture) {
+pub(super) async fn finished(f: &Fixture) {
     for _ in 0..400 {
         let pending: i64 =
             sqlx::query_scalar("SELECT COUNT(*) FROM run_rechecks WHERE finished_at IS NULL")

@@ -48,6 +48,22 @@ async fn the_state_route_answers_the_method() {
     app::shut_down_app(app).await;
 }
 
+/// A list of projects that cannot be read is an error answer, never an empty standing.
+#[tokio::test]
+async fn the_standing_route_answers_every_project_or_an_error() {
+    let app = app::test_app().await;
+    let (status, standing) = app::call(&app, "GET", "/api/standing", None).await;
+    assert_eq!(status, 200, "{standing}");
+    assert_eq!(standing["projects"][0]["project_id"], app.project.as_str());
+    assert_eq!(standing["unread"], serde_json::json!([]));
+    sqlx::query("ALTER TABLE project RENAME TO lost")
+        .execute(app.storage.reader())
+        .await
+        .unwrap();
+    let (status, refusal) = app::call(&app, "GET", "/api/standing", None).await;
+    assert_eq!(status, 500, "{refusal}");
+}
+
 /// The one read the galaxy is drawn from: what orbits what, how far it is, and no link to
 /// a node that is not there.
 #[tokio::test]

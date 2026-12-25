@@ -5,8 +5,17 @@ use axum::{
     extract::{Path, Query, State},
 };
 use shadows_core::{
-    CoreError, ElementView, Galaxy, OutcomeId, PartId, ProjectId, ProjectStateView,
+    CoreError, ElementView, Galaxy, OutcomeId, PartId, ProjectId, ProjectStateView, Standing,
 };
+
+/// How every project stands now: what waits for the person, what is working, what stopped and
+/// why, and what ended without settling. What could not be read is named under `unread`.
+#[utoipa::path(get, path = "/api/standing", tag = "projects",
+    responses((status = 200, body = Standing), (status = 500, body = ErrorBody)))]
+pub(super) async fn standing(State(s): State<AppState>) -> Result<Json<Standing>, Failure> {
+    let standing = s.core.project_state().standing().await;
+    Ok(Json(standing.map_err(CoreError::from)?))
+}
 
 #[derive(serde::Deserialize, utoipa::IntoParams)]
 #[into_params(parameter_in = Query)]

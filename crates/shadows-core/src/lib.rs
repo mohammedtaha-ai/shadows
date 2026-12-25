@@ -194,8 +194,10 @@ pub use core_events::EventsError;
 pub use project_state::{
     Actor as NextActor, AgentStateView, ElementGap, ElementView, Galaxy, GalaxyLink, GalaxyNode,
     GalaxyProject, GalaxyRef, LinkRole, NextStep, NodeState, OutcomeDelivery, OutcomePlanProgress,
-    OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectState,
-    ProjectStateError, ProjectStateView, ScopeAccess, StateCounts, TaskCounts, TaskLine,
+    OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectStanding, ProjectState,
+    ProjectStateError, ProjectStateView, ScopeAccess, Standing, StandingPart, StandingPlace,
+    StandingStopped, StandingUnsettled, StandingWaiting, StandingWorking, StateCounts,
+    StoppedCause, StoppedHow, TaskCounts, TaskLine, UnreadPart, UnsettledKind, WaitingKind,
 };
 
 pub use code_record::{

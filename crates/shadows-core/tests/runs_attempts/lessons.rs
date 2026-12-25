@@ -26,7 +26,7 @@ fn card(kind: &str, status: &str, error: Option<&str>) -> Value {
 impl Fixture {
     /// T3 with four committed attempts on one thread, 2 to 4 each carrying an
     /// addition, 4 still waiting; the thread holds two shell calls and an edit.
-    async fn capped_chain(&self) {
+    pub(super) async fn capped_chain(&self) {
         let thread = self.executor_thread(3).await;
         let calls = [
             ("go test ./...", card("execute", "completed", None)),

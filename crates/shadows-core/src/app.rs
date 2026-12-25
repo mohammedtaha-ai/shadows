@@ -560,12 +560,19 @@ impl AppCore {
             code_record.clone(),
             environment.clone(),
         );
+        let messages = Messages::new(storage.clone(), agents.clone());
         let project_state = ProjectState::new(
             storage.clone(),
             design.clone(),
             plans.clone(),
             runs.clone(),
             code_record.clone(),
+            projects.clone(),
+            threads.clone(),
+            operations.clone(),
+            turns.clone(),
+            harness.clone(),
+            messages.clone(),
         );
         let events = Arc::new(Events::new(
             storage.clone(),
@@ -582,7 +589,6 @@ impl AppCore {
             code.clone(),
             environment.clone(),
         );
-        let messages = Messages::new(storage.clone(), agents.clone());
         Arc::new(AppCore {
             speech: SpeechService::new(storage.clone(), secrets.clone()),
             providers,

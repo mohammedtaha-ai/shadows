@@ -55,6 +55,7 @@ mod recovery;
 mod run_admission;
 mod runs_attempts;
 mod sessions;
+mod standing;
 mod task_conflicts;
 mod task_context;
 mod task_contract;

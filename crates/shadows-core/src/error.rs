@@ -756,6 +756,7 @@ impl From<project_state::ProjectStateError> for CoreError {
                 message: ProjectStateError::ConflictingSelectors.to_string(),
             },
             ProjectStateError::Storage(error) => error.into(),
+            ProjectStateError::Projects(error) => error.into(),
             ProjectStateError::Design(error) => error.into(),
             ProjectStateError::Plans(error) => error.into(),
             ProjectStateError::Runs(RunsError::Storage(error)) => error.into(),

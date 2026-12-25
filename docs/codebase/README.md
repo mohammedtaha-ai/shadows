@@ -260,6 +260,8 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/store/author.rs` | external author reports SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/split.rs` | dividing a task and closing it after its parts | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/split.rs` | the writes that divide a task, and its closing checks SQL | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/standing.rs` | where the tasks of every project's live plans stand | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/standing.rs` | reading where every project's tasks stand, in one snapshot | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/stop.rs` | stopping an attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/saved.rs` | the uncommitted files an ended attempt left, from their copy to their return | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/saved.rs` | saved work SQL | `crates/core-runs/contract.yaml` |
@@ -304,6 +306,7 @@ pattern to follow, not merely an example.
 | `crates/core-threads/src/title.rs` | the text a title taken from a conversation may read | `crates/core-threads/src/title.rs` |
 | `crates/core-threads/src/store/` | private ThreadsStore persistence | `crates/core-threads/src/store/thread.rs` |
 | `crates/core-threads/src/store/remove.rs` | atomic removal of a planning thread | `crates/core-threads/src/store/remove.rs` |
+| `crates/core-threads/src/store/standing.rs` | the thread facts a read of every project at once needs | `crates/core-threads/contract.yaml` |
 | `crates/core-operations/src/` | durable operation lifecycle | `crates/core-operations/contract.yaml` |
 | `crates/core-operations/src/model.rs` | durable operation values | `crates/core-operations/contract.yaml` |
 | `crates/core-operations/src/store/` | private operation persistence | `crates/core-operations/contract.yaml` |
@@ -314,6 +317,8 @@ pattern to follow, not merely an example.
 | `crates/core-turns/src/model.rs` | the operation types callers meet | `crates/core-turns/src/model.rs` |
 | `crates/core-turns/src/store/` | turn command persistence | `crates/core-turns/src/store/turn.rs` |
 | `crates/core-turns/src/store/queue.rs` | the queue's SQLite queries | `crates/core-turns/src/store/queue.rs` |
+| `crates/core-turns/src/standing.rs` | what a read of every project at once needs of the turns | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/store/standing.rs` | the open questions and the queue sizes of every project | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/store/questions.rs` | the person_question SQLite queries | `crates/core-turns/src/store/questions.rs` |
 | `crates/core-turns/src/store/changes.rs` | the stored Planner project changes | `crates/core-turns/src/store/changes.rs` |
 | `crates/core-turns/src/store/steer.rs` | recording a steered message | `crates/core-turns/src/store/steer.rs` |
@@ -462,6 +467,9 @@ pattern to follow, not merely an example.
 | `crates/project-state/src/model.rs` | the project's state as its readers receive it | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/next.rs` | the agent's available project steps | `crates/project-state/contract.yaml` |
 | `crates/project-state/src/state.rs` | composing the project's state from its owners' reads | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/standing/mod.rs` | how every project stands, as its readers receive it | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/standing/read.rs` | asking each owner for its part of the standing within a bound | `crates/project-state/contract.yaml` |
+| `crates/project-state/src/standing/place.rs` | giving each fact of the standing its project, its list and its order | `crates/project-state/contract.yaml` |
 | `crates/core-events/src/` | what clients watch live | `crates/core-events/src/lib.rs` |
 | `crates/core-events/src/multiplex.rs` | Connection subscription lifecycle | `crates/core-events/contract.yaml` |
 | `crates/core-events/src/multiplex_tests.rs` | Fair subscription delivery checks | `crates/core-events/contract.yaml` |
@@ -734,6 +742,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-plans/src/contract_questions.rs` | what one task's contract promises within its Frozen version | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/task_context.rs` | snapshot task context assembly | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/live_versions.rs` | reading live versions in one snapshot | `crates/core-plans/contract.yaml` |
+| `crates/core-plans/src/store/standing.rs` | drafts, live versions and task titles read over every project at once | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/phases.rs` | ordered phase contracts | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/phase_refs.rs` | exact phase target resolution | `crates/core-plans/contract.yaml` |
 | `crates/core-plans/src/store/phase_projection.rs` | pinned foreign-phase previews | `crates/core-plans/contract.yaml` |

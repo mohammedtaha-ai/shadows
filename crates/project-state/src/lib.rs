@@ -3,12 +3,14 @@
 //! It composes Design's elements and layout, Plans' live versions, Runs' task
 //! progress and CodeRecord's element states into one read, and holds no table:
 //! task progress is Runs', and Runs depends on CodeRecord, so neither of them
-//! can answer it.
+//! can answer it. The standing of every project at once is composed here for
+//! the same reason.
 
 mod error;
 mod galaxy;
 mod model;
 mod next;
+mod standing;
 mod state;
 
 pub use error::ProjectStateError;
@@ -20,14 +22,25 @@ pub use model::{
     OutcomeProgress, PartDetail, PartState, PlanProgress, PlanTasks, ProjectStateView, ScopeAccess,
     StateCounts, TaskCounts, TaskLine,
 };
+pub use standing::{
+    ProjectStanding, Standing, StandingPart, StandingPlace, StandingStopped, StandingUnsettled,
+    StandingWaiting, StandingWorking, StoppedCause, StoppedHow, UnreadPart, UnsettledKind,
+    WaitingKind,
+};
 
 use std::sync::Arc;
 
 use code_record::CodeRecord;
 use core_db::Storage;
 use core_design::Design;
+use core_harness::Harness;
+use core_messages::Messages;
+use core_operations::Operations;
 use core_plans::Plans;
+use core_projects::Projects;
 use core_runs::Runs;
+use core_threads::Threads;
+use core_turns::Turns;
 
 /// The project's state. Cheap to clone: each service it reads is.
 #[derive(Clone)]
@@ -38,16 +51,29 @@ pub struct ProjectState {
     plans: Plans,
     runs: Runs,
     code_record: CodeRecord,
+    projects: Projects,
+    threads: Arc<Threads>,
+    operations: Operations,
+    turns: Turns,
+    harness: Arc<Harness>,
+    messages: Arc<Messages>,
 }
 
 impl ProjectState {
     /// Each argument is one service ProjectState reads, built once in AppCore.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         storage: Arc<Storage>,
         design: Design,
         plans: Plans,
         runs: Runs,
         code_record: CodeRecord,
+        projects: Projects,
+        threads: Arc<Threads>,
+        operations: Operations,
+        turns: Turns,
+        harness: Arc<Harness>,
+        messages: Arc<Messages>,
     ) -> Self {
         Self {
             storage,
@@ -55,6 +81,12 @@ impl ProjectState {
             plans,
             runs,
             code_record,
+            projects,
+            threads,
+            operations,
+            turns,
+            harness,
+            messages,
         }
     }
 }
