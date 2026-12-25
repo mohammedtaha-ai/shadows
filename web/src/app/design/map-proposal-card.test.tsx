@@ -44,6 +44,14 @@ it('the_map_card_links_a_grouping_parts_children', async () => {
   expect(lines[0].querySelector('a[href="#map-part-web"]')?.textContent).toBe('Web')
 })
 
+it('a_served_item_is_never_called_removed_while_the_vision_is_unread', async () => {
+  const a = app = await startApp('/projects/p1/threads/t1',{...answers({entries:[entry()]}),
+    'GET /api/projects/p1/map-proposals':[pending()],
+    'GET /api/projects/p1/design/vision':() => Response.json({error:{code:'INTERNAL',message:'broken'}},{status:500})})
+  await until(() => a.text().includes('What these items say could not be read.'))
+  expect(a.container.querySelector('[title="Removed vision item"]')).toBeNull()
+})
+
 it.each(['human','planner:claude-code'])('shows live %s map approval attribution',async agent => {
   const by = {principal:'user:local',agent,request:agent==='human' ? null :
     {thread_id:'t2',entry_id:'request',ordinal:7}}

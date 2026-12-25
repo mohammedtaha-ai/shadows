@@ -49,6 +49,20 @@ it('a_waiting_agent_reply_uses_the_reply_title', async () => {
   expect(a.text()).not.toContain('attempt undefined')
 })
 
+it('says that the waiting messages could not be read, and shows them once they are', async () => {
+  let broken = true
+  const a = (app = await startApp('/projects/p1/threads/t1', {
+    ...DAEMON,
+    'GET /api/threads/t1/queue': () => broken
+      ? Response.json({ error: { code: 'INTERNAL', message: 'broken' } }, { status: 500 }) : Response.json([waiting]),
+  }))
+  await until(() => a.text().includes('Whether messages are waiting to be sent here could not be read.'))
+  broken = false
+  await act(async () => a.button('Retry')?.click())
+  await until(() => a.text().includes('And the tests too'))
+  expect(a.text()).not.toContain('could not be read')
+})
+
 it('queues on Enter while a turn runs, and offers Send now and Remove', async () => {
   const a = (app = await startApp('/projects/p1/threads/t1', DAEMON))
   await until(() => a.button('Stop') !== undefined)

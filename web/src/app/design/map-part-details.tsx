@@ -7,6 +7,7 @@ import { visionQuery } from '@/api/design'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { designMessages } from '../design-messages'
+import { ReadLine } from '../read-line'
 
 /** A child the part groups: a saved part opens on the map, a proposed one is an anchor on its card. */
 type GroupedChild = {title:string} & ({part:string} | {anchor:string})
@@ -21,7 +22,8 @@ export function MapPartDetails({content,projectId,groups=[]}: {
   return <div className="space-y-2 text-sm">
     {content.kind && <p>{t('kindLine', { kind: content.kind })}</p>}
     <p>{t('serves', { items: '' })}{(content.serves ?? []).length ? (content.serves ?? []).map(id =>
-      <span key={id} title={items.find(i => i.id === id)?.text ?? t('removedVisionItem')} className="me-2">{id}</span>) : t('noLinkedItems')}</p>
+      <span key={id} title={vision.data === undefined ? undefined : items.find(i => i.id === id)?.text ?? t('removedVisionItem')} className="me-2">{id}</span>) : t('noLinkedItems')}</p>
+    {(content.serves ?? []).length > 0 && <ReadLine narrow read={vision} unread={t('servedUnread')} />}
     <p>{t('folderLine', { folder: content.folder || t('none') })}</p>
     {groups.length > 0 ? <p>{t('groups')}{groups.map(group => 'part' in group
       ? <Link key={group.part} to="/projects/$projectId/workspace" params={{projectId}}

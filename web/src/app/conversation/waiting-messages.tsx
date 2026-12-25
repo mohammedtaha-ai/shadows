@@ -11,6 +11,7 @@ import { ApiError } from '@/api/error'
 import { queuedQuery } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
 import { ImageZoom } from './image-zoom'
@@ -66,9 +67,13 @@ export function WaitingMessages({ threadId, running }: { threadId: string; runni
     return { text: message.prompt, images }
   }, refetch, message => { if (message !== null) offerToComposer(message) })
   const error = sendNow.error ?? remove.error ?? takeBack.error
-  if (waiting.length === 0) return null
+  if (waiting.length === 0) {
+    return queue.error !== null && queue.data === undefined
+      ? <div className="mx-auto w-full max-w-3xl px-6 pb-2"><ReadLine read={queue} unread={t('waitingUnread')} /></div> : null
+  }
   return (
     <div className="mx-auto w-full max-w-3xl space-y-2 px-6 pb-2">
+      <ReadLine read={queue} />
       <ul className="space-y-2" aria-label={t('waitingMessages')}>
         {waiting.map((m) => m.notice != null ? (
           <li key={m.id} className="surface-panel rounded-xl p-3 opacity-70">
