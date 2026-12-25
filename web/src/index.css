@@ -353,6 +353,14 @@ html[data-theme="light"] {
   padding-block: 0.375rem;
 }
 
+/* A table too: its frame is the table's own, its three small buttons stand above it. */
+.reply-bidi [data-streamdown="table-wrapper"] {
+  border-width: 0;
+  background-color: transparent;
+  padding: 0;
+  gap: 0.25rem;
+}
+
 /* The galaxy's night, or its morning: depth from two soft lights, no image. */
 .galaxy-sky {
   background-color: var(--galaxy-sky);
