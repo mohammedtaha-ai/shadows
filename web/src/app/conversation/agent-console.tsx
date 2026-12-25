@@ -7,6 +7,8 @@ import { useState } from 'react'
 import { Panel } from '@/components/ui/panel'
 import { useMessages } from '@/i18n'
 import { CopyButton } from '../copy-button'
+import { FilePath } from '../file-path'
+import { firstChange } from '../first-change'
 import { activityMessages } from './activity-messages'
 import { conversationMessages } from './conversation-messages'
 import { statusText } from './status-text'
@@ -159,7 +161,7 @@ export function AgentConsole({ steps }: { steps: readonly ToolStep[] }) {
                 className="flex items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/50 px-2.5 py-1.5 text-xs"
               >
                 <code dir="ltr" className="min-w-0 font-mono break-all">
-                  {s.target}
+                  {s.kind === 'read' || s.kind === 'edit' ? <FilePath path={s.target!} line={firstChange(s.diff) ?? s.lines?.[0]} /> : s.target}
                 </code>
                 <span className="shrink-0 text-2xs text-muted-foreground">{s.kind ?? t('toolWord')}</span>
               </li>

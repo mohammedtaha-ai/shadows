@@ -10,6 +10,8 @@ import { memo, useEffect, useMemo, useState } from 'react'
 import { attemptToolCallQuery } from '@/api/runs'
 import { threadToolCallQuery } from '@/api/threads'
 import { useLocale, useMessages } from '@/i18n'
+import { OpenFileButton, TextWithPaths } from '../file-path'
+import { firstChange } from '../first-change'
 import { type ActivityKey, activityMessages } from './activity-messages'
 import type { ToolStep } from './activity-rows'
 import { groupSummary, stepLine } from './activity-text'
@@ -147,7 +149,7 @@ function ToolDetail({ source, call, indent }: { source: ToolSource; call: string
         ) : (
           <div>
             <pre aria-label={say('output')} dir="ltr" className={cn(CODE, 'max-h-80')}>
-              {read.output || say('emptyOutput')}
+              {read.output ? <TextWithPaths text={read.output} /> : say('emptyOutput')}
             </pre>
             {read.output_truncated && <p className="mt-1 text-xs text-warning">{say('outputCut')}</p>}
           </div>
@@ -216,19 +218,25 @@ function StepLine({
         isBusy ? 'bg-accent/15' : openable && 'hover:bg-muted/40',
       )}
     >
-      {openable ? (
-        <button
-          type="button"
-          aria-expanded={shown}
-          aria-label={drawable ? say('showDiff') : say(shown ? 'hideDetails' : 'showDetails', { text: line.text })}
-          onClick={() => setShown(!shown)}
-          className={cn(headClass, 'cursor-pointer')}
-        >
-          {head}
-        </button>
-      ) : (
-        <p className={headClass}>{head}</p>
-      )}
+      <div className="flex items-center gap-1">
+        {openable ? (
+          <button
+            type="button"
+            aria-expanded={shown}
+            aria-label={drawable ? say('showDiff') : say(shown ? 'hideDetails' : 'showDetails', { text: line.text })}
+            onClick={() => setShown(!shown)}
+            className={cn(headClass, 'cursor-pointer')}
+          >
+            {head}
+          </button>
+        ) : (
+          <p className={headClass}>{head}</p>
+        )}
+        {/* Only these two kinds name a file as their target. */}
+        {(step.kind === 'read' || step.kind === 'edit') && step.target !== null && (
+          <OpenFileButton path={step.target} line={firstChange(step.diff) ?? step.lines?.[0]} className="-my-1" />
+        )}
+      </div>
       {step.status === 'failed' && step.error !== null && step.error !== '' && (
         <ErrorText text={step.error} indent="ps-[22px]" />
       )}

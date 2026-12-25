@@ -4,9 +4,11 @@
 import { code } from '@streamdown/code'
 import { Streamdown, defaultRehypePlugins, defaultRemarkPlugins } from 'streamdown'
 import { rehypeDirAuto } from './bidi'
+import { ReplyCode } from './reply-code'
 import { remarkSoftBreaks } from './soft-breaks'
 
 const plugins = { code }
+const components = { inlineCode: ReplyCode }
 // Streamdown's markdown (GFM, code meta), then a single newline kept as a break.
 const remarkPlugins = [...Object.values(defaultRemarkPlugins), remarkSoftBreaks]
 // Streamdown's own plugins first (raw HTML, sanitising, hardening), then each
@@ -19,6 +21,7 @@ export function ReplyText({ text, live = false, compact = false }: { text: strin
   return (
     <Streamdown
       plugins={plugins}
+      components={components}
       remarkPlugins={remarkPlugins}
       rehypePlugins={rehypePlugins}
       isAnimating={live}

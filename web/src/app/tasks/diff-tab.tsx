@@ -4,6 +4,8 @@ import { useId, useState } from 'react'
 import { ChevronDown, FileCode2 } from 'lucide-react'
 import { type Attempt, type DiffHunk, attemptDiffQuery, attemptFileQuery } from '@/api/runs'
 import { ErrorLine } from '../error-line'
+import { OpenFileButton } from '../file-path'
+import { firstChange } from '../first-change'
 import { useMessages } from '@/i18n'
 import { tasksMessages } from '../tasks-messages'
 import { FileView } from './file-view'
@@ -45,19 +47,22 @@ function Files({ attemptId }: { attemptId: string }) {
           const buttonId = `${id}-file-${index}`
           const regionId = `${buttonId}-content`
           return <li key={file.path} className={`overflow-hidden rounded-xl border ${expanded ? 'border-accent-line/50' : 'border-border'}`}>
-            <button id={buttonId} type="button" aria-expanded={expanded} aria-controls={regionId}
-              aria-label={t(expanded ? 'diffHideFor' : 'diffShowFor', { path: file.path })}
-              onClick={() => { setChosen(expanded ? null : file.path) }}
-              className="flex w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 bg-muted/25 px-4 py-3 text-start transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-expanded:bg-accent-line/10">
-              <FileCode2 aria-hidden className="size-4 shrink-0 text-accent-line" />
-              <span dir="ltr" className="min-w-0 flex-1 break-all font-mono font-medium text-foreground">{file.path}</span>
-              <span dir="ltr" className="font-mono text-success">+{file.added}</span>
-              <span dir="ltr" className="font-mono text-destructive-foreground">-{file.removed}</span>
-              <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                {expanded ? t('diffHide') : t('diffShow')}
-                <ChevronDown aria-hidden className={`size-4 ${expanded ? 'rotate-180' : ''}`} />
-              </span>
-            </button>
+            <div className={`flex items-center ${expanded ? 'bg-accent-line/10' : 'bg-muted/25'}`}>
+              <button id={buttonId} type="button" aria-expanded={expanded} aria-controls={regionId}
+                aria-label={t(expanded ? 'diffHideFor' : 'diffShowFor', { path: file.path })}
+                onClick={() => { setChosen(expanded ? null : file.path) }}
+                className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-start transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <FileCode2 aria-hidden className="size-4 shrink-0 text-accent-line" />
+                <span dir="ltr" className="min-w-0 flex-1 break-all font-mono font-medium text-foreground">{file.path}</span>
+                <span dir="ltr" className="font-mono text-success">+{file.added}</span>
+                <span dir="ltr" className="font-mono text-destructive-foreground">-{file.removed}</span>
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  {expanded ? t('diffHide') : t('diffShow')}
+                  <ChevronDown aria-hidden className={`size-4 ${expanded ? 'rotate-180' : ''}`} />
+                </span>
+              </button>
+              <OpenFileButton path={file.path} line={firstChange(file.hunks)} className="me-3" />
+            </div>
             <div id={regionId} role="region" aria-labelledby={buttonId} hidden={!expanded}>
               {expanded && <div className="max-h-[60vh] overflow-auto border-t border-border">
                 <OpenFile attemptId={attemptId} path={file.path} hunks={file.hunks} />

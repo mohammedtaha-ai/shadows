@@ -4,6 +4,7 @@ import { taskLabel } from '@/api/task-label'
 import { useId, useState } from 'react'
 import type { CheckResult } from '@/api/runs'
 import { useMessages } from '@/i18n'
+import { TextWithPaths } from './file-path'
 import { tasksMessages } from './tasks-messages'
 
 const OUTCOME_KEYS = {
@@ -51,7 +52,7 @@ export function CheckRow({ check, reported: reportedByExecutor = true, showHeadR
         className="cursor-pointer text-xs text-accent-line underline underline-offset-2">{open ? t('checkHideOutput') : t('checkShowOutput')}</button>
       {open && <div id={outputId} className="mt-2">
         {check.truncated && <p className="text-xs text-warning">{t('checkTruncated')}</p>}
-        <pre aria-label={t('checkOutputLabel')} dir="auto" className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-3 text-xs">{check.output || t('checkEmptyOutput')}</pre>
+        <pre aria-label={t('checkOutputLabel')} dir="auto" className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-3 text-xs">{check.output ? <TextWithPaths text={check.output} /> : t('checkEmptyOutput')}</pre>
       </div>}
     </div>}
   </li>

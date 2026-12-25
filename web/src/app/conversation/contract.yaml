@@ -444,6 +444,8 @@ components:
     # a note when either was cut, "no text output" when the output is null, "Details are no
     # longer available" when `available` is false, a skeleton while it loads. A running call has
     # no detail. A step that ended well shows a check where a running one shows a spinner.
+    # A reading or editing step with a target offers to open the file beside the conversation, at
+    # the first line it changed or read; a place named in a command's output opens the same way.
     # The detail is held by tool-group.test.tsx, "a tool row's detail" and
     # a_row_with_no_source_to_read_from_does_not_open_and_reads_nothing.
     # `Messages` takes `toolSource` from its caller: the conversation its thread, the Run tab
@@ -482,7 +484,8 @@ components:
     # with a target) and Logs (failed or stopped steps with their error). Copy is `CopyButton`.
   ReplyText:
     signature: "(props: { text: string; live?: boolean }) => JSX.Element"
-    # Declared in entry.tsx as a lazy wrapper around reply-text.tsx's renderer.
+    # Declared in entry.tsx as a lazy wrapper around reply-text.tsx's renderer. An inline code word
+    # that names a file of the project opens it at its line (reply-code.tsx).
   PlanCard:
     signature: "(props: { entry: ThreadEntry; projectId: string; decides: boolean; onPointAt: (plan: Plan, task:
       PlanTask) => void }) => JSX.Element"
