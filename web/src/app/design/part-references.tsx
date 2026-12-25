@@ -17,7 +17,7 @@ export function PartReferences(props: ChoiceProps) {
 }
 function PartReference({ projectId, id }: { projectId: string; id: string }) {
   const part = useQuery(partQuery(projectId, id))
-  return <div className="text-sm">{part.data && <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: 'map', part: id }} dir="auto">{part.data.part.content.title}</Link>}
+  return <div className="text-sm">{part.data && <Link to="/projects/$projectId/galaxy" params={{ projectId }} search={{ view: '2d', in: `part:${id}`, node: `part:${id}` }} dir="auto">{part.data.part.content.title}</Link>}
     {part.isPending && <SkeletonText label="Loading part…" />}{part.error && <ErrorLine error={part.error} />}</div>
 }
 function PartChoices({ parent, ...props }: ChoiceProps & { parent?: string }) {

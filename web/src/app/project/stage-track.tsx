@@ -5,10 +5,10 @@ import { Check } from 'lucide-react'
 import type { components } from '@/api/schema'
 
 type Stage = components['schemas']['Stage']
-const STAGES: { id: Stage; label: string; page: 'vision' | 'map' | 'roadmap' | 'plans' }[] = [
+const STAGES: { id: Stage; label: string; page: 'vision' | 'galaxy' | 'roadmap' | 'plans' }[] = [
   { id: 'idea', label: 'Idea', page: 'vision' },
   { id: 'vision', label: 'Vision', page: 'vision' },
-  { id: 'map', label: 'Map', page: 'map' },
+  { id: 'map', label: 'Map', page: 'galaxy' },
   { id: 'roadmap', label: 'Roadmap', page: 'roadmap' },
   { id: 'plans', label: 'Plans', page: 'plans' },
 ]
@@ -35,7 +35,9 @@ export function StageTrack({ projectId, stage, missing }: { projectId: string; s
       <ol aria-label="Stage" className="flex overflow-x-auto rounded-xl border border-border bg-card p-1.5">
         {STAGES.map((entry, index) => (
           <li key={entry.id} aria-current={index === at ? 'step' : undefined} className="min-w-24 flex-1">
-            <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view: entry.page }}
+            <Link {...(entry.page === 'galaxy'
+              ? { to: '/projects/$projectId/galaxy' as const, params: { projectId } }
+              : { to: '/projects/$projectId/workspace' as const, params: { projectId }, search: { view: entry.page } })}
               className={cn('flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-[13px] outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
                 index === at ? 'bg-accent font-semibold text-accent-foreground' : index < at ? 'text-foreground' : 'text-faint-foreground')}>
               <span className={cn('grid size-5 place-items-center rounded-full border text-2xs tabular-nums',

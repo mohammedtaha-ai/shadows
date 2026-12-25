@@ -19,7 +19,7 @@ import { IdentityBoard } from './identity-board'
 
 type Area = AreaReadiness['area']
 /** How each area is named, drawn and, when its content has a place, where it opens. */
-const AREAS: Record<Area, { label: string; icon: LucideIcon; view?: 'vision' | 'map' | 'decisions'; state?: 'tables' | 'screens'; anchor?: string }> = {
+const AREAS: Record<Area, { label: string; icon: LucideIcon; view?: 'vision' | 'decisions'; galaxy?: true; state?: 'tables' | 'screens'; anchor?: string }> = {
   vision: { label: 'Vision', icon: Target, view: 'vision' },
   technologies: { label: 'Technologies', icon: Cpu, anchor: 'technologies' },
   flows: { label: 'Business flows', icon: Route, anchor: 'flows' },
@@ -27,7 +27,7 @@ const AREAS: Record<Area, { label: string; icon: LucideIcon; view?: 'vision' | '
   screens: { label: 'Screens', icon: PanelsTopLeft, state: 'screens' },
   identity: { label: 'Identity', icon: Palette, anchor: 'identity' },
   decisions: { label: 'Decisions', icon: Gavel, view: 'decisions' },
-  map: { label: 'Project map', icon: Network, view: 'map' },
+  map: { label: 'Parts', icon: Network, galaxy: true },
 }
 const STATES: Record<AreaReadiness['state'], { label: string; tone: string; fill: string }> = {
   empty: { label: 'Not started', tone: 'text-faint-foreground', fill: 'bg-border' },
@@ -102,7 +102,7 @@ function summary(data: Analysis) {
 
 /** One area of the period: its state, how much of it is approved, and the way to it. */
 function AreaStep({ area, projectId }: { area: AreaReadiness; projectId: string }) {
-  const { label, icon: Icon, view, state: diagram, anchor } = AREAS[area.area]
+  const { label, icon: Icon, view, galaxy, state: diagram, anchor } = AREAS[area.area]
   const state = STATES[area.state]
   const share = area.state === 'agreed' ? 1 : area.written === 0 ? 0 : area.approved / area.written
   const body = <>
@@ -122,7 +122,8 @@ function AreaStep({ area, projectId }: { area: AreaReadiness; projectId: string 
   const press = cn(look, 'transition-colors hover:bg-muted focus-visible:bg-muted')
   return (
     <li>
-      {view !== undefined ? <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view }} className={press}>{body}</Link>
+      {galaxy ? <Link to="/projects/$projectId/galaxy" params={{ projectId }} className={press}>{body}</Link>
+        : view !== undefined ? <Link to="/projects/$projectId/workspace" params={{ projectId }} search={{ view }} className={press}>{body}</Link>
         : diagram !== undefined ? <Link to="/projects/$projectId/state" params={{ projectId }} search={{ view: diagram }} className={press}>{body}</Link>
           : anchor !== undefined ? <a href={`#${anchor}`} onClick={event => {
             // The page scrolls in its own frame, and the address belongs to the router.

@@ -28,8 +28,8 @@ function Paths({ name, paths, scopes, projectId, titles }: {
                 {owners !== undefined && (owners.length === 0
                   ? <span className="ml-2 text-faint-foreground">unmapped</span>
                   : owners.map((o) => (
-                    <Link key={o.part_id} to="/projects/$projectId/workspace" params={{ projectId }}
-                      search={{ view: 'map', part: o.part_id }} dir="auto" className="ml-2 underline">
+                    <Link key={o.part_id} to="/projects/$projectId/galaxy" params={{ projectId }}
+                      search={{ view: '2d', in: `part:${o.part_id}`, node: `part:${o.part_id}` }} dir="auto" className="ml-2 underline">
                       {titles.get(o.part_id) ?? o.part_id}
                     </Link>
                   )))}

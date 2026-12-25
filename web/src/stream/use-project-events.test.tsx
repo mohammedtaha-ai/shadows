@@ -108,22 +108,31 @@ it('independent tabs refresh every design slice, deduplicate and resume after di
 })
 
 it.each([
-  { view: 'map', collection: 'parts', entity: 'part', label: 'Part title', save: 'Save part', content: { title: 'أصل', responsibility: '', design: '', kind: null } },
-  { view: 'roadmap', collection: 'outcomes', entity: 'outcome', label: 'Outcome title', save: 'Save outcome', content: { title: 'أصل', intended_result: '', acceptance: [] } },
-])('$entity keeps dirty Arabic input through real disconnect, replay and a stale save', async ({ view, collection, entity, label, save, content }) => {
+  { address: '/projects/p1/galaxy?view=list&node=part:n1', collection: 'parts', entity: 'part', label: 'Part title', save: 'Save part', content: { title: 'أصل', responsibility: '', design: '', kind: null } },
+  { address: '/projects/p1/workspace?view=roadmap&outcome=n1', collection: 'outcomes', entity: 'outcome', label: 'Outcome title', save: 'Save outcome', content: { title: 'أصل', intended_result: '', acceptance: [] } },
+])('$entity keeps dirty Arabic input through real disconnect, replay and a stale save', async ({ address, collection, entity, label, save, content }) => {
   let revision = 1
   let remoteTitle = 'أصل'
   const node = () => ({ id: 'n1', revision, ordinal: 0, parent: null, content: { ...content, title: remoteTitle } })
-  const app = await startApp(`/projects/p1/workspace?view=${view}&${entity}=n1`, {
+  const app = await startApp(address, {
     ...answers(),
+    'GET /api/projects/p1/galaxy': { project: { id: 'p1', name: 'Books' }, links: [], truncated: false,
+      nodes: [{ id: 'part:n1', kind: 'part', parent: null, title: 'أصل', state: 'idea', progress: null, ref: { part_id: 'n1' } }] },
     [`GET /api/projects/p1/design/${collection}`]: () => Response.json({ revision, items: [node()], next: null }),
     [`GET /api/projects/p1/design/${collection}/n1`]: () => Response.json({ revision, [entity]: node(), ancestors: [], parts: [], plans: [] }),
     'GET /api/projects/p1/design/parts': () => Response.json({ revision, items: entity === 'part' ? [node()] : [], next: null }),
     'POST /api/projects/p1/design/edits': () => Response.json({ code: 'REVISION_CONFLICT', message: 'changed', current_revision: revision }, { status: 409 }),
   })
-  const title = () => app.container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
+  // The part form is a drawer, outside the app's own element.
+  const title = () => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
+  const button = (name: string) => [...document.querySelectorAll('button')].find(b => b.textContent === name)
+  const text = () => document.body.textContent ?? ''
   const projectSources = () => app.sources.filter(source => source.url.includes('/projects/p1/events'))
   try {
+    if (entity === 'part') {
+      await until(() => button('Edit') !== undefined)
+      act(() => button('Edit')!.click())
+    }
     await until(() => title()?.value === 'أصل' && projectSources().length === 1)
     act(() => projectSources()[0].caughtUp(0))
     typeInto(title()!, 'محلي غير محفوظ  ')
@@ -134,13 +143,13 @@ it.each([
       projectSources()[1].durable(9, 'ProjectDesignChanged', null, { project_id: 'p1', revision, changed_parts: ['n1'], changed_outcomes: ['n1'], vision_changed: false })
       projectSources()[1].caughtUp(9)
     })
-    await until(() => app.button('Reload') !== undefined)
+    await until(() => button('Reload') !== undefined)
     expect(title()?.value).toBe('محلي غير محفوظ  ')
-    act(() => app.button(save)?.click())
-    await until(() => app.text().includes('changed') && app.button(save)?.disabled === false)
+    act(() => button(save)?.click())
+    await until(() => text().includes('changed') && button(save)?.disabled === false)
     expect(app.bodies.at(-1)).toMatchObject({ expected_revision: 1 })
     expect(title()?.value).toBe('محلي غير محفوظ  ')
-    act(() => app.button('Reload')?.click())
+    act(() => button('Reload')?.click())
     await until(() => title()?.value === remoteTitle)
     expect(projectSources()[0].closed).toBe(true)
   } finally { app.unmount() }

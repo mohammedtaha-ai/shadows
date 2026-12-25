@@ -21,8 +21,8 @@ export function MapPartDetails({content,projectId,groups=[]}: {
       <span key={id} title={items.find(i => i.id === id)?.text ?? 'Removed vision item'} className="mr-2">{id}</span>) : 'No linked items'}</p>
     <p>Folder: {content.folder || 'None'}</p>
     {groups.length > 0 ? <p>Groups: {groups.map(group => 'part' in group
-      ? <Link key={group.part} to="/projects/$projectId/workspace" params={{projectId}}
-        search={{view:'map',part:group.part}} className="mr-2 text-accent-line hover:underline"
+      ? <Link key={group.part} to="/projects/$projectId/galaxy" params={{projectId}}
+        search={{view:'2d',in:`part:${group.part}`,node:`part:${group.part}`}} className="mr-2 text-accent-line hover:underline"
         dir="auto">{group.title}</Link>
       : <a key={group.anchor} href={`#${group.anchor}`} className="mr-2 text-accent-line hover:underline"
         dir="auto">{group.title}</a>)}</p>
