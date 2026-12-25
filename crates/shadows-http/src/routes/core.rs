@@ -248,6 +248,7 @@ pub(super) fn runs(table: OpenApiRouter<AppState>) -> OpenApiRouter<AppState> {
         ))
         .routes(routes!(crate::runs::task))
         .routes(routes!(crate::runs::proof))
+        .routes(routes!(crate::runs::care))
         .routes(routes!(crate::runs::progress))
         .routes(routes!(crate::runs::plan_usage))
         .routes(routes!(crate::runs::set_executor))

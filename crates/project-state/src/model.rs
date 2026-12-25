@@ -176,6 +176,8 @@ pub struct PlanTasks {
     pub title: String,
     pub workflow_id: WorkflowId,
     pub version: i64,
+    /// Every task of the version, not only those listed here.
+    pub counts: TaskCounts,
     pub tasks: Vec<TaskLine>,
 }
 

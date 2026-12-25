@@ -227,6 +227,7 @@ runs:
   routes:
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task} -> Runs::task (TaskRun with needs, start, executor)'
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task}/proof -> Runs::proof (TaskProof: what stands behind each acceptance item now; 404 as the task read)'
+    - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task}/care -> Runs::care (WorkCare: how much care the task asks for with what its work changed; 404 as the task read)'
     - 'GET /api/projects/{id}/lessons -> Runs::lessons ([Lesson]) (lessons.rs)'
     - 'PUT /api/projects/{id}/lessons/{task} { command_id, words } -> Runs::correct_lesson (Lesson; 404 for no such lesson in this project) (lessons.rs)'
     - 'DELETE /api/projects/{id}/lessons/{task}?command_id= -> Runs::remove_lesson (204; 404 as above) (lessons.rs)'

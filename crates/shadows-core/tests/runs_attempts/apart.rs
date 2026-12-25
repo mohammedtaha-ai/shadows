@@ -9,7 +9,7 @@ use shadows_core::workspaces::{
 };
 
 /// Git ignores the files that hold a scripted turn, in every folder of the repository.
-async fn unasked(approve: bool) -> Fixture {
+pub(super) async fn unasked(approve: bool) -> Fixture {
     let f = fixture_unasked(approve, None, "Web", None).await;
     f.ignore_scripts();
     f
@@ -25,7 +25,7 @@ impl Fixture {
         self.core.workspaces().get(id).await.unwrap()
     }
 
-    async fn folder(&self, attempt: &Attempt) -> PathBuf {
+    pub(super) async fn folder(&self, attempt: &Attempt) -> PathBuf {
         PathBuf::from(self.work(attempt).await.folder)
     }
 
@@ -83,7 +83,7 @@ impl Fixture {
     }
 }
 
-fn put_in(folder: &Path, path: &str, text: &str) {
+pub(super) fn put_in(folder: &Path, path: &str, text: &str) {
     let at = folder.join(path);
     std::fs::create_dir_all(at.parent().unwrap()).unwrap();
     std::fs::write(at, text).unwrap();

@@ -69,7 +69,7 @@ shapes:
     agents: Arc<Agents>
     workspaces: Workspaces
     secrets: Arc<Secrets>
-  ProjectBoard: "{ read_at, unread: [UnreadBoard], tasks_unread, worst: BoardBlocker|null, others, no_longer_holds: [BoardTask] (at most 20), no_longer_holds_more, never_proved: [BoardTask] (at most 20), never_proved_more, outcomes: OutcomeStates|null }; its shapes are in board/mod.rs"
+  ProjectBoard: "{ read_at, unread: [UnreadBoard], tasks_unread, unread_tasks: [UnreadTask] (at most 20), worst: BoardBlocker|null, others, no_longer_holds: [BoardTask] (at most 20), no_longer_holds_more, never_proved: [BoardTask] (at most 20), never_proved_more, outcomes: OutcomeStates|null }; its shapes are in board/mod.rs"
   AssistantStanding: "The standing cut to the projects one agent may read. Each row carries `link`, its place in the page; what was written in a project stands under `data`, without the secrets Secrets::redactor knows of, given the row's own project (hidden before the cut; a project whose own secrets cannot be read is told as not read, all of it), cut to 200 characters (400 for a reason); 50 rows a list, `more` counts the rest; `not_read` names the missing parts without their reasons, which may name another project"
   Recent: "{ read_at, upto (the newest recorded event it knows of: what `since` names next time), projects: [ProjectRecent] (the project list's order), unread: [UnreadRecent] }; its shapes are in recent/mod.rs; all times are Unix seconds"
   Standing: "{ read_at, projects: [ProjectStanding] (the project list's order, AYLUL's own included and marked assistant), unread: [UnreadPart] }; its shapes and what each list means are in standing/mod.rs; all times are Unix seconds"
@@ -86,7 +86,7 @@ shapes:
   StateCounts: "{ planned, built, gap, unchecked }: removed elements are not counted"
   ElementGap: "{ element_id, kind, name, part_id, state: gap|unchecked, why }"
   PartDetail: "{ part_id, plans: [PlanTasks] (live versions only, at most 50), plans_more, elements: [ElementView] (the part's elements, removed included) }"
-  PlanTasks: "{ plan_id, title, workflow_id, version, tasks: [TaskLine] }"
+  PlanTasks: "{ plan_id, title, workflow_id, version, counts: TaskCounts of the whole version, tasks: [TaskLine] }"
   TaskLine: "{ number, title, done, attempt: AttemptState|null, access?: ScopeAccess }: attempt is the latest attempt's state; access only in a part's detail"
   ElementView: "{ element: DesignElement, state: ElementState }"
   ProjectStateError:
@@ -285,7 +285,7 @@ obligations:
   - rule: A part asked in full lists its plans' tasks and its elements; an unknown part is refused.
     tested_by: [a_part_asked_in_full_lists_its_plans_tasks_and_elements, an_unknown_part_is_refused]
   - rule: One failed check stands above any number of proven outcomes; what held once is told apart from what was never proved; what could not be read is named and is never a good answer.
-    tested_by: [nine_proven_outcomes_leave_one_failed_check_on_top, what_is_wrong_comes_before_what_nothing_proves_and_that_before_what_waits, what_was_not_read_is_named_and_never_taken_for_good, a_roadmap_that_was_not_read_has_no_counts, what_held_once_is_told_apart_from_what_was_never_proved, the_persons_own_mark_is_listed_and_is_in_the_way_only_over_a_failed_check, a_task_is_in_the_way_once_by_the_worst_that_is_said_of_it, an_outcome_stands_where_all_the_plans_that_serve_it_leave_it, a_done_task_whose_recheck_fails_is_the_worst_of_its_project, a_done_task_is_held_against_the_files_that_stand_now, a_board_whose_questions_cannot_be_read_says_so]
+    tested_by: [nine_proven_outcomes_leave_one_failed_check_on_top, what_is_wrong_comes_before_what_nothing_proves_and_that_before_what_waits, what_was_not_read_is_named_and_never_taken_for_good, a_judgment_names_the_run_it_rests_on_and_when_that_ended, a_roadmap_that_was_not_read_has_no_counts, what_held_once_is_told_apart_from_what_was_never_proved, the_persons_own_mark_is_listed_and_is_in_the_way_only_over_a_failed_check, a_task_is_in_the_way_once_by_the_worst_that_is_said_of_it, an_outcome_stands_where_all_the_plans_that_serve_it_leave_it, a_done_task_whose_recheck_fails_is_the_worst_of_its_project, a_done_task_is_held_against_the_files_that_stand_now, a_board_whose_questions_cannot_be_read_says_so]
     note: The tests live in board/rank.rs and crates/shadows-core/tests/runs_attempts/board.rs.
   - rule: Outcome counts use the highest Frozen version; a shared plan's tasks count once in task_totals and once in each outcome; part detail lists only the tasks that read or write it with their access; a Draft-only plan has no work; an unknown outcome and both selectors are refused.
     tested_by: outcome_progress_counts_each_live_task_once

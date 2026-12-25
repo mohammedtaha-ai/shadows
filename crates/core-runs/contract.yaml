@@ -106,6 +106,8 @@ modules:
   proof.rs: what stands behind each acceptance item of a task now
   changes.rs: attempt file list by source
   diff.rs: reading an attempt's commit
+  changed_lines.rs: every file that differs from a commit, with the lines that differ
+  care.rs: how much care a task asks for with what its work really changed
   watch.rs: settling an attempt when its turn ends
   notify.rs: telling a plan's Planner how an attempt ended
   author.rs: an external author's reports, kept then answered to its wait
@@ -184,6 +186,7 @@ shapes:
   WaitKind: "[executor, check, recheck]: a busy executor turn, another attempt's check holding the project lock, a recheck holding it"
   AttemptChecks: "{ confirmation: Confirmation, checks: [CheckResult] }: GET /api/attempts/{id}/checks and task_checks"
   Basis: "{ commit, tree, beside: [{ path, id }], more_beside, tests: [{ path, commit, by }], not_shown: [String], program, values, system }: what a finished check stood on, on CheckResult, CombinedCheck and the rows a proof reads; null for a check that never started and for one from before Shadows kept it. Paths, Git's ids and digests only. by is before, work, person or unknown: who last changed a file that holds the check's tests"
+  WorkCare: "{ tier, raised_from: Option<Tier>, reasons: [TierReason] }: raised_from is what held before the work, when the work raised it"
   TaskProof: "{ items: [{ item, text, state, checks }], checks: [{ id, state, ran, outcome, commit, at, why, others_changed }] }: an item's state is the worst of the checks that prove it. ran is attempt, recheck, closing or combined; why is filled for needs_recheck"
   ProofState: "[proven, proven_earlier, not_checked, needs_recheck, could_not_run, proved_nothing, failed], best first"
   TaskProgress: "{ task, done, done_at, done_by, stands_over, no_longer_holds, state }: the mark's fields as in TaskRun; state is the latest attempt's AttemptState, null with none"
@@ -792,8 +795,22 @@ obligations:
       A work that began in Autonomous enters by itself only when its checks passed on the
       combined files, the project's policy holds, and Shadows' own rows say that it takes no
       other work, is the reported commit, changed no test that judges it, proved every acceptance
-      item, and was not marked done over a failure. A fact that is not known keeps it waiting.
-    tested_by: [an_autonomous_result_enters_by_the_policy_only_when_its_acceptance_is_proved]
+      item, was not marked done over a failure, and did not come to need the most care, more than
+      its task had. A fact that is not known keeps it waiting.
+    tested_by: [an_autonomous_result_enters_by_the_policy_only_when_its_acceptance_is_proved,
+      an_autonomous_result_that_came_to_need_the_most_care_waits_for_the_person]
+  - rule: >
+      A task's care rises by itself with what its work really changed, by Tier::of_change over
+      every changed file with its changed lines: committed, or as it stands in the folder while
+      an attempt goes on. It is the greatest of the plan's tier, the person's choice and what was
+      changed, and the one tier that what is asked of the work goes by; the person's lower choice
+      stays shown and never lowers what was changed. A change that cannot be read counts as the
+      most care. In the project's own folder only what the task may write counts, for the rest
+      may be the person's. Nothing of it is stored: a change taken back takes its rise back. The
+      Planner is told in the notice of the report, and the person on the task's page.
+    tested_by: [a_text_task_that_brings_a_migration_goes_up_while_it_is_done,
+      a_line_that_lets_somebody_in_raises_a_file_with_an_ordinary_name,
+      work_in_a_folder_of_its_own_is_weighed_there, work_raises_care_and_never_lowers_it]
   - rule: Rejecting, deleting or taking over a work stops its agent first; a repeated command stops no newer one, and a refused rejection stops nobody.
     tested_by: [the_person_takes_a_running_work_over_and_a_repeat_stops_no_newer_agent]
   - rule: A done mark answers once the task's result waits, or its work says why it does not yet.

@@ -18,6 +18,16 @@ struct Built {
 impl Built {
     /// `run` is the check, `proves` the acceptance items it proves, `mode` where the work began.
     async fn new(run: impl FnOnce(&Fixture) -> Vec<String>, proves: &[u32], mode: &str) -> Self {
+        Self::of(run, proves, mode, "one\n").await
+    }
+
+    /// The same, with `text` as what its agent wrote.
+    async fn of(
+        run: impl FnOnce(&Fixture) -> Vec<String>,
+        proves: &[u32],
+        mode: &str,
+        text: &str,
+    ) -> Self {
         let f = fixture_with(false, None).await;
         let check = json!({ "id": "c1", "run": run(&f), "timeout_secs": 20, "proves": proves });
         let PlanOp::TaskAdd { task: mut content } = task(3, "backend/app/**") else {
@@ -66,7 +76,7 @@ impl Built {
 
         let folder = PathBuf::from(&work.folder);
         std::fs::create_dir_all(folder.join("backend/app")).unwrap();
-        std::fs::write(folder.join("backend/app/a.php"), "one\n").unwrap();
+        std::fs::write(folder.join("backend/app/a.php"), text).unwrap();
         git(&folder, &["add", "--", "backend/app/a.php"]);
         git(&folder, &["commit", "-q", "-m", "build"]);
         let sha = git(&folder, &["rev-parse", "HEAD"]).trim().to_string();
@@ -325,6 +335,33 @@ async fn an_autonomous_result_enters_by_the_policy_only_when_its_acceptance_is_p
         }
         built.f.finish().await;
     }
+}
+
+#[tokio::test]
+async fn an_autonomous_result_that_came_to_need_the_most_care_waits_for_the_person() {
+    // Every check passed and proves all that was agreed; the plan named an ordinary file.
+    let text = "if (!$user->isAdmin()) { return forbidden(); }\n";
+    let built = Built::of(no_web, &[1], "autonomous", text).await;
+    let policy = Policy {
+        max_files: Some(5),
+        max_lines: Some(50),
+        sensitive: Vec::new(),
+        allow_new_dependencies: false,
+    };
+    let works = built.f.core.workspaces();
+    let set = works.set_policy("policy".into(), &built.f.project, Some(policy));
+    set.await.unwrap();
+    for (command, done) in [("undone", false), ("again", true)] {
+        let runs = built.f.core.runs();
+        let mark = runs.mark_done(command.into(), &built.f.workflow, 1, 3, done, None);
+        mark.await.unwrap();
+    }
+    let paths = vec!["backend/app/a.php".to_string()];
+    let rule = PolicyRule::RiskGrew { paths };
+    let grew = Some(Held::Policy { rule });
+    let held = built.once(|work| work.reason == grew).await;
+    assert_eq!(held.state, WorkspaceState::Ready);
+    built.f.finish().await;
 }
 
 #[tokio::test]

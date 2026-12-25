@@ -148,6 +148,29 @@ pub(super) async fn proof(
     Ok(Json(s.core.runs().proof(&workflow, version, task).await?))
 }
 
+/// How much care the task asks for with what its work changed so far. It runs nothing.
+#[utoipa::path(
+    get,
+    path = "/api/workflows/{workflow}/versions/{version}/tasks/{task}/care",
+    tag = "runs",
+    params(
+        ("workflow" = WorkflowId, Path, description = "The plan version"),
+        ("version" = i64, Path, description = "Its version number"),
+        ("task" = u32, Path, description = "The task's number"),
+    ),
+    responses(
+        (status = 200, body = shadows_core::WorkCare),
+        (status = 404, description = "no such plan version or task", body = ErrorBody),
+        (status = 500, description = "STORAGE_UNAVAILABLE, or its files could not be read", body = ErrorBody),
+    )
+)]
+pub(super) async fn care(
+    State(s): State<AppState>,
+    Path((workflow, version, task)): TaskPath,
+) -> Result<Json<shadows_core::WorkCare>, RunFailure> {
+    Ok(Json(s.core.runs().care(&workflow, version, task).await?))
+}
+
 /// Every task of a plan version in task order: its done mark and the state
 /// of its latest attempt.
 #[utoipa::path(

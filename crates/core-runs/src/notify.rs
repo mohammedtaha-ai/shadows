@@ -521,7 +521,7 @@ impl Runs {
                 };
                 // Read again: another attempt may have reported a commit of the range since.
                 let kept = self.inner.store.get(&attempt.id).await?;
-                let beside = Self::beside(&kept);
+                let beside = Self::beside(&kept) + &self.raised_line(&kept).await;
                 card.not_verified = kept.not_verified;
                 card.range = kept.range;
                 let files = match self.diff(&attempt.id).await {

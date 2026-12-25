@@ -418,6 +418,7 @@ impl ProjectState {
                     title: live.title.clone(),
                     workflow_id: frozen.workflow_id.clone(),
                     version: frozen.version,
+                    counts: TaskCounts::of(progress.iter()),
                     tasks,
                 }
             })

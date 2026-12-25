@@ -145,6 +145,9 @@ impl Runs {
         }
         tests_changed.sort();
         tests_changed.dedup();
+        let Some(risk_grew) = self.risk_grew(attempt).await else {
+            return Ok(None);
+        };
         let rows = store.check_results(&attempt.id).await?;
         let checks = context.task.contract.map(|contract| contract.checks);
         let proving = checks.unwrap_or_default().into_iter().filter(|check| {
@@ -166,6 +169,7 @@ impl Runs {
             changed_after_report: work.result != attempt.commit,
             unproven: unproven.map(|item| item.text).collect(),
             tests_changed,
+            risk_grew,
             // A check that failed, or never ran, is not made good by a reason. One that proved
             // nothing runs again on the combined files, and says so there.
             done_over_failure: matches!(

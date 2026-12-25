@@ -11,6 +11,8 @@ mod apart;
 mod board;
 #[path = "runs_attempts/carried_marks.rs"]
 mod carried_marks;
+#[path = "runs_attempts/care.rs"]
+mod care;
 #[path = "runs_attempts/changes.rs"]
 mod changes;
 #[path = "runs_attempts/checks.rs"]
@@ -925,7 +927,7 @@ async fn an_executors_first_turn_hears_no_planner_instructions() {
 use core_runs::AttemptId;
 use shadows_core::Grant;
 use shadows_core::testing::TaskScope;
-const WRITES: [(u32, &str); 2] = [(3, "backend/app/**"), (5, "web/**")];
+const WRITES: [(u32, &str); 3] = [(3, "backend/app/**"), (5, "web/**"), (6, "docs/**")];
 impl Fixture {
     /// An attempt at `task` as Start leaves it once its session is open:
     /// `Running`, on an executor thread, holding its task's grant, with the

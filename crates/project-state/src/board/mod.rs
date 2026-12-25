@@ -9,7 +9,7 @@
 mod rank;
 mod read;
 
-use core_runs::{Aged, DoneBy, ProofState};
+use core_runs::{Aged, DoneBy, ProofRun, ProofState};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -26,6 +26,8 @@ pub struct ProjectBoard {
     /// Done tasks nobody could compare in time with the files that stand now; `proofs` is then
     /// in `unread`.
     pub tasks_unread: u32,
+    /// Those tasks by name, in the plans' order, at most 20.
+    pub unread_tasks: Vec<UnreadTask>,
     /// The worst thing in the way, by the order of `BlockerKind`; null when nothing that was
     /// read is.
     #[schema(required)]
@@ -49,6 +51,13 @@ pub struct UnreadBoard {
     pub part: BoardPart,
     /// The error as it was, for details.
     pub reason: String,
+}
+
+/// A done task that nobody could compare with the files.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct UnreadTask {
+    pub title: String,
+    pub at: StandingPlace,
 }
 
 /// What a part of the board is read from: those of the standing, and two of its own.
@@ -128,6 +137,9 @@ pub struct BoardTask {
     /// has none.
     #[schema(required)]
     pub item: Option<String>,
+    /// The check that says so; null when none ran, and when it could not be read.
+    #[schema(required)]
+    pub check: Option<BoardCheck>,
     /// Something that changed since its check passed; null when nothing did or it is not known.
     #[schema(required)]
     pub why: Option<Aged>,
@@ -136,6 +148,18 @@ pub struct BoardTask {
     /// Who says it is done: the person's own mark is never a blocker for want of a proof.
     pub done_by: DoneBy,
     pub at: StandingPlace,
+}
+
+/// The finished run of a check that a judgment rests on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
+pub struct BoardCheck {
+    pub id: String,
+    pub ran: ProofRun,
+    /// When it ended.
+    pub at: String,
+    /// The commit it ran on; null when it is not known.
+    #[schema(required)]
+    pub commit: Option<String>,
 }
 
 /// The roadmap's outcomes by where they stand. One that only holds others and that no plan

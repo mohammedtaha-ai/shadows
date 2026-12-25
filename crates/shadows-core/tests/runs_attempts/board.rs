@@ -36,7 +36,10 @@ async fn a_done_task_whose_recheck_fails_is_the_worst_of_its_project() {
     let board = f.whole_board().await;
     assert_eq!(board["worst"]["kind"], "no_longer_holds", "{board:#}");
     assert_eq!(board["worst"]["at"]["task"], 3);
-    assert_eq!(board["no_longer_holds"][0]["state"], "failed");
+    let broken = &board["no_longer_holds"][0];
+    assert_eq!(broken["state"], "failed");
+    assert_eq!(broken["check"]["ran"], "recheck", "{board:#}");
+    assert!(broken["check"]["at"].is_string());
     assert_eq!(board["never_proved"], json!([]));
     f.finish().await;
 }
@@ -95,6 +98,7 @@ async fn a_done_task_is_held_against_the_files_that_stand_now() {
     std::fs::rename(root.join(".git"), root.join("moved")).unwrap();
     let board = f.board().await;
     assert_eq!(board["tasks_unread"], 1, "{board:#}");
+    assert_eq!(board["unread_tasks"][0]["at"]["task"], 3);
     let unread = board["unread"].as_array().unwrap().iter();
     assert!(
         unread.clone().any(|part| part["part"] == "proofs"),

@@ -6,6 +6,7 @@
 //! be read is never taken for good, and what is known to be bad is said beside it.
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
+use core_db::Storage;
 use core_design::{Outcome, OutcomeId};
 use core_plans::WorkflowId;
 use core_runs::{Aged, DoneBy, ProofState, TaskProof};
@@ -13,7 +14,8 @@ use core_workspaces::Held;
 
 use super::read::Read;
 use super::{
-    BlockerKind, BoardBlocker, BoardPart, BoardTask, OutcomeStates, ProjectBoard, UnreadBoard,
+    BlockerKind, BoardBlocker, BoardCheck, BoardPart, BoardTask, OutcomeStates, ProjectBoard,
+    UnreadBoard, UnreadTask,
 };
 use crate::{
     ProjectStanding, StandingPlace, StandingWaiting, UnreadPart, UnsettledKind, WaitingKind,
@@ -107,7 +109,8 @@ impl ProjectBoard {
                 ..StandingPlace::default()
             },
         }));
-        let (mut held_once, mut never, mut tasks_unread) = (Vec::new(), Vec::new(), 0);
+        let (mut held_once, mut never) = (Vec::new(), Vec::new());
+        let (mut unread_tasks, mut tasks_unread) = (Vec::new(), 0);
         for (workflow, version, tasks) in facts.plans.iter().filter_map(|p| p.approved.as_ref()) {
             for task in tasks {
                 let Stands::Done {
@@ -118,8 +121,20 @@ impl ProjectBoard {
                 else {
                     continue;
                 };
+                let at = StandingPlace {
+                    workflow_id: Some(workflow.clone()),
+                    version: Some(*version),
+                    task: Some(task.number),
+                    ..StandingPlace::default()
+                };
                 if let Err(reason) = proof {
                     tasks_unread += 1;
+                    if unread_tasks.len() < LISTED {
+                        unread_tasks.push(UnreadTask {
+                            title: task.title.clone(),
+                            at: at.clone(),
+                        });
+                    }
                     let named = unread.entry(BoardPart::Proofs);
                     named.or_insert_with(|| reason.clone());
                 }
@@ -127,12 +142,6 @@ impl ProjectBoard {
                 let Some((kind, state)) = Self::fault(*by, *no_longer_holds, behind.as_ref())
                 else {
                     continue;
-                };
-                let at = StandingPlace {
-                    workflow_id: Some(workflow.clone()),
-                    version: Some(*version),
-                    task: Some(task.number),
-                    ..StandingPlace::default()
                 };
                 if let Some(kind) = kind {
                     blockers.push(BoardBlocker {
@@ -146,9 +155,14 @@ impl ProjectBoard {
                     true => &mut held_once,
                     false => &mut never,
                 };
+                let check = proof
+                    .as_ref()
+                    .ok()
+                    .and_then(|proof| Self::judged(proof, state));
                 list.push(BoardTask {
                     title: task.title.clone(),
                     state,
+                    check,
                     item,
                     why_more: count(why.len().saturating_sub(1)),
                     why: why.into_iter().next(),
@@ -181,6 +195,7 @@ impl ProjectBoard {
                 .map(|(part, reason)| UnreadBoard { part, reason })
                 .collect(),
             tasks_unread,
+            unread_tasks,
             worst: blockers.into_iter().next(),
             others,
             no_longer_holds,
@@ -189,6 +204,20 @@ impl ProjectBoard {
             never_proved_more,
             outcomes,
         }
+    }
+
+    /// The run that left a task in `state`, the newest when several did.
+    fn judged(proof: &TaskProof, state: ProofState) -> Option<BoardCheck> {
+        let so = proof.checks.iter().filter(|check| check.state == state);
+        so.filter_map(|check| {
+            Some(BoardCheck {
+                id: check.id.clone(),
+                ran: check.ran?,
+                at: check.at.clone()?,
+                commit: check.commit.clone(),
+            })
+        })
+        .max_by_key(|check| Storage::instant(&check.at).ok())
     }
 
     /// What is wrong with a done task, and whether that stands in the way; none when it is
@@ -335,7 +364,7 @@ fn count(n: usize) -> u32 {
 mod tests {
     use core_design::OutcomeContent;
     use core_projects::ProjectId;
-    use core_runs::{AgedKind, CheckProof, ItemProof};
+    use core_runs::{AgedKind, CheckProof, ItemProof, ProofRun};
 
     use super::*;
     use crate::{StandingPart, StandingUnsettled};
@@ -563,12 +592,63 @@ mod tests {
             [BoardPart::Proofs, BoardPart::Works, BoardPart::Plans]
         );
         assert_eq!((board.worst, board.tasks_unread), (None, 1));
+        let named = &board.unread_tasks[0];
+        assert_eq!((named.title.as_str(), named.at.task), ("Task 1", Some(1)));
+        assert_eq!(board.unread_tasks.len(), 1);
         let counted = OutcomeStates {
             proven: 1,
             unread: 1,
             ..OutcomeStates::default()
         };
         assert_eq!(board.outcomes, Some(counted));
+    }
+
+    #[test]
+    fn a_judgment_names_the_run_it_rests_on_and_when_that_ended() {
+        let mut failed = done(ProofState::Failed);
+        let Stands::Done {
+            proof: Ok(proof), ..
+        } = &mut failed
+        else {
+            unreachable!()
+        };
+        let ran = |id: &str, state, run, at: &str| CheckProof {
+            id: id.into(),
+            state,
+            ran: Some(run),
+            at: Some(at.into()),
+            commit: Some("abc".into()),
+            ..proof.checks[0].clone()
+        };
+        proof.checks = vec![
+            ran(
+                "old",
+                ProofState::Failed,
+                ProofRun::Attempt,
+                "2026-12-01T10:00:00Z",
+            ),
+            ran(
+                "new",
+                ProofState::Failed,
+                ProofRun::Recheck,
+                "2026-12-03T10:00:00Z",
+            ),
+            ran(
+                "good",
+                ProofState::Proven,
+                ProofRun::Recheck,
+                "2026-12-04T10:00:00Z",
+            ),
+        ];
+        let never_ran = task(2, done(ProofState::NotChecked));
+        let board = ProjectBoard::of(facts(vec![plan("one", vec![task(1, failed), never_ran])]));
+        let judged = |row: usize| board.never_proved[row].check.as_ref();
+        let said = judged(0).map(|check| (check.id.as_str(), check.ran, check.at.as_str()));
+        assert_eq!(
+            said,
+            Some(("new", ProofRun::Recheck, "2026-12-03T10:00:00Z"))
+        );
+        assert_eq!(judged(1), None);
     }
 
     #[test]

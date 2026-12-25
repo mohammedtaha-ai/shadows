@@ -311,6 +311,8 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/store/proof.rs` | the finished results of a task's own checks, SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/changes.rs` | an attempt's file list by source | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/diff.rs` | reading an attempt's commit | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/changed_lines.rs` | every file that differs from a commit, with the lines that differ | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/care.rs` | how much care a task asks for with what its work really changed | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/watch.rs` | settling an attempt when its turn ends | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/notify.rs` | telling a plan's Planner how an attempt ended | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/author.rs` | keeping an attempt's report for its external author | `crates/core-runs/contract.yaml` |

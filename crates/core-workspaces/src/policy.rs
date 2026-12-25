@@ -169,6 +169,10 @@ pub enum PolicyRule {
     TestsChanged {
         paths: Vec<String>,
     },
+    /// What it changed needs the most care, more than its task had.
+    RiskGrew {
+        paths: Vec<String>,
+    },
     /// It was marked done, with a reason, over a check that did not pass.
     DoneOverFailure,
 }
@@ -216,6 +220,8 @@ pub struct Judged {
     pub unproven: Vec<String>,
     /// The tests that judge it and that its worker changed.
     pub tests_changed: Vec<String>,
+    /// The files that need the most care, when its task had less.
+    pub risk_grew: Vec<String>,
     pub done_over_failure: bool,
 }
 
@@ -230,6 +236,10 @@ impl Judged {
         }
         if self.done_over_failure {
             return Some(PolicyRule::DoneOverFailure);
+        }
+        if !self.risk_grew.is_empty() {
+            let paths = self.risk_grew.clone();
+            return Some(PolicyRule::RiskGrew { paths });
         }
         if !self.tests_changed.is_empty() {
             let paths = self.tests_changed.clone();
@@ -516,6 +526,9 @@ mod tests {
         );
         let changed = judged(|j| j.tests_changed.push("one".into()));
         assert_eq!(changed, PolicyRule::TestsChanged { paths });
+        let paths = named();
+        let grew = judged(|j| j.risk_grew.push("one".into()));
+        assert_eq!(grew, PolicyRule::RiskGrew { paths });
         assert_eq!(
             judged(|j| j.done_over_failure = true),
             PolicyRule::DoneOverFailure

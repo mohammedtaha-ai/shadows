@@ -216,7 +216,8 @@ pub use project_state::{
     StoppedCause, StoppedHow, TaskCounts, TaskLine, UnreadPart, UnsettledKind, WaitingKind,
 };
 pub use project_state::{
-    BlockerKind, BoardBlocker, BoardPart, BoardTask, OutcomeStates, ProjectBoard, UnreadBoard,
+    BlockerKind, BoardBlocker, BoardCheck, BoardPart, BoardTask, OutcomeStates, ProjectBoard,
+    UnreadBoard, UnreadTask,
 };
 pub use project_state::{
     ChangeKind, PlanCounts, ProjectRecent, Recent, RecentChange, RecentChanges, RecentPart, Since,
@@ -255,7 +256,7 @@ pub use core_runs::AttemptChecks;
 pub use core_runs::{Lesson, LessonWords};
 pub use project_state::{DraftOpened, LessonAuthor, Memory, Note};
 pub use core_runs::{Aged, AgedKind, Basis, BesideFile, JudgedTest, TestWriter};
-pub use core_runs::{CheckProof, ItemProof, ProofRun, ProofState, TaskProof};
+pub use core_runs::{CheckProof, ItemProof, ProofRun, ProofState, TaskProof, WorkCare};
 pub use core_runs::{AttemptOrigin, CheckOutcome, CheckResult};
 pub use core_runs::{AttemptRange, ChangedTest, CheckedCommit, DoneBy, RangeCommit, StandsOver};
 
