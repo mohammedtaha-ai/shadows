@@ -4,6 +4,7 @@ import { DesignTargetSuggestion } from './design-target-suggestion'
 // message, a subagent's card, a plan card, or a system line. Tool calls are
 // drawn as groups by `ToolGroup`.
 
+import { cn } from 'cn'
 import { CircleCheck, Scissors, ShieldX } from 'lucide-react'
 import { Suspense, lazy } from 'react'
 import { Link } from '@tanstack/react-router'
@@ -23,6 +24,7 @@ import { DecisionProposalCard } from './decision-proposal-card'
 import { TodoCard } from './todo-card'
 import { NoticeItem } from './notice-item'
 import { noticeOf, subagentOf } from './tool-text'
+import { saidNo } from './turn-blocks'
 import { PermissionCard } from './permission-card'
 import { PersonQuestionCard } from './person-question-card'
 import { ProjectChangeLine } from './project-change'
@@ -160,7 +162,8 @@ export function Entry({
   if (entry.kind === 'PermissionAnswered') {
     return (
       <p
-        className="inline-flex items-center gap-2 rounded-lg border border-success/25 bg-success/10 px-3 py-1.5 text-xs text-success"
+        className={cn('inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs',
+          saidNo(entry) ? 'border-border bg-muted text-foreground' : 'border-success/25 bg-success/10 text-success')}
       >
         <bdi>{optionWords(entry.body)?.text ?? entry.body}</bdi> · {t('byYou')}
       </p>

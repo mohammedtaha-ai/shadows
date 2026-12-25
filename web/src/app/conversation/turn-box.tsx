@@ -25,6 +25,8 @@ function summaryLine(summary: TurnSummary, say: Say): string {
       ? []
       : [say('turnReceived', { names: summary.notices.map((notice) => senderName(notice, say)).join(say('turnAnd')) })]),
     ...(summary.tools === 0 ? [] : [summary.tools === 1 ? say('turnRan1') : say('turnRanN', { n: summary.tools })]),
+    ...(summary.answered?.allowed ? [say('turnAllowed', { n: summary.answered.allowed })] : []),
+    ...(summary.answered?.refused ? [say('turnRefused', { n: summary.answered.refused })] : []),
   ]
   const line = parts.join(say('listJoin'))
   return line.charAt(0).toUpperCase() + line.slice(1)

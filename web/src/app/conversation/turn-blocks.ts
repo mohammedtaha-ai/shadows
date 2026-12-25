@@ -12,7 +12,13 @@ export interface TurnSummary {
   /** One per notice the turn received, in order. */
   notices: readonly BoxNotice[]
   tools: number
+  /** What the person answered in it; absent where nothing was asked. */
+  answered?: { allowed: number; refused: number }
 }
+
+/** Whether an answered permission said no. */
+export const saidNo = (entry: ThreadEntry): boolean =>
+  typeof entry.card?.kind === 'string' && entry.card.kind.startsWith('reject')
 
 export type Block =
   | { kind: 'row'; row: Row }
@@ -73,13 +79,16 @@ function boxOf(inside: Row[], roles: readonly Role[], live: boolean): Block[] {
     const notice = row.kind === 'entry' && roles[index] === 'item' ? noticeOf(row.entry) : null
     if (notice !== null) notices.push(notice)
   })
+  const answers = inside.flatMap((row) => (row.kind === 'entry' && row.entry.kind === 'PermissionAnswered' ? [row.entry] : []))
+  const refused = answers.filter(saidNo).length
   const first = inside[0]
   return [{
     kind: 'turn',
     key: `turn-${first === undefined ? '' : rowKey(first)}`,
     inside,
     ordinals: inside.flatMap(ordinalsOf),
-    summary: { notices, tools },
+    summary: answers.length === 0 ? { notices, tools }
+      : { notices, tools, answered: { allowed: answers.length - refused, refused } },
     live,
   }]
 }
