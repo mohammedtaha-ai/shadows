@@ -10,7 +10,7 @@ import { threadsQuery } from '@/api/threads'
 import { planProgressQuery, plansQuery } from '@/api/workflows'
 import { UnreadLine } from '@/app/home'
 import { ExecutionRow, WaitingRow } from '@/app/home/rows'
-import { Nothing, Rows, Section, rowClass } from '@/app/home/section'
+import { Nothing, ownLine, Rows, Section, rowClass } from '@/app/home/section'
 import { useStateLabel } from '@/app/workflows/plan-state'
 import { buttonVariants } from '@/components/ui/button'
 import { SkeletonContent, SkeletonText } from '@/components/ui/skeleton'
@@ -79,7 +79,7 @@ export function ProjectOverview() {
               <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: plan.id }} className={rowClass}>
                 <Workflow aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1">
-                  <span dir="auto" className="block truncate text-start text-sm font-medium">{plan.title}</span>
+                  <span dir="auto" className={ownLine}>{plan.title}</span>
                   <span className="block text-xs text-muted-foreground">{stateLabel(plan)}</span>
                 </span>
                 <PlanProgressBar plan={plan} />
@@ -103,8 +103,8 @@ export function ProjectOverview() {
             return <li key={thread.id}>
               <Link to="/projects/$projectId/threads/$threadId" params={{ projectId, threadId: thread.id }} className={rowClass}>
                 {role && <RoleIcon {...role} />}
-                <span dir="auto" className="min-w-0 flex-1 truncate text-start text-sm font-medium">{thread.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{role && names.name('role', role.role, role.label)}</span>
+                <span dir="auto" className="min-w-0 truncate text-sm font-medium">{thread.title}</span>
+                <span className="ms-auto shrink-0 text-xs text-muted-foreground">{role && names.name('role', role.role, role.label)}</span>
               </Link>
             </li>
           })}</Rows>}

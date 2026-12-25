@@ -2,7 +2,6 @@ import { SkeletonContent } from '@/components/ui/skeleton'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { usageQuery } from '@/api/usage'
-import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../../error-line'
 import { codeMessages } from '../code-messages'
@@ -22,7 +21,11 @@ export function UsageSection() {
         {USAGE_PERIODS.map(period => <option key={period.value} value={period.value}>{t(period.key)}</option>)}
       </select>
     </label>
-    {usage.isPending ? <SkeletonContent label={t('loadingUsage')} layout="detail" /> : usage.error ? <div className="space-y-3"><ErrorLine error={usage.error} /><Button type="button" variant="outline" disabled={usage.isFetching} onClick={() => { void usage.refetch() }}>{t('retry')}</Button></div> :
-      usage.data.by_provider.length === 0 && usage.data.by_model.length === 0 ? <p>{t('noUsage')}</p> : <UsageTables report={usage.data} />}
+    {/* Core records the turns of AYLUL's agents only, so the page says whose numbers these are. */}
+    <p className="text-xs text-muted-foreground">{t('usageScope')}</p>
+    {usage.isPending && <SkeletonContent label={t('loadingUsage')} layout="detail" />}
+    {usage.error && <ErrorLine error={usage.error} onRetry={() => { void usage.refetch() }} />}
+    {usage.data && (usage.data.by_provider.length === 0 && usage.data.by_model.length === 0
+      ? <p>{t('noUsage')}</p> : <UsageTables report={usage.data} />)}
   </div>
 }

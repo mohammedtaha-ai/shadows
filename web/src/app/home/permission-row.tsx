@@ -9,7 +9,7 @@ import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { homeMessages } from '../home-messages'
 import { useAgo } from './ago'
-import { rowClass } from './section'
+import { ownLine, rowClass } from './section'
 
 export function PermissionRow({ request }: { request: WaitingPermission }) {
   const t = useMessages(homeMessages)
@@ -22,10 +22,11 @@ export function PermissionRow({ request }: { request: WaitingPermission }) {
     <>
       <ShieldQuestion aria-hidden className="size-4 shrink-0 text-warning" />
       <span className="min-w-0 flex-1">
-        <span dir="auto" className="block truncate text-start text-sm font-medium">{request.title}</span>
-        <span className="block truncate text-xs text-muted-foreground">
-          <bdi>{request.agent}</bdi> {t('asksPermission')}
-          {(group !== undefined || thread.data !== undefined) && <> · <bdi>{group?.name ?? thread.data?.title}</bdi></>} · {ago(request.asked_at)}
+        <span dir="auto" className={ownLine}>{request.title}</span>
+        <span className="flex min-w-0 gap-1 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
+          <span className="shrink-0"><bdi>{request.agent}</bdi> {t('asksPermission')}</span>
+          {(group !== undefined || thread.data !== undefined) && <>{' · '}<bdi className="min-w-0 truncate">{group?.name ?? thread.data?.title}</bdi></>}
+          <span className="shrink-0">{' · '}<bdi>{ago(request.asked_at)}</bdi></span>
         </span>
       </span>
       <span className="shrink-0 text-xs font-medium text-accent-line max-sm:hidden">{t('answer')}</span>

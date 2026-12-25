@@ -93,11 +93,11 @@ function LinkedRow({
     <li data-link={link.linked} className="space-y-1 px-3 py-2">
       <div className="flex items-start gap-3">
         <span className="min-w-0 flex-1 space-y-0.5">
-          <span dir="auto" className="block truncate text-start text-sm">
+          <span dir="auto" className="block w-fit max-w-full truncate text-sm">
             {name}
           </span>
           {linked?.directory != null && (
-            <span dir="ltr" className="block truncate font-mono text-[11px] text-faint-foreground">
+            <span dir="ltr" className="block w-fit max-w-full truncate font-mono text-[11px] text-faint-foreground">
               {linked.directory}
             </span>
           )}
@@ -157,11 +157,11 @@ function LinkPicker({ projectId, candidates }: { projectId: string; candidates: 
           {candidates.map((p) => (
             <DropdownMenuItem key={p.id} onClick={() => pick(p.id)}>
               <span className="min-w-0">
-                <span dir="auto" className="block truncate text-start">
+                <span dir="auto" className="block w-fit max-w-full truncate">
                   {p.name}
                 </span>
                 {p.directory != null && (
-                  <span dir="ltr" className="block truncate font-mono text-[11px] text-faint-foreground">
+                  <span dir="ltr" className="block w-fit max-w-full truncate font-mono text-[11px] text-faint-foreground">
                     {p.directory}
                   </span>
                 )}

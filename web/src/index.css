@@ -343,6 +343,12 @@ html[data-theme="light"] {
   background-size: 28px 28px, 28px 28px;
 }
 
+/* `dir="auto"` reads a field's way from its words. An empty one has none and would start from the
+ * left in Arabic, so until something is written it goes the way of the page. */
+:is(input, textarea)[dir="auto"]:placeholder-shown {
+  direction: inherit;
+}
+
 /* The Planner's reply, block by block in its own direction (`bidi.ts` marks
  * each block `dir="auto"`). Unlayered, so these beat Streamdown's physical
  * `pl-*` and `border-l-*` utilities, which would put an Arabic block's quote

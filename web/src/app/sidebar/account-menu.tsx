@@ -60,8 +60,8 @@ export function AccountMenu({ workspace, onSwitch }: { workspace: Workspace; onS
           <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-foreground/85 text-xs font-semibold text-background">
             {person?.name?.trim() ? [...person.name.trim()][0]?.toUpperCase() : <CircleUserRound className="size-4" />}
           </span>
-          <span dir="auto" className="min-w-0 flex-1 truncate text-start">{name}</span>
-          <ChevronsUpDown aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span dir="auto" className="min-w-0 truncate">{name}</span>
+          <ChevronsUpDown aria-hidden className="ms-auto size-3.5 shrink-0 text-muted-foreground" />
         </DropdownMenuTrigger>
         {/* It rises from the window's foot over its own button, as wide as the pane and a little past it. */}
         <DropdownMenuContent

@@ -36,12 +36,14 @@ export function GroupList({ filter }: { filter: string }) {
       {list?.map(group => (
         <Link key={group.id} to="/aylul/groups/$groupId" params={{ groupId: group.id }}
           className={listRow(false)} activeProps={{ 'aria-current': 'page', className: listRow(true) }}>
-          <span dir="auto" className="min-w-0 flex-1 truncate">{group.name}</span>
-          {group.members.map(member => {
-            const agent = live.find(item => item.slug === member.slug)
-            return agent ? <ColorDot key={member.slug} id={agent.character_color} />
-              : <span key={member.slug} aria-hidden className="size-2.5 rounded-full bg-muted-foreground" />
-          })}
+          <span dir="auto" className="min-w-0 truncate">{group.name}</span>
+          <span className="ms-auto flex shrink-0 items-center gap-2">
+            {group.members.map(member => {
+              const agent = live.find(item => item.slug === member.slug)
+              return agent ? <ColorDot key={member.slug} id={agent.character_color} />
+                : <span key={member.slug} aria-hidden className="size-2.5 rounded-full bg-muted-foreground" />
+            })}
+          </span>
           {group.needs_you && <span role="img" aria-label={t('needsYou')} className="size-2 shrink-0 rounded-full bg-warning" />}
         </Link>
       ))}

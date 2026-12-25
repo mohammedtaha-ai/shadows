@@ -122,10 +122,11 @@ export function ThreadList({ projectId, selected, profile, show = 'unpinned', ma
             className={cn(listRow(isSelected), 'group-hover/thread:pe-8 group-focus-within/thread:pe-8 pointer-coarse:pe-8')}
           >
             {role ? <RoleIcon {...role} /> : show === 'pinned' && <MessageSquare aria-hidden className="size-4" />}
-            <span dir="auto" className="min-w-0 flex-1 truncate text-start">
+            {/* As wide as its words, so a title in the other language stays beside its icon. */}
+            <span dir="auto" className="min-w-0 truncate">
               {thread.title}
             </span>
-            {isSelected && <RowActivity projectId={projectId} threadId={thread.id} />}
+            {isSelected && <span className="ms-auto empty:hidden"><RowActivity projectId={projectId} threadId={thread.id} /></span>}
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger render={

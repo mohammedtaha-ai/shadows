@@ -9,8 +9,8 @@ import { waitingLabel } from '@/app/design/waiting-item'
 import { useAgo } from './ago'
 import type { InProject } from './feed'
 import type { ProjectExecution } from '@/api/runs'
-import { rowClass } from './section'
-import { useMessages } from '@/i18n'
+import { ownLine, rowClass } from './section'
+import { Ltr, useMessages } from '@/i18n'
 import { homeMessages } from '../home-messages'
 import { designMessages } from '../design-messages'
 
@@ -37,7 +37,7 @@ export function WaitingRow({ of: { project, item }, named }: { of: InProject<Wai
       <Link to="/projects/$projectId/waiting" params={{ projectId: project.id }} className={rowClass}>
         <Icon aria-hidden className="size-4 shrink-0 text-warning" />
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-start text-sm font-medium">{text !== '' ? text : waitingLabel(item, say)}</span>
+          <span dir="auto" className={ownLine}>{text !== '' ? text : waitingLabel(item, say)}</span>
           <span className="block truncate text-xs text-muted-foreground">
             {text !== '' && waitingLabel(item, say)}{named && <>{text !== '' && ' · '}<bdi>{project.name}</bdi></>} · <bdi>{ago(item.created_at)}</bdi>
           </span>
@@ -67,12 +67,12 @@ export function ExecutionRow({ of: { project, item }, named }: { of: InProject<P
         params={{ projectId: project.id, workflowId: item.workflow_id, version: String(item.version), task: String(item.task) }}>
         <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
         <span className="min-w-0 flex-1">
-          <span dir="auto" className="block truncate text-start text-sm font-medium">{taskLabel(item.task)} · {item.task_title ?? t('task')}</span>
-          <span className="block truncate text-xs text-muted-foreground">
-            {named && <><bdi>{project.name}</bdi> · </>}<bdi>{item.plan_title ?? t('plan')}</bdi> · {item.model}
+          <span className="flex gap-1 text-sm font-medium"><Ltr>{taskLabel(item.task)}</Ltr>{' · '}<span dir="auto" className="min-w-0 truncate">{item.task_title ?? t('task')}</span></span>
+          <span className="flex gap-1 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
+            {named && <><bdi className="min-w-0 truncate">{project.name}</bdi>{' · '}</>}<bdi className="min-w-0 truncate">{item.plan_title ?? t('plan')}</bdi>{' · '}<Ltr>{item.model}</Ltr>
           </span>
         </span>
-        <span className="shrink-0 text-xs text-muted-foreground">{t(label)} · {ago(item.ended_at ?? item.started_at)}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{t(label)} · <bdi>{ago(item.ended_at ?? item.started_at)}</bdi></span>
       </Link>
     </li>
   )

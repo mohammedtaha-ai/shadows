@@ -7,7 +7,7 @@ import { projectExecutionsQuery } from '@/api/runs'
 import { taskLabel } from '@/api/task-label'
 import { UnreadLine } from '@/app/home'
 import { SkeletonContent } from '@/components/ui/skeleton'
-import { useMessages } from '@/i18n'
+import { Ltr, useMessages } from '@/i18n'
 import { sidebarMessages } from './messages'
 import { NavFold } from './nav-item'
 import { listRow } from './row-style'
@@ -35,7 +35,7 @@ export function ExecutorList({ projectId }: { projectId: string }) {
               params={{ projectId, workflowId: run.workflow_id, version: String(run.version), task: String(run.task) }} className={listRow(false)}>
               {run.state === 'running' ? <LoaderCircle role="img" aria-label={t('running')} className="size-4 text-accent-line motion-safe:animate-spin" />
                 : <SquareTerminal aria-hidden className={cn('size-4', run.state === 'failed' ? 'text-destructive-foreground' : 'text-muted-foreground')} />}
-              <span dir="auto" className="min-w-0 flex-1 truncate text-start">{taskLabel(run.task)} · {run.task_title ?? run.plan_title ?? t('task')}</span>
+              <span className="flex min-w-0 gap-1"><Ltr>{taskLabel(run.task)}</Ltr>{' · '}<span dir="auto" className="min-w-0 truncate">{run.task_title ?? run.plan_title ?? t('task')}</span></span>
             </Link>
           </li>
         ))}

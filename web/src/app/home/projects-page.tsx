@@ -9,7 +9,7 @@ import { threadsQuery } from '@/api/threads'
 import { useOpenNewProject } from '@/app/new-project'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Panel } from '@/components/ui/panel'
-import { Ltr, useMessages } from '@/i18n'
+import { useMessages } from '@/i18n'
 import { homeMessages } from '../home-messages'
 import { ProjectsGate } from '../projects-gate'
 import { StageLine } from '../project/stage-track'
@@ -54,17 +54,18 @@ export function ProjectCard({ project }: { project: Project }) {
     <Panel className="flex min-w-0 flex-col justify-between gap-4 p-4">
       <div className="space-y-1">
         <div className="flex items-center gap-2">
-          <h2 dir="auto" className="min-w-0 flex-1 truncate text-start text-[0.9375rem] font-medium text-foreground">
+          <h2 dir="auto" className="min-w-0 truncate text-[0.9375rem] font-medium text-foreground">
             <Link to="/projects/$projectId" params={{ projectId }} className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/60">
               {project.name}
             </Link>
           </h2>
           {queue.error !== null || queue.isPending ? <NeedsMark count={waiting} pending={queue.isPending} error={queue.error} />
-            : waiting > 0 && <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-2xs font-medium text-warning">{t('waitingCount', { n: waiting })}</span>}
+            : waiting > 0 && <span className="ms-auto shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-2xs font-medium text-warning">{t('waitingCount', { n: waiting })}</span>}
         </div>
         {project.directory && (
-          <p className="truncate font-mono text-xs text-muted-foreground" title={project.directory}>
-            <Ltr>{project.directory}</Ltr>
+          // The line itself reads left to right, so a long path is cut at its end and not at its drive.
+          <p dir="ltr" className="w-fit max-w-full truncate font-mono text-xs text-muted-foreground" title={project.directory}>
+            {project.directory}
           </p>
         )}
       </div>

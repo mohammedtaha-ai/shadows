@@ -24,5 +24,9 @@ export function Nothing({ children }: { children: ReactNode }) {
   return <p className="rounded-xl border border-dashed border-border px-4 py-5 text-sm text-muted-foreground">{children}</p>
 }
 
+/** A row's name, with `dir="auto"`. It is as wide as its words, so an English name in an Arabic page
+ * stays beside its icon, and a long one is cut at its own end. */
+export const ownLine = 'block w-fit max-w-full truncate text-sm font-medium'
+
 /** The frame of `Rows` clips what leaves it, so the focus ring is drawn inside the row. */
 export const rowClass = 'flex w-full items-center gap-3 px-4 py-3 text-start outline-none transition-colors hover:bg-muted/70 focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset'

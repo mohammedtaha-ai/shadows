@@ -95,10 +95,27 @@ it('empty and failed usage are distinct', async () => {
   const ranges: string[] = []
   const a = await open((request: Request) => { ranges.push(request.url); return fail ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Usage unavailable.' }, { status: 500 }) : Response.json({ by_provider: [], by_model: [] }) })
   await until(() => a.text().includes('Usage unavailable.'))
-  expect(a.text()).not.toContain('No usage in this period.')
+  expect(a.text()).not.toContain('used nothing in this period')
   fail = false; act(() => a.button('Retry')!.click())
-  await until(() => a.text().includes('No usage in this period.'))
+  await until(() => a.text().includes('used nothing in this period'))
   expect(ranges[1]).toBe(ranges[0])
+})
+it('says whose usage it counts, whether there is any or not', async () => {
+  const a = await open({ by_provider: [], by_model: [] })
+  await until(() => a.text().includes('Your AYLUL agents used nothing in this period.'))
+  expect(a.text()).toContain('Counts your AYLUL agents only.')
+  app!.unmount(); app = null
+  const b = await open(); await until(() => table('By provider') !== undefined)
+  expect(b.text()).toContain('Counts your AYLUL agents only.')
+})
+it('numbers already read stay when they cannot be read again', async () => {
+  let fail = false
+  const a = await open(() => fail ? Response.json({ code: 'STORAGE_UNAVAILABLE', message: 'Usage unavailable.' }, { status: 500 }) : Response.json(report()))
+  await until(() => table('By provider') !== undefined)
+  fail = true
+  await act(async () => { await a.queryClient.refetchQueries({ queryKey: usageKeys.all() }) })
+  await until(() => a.text().includes('Usage unavailable.'))
+  expect(table('By provider').textContent).toContain('MiniMax (Work)')
 })
 it('a refused period is shown without invented rows', async () => {
   const a = await open(() => Response.json({ code: 'PROFILE_INVALID', message: 'Invalid period.' }, { status: 400 }))

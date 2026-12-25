@@ -88,10 +88,10 @@ function PlanRow({
         className={listRow(isSelected)}
       >
         <Workflow className="size-4 text-muted-foreground" aria-hidden />
-        <span dir="auto" className="min-w-0 flex-1 truncate text-start">
+        <span dir="auto" className="min-w-0 truncate">
           {plan.title}
         </span>
-        <span className="shrink-0 text-2xs text-muted-foreground">{t(plan.state === 'Frozen' ? 'approved' : 'draft', { version: plan.version })}</span>
+        <span className="ms-auto shrink-0 text-2xs text-muted-foreground">{t(plan.state === 'Frozen' ? 'approved' : 'draft', { version: plan.version })}</span>
       </Link>
     </li>
   )

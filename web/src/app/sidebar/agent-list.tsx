@@ -122,9 +122,9 @@ function AgentRow({ agent, projectId, open, current, selected, onToggle }: {
             style={{ color: colorOf(agent.character_color).swatch }}
           />
           <span className="min-w-0 flex-1 text-start">
-            <span dir="auto" className="block truncate">{agent.name}</span>
+            <span dir="auto" className="block w-fit max-w-full truncate">{agent.name}</span>
             {agent.description && (
-              <span dir="auto" className="block truncate text-xs font-normal text-muted-foreground">
+              <span dir="auto" className="block w-fit max-w-full truncate text-xs font-normal text-muted-foreground">
                 {agent.description}
               </span>
             )}

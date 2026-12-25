@@ -47,7 +47,8 @@ export function NewGroupDialog({ agents, onClose, onCreated }: {
           create.mutate()
         }}>
           <label htmlFor="new-group-name" className="block">{t('groupName')}</label>
-          <input id="new-group-name" dir="auto" value={name} maxLength={120} disabled={create.isPending}
+          {/* An empty name has no way of its own yet, so it starts where the page does. */}
+          <input id="new-group-name" dir={name === '' ? undefined : 'auto'} value={name} maxLength={120} disabled={create.isPending}
             onChange={event => setName(event.target.value)}
             className={fieldClass} />
           <fieldset className="max-h-56 space-y-2 overflow-y-auto" disabled={create.isPending}>

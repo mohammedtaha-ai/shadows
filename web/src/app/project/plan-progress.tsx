@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { CircleAlert } from 'lucide-react'
 import { planProgressQuery, type PlanListing } from '@/api/workflows'
-import { useMessages } from '@/i18n'
+import { Ltr, useMessages } from '@/i18n'
 import { projectMessages } from './messages'
 
 /** Progress that was not read is marked, never drawn as none. The mark is no button, since
@@ -22,7 +22,7 @@ export function PlanProgressBar({ plan }: { plan: PlanListing }) {
         className="h-1.5 w-20 overflow-hidden rounded-full bg-muted max-sm:hidden">
         <span className="block h-full bg-success" style={{ width: rows.length === 0 ? 0 : `${(done / rows.length) * 100}%` }} />
       </span>
-      {done}/{rows.length}
+      <Ltr>{done}/{rows.length}</Ltr>
     </span>
   )
 }

@@ -12,7 +12,7 @@ import { useStateLabel } from '@/app/workflows/plan-state'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ProjectPageFrame } from './page-frame'
 import { PlanProgressBar } from './plan-progress'
-import { useMessages } from '@/i18n'
+import { Ltr, useMessages } from '@/i18n'
 import { projectMessages } from './messages'
 
 const route = getRouteApi('/projects/$projectId/tasks')
@@ -69,8 +69,8 @@ function PlanTasks({ projectId, plan: listing, filter }: { projectId: string; pl
   return (
     <section aria-label={listing.title} className="space-y-2.5">
       <header className="flex items-center gap-3">
-        <h2 className="min-w-0 truncate text-sm font-semibold">
-          <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: listing.id }} className="hover:underline"><bdi>{listing.title}</bdi></Link>
+        <h2 dir="auto" className="min-w-0 truncate text-sm font-semibold">
+          <Link to="/projects/$projectId/workflows/$workflowId" params={{ projectId, workflowId: listing.id }} className="hover:underline">{listing.title}</Link>
         </h2>
         <span className="text-xs text-muted-foreground">{stateLabel(listing)}</span>
         <span className="ms-auto"><PlanProgressBar plan={listing} /></span>
@@ -82,9 +82,9 @@ function PlanTasks({ projectId, plan: listing, filter }: { projectId: string; pl
         const { label, Icon, className } = known ? look(rowOf(task.number)) : UNREAD
         const content = <>
           <Icon aria-hidden className={cn('size-4 shrink-0', className)} />
-          <span className="min-w-8 shrink-0 font-mono text-xs text-muted-foreground">{taskLabel(task.number)}</span>
-          <span dir="auto" className="min-w-0 flex-1 truncate text-start text-sm">{task.title}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">{t(label)}</span>
+          <span className="min-w-8 shrink-0 font-mono text-xs text-muted-foreground"><Ltr>{taskLabel(task.number)}</Ltr></span>
+          <span dir="auto" className="min-w-0 truncate text-sm">{task.title}</span>
+          <span className="ms-auto shrink-0 text-xs text-muted-foreground">{t(label)}</span>
         </>
         return <li key={task.id}>
           {/* Only an approved version's tasks have a page to run them on; a draft's are read in the plan. */}
