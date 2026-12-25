@@ -579,11 +579,16 @@ functions:
       # save is, with nobody as its writer). Turns calls it as a call completes.
     changes:
       signature: "async ActiveHold::changes(&self, more: bool) -> Changes"
-      # What changed while the hold lived, by writer: `own`, which `wrote` named
-      # and whose content is not what it was; `unknown`, what only the watcher
-      # saw, answered only when `more` says that the owner did something that
-      # names no file. A path somebody else is known to have written is in
-      # neither, and one the owner wrote that was not read before is unknown.
+      # What changed while the hold lived, by writer: `own`, which `wrote` named,
+      # which nobody else is known to have written, and whose content is not what
+      # it was; `unknown`, what nobody can say is the owner's. That is a path only
+      # the watcher saw, answered only when `more` says that the owner did
+      # something that names no file, and, whatever `more` says, one the owner
+      # wrote that somebody else is known to have written too, in either order,
+      # or that was not read before. A path only somebody else is known to have
+      # written is in neither. Trap: a file the owner wrote and the person then
+      # changed in an editor program of their own is still `own`: the watcher
+      # names no writer.
       # Paths heard: 20,000 of each sort; looked at when it ends: 1,000, the
       # owner's own first, the rest counted in `unread`.
       # The files are those `listed_now` holds as files, and those gone now that

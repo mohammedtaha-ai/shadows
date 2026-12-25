@@ -4,7 +4,8 @@
 //! A hold hears of a file three ways: the project's watcher saw it change, the
 //! hold's owner said it wrote it (`wrote`), or somebody else is known to have
 //! (another hold's owner, the person in the editor). Only the second makes a
-//! change the owner's own; a watcher names a file, never a writer.
+//! change the owner's own, and only without the third; a watcher names a file,
+//! never a writer.
 
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
@@ -85,12 +86,14 @@ impl Watching {
 pub(super) struct Writer(Weak<Mutex<Heard>>);
 
 /// The project's files that changed while a hold lived, each group sorted. A
-/// file somebody else is known to have written is in neither.
+/// file only somebody else is known to have written is in neither.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Changes {
-    /// Written by the hold's owner, and not what they were.
+    /// Written by the hold's owner and, as far as is known, nobody else, and not
+    /// what they were.
     pub own: Vec<String>,
-    /// Changed, or perhaps changed, by a writer nobody knows.
+    /// Changed, or perhaps changed, and nobody can say that it is the owner's
+    /// doing: no writer is known, or somebody else wrote the file too.
     pub unknown: Vec<String>,
     /// How many more paths were heard of than are looked at.
     pub unread: usize,
@@ -115,6 +118,7 @@ pub struct ActiveHold {
 struct Look {
     key: String,
     path: String,
+    /// The owner wrote it, and nobody else is known to have.
     own: bool,
 }
 
@@ -125,7 +129,8 @@ impl ActiveHold {
     }
 
     /// The owner wrote these files of the project, each relative to its folder
-    /// with '/', whatever their case on Windows. They are nobody else's change.
+    /// with '/', whatever their case on Windows. The project's other holds take
+    /// them for somebody else's.
     pub fn wrote(&self, paths: &[String]) {
         let by = Writer(Arc::downgrade(&self.heard));
         self.code.written(&self.project, paths, Some(&by));
@@ -148,8 +153,9 @@ impl ActiveHold {
     /// `changed` by who wrote each file. `more` says that the owner also did
     /// something that names no file, such as a command: only then may a file it
     /// did not name be its work, and is answered as `unknown`; with nothing of
-    /// the sort it is somebody else's and left out. A file whose content before
-    /// was not read is `unknown` even when the owner named it.
+    /// the sort it is somebody else's and left out. A file the owner named is
+    /// `unknown` all the same when somebody else wrote it too, before or after,
+    /// or when its content before was not read.
     pub async fn changes(&self, more: bool) -> Changes {
         let (looks, unread) = self.looks(more);
         if looks.is_empty() {
@@ -187,8 +193,8 @@ impl ActiveHold {
         changes
     }
 
-    /// The paths to look at, the owner's own first so no flood of others hides
-    /// them, and how many are left.
+    /// The paths to look at, those the owner wrote first so no flood of others
+    /// hides them, and how many are left.
     fn looks(&self, more: bool) -> (Vec<Look>, usize) {
         let Ok(heard) = self.heard.lock() else {
             return (Vec::new(), 0);
@@ -196,7 +202,7 @@ impl ActiveHold {
         let own = heard.own.iter().map(|(key, path)| Look {
             key: key.clone(),
             path: heard.seen.get(key).unwrap_or(path).clone(),
-            own: true,
+            own: !heard.others.contains(key),
         });
         let rest = heard.seen.iter().filter(|(key, _)| {
             more && !heard.own.contains_key(*key) && !heard.others.contains(*key)
