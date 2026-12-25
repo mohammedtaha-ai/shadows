@@ -6,6 +6,7 @@
 //! turn runs through the same `run_turn` Start uses. The plan version never
 //! changes. A task takes `ADDITIONS` additions after its Start; the next one
 //! stops the task, which goes back to the person.
+use crate::place::Place;
 use crate::start::Asked;
 use crate::store::Continued;
 use crate::{Attempt, AttemptState, Runs, RunsError};
@@ -199,7 +200,7 @@ impl Runs {
         // The result first: one nobody stands behind must not enter the person's branch, and a
         // task still marked done sends it again.
         let works = &self.inner.workspaces;
-        works.send_back(format!("{command}:work"), &work).await?;
+        let work = works.send_back(format!("{command}:work"), &work).await?;
         self.not_done(&command, workflow, version, task).await?;
         let next = Continued {
             origin: crate::AttemptOrigin::Start,
@@ -209,11 +210,15 @@ impl Runs {
             start_head: self.head_after(&previous).await?,
         };
         let next = store.continue_attempt(&previous.id, next).await?;
-        let prompt = PERSONS_WORDS
+        let mut prompt = PERSONS_WORDS
             .replace("{commit}", Self::how_to_commit(&previous))
             .replace("{sha}", previous.commit.as_deref().unwrap_or_default())
             .replace("{n}", &core_plans::TaskLabel(task).to_string())
             .replace("{words}", &words);
+        if let Some(both) = work.brought_in.as_ref().and_then(Place::both_versions) {
+            prompt.push_str("\n\n");
+            prompt.push_str(&both);
+        }
         drop(held);
         self.run_turn(next, prompt, BegunBy::Person).await
     }

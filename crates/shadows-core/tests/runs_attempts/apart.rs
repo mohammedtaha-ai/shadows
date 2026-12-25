@@ -4,7 +4,8 @@ use super::*;
 use core_runs::ConfirmationState;
 use serde_json::json;
 use shadows_core::workspaces::{
-    DirectRequest, Mode, WorkOwner, Workspace, WorkspaceState, WorkspacesError, Writer as Wrote,
+    DirectRequest, Mode, Preparing, WorkOwner, Workspace, WorkspaceState, WorkspacesError,
+    Writer as Wrote,
 };
 
 /// Git ignores the files that hold a scripted turn, in every folder of the repository.
@@ -574,6 +575,86 @@ async fn the_persons_words_send_a_finished_work_back_to_its_agent() {
         entry.kind == ThreadEntryKind::UserMessage && entry.body.contains(words)
     };
     assert!(entries.iter().any(heard));
+    f.finish().await;
+}
+
+/// The agent gets both versions in its own folder, and its result is taken once it settled them.
+#[tokio::test]
+async fn a_work_sent_back_over_a_conflict_is_settled_by_its_agent() {
+    const PATH: &str = "backend/app/a.php";
+    let f = unasked(true).await;
+    f.hold();
+    let first = f.start_apart("s1", 3).await.unwrap();
+    let first = f.builds(&first, PATH, "the agent's\n").await;
+    f.done("d1", 3, true).await;
+    saved_work::freed(&f, &first.id).await;
+    let work = f.work(&first).await;
+    f.put(PATH, "the person's\n");
+    f.commit(&[PATH], "mine");
+    let (runs, works) = (f.core.runs(), f.core.workspaces());
+    let prepare = async || {
+        let one = std::slice::from_ref(&work.id);
+        works.prepare(&f.project, one).await.unwrap()
+    };
+    let conflict = prepare().await;
+    assert!(
+        matches!(&conflict, Preparing::Conflict { files, .. } if files == &[PATH]),
+        "{conflict:?}"
+    );
+
+    let back = |command: &str| {
+        let words = "Settle it with mine.".to_string();
+        runs.send_back(command.into(), &f.workflow, 1, 3, words)
+    };
+    let second = back("b1").await.unwrap();
+    let folder = f.folder(&second).await;
+    let both = text_in(&folder, PATH);
+    assert!(
+        both.contains("the agent's") && both.contains("the person's"),
+        "{both}"
+    );
+    f.ended(&second).await;
+    let entries = f.core.threads().entries(&first.thread_id).await.unwrap();
+    let mut said = entries.iter().rev();
+    let said = said.find(|entry| entry.kind == ThreadEntryKind::UserMessage);
+    let said = &said.unwrap().body;
+    assert!(said.contains(PATH) && said.contains("<<<<<<<"), "{said}");
+
+    // That try settled nothing. The next one leaves the marks where they are, and is refused.
+    f.settled(&second).await;
+    std::fs::remove_file(folder.join("release")).unwrap();
+    let third = back("b2").await.unwrap();
+    assert_eq!(text_in(&folder, PATH), both);
+    let grant = f.executor(&third).await;
+    let sha = commit_in(&folder, "backend/app/b.php", "more\n");
+    let refused = f.report(&grant, &sha).await.unwrap_err();
+    assert_eq!(refused.code(), "conflict_markers", "{refused:?}");
+    assert_eq!(f.state_of(&third).await.state, AttemptState::Running);
+
+    let third = f
+        .builds(&third, PATH, "the person's and the agent's\n")
+        .await;
+    // The attempt answers for its own commits, not for the one that brought the two together.
+    let brought = f.work(&third).await.brought_in.unwrap();
+    assert!(brought.settled, "told before the task is marked done");
+    let brought = brought.commit;
+    let range = third.range.as_ref().unwrap();
+    let named = |commit: &str| range.commits.iter().any(|one| one.commit == commit);
+    assert!(named(&sha) && !named(&brought), "{range:?}");
+    f.done("d2", 3, true).await;
+    until("the result waits", async || {
+        f.work(&third).await.state == WorkspaceState::Ready
+    })
+    .await;
+    let Preparing::Ready { prepared } = prepare().await else {
+        panic!("still in conflict");
+    };
+    runs.accept("yes".into(), &prepared.id).await.unwrap();
+    until("the result is taken", async || {
+        f.work(&third).await.state == WorkspaceState::Applied
+    })
+    .await;
+    assert_eq!(text_in(&f.root, PATH), "the person's and the agent's\n");
     f.finish().await;
 }
 

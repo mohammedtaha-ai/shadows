@@ -15,8 +15,8 @@ use core_harness::Harness;
 use core_plans::{Plan, TaskContent, WorkflowId};
 use core_projects::ProjectId;
 use core_workspaces::{
-    AgentRole, DirectGrant, Effective, Mode, PreparedId, Preparing, SetFor, WorkOwner, Workspace,
-    WorkspaceId, WorkspaceState, WorkspacesError,
+    AgentRole, BroughtIn, DirectGrant, Effective, Mode, PreparedId, Preparing, SetFor, WorkOwner,
+    Workspace, WorkspaceId, WorkspaceState, WorkspacesError,
 };
 
 /// How often keeping an agent's work is tried: a Git process that was just ended may still hold
@@ -97,6 +97,7 @@ impl Place {
                 work.base
             ));
         }
+        told.extend(work.brought_in.as_ref().and_then(Self::both_versions));
         if self.older_base {
             told.push(
                 "Your folder was made from an older commit than the project is at now. Name in \
@@ -124,6 +125,35 @@ impl Place {
             ));
         }
         told
+    }
+
+    /// What an agent has to settle in a folder that got the person's version beside its own.
+    pub(crate) fn both_versions(brought: &BroughtIn) -> Option<String> {
+        if brought.settled {
+            return None;
+        }
+        let mut told = String::from(
+            "The person's branch changed the same lines as the work in your folder, so Shadows \
+             brought their version into it. The paths here start at the top of the repository.",
+        );
+        if !brought.both.is_empty() {
+            told.push_str(&format!(
+                " These files hold both versions between Git's marks, yours from `<<<<<<<` to \
+                 `=======` and the person's from there to `>>>>>>>`: {}. Write each so that what \
+                 both wanted holds and no mark is left; a commit with one left is refused.",
+                brought.both.join(", ")
+            ));
+        }
+        if !brought.taken.is_empty() {
+            told.push_str(&format!(
+                " Git cannot mark these, so they are now as the person has them, or gone where \
+                 they removed them: {}. Your version of one is not in the folder any more: read \
+                 it with `git show {}:<path>` and bring over what still matters.",
+                brought.taken.join(", "),
+                brought.own
+            ));
+        }
+        Some(told)
     }
 }
 
@@ -322,7 +352,7 @@ impl Runs {
             && work.state == WorkspaceState::Ready
             && work.made_ready.is_none()
         {
-            works.send_back(format!("{command}:work"), &work.id).await?;
+            works.take_back(format!("{command}:work"), &work.id).await?;
         }
         Ok(())
     }
@@ -461,7 +491,8 @@ impl Runs {
         let live = works.find(&owner).await?.filter(|work| work.state.live());
         let mut older_base = false;
         if let Some(work) = live {
-            if work.state == WorkspaceState::Ready {
+            // An earlier try can have left it open, in a conflict with the person's branch.
+            if matches!(work.state, WorkspaceState::Ready | WorkspaceState::Open) {
                 works.send_back(format!("{command}:work"), &work.id).await?;
             }
             older_base = !self.renew(command, plan, &work, &checked.stands_on).await?;
@@ -657,11 +688,7 @@ impl Runs {
 
     /// Whether the person's branch took the result of `work` and still has it.
     pub(crate) fn applied(work: &Workspace) -> bool {
-        match work.state {
-            WorkspaceState::Applied => true,
-            WorkspaceState::Deleted => work.applied_commit.is_some(),
-            _ => false,
-        }
+        work.in_branch()
     }
 
     /// Refuses a tool that reads or runs the project's own folder to an executor that works in

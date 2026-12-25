@@ -253,6 +253,7 @@ impl Runs {
                 tip,
             });
         }
+        self.inner.workspaces.settled(&work.id, sha).await?;
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
         let writes = self.inner.store.writes(&attempt.id).await?;
         let matcher = Scope::new(&writes).map_err(RunsError::BadScope)?;
@@ -268,7 +269,8 @@ impl Runs {
             .filter(|file| !matcher.admits_under(&prefix, &file.path))
             .map(|file| file.path.clone())
             .collect();
-        let reported = self.inner.store.reported_elsewhere(attempt).await?;
+        let mut reported = self.inner.store.reported_elsewhere(attempt).await?;
+        reported.extend(changes.brought_in);
         let range = Range {
             start: Some(&work.base),
             result: sha,
