@@ -48,6 +48,7 @@ export function AgentReading({ slug }: { slug: string }) {
         <p className="text-xs text-muted-foreground">{t('readWhat')}</p>
         <Leaves slug={slug} />
         <p className="text-xs text-muted-foreground">{t('readTakeBack')}</p>
+        <p className="text-xs text-muted-foreground">{t('readInGroup')}</p>
       </div>
       {failed !== null
         ? <ErrorLine error={failed} onRetry={() => { void projects.refetch(); void chosen.refetch() }} />
