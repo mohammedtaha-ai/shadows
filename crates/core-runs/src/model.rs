@@ -339,8 +339,8 @@ pub struct AttemptRange {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct RangeCommit {
     pub commit: String,
-    /// The paths it changes outside the task's writes, from the repository's top, at most 20,
-    /// then `more_outside`. Empty when all of it is inside them.
+    /// The paths it changes outside the task's writes, or outside the person's permission the
+    /// attempt had, from the repository's top, at most 20, then `more_outside`.
     pub outside: Vec<String>,
     pub more_outside: u32,
 }

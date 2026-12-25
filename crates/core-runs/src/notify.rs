@@ -324,8 +324,8 @@ impl Runs {
                 more => format!(" and {more} more"),
             };
             lines.push(format!(
-                "- {sha} changes paths outside {task}'s writes, which may be the person's own: \
-                 {}{more}",
+                "- {sha} changes paths outside what {task} may write, which may be the person's \
+                 own: {}{more}",
                 commit.outside.join(", ")
             ));
         }

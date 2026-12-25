@@ -181,6 +181,11 @@ impl DirectGrant {
         Patterns::from_top(&self.paths).is_ok_and(|p| matches!(p.meet(path), Met::By(_)))
     }
 
+    /// Whether it was given to the agent that goes by one of `names`.
+    pub fn is_for(&self, names: &[&str]) -> bool {
+        names.contains(&self.agent.as_str())
+    }
+
     pub(crate) fn live(&self) -> bool {
         let over = |at: &String| match (Storage::instant(at), Storage::instant(&Storage::now())) {
             (Ok(end), Ok(now)) => end <= now,
@@ -249,13 +254,15 @@ impl Workspaces {
         Ok(text.and_then(|text| Mode::parse(&text)))
     }
 
-    /// The mode a work of `owner` starts in now, and where that comes from.
+    /// The mode a work starts in now, and where that comes from. A work is given by its owner
+    /// and the names its agent goes by: a permission of the person counts for that agent only.
     pub async fn mode_for(
         &self,
         project: &ProjectId,
         role: Option<AgentRole>,
-        owner: Option<&WorkOwner>,
+        work: Option<(&WorkOwner, &[&str])>,
     ) -> Result<Effective, WorkspacesError> {
+        let owner = work.map(|(owner, _)| owner);
         let store = &self.inner.store;
         let mut scopes = Vec::new();
         let project_id = project.clone();
@@ -295,10 +302,9 @@ impl Workspaces {
                 }
             }
             Mode::Direct => {
-                effective.grant = match owner {
-                    Some(owner) => {
-                        (store.grants_of(project, owner).await?.into_iter()).find(DirectGrant::live)
-                    }
+                effective.grant = match work {
+                    Some((owner, agent)) => (store.grants_of(project, owner).await?.into_iter())
+                        .find(|grant| grant.live() && grant.is_for(agent)),
                     None => None,
                 };
                 if effective.grant.is_none() {

@@ -180,7 +180,7 @@ impl Runs {
         if !outside.is_empty() {
             return Err(RunsError::OutsideWrites { paths: outside });
         }
-        if let Some(grant) = permission {
+        if let Some(grant) = &permission {
             let refused: Vec<String> = (changes.iter())
                 .map(|c| c.path.strip_prefix(&prefix).unwrap_or(&c.path))
                 .filter(|path| !grant.admits(path))
@@ -205,6 +205,7 @@ impl Runs {
             result: &sha,
             prefix: &prefix,
             writes: &matcher,
+            permission: permission.as_ref(),
             reported: &reported,
             // The person and other attempts commit in the project folder too.
             refused: &[],
@@ -273,6 +274,7 @@ impl Runs {
             result: sha,
             prefix: &prefix,
             writes: &matcher,
+            permission: None,
             reported: &reported,
             refused: &outside,
         }

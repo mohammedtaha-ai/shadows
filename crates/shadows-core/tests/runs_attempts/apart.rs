@@ -396,6 +396,66 @@ async fn a_divided_tasks_own_checks_run_on_what_its_parts_left_together() {
     f.finish().await;
 }
 
+/// The permission names one file, which is less than its task may write.
+#[tokio::test]
+async fn a_commit_outside_the_permission_is_told_when_a_later_one_is_reported() {
+    let f = unasked(true).await;
+    let request = DirectRequest {
+        project_id: f.project.clone(),
+        owner: WorkOwner::Task {
+            workflow_id: SOURCE.into(),
+            version: 1,
+            task: 3,
+        },
+        agent: "claude-code".into(),
+        paths: vec!["backend/app/a.php".into()],
+        ends_at: None,
+    };
+    let works = f.core.workspaces();
+    works.grant_direct("g1".into(), request).await.unwrap();
+    f.hold();
+    let attempt = f.start_apart("s1", 3).await.unwrap();
+    assert_eq!(attempt.mode, Mode::Direct);
+    let grant = f.executor(&attempt).await;
+    let beyond = commit_in(&f.root, "backend/app/b.php", "not allowed\n");
+    let refused = f.report(&grant, &beyond).await;
+    assert!(
+        matches!(&refused, Err(RunsError::OutsidePermission { paths })
+            if paths == &["backend/app/b.php"]),
+        "{refused:?}"
+    );
+    let allowed = commit_in(&f.root, "backend/app/a.php", "allowed\n");
+    f.report(&grant, &allowed).await.unwrap();
+    let range = f.state_of(&attempt).await.range.unwrap();
+    let named: Vec<_> = (range.commits.into_iter())
+        .map(|one| (one.commit, one.outside))
+        .collect();
+    assert_eq!(named, [(beyond, vec!["backend/app/b.php".to_string()])]);
+    f.release();
+    f.settled(&attempt).await;
+    f.finish().await;
+}
+
+/// The person let one agent write in their folder, not whichever is chosen after it.
+#[tokio::test]
+async fn a_permission_for_one_agent_is_not_anothers() {
+    let f = unasked(true).await;
+    let work = (&f.workflow, 1, 3);
+    shadows_core::testing::allow_direct(&f.core, &f.project, work).await;
+    f.core
+        .runs()
+        .choose_executor_for_test(&f.workflow, 3, "codex", "fake-large", None)
+        .await
+        .unwrap();
+    let started = f.core.runs().start("s1".into(), &f.workflow, 1, 3).await;
+    let started = started.unwrap();
+    assert_eq!(
+        (started.harness.as_str(), started.mode),
+        ("codex", Mode::Isolated)
+    );
+    f.finish().await;
+}
+
 #[tokio::test]
 async fn a_task_stands_on_the_waiting_result_of_the_one_it_needs() {
     let f = unasked(true).await;

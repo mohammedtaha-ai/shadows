@@ -16,7 +16,7 @@ impl World {
         let owner = thread(work);
         let mode = self
             .workspaces
-            .mode_for(&self.project.id, role, Some(&owner));
+            .mode_for(&self.project.id, role, Some((&owner, &["Codex"])));
         mode.await.unwrap()
     }
 

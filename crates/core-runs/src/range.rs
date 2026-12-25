@@ -9,6 +9,7 @@ use crate::git::Git;
 use crate::model::{AttemptRange, ChangedTest, FileChange, RangeCommit};
 use crate::scope::Scope;
 use crate::test_file::TestFile;
+use core_workspaces::DirectGrant;
 use std::collections::BTreeSet;
 
 /// How many commits an attempt names, and how many outside paths each of them.
@@ -29,6 +30,8 @@ pub(crate) struct Range<'a> {
     /// The project folder's place in its repository.
     pub(crate) prefix: &'a str,
     pub(crate) writes: &'a Scope,
+    /// The person's permission it wrote in their folder under, which may be less than `writes`.
+    pub(crate) permission: Option<&'a DirectGrant>,
     /// The commits other work already answers for.
     pub(crate) reported: &'a [String],
     /// The outside paths the result may not hold, in a folder nobody else commits in: the
@@ -53,7 +56,7 @@ impl Range<'_> {
         };
         let mut worked_on = BTreeSet::new();
         for logged in self.log(git, start.as_deref(), whole).await? {
-            let (inside, outside): (Vec<_>, Vec<_>) = logged
+            let (inside, mut outside): (Vec<_>, Vec<_>) = logged
                 .paths
                 .into_iter()
                 .partition(|path| self.writes.admits_under(self.prefix, path));
@@ -74,6 +77,8 @@ impl Range<'_> {
             if self.reported.contains(&logged.commit) || inside.len() + outside.len() == 0 {
                 continue;
             }
+            let beyond = inside.iter().filter(|path| !self.permitted(path));
+            outside.extend(beyond.cloned());
             worked_on.extend(inside);
             if range.commits.len() == NAMED {
                 range.more_commits += 1;
@@ -191,6 +196,10 @@ impl Range<'_> {
     fn in_project<'p>(&self, path: &'p str) -> &'p str {
         path.strip_prefix(self.prefix).unwrap_or(path)
     }
+
+    fn permitted(&self, path: &str) -> bool {
+        (self.permission).is_none_or(|grant| grant.admits(self.in_project(path)))
+    }
 }
 
 #[cfg(test)]
@@ -258,6 +267,7 @@ mod tests {
                 result,
                 prefix: "",
                 writes: &writes,
+                permission: None,
                 reported,
                 refused,
             };

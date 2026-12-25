@@ -18,6 +18,10 @@ const run = (over: Record<string, unknown> = {}) => ({
   executor: { harness: 'codex', model: 'fake-large', effort: null, chosen_by: 'person', chosen_at: '2026-12-24T10:00:00Z' },
   confirmation: null, closing: null, start: { allowed: true, code: null, reason: null, clash: [] }, ...over,
 })
+const permission = (over: Record<string, unknown> = {}) => ({
+  id: 'g1', project_id: 'p1', owner: { kind: 'task', workflow_id: 'w1', version: 1, task: 1 }, agent: 'Codex', paths: ['orders.ts'], ends_at: null,
+  granted_at: '2026-12-24T10:00:00Z', ended_at: null, ...over,
+})
 const table = (over: Record<string, unknown> = {}) => ({
   ...workAnswers(), 'GET /api/projects/p1/work-modes': modes(), 'GET /api/workflows/w1/versions/1/tasks/1': run(), ...over,
 })
@@ -56,13 +60,16 @@ it('names the edits of the person that were not in the copy its agent began from
   expect(app.text()).toContain('src/orders.ts')
 })
 
+it('does not count a permission given to another agent for the one chosen now', async () => {
+  app = await startApp(page, table({ 'GET /api/projects/p1/work-modes': modes([permission({ agent: 'Claude Code' })]) }))
+  await until(() => where()[0]?.includes('Separate files') === true)
+  expect(app.button('Let it write in your folder…')).toBeDefined()
+})
+
 it('lets one agent write in the folder only after its paths and its end were shown, once', async () => {
   let given = false
   app = await startApp(page, table({
-    'GET /api/projects/p1/work-modes': () => Response.json(modes(given ? [{
-      id: 'g1', project_id: 'p1', owner: { kind: 'task', workflow_id: 'w1', version: 1, task: 1 }, agent: 'Codex', paths: ['orders.ts'], ends_at: null,
-      granted_at: '2026-12-24T10:00:00Z', ended_at: null,
-    }] : [])),
+    'GET /api/projects/p1/work-modes': () => Response.json(modes(given ? [permission()] : [])),
     'POST /api/projects/p1/direct-grants': () => { given = true; return Response.json({ id: 'g1' }) },
   }))
   await until(() => app!.button('Let it write in your folder…') !== undefined)

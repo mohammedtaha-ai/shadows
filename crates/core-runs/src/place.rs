@@ -144,12 +144,22 @@ impl Runs {
         }
     }
 
-    /// The mode a Start of `task` works in now.
+    /// The mode a Start of `task` works in now, with the executor chosen for it.
     pub(crate) async fn mode_of(&self, plan: &Plan, task: u32) -> Result<Effective, RunsError> {
         let owner = Self::owner(&plan.id, plan.version, task);
         let role = Some(AgentRole::Executor);
         let works = &self.inner.workspaces;
-        Ok(works.mode_for(&plan.project_id, role, Some(&owner)).await?)
+        let chosen = self.inner.store.executor_choice(&plan.id, task).await?;
+        let names = chosen.as_ref().map(|one| Self::names(&one.harness));
+        let names = names.as_ref().map_or(&[][..], |names| &names[..]);
+        let work = Some((&owner, names));
+        Ok(works.mode_for(&plan.project_id, role, work).await?)
+    }
+
+    /// The names a permission of the person may give the agent of `harness`: the page sends the
+    /// one it shows.
+    fn names(harness: &str) -> [&str; 2] {
+        [harness, Harness::label(harness)]
     }
 
     /// The folder `attempt` works in: its own, which must still be there, or the project's.
@@ -581,8 +591,9 @@ impl Runs {
             return Ok(None);
         }
         let grants = self.inner.workspaces.grants(&attempt.project_id).await?;
-        let owner = attempt.owner();
-        let grant = grants.into_iter().find(|grant| grant.owner == owner);
+        let (owner, names) = (attempt.owner(), Self::names(&attempt.harness));
+        let mut grants = grants.into_iter();
+        let grant = grants.find(|grant| grant.owner == owner && grant.is_for(&names));
         grant.map(Some).ok_or(RunsError::PermissionEnded)
     }
 

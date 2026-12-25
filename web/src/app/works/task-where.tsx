@@ -34,9 +34,11 @@ export function TaskWhere({ projectId, owner, run, writes, review = true }: {
   const running = latest?.state === 'running'
   // A start that waits on something is still ahead of it, and the place may be what the person changes first.
   const ahead = !running && !done && (start.allowed || start.code === 'saved_clash')
-  const kind = executor?.harness ?? latest?.harness
+  const kind = (running ? latest.harness : executor?.harness) ?? latest?.harness
   const agent = harnesses.data?.find(item => item.kind === kind)?.label ?? kind
-  const grant = modes.data?.direct.find(entry => isFor(entry, owner)) ?? null
+  // It counts for the agent it was given to, by either name; until the names are read, nothing says it is another's.
+  const isAgents = (entry: DirectGrant) => harnesses.data === undefined || entry.agent === agent || entry.agent === kind
+  const grant = modes.data?.direct.find(entry => isFor(entry, owner) && isAgents(entry)) ?? null
   const next = modes.data?.roles.find(role => role.role === 'executor')?.in_force ?? modes.data?.in_force
   if (latest === null && !ahead) return null
   return (
