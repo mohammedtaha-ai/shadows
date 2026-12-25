@@ -27,7 +27,7 @@ functions:
   create_group: Creates a group and its hidden member threads in one replayable write.
   groups: Lists groups in name and id order.
   group: Reads one group with its members and current attention flag.
-  member_threads: Reads which group each member's hidden thread belongs to, for ProjectState's standing read.
+  member_threads: Reads which group each member's hidden thread belongs to, for ProjectState's standing and drawn_on reads.
   calls: Reads each group's first unanswered call, one message a group, for ProjectState's standing read.
   messages: Reads a group's durable messages after its group-local cursor.
   send: Atomically records a person message with its bounded delivery intents.
@@ -47,6 +47,8 @@ obligations:
     tested_by: [a_mention_reaches_only_that_member, no_mention_reaches_every_member, a_mention_of_a_stranger_is_not_an_address, a_person_address_alone_does_not_wake_members]
   - rule: A prompt carries only the messages since the member's last delivery, and always the triggering one.
     tested_by: [the_prompt_carries_only_what_is_new, the_trigger_survives_the_cut]
+  - rule: In a prompt only a speaker begins a line; the further lines of a message are indented, so no member can write one in another's name or the person's.
+    tested_by: [a_member_cannot_write_a_line_in_the_persons_name]
   - rule: Each delivery is its own turn; a member's next delivery starts after its running one ends.
     tested_by: [a_second_message_to_a_busy_member_gets_its_own_turn]
   - rule: Dispatch replays prepared inputs and links operations before consuming terminal events.
