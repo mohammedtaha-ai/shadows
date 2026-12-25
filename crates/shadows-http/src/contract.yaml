@@ -76,6 +76,10 @@ standing: >
   GET /api/standing calls ProjectState::standing and answers Standing, every project at once. A
   part that could not be read is named in unread with 200; only a failed list of projects is an
   error answer. Tested by project_state_routes::the_standing_route_answers_every_project_or_an_error.
+item_trials: >
+  GET /api/aylul/extensions/{kind}/{id}/trial calls Extensions::item_trial and runs nothing. POST on
+  that path with { command_id, digest } calls Extensions::try_item and answers once the check ended,
+  within Deadline::Finish(130). Both answer ItemTrial. A digest other than the item's is 409.
 native_access: >
   GET /api/projects/{id}/native-access/{cli} calls Extensions::native_access and answers
   NativeAccess. PUT on that path with AccessEdit calls Extensions::set_native_access and answers

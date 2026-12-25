@@ -27,6 +27,10 @@ pub(super) fn configuration(table: OpenApiRouter<AppState>) -> OpenApiRouter<App
             axum::routing::delete(crate::aylul_extensions::remove_mcp),
         )
         .routes(routes!(crate::aylul_extensions::remove))
+        .routes(routes!(
+            crate::aylul_extensions::trial,
+            crate::aylul_extensions::try_item
+        ))
         .routes(routes!(crate::aylul_extensions::agent))
         .routes(routes!(crate::aylul_extensions::toggle))
         .routes(routes!(crate::aylul_extensions::tools))

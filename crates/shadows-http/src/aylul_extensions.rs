@@ -6,8 +6,8 @@ use axum::{
     http::StatusCode,
 };
 use shadows_core::{
-    AgentExtensions, AgentItem, AgentTools, ExtensionKind, ExtensionLibrary, Item, McpInput,
-    McpItem, ToolRuleEntry,
+    AgentExtensions, AgentItem, AgentTools, ExtensionKind, ExtensionLibrary, Item, ItemTrial,
+    McpInput, McpItem, ToolRuleEntry,
 };
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
@@ -153,6 +153,42 @@ pub(super) async fn remove(
         .delete_extension(b.command_id, kind, &id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+/// An item's trial and what running it here gave. Reading it runs nothing.
+#[utoipa::path(get,path="/api/aylul/extensions/{kind}/{id}/trial",tag="aylul",
+    operation_id="item_trial",params(("kind"=ExtensionKind,Path),("id"=String,Path)),
+    responses((status=200,body=ItemTrial),(status=404,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
+pub(super) async fn trial(
+    State(s): State<AppState>,
+    Path((kind, id)): Path<(ExtensionKind, String)>,
+) -> Result<Json<ItemTrial>, Failure> {
+    Ok(Json(s.core.extensions().item_trial(kind, &id).await?))
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct TryItem {
+    command_id: String,
+    /// The content the person was shown, as `ItemTrial` named it.
+    digest: String,
+}
+
+/// Runs the item's own check on this computer, for the person who read its command.
+#[utoipa::path(post,path="/api/aylul/extensions/{kind}/{id}/trial",tag="aylul",
+    operation_id="try_item",params(("kind"=ExtensionKind,Path),("id"=String,Path)),
+    request_body=TryItem,responses((status=200,body=ItemTrial),(status=404,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=422,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn try_item(
+    State(s): State<AppState>,
+    Path((kind, id)): Path<(ExtensionKind, String)>,
+    EnvJson(b): EnvJson<TryItem>,
+) -> Result<Json<ItemTrial>, Failure> {
+    Ok(Json(
+        s.core
+            .extensions()
+            .try_item(b.command_id, kind, &id, &b.digest)
+            .await?,
+    ))
 }
 #[utoipa::path(get,path="/api/aylul/agents/{slug}/extensions",tag="aylul",
     operation_id="agent_extensions",
