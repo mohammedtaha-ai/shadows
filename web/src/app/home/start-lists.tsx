@@ -12,7 +12,7 @@ import { type Day, type Placed, projectName, rowId, useStanding } from './feed'
 import { useRowReturn } from './row-return'
 import { StoppedRow, WaitingRow, WorkingRow } from './rows'
 import { Rows, Section } from './section'
-import { QUIET_LOOK, STOPPED_LOOK, inSentence, unsettledLook, useStandingWords } from './standing-words'
+import { QUIET_LOOK, inSentence, stoppedLook, unsettledLook, useStandingWords } from './standing-words'
 import { StandingLine } from './standing-line'
 import { messageBox } from './start-place'
 
@@ -51,7 +51,7 @@ function Lists({ day, returned }: { day: Day; returned: string | null }) {
         <Rows>{waiting.slice(0, NEEDS_SHOWN).map(of => <WaitingRow key={rowId(of.item.kind, of.item.at)} of={of} named />)}</Rows>
       </Section>}
       {(stop !== undefined || busy !== undefined) && <div className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card">
-        {stop !== undefined && <Fold look={STOPPED_LOOK[stop.item.cause]} startOpen={holds('stopped', stopped)} all={stopped.length}
+        {stop !== undefined && <Fold look={stoppedLook(stop.item.cause)} startOpen={holds('stopped', stopped)} all={stopped.length}
           line={<>{t('stopped')}: {inSentence(words.cause(stop.item))}<At of={stop} /><Others n={stopped.length - 1} /></>}>
           {stopped.slice(0, FOLD_SHOWN).map(of => <StoppedRow key={rowId('stopped', of.item.at)} of={of} named />)}
         </Fold>}

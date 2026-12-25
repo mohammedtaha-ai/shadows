@@ -185,6 +185,40 @@ it('opens each row at the exact place it is dealt with', async () => {
   expect(hrefOf('Paint the page')).toBe('/projects/p1/workflows/w1/versions/1/tasks/1#attempt-a7')
 })
 
+it.each([
+  { person: english, needs: 'Needs you', decide: 'Finished work waits for your decision', held: 'Finished work is not in your files yet', part: 'finished works (Demo)' },
+  { person: arabic, needs: 'يحتاج إليك', decide: 'عمل منتهٍ ينتظر قرارك', held: 'عمل منتهٍ لم يدخل ملفاتك بعد', part: 'الأعمال المنتهية (Demo)' },
+])('tells a finished work that waits from one that something keeps out, in $person.language', async t => {
+  await open(t.person, { 'GET /api/standing': reading([stands(projectFixture, {
+    waiting: [
+      waits('result', 'Paint the page', { agent: 'Executor', at: task(1, 'a7') }),
+      waits('result', 'Wire the form', { agent: 'Executor', at: { ...at({ thread_id: 't4' }), work_id: 'work4' }, held: { kind: 'your_edits' } }),
+    ],
+    unread: [lost('works')],
+  })]) })
+  await until(() => titles(t.needs).length === 2)
+  expect(linkTo('Paint the page')!.textContent).toContain(t.decide)
+  expect(hrefOf('Paint the page')).toBe('/projects/p1/workflows/w1/versions/1/tasks/1#attempt-a7')
+  expect(linkTo('Wire the form')!.textContent).toContain(t.held)
+  expect(hrefOf('Wire the form')).toBe('/projects/p1/threads/t4')
+  expect(said()).toContain(t.part)
+})
+
+it('shows what a newer Core tells of as a plain row, and the rest of the day beside it', async () => {
+  const newer = 'from_a_newer_core' as never
+  await open(english, { 'GET /api/standing': reading([stands(projectFixture, {
+    waiting: [waits(newer, 'Choose a name', { at: at({ thread_id: 't4' }) }), waits('question', 'Which store first?')],
+    stopped: [stopped(newer, 'Read the docs')], unsettled: [unsettled(newer, 'Store the form', { at: task(2, 'a2') })], unread: [lost(newer)],
+  })]) })
+  await until(() => titles('Needs you').length === 2)
+  expect(linkTo('Choose a name')!.textContent).toContain('Waits for you')
+  expect(hrefOf('Choose a name')).toBe('/projects/p1/threads/t4')
+  expect(linkTo('Read the docs')!.textContent).toContain('Failed')
+  expect(linkTo('Store the form')!.textContent).toContain('Not settled yet')
+  expect(said()).toContain('something this page does not know')
+  expect(said()).not.toContain('All clear')
+})
+
 it.each(languages)('says since when an agent is quiet and what it was doing, in $language', async t => {
   await open(t.person, { 'GET /api/standing': reading([stands(projectFixture, { working: [
     works('Wire the form', { at: task(2, 'a2') }), works('Count the parts', { quiet: true, last_sign_at: secondsAgo(1200), doing: 'cargo test --workspace' }),

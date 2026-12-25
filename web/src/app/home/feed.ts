@@ -39,6 +39,8 @@ export interface Day {
 
 /** What keeps every agent of an account from working comes before what stopped one of them. */
 const SERIOUS: Record<StandingStopped['cause'], number> = { sign_in: 0, limit: 1, other: 2, no_commit: 3, restart: 4 }
+/** A cause that only a newer Core knows counts as any other. */
+const serious = (cause: StandingStopped['cause']) => SERIOUS[cause] ?? SERIOUS.other
 
 /** `projectId` narrows the day to one project; what could not be read for any of them stays said. */
 export function dayOf(standing: Standing, projectId?: string): Day {
@@ -48,7 +50,7 @@ export function dayOf(standing: Standing, projectId?: string): Day {
   const waiting = all(project => project.waiting)
     .sort((a, b) => Number(b.item.blocks_agent) - Number(a.item.blocks_agent) || a.item.since - b.item.since)
   const stopped = all(project => project.stopped)
-    .sort((a, b) => SERIOUS[a.item.cause] - SERIOUS[b.item.cause] || b.item.ended_at - a.item.ended_at)
+    .sort((a, b) => serious(a.item.cause) - serious(b.item.cause) || b.item.ended_at - a.item.ended_at)
   const working = all(project => project.working)
     .sort((a, b) => Number(b.item.quiet) - Number(a.item.quiet) || a.item.started_at - b.item.started_at)
   const unsettled = all(project => project.unsettled).sort((a, b) => a.item.since - b.item.since)
@@ -66,7 +68,7 @@ export function dayOf(standing: Standing, projectId?: string): Day {
     olderStopped: projects.reduce((sum, project) => sum + project.older_stopped, 0),
     clear: unread.length === 0 && waiting.length === 0 && stopped.length === 0 && !working.some(({ item }) => item.quiet) &&
       // A commit waiting for its judge is on its way; one that failed a check, or no longer holds, is not.
-      !unsettled.some(({ item }) => item.kind === 'checks_not_passed' || item.kind === 'no_longer_holds'),
+      unsettled.every(({ item }) => item.kind === 'to_judge' || item.kind === 'outside_author'),
   }
 }
 

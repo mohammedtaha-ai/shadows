@@ -16,7 +16,7 @@ import { PermissionChoice } from './permission-choice'
 import { placeOf } from './place'
 import { leaveBy } from './row-return'
 import { rowClass } from './section'
-import { QUIET_LOOK, STOPPED_LOOK, unsettledLook, useStandingWords, waitingLook } from './standing-words'
+import { QUIET_LOOK, stoppedLook, unsettledLook, useStandingWords, waitingLook } from './standing-words'
 
 /** The task's label, the title and what stands under it are apart, so each takes its own direction. */
 function Row({ projectId, kind, at, look, title, said, more, under }: {
@@ -64,7 +64,7 @@ interface RowOf<T> { of: Placed<T>; named?: boolean }
 export function WaitingRow({ of: { project, item }, named = false }: RowOf<StandingWaiting>) {
   const words = useStandingWords()
   const ago = useAgo()
-  const waits = words.waits(item.kind)
+  const waits = words.waits(item.kind, item.held != null)
   const asks = item.kind === 'permission' || item.kind === 'question'
   // Some proposals carry no words of their own; what they are is their title then.
   const bare = item.title === ''
@@ -81,7 +81,7 @@ export function StoppedRow({ of: { project, item }, named = false }: RowOf<Stand
   const stop = useMessages(turnStopMessages)
   const words = useStandingWords()
   const ago = useAgo()
-  const look = STOPPED_LOOK[item.cause]
+  const look = stoppedLook(item.cause)
   return <Row projectId={project.project_id} kind="stopped" at={item.at} look={look} title={item.title}
     said={<Said>
       <span className={TONE_CLASS[look.tone].text}>{words.cause(item)}</span>

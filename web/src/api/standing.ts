@@ -27,19 +27,22 @@ export interface ProjectStanding {
   unread: UnreadPart[]
 }
 
-export type StandingPart = 'permissions' | 'questions' | 'proposals' | 'plans' | 'turns' | 'runs'
+export type StandingPart = 'permissions' | 'questions' | 'proposals' | 'plans' | 'turns' | 'runs' | 'works'
 
 /** A part whose rows are missing, not absent. */
 export interface UnreadPart { part: StandingPart; reason: string }
 
 export interface StandingWaiting {
-  kind: 'permission' | 'question' | 'vision' | 'map' | 'roadmap' | 'decision' | 'plan' | 'conflict' | 'handed_back'
+  /** `result` is a finished work to accept, send back or reject. */
+  kind: 'permission' | 'question' | 'vision' | 'map' | 'roadmap' | 'decision' | 'plan' | 'conflict' | 'handed_back' | 'result'
   title: string
   /** `Planner`, `Designer`, `Executor` or an AYLUL agent's slug; null for an external agent. */
   agent: string | null
   since: number
   /** An agent can do nothing more until it is answered. */
   blocks_agent: boolean
+  /** What keeps a `result` out of the person's files; nothing where only their word does. */
+  held?: { kind: string } | null
   at: StandingPlace
 }
 
@@ -85,6 +88,8 @@ export interface StandingPlace {
   version: number | null
   task: number | null
   attempt_id: string | null
+  /** The work with a folder of its own. */
+  work_id?: string | null
   request_id: string | null
   item_id: string | null
 }
