@@ -368,8 +368,8 @@ obligations:
       A repository's Claude Code settings are read, never run. `repository_settings` lists what
       `.claude/settings.json`, `.claude/settings.local.json` and `.mcp.json` of the project's
       folder, and `.mcp.json` of each folder above it, would start, or let the session do
-      without asking; `repository_settings_in` answers the same for the folder a session opens
-      in. A key outside the lists of harmless ones (INERT, and NARROWING within `permissions`)
+      without asking; `repository_settings_for_session` answers the same for the folder a session
+      opens in. A key outside the lists of harmless ones (INERT, and NARROWING within `permissions`)
       counts, and so does a file that is unreadable, not JSON, over 1 MiB or behind a link that
       leads out of its folder. No value of an `env` or a header, and no query of an address, is
       answered.
@@ -382,11 +382,16 @@ obligations:
       - servers_named_above_the_project_count
   - rule: >
       Claude Code writes the person's own "always allow" into `.claude/settings.local.json`.
-      Its `permissions` count only when git tracks the file, when git cannot say, or when a link
-      leads to it; otherwise they are neither listed nor part of the digest, so an acceptance
-      stands after the next one. Git is asked only when the file allows something, and only in
-      a folder inside a repository.
-    tested_by: what_the_person_allows_for_good_counts_only_when_the_repository_ships_it
+      All its `permissions` count when git tracks the file, when git cannot say, or when a link
+      leads to it. Otherwise only the rules it held before the first session of Shadows' in the
+      project's folder count: that session, or an acceptance before it, keeps their SHA-256 in
+      `found_permissions`, once. A rule that does not count is neither listed nor part of the
+      digest, so an acceptance stands after the next "always allow". Git is asked only when the
+      file holds a rule that does not count yet, and only in a folder inside a repository.
+    tested_by:
+      - what_the_person_allows_for_good_counts_only_when_the_repository_ships_it
+      - rules_that_came_with_an_unpacked_folder_wait_for_the_person
+      - an_answer_given_before_the_first_session_stands_after_an_always_allow
   - rule: >
       The person accepts those settings by the digest they were shown
       (`accept_repository_settings`, "project.repository_settings" params { project, digest };

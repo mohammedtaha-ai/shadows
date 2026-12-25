@@ -140,31 +140,42 @@ pub enum SettingsItem {
     },
 }
 
+/// What a project keeps about its repository's settings.
+#[derive(Debug, Default)]
+pub(crate) struct Kept {
+    /// The files the person accepted, as [`RepositorySettings::accepted_files`] names them.
+    pub(crate) accepted: BTreeSet<String>,
+    /// The rules the local settings held before any session of Shadows' opened there, as
+    /// [`Rule::digest`] names them. `None` until one has opened: every rule then counts.
+    pub(crate) found: Option<BTreeSet<String>>,
+}
+
 impl RepositorySettings {
-    /// What a session opening in `folder` would load. `accepted` holds the files the person
-    /// accepted, as [`Self::accepted_files`] names them.
+    /// What a session opening in `folder` would load, with the digest of every rule its local
+    /// settings hold now; `None` when that file could not be judged.
     pub(crate) async fn read(
         folder: PathBuf,
-        accepted: BTreeSet<String>,
-    ) -> Result<Self, tokio::task::JoinError> {
+        kept: Kept,
+    ) -> Result<(Self, Option<Vec<String>>), tokio::task::JoinError> {
         let runtime = tokio::runtime::Handle::current();
         tokio::task::spawn_blocking(move || {
             let shipped = |folder: &Path| runtime.block_on(SettingsFile::shipped(folder));
-            Self::found(&folder, &accepted, shipped)
+            Self::found(&folder, &kept, shipped)
         })
         .await
     }
 
     fn found(
         folder: &Path,
-        accepted: &BTreeSet<String>,
+        kept: &Kept,
         shipped: impl FnOnce(&Path) -> bool,
-    ) -> Self {
+    ) -> (Self, Option<Vec<String>>) {
         let folder = dunce::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
         let shared = SHARED.to_owned();
         let shared = SettingsFile::read(&folder, SHARED, shared, SettingsItem::of_settings);
         let mut files: Vec<_> = shared.into_iter().collect();
-        files.extend(SettingsFile::local(&folder, shipped));
+        let (local, rules) = SettingsFile::local(&folder, kept.found.as_ref(), shipped);
+        files.extend(local);
         for (depth, above) in folder.ancestors().enumerate() {
             let shown = match depth {
                 0 => SERVERS.to_owned(),
@@ -182,10 +193,10 @@ impl RepositorySettings {
             ..Self::default()
         };
         if let Some(keys) = found.accepted_files() {
-            found.accepted = keys.iter().all(|key| accepted.contains(key));
+            found.accepted = keys.iter().all(|key| kept.accepted.contains(key));
             found.digest = Some(SettingsFile::sha256(keys.join("\n").as_bytes()));
         }
-        found
+        (found, rules)
     }
 
     /// Each file with the digest of its bytes, which is what an acceptance records: a checkout
@@ -229,26 +240,41 @@ impl SettingsFile {
         Self::judged(path, judged)
     }
 
-    /// The file Claude Code writes what the person allows for good into. Its permissions count
-    /// only when the repository ships them, and the rest of its content is what an acceptance
-    /// names: neither asks again each time the person allows something.
-    fn local(root: &Path, shipped: impl FnOnce(&Path) -> bool) -> Option<Self> {
-        const PERMISSIONS: &str = "permissions";
+    /// The file Claude Code writes what the person allows for good into, and the digest of every
+    /// rule in it. A rule counts when it was there before any session of Shadows', or when the
+    /// repository ships the file. Any other is the person's own: it is in neither the items nor
+    /// the content an acceptance names, so allowing one more thing does not ask again.
+    fn local(
+        root: &Path,
+        before: Option<&BTreeSet<String>>,
+        shipped: impl FnOnce(&Path) -> bool,
+    ) -> (Option<Self>, Option<Vec<String>>) {
+        let mut rules = Some(Vec::new());
         let judged = Self::object(root, LOCAL).map(|found| {
             found.map(|(mut object, _)| {
-                let allows = object.get(PERMISSIONS).map(SettingsItem::permissions);
-                let allows = allows.is_some_and(|items| !items.is_empty());
+                let permissions = object.remove("permissions");
+                let all = permissions.as_ref().map(Rule::all).unwrap_or_default();
+                let digests: Vec<_> = all.iter().map(Rule::digest).collect();
+                let was_there = |digest: &String| before.is_none_or(|b| b.contains(digest));
                 // Claude Code makes a file in a folder, never a link: a link was shipped.
                 let plain =
                     matches!(Self::locate(root, LOCAL), Ok(Some(at)) if at == root.join(LOCAL));
-                if !(allows && (!plain || shipped(root))) {
-                    object.remove(PERMISSIONS);
-                }
-                let content = serde_json::to_vec(&object).unwrap_or_default();
-                (SettingsItem::of_settings(&object), content)
+                let whole = digests.iter().all(was_there) || !plain || shipped(root);
+                let counted: Vec<_> = (all.iter().zip(&digests))
+                    .filter(|(_, digest)| whole || was_there(digest))
+                    .map(|(rule, _)| rule)
+                    .collect();
+                let mut items = SettingsItem::of_settings(&object);
+                items.extend(counted.iter().map(|rule| rule.item()));
+                let content = serde_json::to_vec(&(&object, &counted)).unwrap_or_default();
+                rules = Some(digests);
+                (items, content)
             })
         });
-        Self::judged(LOCAL.to_owned(), judged)
+        if judged.is_err() {
+            rules = None;
+        }
+        (Self::judged(LOCAL.to_owned(), judged), rules)
     }
 
     /// Whether git tracks the local settings of `folder`. When git cannot say, they count as
@@ -442,6 +468,44 @@ impl SettingsFile {
     }
 }
 
+/// One thing `permissions` lets the session do without asking: its key, and the rule, the folder
+/// or the value.
+#[derive(serde::Serialize)]
+struct Rule<'a>(&'a str, &'a Value);
+
+impl<'a> Rule<'a> {
+    fn all(permissions: &'a Value) -> Vec<Self> {
+        let Value::Object(entries) = permissions else {
+            return vec![Self("permissions", permissions)];
+        };
+        let mut rules = Vec::new();
+        for (name, value) in entries {
+            match (name.as_str(), value) {
+                (name, _) if NARROWING.contains(&name) => {}
+                ("defaultMode", Value::String(mode)) if NOT_LOOSER.contains(&mode.as_str()) => {}
+                (name @ ("allow" | "additionalDirectories"), Value::Array(all)) => {
+                    rules.extend(all.iter().map(|rule| Self(name, rule)));
+                }
+                (name, value) => rules.push(Self(name, value)),
+            }
+        }
+        rules
+    }
+
+    fn digest(&self) -> String {
+        SettingsFile::sha256(format!("{}\n{}", self.0, self.1).as_bytes())
+    }
+
+    fn item(&self) -> SettingsItem {
+        let rule = SettingsItem::text(self.1);
+        let cut = rule.char_indices().nth(MAX_RULE).map(|(end, _)| end);
+        SettingsItem::Permission {
+            name: self.0.to_owned(),
+            rule: cut.map_or(rule.clone(), |end| format!("{}…", &rule[..end])),
+        }
+    }
+}
+
 impl SettingsItem {
     fn of_settings(settings: &Map<String, Value>) -> Vec<Self> {
         let mut items = Vec::new();
@@ -501,36 +565,9 @@ impl SettingsItem {
                         _ => items.push(other()),
                     }
                 }
-                ("permissions", value) => items.extend(Self::permissions(value)),
+                ("permissions", value) => items.extend(Rule::all(value).iter().map(Rule::item)),
                 ("hooks" | "env" | "enabledPlugins", value) if Self::is_off(value) => {}
                 _ => items.push(other()),
-            }
-        }
-        items
-    }
-
-    /// What `permissions` lets the session do without asking.
-    fn permissions(permissions: &Value) -> Vec<Self> {
-        let allowed = |name: &str, rule: &Value| {
-            let rule = Self::text(rule);
-            let cut = rule.char_indices().nth(MAX_RULE);
-            Self::Permission {
-                name: name.to_owned(),
-                rule: cut.map_or(rule.clone(), |(end, _)| format!("{}…", &rule[..end])),
-            }
-        };
-        let Value::Object(entries) = permissions else {
-            return vec![allowed("permissions", permissions)];
-        };
-        let mut items = Vec::new();
-        for (name, value) in entries {
-            match (name.as_str(), value) {
-                (name, _) if NARROWING.contains(&name) => {}
-                ("defaultMode", Value::String(mode)) if NOT_LOOSER.contains(&mode.as_str()) => {}
-                ("allow" | "additionalDirectories", Value::Array(rules)) => {
-                    items.extend(rules.iter().map(|rule| allowed(name, rule)));
-                }
-                _ => items.push(allowed(name, value)),
             }
         }
         items

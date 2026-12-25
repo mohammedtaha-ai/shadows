@@ -19,7 +19,7 @@ mod model;
 mod repository_settings;
 mod store;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -212,11 +212,19 @@ impl Projects {
         &self,
         project: &ProjectId,
     ) -> Result<RepositorySettings, ProjectsError> {
+        Ok(self.settings_now(project).await?.0)
+    }
+
+    /// The same, with the rules the local settings hold.
+    async fn settings_now(
+        &self,
+        project: &ProjectId,
+    ) -> Result<(RepositorySettings, Option<Vec<String>>), ProjectsError> {
         let folder = self.get(project).await?.directory;
-        let accepted = self.store.accepted_settings(project).await?;
+        let kept = self.store.kept_settings(project).await?;
         Ok(match folder {
-            Some(folder) => Self::settings_of(folder.into(), accepted).await?,
-            None => RepositorySettings::default(),
+            Some(folder) => Self::settings_of(folder.into(), kept).await?,
+            None => Default::default(),
         })
     }
 
@@ -231,12 +239,13 @@ impl Projects {
     ) -> Result<RepositorySettings, ProjectsError> {
         let params = serde_json::json!({ "project": project, "digest": digest });
         let c = CommandContext::user(command_id, "project.repository_settings", params);
-        let now = self.repository_settings(project).await?;
+        let (now, rules) = self.settings_now(project).await?;
         let accepted = match &digest {
             None => Some(None),
             named => (now.digest == *named).then(|| now.accepted_files()),
         };
-        if !self.store.accept_settings(&c, project, accepted).await? {
+        let store = &self.store;
+        if !store.accept_settings(&c, project, accepted, rules).await? {
             return Err(ProjectsError::SettingNotOffered {
                 what: "repository settings".into(),
                 id: digest.unwrap_or_default(),
@@ -251,9 +260,9 @@ impl Projects {
 
     async fn settings_of(
         folder: std::path::PathBuf,
-        accepted: BTreeSet<String>,
-    ) -> Result<RepositorySettings, StorageError> {
-        RepositorySettings::read(folder, accepted)
+        kept: repository_settings::Kept,
+    ) -> Result<(RepositorySettings, Option<Vec<String>>), StorageError> {
+        RepositorySettings::read(folder, kept)
             .await
             .map_err(|_| StorageError::Unavailable("the project's settings were not read".into()))
     }

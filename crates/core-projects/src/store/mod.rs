@@ -8,6 +8,7 @@ use sqlx::SqliteConnection;
 
 use super::directory::ProjectDirectory;
 use super::model::{Project, ProjectId, ToolAccess};
+use super::repository_settings::Kept;
 use super::{Projects, RepositorySettings};
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
 use shadows_agent::policy;
@@ -336,22 +337,21 @@ impl ProjectsStore {
             .await
     }
 
-    /// The files of the repository's settings the person accepted.
-    pub(super) async fn accepted_settings(
-        &self,
-        project: &ProjectId,
-    ) -> Result<BTreeSet<String>, StorageError> {
-        accepted_settings(&mut *self.storage.reader().acquire().await?, project).await
+    /// What the project keeps about its repository's settings.
+    pub(super) async fn kept_settings(&self, project: &ProjectId) -> Result<Kept, StorageError> {
+        kept_settings(&mut *self.storage.reader().acquire().await?, project).await
     }
 
     /// Replaces the accepted files, or clears them. `accepted` is `None` when what the person
     /// was shown is gone: only a replay of an earlier command passes then, and `false` says the
-    /// command was refused with nothing written.
+    /// command was refused with nothing written. `rules` are those of the local settings; the
+    /// person was shown them all while none is kept yet, so they are kept now.
     pub(super) async fn accept_settings(
         &self,
         ctx: &CommandContext,
         project_id: &ProjectId,
         accepted: Option<Option<Vec<String>>>,
+        rules: Option<Vec<String>>,
     ) -> Result<bool, StorageError> {
         let (ctx, id, ts) = (ctx.clone(), project_id.clone(), Storage::now());
         self.storage
@@ -367,6 +367,9 @@ impl ProjectsStore {
                     let Some(accepted) = accepted else {
                         return Ok(false);
                     };
+                    if let (Some(_), Some(rules)) = (&accepted, &rules) {
+                        keep_found(conn, &id, rules).await?;
+                    }
                     let accepted = accepted
                         .map(|files| serde_json::to_string(&files))
                         .transpose()?;
@@ -392,19 +395,40 @@ impl ProjectsStore {
     }
 }
 
-async fn accepted_settings(
+async fn kept_settings(
     conn: &mut SqliteConnection,
     project: &ProjectId,
-) -> Result<BTreeSet<String>, StorageError> {
-    let stored: Option<String> =
-        sqlx::query_scalar("SELECT accepted_settings FROM project WHERE id = ?")
+) -> Result<Kept, StorageError> {
+    let (accepted, found): (Option<String>, Option<String>) =
+        sqlx::query_as("SELECT accepted_settings, found_permissions FROM project WHERE id = ?")
             .bind(project.as_str())
             .fetch_one(conn)
             .await?;
-    let files = stored
-        .map(|files| serde_json::from_str(&files))
-        .transpose()?;
-    Ok(files.unwrap_or_default())
+    let list = |stored: Option<String>| -> Result<Option<BTreeSet<String>>, StorageError> {
+        Ok(stored
+            .map(|stored| serde_json::from_str(&stored))
+            .transpose()?)
+    };
+    Ok(Kept {
+        accepted: list(accepted)?.unwrap_or_default(),
+        found: list(found)?,
+    })
+}
+
+/// Keeps the rules the local settings held first; a later call changes nothing.
+async fn keep_found(
+    conn: &mut SqliteConnection,
+    project: &ProjectId,
+    rules: &[String],
+) -> Result<(), StorageError> {
+    sqlx::query(
+        "UPDATE project SET found_permissions = ? WHERE id = ? AND found_permissions IS NULL",
+    )
+    .bind(serde_json::to_string(rules)?)
+    .bind(project.as_str())
+    .execute(conn)
+    .await?;
+    Ok(())
 }
 
 /// Deletes and reinserts the project's rows for each harness in `modes`.
@@ -636,16 +660,31 @@ impl Projects {
         Ok(ToolAccess::from_stored(&stored))
     }
 
-    /// What a Claude Code session of a live project would load from the repository when it
-    /// opens in `folder`, with the person's acceptance in the caller's snapshot.
-    pub async fn repository_settings_in(
-        conn: &mut SqliteConnection,
+    /// What a Claude Code session of a live project loads from the repository when it opens in
+    /// `folder`. The first one in the project's own folder keeps which rules its local settings
+    /// hold: no agent of Shadows' has written there yet, so none of them is an answer the person
+    /// gave here.
+    pub async fn repository_settings_for_session(
+        storage: &Storage,
         project: &ProjectId,
         folder: &Path,
     ) -> Result<RepositorySettings, StorageError> {
-        Self::require_live_in(conn, project).await?;
-        let accepted = accepted_settings(conn, project).await?;
-        Self::settings_of(folder.to_path_buf(), accepted).await
+        let mut conn = storage.reader().acquire().await?;
+        Self::require_live_in(&mut conn, project).await?;
+        let kept = kept_settings(&mut conn, project).await?;
+        let own = load_project(&mut conn, project).await?.directory;
+        drop(conn);
+        let first = kept.found.is_none() && own.is_some_and(|own| Path::new(&own) == folder);
+        let (settings, rules) = Self::settings_of(folder.to_path_buf(), kept).await?;
+        if let Some(rules) = rules.filter(|_| first) {
+            let project = project.clone();
+            storage
+                .write_txn(move |conn| {
+                    Box::pin(async move { keep_found(conn, &project, &rules).await })
+                })
+                .await?;
+        }
+        Ok(settings)
     }
 
     /// Retained project metadata for plan previews that also describe removed projects.
