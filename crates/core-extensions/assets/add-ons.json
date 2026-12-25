@@ -6,9 +6,9 @@
     "license": "Apache-2.0",
     "source": "https://github.com/microsoft/playwright-mcp",
     "server": "playwright",
-    "run": { "program": "npx", "args": ["-y", "@playwright/mcp@latest", "--isolated"] },
+    "run": { "program": "npx", "args": ["-y", "@playwright/mcp@0.0.87", "--isolated"] },
     "in_open_browser": {
-      "args": ["-y", "@playwright/mcp@latest", "--cdp-endpoint"],
+      "args": ["-y", "@playwright/mcp@0.0.87", "--cdp-endpoint"],
       "use": "The browser open in Shadows: the person sees the pages you use, and you see theirs. Leave their tabs as they are unless they ask, and work in one of your own: if the browser refuses a new tab, run `window.open('<address>')` in a page and it opens there. Look at a screen after you build or change it."
     },
     "needs": [{ "program": "npx", "install": "Install Node.js from https://nodejs.org" }],
@@ -23,7 +23,7 @@
     "license": "BSD-3-Clause",
     "source": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
     "server": "chrome-devtools",
-    "run": { "program": "npx", "args": ["-y", "chrome-devtools-mcp@latest", "--no-usage-statistics", "--isolated"] },
+    "run": { "program": "npx", "args": ["-y", "chrome-devtools-mcp@1.16.0", "--no-usage-statistics", "--isolated"] },
     "needs": [
       { "program": "npx", "install": "Install Node.js from https://nodejs.org" },
       { "program": "google-chrome", "or": ["google-chrome-stable", "chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"], "install": "Install Chrome from https://www.google.com/chrome" }
@@ -39,7 +39,7 @@
     "license": "MIT",
     "source": "https://ui.shadcn.com/docs/mcp",
     "server": "shadcn",
-    "run": { "program": "npx", "args": ["-y", "shadcn@latest", "mcp"] },
+    "run": { "program": "npx", "args": ["-y", "shadcn@4.24.1", "mcp"] },
     "folder_without": {
       "file": "components.json",
       "files": {
@@ -66,7 +66,7 @@
     "license": "MIT",
     "source": "https://github.com/upstash/context7",
     "server": "context7",
-    "run": { "program": "npx", "args": ["-y", "@upstash/context7-mcp@latest"] },
+    "run": { "program": "npx", "args": ["-y", "@upstash/context7-mcp@4.9.9"] },
     "secrets": [{ "name": "CONTEXT7_API_KEY", "required": false, "about": "Works without one, with lower limits. A free key is at context7.com/dashboard." }],
     "needs": [{ "program": "npx", "install": "Install Node.js from https://nodejs.org" }],
     "roles": ["planner", "designer", "executor", "aylul"],
@@ -99,7 +99,7 @@
     "license": "MIT",
     "source": "https://github.com/DeusData/codebase-memory-mcp",
     "server": "codebase-memory",
-    "run": { "program": "npx", "args": ["-y", "codebase-memory-mcp@latest"] },
+    "run": { "program": "npx", "args": ["-y", "codebase-memory-mcp@0.13.0"] },
     "needs": [{ "program": "npx", "install": "Install Node.js from https://nodejs.org" }],
     "roles": ["planner", "executor"],
     "settings": [],
