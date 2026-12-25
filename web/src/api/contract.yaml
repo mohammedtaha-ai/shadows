@@ -82,6 +82,10 @@ project_state:
   invalidateElementRevisions: Invalidates one element's revisions.
   retry: retryLost permits one transient GET retry after at least 2 s. A 429 needs Retry-After within 30 s. Session opens and mutations never retry automatically.
   aliases: PlanProgress is the generated name of a plan's progress line; PlanState is Active/Archived.
+standing:
+  standingQuery: "GET /api/standing: how every project stands at one moment, what waits, works, stopped and is not settled, with the parts that could not be read. The only reading the marks, Today and Start draw from. Asked again by the project streams (stream/refresh.ts) and once a minute while the page is visible. A lost read has its second try only while the page is visible: hidden, it is said at once, so the next event reads again."
+  invalidateStanding: "Asks again. While one reading runs, whatever else is announced is answered by one more after it, never by one each."
+  tested_by: ["answers a burst of events with one more reading, begun after the one they interrupted", "reads at the next event after one lost reading, though the page is hidden"]
 code_record:
   codeWhereQuery: GET /api/projects/{id}/code-where with query topic exactly as typed (never trimmed); key codeRecordKeys.where(projectId, topic); retry with retryLost; staleTime Infinity, so it is asked again only by the person's Ask again, never by the stream.
   aliases: WhereAnswer, WhereEntry, FileEntry, ElementEntry, SymbolEntry, UsesLive, Live, UseLine, UnrecordedFile, Owner, FileTask and Rank come from the generated schemas.

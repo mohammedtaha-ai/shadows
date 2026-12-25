@@ -1,6 +1,10 @@
+// @vitest-environment happy-dom
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
-import { expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import { ApiError, requestDefaults } from './error'
 import { invalidateStanding, standingQuery } from './standing'
+
+afterEach(() => { vi.restoreAllMocks() })
 
 const settled = () => new Promise(resolve => setTimeout(resolve, 0))
 
@@ -34,4 +38,21 @@ it('answers a burst of events with one more reading, begun after the one they in
   await daemon.end()
   expect(daemon.begun()).toBe(3)
   daemon.stop()
+})
+
+it('reads at the next event after one lost reading, though the page is hidden', async () => {
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  const client = new QueryClient({ defaultOptions: requestDefaults })
+  let down = true
+  const queryFn = () => down ? Promise.reject(new ApiError({ kind: 'unreachable' }, 'The daemon is away.', { method: 'GET' }))
+    : Promise.resolve({ read_at: 1, projects: [], unread: [] })
+  const watch = new QueryObserver(client, { ...standingQuery, refetchInterval: false, queryFn })
+  const release = watch.subscribe(() => {})
+  await settled()
+  expect(watch.getCurrentResult().error?.message).toBe('The daemon is away.')
+  down = false
+  await invalidateStanding(client)
+  expect(watch.getCurrentResult().data?.read_at).toBe(1)
+  release()
+  client.clear()
 })

@@ -101,6 +101,7 @@ export const deadlines: [string,string,number|null][] = [
   ["GET","/api/rechecks/{recheck}/output",null],
   ["GET","/api/runtime",35000],
   ["GET","/api/speech",35000],
+  ["GET","/api/standing",35000],
   ["GET","/api/streams",null],
   ["GET","/api/subscribe",null],
   ["GET","/api/threads/{id}",35000],

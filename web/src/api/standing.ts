@@ -1,5 +1,6 @@
 // One job: the one reading of how every project stands, and asking for it again.
 import { queryOptions, type QueryClient } from '@tanstack/react-query'
+import { retryLost } from './error'
 import { client, unwrap } from './transport'
 
 /** Every project at one moment. All times are in Unix seconds. */
@@ -98,6 +99,8 @@ const get = client.GET as unknown as (path: '/api/standing') => Promise<{ data?:
 export const standingQuery = queryOptions({
   queryKey: standingKey,
   queryFn: () => unwrap(get('/api/standing')),
+  // A hidden page holds its second try until it is shown again, and every later event would wait on it.
+  retry: (failures, error) => document.visibilityState !== 'hidden' && retryLost(failures, error),
   refetchInterval: 60_000,
   refetchIntervalInBackground: false,
 })
