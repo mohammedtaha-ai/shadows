@@ -681,11 +681,11 @@ map_layers: 'Map cards show each part folder and layer places, not-used reasons 
 proposal_approval:
   owner: "useProposalApproval in use-proposal-approval.ts owns the live proposal read, command attempt, approval mutation and status text for all three cards"
   signature: "<T extends VisionProposal | MapProposal | RoadmapProposal>({ projectId, proposalId: string | null, proposalsQuery: UseQueryOptions<T[], Error, T[], string[]>, approveProposal, declineProposal?, approvedSuffix?: (live: T) => string }) => ProposalApprovalState"
-  result: "projectId, proposalId, status, approved, approvedBy, connectionId, canApprove, canDecline, isPending, approving, queryError, approvalError, submit, submitDecline"
+  result: "projectId, proposalId, status, approved, approvedBy, connectionId, canApprove, canDecline, isPending, approving, read, approvalError, submit, submitDecline"
   decline: "Each card passes its decline call (vision, map, roadmap), so a Planner's pending card offers Decline beside Approve in the conversation; Decline shows for a readable live Pending, outdated or not, keeps its own command id across an unchanged retry, and refreshes the design cache."
   reason: "app/decline.tsx, here, on the decision card and in the queue. Core's refusal carries no reason, so the words follow it as the person's next message to the conversation that proposed it (queueMessage, so it waits behind a running turn), naming the proposal; the button says so. Nothing is sent unless Core declined. Words that did not arrive stay on the card, also after a reload, and go again as the same message. A proposal from outside has no conversation and is declined without a reason."
   attribution: "An external approval names the record's connection through connectionsQuery, with an external agent as the fallback."
-  rendering: "ProposalApproval in proposal-approval.tsx takes the result, buttonLabel and textClass; renders status, ApprovedBy, Approve and Decline side by side, query error and approval error"
+  rendering: "ProposalApproval in proposal-approval.tsx takes the result, buttonLabel and textClass; renders status, ApprovedBy, Approve and Decline side by side, a failed read with Retry, and approval error"
   content: "Each card owns its snapshot parser, title and domain content; vision supplies its live approved item suffix, map supplies its waiver button label"
   replay: "Unchanged approval retries reuse the command id; success clears it. Both success and refusal refresh the design cache."
   status: "Approved with the supplied suffix, Declined, Superseded, Outdated — ask the Planner to propose again, Pending, Loading status…, Status unavailable, in that order; approval requires readable live Pending without outdated"

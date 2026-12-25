@@ -7,7 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMessages } from '@/i18n'
 import { attemptBriefQuery, contextNotRecorded, type AttemptBrief } from '@/api/runs'
 import { ElementContent } from '../element-content'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { tasksMessages } from '../tasks-messages'
 import { MockupReferences } from './mockup-references'
 
@@ -206,5 +206,5 @@ export function BriefPanel({ attemptId }: { attemptId: string }) {
   if (contextNotRecorded(brief.error)) {
     return <p>{t('briefNotRecorded')}</p>
   }
-  return <ErrorLine error={brief.error} />
+  return <ReadLine read={brief} />
 }

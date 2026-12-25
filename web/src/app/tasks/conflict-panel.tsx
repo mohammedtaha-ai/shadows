@@ -3,7 +3,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { attemptConflictQuery, type TaskConflict } from '@/api/runs'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { useAttemptWord } from '../task-state'
 import { tasksMessages } from '../tasks-messages'
 
@@ -18,9 +18,8 @@ export function ConflictPanel({ attemptId }: { attemptId: string }) {
   const t = useMessages(tasksMessages)
   const stateWord = useAttemptWord()
   const conflict = useQuery(attemptConflictQuery(attemptId))
-  if (conflict.error !== null) return <ErrorLine error={conflict.error} />
   const c = conflict.data
-  if (c == null) return null
+  if (c == null) return <ReadLine read={conflict} />
   return (
     <section aria-label={t('conflictLabel')} className="mt-2 space-y-1 rounded border border-warning/40 p-2">
       <p className="font-semibold">{t('conflictLabel')}</p>

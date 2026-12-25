@@ -72,7 +72,7 @@ export function useProposalApproval<T extends Proposal>({
     connectionId: live?.connection_id,
     canApprove: live?.status === 'Pending' && !live.outdated && query.error === null,
     canDecline: declineProposal !== undefined && live?.status === 'Pending' && query.error === null,
-    isPending: approve.isPending || decline.isPending, approving: approve.isPending, queryError: query.error,
+    isPending: approve.isPending || decline.isPending, approving: approve.isPending, read: query,
     approvalError: approve.error ?? decline.error, submit, submitDecline,
   }
 }

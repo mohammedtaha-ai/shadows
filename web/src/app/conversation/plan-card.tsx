@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import type { Plan, PlanTask } from '@/api/workflows'
 import type { ThreadEntry } from '@/api/threads'
 import { useMessages } from '@/i18n'
-import { ErrorLine } from '../error-line'
+import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
 import { PlanDecision } from './plan-decision'
 import { planRefs } from './plan-refs'
@@ -81,7 +81,7 @@ function LiveCard({
             {body}
           </p>
           {plan.isError ? (
-            <ErrorLine error={plan.error} />
+            <ReadLine read={plan} />
           ) : (
             <SkeletonContent label={t('readingPlan')} />
           )}

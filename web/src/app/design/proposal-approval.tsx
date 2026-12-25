@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button'
 import { Decline } from '../decline'
 import { ErrorLine } from '../error-line'
 import { useFocusReturn } from '../focus-return'
+import { ReadLine } from '../read-line'
 import { ApprovedBy } from './approved-by'
 import type { ProposalApprovalState } from './use-proposal-approval'
 
@@ -26,7 +27,7 @@ export function ProposalApproval({ approval, threadId, name, buttonLabel, textCl
       <Decline threadId={threadId} about={`proposal:${approval.proposalId}`} name={name} canDecline={approval.canDecline}
         busy={approval.isPending} onDecline={approval.submitDecline} />
     </div>
-    {approval.queryError !== null && <ErrorLine error={approval.queryError} />}
+    <ReadLine read={approval.read} />
     {approval.approvalError !== null && <ErrorLine error={approval.approvalError} />}
   </>
 }
