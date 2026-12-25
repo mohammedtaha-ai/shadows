@@ -856,6 +856,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/use-done.ts` | Marking a work's task done by the person's word | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/use-proofs.ts` | Everything the record holds for or against a result | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/use-setting-draft.ts` | One field of a setting while it is typed | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/use-stricter-now.ts` | Why a work waits in separate files although something else was chosen | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/use-work-command.ts` | One press as one command on a work | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/verdict.ts` | The one sentence a work's page opens with | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/waiting-words.ts` | The words that wait to go back to a work's agent | `web/src/app/works/contract.yaml` |

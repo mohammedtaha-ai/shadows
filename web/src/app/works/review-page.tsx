@@ -16,6 +16,7 @@ import { MadeReadyNote } from './made-ready'
 import { offeredOf } from './offered'
 import { reviewMessages } from './review-messages'
 import { useProofs } from './use-proofs'
+import { useStricterNow } from './use-stricter-now'
 import { hasResult, verdictOf } from './verdict'
 import { WhereLine } from './where-line'
 import { WorkActions } from './work-actions'
@@ -47,6 +48,7 @@ function Review({ work }: { work: Work }) {
   const changes = useQuery({ ...workChangesQuery(work.id, work.state === 'open'), enabled: work.state !== 'opening' && work.state !== 'deleted' })
   const record = useProofs(work, changes.data)
   const { attempt, run, came } = record
+  const stricter = useStricterNow(work, attempt?.mode, attempt?.mode_from)
   // Its task's done mark sends a result on, so until then a finished one still stands as open.
   const yours = work.state === 'open' && work.taken_over_at !== null
   const open = work.state === 'opening' || yours || (work.state === 'open' && !hasResult(came))
@@ -61,7 +63,7 @@ function Review({ work }: { work: Work }) {
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {/* A work exists only where an agent has files of its own. */}
-          <WhereLine projectId={projectId} folder={work.folder} where={{ mode: attempt?.mode ?? 'isolated', from: attempt?.mode_from ?? null }} />
+          <WhereLine projectId={projectId} folder={work.folder} where={{ mode: attempt?.mode ?? 'isolated', from: attempt?.mode_from ?? null, stricter }} />
           {run !== undefined && (run.done ? <DoneLine run={run} brief /> : <span>{t('notJudged')}</span>)}
           {owner.kind === 'task'
             ? <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task" className={linkClass}

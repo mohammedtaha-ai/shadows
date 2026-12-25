@@ -147,7 +147,7 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
         {judged.pending && t('marking')}
         {said !== null && holds(said, work, newest) && (said.key === 'kept' ? <Sentence text={`${t('didRemove')} ${t('kept')}`} values={{ ref: said.ref }} /> : t(said.key))}
       </p>
-      <DoneDialog done={judged} takeIn={marking} verdict={verdicts(`verdict_${verdict}`)} home={home} onClose={() => setMarking(null)} />
+      <DoneDialog done={judged} takeIn={marking} verdict={verdicts(`verdict_${verdict}`)} failed={verdict === 'failed'} home={home} onClose={() => setMarking(null)} />
       <AcceptDialog work={work} marked={said?.key === 'didDone'} accept={accept} checked={checked} home={home}
         onSendBack={start => { setFirst(start); setWriting(true) }} />
       <DecisionDialog open={asking === 'takeOver'} title={t(own ? 'goOnTitle' : 'takeOverTitle')} about={t(own ? 'goOnAbout' : 'takeOverAbout')} home={home}

@@ -33,6 +33,15 @@ it('answers whether the work may come in before anything else, with each proven 
   expect(order.indexOf('A wrong price is refused')).toBeLessThan(order.indexOf('orders.ts'))
 })
 
+it('says why the files wait although the person chose their rules', async () => {
+  const inForce = { mode: 'isolated', from: 'project', stricter_because: { kind: 'policy', rule: { rule: 'no_policy' } }, grant: null }
+  app = await startApp(page, { ...workAnswers({ attempt: { mode_from: 'project' } }), 'GET /api/projects/p1/work-modes': {
+    set: 'autonomous', in_force: inForce, roles: [{ role: 'executor', set: null, in_force: inForce }], policy: { kind: 'none' }, copies: [], direct: [],
+  } })
+  await until(() => app!.text().includes('no rules are written yet'))
+  expect(app.text()).not.toContain('From this project’s setting')
+})
+
 it('puts a check that tested nothing first and never among what is proven', async () => {
   app = await startApp(page, workAnswers({
     checks: checksOfWork('partly_proved', checkFixture('c1'), checkFixture('c2', { proved_nothing: true })),

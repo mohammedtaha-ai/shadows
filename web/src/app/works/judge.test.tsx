@@ -79,11 +79,27 @@ it('asks before it marks done a result its checks do not all speak for, and send
   press(BOTH)
   await until(() => dialog() !== null)
   expect(sent(DONE)).toBe(0)
+  // Core takes no done mark over a failed check without one.
+  expect(dialogButton('Mark it done')!.disabled).toBe(true)
   typeInto(dialog()!.querySelector('input')!, 'The check is out of date')
   press('Mark it done')
   await until(() => sent(DONE) === 1)
   expect(app!.bodies.find(body => 'done' in (body as object))).toMatchObject({ done: true, reason: 'The check is out of date' })
   await until(() => dialog()?.textContent.includes('orders.ts') === true)
+})
+
+it('asks for the reason once Core says that it needs one, and never calls it optional again', async () => {
+  await open({ ...unjudgedAnswers({ checks: checksOfWork('passed', checkFixture('c1')) }),
+    [DONE]: () => Response.json({ code: 'checks_not_confirmed', message: 'not checked yet: c2' }, { status: 409 }) })
+  press(BOTH)
+  await until(() => dialog() !== null)
+  press('Mark it done')
+  await until(() => sent(DONE) === 1 && dialogButton('Mark it done')?.disabled === true)
+  expect(dialog()!.textContent).not.toContain('optional')
+  typeInto(dialog()!.querySelector('input')!, 'I ran it by hand')
+  press('Mark it done')
+  await until(() => sent(DONE) === 2)
+  expect(app!.bodies.at(-1)).toMatchObject({ done: true, reason: 'I ran it by hand' })
 })
 
 it('keeps the page as it was when marking done is refused, and moves nothing', async () => {

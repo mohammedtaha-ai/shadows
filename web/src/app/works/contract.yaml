@@ -54,9 +54,10 @@ obligations:
       "Done" and "in my folder" are two facts and stay two. A committed attempt nobody judged offers both in
       one visit: the task is marked done, then the files are prepared and shown as for any accept. When the
       second step fails the page says that the task is done and the files wait, and offers that step alone.
-      A result its checks do not all speak for is asked about before it is marked done.
+      A result its checks do not all speak for is asked about before it is marked done, and the reason is
+      asked for wherever Core takes no mark without one.
     why: Core sends a result on only once its task is done, and nothing else would tell the person.
-    tested_by: [takes a committed attempt nobody judged into the folder in one visit, says that the task is done and its files still wait, asks before it marks done]
+    tested_by: [takes a committed attempt nobody judged into the folder in one visit, says that the task is done and its files still wait, asks before it marks done, asks for the reason once Core says that it needs one]
   - rule: >
       No decision is offered before the page knows what it is about: whether there is a result, and what
       its checks say.
@@ -78,6 +79,10 @@ obligations:
       on its page. While the same lines stand against each other, accepting is not the step pointed at.
     why: "\"Being worked on\" over a stopped agent makes a person wait for nobody."
     tested_by: [says that an agent stopped, never that its work is being worked on, does not point at accepting while the same lines stand against each other]
+  - rule: >
+      A result that waits in separate files although the person chose their rules says why. The attempt
+      keeps the mode and not the reason, so it is read from what counts now, and only while the work waits.
+    tested_by: [says why the files wait although the person chose their rules]
   - rule: >
       Above an agent's own conversation in the side panel stands where that agent writes, with the way
       to its work when it has one. It is read from the one attempt, never from the task's history.
