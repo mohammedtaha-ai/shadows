@@ -644,6 +644,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-turns/src/plan_show.rs` | plan show boundary | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/questions.rs` | the Planner's questions to the person | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/changes.rs` | the Planner's project file changes | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/weight.rs` | how much could go wrong with the files an agent changed itself | `crates/core-turns/contract.yaml` |
 
 | `crates/core-turns/src/remove.rs` | thread removal orchestration | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/recover.rs` | ending the turns an earlier runtime left open | `crates/core-turns/contract.yaml` |

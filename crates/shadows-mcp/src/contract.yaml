@@ -85,7 +85,7 @@ layout_only: Map records contain no starter files; the stage has no Structure st
 # and mcp_server's tool lists.
 # project_change_note translates { paths, reason } to Turns::note_change, as
 # ChangeNoter::Planner(the thread grant's thread) or ChangeNoter::External(the project grant),
-# and answers { noted: true }; an executor's grant is GRANT_SCOPE, and the Planner's and the
+# and answers { noted: true, tier, reasons }; an executor's grant is GRANT_SCOPE, and the Planner's and the
 # external lists hold it. Tested by mcp_tools::the_planner_has_bash_and_project_change_note
 # and mcp_server's tool lists.
 # code_lsp translates { operation, file, line, character, query, project } to

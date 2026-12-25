@@ -1,5 +1,5 @@
 //! One job: an agent's own changes to the project's files — `project_change_note`,
-//! and what became of the files nobody explained when a Planner's turn ended.
+//! and what a Planner's turn changed when it ended.
 
 use std::collections::HashSet;
 
@@ -7,6 +7,7 @@ use super::handles::Noted;
 use super::store::{Owed, TurnsStore, Unexplained, Writer};
 use super::{Turns, TurnsError};
 use crate::model::OperationId;
+use crate::weight::{Weighed, Weight};
 use codebase::{ActiveHold, Changes, Codebase};
 use core_grants::Grant;
 use core_threads::ThreadId;
@@ -28,12 +29,14 @@ impl Turns {
     /// The Planner's note is a `ProjectChange` entry `{ paths, reason, noted: true }`
     /// in its thread, and the running turn counts them as explained; an external
     /// agent's is a `ProjectChangeNoted` event on the project, with its grant as actor.
+    /// Answers how much could go wrong with these files as they are now, so an agent that
+    /// asks before it writes learns whether the change is a small one.
     pub async fn note_change(
         &self,
         by: ChangeNoter,
         paths: Vec<String>,
         reason: String,
-    ) -> Result<(), TurnsError> {
+    ) -> Result<Weight, TurnsError> {
         let reason = reason.trim().to_owned();
         if !(1..=2000).contains(&reason.chars().count()) {
             return Err(TurnsError::InvalidCommand(
@@ -45,9 +48,9 @@ impl Turns {
                 "a note names 1 to 100 paths".into(),
             ));
         }
-        let project = match &by {
+        let (project, apart) = match &by {
             ChangeNoter::Planner(thread) => self.store.thread_project(thread).await?,
-            ChangeNoter::External(grant) => grant.project_id.clone(),
+            ChangeNoter::External(grant) => (grant.project_id.clone(), false),
         };
         let mut checked = Vec::with_capacity(paths.len());
         for path in &paths {
@@ -60,29 +63,43 @@ impl Turns {
                 checked.push(path);
             }
         }
+        let weighed = match apart {
+            // The project's own copy of a file says nothing of the one it changes.
+            true => Weighed::by_names(&checked),
+            false => {
+                let files = checked.iter().map(|path| (path.clone(), false)).collect();
+                Weighed::look(&self.code, &project, files).await
+            }
+        };
         let thread = match by {
             ChangeNoter::Planner(thread) => thread,
             ChangeNoter::External(grant) => {
-                return self
-                    .store
+                self.store
                     .note_external_change(&grant, &checked, &reason)
-                    .await;
+                    .await?;
+                return Ok(weighed.of(&checked));
             }
         };
-        self.store.note_change(&thread, &checked, &reason).await?;
+        let kept = self.store.kept(&thread).await?;
+        let weight = weighed.without(&kept).of(&checked);
+        self.store
+            .note_change(&thread, &checked, &reason, &weight)
+            .await?;
         if let Some(noted) = self.handles.noted_for(&thread).await
             && let Ok(mut noted) = noted.lock()
         {
             noted.extend(checked);
         }
-        Ok(())
+        Ok(weight)
     }
 
     /// When a turn settles: the project's files its agent wrote and did not
     /// note are recorded with no reason, and apart from them those a writer
     /// nobody knows may have changed; `more` says that the agent also did what
     /// names no file. Only the thread's next turn asks about them (`owed_block`):
-    /// no turn is begun for it. A failure is logged; the turn's ending stands.
+    /// no turn is begun for it. Every file it changed is weighed, noted or not, and
+    /// the person is asked about the guarded ones. A failure is logged; the turn's
+    /// ending stands.
     pub(crate) async fn record_changes(
         store: &TurnsStore,
         thread: &ThreadId,
@@ -94,27 +111,42 @@ impl Turns {
         if !hold.compares() {
             return;
         }
-        let noted: HashSet<String> = match noted.lock() {
-            Ok(noted) => noted.iter().map(|path| Codebase::path_key(path)).collect(),
-            Err(_) => HashSet::new(),
+        let noted: Vec<String> = match noted.lock() {
+            Ok(noted) => noted.iter().cloned().collect(),
+            Err(_) => Vec::new(),
         };
         let Changes {
             mut own,
             mut unknown,
             unread,
         } = hold.changes(more).await;
+        if own.is_empty() && unknown.is_empty() {
+            return;
+        }
+        let mut files: Vec<(String, bool)> = Vec::new();
+        files.extend(own.iter().chain(&unknown).map(|path| (path.clone(), true)));
+        let changed: HashSet<String> = files.iter().map(|(p, _)| Codebase::path_key(p)).collect();
+        // A note may name files that did not change; its card weighs them too.
+        let others = noted.iter().map(|path| (path.clone(), false));
+        files.extend(others.filter(|(path, _)| !changed.contains(&Codebase::path_key(path))));
+        let kept = store.kept(thread).await.unwrap_or_default();
+        let weighed = Weighed::look(hold.code(), hold.project(), files).await;
+        let weighed = weighed.without(&kept);
+
+        let noted: HashSet<String> = noted.iter().map(|p| Codebase::path_key(p)).collect();
         own.retain(|path| !noted.contains(&Codebase::path_key(path)));
         unknown.retain(|path| !noted.contains(&Codebase::path_key(path)));
         let found = [
-            Unexplained::new(Writer::Agent, own, 0),
-            Unexplained::new(Writer::Unknown, unknown, unread),
+            Unexplained::new(Writer::Agent, own, 0, &weighed),
+            Unexplained::new(Writer::Unknown, unknown, unread, &weighed),
         ];
         let found: Vec<Unexplained> = found.into_iter().flatten().collect();
-        if found.is_empty() {
-            return;
-        }
-        match store.record_unexplained(thread, operation, found).await {
-            Ok(()) => tracing::info!("planner.unnoted_changes"),
+        let unnoted = found.len();
+        match store
+            .record_changes(thread, operation, found, weighed)
+            .await
+        {
+            Ok(()) => tracing::info!(unnoted, "planner.changes_recorded"),
             Err(error) => tracing::error!(%error, "planner.changes_check_failed"),
         }
     }

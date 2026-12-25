@@ -21,10 +21,13 @@ impl super::TurnsStore {
             .iter()
             .map(|row| ThreadEntryId::from_recorded(row.2.clone()))
             .collect();
-        let past: HashSet<ThreadEntryId> = Threads::person_wrote_after_in(&mut read, &entries)
-            .await?
-            .into_iter()
-            .collect();
+        let mut past: HashSet<ThreadEntryId> = HashSet::new();
+        for entry in Threads::person_wrote_after_in(&mut read, &entries).await? {
+            // A guarded change waits for its own answer, whatever is written after it.
+            if Self::change_asked_in(&mut read, &entry).await?.is_none() {
+                past.insert(entry);
+            }
+        }
         read.commit().await?;
         Ok(rows
             .into_iter()

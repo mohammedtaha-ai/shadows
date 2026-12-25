@@ -9,7 +9,7 @@
 //!
 //! `record` is the checks and the one transaction, `queue` the waiting
 //! messages, `changes` the Planner's project changes, looked for when its turn
-//! ends and asked about by the next. `spawn` registers a committed turn and commits `Running`,
+//! ends and asked about by the next, `weight` how much could go wrong with them. `spawn` registers a committed turn and commits `Running`,
 //! `turn` records its ending and arbitrates it with Stop, `handles` is the registry of live
 //! turns, `entries` turns harness events into entries, `writes` finds the files a
 //! turn's own calls wrote, `subagents` gathers a
@@ -57,6 +57,7 @@ mod subagents;
 mod testing;
 mod tools;
 mod turn;
+mod weight;
 mod writes;
 
 use std::future::Future;
@@ -75,6 +76,7 @@ pub use model::{
 pub use spawn::{OnCompleted, PlannerTurnRequest, StartError};
 pub use standing::{OpenQuestion, OpenTool, TurnSign};
 pub use store::{NewQueued, QueueAnswer};
+pub use weight::Weight;
 
 use prompt::Prompt;
 use record::Turn;

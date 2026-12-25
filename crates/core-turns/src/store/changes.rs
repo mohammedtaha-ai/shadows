@@ -1,6 +1,6 @@
 //! One job: agents' project changes as stored — a noted change's entry or
 //! event, and the entry of those nobody explained, which says whether the agent
-//! has been asked about them.
+//! has been asked about them. Each says how much could go wrong with it.
 
 use core_db::{Actor, JournalEntry, Storage};
 use core_grants::{Grant, Grants};
@@ -12,6 +12,7 @@ use core_threads::{
 
 use crate::TurnsError;
 use crate::model::OperationId;
+use crate::weight::{Weighed, Weight};
 
 /// The most files one entry names.
 const NAMED: usize = 100;
@@ -37,11 +38,18 @@ struct Card {
     more: Option<usize>,
     reason: Option<String>,
     noted: bool,
+    /// Of a note: whether one of its files is known to have changed. An agent notes before
+    /// it writes, and may then write nothing. None where nothing can tell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    written: Option<bool>,
     /// Set on a change nobody explained; an earlier version's has neither.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     by: Option<Writer>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     asked: Option<bool>,
+    /// None on an earlier version's card.
+    #[serde(flatten)]
+    weight: Option<Weight>,
 }
 
 impl Card {
@@ -56,17 +64,31 @@ pub(crate) struct Unexplained {
     pub(crate) by: Writer,
     paths: Vec<String>,
     more: usize,
+    weight: Option<Weight>,
 }
 
 impl Unexplained {
-    /// `None` when there are none; `more` counts files known of and not named.
-    pub(crate) fn new(by: Writer, mut paths: Vec<String>, more: usize) -> Option<Self> {
+    /// `None` when there are none; `unread` counts files known of and not named.
+    pub(crate) fn new(
+        by: Writer,
+        mut paths: Vec<String>,
+        unread: usize,
+        weighed: &Weighed,
+    ) -> Option<Self> {
         if paths.is_empty() {
             return None;
         }
-        let more = more + paths.len().saturating_sub(NAMED);
+        let mut weight = weighed.of(&paths);
+        weight.by_name += unread;
+        let more = unread + paths.len().saturating_sub(NAMED);
         paths.truncate(NAMED);
-        Some(Self { by, paths, more })
+        let weight = Some(weight);
+        Some(Self {
+            by,
+            paths,
+            more,
+            weight,
+        })
     }
 
     /// The files in words, at most `most` by name.
@@ -86,8 +108,10 @@ impl Unexplained {
             more: Some(self.more).filter(|more| *more > 0),
             reason: None,
             noted: false,
+            written: None,
             by: Some(self.by),
             asked: Some(asked),
+            weight: self.weight.clone(),
         }
     }
 }
@@ -98,6 +122,7 @@ impl From<Card> for Unexplained {
             by: card.by.unwrap_or(Writer::Unknown),
             more: card.more.unwrap_or_default(),
             paths: card.paths,
+            weight: card.weight,
         }
     }
 }
@@ -115,7 +140,7 @@ fn planner() -> Actor {
     }
 }
 
-fn shadows() -> Actor {
+pub(super) fn shadows() -> Actor {
     Actor {
         kind: "Shadows".into(),
         id: "shadows".into(),
@@ -123,24 +148,27 @@ fn shadows() -> Actor {
 }
 
 impl super::TurnsStore {
-    /// The project `thread` belongs to.
+    /// The project `thread` belongs to, and whether it works in a folder of its own.
     pub async fn thread_project(
         &self,
         thread: &ThreadId,
-    ) -> Result<core_projects::ProjectId, TurnsError> {
+    ) -> Result<(core_projects::ProjectId, bool), TurnsError> {
         let mut conn = self.storage.reader().acquire().await?;
-        Ok(Threads::project_in(&mut conn, thread).await?)
+        let context = Threads::turn_context_in(&mut conn, thread).await?;
+        Ok((context.project_id, context.apart))
     }
 
-    /// Records the Planner's note in its thread, on its running turn; an
-    /// executor's thread notes nothing.
+    /// Records the Planner's note in its thread, on its running turn, with how much could go
+    /// wrong as far as is known now; an executor's thread notes nothing.
     pub async fn note_change(
         &self,
         thread: &ThreadId,
         paths: &[String],
         reason: &str,
+        weight: &Weight,
     ) -> Result<(), TurnsError> {
         let (thread, paths, reason) = (thread.clone(), paths.to_vec(), reason.to_owned());
+        let weight = Some(weight.clone());
         let ts = Storage::now();
         self.storage
             .write_txn_as(move |conn| {
@@ -152,13 +180,24 @@ impl super::TurnsStore {
                         ));
                     }
                     let operation = Operations::pending_or_running_in(conn, &thread).await?;
+                    // A note may explain what an earlier turn left with no reason.
+                    let kind = ThreadEntryKind::ProjectChange;
+                    let before = Threads::latest_in(conn, &thread, kind, LATEST).await?;
+                    let owed = before
+                        .iter()
+                        .filter_map(Card::of)
+                        .filter(|card| !card.noted);
+                    let changed: Vec<String> = owed.flat_map(|card| card.paths).collect();
+                    let known = paths.iter().any(|path| changed.contains(path));
                     let card = serde_json::to_value(Card {
                         paths,
                         more: None,
                         reason: Some(reason.clone()),
                         noted: true,
+                        written: Some(known).filter(|_| !context.apart),
                         by: None,
                         asked: None,
+                        weight,
                     })?;
                     Threads::append_entry_in(
                         conn,
@@ -214,14 +253,16 @@ impl super::TurnsStore {
             .await
     }
 
-    /// Each group of files as one entry on `operation`, which the thread's next
-    /// turn asks about. A Designer has no tool to answer with, so its own are
-    /// for the person to read only. Nothing in a removed thread.
-    pub(crate) async fn record_unexplained(
+    /// What `operation` changed, once it is over: each group nobody explained as one entry,
+    /// which the thread's next turn asks about, the final weight of each change it noted, and
+    /// one question to the person about its guarded files. A Designer has no tool to answer
+    /// with, so its own are for the person to read only. Nothing in a removed thread.
+    pub(crate) async fn record_changes(
         &self,
         thread: &ThreadId,
         operation: &OperationId,
         found: Vec<Unexplained>,
+        weighed: Weighed,
     ) -> Result<(), TurnsError> {
         let (thread, operation) = (thread.clone(), operation.clone());
         let ts = Storage::now();
@@ -230,6 +271,20 @@ impl super::TurnsStore {
                 Box::pin(async move {
                     if !Threads::is_live_in(conn, &thread).await? {
                         return Ok(());
+                    }
+                    let kind = ThreadEntryKind::ProjectChange;
+                    for entry in Threads::latest_in(conn, &thread, kind, LATEST).await? {
+                        let Some(mut card) = Card::of(&entry).filter(|card| card.noted) else {
+                            continue;
+                        };
+                        if entry.operation_id.as_deref() == Some(operation.as_str()) {
+                            card.weight = Some(weighed.of(&card.paths));
+                            if weighed.changed(&card.paths) {
+                                card.written = Some(true);
+                            }
+                            let card = serde_json::to_value(card)?;
+                            Threads::set_card_in(conn, &thread, &entry.id, &card).await?;
+                        }
                     }
                     let asked = Threads::is_designer_in(conn, &thread).await?;
                     for what in found {
@@ -255,6 +310,9 @@ impl super::TurnsStore {
                             &ts,
                         )
                         .await?;
+                    }
+                    if let Some(change) = weighed.guarded() {
+                        Self::ask_to_keep_in(conn, &thread, &operation, change, &ts).await?;
                     }
                     Ok(())
                 })

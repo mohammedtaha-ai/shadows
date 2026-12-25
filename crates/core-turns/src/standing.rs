@@ -4,7 +4,7 @@ use crate::{Turns, TurnsError};
 use core_threads::ThreadId;
 use std::collections::HashMap;
 
-/// A question the person has neither answered nor written past.
+/// A question that still waits for the person.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenQuestion {
     pub id: crate::QuestionId,
@@ -30,7 +30,8 @@ pub struct OpenTool {
 
 impl Turns {
     /// The unanswered questions of live conversations, oldest first. One the person wrote
-    /// after is no longer open: what they wrote is the answer the agent went on with.
+    /// after is no longer open: what they wrote is the answer the agent went on with. One about
+    /// a guarded change stays: a later message does not say whether to keep it.
     pub async fn open_questions(&self) -> Result<Vec<OpenQuestion>, TurnsError> {
         self.store.open_questions().await
     }

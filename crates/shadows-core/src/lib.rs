@@ -146,7 +146,7 @@ pub use core_threads::{
 };
 pub use core_turns::{
     Asked, BegunBy, ChangeNoter, InvocationView, Notice, Operation, QuestionId, QuestionOption,
-    Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns,
+    Queued, QueuedMessage, QueuedMessageId, SendTurn, SentNow, StartError, Turns, Weight,
 };
 pub use core_usage::{
     AgentUsage, ModelUsage, ProjectSession, ProjectTurns, ProjectUsage, ProviderUsage,

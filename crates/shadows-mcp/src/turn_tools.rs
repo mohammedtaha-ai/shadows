@@ -42,9 +42,9 @@ struct PersonAskArgs {
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 struct ProjectChangeNoteArgs {
-    /// The project files you changed, relative to the project's folder.
+    /// The project files you change, relative to the project's folder.
     paths: Vec<String>,
-    /// Why you changed them, 1 to 2000 characters.
+    /// Why you change them, 1 to 2000 characters.
     reason: String,
 }
 
@@ -106,11 +106,13 @@ impl Shadows {
     }
 
     #[tool(
-        description = "Say why you changed project files yourself (executors change them through \
-                       commits): the paths, relative to the project, and the reason. The \
-                       Planner's note is recorded in its conversation and a change it made \
-                       without one is asked about in its next turn; an external agent's \
-                       note is recorded on the project."
+        description = "Say why you change project files yourself (executors change them through \
+                       commits), before you write them: the paths, relative to the project, and \
+                       the reason. The answer's `tier` says how much could go wrong: `words` and \
+                       `ordinary` are a small change; `shared` and `guarded` are not, and \
+                       `reasons` say why. The Planner's note is recorded in its conversation and \
+                       a change it made without one is asked about in its next turn; an external \
+                       agent's note is recorded on the project."
     )]
     async fn project_change_note(
         &self,
@@ -131,7 +133,11 @@ impl Shadows {
                 .turns()
                 .note_change(by, args.paths, args.reason)
                 .await
-                .map(|()| serde_json::json!({ "noted": true }))
+                .map(|weight| {
+                    serde_json::json!({
+                        "noted": true, "tier": weight.tier, "reasons": weight.reasons,
+                    })
+                })
                 .map_err(Refusal::from),
         )
     }

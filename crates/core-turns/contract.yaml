@@ -81,6 +81,7 @@ modules:
   questions.rs: person question orchestration
   standing.rs: open questions, waiting messages and live signs over every conversation at once
   changes.rs: Planner project change checks
+  weight.rs: how much could go wrong with the files an agent changed itself
   writes.rs: the project files a turn's own calls wrote
   stage.rs: shared normal/steered stage fact composition
   turn.rs: live completion arbitration
@@ -351,7 +352,8 @@ functions:
     open_questions:
       signature: "(&self) -> Result<Vec<OpenQuestion>, TurnsError>"
       # Unanswered ones by asked_at then id. One the person wrote after in its thread is
-      # no longer open (Threads::person_wrote_after_in); `answer` still accepts it.
+      # no longer open (Threads::person_wrote_after_in); `answer` still accepts it. One about
+      # a guarded change (its card has `change`) stays open until it is answered.
     queued_counts: "(&self) -> Result<HashMap<ThreadId, u32>, TurnsError>; a thread with none is left out"
     signs:
       signature: "(&self) -> HashMap<ThreadId, TurnSign>"
@@ -424,17 +426,23 @@ functions:
       # The write, and the answer's, journals PersonQuestionChanged { question_id,
       # state: asked | answered } on the thread's project.
     note_change:
-      signature: "(&self, by: ChangeNoter, paths: Vec<String>, reason: String) -> Result<(), TurnsError>"
-      # project_change_note. ChangeNoter is Planner(ThreadId) or
+      signature: "(&self, by: ChangeNoter, paths: Vec<String>, reason: String) -> Result<Weight, TurnsError>"
+      # project_change_note. Answers how much could go wrong with these files as they are
+      # now (Weight, see record_changes), for an agent that asks before it writes; for a
+      # conversation that works in a folder of its own, by the names alone. ChangeNoter is Planner(ThreadId) or
       # External(Grant), the grant as the request authenticated it, whose
       # project_id is the note's project; one validation for both. Trimmed, the reason is 1 to 2000 characters and
       # 1 to 100 paths; each is checked as code_lsp's file is
       # (Codebase::project_file: inside the project, by real path when it is on
       # disk), InvalidCommand otherwise; an executor thread is InvalidCommand.
       # One write: a ProjectChange entry authored Agent/Planner, in the running
-      # turn when one runs, card { paths, reason, noted: true }; the running
+      # turn when one runs, card { paths, reason, noted: true, written } with the weight.
+      # An agent notes before it writes, so `written` is false until the turn's end finds one
+      # of the files changed, true at once when an earlier card of the thread told of one with
+      # no reason, and absent in a thread with a folder of its own, where nothing tells. The running
       # turn's noted set takes the paths. An External note instead journals
-      # ProjectChangeNoted { project_id, paths, reason } on its project, actor
+      # ProjectChangeNoted { project_id, paths, reason } on its project (its weight is
+      # answered and not kept, and nothing weighs that agent's files afterwards), actor
       # Grant/<grant id>, and touches no thread; that write first rechecks the
       # grant (Grants::check_live_in), so a connection revoked, or the project
       # removed from it, after the request authenticated is GrantInvalid or
@@ -450,8 +458,14 @@ functions:
       # hold as each call ends), and `unknown`: one that somebody else is known to
       # have written too, and with `more` any other: the agent ran a command, used
       # another server's tool, or left an edit open.
-      # Each group that is not empty is one ProjectChange entry on the turn
-      # (record_unexplained). It starts no turn and queues no message.
+      # Each group that is not empty is one ProjectChange entry on the turn. Every file
+      # that changed is weighed, noted or not (Weighed::look): Tier::of_change over its
+      # name and the lines in which it differs from the last commit, so lines the person
+      # left uncommitted in the same file count too. A Weight is { tier, reasons, gone,
+      # by_name }: `gone` names the deleted files, `by_name` counts those whose lines were
+      # not read (no repository, too large, past 20 files or 20 seconds). A path git ignores
+      # is in no group and is not weighed. The guarded files become one question of
+      # Shadows' own (TurnsStore::record_changes). It starts no turn and queues no message.
       # A failure is logged.
     owed_block:
       signature: "(owed: &[Owed]) -> Option<String>"
@@ -470,8 +484,8 @@ functions:
     answer:
       signature: "(&self, command: String, thread: &ThreadId, question: &QuestionId, option: usize) -> Result<Queued, TurnsError>"
       # "question.answer", params { thread_id, question_id, option }. The click
-      # is the person's message. One write records chosen, rewrites the
-      # entry's card to chosen: option, thread_id kept (Threads::set_card_in), and writes the
+      # is the person's message. One write records chosen, sets it in the
+      # entry's card and leaves the rest as it was (Threads::set_card_in), and writes the
       # waiting message `Answer to "<question>": <label>` under the settings of
       # the thread's latest turn; then, as `queue_notice` does, an idle thread
       # starts it with `send_queued` (its turn records the user entry, author
@@ -690,20 +704,32 @@ functions:
       signature: "(&self, ctx: &CommandContext, thread: &ThreadId, question: &QuestionId, option: usize, settings: AnswerSettings) -> Result<(QueuedMessage, bool), TurnsError>"
       # The bool says the thread was idle; a replay answers true so the caller
       # asks for its turn again, which answers the turn already started.
+    kept:
+      signature: "(&self, thread: &ThreadId) -> Result<HashSet<String>, TurnsError>"
+      # The marks of the thread's 50 latest questions about a change that the person
+      # answered with the first option, "Keep it": digests of the lines that made an
+      # ordinary file guarded. A later look leaves those lines out, so what was kept is not
+      # asked about again. A line that holds a secret has no mark.
     thread_project:
-      signature: "(&self, thread: &ThreadId) -> Result<ProjectId, TurnsError>"
+      signature: "(&self, thread: &ThreadId) -> Result<(ProjectId, bool), TurnsError>"
+      # The bool says that the thread works in a folder of its own.
     note_change:
-      signature: "(&self, thread: &ThreadId, paths: &[String], reason: &str) -> Result<(), TurnsError>"
+      signature: "(&self, thread: &ThreadId, paths: &[String], reason: &str, weight: &Weight) -> Result<(), TurnsError>"
     note_external_change:
       signature: "(&self, grant: &Grant, paths: &[String], reason: &str) -> Result<(), TurnsError>"
       # One write: Grants::check_live_in(tx, grant), then the ProjectChangeNoted
       # event on grant.project_id, actor Grant/<grant id>.
-    record_unexplained:
-      signature: "(&self, thread: &ThreadId, operation: &OperationId, found: Vec<Unexplained>) -> Result<(), TurnsError>"
+    record_changes:
+      signature: "(&self, thread: &ThreadId, operation: &OperationId, found: Vec<Unexplained>, weighed: Weighed) -> Result<(), TurnsError>"
       # One write: an entry for each group, authored Shadows/shadows, card { paths
       # (100 at most), more, reason: null, noted: false, by: agent | unknown,
-      # asked: false }; asked is true from the start in a Designer's thread, which
-      # has no tool to answer with. Nothing in a removed thread.
+      # asked: false } with its weight; asked is true from the start in a Designer's
+      # thread, which has no tool to answer with. The turn's noted cards take their final
+      # weight. When a changed file is guarded, one PersonQuestion entry authored
+      # Shadows/shadows on the turn, options "Keep it" and "Make a plan for it", its card
+      # with `change` { files: [{ path, rules }], more, marks }; a file whose every danger an
+      # open question of the thread names already is left out of it. Nothing in a removed
+      # thread.
     owed:
       signature: "(&self, thread: &ThreadId) -> Result<Vec<Owed>, TurnsError>"
       # Of the thread's 50 latest ProjectChange entries, those with asked false
@@ -795,6 +821,15 @@ obligations:
       - a_file_a_command_may_have_written_has_no_known_writer
       - a_question_left_waiting_by_an_earlier_version_ends_without_a_turn
       - a_turn_with_no_change_records_nothing
+  - rule: >
+      How much could go wrong with what a Planner changed itself is Shadows' to say, from the
+      files, whatever the agent called the change. A change up to `shared` is only told. A
+      guarded one is asked about once, and that question stays open until it is answered.
+      The change is already in the project's folder by then: this tells, and holds nothing back.
+    tested_by:
+      - a_removed_permission_check_waits_for_the_person_whatever_the_agent_called_it
+      - what_a_command_wrote_and_deleted_is_weighed_too
+      - a_change_of_wording_adds_no_press_and_no_turn
   - rule: What the person changes while a Planner's turn runs is never recorded as the Planner's.
     tested_by: [what_the_person_changes_meanwhile_is_not_the_agents]
   - rule: An executor's notice waits on a busy Planner with its notice, under the executor's principal, and the person cannot remove it while their own messages stay removable.

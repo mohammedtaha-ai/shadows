@@ -12,7 +12,8 @@ use shadows_core::testing::{
 };
 use shadows_core::{
     AppCore, ChangeNoter, CodebaseConfig, CoreParts, ExternalConnectionId, Grant, IndexState,
-    OperationId, ProjectId, SendTurn, ThreadEntry, ThreadEntryKind, ThreadId, Threads,
+    OperationId, ProjectId, QuestionOption, Queued, SendTurn, ThreadEntry, ThreadEntryKind,
+    ThreadId, Threads, Weight,
 };
 
 struct World {
@@ -222,11 +223,54 @@ impl World {
     }
 
     async fn changes(&self) -> Vec<ThreadEntry> {
+        self.entries(ThreadEntryKind::ProjectChange).await
+    }
+
+    async fn questions(&self) -> Vec<ThreadEntry> {
+        self.entries(ThreadEntryKind::PersonQuestion).await
+    }
+
+    async fn entries(&self, kind: ThreadEntryKind) -> Vec<ThreadEntry> {
         let entries = self.core.threads().entries(&self.thread).await.unwrap();
-        entries
-            .into_iter()
-            .filter(|e| e.kind == ThreadEntryKind::ProjectChange)
-            .collect()
+        entries.into_iter().filter(|e| e.kind == kind).collect()
+    }
+
+    /// The Planner's own note, and what it was answered.
+    async fn note(&self, paths: &[&str], reason: &str) -> Weight {
+        let paths = paths.iter().map(|path| path.to_string()).collect();
+        let by = ChangeNoter::Planner(self.thread.clone());
+        let turns = self.core.turns();
+        turns.note_change(by, paths, reason.into()).await.unwrap()
+    }
+
+    /// The person writes a file between two turns, and the watcher has seen it.
+    async fn person_wrote(&self, path: &str) {
+        std::fs::write(self.dir.join(path), "the person's\n").unwrap();
+        tokio::time::sleep(Duration::from_millis(700)).await;
+    }
+
+    /// The project's folder as a repository whose one commit holds `files`. It ignores the
+    /// file that keeps a turn running.
+    fn committed(&self, files: &[(&str, &str)]) {
+        for (path, text) in files.iter().chain(&[(".gitignore", "stay\n")]) {
+            let at = self.dir.join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, text).unwrap();
+        }
+        for args in [
+            &["init", "-q"][..],
+            &["add", "."],
+            &["commit", "-qm", "first"],
+        ] {
+            let done = std::process::Command::new("git")
+                .current_dir(&self.dir)
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(["-c", "core.autocrlf=false"])
+                .args(args)
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "{done:?}");
+        }
     }
 
     async fn close(self) {
@@ -269,13 +313,158 @@ async fn a_noted_change_is_recorded_with_its_reason() {
     assert_eq!(entry.body, "a record of the install");
     assert_eq!(entry.author.kind, "Agent");
     assert_eq!(entry.operation_id.as_deref(), Some(op.as_str()));
+    // With no Git there is nothing to compare the lines with, and the card says so.
     assert_eq!(
         entry.card.clone().unwrap(),
         serde_json::json!({
-            "paths": ["notes.txt"], "reason": "a record of the install", "noted": true
+            "paths": ["notes.txt"], "reason": "a record of the install", "noted": true,
+            // No call of the agent's wrote it, so the card does not say that it changed.
+            "written": false, "tier": "words", "reasons": [{ "rule": "only_words", "path": "notes.txt" }],
+            "by_name": 1
         })
     );
     assert!(w.core.turns().queued(&w.thread).await.unwrap().is_empty());
+    w.close().await;
+}
+
+const ORDERS: &str = "export function remove(order) {\n  \
+     if (!user.hasPermission('orders.write')) return forbidden()\n  \
+     return api.remove(order)\n}\n";
+
+/// The agent's own word for a change is not what decides how much could go wrong with it.
+#[tokio::test]
+async fn a_removed_permission_check_waits_for_the_person_whatever_the_agent_called_it() {
+    let w = world().await;
+    w.committed(&[("src/orders.ts", ORDERS)]);
+    std::fs::write(w.dir.join("stay"), "").unwrap();
+    let op = w.send("t1", "edits src/orders.ts").await;
+    let written = || std::fs::read_to_string(w.dir.join("src/orders.ts")).unwrap() != ORDERS;
+    w.until(written).await;
+    let before = w.note(&["src/orders.ts"], "wording").await;
+    assert_eq!(serde_json::to_value(before.tier).unwrap(), "guarded");
+    std::fs::remove_file(w.dir.join("stay")).unwrap();
+    w.ended(&op).await;
+
+    let changes = w.changes().await;
+    let [entry] = changes.as_slice() else {
+        panic!("one noted change: {changes:?}");
+    };
+    let card = entry.card.clone().unwrap();
+    assert_eq!(entry.body, "wording");
+    assert_eq!(card["written"], true);
+    assert_eq!(card["tier"], "guarded");
+    let why = serde_json::json!([{ "rule": "access", "path": "src/orders.ts" }]);
+    assert_eq!(card["reasons"], why);
+    assert!(!card.to_string().contains("hasPermission"), "{card}");
+
+    let questions = w.questions().await;
+    let [question] = questions.as_slice() else {
+        panic!("one question: {questions:?}");
+    };
+    assert_eq!(question.author.kind, "Shadows");
+    assert_eq!(w.core.turns().operations(&w.thread).await.unwrap().len(), 1);
+    assert!(w.core.turns().queued(&w.thread).await.unwrap().is_empty());
+
+    // Another question of the conversation ends once the person writes on; this one does not.
+    let options = ["Yes", "No"].map(|label| QuestionOption {
+        label: label.into(),
+    });
+    let turns = w.core.turns();
+    turns
+        .ask(&w.thread, "A name for it?".into(), options.to_vec())
+        .await
+        .unwrap();
+    assert_eq!(turns.open_questions().await.unwrap().len(), 2);
+    w.turn("t2", "something else").await;
+    let open = turns.open_questions().await.unwrap();
+    let [open] = open.as_slice() else {
+        panic!("the guarded change still waits, alone: {open:?}");
+    };
+    assert_eq!(open.question, question.body);
+
+    let kept = turns
+        .answer("a1".into(), &w.thread, &open.id, 0)
+        .await
+        .unwrap();
+    let Queued::Started { operation_id } = kept else {
+        panic!("an idle conversation takes the answer: {kept:?}");
+    };
+    w.ended(&operation_id).await;
+    assert!(turns.open_questions().await.unwrap().is_empty());
+
+    // What the person kept is not asked about again when the file changes in another way.
+    w.person_wrote("src/orders.ts").await;
+    w.turn("t3", "edits src/orders.ts").await;
+    let changes = w.changes().await;
+    assert_eq!(
+        changes.last().unwrap().card.as_ref().unwrap()["tier"],
+        "ordinary"
+    );
+    assert_eq!(w.questions().await.len(), 2);
+    w.close().await;
+}
+
+#[tokio::test]
+async fn a_change_of_wording_adds_no_press_and_no_turn() {
+    let w = world().await;
+    w.committed(&[(
+        "README.md",
+        "Only an admin with the permission may log in.\n",
+    )]);
+    w.turn("t1", "edits README.md").await;
+    let changes = w.changes().await;
+    let [entry] = changes.as_slice() else {
+        panic!("one change: {changes:?}");
+    };
+    let card = entry.card.as_ref().unwrap();
+    assert_eq!(card["tier"], "words");
+    assert!(card.get("by_name").is_none(), "its lines were read: {card}");
+    assert!(w.questions().await.is_empty());
+    assert_eq!(w.core.turns().operations(&w.thread).await.unwrap().len(), 1);
+    w.close().await;
+}
+
+/// A command names no file, so nobody is called the writer; the danger is said all the same.
+#[tokio::test]
+async fn what_a_command_wrote_and_deleted_is_weighed_too() {
+    let w = world().await;
+    w.committed(&[
+        ("src/list.ts", "export const all = []\n"),
+        ("db/migrations/1.sql", ""),
+    ]);
+    let _watching = w.core.codebase().hold(&w.project).await;
+    w.watched().await;
+    std::fs::write(w.dir.join("stay"), "").unwrap();
+    let op = w.send("t1", "runs db/migrations/2.sql").await;
+    w.until(|| w.dir.join("db/migrations/2.sql").exists()).await;
+    std::fs::remove_file(w.dir.join("src/list.ts")).unwrap();
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    std::fs::remove_file(w.dir.join("stay")).unwrap();
+    w.ended(&op).await;
+    let changes = w.changes().await;
+    let [entry] = changes.as_slice() else {
+        panic!("one change: {changes:?}");
+    };
+    let card = entry.card.as_ref().unwrap();
+    assert_eq!(card["by"], "unknown");
+    assert_eq!(card["tier"], "guarded");
+    assert_eq!(card["gone"], serde_json::json!(["src/list.ts"]));
+    let questions = w.questions().await;
+    let [question] = questions.as_slice() else {
+        panic!("one question: {questions:?}");
+    };
+    let about = &question.card.as_ref().unwrap()["change"]["files"];
+    let files = serde_json::json!([{ "path": "db/migrations/2.sql", "rules": ["stored_data"] }]);
+    assert_eq!(
+        *about, files,
+        "a plain deleted file is named and not asked about"
+    );
+
+    // The same danger is not asked about twice while its question waits.
+    w.person_wrote("db/migrations/2.sql").await;
+    w.turn("t2", "runs db/migrations/2.sql").await;
+    assert_eq!(w.changes().await.len(), 2);
+    assert_eq!(w.questions().await.len(), 1);
     w.close().await;
 }
 

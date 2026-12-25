@@ -83,9 +83,12 @@ whichever program runs them.
    and its approval policy asks on request ("approve for me"). The program decides when to
    ask the person; Shadows does not second-guess it (accepted: an install the program
    judges safe runs without a question). Its instructions say: the shell is for installing
-   and the environment (a language server, a container, a version check); do not change the
-   project's files, which executors change through commits; if you must, call
-   `project_change_note` with the paths and the reason.
+   and the environment (a language server, a container, a version check), and a change to the
+   project's files takes one of two roads (2026-12-25, `docs/elon-ux/plan.md` H5). A small one
+   the person asks for the Planner makes itself, with nothing planned before it: it calls
+   `project_change_note` with the paths and the reason before it writes, and the answer says
+   whether the change is a small one. Every other change goes through a plan, and executors
+   make it through commits.
 8. **The program's questions reach the person.** A permission request from a Planner
    session (Claude Code's, through ACP; Codex's `requestApproval`) is held and shown as a
    permission card with its options, as AYLUL's are today, never refused unseen.
@@ -98,7 +101,11 @@ whichever program runs them.
    somebody else's and is left out. Paths noted with `project_change_note` in that turn are
    recorded with their reason, the rest as "no reason given". Shadows starts no turn to ask
    about them: the next turn anybody starts in that conversation carries one short question,
-   once. Nothing waits for the answer, so nothing else asks for it.
+   once. Nothing waits for the answer, so nothing else asks for it. Each card also says how
+   much could go wrong, weighed by Shadows from the files and never by the agent
+   (`Tier::of_change`), and names the deleted ones. A guarded change is asked about on a
+   question card of Shadows' own, "Keep it" or "Make a plan for it", which stays open until it
+   is answered; anything lighter is only told. By then the change is in the project's folder.
 10. **The question card is general.** The Planner writes the question and its options
    (buttons), and the person's choice returns to the Planner as its answer, for any choice
    the person must make. It grants nothing. No session restarts: the tools exist from the
@@ -218,7 +225,8 @@ its own only when it needs it.
   of declined. The person's answer goes back through the route that exists
   (`/api/threads/{id}/session/permissions/{request_id}`).
 - **`project_change_note { paths, reason }`:** a Planner MCP tool that records why it
-  changed project files; each note is a thread entry.
+  changes project files and answers their `tier` with the reasons; each note is a thread
+  entry.
 - **The end-of-turn check:** while a Planner turn runs, the project's `ActiveHold`
   (Codebase) hears the paths its watcher sees change, `.git/` left out, and the paths each
   agent's calls and the person's editor wrote. When the turn settles, Turns takes from it the
