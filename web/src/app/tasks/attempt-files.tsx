@@ -6,6 +6,7 @@ import { ErrorLine } from '../error-line'
 import { useAttemptWord } from '../task-state'
 import { tasksMessages } from '../tasks-messages'
 import { useFileCount } from './file-count'
+import { ReadSaved } from './read-saved'
 
 export function SavedAttempts({ attempts, onOpen }: {
   attempts: Attempt[]
@@ -51,7 +52,7 @@ function Evidence({ data, attempt }: { data: AttemptChanges; attempt: Attempt })
   return <>
     <p className="break-all text-muted-foreground">{source}</p>
     <p className="break-words">{t('allowedWrites')} · <bdi dir="ltr" className="font-mono">{data.writes.join(', ') || t('none')}</bdi></p>
-    {attempt.saved?.skipped && <p>{t('readSaved')} <code dir="ltr" className="break-all">git show refs/shadows/saved/{attempt.id}:./&lt;path&gt;</code></p>}
+    {attempt.saved?.skipped && <ReadSaved attemptId={attempt.id} />}
     {running && !data.files.length && <p>{t('noChangesYet')}</p>}
     <ul className="divide-y divide-border">
       {data.files.map(file => <li key={file.path} className="flex flex-wrap items-baseline gap-x-3 py-1.5">

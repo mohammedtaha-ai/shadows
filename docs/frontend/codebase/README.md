@@ -735,6 +735,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/tasks/done-mark.tsx` | Who marked a task done, over what, whether it still holds | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/confirmation-words.ts` | What the checks of a commit came to, in one sentence | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/proof.test.tsx` | What a person decides a task on | `web/src/app/tasks/contract.yaml` |
+| `web/src/app/tasks/read-saved.tsx` | The command that reads a file saved outside the person's folder | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/attempt-files.tsx` | Attempt file evidence | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/attempt-files.test.tsx` | Attempt files refresh tests | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/task-page.tsx` | The task page's tabs | `web/src/app/tasks/contract.yaml` |

@@ -67,8 +67,6 @@ const exceptions = new Set<string>([
   'app/sidebar/account-menu.tsx | Ctrl+,', // Shortcut
   'app/sidebar/nav-rows.tsx | Ctrl+K', // Shortcut
   'app/sidebar/sidebar-toggle.tsx | (Ctrl+B)', // Shortcut
-  'app/tasks/attempt-files.tsx | :./&lt;path&gt;', // Command syntax
-  'app/tasks/attempt-files.tsx | git show refs/shadows/saved/', // Command syntax
   'app/tasks/brief-panel.tsx | T', // Stable reference identifier
   'app/tasks/brief-panel.tsx | r', // Stable reference identifier
   'app/tasks/brief-panel.tsx | v', // Stable reference identifier
