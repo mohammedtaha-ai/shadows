@@ -295,6 +295,23 @@ async fn a_part_that_cannot_be_read_is_named_and_the_rest_is_served() {
     assert_eq!(each(&standing["unread"], "part"), ["questions"]);
     assert_eq!(each(&of(&standing, &blog)["waiting"], "kind"), ["vision"]);
 
+    // Only AYLUL's own project has groups: no other one is said to miss their messages.
+    let home = w.root.path().join("home");
+    std::fs::create_dir(&home).unwrap();
+    let projects = w.core.projects();
+    let aylul = projects.ensure_assistant("aylul", "AYLUL", &home).await;
+    let aylul = aylul.unwrap().id;
+    w.sql(
+        "INSERT INTO message_group (id, project_id, name, created_at)
+         SELECT 'g1', id, 'Team', created_at FROM project WHERE slug = 'aylul'",
+    )
+    .await;
+    w.sql("ALTER TABLE message RENAME TO burnt").await;
+    let standing = w.standing().await;
+    assert_eq!(each(&standing["unread"], "part"), ["questions"]);
+    assert_eq!(each(&of(&standing, &aylul)["unread"], "part"), ["messages"]);
+    assert_eq!(of(&standing, &blog)["unread"], json!([]));
+
     w.sql("ALTER TABLE project RENAME TO lost").await;
     assert!(w.core.project_state().standing().await.is_err());
 }
