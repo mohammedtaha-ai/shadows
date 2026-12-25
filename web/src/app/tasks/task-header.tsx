@@ -19,6 +19,7 @@ import { TaskStateMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
 import { AttemptEnd } from './attempt-end'
 import { ExecutorLimits } from './executor-limits'
+import { TaskWhere } from '@/app/works'
 
 function needName(need: Need): string {
   return typeof need.task === 'number' ? taskLabel(need.task) : `${need.task.plan_id.slice(0, 8)} · ${taskLabel(need.task.task)}`
@@ -68,6 +69,7 @@ export function TaskHeader({ projectId, workflowId, version, planTitle, task, ti
         {handedBack && <span className="text-xs text-muted-foreground">{t('headerStoppedCap')}</span>}
       </div>
       <AttemptEnd run={run} />
+      <TaskWhere projectId={projectId} owner={{ kind: 'task', workflow_id: workflowId, version, task }} run={run} writes={writes} />
       {/* Core also keeps how a failed try ended for the author; only a commit nobody judged waits. */}
       {run.author_waiting && !run.done && run.latest?.state === 'committed' && (
         <p className="mt-2 text-xs text-muted-foreground">

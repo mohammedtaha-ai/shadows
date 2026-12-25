@@ -98,7 +98,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `sidebar` | `app/sidebar/**` | `app/sidebar/index.ts` | `app/sidebar/contract.yaml` | `api, ui, shared, desktop, stream, agents, groups, new-project, workflows, navigation, desktop-ui, command-palette, shortcuts, home, project, i18n` |
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation, i18n, voice` |
 | `workflows` | `app/workflows/**` | `app/workflows/index.ts, app/workflows/plan-state.ts, app/workflows/plan-page.tsx, app/workflows/plan-map.tsx, app/workflows/flow-theme.ts` | `app/workflows/contract.yaml` | `api, ui, shared, stream, agreements, i18n` |
-| `tasks` | `app/tasks/**` | `app/tasks/task-page.tsx, app/tasks/diff-tab.tsx` | `app/tasks/contract.yaml` | `api, ui, shared, stream, conversation, i18n` |
+| `tasks` | `app/tasks/**` | `app/tasks/task-page.tsx, app/tasks/diff-tab.tsx` | `app/tasks/contract.yaml` | `api, ui, shared, stream, conversation, works, i18n` |
 | `works` | `app/works/**` | `app/works/index.ts, app/works/held-word.ts, app/works/review-page.tsx, app/works/works-page.tsx` | `app/works/contract.yaml` | `api, ui, shared, editor, home, project, i18n` |
 | `test-support` | `test/**, architecture.test.ts, architecture.fixtures.ts, codemap.test.ts` | `test/**, architecture.fixtures.ts` | `-` | `composition, api, stream, desktop, ui, shared, i18n` |
 
@@ -762,6 +762,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/setting-save.tsx` | The foot of a form of settings | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/settings-messages.ts` | Bilingual words for where a project's agents write | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/state-messages.ts` | Bilingual words for where a work stands | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/task-where.test.tsx` | Where a task's agent writes, as the task page says it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/task-where.tsx` | Where a task's agent writes | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/typed-lines.ts` | The names a person typed, one on each line | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/use-accept.ts` | Letting a result into the person's files | `web/src/app/works/contract.yaml` |
