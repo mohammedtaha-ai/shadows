@@ -193,6 +193,7 @@ impl Plans {
                 blockers: plan.blockers.clone(),
                 bindings,
                 missing,
+                unproven: plan.unproven.clone(),
             },
             binding,
         ))

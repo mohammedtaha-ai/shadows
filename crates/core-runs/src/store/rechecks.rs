@@ -250,10 +250,7 @@ impl RunsStore {
                 if contract_row {
                     let check = TaskCheck {
                         id: CONTRACT_CHECK.into(),
-                        run: vec![],
-                        folder: None,
-                        timeout_secs: None,
-                        proves: vec![],
+                        ..TaskCheck::default()
                     };
                     pending.push((attempt.clone(), workflow.clone(), version, task, own, check));
                 }

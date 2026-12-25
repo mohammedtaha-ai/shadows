@@ -956,6 +956,7 @@ dependencies = [
  "core-plans",
  "core-projects",
  "core-threads",
+ "core-workspaces",
  "globset",
  "json-patch",
  "petgraph",

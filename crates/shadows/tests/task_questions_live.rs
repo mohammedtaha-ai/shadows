@@ -400,13 +400,7 @@ fn go_task(n: u32, file: &str, name: &str, behavior: &str, uses: ContractUse) ->
                 acceptance: vec![1],
             }],
             uses: vec![uses],
-            steps: Vec::new(),
-            invariants: Vec::new(),
-            forbidden: Vec::new(),
-            checks: Vec::new(),
-            decisions: Vec::new(),
-            elements: Vec::new(),
-            mockups: Vec::new(),
+            ..Default::default()
         }),
     }
 }

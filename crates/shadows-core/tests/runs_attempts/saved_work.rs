@@ -589,16 +589,7 @@ async fn changed_five(f: &Fixture, writes: &str, needs: Option<&str>) -> PlanOp 
             action: shadows_core::FileAction::Read,
             purpose: "the work".into(),
         }],
-        symbols: vec![],
-        produces: vec![],
-        uses: vec![],
-        steps: vec![],
-        invariants: vec![],
-        forbidden: vec![],
-        checks: Vec::new(),
-        decisions: vec![],
-        elements: Vec::new(),
-        mockups: Vec::new(),
+        ..Default::default()
     });
     PlanOp::TaskUpdate { task: five }
 }

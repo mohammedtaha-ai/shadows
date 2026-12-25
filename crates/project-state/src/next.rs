@@ -321,6 +321,9 @@ impl ProjectState {
             ));
         }
         if steps.is_empty() {
+            if !readiness.unproven.is_empty() {
+                needs["unproven"] = json!(readiness.unproven);
+            }
             steps.push(NextStep::person("plan", "approve the plan", needs));
         }
         Ok(steps)

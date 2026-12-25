@@ -125,7 +125,7 @@ impl Plans {
                     files: Self::files_of(c, &[symbol.path.as_str()]),
                     symbols: vec![symbol.clone()],
                     produces,
-                    ..Self::empty()
+                    ..TaskContract::default()
                 };
                 (Some(projection), Vec::new(), Vec::new(), wanted)
             }
@@ -143,7 +143,7 @@ impl Plans {
                     files: Self::files_of(c, &paths),
                     symbols,
                     produces: vec![output.clone()],
-                    ..Self::empty()
+                    ..TaskContract::default()
                 };
                 let wanted = outputs(vec![&output.id]);
                 (Some(projection), Vec::new(), Vec::new(), wanted)
@@ -190,21 +190,5 @@ impl Plans {
             .filter(|f| paths.contains(&f.path.as_str()))
             .cloned()
             .collect()
-    }
-
-    fn empty() -> TaskContract {
-        TaskContract {
-            files: Vec::new(),
-            symbols: Vec::new(),
-            produces: Vec::new(),
-            uses: Vec::new(),
-            steps: Vec::new(),
-            invariants: Vec::new(),
-            forbidden: Vec::new(),
-            checks: Vec::new(),
-            decisions: Vec::new(),
-            elements: Vec::new(),
-            mockups: Vec::new(),
-        }
     }
 }

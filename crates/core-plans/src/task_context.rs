@@ -15,6 +15,10 @@ pub struct TaskContext {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub phase_dependencies: Vec<PhaseDependency>,
     pub plan: ContextPlan,
+    /// What the executor does before anything else; only a repair has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub first_step: Option<String>,
     pub task: TaskContent,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contracts: Vec<crate::ResolvedContract>,

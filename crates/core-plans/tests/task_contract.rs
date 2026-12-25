@@ -135,6 +135,48 @@ fn check_proves_existing_items() {
 }
 
 #[test]
+fn a_check_names_the_tests_it_stands_on() {
+    let named = |shows: serde_json::Value, tests: serde_json::Value| {
+        checked(json!([{"id":"c1","run":["node","--test"],"shows":shows,"tests":tests}]))
+    };
+    let shown = json!(["a retry makes one order"]);
+    assert!(named(shown.clone(), json!(["test/orders.test.js"])).is_empty());
+    for path in [
+        "../a.js",
+        "test/*.js",
+        "./test/a.js",
+        "test//a.js",
+        "/a.js",
+        "",
+    ] {
+        let problems = named(shown.clone(), json!([path]));
+        assert!(
+            problems.iter().any(|p| p.contains("not an exact path")),
+            "{path}: {problems:?}"
+        );
+    }
+    let twice = named(shown, json!(["a.js", "a.js"]));
+    assert!(
+        twice.iter().any(|p| p.contains("more than once")),
+        "{twice:?}"
+    );
+    let many: Vec<String> = (0..51).map(|n| format!("test {n}")).collect();
+    for shows in [json!([" "]), json!(["one\ntwo"]), json!(many)] {
+        assert_eq!(named(shows.clone(), json!([])).len(), 1, "{shows}");
+    }
+}
+
+/// An approved version keeps its fingerprint only if a contract from before writes the same.
+#[test]
+fn a_contract_from_before_repairs_and_named_tests_is_written_as_it_was() {
+    let mut before = serde_json::to_value(find_customer()).unwrap();
+    before["checks"] =
+        json!([{"id":"c1","run":["go"],"folder":null,"timeout_secs":null,"proves":[1]}]);
+    let contract: TaskContract = serde_json::from_value(before.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&contract).unwrap(), before);
+}
+
+#[test]
 fn a_contract_names_files_and_a_symbol_and_round_trips() {
     let task = TaskContent {
         writes: vec!["app/**".into()],

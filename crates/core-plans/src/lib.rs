@@ -39,6 +39,7 @@ mod split;
 mod split_proposal;
 mod task_context;
 mod task_contract;
+mod tier;
 pub use core_design::{FileLines, MockupFileContent as PinnedMockupFile};
 pub use task_context::{
     ContextPlan, ContextStandards, PhaseDependency, ScopeOwner, ScopePath, TaskContext,
@@ -47,8 +48,9 @@ pub use task_context::{
 pub use task_contract::{
     ContractSource, ContractTarget, ContractUse, ContractValue, ElementAction, ElementPin,
     FileAction, FileWork, MockupPin, ProducedOutput, ResolvedContract, SymbolKind, SymbolWork,
-    TaskCheck, TaskContract,
+    TaskCheck, TaskContract, TaskWork,
 };
+pub use tier::{TaskTier, Tier, TierReason, TierRule};
 mod scope;
 mod signal;
 pub use signal::UiSignal;
@@ -73,7 +75,7 @@ pub use model::{
 };
 pub use model::{PlanSummary, TaskSummary};
 pub use ops::{PlanOp, TaskFields};
-pub use rules::Problem;
+pub use rules::{Problem, UnprovenItem};
 pub use split::{Closing, SplitPart, TaskLabel, TaskSplit};
 pub use split_proposal::{SplitBy, SplitProposal};
 

@@ -11,6 +11,7 @@ use super::dependency_graph::DependencyGraph;
 
 use super::model::Model;
 use super::model::{Link, LinkKind, PlanContent};
+use crate::tier::{TaskTier, Tier};
 use crate::{PlanOp, TaskContent, WritePaths};
 
 /// One broken or missing thing, named so a person can act on it: tasks as `T4`.
@@ -35,7 +36,38 @@ impl Rules {
     }
 }
 
+/// An acceptance item no check of its task proves: something to know before approving, never a
+/// reason to refuse.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
+pub struct UnprovenItem {
+    pub task: u32,
+    pub item: u32,
+    pub text: String,
+}
+
 impl Rules {
+    /// The acceptance items no check proves, tasks ascending. A task that only changes words is
+    /// left out: a test of a wording proves nothing worth its keeping.
+    pub fn unproven(content: &PlanContent) -> Vec<UnprovenItem> {
+        let mut out = Vec::new();
+        for (&n, task) in &content.tasks {
+            let checks = || task.contract.iter().flat_map(|c| &c.checks);
+            let unproven: Vec<UnprovenItem> = (task.acceptance.iter())
+                .filter(|item| !checks().any(|check| check.proves.contains(&item.number)))
+                .map(|item| UnprovenItem {
+                    task: n,
+                    item: item.number,
+                    text: item.text.clone(),
+                })
+                .collect();
+            let words = || TaskTier::planned(content, n).is_some_and(|t| t.tier == Tier::Words);
+            if !unproven.is_empty() && !words() {
+                out.extend(unproven);
+            }
+        }
+        out
+    }
+
     /// [`Self::edit_problems`], plus what a plan needs before it can be
     /// approved. Empty means the content may be frozen.
     pub fn approval_problems(content: &PlanContent) -> Vec<Problem> {

@@ -74,6 +74,7 @@ impl PlansStore {
         plan.linked_phases =
             super::phase_projection::PhaseProjection::read(&mut snapshot, &plan).await?;
         plan.delivery = Some(crate::Plans::plan_delivery_in(&mut snapshot, &plan).await?);
+        plan.tiers = crate::TaskTier::of_plan(&plan.content());
         if external {
             plan.linked_tasks
                 .retain(|link| link.project_id.as_ref() == Some(&plan.project_id));
@@ -328,6 +329,8 @@ impl ReadRows {
             tasks: TaskRows::tasks_of(conn, id).await?,
             links: TaskRows::links_of(conn, id).await?,
             blockers: Vec::new(),
+            unproven: Vec::new(),
+            tiers: Vec::new(),
             linked_tasks: Vec::new(),
             bindings: super::bindings::BindingsRows::load(conn, id).await?,
             last_edit,
@@ -336,7 +339,9 @@ impl ReadRows {
         };
         ReadRows::lay_splits(conn, &mut plan).await?;
         if plan.state == WorkflowState::Draft {
-            plan.blockers = Rules::approval_problems(&plan.content());
+            let content = plan.content();
+            plan.blockers = Rules::approval_problems(&content);
+            plan.unproven = Rules::unproven(&content);
             plan.blockers
                 .extend(super::graph::GraphRows::blockers(conn, &plan, origin, external).await?);
         }

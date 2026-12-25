@@ -79,6 +79,12 @@ async fn a_plan_read_lists_its_blockers_and_its_last_edit() {
         plan["blockers"],
         json!([{ "message": "T1 has no acceptance item" }])
     );
+    assert_eq!(
+        plan["unproven"],
+        json!([{ "task": 2, "item": 1, "text": "T2 works" }])
+    );
+    assert_eq!(plan["tiers"][1]["task"], 2);
+    assert_eq!(plan["tiers"][1]["tier"], "ordinary");
     assert_eq!(plan["last_edit"]["revision"], 1);
     assert_eq!(plan["last_edit"]["changed_tasks"], json!([1, 2]));
     assert_eq!(

@@ -663,10 +663,7 @@ impl Runs {
     fn contract_check() -> TaskCheck {
         TaskCheck {
             id: CONTRACT_CHECK.into(),
-            run: vec![],
-            folder: None,
-            timeout_secs: None,
-            proves: vec![],
+            ..TaskCheck::default()
         }
     }
 

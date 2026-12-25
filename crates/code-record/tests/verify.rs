@@ -96,15 +96,7 @@ fn contract(files: &[(&str, FileAction)], symbols: &[(&str, &str, &str)]) -> Tas
                 errors: Vec::new(),
             })
             .collect(),
-        produces: Vec::new(),
-        uses: Vec::new(),
-        steps: Vec::new(),
-        invariants: Vec::new(),
-        forbidden: Vec::new(),
-        checks: Vec::new(),
-        decisions: Vec::new(),
-        elements: Vec::new(),
-        mockups: Vec::new(),
+        ..Default::default()
     }
 }
 

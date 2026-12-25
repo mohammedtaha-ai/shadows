@@ -95,13 +95,7 @@ fn producer(behavior: Vec<String>) -> TaskContract {
             },
         ],
         uses: vec![existing_use()],
-        steps: vec![],
-        invariants: vec![],
-        forbidden: vec![],
-        checks: Vec::new(),
-        decisions: vec![],
-        elements: Vec::new(),
-        mockups: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -129,16 +123,8 @@ fn uses_o1() -> ContractUse {
 fn consumer(dir: &str, uses: Vec<ContractUse>) -> TaskContract {
     TaskContract {
         files: vec![file(&format!("{dir}/use.md"), FileAction::Create)],
-        symbols: vec![],
-        produces: vec![],
         uses,
-        steps: vec![],
-        invariants: vec![],
-        forbidden: vec![],
-        checks: Vec::new(),
-        decisions: vec![],
-        elements: Vec::new(),
-        mockups: Vec::new(),
+        ..Default::default()
     }
 }
 

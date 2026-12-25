@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 
 use crate::model::PlanContent;
 use crate::rules::Problem;
+use crate::tier::Tier;
 
 /// What a task builds, named exactly: the executor's brief beside the goal.
 #[derive(
@@ -23,6 +24,18 @@ use crate::rules::Problem;
 )]
 #[serde(deny_unknown_fields)]
 pub struct TaskContract {
+    /// `repair` when the task mends something that is broken now: its executor shows the fault
+    /// with a failing check before it changes the code. `build`, the default, for everything
+    /// else, new wording and renames included.
+    #[serde(default, skip_serializing_if = "TaskWork::is_build")]
+    #[schema(required = false)]
+    pub work: TaskWork,
+    /// Only to ask for more care than the task's paths already mean; a lower one changes
+    /// nothing. Shadows works the tier out itself, so leave it out unless you know of a danger
+    /// the paths do not show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub tier: Option<Tier>,
     #[serde(default)]
     pub files: Vec<FileWork>,
     #[serde(default)]
@@ -55,6 +68,43 @@ pub struct TaskContract {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[schema(required = false)]
     pub mockups: Vec<MockupPin>,
+}
+
+/// What a task does to what is there.
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    Default,
+    PartialEq,
+    Eq,
+    serde::Serialize,
+    serde::Deserialize,
+    utoipa::ToSchema,
+    schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum TaskWork {
+    #[default]
+    Build,
+    Repair,
+}
+
+impl TaskWork {
+    fn is_build(&self) -> bool {
+        *self == Self::Build
+    }
+
+    /// What the executor's brief tells it to do before anything else.
+    pub(crate) fn first_step(self) -> Option<String> {
+        (self == Self::Repair).then(|| {
+            "This task repairs a fault. Before you change the code, show the fault: write or run \
+             the check that fails because of it, and see it fail. Then repair it until that same \
+             check passes, and put both runs in your report. If you cannot make it fail, stop and \
+             say what you tried."
+                .into()
+        })
+    }
 }
 
 #[derive(
@@ -120,6 +170,7 @@ pub enum ElementAction {
 #[derive(
     Debug,
     Clone,
+    Default,
     PartialEq,
     serde::Serialize,
     serde::Deserialize,
@@ -142,11 +193,61 @@ pub struct TaskCheck {
     /// The task's acceptance items it proves.
     #[serde(default)]
     pub proves: Vec<u32>,
+    /// For a command that runs tests: the names of the tests that must have run, each as the
+    /// command prints it on one line. A runner that prints no names by itself needs its option
+    /// for that, such as `--reporter=verbose` or `-v`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub shows: Vec<String>,
+    /// The files that hold those tests, exact paths from the project's folder. Name tests that
+    /// fail without the task's work: one that also passes without it proves nothing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[schema(required = false)]
+    pub tests: Vec<String>,
 }
 
 impl TaskCheck {
     pub const DEFAULT_TIMEOUT_SECS: u32 = 600;
     pub const MAX_TIMEOUT_SECS: u32 = 1800;
+    /// The most lines a check's output must hold, and the most files its tests stand in.
+    const MOST_NAMED: usize = 50;
+    const LONGEST_LINE: usize = 300;
+
+    /// What is wrong with the tests this check names.
+    fn named_problems(&self, say: &mut impl FnMut(String)) {
+        let (id, most) = (&self.id, Self::MOST_NAMED);
+        for (what, many) in [
+            ("lines", self.shows.len()),
+            ("test files", self.tests.len()),
+        ] {
+            if many > most {
+                say(format!("the check `{id}` names more than {most} {what}"));
+            }
+        }
+        for line in &self.shows {
+            let long = line.chars().count() > Self::LONGEST_LINE;
+            if line.trim().is_empty() || long || line.contains(['\n', '\r']) {
+                say(format!(
+                    "the check `{id}` has to show whole lines of 1 to {} characters, without a \
+                     line break",
+                    Self::LONGEST_LINE
+                ));
+                break;
+            }
+        }
+        let mut seen = BTreeSet::new();
+        for path in &self.tests {
+            let steps = path.split('/').any(|part| matches!(part, "" | "."));
+            if steps || !ContractRules::exact(path) {
+                say(format!(
+                    "the check `{id}` names the tests in `{path}`, which is not an exact path \
+                     inside the project"
+                ));
+            } else if !seen.insert(path) {
+                say(format!("the check `{id}` names `{path}` more than once"));
+            }
+        }
+    }
 
     pub fn timeout(&self) -> std::time::Duration {
         std::time::Duration::from_secs(u64::from(
@@ -718,6 +819,7 @@ impl ContractRules {
                     ));
                 }
             }
+            check.named_problems(&mut say);
         }
     }
 

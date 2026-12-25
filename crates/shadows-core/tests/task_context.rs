@@ -118,6 +118,42 @@ async fn task_context_refuses_drafts_then_returns_frozen_content_without_writes(
 }
 
 #[tokio::test]
+async fn only_a_repair_is_told_what_to_do_first() {
+    use shadows_core::PlanOp;
+    let (_tmp, storage) = fixture().await;
+    let plans = AppCore::plans_for_tests(storage.clone());
+    let grant = grant(&storage).await;
+    let workflow = WorkflowId::from_literal(SOURCE);
+    let tasks = [(1, "repair", "src/result.rs"), (2, "build", "src/other.rs")];
+    let tasks = tasks.map(|(number, work, path)| {
+        let PlanOp::TaskAdd { task: mut content } = task(number) else {
+            unreachable!()
+        };
+        content.writes = vec![path.into()];
+        let contract = serde_json::json!({"work": work,
+            "files": [{"path": path, "action": "create", "purpose": "the result"}]});
+        content.contract = Some(serde_json::from_value(contract).unwrap());
+        PlanOp::TaskAdd { task: content }
+    });
+    let edit = command("tasks");
+    plans
+        .edit_plan_for_test(&edit, &Writer::Person, None, &workflow, 0, &tasks)
+        .await
+        .unwrap();
+    plans
+        .approve_plan_for_test(&command("approve"), &workflow, 1)
+        .await
+        .unwrap();
+    let mut told = Vec::new();
+    for number in [1, 2] {
+        let context = plans.task_context(&grant, Some(&workflow), number, None);
+        told.push(context.await.unwrap().first_step.is_some());
+    }
+    assert_eq!(told, [true, false]);
+    storage.close().await.unwrap();
+}
+
+#[tokio::test]
 async fn task_context_joins_layout_rules_nested_owners_and_stable_paths() {
     use shadows_core::{DesignOp, PartContent, PartId, PartLayer, PlanOp};
     let (_tmp, storage) = fixture().await;

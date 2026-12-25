@@ -39,8 +39,6 @@ fn file(path: &str, action: FileAction) -> FileWork {
 fn contract(files: Vec<FileWork>, existing: &[&str]) -> TaskContract {
     TaskContract {
         files,
-        symbols: vec![],
-        produces: vec![],
         uses: existing
             .iter()
             .map(|path| ContractUse {
@@ -51,13 +49,7 @@ fn contract(files: Vec<FileWork>, existing: &[&str]) -> TaskContract {
                 purpose: "it calls this".into(),
             })
             .collect(),
-        steps: vec![],
-        invariants: vec![],
-        forbidden: vec![],
-        checks: Vec::new(),
-        decisions: vec![],
-        elements: Vec::new(),
-        mockups: Vec::new(),
+        ..Default::default()
     }
 }
 

@@ -176,6 +176,7 @@ impl PlansStore {
                 version: plan.version,
                 title: plan.title,
             },
+            first_step: (task.contract.as_ref()).and_then(|contract| contract.work.first_step()),
             task,
             contracts,
             decisions,
