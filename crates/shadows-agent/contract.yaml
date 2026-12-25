@@ -165,8 +165,9 @@ functions:
     `last.totalTokens` and `modelContextWindow` (missing or zero is 0,
     unknown); the turn's TurnUsage sums each request once, skipping repeated
     reports whose total did not grow, carrying the last total between turns of the same
-    connection. This uses the transcript reader's tally and retains the native input count
-    including cached input. Reports for other turns, including
+    connection, and is answered with an ending in error too (Prompted). This uses the transcript
+    reader's tally, whose input leaves out the cached part Codex counts inside its own, as the
+    adapter's does. Reports for other turns, including
     those replayed on resume, are dropped.
   codex_limits: >
     account/rateLimits/read, sent in the background at opening so a slow

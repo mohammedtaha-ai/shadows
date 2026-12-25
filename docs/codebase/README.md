@@ -114,7 +114,8 @@ pattern to follow, not merely an example.
 | `crates/core-extensions/assets/library/` | bundled library source items | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/error.rs` | extension library refusals | `crates/core-extensions/contract.yaml` |
 | `crates/core-extensions/src/store/` | extension configuration SQL | `crates/core-extensions/contract.yaml` |
-| `crates/core-usage/src/` | measured AYLUL usage | `crates/core-usage/contract.yaml` |
+| `crates/core-usage/src/` | measured usage | `crates/core-usage/contract.yaml` |
+| `crates/core-usage/src/projects.rs` | grouping of the project turns | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/model.rs` | usage report shapes | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/report.rs` | historical usage aggregation | `crates/core-usage/contract.yaml` |
 | `crates/core-usage/src/store/` | usage row SQL | `crates/core-usage/contract.yaml` |
@@ -626,6 +627,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/core-turns/src/changes.rs` | the Planner's project file changes | `crates/core-turns/contract.yaml` |
 
 | `crates/core-turns/src/remove.rs` | thread removal orchestration | `crates/core-turns/contract.yaml` |
+| `crates/core-turns/src/recover.rs` | ending the turns an earlier runtime left open | `crates/core-turns/contract.yaml` |
 | `crates/core-turns/src/error.rs` | turn refusal mapping | `crates/core-turns/contract.yaml` |
 
 | `crates/core-threads/src/attachment.rs` | bounded image validation through every animation frame | `crates/core-threads/contract.yaml` |

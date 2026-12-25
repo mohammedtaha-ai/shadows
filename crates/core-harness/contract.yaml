@@ -788,6 +788,7 @@ shared_in_transaction:
   invocation_model_in: "Plans reads model and harness provenance without SQL into Harness tables."
   invocation_standards_in: "The recorded StandardsPin: the structure version, absent on a turn from before Shadows kept one, the additions id and the exceptions' ids; missing invocation is NotFound(invocation). Turns and Design read it."
   invocation_usage_in: "Turns composes AYLUL routing with operation thread and measured usage."
+  invocation_ran_in: "Turns records a project's turn with its harness, its model and whether a subscription's account key was kept for it."
 
 
 obligations:

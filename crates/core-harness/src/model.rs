@@ -185,6 +185,17 @@ pub struct InvocationUsage {
     pub preset: Option<String>,
     pub model: String,
 }
+
+/// What a turn of any harness ran on.
+pub struct InvocationRan {
+    pub harness: String,
+    /// The model that answered, or the one asked for while none is known to have.
+    pub model: String,
+    /// Whether its account is known to be a subscription. Only a CLI's subscription has an account
+    /// key, so a turn without one ran on an API key, or on an account nobody could name.
+    pub on_subscription: bool,
+}
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct PermissionAnswer {
     pub thread_id: core_threads::ThreadId,

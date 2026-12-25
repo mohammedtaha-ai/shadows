@@ -44,6 +44,7 @@ mod prompt;
 mod questions;
 mod queue;
 mod record;
+mod recover;
 mod remove;
 mod shutdown;
 mod spawn;

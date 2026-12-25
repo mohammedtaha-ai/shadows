@@ -66,7 +66,7 @@ use sessions::Sessions;
 pub use sessions::{LeaseError, OpenError, OpenSession, SessionsConfig};
 pub use setup::{ContextFacts, InvocationContext};
 
-pub use model::InvocationUsage;
+pub use model::{InvocationRan, InvocationUsage};
 pub use model::NewInvocation;
 pub use model::{PermissionAnswer, WaitingPermission};
 use settings::SettingRefused;

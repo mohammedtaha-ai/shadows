@@ -39,7 +39,9 @@ impl CodexTally {
     pub(crate) fn add(&mut self, total: u64, last: Counts) {
         if self.observe(total) {
             let sum = self.sum.get_or_insert_with(Counts::default);
-            sum.input = sum.input.saturating_add(last.input);
+            // Codex counts the cached part inside its input; here it is in `cache_read` alone.
+            let input = last.input.saturating_sub(last.cache_read);
+            sum.input = sum.input.saturating_add(input);
             sum.output = sum.output.saturating_add(last.output);
             sum.cache_read = sum.cache_read.saturating_add(last.cache_read);
             sum.cache_write = sum.cache_write.saturating_add(last.cache_write);

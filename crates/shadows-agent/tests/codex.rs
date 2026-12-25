@@ -74,7 +74,7 @@ impl Peer {
         self.connection
             .prompt_blocks(&self.thread, &[PromptBlock::Text(text.into())])
             .await
-            .map(|result| result.end)
+            .end
     }
 
     fn chunks(&mut self) -> Vec<String> {
@@ -117,9 +117,8 @@ async fn codex_interrupt_waits_for_the_matching_terminal_event() {
     let result = tokio::time::timeout(Duration::from_secs(3), turn)
         .await
         .unwrap()
-        .unwrap()
         .unwrap();
-    assert_eq!(result.end, TurnEnd::Cancelled);
+    assert_eq!(result.end.unwrap(), TurnEnd::Cancelled);
 }
 
 #[tokio::test]

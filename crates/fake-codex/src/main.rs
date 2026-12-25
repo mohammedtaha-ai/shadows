@@ -187,6 +187,16 @@ impl Peer {
                 self.chunk("counted small")?;
                 self.complete("completed")?;
             }
+            // The account runs out in the middle of a turn that already used something.
+            "usage limit" => {
+                self.notify(
+                    "thread/tokenUsage/updated",
+                    token_usage(&turn, 1000, 0, 55203),
+                )?;
+                let error = json!({"message": "You've hit your usage limit.",
+                    "codexErrorInfo": "usageLimitExceeded"});
+                self.terminal_with(&turn, "failed", error)?;
+            }
             "steer" => {
                 self.pending_steer = true;
                 self.chunk("waiting for steer")?;

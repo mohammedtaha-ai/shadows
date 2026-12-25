@@ -39,7 +39,8 @@ pub struct UsageCost {
     pub currency: String,
 }
 
-/// Raw end-turn counters. They do not come from context notifications.
+/// Raw end-turn counters. They do not come from context notifications. What came from the cache
+/// is in the cached counters alone, never in `input_tokens` too.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TurnUsage {

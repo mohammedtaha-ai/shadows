@@ -170,6 +170,23 @@ pub struct PromptResult {
     pub usage: Option<TurnUsage>,
 }
 
+/// How a prompt ended, and the tokens it had reported by then, an ending in error included.
+#[derive(Debug)]
+pub struct Prompted {
+    pub end: Result<TurnEnd, ConnectionError>,
+    pub usage: Option<TurnUsage>,
+}
+
+impl From<ConnectionError> for Prompted {
+    /// A prompt that reported nothing before `error`.
+    fn from(error: ConnectionError) -> Self {
+        Self {
+            end: Err(error),
+            usage: None,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub enum ManagedConnection {
     Acp(acp::Connection),
@@ -265,16 +282,20 @@ impl ManagedConnection {
             .chain(context.iter().map(String::as_str))
             .map(|text| PromptBlock::Text(text.into()))
             .collect::<Vec<_>>();
-        self.prompt_blocks(session, &blocks).await
+        let Prompted { end, usage } = self.prompt_blocks(session, &blocks).await;
+        end.map(|end| PromptResult { end, usage })
     }
 
-    pub async fn prompt_blocks(
-        &self,
-        session: &str,
-        blocks: &[PromptBlock],
-    ) -> Result<PromptResult, ConnectionError> {
+    pub async fn prompt_blocks(&self, session: &str, blocks: &[PromptBlock]) -> Prompted {
         match self {
-            Self::Acp(connection) => Ok(connection.prompt_blocks(session, blocks).await?),
+            // The adapter's error answer carries no counters.
+            Self::Acp(connection) => match connection.prompt_blocks(session, blocks).await {
+                Ok(PromptResult { end, usage }) => Prompted {
+                    end: Ok(end),
+                    usage,
+                },
+                Err(error) => ConnectionError::from(error).into(),
+            },
             Self::Codex(connection) => connection.prompt_blocks(session, blocks).await,
         }
     }

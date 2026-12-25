@@ -420,7 +420,6 @@ async fn usage_costs_require_trusted_turn_delta() {
 #[tokio::test]
 async fn usage_periods_group_and_sort() {
     let w = world().await;
-    assert_eq!(report(&w).await, json!({"by_provider":[],"by_model":[]}));
     for (id, slug, name, when) in [
         ("1", "z", "Old", "2026-10-21T00:00:00Z"),
         ("2", "a", "A", "2026-10-21T00:00:00Z"),

@@ -10,7 +10,7 @@ use core_threads::ThreadId;
 pub use error::OperationsError;
 pub use model::{OperationId, OperationRecord, ReconcileReport, StopCause};
 use std::sync::Arc;
-pub use store::Transition;
+pub use store::{Recovered, Transition};
 
 #[derive(Clone)]
 pub struct Operations {

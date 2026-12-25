@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 import { savePersonAnswer, type Person } from '@/api/person'
-import { answers } from '@/test/fake-daemon'
+import { answers, noProjectTurns } from '@/test/fake-daemon'
 import { until } from '@/test/test-app'
 import { codeMessages } from './code-messages'
 
@@ -17,8 +17,9 @@ const person = (language: 'en' | 'ar'): Person => ({ name: 'Mohammed', aylul_cal
 const gopls = { id: 'gopls', added: false, wanted: true, extensions: ['.go'], state: { state: 'failed', error: 'spawn gopls ENOENT' }, install: null }
 const rust = { id: 'rust-analyzer', added: false, wanted: false, extensions: ['.rs'], state: { state: 'not_installed' }, install: null }
 const usage = {
-  by_provider: [{ provider_slug: 'work', provider_name: 'MiniMax', label: 'Work', requests: 3, tokens_in: 600, tokens_out: 400, cost: 1.5, currency: 'USD' }],
-  by_model: [{ model: 'm1', provider_slug: 'work', requests: 2, tokens_in: 100, tokens_out: 10 }],
+  by_provider: [{ provider_slug: 'work', provider_name: 'MiniMax', label: 'Work', requests: 3, unreported: 0, tokens_in: 600, tokens_out: 400, cost: 1.5, currency: 'USD' }],
+  by_model: [{ model: 'm1', provider_slug: 'work', requests: 2, unreported: 0, tokens_in: 100, tokens_out: 10 }],
+  project_turns: noProjectTurns,
 }
 let unmount: (() => void) | null = null
 afterEach(() => {

@@ -667,6 +667,34 @@ async fn codex_usage_is_last_request_not_cumulative() {
 }
 
 #[tokio::test]
+async fn codex_turns_are_counted_with_cached_tokens_once_and_when_a_limit_cuts_them() {
+    let w = World::start(false).await;
+    let turns = async || {
+        let report = w
+            .core
+            .usage()
+            .usage("2000-01-01T00:00:00Z", "2100-01-01T00:00:00Z")
+            .await
+            .unwrap();
+        let [codex] = &report.project_turns.by_agent[..] else {
+            panic!("Codex on one model");
+        };
+        let used = (codex.harness.as_str(), codex.model.as_str());
+        assert_eq!(used, ("codex", "fixture-model"));
+        let totals = &codex.totals;
+        (totals.turns, totals.tokens_in, totals.tokens_out)
+    };
+    let first = w.start_turn("usage", "usage").await;
+    assert_eq!(w.done(&first).await.status_kind, "Completed");
+    assert_eq!(turns().await, (1, 29000, 130));
+    let cut = w.start_turn("cut", "usage limit").await;
+    let cut = w.done(&cut).await;
+    assert!(cut.limit.is_some(), "the limit cut it");
+    assert_eq!(turns().await, (2, 29870, 260));
+    w.close().await;
+}
+
+#[tokio::test]
 async fn codex_usage_is_not_double_charged_on_resume() {
     let w = World::start(false).await;
     let first = w.start_turn("usage", "usage").await;

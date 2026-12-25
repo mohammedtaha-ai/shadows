@@ -17,6 +17,7 @@ pub use queue::{NewQueued, QueueAnswer};
 #[cfg(feature = "test-support")]
 pub use turn::InvocationVersions;
 pub use turn::{Dequeue, NewTurn, StartedTurn};
+pub(crate) use usage::Heard;
 
 #[derive(Clone)]
 pub(super) struct TurnsStore {

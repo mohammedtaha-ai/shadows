@@ -6,6 +6,7 @@ import { useMessages } from '@/i18n'
 import { ErrorLine } from '../../error-line'
 import { codeMessages } from '../code-messages'
 import { USAGE_PERIODS, usageRange, type UsagePeriod } from '../usage-period'
+import { UsageProjects } from '../usage-projects'
 import { UsageTables } from '../usage-tables'
 
 export function UsageSection() {
@@ -21,11 +22,17 @@ export function UsageSection() {
         {USAGE_PERIODS.map(period => <option key={period.value} value={period.value}>{t(period.key)}</option>)}
       </select>
     </label>
-    {/* Core records the turns of AYLUL's agents only, so the page says whose numbers these are. */}
-    <p className="text-xs text-muted-foreground">{t('usageScope')}</p>
     {usage.isPending && <SkeletonContent label={t('loadingUsage')} layout="detail" />}
     {usage.error && <ErrorLine error={usage.error} onRetry={() => { void usage.refetch() }} />}
-    {usage.data && (usage.data.by_provider.length === 0 && usage.data.by_model.length === 0
-      ? <p>{t('noUsage')}</p> : <UsageTables report={usage.data} />)}
+    {usage.data && <>
+      <p className="text-xs text-muted-foreground">{t('reportedOnly')}</p>
+      <UsageProjects turns={usage.data.project_turns} />
+      {/* AYLUL's agents run on a provider's key, not in a project, so they are in no total above. */}
+      <section aria-labelledby="usage-aylul" className="space-y-4 border-t border-border pt-5">
+        <h3 id="usage-aylul" className="text-sm font-medium">{t('usageAylul')}</h3>
+        {usage.data.by_provider.length === 0 && usage.data.by_model.length === 0
+          ? <p className="text-sm">{t('noUsage')}</p> : <UsageTables report={usage.data} />}
+      </section>
+    </>}
   </div>
 }

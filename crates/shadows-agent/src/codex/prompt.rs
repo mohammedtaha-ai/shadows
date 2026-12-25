@@ -7,11 +7,9 @@ use tokio::sync::{oneshot, watch};
 
 use super::{Connection, mapping};
 use crate::connection::{
-    ConnectionError, PromptBlock, PromptCapabilities, PromptResult, Steer, TurnEnd,
+    ConnectionError, PromptBlock, PromptCapabilities, Prompted, Steer, TurnEnd,
 };
 use crate::events::HarnessEvent;
-
-type Ending = Result<PromptResult, ConnectionError>;
 
 #[cfg(test)]
 mod tests {
@@ -39,7 +37,7 @@ mod tests {
                 json!({"threadId":"session", "turn":{"id":"turn-1", "status":"failed",
                     "error":{"message":"You've hit your usage limit.", "codexErrorInfo":info}}}),
             );
-            end.await.unwrap()
+            end.await.unwrap().end
         };
         let said = "You've hit your usage limit.";
         assert!(matches!(
@@ -47,12 +45,12 @@ mod tests {
             Err(ConnectionError::UsageLimit(words)) if words == said
         ));
         for info in [json!("rateLimitExceeded"), Value::Null] {
-            let end = ended(info).await.unwrap().end;
+            let end = ended(info).await.unwrap();
             assert_eq!(end, TurnEnd::Refused(said.into()));
             assert!(!crate::SignedOut::is_told_in(said));
         }
         // Codex's words for a lost sign-in vary; its code marks the reason.
-        let TurnEnd::Refused(reason) = ended(json!("unauthorized")).await.unwrap().end else {
+        let TurnEnd::Refused(reason) = ended(json!("unauthorized")).await.unwrap() else {
             panic!("an unauthorized turn is refused");
         };
         assert!(crate::SignedOut::is_told_in(&reason) && reason.ends_with(said));
@@ -103,7 +101,7 @@ mod tests {
                     "threadId":"session", "turn":{"id":turn,"status":"completed"}
                 }),
             );
-            live.push(end.await.unwrap().unwrap().usage.unwrap());
+            live.push(end.await.unwrap().usage.unwrap());
             drop(lease);
         }
         fs::write(folder.join("rollout-session.jsonl"), lines.join("\n")).unwrap();
@@ -124,10 +122,10 @@ mod tests {
         fs::remove_dir_all(&home).unwrap();
         for (native, requests, read) in comparisons {
             let read = read.unwrap();
-            assert_eq!(native.input_tokens, 15 * requests);
+            assert_eq!(native.input_tokens, 6 * requests);
             assert_eq!(native.output_tokens, 4 * requests);
             assert_eq!(native.total_tokens, 19 * requests);
-            assert_eq!(native.input_tokens, read.input + read.cache_read);
+            assert_eq!(native.input_tokens, read.input);
             assert_eq!(native.output_tokens, read.output);
             assert_eq!(native.cached_read_tokens, read.cache_read);
             assert_eq!(native.cached_write_tokens, read.cache_write);
@@ -150,15 +148,15 @@ struct Active {
     streamed: HashSet<String>,
     tokens: mapping::TurnTokens,
     phase: watch::Sender<Phase>,
-    end: Option<oneshot::Sender<Ending>>,
+    end: Option<oneshot::Sender<Prompted>>,
 }
 
 impl Active {
-    fn finish(&mut self, ending: Ending) {
+    fn finish(&mut self, end: Result<TurnEnd, ConnectionError>) {
         self.phase.send_replace(Phase::Ended);
         let usage = self.tokens.take();
         if let Some(reply) = self.end.take() {
-            let _ = reply.send(ending.map(|result| PromptResult { usage, ..result }));
+            let _ = reply.send(Prompted { end, usage });
         }
     }
 
@@ -201,7 +199,7 @@ impl Active {
                     }
                     _ => Err(ConnectionError::Protocol("invalid Codex terminal status")),
                 };
-                self.finish(end.map(|end| PromptResult { end, usage: None }));
+                self.finish(end);
                 return;
             }
             "thread/tokenUsage/updated" => self.tokens.update(params).map(|()| {
@@ -255,7 +253,7 @@ impl Prompts {
         &self,
         thread: &str,
         model: &str,
-    ) -> Result<(Lease<'_>, oneshot::Receiver<Ending>), ConnectionError> {
+    ) -> Result<(Lease<'_>, oneshot::Receiver<Prompted>), ConnectionError> {
         let mut state = self.state.lock().unwrap();
         if let Some(error) = &state.closed {
             return Err(error.clone());
@@ -417,11 +415,17 @@ impl Connection {
             .collect()
     }
 
-    pub async fn prompt_blocks(
+    pub async fn prompt_blocks(&self, thread: &str, blocks: &[PromptBlock]) -> Prompted {
+        let prompted = self.run_prompt(thread, blocks).await;
+        prompted.unwrap_or_else(Prompted::from)
+    }
+
+    /// An error of its own is a prompt that never started, or was never answered for.
+    async fn run_prompt(
         &self,
         thread: &str,
         blocks: &[PromptBlock],
-    ) -> Result<PromptResult, ConnectionError> {
+    ) -> Result<Prompted, ConnectionError> {
         let settings = self.settings(thread)?;
         let input = Self::input(blocks)?;
         let (_lease, end) = self.prompts.begin(thread, &settings.model)?;
@@ -442,10 +446,14 @@ impl Connection {
         // A request still held belongs to the turn that ended: it is refused, not left.
         {
             let _guard = self.permissions.settlement.lock().await;
-            let reason = if answer.is_err() { "closed" } else { "ended" };
+            let reason = if answer.end.is_err() {
+                "closed"
+            } else {
+                "ended"
+            };
             self.permissions.refuse_session(thread, reason);
         }
-        answer
+        Ok(answer)
     }
 
     /// Adds the person's message to the running turn, which then answers for

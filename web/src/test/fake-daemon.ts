@@ -11,6 +11,7 @@ import type { Person, PersonPatch } from '@/api/person'
 import type { Answer } from '@/test/test-app'
 import type { ProviderInput } from '@/api/aylul-profiles'
 import type { HarnessInfo } from '@/api/harnesses'
+import type { ProjectTurns } from '@/api/usage'
 import {
   agentEntry,
   attemptChecksFixture,
@@ -53,6 +54,13 @@ async function saveFakeProvider(request: Request): Promise<Response> {
     if (model.context_window != null && (model.context_window < 1000 || model.context_window > 10000000)) return refuse(`models[${index}].context_window`, 'Context window must be from 1000 to 10000000.')
   }
   return Response.json({ slug: 'fixture-provider', name: input.name ?? input.preset, preset: input.preset, label: input.label, base_url: input.base_url ?? 'https://example.com', models: input.models.map(model => ({ ...model, context_window: model.context_window ?? 200000 })), key_set: false, created_at: 'now', updated_at: 'now' })
+}
+
+/** A usage report's part about the projects when none of them ran a turn. */
+export const noProjectTurns: ProjectTurns = {
+  since: '2026-10-01T08:00:00.000Z',
+  total: { turns: 0, unreported: 0, on_subscription: 0, tokens_in: 0, tokens_out: 0 },
+  by_project: [], by_agent: [], by_session: [],
 }
 
 /** Codex as Core lists it when configured: `read-only` is its only mode. */
@@ -135,7 +143,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'GET /api/aylul/agent-template': { instructions: 'Synthetic bundled agent instructions.' },
     'GET /api/aylul/extensions': { plugins: [], skills: [], mcp: [] },
     ...Object.fromEntries(['work', 'aylul', 'agent-a'].map(slug => [`GET /api/aylul/agents/${slug}/extensions`, { plugins: [], skills: [], mcp: [] }])),
-    'GET /api/aylul/usage': o.usage ?? { by_provider: [], by_model: [] },
+    'GET /api/aylul/usage': o.usage ?? { by_provider: [], by_model: [], project_turns: noProjectTurns },
     // The AYLUL sidebar lists groups on every AYLUL page.
     'GET /api/groups': [],
     'GET /api/me': typeof o.person === 'function' ? o.person : () => Response.json(person),

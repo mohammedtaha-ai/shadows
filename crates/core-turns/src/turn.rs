@@ -32,11 +32,12 @@ use super::{
     model::{ActivityState, FailureStage, OperationId},
     spawn::OnCompleted,
     steer::SteerRequest,
+    store::Heard,
 };
 use core_harness::{Forget, Harness, OpenSession};
 use core_threads::{NewThreadEntry, ThreadEntryKind, ThreadId};
 use shadows_agent::{
-    connection::{ConnectionError, TurnEnd},
+    connection::{ConnectionError, Prompted, TurnEnd},
     events::{AccountLimits, HarnessEvent, LimitCut, TodoListCard, TodoStatus, TurnObservation},
 };
 use std::sync::{
@@ -399,11 +400,15 @@ impl PlannerTurn {
                         }
                     }
                 };
-                let token_usage = answer.as_ref().ok().and_then(|r| r.usage.clone());
-                let answer = answer.map(|r| r.end);
+                let Prompted { end: answer, usage } = answer;
                 while let Ok(event) = rx.try_recv() {
                     accept(&w, &mut collector, &bus, &mut seen, event).await;
                 }
+                let observed = TurnObservation::from_usage(seen.last_usage.as_ref());
+                let heard = Heard {
+                    usage,
+                    model: observed.observed_model.clone(),
+                };
                 PlannerTurn::persist(&w, collector.finish()).await;
                 w.sessions
                     .give_back_events(&w.thread_id, &w.opened, rx)
@@ -471,9 +476,9 @@ impl PlannerTurn {
                     // unavailable.
                     Ok(TurnEnd::Ended) => {
                         let observed = TurnObservation {
-                            token_usage: token_usage.clone(),
+                            token_usage: heard.usage,
                             native_session_id: Some(w.opened.session_id.clone()),
-                            ..TurnObservation::from_usage(seen.last_usage.as_ref())
+                            ..observed
                         };
                         w.store()
                             .mark_operation_completed(
@@ -485,7 +490,7 @@ impl PlannerTurn {
                     }
                     Ok(TurnEnd::Cancelled) if w.cancel_requested.load(Ordering::SeqCst) => {
                         w.store()
-                            .mark_operation_cancelled_with_usage(&w.op_id, token_usage.as_ref())
+                            .mark_operation_cancelled_with_usage(&w.op_id, &heard)
                             .await
                     }
                     Ok(TurnEnd::Cancelled) => {
@@ -494,7 +499,7 @@ impl PlannerTurn {
                                 &w.op_id,
                                 FailureStage::Run,
                                 "the harness cancelled the turn on its own",
-                                token_usage.as_ref(),
+                                &heard,
                             )
                             .await
                     }
@@ -504,7 +509,7 @@ impl PlannerTurn {
                                 &w.op_id,
                                 FailureStage::Run,
                                 &reason,
-                                token_usage.as_ref(),
+                                &heard,
                             )
                             .await
                     }
@@ -515,10 +520,11 @@ impl PlannerTurn {
                             tracing::error!(%error, "planner.dead_adapter_cleanup_failed");
                         }
                         w.store()
-                            .mark_operation_failed(
+                            .mark_operation_failed_with_usage(
                                 &w.op_id,
                                 FailureStage::Run,
                                 "the harness exited during the turn",
+                                &heard,
                             )
                             .await
                     }
@@ -543,7 +549,9 @@ impl PlannerTurn {
                                     account: account.cloned(),
                                 }
                             });
-                        w.store().mark_operation_cut(&w.op_id, &reason, &cut).await
+                        w.store()
+                            .mark_operation_cut(&w.op_id, &reason, &cut, &heard)
+                            .await
                     }
                     Err(error) => {
                         let reason = match error {
@@ -551,7 +559,12 @@ impl PlannerTurn {
                             other => other.to_string(),
                         };
                         w.store()
-                            .mark_operation_failed(&w.op_id, FailureStage::Run, &reason)
+                            .mark_operation_failed_with_usage(
+                                &w.op_id,
+                                FailureStage::Run,
+                                &reason,
+                                &heard,
+                            )
                             .await
                     }
                 };

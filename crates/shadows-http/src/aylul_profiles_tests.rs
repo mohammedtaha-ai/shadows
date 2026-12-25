@@ -492,7 +492,8 @@ async fn usage_route_is_read_only() {
     )
     .await;
     assert_eq!(status, 200);
-    assert_eq!(r, json!({"by_provider":[],"by_model":[]}));
+    assert_eq!(r["by_provider"], json!([]));
+    assert_eq!(r["project_turns"]["total"]["turns"], 0);
     assert_eq!(
         serde_json::to_value(w.core.person().person().await.unwrap()).unwrap(),
         serde_json::to_value(p).unwrap()

@@ -1,7 +1,10 @@
 //! Invocation entry points for transaction-local callers.
 use super::HarnessStore;
-use crate::{Harness, InvocationUsage, InvocationVersions, InvocationView, NewInvocation};
+use crate::{
+    Harness, InvocationRan, InvocationUsage, InvocationVersions, InvocationView, NewInvocation,
+};
 use core_db::StorageError;
+use shadows_agent::policy;
 use sqlx::SqliteConnection;
 use std::collections::HashMap;
 impl Harness {
@@ -56,6 +59,22 @@ impl Harness {
         op: &str,
     ) -> Result<Option<InvocationUsage>, StorageError> {
         HarnessStore::invocation_usage_in(conn, op).await
+    }
+    pub async fn invocation_ran_in(
+        conn: &mut SqliteConnection,
+        op: &str,
+    ) -> Result<Option<InvocationRan>, StorageError> {
+        let Some((model, harness)) = HarnessStore::invocation_model_in(conn, op).await? else {
+            return Ok(None);
+        };
+        let origin = HarnessStore::invocation_origin_in(conn, op).await?;
+        let on_subscription = [policy::CLAUDE_CODE, policy::CODEX].contains(&harness.as_str())
+            && origin.is_some_and(|(_, account, _)| !account.is_empty());
+        Ok(Some(InvocationRan {
+            harness,
+            model,
+            on_subscription,
+        }))
     }
     pub async fn remember_settings_in(
         conn: &mut SqliteConnection,

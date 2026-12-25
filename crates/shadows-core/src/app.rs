@@ -354,7 +354,7 @@ impl AppCore {
         // Recover durable work before grants, sessions or callers can accept new turns.
         let runtime = Runtime::start(storage.clone()).await?;
         let operations = Operations::new(storage.clone());
-        operations.recover(runtime.instance_id()).await?;
+        Turns::recover(&storage, runtime.instance_id()).await?;
         let runtime = Arc::new(runtime);
         // A Planner's grant lives as long as its adapter, and every
         // adapter of an earlier daemon is gone. Before anything is served.
@@ -896,9 +896,7 @@ impl AppCore {
             .map_err(|error| match error {
                 core_runtime::RuntimeError::Storage(error) => error,
             })?;
-        let report = Operations::new(storage)
-            .recover(runtime.instance_id())
-            .await?;
+        let report = Turns::recover(&storage, runtime.instance_id()).await?;
         Ok((runtime, report))
     }
 }

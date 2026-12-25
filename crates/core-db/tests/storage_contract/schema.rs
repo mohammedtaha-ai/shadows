@@ -132,6 +132,8 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "project_mcp",
             "project_mode",
             "project_structure",
+            "project_usage",
+            "project_usage_since",
             "queued_message",
             "run_agent_messages",
             "run_attempt_context",
