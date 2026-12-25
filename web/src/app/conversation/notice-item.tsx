@@ -30,7 +30,8 @@ export function noticeName(card: AgentNotice | null, say: Say<ActivityKey> = eng
 function outcomeWord(outcome: AttemptNotice['outcome'], say: Say<ActivityKey>): string {
   if (outcome === 'stopped') return say('stoppedByYou')
   if (outcome === 'committed') return say('outcomeCommitted')
-  if (outcome === 'running') return say('outcomeRunning')
+  // Core tells of an attempt that has not ended only to pass on its conflict.
+  if (outcome === 'running') return say('outcomeConflict')
   if (outcome === 'failed') return say('outcomeFailed')
   if (outcome === 'interrupted') return say('outcomeInterrupted')
   return outcome
