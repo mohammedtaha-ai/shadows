@@ -58,10 +58,10 @@ export function removeSecret(projectId: string, commandId: string, name: string)
   }))
 }
 
-export function startCommand(projectId: string, command: string, restart: boolean) {
-  return unwrap(client.POST('/api/projects/{id}/environment/runs/{command}', {
-    params: { path: { id: projectId, command } }, body: { restart },
-  }))
+/** `shown` is the digest of a waiting setup script the person was shown: another one is not run. */
+export function startCommand(projectId: string, command: string, restart: boolean, shown?: string) {
+  const body = { restart, ...(shown === undefined ? {} : { setup_digest: shown }) }
+  return unwrap(client.POST('/api/projects/{id}/environment/runs/{command}', { params: { path: { id: projectId, command } }, body }))
 }
 
 export function stopCommand(projectId: string, command: string) {

@@ -6,7 +6,7 @@ import type { SectionGroup } from './sections'
 
 const SECTION_KEYS = {
   account: 'sectionAccount', general: 'sectionGeneral', notifications: 'sectionNotifications', providers: 'sectionProviders', voice: 'sectionVoice', clis: 'sectionClis', agents: 'sectionAgents',
-  'external-agents': 'sectionExternalAgents', code: 'sectionCode', usage: 'sectionUsage', advanced: 'sectionAdvanced',
+  'external-agents': 'sectionExternalAgents', permissions: 'sectionPermissions', code: 'sectionCode', usage: 'sectionUsage', advanced: 'sectionAdvanced',
   window: 'sectionWindow',
 } as const
 const DESKTOP_KEYS = { character: 'sectionCharacter', core: 'sectionCore' } as const

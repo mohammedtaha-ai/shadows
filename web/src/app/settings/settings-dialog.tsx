@@ -14,6 +14,7 @@ import { desktopSettingsSections } from '@/app/desktop'
 import { ProvidersSection } from './sections/providers'
 import { AgentsSection } from './sections/agents'
 import { ExternalAgentsSection } from './sections/external-agents'
+import { LastingPermissions } from '@/app/permissions'
 import { UsageSection } from './sections/usage'
 import { CodeSection } from './sections/code'
 import { VoiceSection } from './sections/voice'
@@ -26,7 +27,7 @@ import { useSectionLabels } from './section-labels'
 // A section with a half-filled form reports it, so nothing but its own Save or Cancel leaves it.
 const CONTENT: Partial<Record<SectionId, ComponentType<{ onUnsavedChange?: (unsaved: boolean) => void }>>> = {
   general: GeneralSection, account: AccountSection, providers: ProvidersSection, clis: ClisSection, agents: AgentsSection,
-  'external-agents': ExternalAgentsSection, usage: UsageSection, code: CodeSection, advanced: AdvancedSection,
+  'external-agents': ExternalAgentsSection, permissions: () => <LastingPermissions />, usage: UsageSection, code: CodeSection, advanced: AdvancedSection,
   window: DesktopPreferencesControls, voice: VoiceSection, notifications: NotificationsSection,
   ...Object.fromEntries(desktopSettingsSections.map(section => [section.id, section.content])),
 }

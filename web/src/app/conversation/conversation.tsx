@@ -50,6 +50,7 @@ import { useActivityVisual } from './use-activity-visual'
 import { useConversation } from './use-conversation'
 import { useSession } from './use-session'
 import { WaitingMessages } from './waiting-messages'
+import { SettingsWithheld } from './waits-for-you'
 import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
 import { useSettingNames } from '@/app/setting-names'
@@ -269,6 +270,7 @@ function Conversation({
           problem={c.stream.problem}
           retry={c.stream.retry}
         />
+        {session.state === 'ready' && session.choices.repository_settings === 'withheld' && <SettingsWithheld projectId={projectId} />}
         <RequestWait pending={c.entries.isPending || c.operationRead.isPending || session.state==='connecting'}
           requestKey={threadId} />
         {c.operationRead.isError && <ErrorLine error={c.operationRead.error} onRetry={c.operationRead.isFetching ? undefined : ()=>void c.operationRead.refetch()}/>}

@@ -1,7 +1,7 @@
 import { capabilities } from '@/desktop'
 import { type DesktopSectionId, visibleDesktopSettingsSections } from '@/app/desktop'
 
-export type SectionId = 'account' | 'general' | 'notifications' | 'providers' | 'voice' | 'clis' | 'agents' | 'external-agents' | 'code' | 'usage' | 'advanced' | 'window' | DesktopSectionId
+export type SectionId = 'account' | 'general' | 'notifications' | 'providers' | 'voice' | 'clis' | 'agents' | 'external-agents' | 'permissions' | 'code' | 'usage' | 'advanced' | 'window' | DesktopSectionId
 export type SectionGroup = 'General' | 'Agents & models' | 'Code' | 'Desktop' | 'More'
 export const GROUPS: readonly SectionGroup[] = ['General', 'Agents & models', 'Code', 'Desktop', 'More']
 
@@ -22,6 +22,7 @@ const SECTIONS: Section[] = [
   { id: 'clis', label: 'Claude Code & Codex', group: 'Agents & models', words: ['cli', 'limits', 'harness'] },
   { id: 'agents', label: 'AYLUL agents', group: 'Agents & models' },
   { id: 'external-agents', label: 'External agents', group: 'Agents & models', words: ['mcp', 'hooks', 'connect'] },
+  { id: 'permissions', label: 'Lasting permissions', group: 'Agents & models', words: ['allow', 'always', 'approve', 'withdraw', 'ask'] },
   { id: 'code', label: 'Index & language servers', group: 'Code', words: ['lsp', 'code'] },
   { id: 'usage', label: 'Usage', group: 'More', words: ['tokens', 'cost'] },
   { id: 'advanced', label: 'Advanced', group: 'More', words: ['daemon', 'reset', 'layout'] },

@@ -65,6 +65,7 @@ export function RunPanel({ context: { projectId }, state, onState }: PanelProps<
   const shown = commands.find(command => command.id === state?.command)
     ?? commands.find(command => live.runs[command.id]?.state === 'running') ?? commands[0]!
   const run = live.runs[shown.id]
+  const unread = shown.id === SETUP && environment.data.setup_waits !== undefined && run?.state !== 'running'
   return (
     <section aria-label={t('projectCommands')} className="flex min-h-0 flex-1 flex-col">
       <div role="tablist" aria-label={t('commands')} className="flex shrink-0 gap-1 overflow-x-auto border-b border-border p-2">
@@ -81,8 +82,11 @@ export function RunPanel({ context: { projectId }, state, onState }: PanelProps<
       </div>
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 px-3 py-2">
         <div className="flex items-center gap-3"><RunState run={run} /><RunAddress run={run} /></div>
-        <RunControls projectId={projectId} command={shown.id} name={shown.name} run={run} />
+        {!unread && <RunControls projectId={projectId} command={shown.id} name={shown.name} run={run} />}
       </header>
+      {unread && <p className="flex flex-wrap items-center gap-x-2 px-3 pb-2 text-xs">{t('setupReadFirst')}
+        <Link to="/projects/$projectId/settings" params={{ projectId }} search={{ section: 'environment' }}
+          className="font-medium text-accent-line hover:underline">{t('setupRead')}</Link></p>}
       <Output key={shown.id} lines={live.lines[shown.id] ?? []} />
       <footer className="flex shrink-0 justify-end border-t border-border p-2">{settings}</footer>
     </section>

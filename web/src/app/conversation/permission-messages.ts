@@ -1,6 +1,7 @@
 import { defineMessages } from '@/i18n'
 
-/** What the agents' known permission options do, in the page's words, with how long each holds. */
+/** What the agents' known permission options do, in the page's words, with how long each holds, and
+ * the names of what a request tells beside its title. */
 export const permissionMessages = defineMessages({
   en: {
     onceAnswer: 'For this request only:',
@@ -15,6 +16,19 @@ export const permissionMessages = defineMessages({
     alwaysSimilar: 'Always allow similar commands',
     alwaysRead: 'Always allow reading from {what}',
     alwaysAccess: 'Always allow access to {what}',
+    commandsAndAccess: 'Always allow {what} commands, and access to {where} until this session ends',
+    detailSays: 'It says',
+    detailWhy: 'Why you are asked',
+    detailKind: 'Kind',
+    detailServer: 'From the server',
+    detailTargets: 'It names',
+    kindRead: 'Reading',
+    kindEdit: 'Editing files',
+    kindDelete: 'Deleting',
+    kindMove: 'Moving files',
+    kindSearch: 'Searching',
+    kindExecute: 'Running a command',
+    kindFetch: 'Fetching from the web',
     sessionReads: 'Allow every read',
     sessionEdits: 'Allow every edit',
     sessionReadsIn: 'Allow reading from {what}',
@@ -40,6 +54,19 @@ export const permissionMessages = defineMessages({
     alwaysSimilar: 'اسمح دائمًا بالأوامر المشابهة',
     alwaysRead: 'اسمح دائمًا بالقراءة من {what}',
     alwaysAccess: 'اسمح دائمًا بالوصول إلى {what}',
+    commandsAndAccess: 'اسمح دائمًا بأوامر {what}، وبالوصول إلى {where} حتى تنتهي هذه الجلسة',
+    detailSays: 'يقول الوكيل',
+    detailWhy: 'سبب سؤالك',
+    detailKind: 'النوع',
+    detailServer: 'من الخادم',
+    detailTargets: 'يذكر',
+    kindRead: 'قراءة',
+    kindEdit: 'تعديل ملفات',
+    kindDelete: 'حذف',
+    kindMove: 'نقل ملفات',
+    kindSearch: 'بحث',
+    kindExecute: 'تشغيل أمر',
+    kindFetch: 'جلب من الويب',
     sessionReads: 'اسمح بكل قراءة',
     sessionEdits: 'اسمح بكل تعديل',
     sessionReadsIn: 'اسمح بالقراءة من {what}',

@@ -5,6 +5,7 @@ import { getRouteApi, useLocation } from '@tanstack/react-router'
 import { useState } from 'react'
 import { refusedByClash } from '@/api/runs'
 import { planQuery } from '@/api/workflows'
+import { TaskWaits } from '@/app/conversation'
 import { useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { ReadLine } from '../read-line'
@@ -72,6 +73,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
       <div className="mx-auto w-full max-w-5xl px-4 pb-3 empty:hidden sm:px-8">
         <ReadLine read={run} reading={t('taskLoading')} unread={t('taskUnread')} />
       </div>
+      {!run.data.done && <div className="mx-auto w-full max-w-5xl empty:hidden sm:px-2"><TaskWaits projectId={projectId} claude={run.data.executor?.harness !== 'codex'} /></div>}
       <SplitPanel projectId={projectId} plan={plan.data} task={planTask} run={run.data} />
       <SavedAttempts attempts={all} onOpen={id => { setSelected(id); setTab('Run') }} />
       <div className="border-b border-border"><div role="tablist" className="mx-auto w-full max-w-5xl px-4 sm:px-8 flex gap-1">

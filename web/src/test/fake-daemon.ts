@@ -10,7 +10,8 @@ import type { Operation, ThreadEntry } from '@/api/threads'
 import type { Person, PersonPatch } from '@/api/person'
 import type { Answer } from '@/test/test-app'
 import type { ProviderInput } from '@/api/aylul-profiles'
-import type { HarnessInfo } from '@/api/harnesses'
+import type { EnvironmentView } from '@/api/environment'
+import type { HarnessInfo, SignIn } from '@/api/harnesses'
 import type { ProjectTurns } from '@/api/usage'
 import {
   agentEntry,
@@ -61,6 +62,17 @@ export const noProjectTurns: ProjectTurns = {
   since: '2026-10-01T08:00:00.000Z',
   total: { turns: 0, unreported: 0, on_subscription: 0, tokens_in: 0, tokens_out: 0 },
   by_project: [], by_agent: [], by_session: [],
+}
+
+/** A program that holds a sign-in, with no turn yet that shows whether it works. */
+const signedInBefore: { account: null; sign_in: SignIn } = {
+  account: null, sign_in: { state: 'unknown', stored: true, how: null, worked_at: null, refused_at: null },
+}
+
+/** A project that saved nothing of what it needs to run. */
+export const noEnvironment: EnvironmentView = {
+  revision: 0, source: 'empty', platform: 'windows', secrets_available: true, secrets: [], missing_secrets: [], kept_from_agents: [], runs: [],
+  content: { commands: [], dev_url: null, secret_names: [], variables: [], setup: { linux: null, macos: null, windows: null } },
 }
 
 /** Codex as Core lists it when configured: `read-only` is its only mode. */
@@ -181,6 +193,11 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
         { id: 'fake-tiny', label: 'Fake tiny', description: null, efforts: [] },
       ],
     },
+    'GET /api/harnesses/claude-code/account': signedInBefore,
+    'GET /api/harnesses/codex/account': signedInBefore,
+    'GET /api/harnesses/permissions': { permissions: [], unread: [] },
+    'GET /api/projects/p1/repository-settings': { digest: null, accepted: false, refused: false, files: [] },
+    'GET /api/projects/p1/environment': noEnvironment,
     'GET /api/projects': () => Response.json([project]),
     'GET /api/projects/p1/threads': [threadFixture],
     'GET /api/projects/p1/conversation-roles': conversationRolesFixture,

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import { projectsQuery } from '@/api/projects'
 import { EnvironmentSettings } from '@/app/environment'
+import { ProjectPermissions } from '@/app/permissions'
 import { WorkSettings } from '@/app/works'
 import { StructureSettings } from '@/app/structure/structure-settings'
 import { AgentSettings } from './agent-settings'
@@ -52,6 +53,7 @@ export function ProjectSettings() {
             />
           )}
           {shown === 'work' && <WorkSettings key={`work-${projectId}`} projectId={projectId} />}
+          {shown === 'permissions' && <ProjectPermissions key={`permissions-${projectId}`} projectId={projectId} />}
           {shown === 'environment' && <EnvironmentSettings key={`environment-${projectId}`} projectId={projectId} />}
           {shown === 'structure' && <StructureSettings key={`structure-${projectId}`} projectId={projectId} />}
           {shown === 'modes' && project !== undefined && <ProjectModes key={`modes-${projectId}`} project={project} />}

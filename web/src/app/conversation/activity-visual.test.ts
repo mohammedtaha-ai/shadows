@@ -38,7 +38,7 @@ it('maps the newest finished turn and keeps the rest quiet', () => {
 
 it('matches a permission only in its own thread and request, and for its own turn', () => {
   const asked = { ...entryOfKind('p1', 'PermissionAsked', 'Run it'), card: { request_id: 'r1' } }
-  const request = { request_id: 'r1', thread_id: 't1', agent: 'work', title: 'Run it', options: [], asked_at: '2026-11-01T12:00:00Z' }
+  const request = { project_id: 'p1', details: {}, request_id: 'r1', thread_id: 't1', agent: 'work', title: 'Run it', options: [], asked_at: '2026-11-01T12:00:00Z' }
   expect(matchingPermission(asked, [request])).toBe(request)
   expect(matchingPermission(asked, [{ ...request, thread_id: 't2' }])).toBeUndefined()
   expect(matchingPermission(asked, [{ ...request, request_id: 'r2' }])).toBeUndefined()

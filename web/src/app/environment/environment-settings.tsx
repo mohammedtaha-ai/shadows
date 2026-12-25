@@ -15,6 +15,7 @@ import { ErrorLine } from '../error-line'
 import { commandText, readCommand } from './command-text'
 import { RunAddress, RunControls, RunState } from './run-controls'
 import { Secrets } from './secrets'
+import { WaitingSetup } from './waiting-setup'
 import { useMessages } from '@/i18n'
 import { environmentMessages } from './messages'
 
@@ -71,6 +72,7 @@ function Editor({ projectId, view, live }: { projectId: string; view: Environmen
   const [draft, setDraft] = useState<{ from: number; content: Content } | null>(null)
   const [platform, setPlatform] = useState<Platform>(view.platform as Platform)
   const attempt = useRef<Attempt | null>(null)
+  const setupBox = useRef<HTMLTextAreaElement>(null)
   const content = draft?.content ?? whole(view.content)
   const edit = (change: Partial<Content>) => setDraft({ from: draft?.from ?? view.revision, content: { ...content, ...change } })
   const save = useMutation({
@@ -141,6 +143,9 @@ function Editor({ projectId, view, live }: { projectId: string; view: Environmen
         </div>
       )}
       {view.file_error != null && <p role="alert" dir="auto" className="text-xs text-destructive-foreground">{view.file_error}</p>}
+      <WaitingSetup projectId={projectId} blocked={unsaved} change={
+        <Button type="button" size="sm" variant="outline" onClick={() => { setPlatform(view.platform as Platform); setupBox.current?.focus() }}>{t('setupChange')}</Button>
+      } />
 
       <Section title={t('commands')} about={t('commandsAbout')}
         action={<Button size="sm" variant="outline" onClick={() => edit({ commands: [...content.commands, {
@@ -191,7 +196,8 @@ function Editor({ projectId, view, live }: { projectId: string; view: Environmen
       )}
 
       <Section title={t('setup')} about={t('setupAbout')}
-        action={hasScript ? <div className="flex items-center gap-2"><RunState run={live.runs[SETUP]} />
+        // One that waits is run from where it is shown.
+        action={hasScript && (view.setup_waits === undefined || live.runs[SETUP]?.state === 'running') ? <div className="flex items-center gap-2"><RunState run={live.runs[SETUP]} />
           <RunControls projectId={projectId} command={SETUP} name={t('setup')} run={live.runs[SETUP]} disabled={unsaved} /></div> : undefined}
       >
         <div role="tablist" aria-label={t('operatingSystem')} className="flex gap-1">
@@ -200,7 +206,7 @@ function Editor({ projectId, view, live }: { projectId: string; view: Environmen
               onClick={() => setPlatform(id)}>{label}{id === view.platform && ` (${t('thisMachine')})`}</Button>
           ))}
         </div>
-        <textarea dir="ltr" aria-label={t('setupScriptFor', { platform })} rows={5} spellCheck={false}
+        <textarea ref={setupBox} dir="ltr" aria-label={t('setupScriptFor', { platform })} rows={5} spellCheck={false}
           className="w-full rounded-lg border border-input bg-input-background p-2.5 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           placeholder={platform === 'windows' ? 'npm ci' : 'npm ci\nnpm run db:migrate'} value={content.setup[platform] ?? ''}
           onChange={event => edit({ setup: { ...content.setup, [platform]: event.target.value || null } })} />

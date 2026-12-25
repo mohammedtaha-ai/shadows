@@ -18,6 +18,19 @@ export function harnessCatalogQuery(kind: string) {
   })
 }
 
+/** `stored` is what the CLI says it holds, which is no proof that it works: `signed_in` needs a turn the
+ * provider answered on it. */
+export type SignIn = components['schemas']['SignIn']
+
+/** Whether the CLI is signed in, asked of the CLI itself: slower than the list, so never part of it. */
+export function harnessAccountQuery(kind: string) {
+  return queryOptions({
+    queryKey: ['harnesses', 'account', kind],
+    queryFn: () => unwrap(client.GET('/api/harnesses/{kind}/account', { params: { path: { kind } } })),
+    retry: false,
+  })
+}
+
 export function catalogUnavailable(error: unknown): boolean {
   return error instanceof ApiError && error.problem.kind === 'daemon' && error.problem.code === 'HARNESS_UNAVAILABLE'
 }

@@ -3,6 +3,7 @@
 # chooser with a CLI choice, each role's instructions and access), Where agents write (app/works),
 # Environment (app/environment), General
 # (project removal), allowed modes and code links.
+# `permissions` (app/permissions) says what the project may do without asking.
 # Each mounted section is keyed by project. Search keys: section, agent_role, cli, panel (see navigation).
 
 name: web-project-settings

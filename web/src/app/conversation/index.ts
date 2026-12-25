@@ -13,3 +13,4 @@ export { initialTurnState, runningTurn, turnReducer } from './turn-state'
 
 export { StopExecutor } from './stop-executor'
 export { StopNote, type StoppedBy } from './stop-note'
+export { TaskWaits } from './waits-for-you'

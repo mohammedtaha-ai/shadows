@@ -176,6 +176,17 @@ permissions:
   answer: "answerPermission(threadId, requestId, optionId, commandId) forwards one button choice to the generated POST route"
   refresh: "invalidatePermissions reconciles the live list after answers, settled/not-found errors and project PermissionsChanged events"
 
+standing_permissions:
+  owner: standing-permissions.ts
+  query: "standingPermissionsQuery; GET /api/harnesses/permissions; ['standing-permissions']; asked again every 5 s only while a withdrawn one still ends"
+  withdraw: "withdrawPermission(id, commandId) -> Promise<void>; DELETE /api/harnesses/permissions/{id}"
+
+repository_settings:
+  owner: repository-settings.ts
+  query: "repositorySettingsQuery(projectId); GET /api/projects/{id}/repository-settings"
+  answer: "answerRepositorySettings(projectId, commandId, digest, refuse); `digest` is the one shown, and Core answers SETTING_NOT_OFFERED when the files are others by now. saveRepositorySettingsAnswer writes the answer and asks the standing permissions again"
+  waits: "settingsWait(settings) -> boolean; true while they are neither accepted nor refused"
+
 questions:
   owner: questions.ts
   read: "readQuestionCard(card) -> QuestionCard | null; a PersonQuestion entry's card { question_id, thread_id, question, options[].label, chosen }, null when unreadable"

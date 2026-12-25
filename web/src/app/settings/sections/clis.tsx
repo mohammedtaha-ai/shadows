@@ -1,13 +1,14 @@
-// One job: the command lines Shadows runs agents on: which are ready, why one is not, and what is left of the account's limits.
+// One job: the command lines Shadows runs agents on: which are ready, why one is not, whether its sign-in works, and what is left of the account's limits.
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { cn } from 'cn'
-import { harnessesQuery, modeLabel } from '@/api/harnesses'
+import { harnessAccountQuery, harnessesQuery, modeLabel } from '@/api/harnesses'
 import { LimitBars } from '@/app/conversation/context-ring'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { toLimits } from '@/stream'
 import { ErrorLine } from '../../error-line'
+import { useMoment } from '../../moment'
 import { useMessages } from '@/i18n'
 import { settingsMessages } from '../messages'
 import { useSettingNames } from '@/app/setting-names'
@@ -32,6 +33,7 @@ export function ClisSection() {
               </span>
             </div>
             {harness.reason !== null && <p dir="auto" className="text-start text-sm text-muted-foreground">{harness.reason}</p>}
+            {harness.available && (harness.kind === 'claude-code' || harness.kind === 'codex') && <SignIn kind={harness.kind} />}
             {harness.initial_mode !== null && <p className="text-xs text-muted-foreground">{t('cliStartsIn', { mode: names.name('mode', harness.initial_mode, modeLabel(harness, harness.initial_mode)) })}</p>}
             {harness.limits !== null && <LimitBars limits={toLimits(harness.limits)} now={now} />}
             {(harness.kind === 'claude-code' || harness.kind === 'codex') && <Link to="/extensions" search={{ cli: harness.kind }}
@@ -41,4 +43,21 @@ export function ClisSection() {
       </ul>
     </div>
   )
+}
+
+/** The CLI holding a sign-in is no proof that it works; only a turn the provider answered is. */
+function SignIn({ kind }: { kind: string }) {
+  const t = useMessages(settingsMessages)
+  const moment = useMoment()
+  const account = useQuery(harnessAccountQuery(kind))
+  if (account.error !== null) return <ErrorLine error={account.error} onRetry={account.isFetching ? undefined : () => void account.refetch()} />
+  if (account.data === undefined) return <p role="status" className="text-xs text-muted-foreground">{t('signInAsking')}</p>
+  const { state, stored, how: by, worked_at: worked, refused_at: refused } = account.data.sign_in
+  const how = by === null ? '' : t(({ subscription: 'howSubscription', api_key: 'howApiKey', elsewhere: 'howElsewhere' } as const)[by])
+  const said = state === 'signed_out' ? t('signedOut')
+    : stored !== true ? t('signInUnsaid')
+    : refused !== null ? t('signInRefused', { how, time: moment(refused) })
+    : state === 'signed_in' && worked !== null ? t('signInWorks', { how, time: moment(worked) })
+    : t('signInUnproved', { how })
+  return <p className={cn('text-sm', (state === 'signed_out' || refused !== null) && 'text-warning')}>{said}</p>
 }

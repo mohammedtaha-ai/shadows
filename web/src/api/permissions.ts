@@ -2,6 +2,8 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query'
 import { client, unwrap } from './transport'
 import type { components } from './schema'
 
+/** What a program told of the action beside its title; a thing it did not send is absent. */
+export type PermissionDetails = components['schemas']['PermissionDetails']
 export type WaitingPermission = components['schemas']['WaitingPermission']
 type PermissionAnswer = components['schemas']['PermissionAnswer']
 const permissionKeys = { waiting: () => ['aylul-permissions'] }

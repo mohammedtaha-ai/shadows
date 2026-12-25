@@ -88,14 +88,15 @@ boundaries do not exempt their sources from the other architecture rules.
 | `shared` | `app/text-direction.ts, app/error-line.tsx, app/error-line.test.tsx, app/error-sentences.ts, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/work-facts.tsx, app/proof-messages.ts, app/task-state-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/role-icon.test.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/focus-return.ts, app/kept-edits.ts, app/open-file.ts, app/file-path.tsx, app/places-in-text.ts, app/places-in-text.test.ts, app/first-change.ts, app/sentence.tsx, app/system-words.tsx, app/setting-names.ts, app/setting-names-messages.ts, app/card-message.ts, app/card-message-form.tsx, app/decline.tsx, app/decline.test.tsx, app/decline-messages.ts` | `app/text-direction.ts, app/error-line.tsx, app/read-line.tsx, app/moment.ts, app/task-state.ts, app/task-state-mark.tsx, app/task-name.tsx, app/work-facts.tsx, app/proof-messages.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts, app/shared-messages.ts, app/tasks-messages.ts, app/design-messages.ts, app/stored-flag.ts, app/kept-words.ts, app/focus-return.ts, app/kept-edits.ts, app/open-file.ts, app/file-path.tsx, app/first-change.ts, app/places-in-text.ts, app/sentence.tsx, app/system-words.tsx, app/setting-names.ts, app/card-message.ts, app/card-message-form.tsx, app/decline.tsx` | `-` | `api, stream, ui, i18n, home` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation, i18n` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared, project, i18n, home` |
-| `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/turn-stop-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, i18n, voice, page-marks` |
+| `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/turn-stop-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx, app/conversation/permission-words.ts` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, i18n, voice, page-marks` |
 | `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx, app/design/waiting-item.ts` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows, conversation, home, project, structure, i18n` |
 | `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows, project, i18n, home` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents, i18n` |
 | `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared, i18n` |
-| `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation, environment, structure, works, i18n` |
+| `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation, environment, permissions, structure, works, i18n` |
+| `permissions` | `app/permissions/**` | `app/permissions/index.ts` | `app/permissions/contract.yaml` | `api, ui, shared, conversation, environment, i18n` |
 | `structure` | `app/structure/**` | `app/structure/index.ts, app/structure/structure-settings.tsx` | `app/structure/contract.yaml` | `api, ui, shared, i18n` |
-| `settings` | `app/settings/**` | `app/settings/index.ts` | `app/settings/contract.yaml` | `api, ui, shared, desktop, agents, desktop-ui, navigation, news, conversation, stream, i18n, voice` |
+| `settings` | `app/settings/**` | `app/settings/index.ts` | `app/settings/contract.yaml` | `api, ui, shared, desktop, agents, desktop-ui, navigation, news, conversation, permissions, stream, i18n, voice` |
 | `sidebar` | `app/sidebar/**` | `app/sidebar/index.ts` | `app/sidebar/contract.yaml` | `api, ui, shared, desktop, stream, agents, groups, new-project, workflows, navigation, desktop-ui, command-palette, shortcuts, home, project, i18n` |
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation, i18n, voice` |
 | `workflows` | `app/workflows/**` | `app/workflows/index.ts, app/workflows/plan-state.ts, app/workflows/plan-page.tsx, app/workflows/plan-map.tsx, app/workflows/flow-theme.ts` | `app/workflows/contract.yaml` | `api, ui, shared, stream, agreements, i18n` |
@@ -131,6 +132,7 @@ above.
 - `web/src/app/project-state`
 - `web/src/app/new-project`
 - `web/src/app/project-settings`
+- `web/src/app/permissions`
 - `web/src/app/navigation`
 - `web/src/app/news`
 - `web/src/app/shortcuts`
@@ -269,6 +271,8 @@ it is that folder's `contract.yaml`.
 | `web/src/api/questions.test.ts` | Question transport checks | `web/src/api/contract.yaml` |
 | `web/src/api/permissions.ts` | Waiting permission transport | `web/src/api/contract.yaml` |
 | `web/src/api/permissions.test.ts` | Permission transport checks | `web/src/api/contract.yaml` |
+| `web/src/api/standing-permissions.ts` | Permissions that are not asked about again, with withdrawing one | `web/src/api/contract.yaml` |
+| `web/src/api/repository-settings.ts` | What a project's own files want started, with the person's answer to it | `web/src/api/contract.yaml` |
 | `web/src/api/standing.ts` | The one reading of how every project stands | `web/src/api/contract.yaml` |
 | `web/src/app/conversation/background-tasks.tsx` | Background task side panel | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/background-tasks.test.tsx` | Background task interaction test | `web/src/app/conversation/contract.yaml` |
@@ -281,6 +285,19 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/permission-answer.tsx` | Shared permission option submission | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/permission-words.ts` | The page's words for the options the agents' adapters are known to send | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/permission-messages.ts` | Bilingual words of those options, with what each group covers | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/permission-details.tsx` | What a permission request is really about, as its program told it | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/waits-for-you.tsx` | Where work goes on without something that waits for the person's answer | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/waits-for-you.test.tsx` | When that line stands, for a conversation or a task | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/conversation/waits-messages.ts` | Bilingual words of that line | `web/src/app/conversation/contract.yaml` |
+| `web/src/app/permissions/index.ts` | Expose app/permissions public capabilities | `web/src/app/permissions/contract.yaml` |
+| `web/src/app/permissions/lasting.tsx` | Every permission that is not asked about again, with taking one back | `web/src/app/permissions/contract.yaml` |
+| `web/src/app/permissions/lasting-messages.ts` | Bilingual words of that list | `web/src/app/permissions/contract.yaml` |
+| `web/src/app/permissions/lasting.test.tsx` | What the list says, with what withdrawing does | `web/src/app/permissions/contract.yaml` |
+| `web/src/app/permissions/repository.tsx` | What a project's own files want started, with a yes or no to exactly that | `web/src/app/permissions/contract.yaml` |
+| `web/src/app/permissions/repository-messages.ts` | Bilingual words of what those files ask for | `web/src/app/permissions/contract.yaml` |
+| `web/src/app/permissions/repository.test.tsx` | What the person reads before a yes, with what each answer sends | `web/src/app/permissions/contract.yaml` |
+| `web/src/app/permissions/project-permissions.tsx` | What one project may do without asking | `web/src/app/permissions/contract.yaml` |
+| `web/src/app/permissions/messages.ts` | Bilingual headings of that page | `web/src/app/permissions/contract.yaml` |
 | `web/src/app/conversation/permission-answer.test.tsx` | Shared permission option submission checks | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/composer-surface.tsx` | Shared composer chrome | `web/src/app/conversation/contract.yaml` |
 | `web/src/app/conversation/permission-card.test.tsx` | Permission request interaction checks | `web/src/app/conversation/contract.yaml` |
@@ -904,6 +921,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/environment/run-controls.tsx` | Start, restart or stop one command beside how it stands | `web/src/app/environment/run-panel.tsx` |
 | `web/src/app/environment/run-panel.tsx` | The project's running commands in the side panel | `web/src/app/environment/run-panel.tsx` |
 | `web/src/app/environment/secrets.tsx` | A project's secrets, named beside a field that only writes | `web/src/app/environment/environment-settings.tsx` |
+| `web/src/app/environment/waiting-setup.tsx` | A setup script an agent wrote, with the person's answer to it | `web/src/app/environment/environment-settings.tsx` |
+| `web/src/app/environment/waiting-setup.test.tsx` | What each answer to that script sends | `web/src/app/environment/environment-settings.tsx` |
 | `web/src/app/extensions/add-ons-page.tsx` | The add-ons Shadows ships, switched on for each role | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/extension-import.tsx` | Imports an extension from a folder or a repository | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/extension-list.tsx` | One kind of extension in the library | `web/src/app/extensions/contract.yaml` |

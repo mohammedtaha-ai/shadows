@@ -10,6 +10,7 @@ import { ErrorLine } from '../error-line'
 import { useMoment } from '../moment'
 import { conversationMessages } from './conversation-messages'
 import { useFocusReturn } from '../focus-return'
+import { PermissionDetails } from './permission-details'
 import { permissionMessages } from './permission-messages'
 import { type Holds, useOptionWords } from './permission-words'
 
@@ -102,6 +103,7 @@ export function PermissionAnswer({ request, agent, children }: {
         </p>
       </div>}
       {children}
+      {waiting && request.details && <PermissionDetails details={request.details} />}
       {waiting && GROUPS.map(group => {
         const offered = options.filter(option => holds(option) === group)
         if (offered.length === 0) return null

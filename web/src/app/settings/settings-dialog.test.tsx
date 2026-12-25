@@ -35,7 +35,7 @@ describe('settings', () => {
     await openSettings(app)
     await until(() => document.querySelector('[role="dialog"]') !== null)
     const nav = document.querySelector('nav[aria-label="Settings sections"]')
-    expect([...nav!.querySelectorAll('h2, button')].map(element => element.textContent).join(' ')).toBe('General Appearance & language Account Notifications Agents & models Providers Voice Claude Code & Codex AYLUL agents External agents Code Index & language servers Desktop Window & startup AYLUL character Local Core More Usage Advanced')
+    expect([...nav!.querySelectorAll('h2, button')].map(element => element.textContent).join(' ')).toBe('General Appearance & language Account Notifications Agents & models Providers Voice Claude Code & Codex AYLUL agents External agents Lasting permissions Code Index & language servers Desktop Window & startup AYLUL character Local Core More Usage Advanced')
   })
 
   it('Escape closes the dialog and keeps the page', async () => {

@@ -27,6 +27,9 @@ const KNOWN: readonly Known[] = [
   { kind: 'allow_always', name: /^(?:yes, and don't ask again for|always allow) (?<what>.+)$/i, holds: 'project', say: 'always' },
   { kind: 'allow_always', name: /^yes, allow reading from (?<what>.+) from this project$/i, holds: 'project', say: 'alwaysRead' },
   { kind: 'allow_always', name: /^yes, and always allow access to (?<what>.+) from this project$/i, holds: 'project', say: 'alwaysAccess' },
+  // Claude Code writes the command into the project's file and keeps the folder in the session.
+  { kind: 'allow_always', name: /^yes, and allow access to (?<where>.+?) and (?<what>.+) commands$/i, holds: 'project', say: 'commandsAndAccess' },
+  { kind: 'allow_always', name: /^yes, and allow (?<where>.+?) access and (?<what>.+) commands$/i, holds: 'project', say: 'commandsAndAccess' },
   { kind: 'allow_always', name: /^yes, during this session$/i, holds: 'session', say: 'sessionReads' },
   { kind: 'allow_always', name: /^yes, allow all edits during this session$/i, holds: 'session', say: 'sessionEdits' },
   { kind: 'allow_always', name: /^yes, allow reading from (?<what>.+) during this session$/i, holds: 'session', say: 'sessionReadsIn' },
@@ -52,8 +55,8 @@ export function useOptionWords(): (name: string, kind?: string) => { text: strin
       const { say, holds } = known
       if (say === 'allowOnce' || say === 'rejectOnce' || say === 'allowAlways' || say === 'rejectAlways') return { text: t(say), holds }
       // A command, a path or a host reads left to right inside either language.
-      const what = found.groups?.what
-      return { text: own(say, what === undefined ? undefined : { what: `\u2066${what}\u2069` }), holds }
+      const named = Object.entries(found.groups ?? {}).map(([name, what]) => [name, `\u2066${what}\u2069`])
+      return { text: own(say, Object.fromEntries(named)), holds }
     }
     return null
   }
