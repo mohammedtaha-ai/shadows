@@ -47,6 +47,7 @@ fn agent(name: &str) -> AgentInput {
         description: None,
         instructions: None,
         outfit: None,
+        engine: None,
         name: name.into(),
         provider: "provider".into(),
         default_model: "model-a".into(),

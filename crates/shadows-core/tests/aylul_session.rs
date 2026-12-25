@@ -115,6 +115,7 @@ fn agent(name: &str) -> AgentInput {
         description: None,
         instructions: None,
         outfit: None,
+        engine: None,
         name: name.into(),
         provider: "test-2".into(),
         default_model: "fake-large".into(),

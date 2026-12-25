@@ -65,7 +65,7 @@ impl Providers {
             headers.remove(name);
         }
         let unusable = || ProvidersError::KeyMissing(slug.into());
-        let anthropic = provider.base_url.trim_end_matches('/') == "https://api.anthropic.com";
+        let anthropic = provider.is_anthropic();
         // Anthropic takes its API keys in `x-api-key` alone; the others document a bearer token,
         // and a gateway of the person's own may read either.
         if anthropic || Self::preset_at(&provider.base_url).is_none() {

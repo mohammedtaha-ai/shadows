@@ -184,6 +184,26 @@ const EXECUTOR_TOOLS: [&str; 13] = [
 /// A reader of one area while a project is taken in: it asks the index and reports.
 const READER_TOOLS: [&str; 3] = ["area_report", "code_where", "code_outline"];
 
+/// The person's assistant looks at any project and changes none.
+const ASSISTANT_TOOLS: [&str; 16] = [
+    "projects",
+    "project_state",
+    "workspace_get",
+    "workflow_list",
+    "workflow_get",
+    "task_get",
+    "task_runs",
+    "task_checks",
+    "task_diff",
+    "task_file",
+    "plan_usage",
+    "decision_list",
+    "design_elements",
+    "project_files",
+    "code_where",
+    "code_outline",
+];
+
 impl Grants {
     pub fn designer_tools(origin: core_threads::DesignOrigin) -> &'static [&'static str] {
         match origin {
@@ -224,6 +244,7 @@ impl Grants {
             GrantKind::Project => &PROJECT_TOOLS,
             GrantKind::Executor => &EXECUTOR_TOOLS,
             GrantKind::Reader => &READER_TOOLS,
+            GrantKind::Assistant => &ASSISTANT_TOOLS,
             GrantKind::Designer => &[
                 "design_session_report",
                 "design_session_transcript",

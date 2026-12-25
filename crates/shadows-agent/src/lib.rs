@@ -1,5 +1,6 @@
 mod account;
 pub mod acp;
+pub mod assistant;
 pub mod choices;
 pub mod claude;
 pub mod codex;

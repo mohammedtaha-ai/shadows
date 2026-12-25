@@ -9,7 +9,12 @@ run by Shadows core inside the same product daemon and database, shown in the
 Shadows web client. Hermes is no longer AYLUL's brain. The order of work is in
 [brain §6](specs/2026-10-19-aylul-claude-code-brain-design.md#6-decided-by-mohammed).
 
+2026-12-25 direction: an agent chooses its engine. Beside Claude Code there is
+Shadows' own, which talks to the model itself and reads the person's projects;
+the live call, memory and planning are built on it.
+
 Specs (one owner per decision):
+- [Assistant engine design](specs/2026-12-25-assistant-engine-design.md): Shadows' own engine and what is built on it next. Slice 1 is built.
 - [Brain design](specs/2026-10-19-aylul-claude-code-brain-design.md): the brain, providers and agents. Built on main (PRs #35-#37).
 - [Agents and panel design](specs/2026-11-01-aylul-agents-and-panel-design.md): agent instructions, MCP tools, outfits, the panel and permission requests. Built (PR #49, `b40e077b`).
 - [Desktop and companion design](native/specs/2026-10-20-aylul-desktop-web-companion-design.md): shared web main, automatic local Core startup, and a character bound to a changeable agent. Built on main (PRs #38, #39).

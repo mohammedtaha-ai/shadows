@@ -55,6 +55,7 @@ servers through `shadows-lsp`, and what each file defines through `shadows-index
 | `shadows-mcp` | Shadows' MCP server at `/mcp` |
 | `shadows-core` | The application. SQLite lives here only, in `db/` and the stores. |
 | `shadows-agent` | The AI subprocess harness (the ACP `Connection`) |
+| `shadows-assistant` | AYLUL's own engine: an ACP agent the daemon starts as `shadows assistant` |
 | `codebase` | The code service: a project's file list, symbol index and language servers |
 | `shadows-index` | What one source file defines, by grammar. No database, no project. |
 | `shadows-lsp` | One language server's process and its requests (through `shadows-process`) |

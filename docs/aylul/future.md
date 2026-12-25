@@ -16,7 +16,7 @@ written beyond the vision). A feature leaves this list when it is delivered.
 | [Embedded desktop browser](#embedded-desktop-browser) | After interactive Mockups, test a running project beside the conversation and compare it with the approved design. | next | [current direction](./vision.md#current-direction-2026-10-19) |
 | Work profile | Watches the agents through hooks, explains their work, alerts. Sessions, requests and refusal rules for Claude Code are built ([hook design](native/specs/2026-10-13-aylul-hook-laptop-design.md)); explaining and alerting are not | next | [current direction](./vision.md#current-direction-2026-10-19) |
 | Personal profile | Email, YouTube and personal preferences | idea | [current direction](./vision.md#current-direction-2026-10-19) |
-| Voice | Speech in and out, separate from the reasoning model, falls back to text | idea | [vision §14](./vision.md#14-voice-must-be-decoupled-from-reasoning) |
+| Live call | A model that listens and speaks at once, with the assistant engine doing the work behind it | planned: slice 2 | [assistant engine §4](specs/2026-12-25-assistant-engine-design.md#4-what-comes-next) |
 
 ### Embedded desktop browser
 

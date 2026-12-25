@@ -54,7 +54,7 @@ impl Runs {
         grant: &Grant,
         workflow: &WorkflowId,
     ) -> Result<PlanUsage, RunsError> {
-        let plan = self.planner_plan(grant, workflow).await?;
+        let plan = self.seen_plan(grant, workflow).await?;
         self.plan_usage(workflow, plan.version).await
     }
 

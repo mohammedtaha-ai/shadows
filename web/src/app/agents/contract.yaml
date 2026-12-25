@@ -40,8 +40,7 @@ components:
     signature: "() => JSX.Element"
     # /aylul, and / while AYLUL is the stored workspace. With no provider it asks for one;
     # with providers and no agent it asks for an agent. Otherwise it lists every agent the
-    # sidebar lists, with its provider and model, and the real provider and agent counts. The
-    # run-stage strip, capability list and memory list sit inside Planned (static, inert).
+    # sidebar lists, with its engine, provider and model; a card opens a new conversation.
   ProviderPicker:
     signature: "({ onChoose: (group: PresetGroup | null) => void }) => JSX.Element"
   ProviderForm:

@@ -101,6 +101,15 @@ impl Grants {
     ) -> Result<(Grant, model::Token), core_db::StorageError> {
         store::GrantsStore::issue_reader_grant_in(conn, project, thread).await
     }
+    /// The grant of one conversation with the person's assistant; `project` is the one that
+    /// holds its conversations.
+    pub async fn issue_assistant_grant_in(
+        conn: &mut sqlx::SqliteConnection,
+        project: &ProjectId,
+        thread: &core_threads::ThreadId,
+    ) -> Result<(Grant, model::Token), core_db::StorageError> {
+        store::GrantsStore::issue_assistant_grant_in(conn, project, thread).await
+    }
     pub async fn revoke_thread_grant(&self, id: &GrantId) -> Result<(), core_db::StorageError> {
         self.store.revoke_thread_grant(id).await
     }

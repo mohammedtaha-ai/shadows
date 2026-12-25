@@ -178,7 +178,7 @@ async fn add_project(
     now: &str,
 ) -> Result<(), StorageError> {
     Projects::require_live_in(tx, project).await?;
-    let (grant, _) = insert_grant(tx, project, None, None, false, actor, now).await?;
+    let (grant, _) = insert_grant(tx, project, None, None, super::Sees::Role, actor, now).await?;
     sqlx::query(
         "INSERT INTO external_connection_project (connection_id, project_id, grant_id)
          VALUES (?, ?, ?)",

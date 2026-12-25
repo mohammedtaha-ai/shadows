@@ -21,6 +21,7 @@ use super::live::{Live, LiveMap, Slot};
 use super::offers::Offers;
 use super::setup::Setups;
 use core_threads::ThreadId;
+use shadows_agent::assistant::AssistantProgram;
 use shadows_agent::{
     choices::Offered, claude::ClaudeAdapter, codex::CodexProgram, connection::ManagedConnection,
     events::HarnessEvent,
@@ -39,6 +40,8 @@ pub struct SessionsConfig {
     /// AYLUL's profile; `None` when the daemon has no `aylul` section.
     pub aylul: Option<AylulConfig>,
     pub codex: Option<Arc<CodexProgram>>,
+    /// The program that holds Shadows' own assistant engine.
+    pub assistant: AssistantProgram,
 }
 
 impl Default for SessionsConfig {
@@ -52,6 +55,10 @@ impl Default for SessionsConfig {
             mcp_url: None,
             aylul: None,
             codex: None,
+            // The daemon's own program; a test names the one it built.
+            assistant: AssistantProgram(
+                std::env::current_exe().unwrap_or_else(|_| "shadows".into()),
+            ),
         }
     }
 }

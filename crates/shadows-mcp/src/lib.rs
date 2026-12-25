@@ -12,6 +12,7 @@
 //! request stands alone, with its own bearer.
 
 mod agreement_tools;
+mod assistant_tools;
 mod auth;
 mod code_tools;
 mod decision_tools;

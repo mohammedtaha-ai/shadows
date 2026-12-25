@@ -44,10 +44,10 @@ function AgentFields({ slug, onDone }: { slug: string | null; onDone: () => void
   const pending = useRef<Attempt | null>(null)
   const first = providers.data?.[0]
   const initialValue: AgentInput = original === undefined
-    ? { name: '', provider: first?.slug ?? '', default_model: first?.models[0]?.id ?? '', character_color: colorOf(null).id, outfit: 'default', description: '' }
-    : { name: original.name, provider: original.provider, default_model: original.default_model, character_color: colorOf(original.character_color).id, outfit: original.outfit ?? 'default', description: original.description ?? '' }
+    ? { name: '', provider: first?.slug ?? '', default_model: first?.models[0]?.id ?? '', character_color: colorOf(null).id, outfit: 'default', description: '', engine: 'shadows' }
+    : { name: original.name, provider: original.provider, default_model: original.default_model, character_color: colorOf(original.character_color).id, outfit: original.outfit ?? 'default', description: original.description ?? '', engine: original.engine }
   const value = edited ?? initialValue
-  const dirty = (['name', 'provider', 'default_model', 'character_color', 'outfit', 'description'] as const)
+  const dirty = (['name', 'provider', 'default_model', 'character_color', 'outfit', 'description', 'engine'] as const)
     .some(key => value[key] !== initialValue[key]) || instructions !== null && instructions !== initialInstructions
   const provider = providers.data?.find((p) => p.slug === value.provider)
 
@@ -108,6 +108,15 @@ function AgentFields({ slug, onDone }: { slug: string | null; onDone: () => void
         <Field label="Description">
           <Input aria-label="Agent description" value={value.description ?? ''} placeholder="Main role in one line, e.g. English teacher"
             onChange={e => setEdited({ ...value, description: e.target.value })} />
+        </Field>
+        <Field label="Engine" hint={value.engine === 'shadows'
+          ? 'Talks to the model itself and reads all your projects. It has no files, no commands and no plugins.'
+          : 'Claude Code in the agent’s own folder, with its files, commands and plugins. It does not see your projects.'}>
+          <Select aria-label="Engine" value={value.engine ?? 'claude_code'}
+            onChange={e => setEdited({ ...value, engine: e.target.value as AgentInput['engine'] })}>
+            <option value="shadows">Shadows</option>
+            <option value="claude_code">Claude Code</option>
+          </Select>
         </Field>
         <Field label="Provider">
           <Select aria-label="Provider" value={value.provider}

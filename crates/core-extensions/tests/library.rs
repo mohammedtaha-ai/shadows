@@ -49,6 +49,7 @@ async fn world() -> World {
                 description: None,
                 instructions: None,
                 outfit: None,
+                engine: None,
             },
         )
         .await
@@ -563,6 +564,7 @@ async fn rules_are_per_agent() {
                 description: None,
                 instructions: None,
                 outfit: None,
+                engine: None,
             },
         )
         .await

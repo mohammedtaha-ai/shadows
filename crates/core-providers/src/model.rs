@@ -21,6 +21,13 @@ pub struct ProviderInput {
     pub models: Vec<ProviderModelInput>,
 }
 
+impl Provider {
+    /// Anthropic's own service, not another that speaks its API.
+    pub fn is_anthropic(&self) -> bool {
+        self.base_url.trim_end_matches('/') == "https://api.anthropic.com"
+    }
+}
+
 impl ProviderModel {
     /// The window a model has when its provider names none.
     pub(crate) const DEFAULT_CONTEXT_WINDOW: u32 = 200_000;

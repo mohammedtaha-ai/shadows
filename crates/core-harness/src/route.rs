@@ -220,6 +220,16 @@ impl Sessions {
             .collect())
     }
 
+    /// Where a session calls its provider: this daemon, which adds the key.
+    pub(super) fn relay_address(&self) -> Result<String, OpenError> {
+        self.config
+            .mcp_url
+            .as_deref()
+            .and_then(|url| url.strip_suffix("/mcp"))
+            .map(|origin| format!("{origin}{}", crate::RELAY_PATH))
+            .ok_or_else(|| OpenError::Start("Shadows serves no address for providers".into()))
+    }
+
     /// Claude Code in the project's folder with `provider` as its API, the project's setup as
     /// any session has it, and a configuration folder without the person's sign-in.
     pub(super) async fn provider_opening(
@@ -229,13 +239,7 @@ impl Sessions {
         provider: Provider,
         model: &str,
     ) -> Result<Opening, OpenError> {
-        let relay = self
-            .config
-            .mcp_url
-            .as_deref()
-            .and_then(|url| url.strip_suffix("/mcp"))
-            .map(|origin| format!("{origin}{}", crate::RELAY_PATH))
-            .ok_or_else(|| OpenError::Start("Shadows serves no address for providers".into()))?;
+        let relay = self.relay_address()?;
         let names: Vec<String> = provider.models.iter().map(|m| m.id.clone()).collect();
         let person = PersonConfig::find();
         let plugins = person.as_ref().map(|person| person.dir.join("plugins"));
@@ -316,14 +320,8 @@ impl Sessions {
         self.forget_heard(thread, Forget::SessionExpired { expired, session })
             .await?;
         self.routes.moved(thread, None);
-        let mut read = self
-            .storage
-            .reader()
-            .begin()
-            .await
-            .map_err(core_db::StorageError::from)?;
-        let said = Threads::latest_messages_in(&mut read, thread, 80).await?;
-        self.setups.hand_over(thread, handover(&said));
+        self.setups
+            .hand_over(thread, self.said_before(thread).await?);
         Ok(())
     }
 
@@ -368,6 +366,18 @@ pub(super) fn without_auto_notice(
             tracing::debug!("sessions.auto_notice");
         }
         _ => next(event),
+    }
+}
+
+impl Sessions {
+    /// What was said in `thread`, for a session that takes its conversation over.
+    pub(super) async fn said_before(
+        &self,
+        thread: &ThreadId,
+    ) -> Result<Option<String>, core_db::StorageError> {
+        let mut read = self.storage.reader().begin().await?;
+        let said = Threads::latest_messages_in(&mut read, thread, 80).await?;
+        Ok(handover(&said))
     }
 }
 

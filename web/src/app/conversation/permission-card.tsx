@@ -14,7 +14,7 @@ export function PermissionCard({ entry, projectId }: { entry: ThreadEntry; proje
   return (
     <section aria-label="Permission request" className="surface-glow space-y-3 rounded-lg p-4">
       <PermissionAnswer key={requestId} request={request}>
-        <p dir="auto" className="text-sm font-medium whitespace-pre-wrap">{entry.body}</p>
+        <p dir="auto" className="text-sm font-medium break-words whitespace-pre-wrap">{entry.body}</p>
         {waiting.isPending && requestId !== null && (
           <p role="status" className="text-xs text-muted-foreground">Checking request…</p>
         )}

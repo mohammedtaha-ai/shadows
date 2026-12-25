@@ -53,11 +53,13 @@ shapes:
     description: One trimmed line of at most 200 characters
     instructions: Empty when the agent follows the template or its home file is not imported
     outfit: Opaque id of the same shape as a color id; clients own the wardrobe
+    engine: AgentEngine # claude_code, or shadows for Shadows' own (shadows-assistant)
   AgentInput:
     character_color: Optional; absent keeps the stored color or defaults to purple
     description: Optional; absent keeps the stored line or defaults to empty
     instructions: Optional; absent keeps the stored text or defaults to empty; at most 32 KiB, no NUL
     outfit: Optional; absent keeps the stored id or defaults to default
+    engine: Optional; absent keeps the stored engine or defaults to claude_code
   AgentWorkspace:
     project_id: The hidden assistant project
     agents: Live agents

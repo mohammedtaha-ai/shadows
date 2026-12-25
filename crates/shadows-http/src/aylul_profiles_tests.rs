@@ -56,6 +56,7 @@ async fn seed(w: &World, name: &str) {
                 description: None,
                 instructions: None,
                 outfit: None,
+                engine: None,
                 name: name.into(),
                 provider: "test-2".into(),
                 default_model: "model-a".into(),

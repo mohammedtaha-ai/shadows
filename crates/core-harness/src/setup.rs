@@ -108,6 +108,8 @@ pub(crate) struct Setups {
     pub(super) aylul_root: Option<PathBuf>,
     pub(super) add_ons: AddOns,
     held: Mutex<HashMap<ThreadId, Held>>,
+    /// The grants of open assistant conversations, which hold nothing of a Planner's.
+    assistants: Mutex<HashMap<ThreadId, GrantId>>,
     /// Threads that are executor sessions: what their next opening is built from.
     executors: Mutex<HashMap<ThreadId, ExecutorSession>>,
 }
@@ -131,8 +133,44 @@ impl Setups {
             aylul_root,
             add_ons,
             held: Mutex::new(HashMap::new()),
+            assistants: Mutex::new(HashMap::new()),
             executors: Mutex::new(HashMap::new()),
         }
+    }
+
+    fn assistants(&self) -> std::sync::MutexGuard<'_, HashMap<ThreadId, GrantId>> {
+        self.assistants
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Shadows' own server for one conversation with the person's assistant, which reads every
+    /// project through it. `None` in tests that serve no MCP.
+    pub(crate) async fn assistant_server(
+        &self,
+        thread: &ThreadId,
+        project: &ProjectId,
+    ) -> Result<Option<McpServerSpec>, StorageError> {
+        let Some(url) = &self.mcp_url else {
+            return Ok(None);
+        };
+        self.forget(thread).await;
+        let (held, project) = (thread.clone(), project.clone());
+        let (grant, token) = self
+            .storage
+            .write_txn(move |conn| {
+                Box::pin(async move {
+                    core_threads::Threads::require_live_in(conn, &held).await?;
+                    core_grants::Grants::issue_assistant_grant_in(conn, &project, &held).await
+                })
+            })
+            .await?;
+        self.assistants().insert(thread.clone(), grant.id);
+        Ok(Some(McpServerSpec::Http {
+            name: "shadows".into(),
+            url: url.clone(),
+            headers: vec![("Authorization".into(), format!("Bearer {}", token.as_str()))],
+        }))
     }
 
     /// `thread` stops being an executor session: its next opening is an ordinary one.
@@ -718,7 +756,8 @@ impl Setups {
     pub(crate) async fn forget(&self, thread: &ThreadId) {
         self.remove_skills(thread);
         let held = self.lock().remove(thread);
-        if let Some(grant) = held.and_then(|h| h.grant)
+        let assistant = self.assistants().remove(thread);
+        if let Some(grant) = held.and_then(|h| h.grant).or(assistant)
             && let Err(error) = self.grants.revoke_thread_grant(&grant).await
         {
             tracing::error!(thread_id = %thread, %error, "planner.grant_revoke_failed");

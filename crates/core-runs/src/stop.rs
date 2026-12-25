@@ -89,7 +89,10 @@ impl Runs {
                 ("Thread", thread.to_string(), Stopper::Planner)
             }
             GrantKind::Project => ("Grant", grant.id.to_string(), Stopper::External),
-            GrantKind::Executor | GrantKind::Designer | GrantKind::Reader => {
+            GrantKind::Executor
+            | GrantKind::Designer
+            | GrantKind::Reader
+            | GrantKind::Assistant => {
                 return Err(RunsError::NotFound);
             }
         };

@@ -18,7 +18,7 @@ impl Runs {
         grant: &Grant,
         workflow: &WorkflowId,
     ) -> Result<Vec<crate::LiveAttempt>, RunsError> {
-        let plan = self.planner_plan(grant, workflow).await?;
+        let plan = self.seen_plan(grant, workflow).await?;
         let versions = self
             .inner
             .plans
@@ -61,7 +61,7 @@ impl Runs {
         workflow: &WorkflowId,
         task: u32,
     ) -> Result<AttemptId, RunsError> {
-        let plan = self.planner_plan(grant, workflow).await?;
+        let plan = self.seen_plan(grant, workflow).await?;
         self.attempts(workflow, plan.version, task)
             .await?
             .into_iter()
@@ -103,6 +103,23 @@ impl Runs {
     ) -> Result<AttemptFile, RunsError> {
         let attempt = self.planner_commit(grant, workflow, task).await?;
         self.file(&attempt, path).await
+    }
+
+    /// The plan version `workflow` for whoever may look at it: a Planner, an external agent, or
+    /// the person's assistant.
+    pub(crate) async fn seen_plan(
+        &self,
+        grant: &Grant,
+        workflow: &WorkflowId,
+    ) -> Result<Plan, RunsError> {
+        if grant.kind != GrantKind::Assistant {
+            return self.planner_plan(grant, workflow).await;
+        }
+        let plan = self.read_plan(workflow).await?;
+        if plan.project_id != grant.project_id {
+            return Err(RunsError::NotFound);
+        }
+        Ok(plan)
     }
 
     /// The plan version `workflow` for a Planner or external project grant.
@@ -188,7 +205,7 @@ impl Runs {
         workflow: &WorkflowId,
         task: u32,
     ) -> Result<crate::AttemptChecks, RunsError> {
-        let plan = self.planner_plan(grant, workflow).await?;
+        let plan = self.seen_plan(grant, workflow).await?;
         let id = self
             .inner
             .store
@@ -210,7 +227,10 @@ impl Runs {
         let (asker, asker_grant) = match grant.kind {
             GrantKind::Thread => (grant.thread_id.clone(), None),
             GrantKind::Project => (None, Some(grant.id.clone())),
-            GrantKind::Executor | GrantKind::Designer | GrantKind::Reader => (None, None),
+            GrantKind::Executor
+            | GrantKind::Designer
+            | GrantKind::Reader
+            | GrantKind::Assistant => (None, None),
         };
         self.ask_project_recheck(command, workflow, asker, asker_grant)
             .await

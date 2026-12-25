@@ -1,5 +1,5 @@
 //! Transactional SQL for agent identities.
-use crate::{Agent, AgentInput, Agents, AgentsError};
+use crate::{Agent, AgentEngine, AgentInput, Agents, AgentsError};
 use core_db::{CommandContext, Storage, StorageError};
 use core_providers::{Providers, SlugBase};
 use futures_core::future::BoxFuture;
@@ -22,6 +22,7 @@ fn agent_row(row: sqlx::sqlite::SqliteRow) -> Agent {
             .get::<Option<String>, _>("instructions")
             .unwrap_or_default(),
         outfit: row.get("outfit"),
+        engine: AgentEngine::parse(row.get("engine")),
         deleted: row.get::<Option<String>, _>("deleted_at").is_some(),
         created_at: row.get("created_at"),
         updated_at: row.get("updated_at"),
@@ -209,9 +210,9 @@ impl AgentsStore {
         existing: Option<&str>,
         input: &mut AgentInput,
     ) -> Result<(), AgentsError> {
-        let stored: Option<(String, String, Option<String>, String)> = match existing {
+        let stored: Option<(String, String, Option<String>, String, String)> = match existing {
             Some(id) => sqlx::query_as(
-                "SELECT character_color, description, instructions, outfit
+                "SELECT character_color, description, instructions, outfit, engine
                      FROM aylul_agent WHERE slug=?",
             )
             .bind(id)
@@ -221,13 +222,14 @@ impl AgentsStore {
             None => None,
         };
         let created = existing.is_none();
-        let (color, description, instructions, outfit) = match stored {
-            Some((c, d, i, o)) => (c, Some(d), i, o),
+        let (color, description, instructions, outfit, engine) = match stored {
+            Some((c, d, i, o, e)) => (c, Some(d), i, o, e),
             None => (
                 "purple".into(),
                 None,
                 created.then(String::new),
                 "default".into(),
+                AgentEngine::ClaudeCode.as_str().into(),
             ),
         };
         input.character_color.get_or_insert(color);
@@ -238,6 +240,7 @@ impl AgentsStore {
             input.instructions = instructions;
         }
         input.outfit.get_or_insert(outfit);
+        input.engine.get_or_insert(AgentEngine::parse(&engine));
         Ok(())
     }
 
@@ -269,12 +272,13 @@ impl AgentsStore {
         sqlx::query(
             "INSERT INTO aylul_agent
             (slug,name,provider,default_model,created_at,updated_at,character_color,
-             description,instructions,outfit)
-            VALUES (?,?,?,?,?,?,?,?,?,?)
+             description,instructions,outfit,engine)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(slug) DO UPDATE SET name=excluded.name, provider=excluded.provider,
             default_model=excluded.default_model, updated_at=excluded.updated_at,
             character_color=excluded.character_color, description=excluded.description,
-            instructions=excluded.instructions, outfit=excluded.outfit",
+            instructions=excluded.instructions, outfit=excluded.outfit,
+            engine=excluded.engine",
         )
         .bind(id)
         .bind(&input.name)
@@ -286,6 +290,7 @@ impl AgentsStore {
         .bind(&input.description)
         .bind(&input.instructions)
         .bind(&input.outfit)
+        .bind(input.engine.unwrap_or(AgentEngine::ClaudeCode).as_str())
         .execute(&mut *conn)
         .await?;
         Ok(())

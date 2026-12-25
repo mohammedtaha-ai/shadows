@@ -1,0 +1,34 @@
+[package]
+name = "shadows-assistant"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-client-protocol = { workspace = true, features = ["stdio"] }
+# Anthropic's own client. Every provider Shadows saves speaks this API, and the daemon's relay
+# on this machine is the only address it calls, so it needs no TLS of its own.
+anthropic = { version = "0.5", default-features = false, features = ["reqwest"] }
+anyhow = { workspace = true }
+futures-util = "0.3"
+jiff = "0.2"
+reqwest = { workspace = true, features = ["rustls"] }
+rmcp = { workspace = true, features = ["client", "transport-streamable-http-client-reqwest", "transport-async-rw"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+shadows-agent = { path = "../shadows-agent" }
+shadows-process = { path = "../shadows-process" }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+axum = { workspace = true }
+tempfile = { workspace = true }

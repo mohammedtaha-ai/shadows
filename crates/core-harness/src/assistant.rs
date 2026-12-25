@@ -1,8 +1,10 @@
 //! Opening an assistant on the agent's provider configuration.
 use super::sessions::{OpenError, Sessions};
 use crate::HarnessError;
+use core_agents::AgentEngine;
 use core_extensions::AddOnRole;
 use core_threads::TurnContext;
+use shadows_agent::assistant::{Launch, LaunchModel};
 use shadows_agent::{connection::SessionSetup, policy, profile::ClaudeProfile};
 use shadows_process::ProcessSpec;
 use std::path::PathBuf;
@@ -147,6 +149,7 @@ impl Sessions {
             .resolve_provider_key(&provider.slug)
             .await?
             .ok_or_else(|| HarnessError::AylulKeyMissing(provider.slug.clone()))?;
+        let engine = agent.engine;
         let aylul_usage = Some(super::AylulUsageSnapshot {
             agent_slug: slug.into(),
             provider_slug: provider.slug.clone(),
@@ -154,6 +157,49 @@ impl Sessions {
             label: provider.label.clone(),
             preset: provider.preset.clone(),
         });
+        if engine == AgentEngine::Shadows {
+            let mut setup = SessionSetup {
+                mcp,
+                ..SessionSetup::default()
+            };
+            let ours = (self.setups)
+                .assistant_server(thread, &context.project_id)
+                .await?;
+            setup.mcp.extend(ours);
+            // The provider is asked through the daemon, which alone holds the key.
+            let launch = Launch {
+                base_url: self.relay_address()?,
+                pass: self.passes.issue(thread, &provider.slug),
+                home: home.clone(),
+                models: provider
+                    .models
+                    .iter()
+                    .map(|model| LaunchModel {
+                        id: model.id.clone(),
+                        window: model.context_window,
+                    })
+                    .collect(),
+                model: model.to_owned(),
+                anthropic: provider.is_anthropic(),
+            };
+            let spec = self.config.assistant.process_spec(&home, &launch, &stored);
+            // A conversation this engine never held (another engine had it) goes on from its
+            // latest messages.
+            if let Some(session) = &context.harness_session_id
+                && !shadows_agent::assistant::holds(&home, session)
+            {
+                setup.append = self.said_before(thread).await?;
+            }
+            self.person_and_add_ons(&mut setup, context, &home).await?;
+            return Ok(Opening {
+                cwd: home,
+                setup,
+                acp_spec: Some(spec),
+                aylul_usage,
+                aylul_models: Some((models, agent.default_model)),
+                window: Some(window),
+            });
+        }
         let mut env = vec![("ANTHROPIC_BASE_URL".into(), provider.base_url)];
         for name in [
             "ANTHROPIC_MODEL",
@@ -169,18 +215,9 @@ impl Sessions {
             .adapter
             .process_spec_with(&home, Some(&profile), &stored, Some(token.as_str()))
             .map_err(|_| HarnessError::AylulKeyMissing(provider.slug))?;
-        let person = self.owners.person.person().await?;
         let mut setup = Self::aylul_setup();
         setup.mcp = mcp;
-        if let Some(name) = person.aylul_calls_me.or(person.name) {
-            let quoted = serde_json::to_string(&name)
-                .map_err(|_| HarnessError::ProfileInvalid("invalid person name".into()))?;
-            setup.append = Some(format!("Call the person {quoted}."));
-        }
-        self.setups
-            .add_ons
-            .join(&mut setup, &context.project_id, AddOnRole::Aylul, &home)
-            .await;
+        self.person_and_add_ons(&mut setup, context, &home).await?;
         Ok(Opening {
             cwd: home,
             setup,
@@ -189,6 +226,32 @@ impl Sessions {
             aylul_models: Some((models, agent.default_model)),
             window: Some(window),
         })
+    }
+}
+
+impl Sessions {
+    /// What both engines are told of the person, and the add-ons they switched on.
+    async fn person_and_add_ons(
+        &self,
+        setup: &mut SessionSetup,
+        context: &TurnContext,
+        home: &std::path::Path,
+    ) -> Result<(), OpenError> {
+        let person = self.owners.person.person().await?;
+        if let Some(name) = person.aylul_calls_me.or(person.name) {
+            let quoted = serde_json::to_string(&name)
+                .map_err(|_| HarnessError::ProfileInvalid("invalid person name".into()))?;
+            let append = setup.append.get_or_insert_default();
+            if !append.is_empty() {
+                append.push_str("\n\n");
+            }
+            append.push_str(&format!("Call the person {quoted}."));
+        }
+        self.setups
+            .add_ons
+            .join(setup, &context.project_id, AddOnRole::Aylul, home)
+            .await;
+        Ok(())
     }
 }
 

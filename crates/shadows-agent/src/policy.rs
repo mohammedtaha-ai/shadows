@@ -77,6 +77,21 @@ const CLAUDE_CODE_MODES: [Mode; 2] = [
     },
 ];
 
+/// An AYLUL agent has the same modes, on either engine: it works from its own folder, never in
+/// a project's.
+const AYLUL_MODES: [Mode; 2] = [
+    Mode {
+        id: "acceptEdits",
+        label: "Ask first",
+        description: "What changes anything outside the agent's own folder asks you first.",
+    },
+    Mode {
+        id: "auto",
+        label: "Auto",
+        description: "The agent decides on its own.",
+    },
+];
+
 // The ids are read out of the table above, so a mode is named once.
 const CLAUDE_CODE_MODE_IDS: [&str; CLAUDE_CODE_MODES.len()] = ids(&CLAUDE_CODE_MODES);
 const CODEX_MODES: [Mode; 2] = [
@@ -110,7 +125,8 @@ const fn ids<const N: usize>(modes: &[Mode; N]) -> [&'static str; N] {
 /// order a client lists them.
 pub fn modes(kind: &str) -> &'static [Mode] {
     match kind {
-        CLAUDE_CODE | AYLUL => &CLAUDE_CODE_MODES,
+        CLAUDE_CODE => &CLAUDE_CODE_MODES,
+        AYLUL => &AYLUL_MODES,
         CODEX => &CODEX_MODES,
         _ => &[],
     }

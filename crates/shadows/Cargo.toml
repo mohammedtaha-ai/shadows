@@ -18,6 +18,7 @@ workspace = true
 anyhow = { workspace = true }
 axum = { workspace = true }
 clap = { workspace = true }
+shadows-assistant = { path = "../shadows-assistant" }
 shadows-core = { path = "../shadows-core" }
 shadows-http = { path = "../shadows-http" }
 shadows-mcp = { path = "../shadows-mcp" }

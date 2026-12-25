@@ -44,7 +44,7 @@ pub use codebase::{
 };
 // `StorageError`, `StartError` and `DirectoryError` are what `CoreError`
 // carries, which each adapter maps.
-pub use core_agents::{Agent, AgentInput, AgentWorkspace, Agents, AgentsError};
+pub use core_agents::{Agent, AgentEngine, AgentInput, AgentWorkspace, Agents, AgentsError};
 pub use core_db::Actor;
 pub use core_db::StorageError;
 #[cfg(feature = "test-support")]

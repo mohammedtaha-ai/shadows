@@ -23,6 +23,7 @@ mod stream;
 mod agreement_journey;
 mod agreement_mcp;
 mod agreement_routes;
+mod assistant_engine;
 mod checks_live;
 mod code_lsp;
 mod code_scope;

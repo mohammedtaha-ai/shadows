@@ -443,6 +443,9 @@
           "description": {
             "type": "string"
           },
+          "engine": {
+            "$ref": "#/components/schemas/AgentEngine"
+          },
           "instructions": {
             "description": "Empty when the agent follows the bundled template or its home file was not imported.",
             "type": "string"
@@ -473,6 +476,7 @@
           "description",
           "instructions",
           "outfit",
+          "engine",
           "deleted",
           "created_at",
           "updated_at"
@@ -496,6 +500,14 @@
             "type": "object"
           }
         ]
+      },
+      "AgentEngine": {
+        "description": "What runs an agent's conversations.",
+        "enum": [
+          "claude_code",
+          "shadows"
+        ],
+        "type": "string"
       },
       "AgentExtensions": {
         "properties": {
@@ -541,6 +553,17 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "engine": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentEngine",
+                "description": "Left out, a new agent runs on Claude Code and an existing one keeps its engine."
+              }
             ]
           },
           "instructions": {

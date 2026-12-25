@@ -3878,6 +3878,7 @@ export interface components {
             default_model: string;
             deleted: boolean;
             description: string;
+            engine: components["schemas"]["AgentEngine"];
             /** @description Empty when the agent follows the bundled template or its home file was not imported. */
             instructions: string;
             name: string;
@@ -3889,6 +3890,11 @@ export interface components {
         AgentCommand: components["schemas"]["AgentInput"] & {
             command_id: string;
         };
+        /**
+         * @description What runs an agent's conversations.
+         * @enum {string}
+         */
+        AgentEngine: "claude_code" | "shadows";
         AgentExtensions: {
             mcp: components["schemas"]["AgentMcpItem"][];
             plugins: components["schemas"]["AgentItem"][];
@@ -3898,6 +3904,7 @@ export interface components {
             character_color?: string | null;
             default_model: string;
             description?: string | null;
+            engine?: null | components["schemas"]["AgentEngine"];
             instructions?: string | null;
             name: string;
             outfit?: string | null;

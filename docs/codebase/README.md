@@ -532,6 +532,15 @@ pattern to follow, not merely an example.
 | `crates/shadows-process/src/bin/` | test apparatus that no product code links | `crates/shadows-process/src/bin/tree_probe.rs` |
 | `crates/shadows-lsp/src/lib.rs` | one language server, spoken to over stdio | `crates/shadows-lsp/src/lib.rs` |
 | `crates/shadows-lsp/src/client.rs` | the JSON-RPC client loop over a server's stdio | `crates/shadows-lsp/src/lib.rs` |
+| `crates/shadows-assistant/src/lib.rs` | Shadows' own assistant engine, an ACP agent | `docs/aylul/specs/2026-12-25-assistant-engine-design.md` |
+| `crates/shadows-assistant/src/agent.rs` | the engine's ACP side | `crates/shadows-assistant/src/agent.rs` |
+| `crates/shadows-assistant/src/turn.rs` | one turn between the model and its tools | `crates/shadows-assistant/src/turn.rs` |
+| `crates/shadows-assistant/src/model.rs` | one request to the model | `crates/shadows-assistant/src/model.rs` |
+| `crates/shadows-assistant/src/tools.rs` | a session's tools, asking before one runs | `crates/shadows-assistant/src/tools.rs` |
+| `crates/shadows-assistant/src/session.rs` | a conversation on disk | `crates/shadows-assistant/src/session.rs` |
+| `crates/shadows-assistant/src/prompt.rs` | what the model is told first | `crates/shadows-assistant/src/prompt.rs` |
+| `crates/shadows-agent/src/assistant.rs` | how the daemon starts the engine | `crates/shadows-agent/src/assistant.rs` |
+| `crates/shadows-mcp/src/assistant_tools.rs` | the assistant's view of all projects | `crates/shadows-mcp/src/assistant_tools.rs` |
 | `crates/fake-acp/src/main.rs` | test apparatus that no product code links | `crates/fake-acp/contract.yaml` |
 | `crates/fake-acp/src/native_plugins.rs` | synthetic CLI marketplace | `crates/fake-acp/contract.yaml` |
 | `crates/fake-acp/src/handlers.rs` | fake protocol handler registration | `crates/fake-acp/src/main.rs` |
