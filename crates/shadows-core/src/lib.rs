@@ -174,8 +174,9 @@ pub use core_instructions::InstructionsError;
 pub use core_standards::StandardsError;
 
 pub use codebase::{
-    AddedServer, CodebaseError, InventoryEntry, InventoryKind, InventoryPage, InventoryQuery,
-    InventoryState, LspAnswer, LspOperation, LspQuestion, ServerState, ServerStatus,
+    AddedServer, CodebaseError, FileDifference, FileSave, FolderGit, InventoryEntry, InventoryKind,
+    InventoryPage, InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion,
+    MAX_FILE_BYTES, ProjectFile, SaveOutcome, ServerState, ServerStatus,
 };
 
 pub use core_threads::{EntryPage, EntryWindow, ThreadsError};
