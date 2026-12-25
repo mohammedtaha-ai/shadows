@@ -288,7 +288,8 @@ async fn done_before_the_contract_check_starts_needs_a_reason() {
 
 #[tokio::test]
 async fn no_language_server_is_said_and_not_returned() {
-    let (f, id) = candidate(vec![], &["login"], "def login():\n    pass\n").await;
+    // The symbol index does not find `login`, which is no proof that it is missing.
+    let (f, id) = candidate(vec![], &["login"], "def sign_in():\n    pass\n").await;
     let planner = prepare_planner(&f).await;
     f.core
         .code_record()
@@ -297,15 +298,14 @@ async fn no_language_server_is_said_and_not_returned() {
     let rows = results(&f, &id, 1).await;
     assert_eq!(rows[0].outcome, Some(CheckOutcome::NotRun));
     let output = rows[0].output.as_deref().unwrap();
-    assert!(
-        output.contains(&format!("unchecked: {FILE} (no language server reads it).")),
-        "{output}"
+    let said = format!(
+        "unchecked: login in {FILE} (the symbol index does not find it, and no language \
+         server could be asked)."
     );
+    assert!(output.contains(&said), "{output}");
     let prompt = notice(&f, &planner, &id).await;
     assert!(
-        prompt.contains(&format!(
-            "contract not_run\nunchecked: {FILE} (no language server reads it)."
-        )),
+        prompt.contains(&format!("contract not_run\n{said}")),
         "{prompt}"
     );
     let card = f
@@ -321,7 +321,7 @@ async fn no_language_server_is_said_and_not_returned() {
         .card;
     let verdict = card["checks"][0]["output"].as_str().unwrap_or_default();
     assert!(
-        verdict.contains(&format!("unchecked: {FILE} (no language server reads it).")),
+        verdict.contains(&said),
         "the card carries Shadows' verdict: {card}"
     );
     assert_eq!(
@@ -407,9 +407,10 @@ async fn live_an_attempt_missing_a_promised_function_is_returned() {
 }
 
 /// Task 3 promising `login`, checked with a recorded answer that has it, and
-/// marked done once the Planner was told; returns the Planner's thread.
+/// marked done once the Planner was told; returns the Planner's thread. The file
+/// itself does not hold it, so without that answer the check has nothing to say.
 async fn done_with_contract() -> (Fixture, shadows_core::ThreadId) {
-    let (f, id) = candidate(vec![], &["login"], "def login():\n    pass\n").await;
+    let (f, id) = candidate(vec![], &["login"], "def sign_in():\n    pass\n").await;
     let planner = prepare_planner(&f).await;
     f.core
         .code_record()

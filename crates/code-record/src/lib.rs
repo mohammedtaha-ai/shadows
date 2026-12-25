@@ -27,9 +27,9 @@ pub use error::CodeRecordError;
 pub use model::{
     BuildState, CodeFile, CodeHit, CodeMap, CodeOutline, CodeSymbols, Confirmation, DigestFile,
     DigestGap, DigestPart, DigestSymbol, DoneRecord, ElementEntry, ElementState, ElementTask,
-    FileEntry, FileTask, FolderCount, Live, MapFile, MapGroup, MapSymbol, OutlineFile, OwnedSymbol,
-    Owner, PlannedPin, PromisedSymbol, Rank, RecordDigest, SymbolEntry, SymbolState, UncheckedFile,
-    Unpromised, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer, WhereEntry,
+    FileEntry, FileTask, FolderCount, IndexedFile, Live, MapFile, MapGroup, MapSymbol, OutlineFile,
+    OwnedSymbol, Owner, PlannedPin, PromisedSymbol, Rank, RecordDigest, SymbolEntry, SymbolState,
+    UncheckedFile, Unpromised, UseLine, UsesLive, Verdict, VerdictOutcome, WhereAnswer, WhereEntry,
 };
 
 /// What a test records as one file's answer, in place of a language server's.
@@ -38,7 +38,7 @@ pub use model::{
 pub enum RecordedAnswer {
     /// A `documentSymbol` result, not truncated.
     Symbols(serde_json::Value),
-    /// No language server reads the file.
+    /// No language server reads the file; `verify` then asks the symbol index.
     NoServer,
     /// The file does not exist.
     Absent,

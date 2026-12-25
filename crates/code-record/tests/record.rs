@@ -112,6 +112,7 @@ fn verdict(states: &[(&str, &str, SymbolState)], unpromised: &[&str]) -> Verdict
             })
             .collect(),
         unchecked_files: Vec::new(),
+        indexed_files: Vec::new(),
     }
 }
 

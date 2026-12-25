@@ -95,6 +95,14 @@ pub struct UncheckedFile {
     pub why: String,
 }
 
+/// A file with promised symbols that the symbol index read, and why no language
+/// server did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IndexedFile {
+    pub path: String,
+    pub why: String,
+}
+
 /// What `verify` found for one task's contract. Each list is ordered by path,
 /// then by symbol id (`symbols`) or name (`unpromised`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -104,6 +112,10 @@ pub struct Verdict {
     pub symbols: Vec<PromisedSymbol>,
     pub unpromised: Vec<Unpromised>,
     pub unchecked_files: Vec<UncheckedFile>,
+    /// What is found in one of these the symbol index found; what is found in any
+    /// other file, its language server.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub indexed_files: Vec<IndexedFile>,
 }
 
 /// A verdict as a check's outcome.
@@ -117,6 +129,10 @@ pub enum VerdictOutcome {
 
 /// The `why` of every symbol of a promised file that is not in the folder.
 pub(crate) const ABSENT: &str = "the file does not exist";
+/// The `why` of a promised symbol that only the index could look for, in vain.
+/// It is not missing: a grammar cannot see what is generated.
+pub(crate) const NOT_INDEXED: &str =
+    "the symbol index does not find it, and no language server could be asked";
 
 impl Verdict {
     /// Failed when a symbol is missing; passed when none is and one is found;
@@ -133,7 +149,8 @@ impl Verdict {
     }
 
     /// The check's output, one line each: missing symbols and absent files
-    /// first, then the unchecked files, then the unpromised symbols.
+    /// first, then the unchecked files, then the files the index read, then the
+    /// unpromised symbols.
     pub fn lines(&self) -> String {
         let mut out = Vec::new();
         let mut absent: Vec<&str> = Vec::new();
@@ -157,7 +174,21 @@ impl Verdict {
             }
         }
         for f in &self.unchecked_files {
-            out.push(format!("unchecked: {} ({}).", f.path, f.why));
+            // The rest of the file may be found, so the line names what is not.
+            let names: Vec<&str> = (self.symbols.iter())
+                .filter(|s| f.why == NOT_INDEXED && s.path == f.path)
+                .filter(|s| s.state == SymbolState::Unchecked)
+                .map(|s| s.name.as_str())
+                .collect();
+            let of = if names.is_empty() {
+                String::new()
+            } else {
+                format!("{} in ", names.join(", "))
+            };
+            out.push(format!("unchecked: {of}{} ({}).", f.path, f.why));
+        }
+        for f in &self.indexed_files {
+            out.push(format!("read by the symbol index: {} ({}).", f.path, f.why));
         }
         for u in &self.unpromised {
             out.push(format!("unpromised: {} in {}.", u.name, u.path));

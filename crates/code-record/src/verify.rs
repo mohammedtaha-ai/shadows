@@ -1,17 +1,22 @@
 //! One job: comparing what a task's contract promised with the symbols the
-//! project's language servers find in the folder as it stands.
+//! project's language servers find in the folder as it stands, or the symbol
+//! index where no server can be asked. Only a server's answer makes a symbol
+//! missing: a grammar cannot see what is generated.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
-use codebase::{Asker, LspAnswer, LspOperation, LspQuestion, ServerState};
+use codebase::{
+    Asker, CodeSymbol, CodebaseError, LspAnswer, LspOperation, LspQuestion, ServerState,
+};
 use core_plans::{FileAction, TaskContract};
 use core_projects::ProjectId;
 use serde_json::Value;
 
-use crate::model::ABSENT;
+use crate::model::{ABSENT, NOT_INDEXED};
 use crate::{
-    CodeRecord, CodeRecordError, PromisedSymbol, SymbolState, UncheckedFile, Unpromised, Verdict,
+    CodeRecord, CodeRecordError, IndexedFile, PromisedSymbol, SymbolState, UncheckedFile,
+    Unpromised, Verdict,
 };
 
 /// How often a server that would read the file but is not running yet is asked again.
@@ -26,8 +31,19 @@ const RETRY_FOR: Duration = Duration::from_secs(120);
 const COUNTED: [u64; 7] = [5, 6, 9, 10, 11, 12, 23];
 /// Kind Object, which rust-analyzer gives an `impl` block.
 const IMPL: u64 = 19;
+/// The index's kinds that count, as `COUNTED`. It gives a constant that holds a
+/// function, or the call around one (`memo`, a store), as `function`.
+const INDEXED: [&str; 7] = [
+    "class",
+    "method",
+    "enum",
+    "interface",
+    "trait",
+    "function",
+    "struct",
+];
 
-/// One counted symbol of a `documentSymbol` answer.
+/// One counted symbol of a file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Found {
     pub(crate) name: String,
@@ -43,7 +59,15 @@ pub(crate) struct Found {
 #[derive(Debug)]
 pub(crate) enum FileAnswer {
     Absent,
-    Symbols { found: Vec<Found>, truncated: bool },
+    Symbols {
+        found: Vec<Found>,
+        truncated: bool,
+    },
+    /// The symbol index read it, and why no language server did.
+    Indexed {
+        found: Vec<Found>,
+        why: String,
+    },
     Unchecked(String),
 }
 
@@ -51,8 +75,8 @@ impl CodeRecord {
     /// Compares `contract`'s promised symbols with the code, stores the verdict
     /// under `key` (an attempt id, or a recheck's key), replacing one stored
     /// before, and answers it. Each distinct file is asked once: whether it
-    /// exists, then `documentSymbol` as a system call made for the project.
-    /// Only storage fails it.
+    /// exists, then `documentSymbol` as a system call made for the project, then
+    /// the symbol index when no server could be asked. Only storage fails it.
     pub async fn verify(
         &self,
         key: &str,
@@ -84,20 +108,44 @@ impl CodeRecord {
         Ok(verdict)
     }
 
-    /// One file: absent, its counted symbols, or why it could not be checked.
+    /// One file: absent, its counted symbols and who read them, or why it could
+    /// not be checked.
     async fn ask(&self, project: &ProjectId, path: &str, started: Instant) -> FileAnswer {
+        let why = match self.ask_server(project, path, started).await {
+            Ok(answer) => return answer,
+            Err(why) => why,
+        };
+        match self.code.definitions(project, path).await {
+            Ok(Some(symbols)) => FileAnswer::Indexed {
+                found: CodeRecord::indexed(symbols),
+                why,
+            },
+            Ok(None) => FileAnswer::Unchecked(why),
+            Err(error) => FileAnswer::Unchecked(format!(
+                "{why}, and the symbol index could not read it: {error}"
+            )),
+        }
+    }
+
+    /// One file as its language server tells it; `Err` holds why none could be asked.
+    async fn ask_server(
+        &self,
+        project: &ProjectId,
+        path: &str,
+        started: Instant,
+    ) -> Result<FileAnswer, String> {
         #[cfg(feature = "test-support")]
         {
             use crate::RecordedAnswer;
             match self.recorded(path) {
                 Some(RecordedAnswer::Symbols(result)) => {
-                    return CodeRecord::file_answer(&result, false);
+                    return Ok(CodeRecord::file_answer(&result, false));
                 }
                 Some(RecordedAnswer::NoServer) => {
-                    return FileAnswer::Unchecked("no language server reads it".into());
+                    return Err("no language server reads it".into());
                 }
-                Some(RecordedAnswer::Absent) => return FileAnswer::Absent,
-                Some(RecordedAnswer::Failed(why)) => return FileAnswer::Unchecked(why),
+                Some(RecordedAnswer::Absent) => return Ok(FileAnswer::Absent),
+                Some(RecordedAnswer::Failed(why)) => return Err(why),
                 Some(RecordedAnswer::References { .. } | RecordedAnswer::Starting) | None => {}
             }
         }
@@ -106,9 +154,12 @@ impl CodeRecord {
             .missing_inputs(Asker::Person(project), &[path.to_string()])
             .await
         {
-            Ok(absent) if !absent.is_empty() => return FileAnswer::Absent,
+            Ok(absent) if !absent.is_empty() => return Ok(FileAnswer::Absent),
             Ok(_) => {}
-            Err(error) => return FileAnswer::Unchecked(format!("it could not be read: {error}")),
+            Err(error) => {
+                let why = format!("it could not be read: {error}");
+                return Ok(FileAnswer::Unchecked(why));
+            }
         }
         loop {
             let question = LspQuestion {
@@ -128,24 +179,27 @@ impl CodeRecord {
             } else {
                 match self.code.lsp(Asker::Person(project), question).await {
                     Ok(answer) => Some(answer),
-                    Err(error) => return FileAnswer::Unchecked(error.to_string()),
+                    Err(error @ CodebaseError::LanguageServer(_)) => return Err(error.to_string()),
+                    Err(error) => return Ok(FileAnswer::Unchecked(error.to_string())),
                 }
             };
             let starting = match answer {
                 None => "recorded as starting".to_string(),
                 Some(LspAnswer::Answered {
                     result, truncated, ..
-                }) => return CodeRecord::file_answer(&result, truncated),
+                }) => return Ok(CodeRecord::file_answer(&result, truncated)),
                 Some(LspAnswer::NoServer {
                     server: Some(server),
                     state: None | Some(ServerState::Idle | ServerState::Starting),
                     ..
                 }) => server,
-                Some(other) => return CodeRecord::not_running(other),
+                Some(LspAnswer::NoServer { server, state, .. }) => {
+                    return Err(CodeRecord::not_running(server.as_deref(), state));
+                }
             };
             let (every, total) = self.start_wait();
             if started.elapsed() >= total {
-                return FileAnswer::Unchecked(format!(
+                return Err(format!(
                     "the language server {starting} did not start in time"
                 ));
             }
@@ -162,29 +216,36 @@ impl CodeRecord {
         (RETRY_EVERY, RETRY_FOR)
     }
 
-    /// Why a file whose server will not answer it is unchecked.
-    fn not_running(answer: LspAnswer) -> FileAnswer {
-        match answer {
-            LspAnswer::NoServer {
-                server: Some(server),
-                state,
-                ..
-            } => {
-                let why = match state {
-                    Some(ServerState::NotInstalled) => "is not installed".to_string(),
-                    Some(ServerState::Off) => "is switched off".to_string(),
-                    Some(ServerState::Failed { error: Some(e) }) => format!("failed: {e}"),
-                    _ => "failed".to_string(),
-                };
-                FileAnswer::Unchecked(format!("the language server {server} {why}"))
-            }
-            LspAnswer::NoServer { server: None, .. } => {
-                FileAnswer::Unchecked("no language server reads it".into())
-            }
-            LspAnswer::Answered {
-                result, truncated, ..
-            } => CodeRecord::file_answer(&result, truncated),
-        }
+    /// Why `server`, or none at all, will not answer a file.
+    fn not_running(server: Option<&str>, state: Option<ServerState>) -> String {
+        let Some(server) = server else {
+            return "no language server reads it".into();
+        };
+        let why = match state {
+            Some(ServerState::NotInstalled) => "is not installed".to_string(),
+            Some(ServerState::Off) => "is switched off".to_string(),
+            Some(ServerState::Failed { error: Some(e) }) => format!("failed: {e}"),
+            _ => "failed".to_string(),
+        };
+        format!("the language server {server} {why}")
+    }
+
+    /// The counted symbols among what the index reads in one file. A method's
+    /// parent is the innermost definition it is inside, as a server gives it.
+    fn indexed(symbols: Vec<CodeSymbol>) -> Vec<Found> {
+        symbols
+            .into_iter()
+            .filter(|s| INDEXED.contains(&s.kind.as_str()))
+            .map(|s| Found {
+                name: s.name,
+                top: s.parent.is_none(),
+                parent: s
+                    .parent
+                    .and_then(|p| p.rsplit('.').next().map(str::to_string)),
+                line: Some(s.line),
+                character: None,
+            })
+            .collect()
     }
 
     /// The answer a test recorded under `key`, if any.
@@ -332,9 +393,19 @@ impl CodeRecord {
     ) -> Verdict {
         let mut symbols = Vec::new();
         let mut unchecked = BTreeMap::new();
+        let mut indexed = BTreeMap::new();
         for s in &contract.symbols {
             let (state, why) = match answers.get(&s.path) {
                 Some(FileAnswer::Absent) => (SymbolState::Missing, Some(ABSENT.to_string())),
+                Some(FileAnswer::Indexed { found, why }) => {
+                    indexed.insert(s.path.clone(), why.clone());
+                    if found.iter().any(|f| CodeRecord::matches(&s.name, f)) {
+                        (SymbolState::Found, None)
+                    } else {
+                        unchecked.insert(s.path.clone(), NOT_INDEXED.to_string());
+                        (SymbolState::Unchecked, Some(NOT_INDEXED.to_string()))
+                    }
+                }
                 Some(FileAnswer::Symbols { found, truncated }) => {
                     if found.iter().any(|f| CodeRecord::matches(&s.name, f)) {
                         (SymbolState::Found, None)
@@ -374,7 +445,9 @@ impl CodeRecord {
             .iter()
             .filter(|f| f.action == FileAction::Create)
         {
-            let Some(FileAnswer::Symbols { found, .. }) = answers.get(&f.path) else {
+            let Some(FileAnswer::Symbols { found, .. } | FileAnswer::Indexed { found, .. }) =
+                answers.get(&f.path)
+            else {
                 continue;
             };
             let named = |name: &str| {
@@ -402,6 +475,10 @@ impl CodeRecord {
             unchecked_files: unchecked
                 .into_iter()
                 .map(|(path, why)| UncheckedFile { path, why })
+                .collect(),
+            indexed_files: indexed
+                .into_iter()
+                .map(|(path, why)| IndexedFile { path, why })
                 .collect(),
         }
     }

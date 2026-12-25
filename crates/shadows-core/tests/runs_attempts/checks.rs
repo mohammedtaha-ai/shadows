@@ -1399,7 +1399,7 @@ async fn a_task_with_no_checks_reads_none() {
 #[tokio::test]
 async fn a_contract_check_that_could_not_run_still_ends_the_wait() {
     let (f, id) =
-        super::contract_check::candidate(vec![], &["login"], "def login():\n    pass\n").await;
+        super::contract_check::candidate(vec![], &["login"], "def sign_in():\n    pass\n").await;
     f.core.code_record().record_answer_for_tests(
         super::contract_check::FILE,
         code_record::RecordedAnswer::NoServer,

@@ -318,6 +318,7 @@ modules:
   content.rs: file content digests a turn's hold compares
   scan.rs: filesystem indexing
   symbols.rs: the questions the symbol index answers
+  definitions.rs: what one file defines as it stands now
   store/symbols.rs: the symbol index's SQL
   scope.rs: question scope validation
   links.rs: reading a project's links
@@ -469,7 +470,8 @@ functions:
       # path inside the folder's real path, as `names_itself` checks for the
       # index), and all but documentSymbol a one-based line and character. The
       # server reading the file's extension, waited for up to 20 s while it
-      # starts; none running is NoServer with its state and, when not installed,
+      # starts, and not at all when it is switched off or its command is not found;
+      # none running is NoServer with its state and, when not installed,
       # its install line. The file's current text goes with the request
       # (`Server::ask`, 20 s). incomingCalls and outgoingCalls open the document
       # once (`Server::open`) under one 20 s deadline from the question's start,
@@ -480,6 +482,12 @@ functions:
       # `LanguageServer` (LANGUAGE_SERVER_UNAVAILABLE), its text from `unavailable`.
       # Locations become `{ project, path, line, character }`,
       # one-based; one outside the scope is dropped; 100 items, 32 KiB.
+    never_starts:
+      signature: "Wanted::never_starts(&self, off: &HashSet<String>) -> Option<ServerState>"
+      private: true
+      # Off, then NotInstalled; else None. `servers` shows it and `lsp` does not wait
+      # for such a server: its worker says no more of it than of one it has not
+      # reached yet.
     unavailable:
       signature: "(id: &str, error: LspError) -> CodebaseError"
       private: true
@@ -487,6 +495,12 @@ functions:
       # answer in time (20 s)", "failed: it exited, its error line: …" (or "with
       # no error line"), "failed: it refused to initialize: …", "is not installed
       # or could not start: …", "is running and refused this request (<code>): …".
+    definitions:
+      signature: "(&self, project: &ProjectId, path: &str) -> Result<Option<Vec<CodeSymbol>>, CodebaseError>"
+      # What the file defines on disk now, by its grammar and not the stored rows:
+      # `person_path`, then `open` on a blocking thread. None when the index reads no
+      # code in its language (a style sheet included), or the file is absent, past
+      # 1 MiB, not text or a secret. No use of the project.
     checked_path:
       signature: "(dir: &Path, relative: &str, allow_missing: bool) -> Result<PathBuf, CodebaseError>"
       private: true
@@ -1155,8 +1169,11 @@ obligations:
       language server <id> is running but did not answer in time (20 s)".
     tested_by: a_slow_answer_times_out
   - rule: >
-      A file whose language has no running server is answered NoServer.
-    tested_by: code_lsp_answers_no_server_for_an_unknown_extension
+      A file whose language has no running server is answered NoServer, at once
+      when that server is switched off or not installed.
+    tested_by: [code_lsp_answers_no_server_for_an_unknown_extension, a_server_that_will_not_start_is_not_waited_for]
+  - rule: A file's definitions are read from it as it stands, not from the last scan.
+    tested_by: a_files_definitions_are_read_as_it_stands_now
   - rule: >
       The files choose a project's language servers: while the project is
       active its worker runs each server one of whose extensions its files

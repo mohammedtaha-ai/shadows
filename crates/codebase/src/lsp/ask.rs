@@ -81,7 +81,7 @@ impl Codebase {
             let extension = Codebase::extension(&rel).unwrap_or("").to_string();
             return self.no_server(&project, &rel, extension).await;
         };
-        let Some((wanted, running)) = self.wait_running(&project, &server.id).await else {
+        let Some((wanted, running)) = self.wait_running(&project, &server).await? else {
             let extension = Codebase::extension(&rel).unwrap_or("").to_string();
             return self.no_server(&project, &rel, extension).await;
         };
@@ -282,24 +282,31 @@ impl Codebase {
         CodebaseError::LanguageServer(format!("the language server {id} {state}"))
     }
 
-    /// The running server `id`, waiting up to `START_WAIT` while it starts.
+    /// `server` running, waiting up to `START_WAIT` while it starts. The worker says
+    /// nothing of a server it never starts, as it says nothing of one it has not
+    /// reached yet: only the second is worth waiting for.
     async fn wait_running(
         &self,
         project: &ProjectId,
-        id: &str,
-    ) -> Option<(Wanted, Arc<shadows_lsp::Server>)> {
-        Codebase::once_running(
+        server: &Wanted,
+    ) -> Result<Option<(Wanted, Arc<shadows_lsp::Server>)>, CodebaseError> {
+        let off = self.inner.store.servers_off().await?;
+        let never = server.never_starts(&off).is_some();
+        let id = server.id.as_str();
+        let running = Codebase::once_running(
             move || self.running_server(project, id),
             move || async move {
                 let active = self.inner.active.lock().await;
-                active.worker(project).map(|worker| worker.server_state(id))
+                let said = active.worker(project)?.server_state(id);
+                (said.is_some() || !never).then_some(said)
             },
-        )
-        .await
+        );
+        Ok(running.await)
     }
 
     /// What `lookup` finds, waiting up to `START_WAIT` while the server starts. `state`
-    /// is `None` with no worker, and holds `None` while the worker has not said yet.
+    /// is `None` when nothing will start it, and holds `None` while its worker has not
+    /// said yet.
     async fn once_running<T, L, S>(lookup: impl Fn() -> L, state: impl Fn() -> S) -> Option<T>
     where
         L: Future<Output = Option<T>>,

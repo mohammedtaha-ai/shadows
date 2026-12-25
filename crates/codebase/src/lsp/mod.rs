@@ -50,6 +50,19 @@ impl Wanted {
             .or_else(|| self.extensions.get(&ext.to_lowercase()))
             .map(String::as_str)
     }
+
+    /// Why no worker starts this server, whatever the project holds: it is switched
+    /// off (`off` holds the ids that are), or its command is not found.
+    fn never_starts(&self, off: &HashSet<String>) -> Option<ServerState> {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        if off.contains(&self.id) {
+            Some(ServerState::Off)
+        } else if Codebase::find_command(&self.command, &path).is_none() {
+            Some(ServerState::NotInstalled)
+        } else {
+            None
+        }
+    }
 }
 
 impl Codebase {
@@ -129,14 +142,11 @@ impl Codebase {
             .into_iter()
             .map(|w| w.id)
             .collect();
-        let path = std::env::var_os("PATH").unwrap_or_default();
         let mut out = Vec::new();
         for server in Codebase::every_server(&added) {
             let is_wanted = wanted.contains(&server.id);
-            let state = if off.contains(&server.id) {
-                ServerState::Off
-            } else if Codebase::find_command(&server.command, &path).is_none() {
-                ServerState::NotInstalled
+            let state = if let Some(state) = server.never_starts(&off) {
+                state
             } else if is_wanted {
                 let active = self.inner.active.lock().await;
                 active

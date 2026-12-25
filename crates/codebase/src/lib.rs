@@ -8,7 +8,8 @@
 //! project's worker, `active` which projects have one, `links` the links as
 //! commands, `inventory` the paged file list, `place` what stands at a path by
 //! its real path, `inputs` the refusals built on it, `symbols` the questions
-//! the symbol index answers, `lsp` the language servers.
+//! the symbol index answers, `definitions` what one file defines right now,
+//! `lsp` the language servers.
 //!
 //! For the person's own editor: `text_file` opens one file, `save` saves it
 //! (`endings` keeps its line endings, `replace` puts it in place whole), and
@@ -16,6 +17,7 @@
 
 mod active;
 mod content;
+mod definitions;
 mod difference;
 mod endings;
 mod folder_git;

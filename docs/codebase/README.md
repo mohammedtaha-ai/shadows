@@ -661,6 +661,7 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/codebase/src/place.rs` | what stands on disk at a path, by its real path | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/inputs.rs` | refusing a path that is not the project's own file | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/text_file.rs` | opening one file for the person to edit | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/definitions.rs` | what one file defines as it stands now | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/save.rs` | saving the file the person edited, never over a newer one | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/endings.rs` | a text file's line endings | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/replace.rs` | putting a whole file in another's place | `crates/codebase/contract.yaml` |
