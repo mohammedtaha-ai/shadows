@@ -4,7 +4,7 @@ import { ArrowLeft, LoaderCircle } from 'lucide-react'
 import { type ReactNode, useId, useRef } from 'react'
 import { attemptFor, type Attempt } from '@/api/command-id'
 import { extensionsQuery, type ExtensionKind, type Item } from '@/api/extensions'
-import { itemTrialQuery, tryItem, type ItemTrial, type Trial, type TrialFile } from '@/api/item-trials'
+import { itemTrialQuery, tryItem, type ItemTrial, type Trial, type TrialFile, type Tried } from '@/api/item-trials'
 import { writeSaved } from '@/api/saved-answer'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -22,8 +22,8 @@ export function LibraryItem({ kind, item, onBack }: { kind: ExtensionKind; item:
       </Button>
       {item === undefined ? <p className="text-sm text-muted-foreground">{t('gone')}</p> : <>
         <header className="space-y-1">
-          <h2 dir="auto" className="break-words text-start text-lg font-semibold">{item.name}</h2>
-          <p dir="auto" className="text-start text-sm text-muted-foreground">{item.description}</p>
+          <h2 className="break-words text-lg font-semibold"><bdi>{item.name}</bdi></h2>
+          <p className="text-sm text-muted-foreground"><bdi>{item.description}</bdi></p>
         </header>
         <ItemTrialParts key={item.id} kind={kind} id={item.id} />
       </>}
@@ -44,7 +44,7 @@ function ItemTrialParts({ kind, id }: { kind: ExtensionKind; id: string }) {
   return <>
     <Part title={t('limitsTitle')}>
       <ul className="list-disc space-y-1 ps-5 text-sm">
-        {trial.limits.map(limit => <li key={limit}><span dir="auto" className="block text-start">{limit}</span></li>)}
+        {trial.limits.map(limit => <li key={limit}><bdi>{limit}</bdi></li>)}
       </ul>
     </Part>
     <Part title={t('exampleTitle')}>
@@ -88,8 +88,7 @@ function Check({ kind, id, shown, trial }: { kind: ExtensionKind; id: string; sh
         {!running && <TriedLine tried={tried} />}
       </div>
       {run.error && <ErrorLine error={run.error} />}
-      {/* An earlier version's answer is not this one's, so nothing it printed is shown. */}
-      {!running && tried != null && tried.state !== 'earlier_version' && <>
+      {!running && tried != null && ranOnThis(tried) && <>
         <p className="text-xs text-muted-foreground">
           {t('ranOn', { seconds: (tried.took_ms / 1000).toFixed(1), system: `\u2068${tried.system}\u2069` })}
         </p>
@@ -120,6 +119,11 @@ function Text({ title, file }: { title: string; file: TrialFile }) {
       <pre dir="auto" className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-start font-mono text-xs">{file.text}</pre>
     </figure>
   )
+}
+
+/** An earlier version's answer is not this one's, and a check that never started took no time and printed nothing. */
+function ranOnThis({ state, reason }: Tried): boolean {
+  return state !== 'earlier_version' && reason?.why !== 'no_program' && reason?.why !== 'not_started'
 }
 
 /** The command as it runs: a word that would read as two is quoted. */

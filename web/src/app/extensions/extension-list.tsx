@@ -57,7 +57,7 @@ export function ExtensionList({ kind, items, tried, onEdit, onOpen }: {
                 </button>
               )}</h3>
               <p className="truncate text-sm text-muted-foreground" title={item.description}>
-                {item.description}
+                <bdi>{item.description}</bdi>
               </p>
               <TriedLine tried={tried?.[item.id]} />
               {'bundled' in item && item.bundled && (
