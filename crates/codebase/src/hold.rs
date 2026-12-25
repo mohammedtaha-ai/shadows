@@ -123,6 +123,16 @@ struct Look {
 }
 
 impl ActiveHold {
+    /// The code service that holds the project.
+    pub fn code(&self) -> &Codebase {
+        &self.code
+    }
+
+    /// The project held.
+    pub fn project(&self) -> &ProjectId {
+        &self.project
+    }
+
     /// Whether it knows what the files held when it began.
     pub fn compares(&self) -> bool {
         self.before.is_some()

@@ -21,6 +21,8 @@ core-projects = { path = "../core-projects" }
 core-threads = { path = "../core-threads" }
 core-workspaces = { path = "../core-workspaces" }
 core-harness = { path = "../core-harness" }
+# Which paths are tests: the rule the code index goes by.
+shadows-index = { path = "../shadows-index" }
 globset = "0.4"
 json-patch = { workspace = true }
 petgraph = { workspace = true }

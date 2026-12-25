@@ -16,6 +16,7 @@
 
 mod binding_edit;
 mod bindings;
+mod changed_line;
 mod conversation;
 mod dependencies;
 mod design_edit;
@@ -50,7 +51,7 @@ pub use task_contract::{
     FileAction, FileWork, MockupPin, ProducedOutput, ResolvedContract, SymbolKind, SymbolWork,
     TaskCheck, TaskContract, TaskWork,
 };
-pub use tier::{TaskTier, Tier, TierReason, TierRule};
+pub use tier::{ChangedFile, TaskTier, Tier, TierReason, TierRule};
 mod scope;
 mod signal;
 pub use signal::UiSignal;

@@ -335,6 +335,7 @@ modules:
   git.rs: asking git about a project's folder
   folder_git.rs: where the folder stands in git
   difference.rs: how one file differs from a commit, or between two
+  changed.rs: which files the project's branch changed after a moment
   store/saves.rs: the record of the files a person saved
   store/inventory.rs: file inventory persistence
   lsp/mod.rs: the language servers a project's files want
@@ -369,6 +370,13 @@ functions:
       # `git status` limited to the project's folder: at most 500 changes named,
       # conflicts first, then changed, then untracked, the rest in `more`. Never
       # fetches, and is no use of the project.
+    changed_after:
+      signature: "(&self, project: &ProjectId, since: i64, paths: &[String]) -> Option<HashMap<String, i64>>"
+      # For Runs' lessons and what a new draft is told: when each of `paths` last changed
+      # in what came to the checked-out branch at `since` or after (Unix seconds, by the
+      # commits' own times; a merge counts when it was made). A path nothing changed, or
+      # one outside the folder, is not in the answer. `None` when git did not say within
+      # two seconds: the caller says that it does not know, never that nothing changed.
     file_difference:
       signature: "(&self, project: &ProjectId, path: &str) -> Result<FileDifference, CodebaseError>"
       # What `open` finds decides first (a secret, a large or an unreadable file is never
@@ -582,6 +590,12 @@ functions:
       # project's last snapshot when size and modified time match, and the next
       # snapshot reads on where one stopped). Nothing stored. A file it did not
       # read is told by size and time alone: Unsure, never Changed.
+    code:
+      signature: "ActiveHold::code(&self) -> &Codebase"
+      # With `project`, what an owner needs to read the files it held: Turns
+      # weighs a turn's changes with `file_difference`.
+    project:
+      signature: "ActiveHold::project(&self) -> &ProjectId"
     wrote:
       signature: "ActiveHold::wrote(&self, paths: &[String])"
       # The hold's owner wrote these. They are its own and, for every other

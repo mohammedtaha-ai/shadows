@@ -372,7 +372,8 @@ shapes:
   TaskTier: "{ task: u32, tier: Tier, computed: Tier, chosen: Option<Tier>, reasons: [TierReason] }: tier holds, reasons explain computed and are empty for ordinary"
   Tier: "words | ordinary | shared | guarded, in that order: how much could go wrong with a task"
   TierReason: "{ rule: TierRule, path?: String, task?: u32 }: at most 5 per rule"
-  TierRule: "only_words | sensitive | agent_instructions | stored_data | access | money | dependencies | api_contract | whole_project | used_by_task | asked"
+  TierRule: "only_words | sensitive | agent_instructions | stored_data | access | money | dependencies | api_contract | whole_project | used_by_task | asked | removed"
+  ChangedFile: "{ path, gone, lines?: the lines added and taken away }: one file of a finished change, for Tier::of_change; no lines when only the name is known"
   Link:
     # `task` waits on `after`; at most one link of each kind between two tasks.
     task: u32
@@ -1017,6 +1018,20 @@ obligations:
       - the_heaviest_path_decides_and_names_itself
       - an_agent_raises_a_tier_and_never_lowers_one
       - a_task_whose_output_another_task_uses_is_shared
+  - rule: >
+      Tier::of_change weighs a finished change: Tier::of_paths of the same paths, raised by what
+      became of each file and never lowered. A changed line of code that touches access, money
+      or stored data makes it guarded, and so does a secret in any file. Words a person reads
+      raise nothing: a comment, text in quotes, documentation, a test. A deleted file is
+      ordinary at least and is named; a deleted test is guarded. A reason names the path and
+      never the line. What it finds is a sign, not a proof: a dangerous line in neutral words
+      raises nothing.
+    tested_by:
+      - what_a_change_does_raises_an_ordinary_name
+      - a_deleted_file_weighs_what_it_takes_away
+      - a_change_never_weighs_less_than_its_paths
+      - a_line_touches_what_its_code_does_and_not_what_a_person_reads_in_it
+      - a_secret_is_known_by_its_shape_or_by_its_name
 
 agreements:
   - between: [get_for, summary_for]
@@ -1300,6 +1315,7 @@ tests:
 # WrittenBy Planner provenance reads Harness::invocation_model_in in the caller snapshot.
 
 modules:
+  changed_line.rs: what one changed line touches that the name of its file does not say
   split.rs: "a divided task: its parts refer to pieces of its contract and are numbered 1,000,000 + task * 1,000 + place (TaskLabel, shown T12.1); load_plan lays them over the approved rows, which never change (Plan::approved_content)"
   split_proposal.rs: dividing a task by rule
   store/split.rs: the parts' rows; an approval carries them to each task approved unchanged

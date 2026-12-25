@@ -4,9 +4,11 @@
 //! answers can be compared. Nothing an agent writes lowers it.
 use std::collections::BTreeSet;
 
+use crate::changed_line::ChangedLine;
 use crate::model::PlanContent;
 use crate::task_contract::{ContractRules, ContractSource, ContractTarget, FileAction};
 use core_workspaces::Policy;
+use shadows_index::Language;
 
 /// How much could go wrong, the least first.
 #[derive(
@@ -56,6 +58,8 @@ pub enum TierRule {
     UsedByTask,
     /// The plan asked for more care than its paths mean.
     Asked,
+    /// The file is gone.
+    Removed,
 }
 
 /// One reason, with the path or the task it is about.
@@ -197,8 +201,76 @@ impl TaskTier {
     }
 }
 
+/// One file of a finished change, as it is weighed.
+#[derive(Debug, Clone, Copy)]
+pub struct ChangedFile<'a> {
+    pub path: &'a str,
+    /// The file is gone.
+    pub gone: bool,
+    /// The lines added and taken away; none when only the name is known.
+    pub lines: Option<&'a str>,
+}
+
+impl Tier {
+    /// The tier of a finished change: what the paths mean, raised by what became of each file.
+    /// Never less than `of_paths` says of the same paths. A reason names the path and never the
+    /// line, which may be the secret itself.
+    pub fn of_change<'a>(
+        files: impl IntoIterator<Item = ChangedFile<'a>>,
+    ) -> (Self, Vec<TierReason>) {
+        let files: Vec<ChangedFile<'a>> = files.into_iter().collect();
+        let (mut tier, mut reasons) = Self::of_paths(files.iter().map(|file| file.path));
+        for file in &files {
+            for (to, rule) in file.raises() {
+                if to < tier {
+                    continue;
+                }
+                if to > tier {
+                    (tier, reasons) = (to, Vec::new());
+                }
+                let (path, task) = (Some(file.path.to_string()), None);
+                let reason = TierReason { rule, path, task };
+                let named = reasons.iter().filter(|r| r.rule == rule).count();
+                if named < Self::SHOWN && !reasons.contains(&reason) {
+                    reasons.push(reason);
+                }
+            }
+        }
+        (tier, reasons)
+    }
+}
+
+impl ChangedFile<'_> {
+    /// What became of the file that its name does not say.
+    fn raises(&self) -> Vec<(Tier, TierRule)> {
+        let mut found = Vec::new();
+        let is_test = Language::test_path(self.path);
+        if self.gone {
+            // What a test watched over is watched by nobody now.
+            let tier = match is_test {
+                true => Tier::Guarded,
+                false => Tier::Ordinary,
+            };
+            found.push((tier, TierRule::Removed));
+        }
+        let (_, by_name) = PathNames::of(self.path).judge();
+        // A test only talks of rights and money: it gives nobody any.
+        let is_code =
+            !is_test && !matches!(by_name, Some(TierRule::OnlyWords | TierRule::Dependencies));
+        for line in self.lines.unwrap_or_default().lines() {
+            if ChangedLine::holds_secret(line) {
+                found.push((Tier::Guarded, TierRule::Sensitive));
+            }
+            if is_code && let Some(rule) = ChangedLine::touches(line) {
+                found.push((Tier::Guarded, rule));
+            }
+        }
+        found
+    }
+}
+
 /// One path or pattern, as its names are compared: lower case, by folder and by word.
-struct PathNames<'a> {
+pub(crate) struct PathNames<'a> {
     path: &'a str,
     folders: Vec<String>,
     file: String,
@@ -228,7 +300,7 @@ impl<'a> PathNames<'a> {
     }
 
     /// `AuthService.test` as `auth`, `service`, `test`.
-    fn words_in(part: &str) -> Vec<String> {
+    pub(crate) fn words_in(part: &str) -> Vec<String> {
         let mut words: Vec<String> = Vec::new();
         let (mut word, mut before) = (String::new(), None::<char>);
         let mut letters = part.chars().peekable();
@@ -361,7 +433,7 @@ impl<'a> PathNames<'a> {
 
 const AGENT_FOLDERS: &[&str] = &[".claude", ".codex", ".cursor", ".agents"];
 
-const ACCESS: &[&str] = &[
+pub(crate) const ACCESS: &[&str] = &[
     "auth",
     "authn",
     "authz",
@@ -390,7 +462,7 @@ const ACCESS: &[&str] = &[
     "security",
 ];
 
-const MONEY: &[&str] = &[
+pub(crate) const MONEY: &[&str] = &[
     "payment", "payments", "billing", "invoice", "invoices", "payout", "payouts", "refund",
     "refunds",
 ];
@@ -509,5 +581,95 @@ mod tests {
         assert_eq!(maker.tier, Tier::Shared);
         assert_eq!(maker.reasons[0].task, Some(2));
         assert_eq!(TaskTier::planned(&plan, 2).unwrap().tier, Tier::Ordinary);
+    }
+}
+
+#[cfg(test)]
+mod change_tests {
+    use super::{ChangedFile, Tier, TierRule};
+
+    fn changed<'a>(path: &'a str, lines: &'a str) -> ChangedFile<'a> {
+        let (gone, lines) = (false, Some(lines));
+        ChangedFile { path, gone, lines }
+    }
+
+    #[test]
+    fn what_a_change_does_raises_an_ordinary_name() {
+        use Tier::*;
+        use TierRule::*;
+        let check = "if (!user.hasPermission('orders.write')) return forbidden()";
+        let secret = format!("API_KEY={}", "a1b2c3d4".repeat(5));
+        let orders = "src/orders.ts";
+        for (path, lines, tier, rule) in [
+            (orders, check, Guarded, Some(Access)),
+            (
+                orders,
+                "db.run('DROP TABLE orders')",
+                Guarded,
+                Some(StoredData),
+            ),
+            (orders, "const total = refund(order)", Guarded, Some(Money)),
+            (orders, &secret, Guarded, Some(Sensitive)),
+            (orders, "const total = price * count", Ordinary, None),
+            // The same words where they decide nothing: in a test, or where a person reads them.
+            ("test/orders.test.ts", check, Ordinary, None),
+            ("test/orders.test.ts", &secret, Guarded, Some(Sensitive)),
+            ("README.md", check, Words, Some(OnlyWords)),
+            ("README.md", "DROP TABLE orders;", Words, Some(OnlyWords)),
+            ("README.md", &secret, Guarded, Some(Sensitive)),
+            (
+                "requirements.txt",
+                "oauthlib==3.2.2",
+                Shared,
+                Some(Dependencies),
+            ),
+        ] {
+            let (found, reasons) = Tier::of_change([changed(path, lines)]);
+            assert_eq!(found, tier, "{path}: {lines}");
+            assert_eq!(reasons.first().map(|r| r.rule), rule, "{path}: {lines}");
+            let said = serde_json::to_string(&reasons).unwrap();
+            assert!(!said.contains("a1b2"), "the secret is in a reason: {said}");
+        }
+    }
+
+    #[test]
+    fn a_deleted_file_weighs_what_it_takes_away() {
+        use TierRule::*;
+        for (path, tier, rule) in [
+            ("src/list.ts", Tier::Ordinary, Removed),
+            ("docs/guide.md", Tier::Ordinary, Removed),
+            ("test/orders.test.ts", Tier::Guarded, Removed),
+            ("db/migrations/2.sql", Tier::Guarded, StoredData),
+            ("src/auth/check.ts", Tier::Guarded, Access),
+        ] {
+            let (gone, lines) = (true, None);
+            let (found, reasons) = Tier::of_change([ChangedFile { path, gone, lines }]);
+            assert_eq!((found, reasons[0].rule), (tier, rule), "{path}");
+        }
+    }
+
+    #[test]
+    fn a_change_never_weighs_less_than_its_paths() {
+        let all = [
+            "README.md",
+            "src/a.rs",
+            "web/package.json",
+            "api/openapi.json",
+            "db/migrations/2.sql",
+            "src/billing/total.ts",
+            ".env",
+        ];
+        for path in all {
+            let (by_path, reasons) = Tier::of_paths([path]);
+            for lines in [None, Some(""), Some("let a = 1;")] {
+                let gone = false;
+                let file = ChangedFile { path, gone, lines };
+                let weighed = Tier::of_change([file]);
+                assert_eq!(weighed, (by_path, reasons.clone()), "{path}");
+                assert!(Tier::of_change([ChangedFile { gone: true, ..file }]).0 >= by_path);
+            }
+        }
+        let every = all.map(|path| changed(path, "let a = 1;"));
+        assert_eq!(Tier::of_change(every), Tier::of_paths(all));
     }
 }
