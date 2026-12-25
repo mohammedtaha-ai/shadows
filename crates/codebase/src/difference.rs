@@ -246,12 +246,14 @@ impl Codebase {
         path: &str,
     ) -> Result<FileDifference, CodebaseError> {
         let dir = self.edited_folder(project).await?;
-        self.difference_since(&dir, "HEAD", path).await
+        self.difference_since(project, &dir, "HEAD", path).await
     }
 
-    /// The same for the file at `path` of any folder an owner in Core names, against `commit`.
+    /// The same for the file at `path` of any folder of `project` an owner in Core names,
+    /// against `commit`.
     pub async fn difference_since(
         &self,
+        project: &ProjectId,
         folder: &Path,
         commit: &str,
         path: &str,
@@ -276,17 +278,19 @@ impl Codebase {
             }
             FileContent::Text { .. } | FileContent::Binary { .. } | FileContent::Missing => {}
         }
-        Ok(
-            match FileDifference::since(self.git(folder).await, commit, &file.path).await {
-                Ok(Some(difference)) => difference,
-                Ok(None) => match &file.content {
-                    FileContent::Text { text, .. } => Patch::whole(&file.path, text).into(),
-                    FileContent::Binary { .. } => FileDifference::Binary,
-                    _ => FileDifference::Missing,
-                },
-                Err(refusal) => refusal.into(),
+        let since = match self.git_on_files(project, folder).await {
+            Ok(git) => FileDifference::since(git, commit, &file.path).await,
+            Err(refusal) => Err(refusal),
+        };
+        Ok(match since {
+            Ok(Some(difference)) => difference,
+            Ok(None) => match &file.content {
+                FileContent::Text { text, .. } => Patch::whole(&file.path, text).into(),
+                FileContent::Binary { .. } => FileDifference::Binary,
+                _ => FileDifference::Missing,
             },
-        )
+            Err(refusal) => refusal.into(),
+        })
     }
 
     /// How the file at `path` changed from one commit to another, read in the repository

@@ -24,6 +24,9 @@ const MERGING: [&str; 2] = ["MERGE_HEAD", "CHERRY_PICK_HEAD"];
 /// What stops the move is told as this when nothing better is known after a restart.
 const STOPPED: &str = "Shadows stopped before this was finished, so nothing was applied";
 
+const UNSIGNED: &str = "your Git settings let only signed commits into a branch \
+    (merge.verifySignatures), and the commit of a result is not signed, so nothing was changed";
+
 /// The person's word over checks that did not pass on a prepared result.
 #[derive(Debug, Clone, Serialize)]
 pub struct Despite {
@@ -142,7 +145,7 @@ impl Workspaces {
         let last = moving.steps.iter().rposition(|step| step.commit.is_some());
         // None when the branch has every file already: then there is no commit to write it in.
         if let Some(last) = last {
-            let git = self.git(&moving.project_top);
+            let git = self.git(&moving.project_id, &moving.project_top);
             let before = moving.steps[..last].iter().rev();
             let before = before.filter_map(|step| step.commit.as_ref()).next();
             let parents = [
@@ -169,7 +172,7 @@ impl Workspaces {
         moving: &Move,
         ctx: &CommandContext,
     ) -> Result<Option<Held>, WorkspacesError> {
-        let git = self.git(&moving.project_top);
+        let git = self.git(&moving.project_id, &moving.project_top);
         if let Some(moved) = Self::moved(&git, moving).await? {
             self.let_go(moving).await?;
             return Err(WorkspacesError::PrepareAgain(moved.into()));
@@ -211,7 +214,12 @@ impl Workspaces {
             Ok(()) => git.fast_forward(commit).await,
             Err(error) => Err(error),
         };
-        moved.err().map(|error| error.to_string())
+        let said = moved.err()?.to_string();
+        // With `merge.verifySignatures` Git takes no commit nobody signed, and no result is.
+        if said.contains("GPG signature") {
+            return Some(UNSIGNED.into());
+        }
+        Some(said)
     }
 
     fn passage<'a>(git: &'a Git, moving: &'a Move) -> Passage<'a> {
@@ -251,7 +259,7 @@ impl Workspaces {
         moving: &Move,
         said: Option<String>,
     ) -> Result<Option<Held>, WorkspacesError> {
-        let git = self.git(&moving.project_top);
+        let git = self.git(&moving.project_id, &moving.project_top);
         let holds = match git.commit(&moving.branch).await? {
             Some(tip) => git.reaches(&tip, &moving.commit).await?,
             // The person gave the branch another name, or removed it.

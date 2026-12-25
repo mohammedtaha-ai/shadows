@@ -62,8 +62,9 @@
 # `.shadows-save-*.tmp` beside the file, which nothing sweeps.
 # A save during a running turn is known to that turn's hold as somebody else's
 # change; one from the person's own editor program is only seen by the watcher.
-# Trap: git's content filters (`filter.<name>.clean`) named in a repository's own
-# settings still run when its status or a difference is read.
+# Trap: a status or a difference would start the content filters
+# (`filter.<name>.clean`) a repository's own settings name, so both answer
+# `programs_waiting` until the person accepted them (`Projects::git_programs`).
 
 name: code
 external_connections: Code questions for an external connection use only the selected project's root. Project links do not widen returned locations.
@@ -290,7 +291,7 @@ shapes:
     # upstream null: none recorded; subfolder null: the repository's top.
     # under_way: merge | rebase | cherry_pick | revert | bisect | patches.
     Repository: "{ branch, commit, upstream: Option<Upstream>, under_way, subfolder, changes: Vec<GitChange>, more: u32 }"
-    Unread: "{ reason: GitTrouble, message }"  # no_git | not_trusted | timed_out | failed
+    Unread: "{ reason: GitTrouble, message }"  # no_git | not_trusted | programs_waiting | timed_out | failed
   Upstream:
     # As the last fetch left it; null counts when this machine has no copy of it.
     fields: "{ name, ahead: Option<u32>, behind: Option<u32> }"
@@ -632,6 +633,9 @@ functions:
       # A path as a tool names it (absolute or relative to `dir`, either slash,
       # any case on Windows, /c/ for a drive) as the project's own relative path;
       # none when it is outside `dir`. Turns reads its agents' calls with it.
+    named_outside:
+      signature: "(dir: &Path, path: &str) -> Option<String>"
+      # The same path in full, with `/`, when it is outside `dir`; none inside it.
     saw:
       signature: "(&self, project: &ProjectId, path: &str)"
       private: true
@@ -1147,6 +1151,7 @@ called_by_other_services:
   hold_comparing: "Turns holds one per running Planner turn, so an identical rewrite is no change to explain."
   wrote: "Turns tells a running turn's hold what its agent's own calls wrote."
   named_inside: "Turns reads the paths its agents' calls name."
+  named_outside: "Turns reads which of those paths lie outside the agent's folder."
   hold_claiming: "Runs holds one per running attempt, claiming its writes, until it settles, and one around each check it runs, claiming every path."
   changes: "Turns compares a settled Planner turn's changes with its notes."
   project_file: "Turns checks project_change_note's paths."

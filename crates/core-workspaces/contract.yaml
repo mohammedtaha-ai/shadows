@@ -139,6 +139,28 @@ obligations:
       - what_somebody_saves_as_the_files_are_taken_is_not_written_over
       - a_file_removed_during_a_run_comes_back_and_is_named
       - a_stop_once_the_files_are_back_undoes_nothing_the_person_did_since
+  - rule: >
+      A program the folder's own Git settings name (`Projects::git_programs`) starts in no call
+      of this service before the person accepted it. `Git::accepted` asks before each call that
+      can start one (`GitPrograms::started_by`), and refuses with `git_programs_waiting` and the
+      names; `git_may_run` asks the same for a caller with Git of its own. Settings Git cannot
+      read wait too. A step refused in its middle goes on, once accepted, where a stopped one
+      does.
+    why: >
+      An agent can write those settings, and what Git starts runs outside every permission the
+      agent has. With a filter left out, a file it changes would read as edited.
+    tested_by:
+      - a_program_the_folder_brought_starts_no_work_before_the_persons_yes
+      - a_program_planted_during_a_work_runs_in_no_later_step
+      - a_yes_taken_back_holds_the_next_step
+      - a_run_without_a_works_files_waits_too
+      - settings_git_cannot_read_hold_the_work_and_say_so
+      - a_merge_driver_of_the_folder_waits_where_two_versions_meet
+      - git_lfs_in_the_folders_own_settings_holds_no_work
+  - rule: >
+      A setting of the person's that lets only signed commits in (`merge.verifySignatures`) is
+      kept: the result waits, with the setting named.
+    tested_by: [a_rule_that_only_signed_commits_come_in_stands]
 
 agreements:
   - between: [prepare, open]
@@ -166,11 +188,12 @@ not_the_caller's:
     `hold` while they run, and answers for what `Despite` names.
 
 gaps:
-  - at: Git::call
+  - at: Git::accepted
     gap: >
-      Filter and merge drivers named in the repository's settings still run, because Git LFS and
-      others need them. One an agent plants runs with Shadows' rights, as it does in the
-      person's own commands.
+      A setting planted in the milliseconds between the question and Git's own start is met
+      unasked. What is accepted is the command, as written: a script of the folder that it names
+      can change afterwards. A program named in one work's `config.worktree` only is refused, and
+      the project's page has nothing to accept, since the project's own folder does not name it.
   - at: Passage::end_as_before
     gap: >
       A file a program opens between Git's move and this keeps the line ends Git gave it; its

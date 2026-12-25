@@ -12,6 +12,7 @@ mod hooks;
 mod line_ends;
 mod opening;
 mod overruled;
+mod own_programs;
 mod prepared;
 mod recovery;
 mod settings;

@@ -2,13 +2,17 @@
 //!
 //! Each call is one `git` child with a built environment, no shell, no prompt, no hook and a
 //! time limit. Every checkout of a repository shares one `.git`, so a hook or a setting an agent
-//! put there would otherwise run inside Shadows' own commits and merges.
+//! put there would otherwise run inside Shadows' own commits and merges. A filter or a merge
+//! driver named there cannot be left out without a false answer, so it waits for the person.
 //! Paths go out and come back relative to the repository's top, with `/`.
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::iter::Peekable;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
+use core_db::Storage;
+use core_projects::{GitPrograms, ProjectId, Projects};
 use shadows_process::{ProcessSpec, spawn};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -71,6 +75,8 @@ pub(crate) enum GitError {
     Failed { command: String, message: String },
     #[error("a file's name is not valid UTF-8, so it cannot be compared")]
     NotUtf8,
+    #[error("programs nobody accepted yet: {}", .0.join(", "))]
+    Programs(Vec<String>),
 }
 
 struct Output {
@@ -197,8 +203,15 @@ pub(crate) struct Logged {
     pub(crate) files: Vec<String>,
 }
 
+/// Whose answer lets Git start the programs a folder's own settings name.
+pub(crate) struct Trust {
+    pub(crate) storage: Arc<Storage>,
+    pub(crate) project: ProjectId,
+}
+
 pub(crate) struct Git {
     folder: PathBuf,
+    trust: Trust,
     /// An empty folder of Shadows' own, in place of the repository's hooks.
     no_hooks: String,
     long_paths: bool,
@@ -251,9 +264,10 @@ pub(crate) fn made_here(commit: &Logged) -> bool {
 }
 
 impl Git {
-    pub(crate) fn at(folder: impl Into<PathBuf>, no_hooks: &Path) -> Self {
+    pub(crate) fn at(folder: impl Into<PathBuf>, no_hooks: &Path, trust: Trust) -> Self {
         Self {
             folder: folder.into(),
+            trust,
             no_hooks: no_hooks.to_string_lossy().into_owned(),
             long_paths: true,
         }
@@ -266,6 +280,19 @@ impl Git {
         self
     }
 
+    /// Refused while the folder's own settings name a program nobody accepted. An agent can
+    /// write those settings, and a program Git starts here runs outside every permission it has.
+    /// Asked before each call, for one can be planted between two.
+    pub(crate) async fn accepted(&self) -> Result<(), GitError> {
+        let Trust { storage, project } = &self.trust;
+        let found = Projects::git_programs(storage, project, &self.folder).await;
+        let found = found.map_err(|error| GitError::Start(error.to_string()))?;
+        if !found.waits() {
+            return Ok(());
+        }
+        Err(GitError::Programs(found.named()))
+    }
+
     async fn call(
         &self,
         args: &[&str],
@@ -275,6 +302,10 @@ impl Git {
     ) -> Result<Output, GitError> {
         if !self.folder.is_dir() {
             return Err(GitError::NoFolder(self.folder.display().to_string()));
+        }
+        if GitPrograms::started_by(args) {
+            // On the heap: every operation holds many such calls, one inside another.
+            Box::pin(self.accepted()).await?;
         }
         // The child's environment is built, never inherited: Git needs to be found, to read
         // the person's identity and filters, and never to prompt or fetch.
@@ -1156,8 +1187,9 @@ impl Git {
     /// with it. Git refuses when that would overwrite what the person did not commit.
     pub(crate) async fn fast_forward(&self, commit: &str) -> Result<(), GitError> {
         let mut args = vec!["merge", "--ff-only", "--no-overwrite-ignore"];
-        // A branch can carry merge options of the person's own; these come after them.
-        args.extend(["--no-autostash", "--no-verify-signatures", "--no-squash"]);
+        // A branch can carry merge options of the person's own; these come after them. That only
+        // signed commits come in can be their rule, so it stays.
+        args.extend(["--no-autostash", "--no-squash"]);
         args.extend(["--no-stat", "-q", commit]);
         self.run_on_index(&args, &[], &[]).await.map(|_| ())
     }

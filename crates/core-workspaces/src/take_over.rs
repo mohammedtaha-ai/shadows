@@ -115,7 +115,7 @@ impl Workspaces {
             if work.taken_over_at.is_none() {
                 return Err(WorkspacesError::NotTakenOver);
             }
-            let git = this.git(&work.project_top);
+            let git = this.git(&work.project_id, &work.project_top);
             let (tip, not_taken) = match Path::new(&work.top).is_dir() {
                 true => {
                     let tip = this.keep_locked(&work, Writer::Person).await?.tip;

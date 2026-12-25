@@ -408,6 +408,28 @@ obligations:
       - an_acceptance_sent_twice_counts_once
       - an_acceptance_covers_the_same_files_in_another_checkout
   - rule: >
+      The programs a folder's own Git settings name are answered apart from the Claude Code
+      settings, in `git` of the same answer and by its own digest through the same two commands.
+      `git_programs` reads `.git/config`, what it includes, `config.worktree` and the settings
+      of each checked out submodule, and lists `filter.*.clean`, `smudge` and `process`,
+      `merge.<name>.driver` and, where Git LFS is used, the programs that starts. One that the
+      person's own settings name with the same words is theirs and not listed, and neither are
+      the whole commands `git lfs install` writes. While one is listed and not accepted, or Git
+      cannot read the settings, `GitPrograms::waits` holds every work in the folder. The yes is
+      bound to each command's bytes, whichever checkout or folder below asks; a null digest
+      takes it back. Reading starts none of them.
+    why: >
+      Git starts such a program on a plain status, add or checkout, with the person's rights and
+      outside every permission the agent has.
+    tested_by:
+      - what_git_would_start_is_named_wherever_the_folder_keeps_it
+      - git_lfs_asks_nothing_until_something_is_added_to_it
+      - settings_git_cannot_read_are_no_empty_answer
+      - a_yes_is_to_that_command_and_can_be_taken_back
+      - a_yes_covers_these_commands_and_one_changed_letter_waits_again
+      - a_no_to_the_projects_hooks_leaves_a_yes_to_its_git_programs
+      - only_calls_that_look_at_a_file_of_the_folder_can_start_one
+  - rule: >
       What the person allowed for good in a folder (`permissions.allow` and
       `additionalDirectories` of its `.claude/settings.local.json`) is listed by
       `lasting_permissions`, for each live project's folder and each folder of its own that a

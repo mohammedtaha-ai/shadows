@@ -43,7 +43,7 @@ impl Workspaces {
             if !works.is_empty() {
                 return Err(WorkspacesError::StoodOn { works });
             }
-            let git = this.git(&work.project_top);
+            let git = this.git(&work.project_id, &work.project_top);
             let branch = git.branch().await?.ok_or(WorkspacesError::NoBranch)?;
             let head = git.commit("HEAD").await?.ok_or(WorkspacesError::NoCommit)?;
             if !git.reaches(&head, &applied).await? {

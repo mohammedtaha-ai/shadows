@@ -297,7 +297,11 @@ impl Codebase {
         if !Codebase::folder_exists(folder).await {
             return Ok(FolderGit::NoFolder);
         }
-        Ok(match FolderGit::read(self.git(folder).await).await {
+        let read = match self.git_on_files(project, folder).await {
+            Ok(git) => FolderGit::read(git).await,
+            Err(refusal) => Err(refusal),
+        };
+        Ok(match read {
             Ok(state) => state,
             Err(Refusal::NoRepository) => FolderGit::NoRepository,
             Err(Refusal::Trouble(reason, message)) => FolderGit::Unread { reason, message },

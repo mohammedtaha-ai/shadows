@@ -3,13 +3,15 @@
 //! It only reads: no call takes a lock the person's own git would meet, writes
 //! an index or fetches. A repository can name programs for git to run, so its
 //! hooks and its file watcher are switched off here, and `difference` switches
-//! off its diff programs. A content filter named in its settings still runs:
-//! without it git takes an unchanged file for a changed one.
+//! off its diff programs. A content filter cannot be left out, for without it git
+//! takes an unchanged file for a changed one: where files are looked at, one that
+//! the folder's own settings name waits for the person (`git_on_files`).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use core_projects::{ProjectId, Projects};
 use shadows_process::{ProcessSpec, spawn};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 
@@ -50,6 +52,9 @@ pub enum GitTrouble {
     NoGit,
     /// Git refuses a repository another account of this machine owns.
     NotTrusted,
+    /// The folder's own settings name programs git would start, and the person has not
+    /// accepted them, or those settings could not be read.
+    ProgramsWaiting,
     TimedOut,
     Failed,
 }
@@ -96,6 +101,23 @@ impl Codebase {
             root: root.to_path_buf(),
             hooks: format!("core.hooksPath={}", none.display()),
         }
+    }
+
+    /// The same for a call that looks at the files of `root`, a folder of `project`: git then
+    /// starts the filters its settings name.
+    pub(crate) async fn git_on_files(
+        &self,
+        project: &ProjectId,
+        root: &Path,
+    ) -> Result<Git, Refusal> {
+        let storage = &self.inner.store.storage;
+        let found = Projects::git_programs(storage, project, root).await;
+        let found = found.map_err(Refusal::failed)?;
+        if found.waits() {
+            let named = found.named().join(", ");
+            return Err(Refusal::Trouble(GitTrouble::ProgramsWaiting, named));
+        }
+        Ok(self.git(root).await)
     }
 }
 

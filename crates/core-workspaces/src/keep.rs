@@ -100,7 +100,7 @@ impl Workspaces {
         }
         self.must_be_ours(work)?;
         self.whole_again(work).await?;
-        let git = self.git(&work.top);
+        let git = self.git(&work.project_id, &work.top);
         let branch = format!("refs/heads/{}", work.branch);
         // Asked at once: starting Git is most of their time, and mostly nothing is unsaved.
         let (on, unsaved, commits) = tokio::join!(
@@ -158,7 +158,7 @@ impl Workspaces {
         if result.len() < 7 || !result.chars().all(|c| c.is_ascii_hexdigit()) {
             return Err(unknown());
         }
-        let git = self.git(&work.project_top);
+        let git = self.git(&work.project_id, &work.project_top);
         let commit = git.commit(result).await?.ok_or_else(unknown)?;
         let branch = format!("refs/heads/{}", work.branch);
         if !git.reaches(&branch, &commit).await? {
@@ -245,7 +245,7 @@ impl Workspaces {
     /// Takes up what the person did in a waiting work since its result: their uncommitted edits
     /// become a commit of theirs, and the result is what they last made.
     pub(crate) async fn take_up(&self, work: &Workspace) -> Result<Workspace, WorkspacesError> {
-        let git = self.git(&work.project_top);
+        let git = self.git(&work.project_id, &work.project_top);
         let tip = match Path::new(&work.top).is_dir() {
             true => self.keep_locked(work, Writer::Person).await?.tip,
             // A folder the person removed holds nothing more; its commits are on the branch.

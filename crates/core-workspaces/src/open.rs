@@ -37,7 +37,10 @@ impl Workspaces {
         let (this, project) = (self.clone(), self.project(project).await?);
         let (owner, stands_on) = (owner.clone(), stands_on.to_vec());
         Self::whole(async move {
-            let place = this.git(&project.folder).place().await?;
+            let git = this.git(&project.id, &project.folder);
+            // First, for with settings Git cannot read it answers nothing else either.
+            git.accepted().await?;
+            let place = git.place().await?;
             let _lock = this.lock(&place.common).await;
             this.settle_or_warn(&place.common).await;
             this.open_locked(&project, &place, &owner, &stands_on).await
@@ -61,7 +64,7 @@ impl Workspaces {
             self.whole_again(&live).await?;
             return self.opened(project, live).await;
         }
-        let git = self.git(&place.top);
+        let git = self.git(&project.id, &place.top);
         let head = git.commit("HEAD").await?.ok_or(WorkspacesError::NoCommit)?;
         let base = self.base(&git, &head, stands_on).await?;
         let id = self.make(project, place, owner, stands_on, &base).await?;
@@ -157,7 +160,7 @@ impl Workspaces {
         stands_on: &[WorkspaceId],
         base: &str,
     ) -> Result<WorkspaceId, WorkspacesError> {
-        let git = self.git(&place.top);
+        let git = self.git(&project.id, &place.top);
         let near = match owner {
             WorkOwner::Thread { thread_id } => self.thread_folder(&project.id, thread_id)?,
             WorkOwner::Task { .. } => self.near(project.id.as_str())?,
@@ -259,7 +262,9 @@ impl Workspaces {
     }
 
     async fn fill(&self, project: &ProjectFolder, work: &Workspace) -> Result<(), WorkspacesError> {
-        let git = self.git(&work.project_top).with_their_long_paths();
+        let git = self
+            .git(&work.project_id, &work.project_top)
+            .with_their_long_paths();
         git.add_worktree(&work.top, &work.base, Some(&work.branch))
             .await
             .map_err(|error| match error {
@@ -279,7 +284,10 @@ impl Workspaces {
         std::fs::create_dir_all(to)
             .map_err(|error| WorkspacesError::CannotOpen(error.to_string()))?;
         let wanted = self.carry(&project.id).await?;
-        let ignored = self.git(&project.folder).ignored(&wanted).await?;
+        let ignored = self
+            .git(&project.id, &project.folder)
+            .ignored(&wanted)
+            .await?;
         let paths: Vec<String> = wanted.into_iter().filter(|p| ignored.contains(p)).collect();
         let (from, to) = (project.folder.clone(), to.to_path_buf());
         let failed = folder::blocking(move || folder::copy_all(&from, &to, &paths)).await;
@@ -298,7 +306,8 @@ impl Workspaces {
         project: &ProjectId,
         paths: &[String],
     ) -> Result<CannotCarry, WorkspacesError> {
-        let git = self.git(&self.project(project).await?.folder);
+        let git = self.git(project, &self.project(project).await?.folder);
+        git.accepted().await?;
         let prefix = git.place().await?.prefix;
         let (head, listed) = tokio::join!(git.commit("HEAD"), git.unsaved(true));
         head?.ok_or(WorkspacesError::NoCommit)?;
@@ -325,7 +334,7 @@ impl Workspaces {
         project: &ProjectFolder,
         workspace: Workspace,
     ) -> Result<Opened, WorkspacesError> {
-        let git = self.git(&project.folder);
+        let git = self.git(&project.id, &project.folder);
         let (mut unseen, mut missing) = (Vec::new(), Vec::new());
         for one in git.unsaved(true).await? {
             let Some(path) = below(&workspace.prefix, &one.path) else {
@@ -350,9 +359,14 @@ impl Workspaces {
     /// Removes a folder and branch that never opened, and their row. The branch has only the
     /// base; one that has more is not ours to remove.
     pub(crate) async fn take_back_opening(&self, work: &Workspace) -> Result<(), WorkspacesError> {
-        self.remove_folder(&work.project_top, &work.repository, &work.top)
-            .await?;
-        let git = self.git(&work.project_top);
+        self.remove_folder(
+            &work.project_id,
+            &work.project_top,
+            &work.repository,
+            &work.top,
+        )
+        .await?;
+        let git = self.git(&work.project_id, &work.project_top);
         let branch = format!("refs/heads/{}", work.branch);
         match git.commit(&branch).await? {
             Some(at) if at == work.base => git.drop_ref(&branch, &at).await?,
@@ -368,6 +382,7 @@ impl Workspaces {
     /// the one Shadows made there is left as it is.
     pub(crate) async fn remove_folder(
         &self,
+        project: &ProjectId,
         project_top: &str,
         repository: &str,
         top: &str,
@@ -395,7 +410,7 @@ impl Workspaces {
                 return Err(WorkspacesError::FolderInUse(top.to_string()));
             }
         }
-        Ok(self.git(project_top).forget_worktree(top).await?)
+        Ok(self.git(project, project_top).forget_worktree(top).await?)
     }
 
     /// Refuses a folder that is there but is not the checkout Shadows made.

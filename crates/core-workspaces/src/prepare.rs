@@ -61,10 +61,10 @@ impl Workspaces {
         let (this, works) = (self.clone(), works.to_vec());
         let project = self.project(project).await?;
         Self::whole(async move {
-            let place = this.git(&project.folder).place().await?;
+            let place = this.git(&project.id, &project.folder).place().await?;
             let _lock = this.lock(&place.common).await;
             this.settle_or_warn(&place.common).await;
-            let git = this.git(&place.top);
+            let git = this.git(&project.id, &place.top);
             let (branch, head) = tokio::join!(git.branch(), git.commit("HEAD"));
             let branch = branch?.ok_or(WorkspacesError::NoBranch)?;
             let head = head?.ok_or(WorkspacesError::NoCommit)?;
@@ -173,7 +173,7 @@ impl Workspaces {
             let why = "it is not waiting any more".to_string();
             return Err(WorkspacesError::PrepareAgain(why));
         }
-        let git = self.git(&moving.project_top);
+        let git = self.git(&moving.project_id, &moving.project_top);
         Self::still_there(&git, &moving).await?;
         let files = git.changed(&moving.head, &moving.commit).await?;
         Ok(Prepared::of(moving, files))
@@ -198,7 +198,7 @@ impl Workspaces {
                 let why = "it is not waiting any more".to_string();
                 return Err(WorkspacesError::PrepareAgain(why));
             }
-            let person = this.git(&moving.project_top);
+            let person = this.git(&moving.project_id, &moving.project_top);
             // Every work of a move is one project's, at one place in the repository.
             let prefix = match moving.steps.first() {
                 Some(step) => this.inner.store.get(&step.work).await?.prefix,
@@ -282,8 +282,13 @@ impl Workspaces {
     }
 
     async fn drop_folder(&self, moving: &Move, folder: &str) -> Result<(), WorkspacesError> {
-        self.remove_folder(&moving.project_top, &moving.repository, folder)
-            .await?;
+        self.remove_folder(
+            &moving.project_id,
+            &moving.project_top,
+            &moving.repository,
+            folder,
+        )
+        .await?;
         self.inner.store.set_move_folder(&moving.id, None).await
     }
 }

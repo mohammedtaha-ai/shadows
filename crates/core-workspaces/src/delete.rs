@@ -81,7 +81,7 @@ impl Workspaces {
         ctx: &CommandContext,
     ) -> Result<(), WorkspacesError> {
         let store = &self.inner.store;
-        let person = self.git(&work.project_top);
+        let person = self.git(&work.project_id, &work.project_top);
         let top = PathBuf::from(&work.top);
         let there = std::fs::symlink_metadata(&top).is_ok();
         let kept = person.commit(&kept_ref(&work.id)).await?;
@@ -127,7 +127,7 @@ impl Workspaces {
         let (mut last, mut files) = (tip.clone(), 0);
         if there {
             self.must_be_ours(work)?;
-            let git = self.git(&work.top);
+            let git = self.git(&work.project_id, &work.top);
             let by = git.person().await;
             let message = format!("Kept from work {}", short(work.id.as_str()));
             if let Some((commit, held)) = git.snapshot(tip.as_deref(), &message, &by).await? {
@@ -142,7 +142,7 @@ impl Workspaces {
         // The commit the files are kept in is not one of the work's.
         let mut own: Vec<String> = tip.into_iter().collect();
         if there {
-            own.extend(self.git(&work.top).commit("HEAD").await?);
+            own.extend(self.git(&work.project_id, &work.top).commit("HEAD").await?);
         }
         let own: Vec<&str> = own.iter().map(String::as_str).collect();
         let commits = match own.is_empty() {

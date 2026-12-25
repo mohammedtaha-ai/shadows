@@ -17,7 +17,7 @@ impl Workspaces {
     /// What the work changed since its base, who wrote it, and what is not committed.
     pub async fn changes(&self, id: &WorkspaceId) -> Result<WorkspaceChanges, WorkspacesError> {
         let work = self.inner.store.get(id).await?;
-        let git = self.git(&work.project_top);
+        let git = self.git(&work.project_id, &work.project_top);
         let (end, tip) = self.ends(&git, &work).await?;
         let known = self.inner.store.writers(id).await?;
         let mut writers: HashMap<String, Vec<Writer>> = HashMap::new();
@@ -104,12 +104,17 @@ impl Workspaces {
         let work = self.inner.store.get(id).await?;
         let code = &self.inner.code;
         let project = Path::new(&work.project_top);
-        let (end, tip) = self.ends(&self.git(project), &work).await?;
+        let (end, tip) = self
+            .ends(&self.git(&work.project_id, project), &work)
+            .await?;
         // While a run has the folder, its files may not be the work's.
         let whole = Self::has_folder(&work) && !self.is_lent(id);
         if end == tip && work.state.live() && whole {
             let top = Path::new(&work.top);
-            return Ok(code.difference_since(top, &work.base, path).await?);
+            let project = &work.project_id;
+            return Ok(code
+                .difference_since(project, top, &work.base, path)
+                .await?);
         }
         Ok(code
             .difference_between(project, &work.base, &end, path)
@@ -151,7 +156,7 @@ impl Workspaces {
     ) -> Result<(Vec<String>, Vec<String>), WorkspacesError> {
         let (mut files, mut lost) = (Vec::new(), Vec::new());
         let out = self.out_now(&work.id);
-        for one in self.git(&work.top).unsaved(true).await? {
+        for one in self.git(&work.project_id, &work.top).unsaved(true).await? {
             match one.ignored() || one.nested() {
                 true => lost.push(one.path),
                 false if out.contains(&one.path) => {}

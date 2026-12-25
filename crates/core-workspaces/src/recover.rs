@@ -54,7 +54,7 @@ impl Workspaces {
                 let _lock = this.lock(&moving.repository).await;
                 // Older builds gave every prepared result a name in the person's Git.
                 let name = kept_name(moving.id.as_str());
-                Self::unnamed(&this.git(&moving.project_top), &name).await;
+                Self::unnamed(&this.git(&moving.project_id, &moving.project_top), &name).await;
                 if let Err(error) = this.let_go(&moving).await {
                     tracing::warn!(prepared = %moving.id, %error, "workspaces.prepared_left");
                 }

@@ -143,6 +143,16 @@ impl Workspaces {
         Ok(Some(PathBuf::from(work.folder)))
     }
 
+    /// Refused while the Git settings of `folder`, a checkout of the project, name programs the
+    /// person has not accepted: asked before Git looks at a file there or writes one.
+    pub async fn git_may_run(
+        &self,
+        project: &ProjectId,
+        folder: &Path,
+    ) -> Result<(), WorkspacesError> {
+        Ok(self.git(project, folder).accepted().await?)
+    }
+
     /// Holds the next operation that comes to `step` there, until the pause lets it go.
     #[cfg(feature = "test-support")]
     pub fn hold_at(&self, step: Step) -> Pause {
@@ -159,10 +169,11 @@ impl Workspaces {
         })
     }
 
-    fn git(&self, folder: impl AsRef<Path>) -> Git {
+    fn git(&self, project: &ProjectId, folder: impl AsRef<Path>) -> Git {
         // Git runs no hook from a folder that is not there either; making it is a courtesy.
         let _ = std::fs::create_dir_all(&self.inner.no_hooks);
-        Git::at(folder.as_ref(), &self.inner.no_hooks)
+        let trust = self.inner.store.trust(project);
+        Git::at(folder.as_ref(), &self.inner.no_hooks, trust)
     }
 
     async fn lock(&self, repository: &str) -> OwnedMutexGuard<()> {

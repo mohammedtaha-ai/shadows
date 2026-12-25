@@ -10,6 +10,13 @@ use crate::model::{WorkspaceId, WorkspaceState};
 pub enum WorkspacesError {
     #[error("the project's folder is not a Git repository, so a work cannot have its own files")]
     NotGit,
+    /// Each by its key and the settings file that names it.
+    #[error(
+        "the folder's own Git settings make Git start programs the person has not accepted, or \
+         cannot be read: {}; nothing was started, and the project's permissions ask the person",
+        files.join(", ")
+    )]
+    GitPrograms { files: Vec<String> },
     #[error("the repository has no commit yet; make the first one, then start again")]
     NoCommit,
     #[error("no branch is checked out in the project's folder; check one out, then try again")]
@@ -127,6 +134,7 @@ impl WorkspacesError {
             Self::AgentAtWork { .. } => "agent_at_work",
             Self::DirectIsPerWork => "direct_is_per_work",
             Self::Invalid(_) => "invalid",
+            Self::GitPrograms { .. } => "git_programs_waiting",
             Self::Git(_) => "git",
             Self::Storage(_) => "storage",
         }
@@ -153,6 +161,7 @@ impl WorkspacesError {
             | Self::NotKept { files }
             | Self::ConflictMarkers { files, .. }
             | Self::InTheWay { files }
+            | Self::GitPrograms { files }
             | Self::Unfinished { files } => files,
             _ => &[],
         }
@@ -164,6 +173,7 @@ impl From<GitError> for WorkspacesError {
         match error {
             GitError::NotRepository => Self::NotGit,
             GitError::NoFolder(folder) => Self::FolderGone(folder),
+            GitError::Programs(files) => Self::GitPrograms { files },
             other => Self::Git(other.to_string()),
         }
     }

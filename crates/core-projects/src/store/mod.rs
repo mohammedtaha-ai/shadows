@@ -9,7 +9,7 @@ use sqlx::SqliteConnection;
 use super::directory::ProjectDirectory;
 use super::model::{Project, ProjectId, ToolAccess};
 use super::repository_settings::{Answer, Kept, LocalRule};
-use super::{Projects, RepositorySettings};
+use super::{GitPrograms, Projects, RepositorySettings};
 
 mod session_folder;
 use core_db::{Actor, CommandContext, JournalEntry, Storage, StorageError};
@@ -366,17 +366,22 @@ impl ProjectsStore {
                         return Ok(true);
                     }
                     Projects::require_live_in(conn, &id).await?;
-                    let (accepted, refused) = match answer {
-                        None => return Ok(false),
-                        Some(Answer::Accepted(files)) => {
-                            if let Some(rules) = &rules {
-                                keep_found(conn, &id, rules).await?;
-                            }
-                            (Some(serde_json::to_string(&files)?), None)
-                        }
-                        Some(Answer::Refused(digest)) => (None, Some(digest)),
-                        Some(Answer::Nothing) => (None, None),
+                    let Some(answer) = answer else {
+                        return Ok(false);
                     };
+                    if let (Answer::Accepted(_), Some(rules)) = (&answer, &rules) {
+                        keep_found(conn, &id, rules).await?;
+                    }
+                    let kept = kept_settings(conn, &id).await?.answered(answer);
+                    let accepted = match kept.accepted.is_empty() {
+                        true => None,
+                        false => Some(serde_json::to_string(&kept.accepted)?),
+                    };
+                    let git = kept
+                        .refused_git
+                        .map(|digest| format!("{REFUSED_GIT}{digest}"));
+                    let refused: Vec<_> = kept.refused.into_iter().chain(git).collect();
+                    let refused = (!refused.is_empty()).then(|| refused.join(" "));
                     sqlx::query(
                         "UPDATE project SET accepted_settings = ?, refused_settings = ?
                          WHERE id = ?",
@@ -420,12 +425,22 @@ async fn kept_settings(
             .map(|stored| serde_json::from_str(&stored))
             .transpose()?)
     };
-    Ok(Kept {
+    let mut kept = Kept {
         accepted: list(accepted)?.unwrap_or_default(),
-        refused,
         found: list(found)?,
-    })
+        ..Kept::default()
+    };
+    for digest in refused.iter().flat_map(|stored| stored.split(' ')) {
+        match digest.strip_prefix(REFUSED_GIT) {
+            Some(git) => kept.refused_git = Some(git.to_owned()),
+            None => kept.refused = Some(digest.to_owned()),
+        }
+    }
+    Ok(kept)
 }
+
+/// Marks, among the digests the person said no to, the one of the Git programs.
+const REFUSED_GIT: &str = "git:";
 
 /// Keeps the rules the local settings held first; a later call changes nothing.
 async fn keep_found(
@@ -698,6 +713,19 @@ impl Projects {
                 .await?;
         }
         Ok(settings)
+    }
+
+    /// The programs the Git settings of `folder` name, for a project working there: whether Git
+    /// may run in it as those settings stand ([`GitPrograms::waits`]). Starts none of them. What
+    /// was answered for a project since removed still counts, for its works are still cleared.
+    pub async fn git_programs(
+        storage: &Storage,
+        project: &ProjectId,
+        folder: &Path,
+    ) -> Result<GitPrograms, StorageError> {
+        let kept = kept_settings(&mut *storage.reader().acquire().await?, project).await?;
+        // On the heap: this is asked inside every call that looks at files, deep in an operation.
+        Ok(Box::pin(GitPrograms::read(folder, &kept)).await)
     }
 
     /// Retained project metadata for plan previews that also describe removed projects.

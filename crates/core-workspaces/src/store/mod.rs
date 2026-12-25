@@ -11,6 +11,7 @@ use sqlx::Row;
 use sqlx::sqlite::SqliteRow;
 
 use crate::error::WorkspacesError;
+use crate::git::Trust;
 use crate::keep::WORKING;
 use crate::line_ends::KeptEnds;
 use crate::model::{
@@ -87,6 +88,14 @@ fn unreadable(what: &str) -> StorageError {
 }
 
 impl Store {
+    /// Where the person's answer about the programs of a project's folder is read.
+    pub(crate) fn trust(&self, project: &ProjectId) -> Trust {
+        Trust {
+            storage: self.storage.clone(),
+            project: project.clone(),
+        }
+    }
+
     pub(crate) fn new(storage: Arc<Storage>) -> Self {
         Self { storage }
     }

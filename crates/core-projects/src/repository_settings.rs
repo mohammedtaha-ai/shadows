@@ -5,6 +5,7 @@
 //! before the person says a word, and later runs what they allow without a question. So a key
 //! counts unless it is known to do neither: a key a later CLI adds is asked about, not let
 //! through.
+use super::git_answer::GitPrograms;
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 use shadows_process::{ProcessSpec, spawn};
@@ -68,6 +69,9 @@ pub struct RepositorySettings {
     pub refused: bool,
     /// Only files that would start or allow something, or could not be judged.
     pub files: Vec<SettingsFile>,
+    /// What the folder's own Git settings would start, answered by its own digest. A session's
+    /// own reading of the files above leaves it out.
+    pub git: GitPrograms,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, utoipa::ToSchema)]
@@ -137,6 +141,12 @@ pub enum SettingsItem {
         /// The rule, the folder or the value; a very long one is cut.
         rule: String,
     },
+    /// A program Git itself runs in the folder, by the key that names it: `filter.<name>.clean`,
+    /// `merge.<name>.driver` and their like.
+    GitProgram {
+        name: String,
+        command: String,
+    },
     /// A key Shadows does not know to be harmless.
     Other {
         name: String,
@@ -146,13 +156,42 @@ pub enum SettingsItem {
 /// What a project keeps about its repository's settings.
 #[derive(Debug, Default)]
 pub(crate) struct Kept {
-    /// The files the person accepted, as [`RepositorySettings::accepted_files`] names them.
+    /// The files the person accepted, as [`RepositorySettings::accepted_files`] and
+    /// [`GitPrograms::keys`] name them.
     pub(crate) accepted: BTreeSet<String>,
     /// The [`RepositorySettings::digest`] they said no to.
     pub(crate) refused: Option<String>,
+    /// The [`GitPrograms::digest`] they said no to.
+    pub(crate) refused_git: Option<String>,
     /// The rules the local settings held before any session of Shadows' opened there, as
     /// [`Rule::digest`] names them. `None` until one has opened: every rule then counts.
     pub(crate) found: Option<BTreeSet<String>>,
+}
+
+impl Kept {
+    /// With `answer` in the place of the earlier one to the same question.
+    pub(crate) fn answered(mut self, answer: Answer) -> Self {
+        let (git, files, no) = match answer {
+            Answer::Accepted(files) => (false, files, None),
+            Answer::Refused(digest) => (false, Vec::new(), Some(digest)),
+            Answer::GitAccepted(files) => (true, files, None),
+            Answer::GitRefused(digest) => (true, Vec::new(), Some(digest)),
+            Answer::Nothing => {
+                return Self {
+                    found: self.found,
+                    ..Self::default()
+                };
+            }
+        };
+        self.accepted
+            .retain(|key| GitPrograms::recorded(key) != git);
+        self.accepted.extend(files);
+        match git {
+            true => self.refused_git = no,
+            false => self.refused = no,
+        }
+        self
+    }
 }
 
 /// What the person said of the settings they were shown.
@@ -161,7 +200,11 @@ pub(crate) enum Answer {
     Accepted(Vec<String>),
     /// The [`RepositorySettings::digest`].
     Refused(String),
-    /// They take back what they said.
+    /// Each file, as [`GitPrograms::keys`] names them.
+    GitAccepted(Vec<String>),
+    /// The [`GitPrograms::digest`].
+    GitRefused(String),
+    /// They take back whatever they said.
     Nothing,
 }
 
@@ -538,7 +581,7 @@ impl SettingsFile {
         }
     }
 
-    fn key(&self) -> Option<String> {
+    pub(crate) fn key(&self) -> Option<String> {
         let name = match self.path.ends_with(SERVERS) {
             true => SERVERS,
             false => &self.path,
@@ -548,7 +591,7 @@ impl SettingsFile {
             .map(|digest| format!("{name} {digest}"))
     }
 
-    fn sha256(bytes: &[u8]) -> String {
+    pub(crate) fn sha256(bytes: &[u8]) -> String {
         let digest = Sha256::digest(bytes);
         digest.iter().map(|byte| format!("{byte:02x}")).collect()
     }

@@ -26,7 +26,7 @@ impl Workspaces {
         if work.deleting || !WORKING.contains(&work.state) || !Path::new(&work.top).is_dir() {
             return Ok(());
         }
-        let git = self.git(&work.project_top);
+        let git = self.git(&work.project_id, &work.project_top);
         let head = git.commit("HEAD").await?;
         let Some(head) = head.filter(|head| *head != work.base) else {
             return Ok(());
@@ -104,7 +104,9 @@ impl Workspaces {
 
     /// Moves the work's branch and folder to the commit that holds both.
     async fn take_in(&self, work: &Workspace, brought: BroughtIn) -> Result<(), WorkspacesError> {
-        let git = self.git(&work.top).with_their_long_paths();
+        let git = self
+            .git(&work.project_id, &work.top)
+            .with_their_long_paths();
         let passage = Self::into(&git, work, &brought);
         let changes = passage.changes().await?;
         // The folder has nothing uncommitted now: what is left is what Git ignores.
@@ -148,7 +150,10 @@ impl Workspaces {
         work: &Workspace,
         bringing: &Bringing,
     ) -> Result<bool, WorkspacesError> {
-        let (person, store) = (self.git(&work.project_top), &self.inner.store);
+        let (person, store) = (
+            self.git(&work.project_id, &work.project_top),
+            &self.inner.store,
+        );
         let (brought, name) = (&bringing.brought, kept_name(work.id.as_str()));
         let holds = match person
             .commit(&format!("refs/heads/{}", work.branch))
@@ -159,7 +164,9 @@ impl Workspaces {
         };
         if holds {
             if !bringing.line_ends.is_empty() && Path::new(&work.top).is_dir() {
-                let git = self.git(&work.top).with_their_long_paths();
+                let git = self
+                    .git(&work.project_id, &work.top)
+                    .with_their_long_paths();
                 let passage = Self::into(&git, work, brought);
                 let changes = passage.changes().await?;
                 passage.end_as_before(&changes, &bringing.line_ends).await;
@@ -169,7 +176,9 @@ impl Workspaces {
             return Ok(true);
         }
         if Path::new(&work.top).is_dir() {
-            let git = self.git(&work.top).with_their_long_paths();
+            let git = self
+                .git(&work.project_id, &work.top)
+                .with_their_long_paths();
             let passage = Self::into(&git, work, brought);
             let files = passage
                 .put_back(&bringing.new_folders, &bringing.line_ends)
@@ -187,7 +196,7 @@ impl Workspaces {
     /// else the work says that they are settled.
     pub async fn settled(&self, id: &WorkspaceId, commit: &str) -> Result<(), WorkspacesError> {
         let work = self.inner.store.get(id).await?;
-        let git = self.git(&work.project_top);
+        let git = self.git(&work.project_id, &work.project_top);
         self.must_be_settled(&git, &work, commit).await
     }
 

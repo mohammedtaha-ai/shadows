@@ -260,7 +260,11 @@ impl Workspaces {
             .iter()
             .flat_map(|path| [name(commit, path), name(&work.base, path)]);
         let names: Vec<String> = names.collect();
-        let mut texts = self.git(&work.top).contents(&names).await?.into_iter();
+        let mut texts = self
+            .git(&work.project_id, &work.top)
+            .contents(&names)
+            .await?
+            .into_iter();
         let both = paths
             .iter()
             .map(|_| [texts.next().flatten(), texts.next().flatten()]);
@@ -340,7 +344,7 @@ impl Workspaces {
             return stays(StaysIn::NotWorkedOn, Vec::new());
         }
         self.must_be_ours(work)?;
-        let git = self.git(&work.top);
+        let git = self.git(&work.project_id, &work.top);
         let named: Vec<&str> = files.keys().map(String::as_str).collect();
         if named.len() > FILES {
             return stays(StaysIn::TooMany, Vec::new());
@@ -440,7 +444,7 @@ impl Workspaces {
         aside.make()?;
         let base = (taken.files.iter()).filter(|file| file.base && !file.stand_in);
         let base: Vec<&str> = base.map(|file| file.path.as_str()).collect();
-        let git = self.git(&work.top);
+        let git = self.git(&work.project_id, &work.top);
         git.write_files_in(&taken.base, &base, &aside.placed())
             .await?;
         for (path, text) in texts {
@@ -483,7 +487,7 @@ impl Workspaces {
         // A folder that is gone needs nothing back: the commits are on the branch.
         if Path::new(&work.top).is_dir() {
             self.must_be_ours(work)?;
-            let git = self.git(&work.top);
+            let git = self.git(&work.project_id, &work.top);
             if !Aside::of(work).0.is_dir() {
                 self.write_again(&git, work, taken).await?;
             }

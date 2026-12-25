@@ -6,7 +6,8 @@ use std::process::Command;
 use std::sync::Arc;
 
 use codebase::{
-    Codebase, FileDifference, FolderGit, GitChange, GitChangeKind, HunkOp, UnderWay, Upstream,
+    Codebase, FileDifference, FolderGit, GitChange, GitChangeKind, GitTrouble, HunkOp, UnderWay,
+    Upstream,
 };
 use core_db::Storage;
 use core_projects::{ProjectId, Projects};
@@ -537,4 +538,35 @@ async fn asking_runs_none_of_the_repositorys_own_programs() {
     );
     let left = std::fs::read_to_string(&ran).ok();
     assert_eq!(left, None, "ran because a page asked");
+
+    // Without a filter git answers wrongly, so one is not left out: it waits for the person.
+    write(d, ".gitattributes", "*.txt filter=planted\n");
+    git(d, &["config", "filter.planted.clean", &plant("filter")]);
+    write(d, "a.txt", "three\n");
+    let folder = desk.code.folder_git(&project).await.unwrap();
+    let file = desk.difference(&project, "a.txt").await;
+    let waiting = GitTrouble::ProgramsWaiting;
+    assert!(matches!(folder, FolderGit::Unread { reason, .. } if reason == waiting));
+    assert!(matches!(file, FileDifference::Unread { reason, .. } if reason == waiting));
+    assert!(!ran.exists(), "ran before the person's yes");
+
+    let shown = desk.projects.repository_settings(&project).await.unwrap();
+    let yes = desk.projects.accept_repository_settings(
+        "accept".into(),
+        &project,
+        shown.git.digest.clone(),
+    );
+    yes.await.unwrap();
+    assert!(
+        desk.read(&project)
+            .await
+            .kinds()
+            .contains(&("a.txt", Modified))
+    );
+    desk.difference(&project, "a.txt").await;
+    let ran = std::fs::read_to_string(&ran).unwrap_or_default();
+    assert!(
+        ran.contains("filter"),
+        "accepted, and still kept from running"
+    );
 }
