@@ -8,6 +8,7 @@ import { type PlanningThread } from '@/api/threads'
 import { elementsQuery } from '@/api/project-state'
 import { Button } from '@/components/ui/button'
 import { Ltr, useMessages } from '@/i18n'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
@@ -48,6 +49,7 @@ export function DesignTargets({ projectId, thread, selected, onChange, onEditing
   running?: boolean; filters?: TargetFilter
 }) {
   const t = useMessages(conversationMessages)
+  const core = useCoreWords()
   const [edit, setEdit] = useState<Edit>()
   const [after, setAfter] = useState<string>()
   const [onlySelected, setOnlySelected] = useState(false)
@@ -107,7 +109,7 @@ export function DesignTargets({ projectId, thread, selected, onChange, onEditing
             {target.eligible ? <Button size="sm" variant="outline" disabled={full} aria-pressed={exact}
               onClick={() => exact ? update(remove(target.screen.id)) : choose({ screen: target.screen })}>
               {t(exact ? 'removeButton' : current ? 'reselect' : 'add')} {target.screen.id}
-            </Button> : <p>{target.reason} <Link to="/projects/$projectId/new" params={{ projectId }} className="underline">{t('openPlanner')}</Link></p>}
+            </Button> : <p>{target.reason == null ? null : core.why(target.reason)} <Link to="/projects/$projectId/new" params={{ projectId }} className="underline">{t('openPlanner')}</Link></p>}
             {target.tasks.map(task => <div key={JSON.stringify(task.ref)} className="flex flex-wrap items-center gap-2">
               <span>{task.state} · {t('versionTask', { version: task.ref.version, task: taskLabel(task.ref.task) })} · <bdi>{task.title}</bdi> · <Ltr>{task.file}</Ltr> {task.symbol_id}</span>
               <Button size="sm" variant="ghost" disabled={!target.eligible || full} onClick={() => choose({ screen: target.screen, task: task.ref })}>{t('useTask', { task: taskLabel(task.ref.task) })}</Button>

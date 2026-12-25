@@ -5,6 +5,7 @@ import { designTargetsQuery, dismissSuggestion, refreshDesignScope, type ScreenS
 import { threadsQuery, type ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
@@ -22,6 +23,7 @@ function Candidate({ projectId, candidate, checked, toggle }: {
   projectId: string; candidate: ScreenScope; checked: boolean; toggle: () => void
 }) {
   const t = useMessages(conversationMessages)
+  const core = useCoreWords()
   const { screen, task } = candidate
   const page = useQuery(designTargetsQuery(projectId, { screen_id: screen.id, ...task }))
   const target = page.data?.items.find(item => item.screen.id === screen.id)
@@ -30,7 +32,7 @@ function Candidate({ projectId, candidate, checked, toggle }: {
     <label className="flex items-center gap-2 py-1">
       <input type="checkbox" disabled={!ready && !checked} checked={checked} onChange={toggle} />
       <bdi>{target?.name}</bdi> {screen.id} · r{screen.revision}{task && ' · T' + task.task}
-      {!ready && page.data !== undefined && <span>{target?.reason ?? t('reviewScreen')}</span>}
+      {!ready && page.data !== undefined && <span>{target?.reason == null ? t('reviewScreen') : core.why(target.reason)}</span>}
     </label>
     <ReadLine narrow read={page} unread={t('screenUnread')} />
   </div>

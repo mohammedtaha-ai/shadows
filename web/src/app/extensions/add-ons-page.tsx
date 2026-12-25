@@ -10,6 +10,7 @@ import { environmentQuery } from '@/api/environment'
 import { projectsQuery, type Project } from '@/api/projects'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { CopyButton } from '../copy-button'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { ReadLine } from '../read-line'
 import { useMessages } from '@/i18n'
@@ -63,8 +64,9 @@ function AddOns({ project }: { project: Project }) {
   </>)
 }
 
-function Card({ project, addOn, roles }: { project: Project; addOn: AddOn; roles: readonly AddOnRole[] }) {
+function Card({ project, addOn: given, roles }: { project: Project; addOn: AddOn; roles: readonly AddOnRole[] }) {
   const t = useMessages(extensionMessages)
+  const addOn = useCoreWords().addOn(given)
   const cache = useQueryClient()
   const attempt = useRef<Attempt | null>(null)
   const environment = useQuery({ ...environmentQuery(project.id), enabled: addOn.secrets.length > 0 })

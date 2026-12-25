@@ -7,6 +7,7 @@ import { harnessAccountQuery, harnessesQuery, modeLabel } from '@/api/harnesses'
 import { LimitBars } from '@/app/conversation/context-ring'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { toLimits } from '@/stream'
+import { useCoreWords } from '../../core-words'
 import { ErrorLine } from '../../error-line'
 import { useMoment } from '../../moment'
 import { useMessages } from '@/i18n'
@@ -14,6 +15,7 @@ import { settingsMessages } from '../messages'
 import { useSettingNames } from '@/app/setting-names'
 
 export function ClisSection() {
+  const core = useCoreWords()
   const names = useSettingNames()
   const t = useMessages(settingsMessages)
   const harnesses = useQuery(harnessesQuery)
@@ -32,7 +34,7 @@ export function ClisSection() {
                 {harness.available ? t('cliReady') : t('cliNotReady')}
               </span>
             </div>
-            {harness.reason !== null && <p dir="auto" className="text-start text-sm text-muted-foreground">{harness.reason}</p>}
+            {harness.reason !== null && <p dir="auto" className="text-start text-sm text-muted-foreground">{core.why(harness.reason)}</p>}
             {harness.available && (harness.kind === 'claude-code' || harness.kind === 'codex') && <SignIn kind={harness.kind} />}
             {harness.initial_mode !== null && <p className="text-xs text-muted-foreground">{t('cliStartsIn', { mode: names.name('mode', harness.initial_mode, modeLabel(harness, harness.initial_mode)) })}</p>}
             {harness.limits !== null && <LimitBars limits={toLimits(harness.limits)} now={now} />}

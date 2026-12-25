@@ -11,6 +11,7 @@ import { ApiError } from '@/api/error'
 import { useOpenLibrary } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { SavingSwitch } from '../saving-switch'
 import { useMessages } from '@/i18n'
@@ -25,6 +26,7 @@ const KINDS: { kind: PlannerExtensionKind; heading: 'skills' | 'mcpServers' }[] 
 export function PlannerSwitches({ project }: { project: Project }) {
   const client = useQueryClient()
   const t = useMessages(projectSettingsMessages)
+  const core = useCoreWords()
   const openLibrary = useOpenLibrary()
   const state = useQuery(projectExtensionsQuery(project.id))
   const viewKey = projectExtensionsQuery(project.id).queryKey
@@ -64,7 +66,7 @@ export function PlannerSwitches({ project }: { project: Project }) {
               <SavingSwitch
                 key={`${project.id}:${kind}:${item.id}`}
                 name={item.name}
-                description={item.description}
+                description={core.about(item)}
                 enabled={item.enabled}
                 request={{ project: project.id, kind, id: item.id }}
                 send={(enabled, commandId) => setProjectExtension(project.id, kind, item.id, enabled, commandId)}

@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { conversationRolesQuery, roleAppearance } from '@/api/conversation-roles'
 import { projectsQuery, saveProjectAnswer, setAgentTools } from '@/api/projects'
 import { type ProjectSettingsSearch, useChangeProjectSettings } from '@/app/navigation'
+import { useCoreWords } from '../core-words'
 import { ReadLine } from '../read-line'
 import { RoleIcon } from '../role-icon'
 import { SavingSwitch } from '../saving-switch'
@@ -56,6 +57,8 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
   const client = useQueryClient()
   const full = project?.agent_tools !== 'focused'
   const instructionsOpen = panel === 'instructions'
+  const core = useCoreWords()
+  const why = (reason: string | null | undefined) => reason == null ? undefined : core.why(reason)
   const onInstructions = (open: boolean) => change({ panel: open ? 'instructions' : 'access' })
 
   return (
@@ -74,7 +77,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
                 role === id ? 'border-foreground font-medium' : 'border-border text-muted-foreground hover:text-foreground',
               )}
             >
-              <RoleIcon {...look} />
+              <RoleIcon {...look} label={names.name('role', id, look.label)} />
               {names.name('role', id, look.label)}
             </button>
           )
@@ -87,7 +90,7 @@ export function AgentSettings({ projectId, role = 'planner', cli, panel = 'acces
             type="button"
             aria-pressed={chosen === id}
             disabled={!supported(id)}
-            title={startable(id) ? undefined : entries(id).find(h => h.reason)?.reason ?? undefined}
+            title={startable(id) ? undefined : why(entries(id).find(h => h.reason)?.reason)}
             onClick={() => change({ cli: id })}
             className={cn(
               'rounded-md border px-3 py-1 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',

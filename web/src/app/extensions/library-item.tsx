@@ -9,12 +9,14 @@ import { writeSaved } from '@/api/saved-answer'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { Ltr, useMessages } from '@/i18n'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { trialMessages } from './trial-messages'
 import { TriedLine } from './tried-line'
 
 export function LibraryItem({ kind, item, onBack }: { kind: ExtensionKind; item: Item | undefined; onBack: () => void }) {
   const t = useMessages(trialMessages)
+  const core = useCoreWords()
   return (
     <div className="space-y-5">
       <Button type="button" variant="ghost" size="sm" onClick={onBack} className="-ms-2 text-xs text-muted-foreground">
@@ -23,7 +25,7 @@ export function LibraryItem({ kind, item, onBack }: { kind: ExtensionKind; item:
       {item === undefined ? <p className="text-sm text-muted-foreground">{t('gone')}</p> : <>
         <header className="space-y-1">
           <h2 className="break-words text-lg font-semibold"><bdi>{item.name}</bdi></h2>
-          <p className="text-sm text-muted-foreground"><bdi>{item.description}</bdi></p>
+          <p className="text-sm text-muted-foreground"><bdi>{core.about(item)}</bdi></p>
         </header>
         <ItemTrialParts key={item.id} kind={kind} id={item.id} />
       </>}

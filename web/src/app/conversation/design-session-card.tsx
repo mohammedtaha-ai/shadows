@@ -8,6 +8,7 @@ import { harnessesQuery } from '@/api/harnesses'
 import { startDesignSession, threadsQuery, type ThreadEntry } from '@/api/threads'
 import { Button } from '@/components/ui/button'
 import { useMessages } from '@/i18n'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { ReadLine } from '../read-line'
 import { conversationMessages } from './conversation-messages'
@@ -30,6 +31,7 @@ function Offer({ projectId, parent, offerId, screens }: {
 }) {
   const t = useMessages(conversationMessages)
   const names = useSettingNames()
+  const core = useCoreWords()
   const client = useQueryClient()
   const navigate = useNavigate()
   const attempt = useRef<Attempt | null>(null)
@@ -101,7 +103,7 @@ function Offer({ projectId, parent, offerId, screens }: {
         </div>
       )}
       {!child && linked?.filter(h => !h.available).map(h =>
-        <p key={h.kind} dir="auto" className="text-xs text-muted-foreground">{h.kind} · {h.reason}</p>)}
+        <p key={h.kind} dir="auto" className="text-xs text-muted-foreground">{h.kind === 'codex' ? 'Codex' : 'Claude Code'} · {h.reason == null ? null : core.why(h.reason)}</p>)}
       {!child && <ReadLine read={[harnesses, listing, roles]} unread={t('designerUnread')} />}
       {start.error && <ErrorLine error={start.error} />}
     </section>

@@ -5,6 +5,7 @@ import { attemptFor, type Attempt } from '@/api/command-id'
 import type { Tried } from '@/api/item-trials'
 import { Button } from '@/components/ui/button'
 import { ConfirmPanel } from '../confirm-panel'
+import { useCoreWords } from '../core-words'
 import { useMessages } from '@/i18n'
 import { pluginsMessages } from './plugins-messages'
 import { trialMessages } from './trial-messages'
@@ -21,6 +22,7 @@ export function ExtensionList({ kind, items, tried, onEdit, onOpen }: {
 }) {
   const client = useQueryClient()
   const t = useMessages(pluginsMessages)
+  const core = useCoreWords()
   const words = useMessages(trialMessages)
   const [confirming, setConfirming] = useState<{ kind: ExtensionKind; id: string } | null>(null)
   const attempts = useRef(new Map<string, Attempt>())
@@ -56,8 +58,8 @@ export function ExtensionList({ kind, items, tried, onEdit, onOpen }: {
                   {item.name}
                 </button>
               )}</h3>
-              <p className="truncate text-sm text-muted-foreground" title={item.description}>
-                <bdi>{item.description}</bdi>
+              <p className="truncate text-sm text-muted-foreground" title={core.about(item)}>
+                <bdi>{core.about(item)}</bdi>
               </p>
               <TriedLine tried={tried?.[item.id]} />
               {'bundled' in item && item.bundled && (

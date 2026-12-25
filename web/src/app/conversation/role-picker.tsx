@@ -7,12 +7,14 @@ import {
 import { useMessages } from '@/i18n'
 import { RoleIcon } from '../role-icon'
 import { conversationMessages } from './conversation-messages'
+import { useCoreWords } from '@/app/core-words'
 import { useSettingNames } from '@/app/setting-names'
 
 export function RolePicker({ role, roles, harness, onPick }: {
   role: string; roles: ProjectRole[]; harness: string; onPick: (value: string) => void
 }) {
   const names = useSettingNames()
+  const core = useCoreWords()
   const t = useMessages(conversationMessages)
   const options = names.named('role', roles.filter(r => r.entry_modes.includes('standalone')))
   const selected = options.find(r => r.id === role)
@@ -31,7 +33,7 @@ export function RolePicker({ role, roles, harness, onPick }: {
           return <DropdownMenuRadioItem key={item.id} value={item.id} disabled={!choice?.available}>
             <RoleIcon role={item.id} label={item.label} iconKey={item.icon_key} tone={item.tone} />
             <span>{item.label}
-              {!choice?.available && <span className="block whitespace-normal text-xs">{choice?.reason ?? t('unavailableForCli')}</span>}
+              {!choice?.available && <span className="block whitespace-normal text-xs">{choice?.reason == null ? t('unavailableForCli') : core.why(choice.reason)}</span>}
             </span>
           </DropdownMenuRadioItem>
         })}

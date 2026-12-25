@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useMessages } from '@/i18n'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { conversationMessages } from './conversation-messages'
 
@@ -113,6 +114,7 @@ export function CliMenu({
   disabled?: boolean
 }) {
   const t = useMessages(conversationMessages)
+  const core = useCoreWords()
   const harnesses = useQuery(harnessesQuery).data
   return (
     <DropdownMenu>
@@ -126,7 +128,7 @@ export function CliMenu({
           {(harnesses ?? []).filter((h) => (h.kind === AYLUL_HARNESS) === assistant).map((h) => (
             <DropdownMenuRadioItem key={h.kind} value={h.kind} disabled={!h.available}>
               <span>{h.label}</span>
-              {!h.available && <span className="text-xs text-muted-foreground">{h.reason ?? t('notAvailable')}</span>}
+              {!h.available && <span className="text-xs text-muted-foreground">{h.reason == null ? t('notAvailable') : core.why(h.reason)}</span>}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

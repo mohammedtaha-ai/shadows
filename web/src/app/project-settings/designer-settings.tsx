@@ -8,6 +8,7 @@ import { designerInstructionsQuery } from '@/api/projects'
 import { useOpenLibrary } from '@/app/navigation'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { SavingSwitch } from '../saving-switch'
 import { InstructionFields, InstructionsPanel } from './instructions-editor'
@@ -22,6 +23,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
   const client = useQueryClient()
   const t = useMessages(projectSettingsMessages)
   const openLibrary = useOpenLibrary()
+  const core = useCoreWords()
   const instructions = useQuery(designerInstructionsQuery(projectId))
   const extensions = useQuery(designerExtensionsQuery(projectId))
   const lists = [
@@ -61,7 +63,7 @@ export function DesignerSettings({ projectId, instructionsOpen, onInstructions }
             <SavingSwitch
               key={item.id}
               name={item.name}
-              description={item.description}
+              description={core.about(item)}
               enabled={item.enabled}
               request={{ project: projectId, kind, item: item.id }}
               send={(enabled, commandId) => setDesignerExtension(projectId, kind, item.id, enabled, commandId)}
