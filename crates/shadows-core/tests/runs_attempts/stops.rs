@@ -10,7 +10,8 @@ async fn running(f: &Fixture) -> core_runs::AttemptId {
 }
 
 async fn notice(f: &Fixture, planner: &ThreadId) -> shadows_core::QueuedMessage {
-    for _ in 0..200 {
+    // A restart saves the files before it tells, with some ten runs of git.
+    for _ in 0..1200 {
         if let Some(message) = f
             .core
             .turns()
@@ -119,6 +120,7 @@ async fn with_files(restart: bool) {
     let planner = super::checks::prepare_planner(&f).await;
     let (id, _) = f.begin(5).await;
     f.put("web/a.txt", "unfinished\n");
+    f.wrote(&id, &["web/a.txt"]).await;
     if restart {
         f.core.runs().recover().await.unwrap();
     } else {
@@ -147,6 +149,47 @@ async fn a_restart_notice_names_what_was_set_aside() {
     with_files(true).await;
 }
 
+/// In the folder they share, a change that no call of the attempt names may be the person's.
+#[tokio::test]
+async fn a_stop_leaves_the_persons_edit_in_the_folder_and_names_it() {
+    let f = fixture().await;
+    let planner = super::checks::prepare_planner(&f).await;
+    f.put("web/page.txt", "start\n");
+    f.commit(&["web/page.txt"], "seed");
+    let (id, _) = f.begin(5).await;
+    f.put("web/page.txt", "the person's\n");
+    f.put("web/a.txt", "the agent's\n");
+    f.wrote(&id, &["web/a.txt"]).await;
+    let read = |path: &str| std::fs::read_to_string(f.root.join(path)).ok();
+    let theirs = Some("the person's\n".to_string());
+
+    f.core.runs().stop(&id).await.unwrap();
+    assert_eq!(
+        (read("web/page.txt"), read("web/a.txt")),
+        (theirs.clone(), None)
+    );
+    let message = notice(&f, &planner).await;
+    let card = &message.notice.unwrap().card;
+    assert_eq!(card["saved_files"], serde_json::json!(["web/a.txt"]));
+    assert_eq!(card["left_files"], serde_json::json!(["web/page.txt"]));
+
+    // The next attempt gets the agent's file back, and a Stop sets only that aside again.
+    f.hold();
+    let next = f.start("next", 5).await.unwrap();
+    assert_eq!(read("web/a.txt").as_deref(), Some("the agent's\n"));
+    let stopped = f.core.runs().stop(&next.id).await.unwrap();
+    assert_eq!((read("web/page.txt"), read("web/a.txt")), (theirs, None));
+    let mut files = stopped.saved.unwrap().files;
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    let states: Vec<_> = files
+        .iter()
+        .map(|file| (file.path.as_str(), file.state))
+        .collect();
+    use core_runs::SavedState::{Cleaned, Unproven};
+    assert_eq!(states, [("web/a.txt", Cleaned), ("web/page.txt", Unproven)]);
+    f.finish().await;
+}
+
 #[tokio::test]
 async fn a_notice_names_a_file_kept_in_the_folder() {
     let f = fixture().await;
@@ -154,6 +197,7 @@ async fn a_notice_names_a_file_kept_in_the_folder() {
     let (id, _) = f.begin(5).await;
     f.put("web/a.txt", "unfinished\n");
     f.put("web/b.txt", "other\n");
+    f.wrote(&id, &["web/a.txt", "web/b.txt"]).await;
     let (copied, go) = f.core.runs().gate_cleaning_for_tests();
     let (result, ()) = tokio::join!(f.core.runs().stop(&id), async {
         copied.await.unwrap();

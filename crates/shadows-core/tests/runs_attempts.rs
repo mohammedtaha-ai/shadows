@@ -939,6 +939,25 @@ impl Fixture {
         std::fs::write(at, text).unwrap();
     }
 
+    /// The attempt's conversation holds a finished edit call that names each of `paths`.
+    async fn wrote(&self, attempt: &AttemptId, paths: &[&str]) {
+        let attempt = self.core.runs().attempt(attempt).await.unwrap();
+        shadows_core::Threads::append_thread_entry_for_test(
+            &self.storage,
+            &attempt.thread_id,
+            shadows_core::testing::NewThreadEntry {
+                kind: ThreadEntryKind::ToolCall,
+                author: shadows_core::Actor::system(),
+                body: "",
+                refs: &[],
+                card: Some(&serde_json::json!({ "wrote": paths })),
+                operation_id: None,
+            },
+        )
+        .await
+        .unwrap();
+    }
+
     fn git(&self, args: &[&str]) -> String {
         git(&self.root, args)
     }

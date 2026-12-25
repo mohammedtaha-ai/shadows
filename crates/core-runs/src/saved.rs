@@ -2,8 +2,9 @@
 //! return for the task's next attempt.
 //!
 //! The copy is a commit under `refs/shadows/saved/<attempt id>`, in no branch and not in the
-//! person's stash list. Only the attempt's own files are touched: dirty paths its `writes`
-//! admit. Every step is recorded before the next one begins, and a file that changed after it
+//! person's stash list. Only the attempt's own files are touched: dirty paths inside its
+//! `writes` that its own tool calls name. Any other may be the person's in the folder they
+//! share, so it stays where it is and is named. Every step is recorded before the next one begins, and a file that changed after it
 //! was copied is left as it is. A return is all or nothing: one that cannot finish is undone,
 //! and the copy stays whole.
 use crate::checks::CHECK_CLAIM_AFTER;
@@ -13,8 +14,9 @@ use crate::model::{SavedClash, SavedState};
 use crate::scope::Scope;
 use crate::store::saved::{RecordedSave, Save, SavedEntry};
 use crate::{Runs, RunsError};
+use codebase::Codebase;
 use core_projects::ProjectId;
-use core_threads::ThreadId;
+use core_threads::{ThreadEntryKind, ThreadId};
 use std::collections::HashSet;
 use std::future::Future;
 
@@ -29,6 +31,20 @@ pub(crate) enum Freed {
 impl Save {
     fn paths(&self) -> Vec<String> {
         self.files.iter().map(|file| file.path.clone()).collect()
+    }
+}
+
+/// The changed files inside an ended attempt's writes, and which of them are its work.
+struct Leftovers {
+    git: Git,
+    all: Vec<String>,
+    /// The keys of those shown to be its work.
+    own: HashSet<String>,
+}
+
+impl Leftovers {
+    fn owns(&self, path: &str) -> bool {
+        self.own.contains(&Codebase::path_key(path))
     }
 }
 
@@ -207,10 +223,38 @@ impl Runs {
         self.clean(&git, attempt, files).await
     }
 
-    /// The uncommitted files an attempt with no commit left inside its writes, with the folder's
-    /// git; `None` when there are none or they cannot be read. A repository nested in the folder
-    /// is not a file of the attempt's.
-    async fn left_by(&self, attempt: &Attempt) -> Option<(Git, Vec<String>)> {
+    /// The keys of the files the attempt's own completed tool calls wrote, a subagent's too. A
+    /// command names no file, so what one wrote is not among them.
+    async fn written_by(&self, attempt: &Attempt) -> Result<HashSet<String>, RunsError> {
+        #[derive(serde::Deserialize)]
+        struct Card {
+            #[serde(default)]
+            wrote: Vec<String>,
+        }
+        let entries = self.inner.threads.entries(&attempt.thread_id).await;
+        let entries = entries.map_err(|error| RunsError::Unavailable(error.to_string()))?;
+        // An attempt that carries on works in the thread of the one before it.
+        let first = attempt.operation_id.as_ref().map(|turn| turn.as_str());
+        let earlier = |turn: Option<&str>| first.is_some() && turn != first;
+        Ok(entries
+            .into_iter()
+            .skip_while(|entry| earlier(entry.operation_id.as_deref()))
+            .filter(|entry| {
+                matches!(
+                    entry.kind,
+                    ThreadEntryKind::ToolCall | ThreadEntryKind::Subagent
+                )
+            })
+            .filter_map(|entry| serde_json::from_value::<Card>(entry.card?).ok())
+            .flat_map(|card| card.wrote)
+            .map(|path| Codebase::path_key(&path))
+            .collect())
+    }
+
+    /// The uncommitted files inside the writes of an attempt with no commit; `None` when there
+    /// are none or they cannot be read. A repository nested in the folder is not a file of the
+    /// attempt's.
+    async fn left_by(&self, attempt: &Attempt) -> Option<Leftovers> {
         if attempt.commit.is_some() || attempt.state == AttemptState::Committed {
             return None;
         }
@@ -221,10 +265,22 @@ impl Runs {
             let scope = Scope::new(&writes).map_err(RunsError::BadScope)?;
             let mut left = self.dirty(&git, &prefix, &scope).await?;
             left.retain(|path| !path.ends_with('/'));
-            Ok::<_, RunsError>((git, left))
+            let mut own = self.written_by(attempt).await?;
+            // What was put back for it and is as it was left is this task's work as well.
+            let back = self.inner.store.put_back_for(&attempt.id).await?;
+            let paths: Vec<String> = back.iter().map(|file| file.path.clone()).collect();
+            let now = git.standing(&paths).await.map_err(RunsError::Unavailable)?;
+            for (file, _) in (back.iter().zip(&now)).filter(|(file, now)| file.standing == **now) {
+                own.insert(Codebase::path_key(&file.path));
+            }
+            Ok::<_, RunsError>(Leftovers {
+                git,
+                all: left,
+                own,
+            })
         };
         match read.await {
-            Ok((git, left)) if !left.is_empty() => Some((git, left)),
+            Ok(left) if !left.all.is_empty() => Some(left),
             Ok(_) => None,
             Err(error) => {
                 tracing::warn!(attempt = %attempt.id, %error, "runs.leftovers_unread");
@@ -233,22 +289,33 @@ impl Runs {
         }
     }
 
-    /// Copies the files `attempt` left and puts their paths back as HEAD has them. The caller
-    /// holds the project's checking lock and the session is closed. Answers whether a row
-    /// records them; a copy that cannot be taken changes no file.
+    /// Copies the files `attempt` wrote and left, and puts their paths back as HEAD has them.
+    /// The others changed in its writes are recorded by name and stay as they are: they may be
+    /// the person's. The caller holds the project's checking lock and the session is closed.
+    /// Answers whether a row records them; a copy that cannot be taken changes no file.
     async fn save_leftovers(&self, attempt: &Attempt) -> bool {
-        let Some((git, left)) = self.left_by(attempt).await else {
+        let Some(left) = self.left_by(attempt).await else {
             return false;
         };
-        let _claim = self.claim_writes(&attempt.project_id, &left).await;
-        let files = match self.record_leftovers(&git, attempt, &left).await {
+        let own: Vec<String> = left
+            .all
+            .iter()
+            .filter(|path| left.owns(path))
+            .cloned()
+            .collect();
+        let _claim = self.claim_writes(&attempt.project_id, &own).await;
+        let files = match self.record_leftovers(attempt, &left).await {
             Ok(files) => files,
             Err(error) => {
                 tracing::error!(attempt = %attempt.id, %error, "runs.save_failed");
                 return false;
             }
         };
-        if let Err(error) = self.copy_and_clean(&git, attempt, files).await {
+        let done = match own.is_empty() {
+            true => self.inner.store.save_cleaned(&attempt.id, &files).await,
+            false => self.copy_and_clean(&left.git, attempt, files).await,
+        };
+        if let Err(error) = done {
             tracing::error!(attempt = %attempt.id, %error, "runs.save_failed");
         }
         true
@@ -257,10 +324,10 @@ impl Runs {
     /// Each file with both its hashes, written before anything changes.
     async fn record_leftovers(
         &self,
-        git: &Git,
         attempt: &Attempt,
-        left: &[String],
+        leftovers: &Leftovers,
     ) -> Result<Vec<SavedEntry>, RunsError> {
+        let (git, left) = (&leftovers.git, &leftovers.all);
         let standing = git.standing(left).await.map_err(RunsError::Unavailable)?;
         let head = git.head().await;
         let committed = git
@@ -278,7 +345,10 @@ impl Runs {
                     (true, false) => FileChange::Deleted,
                 },
                 standing,
-                state: SavedState::Left,
+                state: match leftovers.owns(path) {
+                    true => SavedState::Left,
+                    false => SavedState::Unproven,
+                },
             })
             .collect();
         self.inner.store.begin_save(&attempt.id, &files).await?;
@@ -291,7 +361,8 @@ impl Runs {
         attempt: &Attempt,
         files: Vec<SavedEntry>,
     ) -> Result<(), RunsError> {
-        let paths: Vec<String> = files.iter().map(|file| file.path.clone()).collect();
+        let own = files.iter().filter(|file| file.state == SavedState::Left);
+        let paths: Vec<String> = own.map(|file| file.path.clone()).collect();
         let message = format!(
             "Shadows: files {} attempt {} left uncommitted",
             core_plans::TaskLabel(attempt.task),

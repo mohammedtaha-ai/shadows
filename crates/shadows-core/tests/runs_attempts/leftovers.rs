@@ -22,17 +22,17 @@ async fn continued(state: &str) {
     let entries = f.core.threads().entries(&next.thread_id).await.unwrap();
     assert!(
         entries.iter().any(|entry| {
-            entry.kind == ThreadEntryKind::UserMessage
-                && entry.body.contains("Attempt 1")
-                && entry.body.contains("backend/app/a.php")
+            entry.kind == ThreadEntryKind::UserMessage && entry.body.contains("backend/app/a.php")
         }),
         "{entries:?}"
     );
-    // The turn ends at once, and the files it was given are then set aside as its own.
+    // The turn ends at once. Nothing shows who wrote the file, so it stays and is named.
     super::saved_work::freed(&f, &next.id).await;
     let saved = f.state_of(&next).await.saved.unwrap();
     assert_eq!(saved.files[0].path, "backend/app/a.php");
-    assert!(!f.root.join("backend/app/a.php").exists());
+    assert_eq!(saved.files[0].state, core_runs::SavedState::Unproven);
+    let text = std::fs::read_to_string(f.root.join("backend/app/a.php")).unwrap();
+    assert_eq!(text, "unfinished\n");
     f.finish().await;
 }
 

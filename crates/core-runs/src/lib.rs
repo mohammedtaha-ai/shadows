@@ -581,8 +581,8 @@ impl Runs {
             .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(prompt.to_string());
     }
 
-    /// `left` are files in the task's writes that no save holds, left by attempt `left_by`;
-    /// `earlier` is what became of the saved ones.
+    /// `left` are changed files in the task's writes that no save holds, there since attempt
+    /// `left_by` ended and perhaps the person's; `earlier` is what became of the saved ones.
     fn first_prompt(
         &self,
         task: u32,
@@ -590,10 +590,6 @@ impl Runs {
         left: &[String],
         left_by: Option<u32>,
     ) -> String {
-        let (left_by, left) = match earlier {
-            saved::Earlier::Back { number, paths } => (Some(*number), [paths, left].concat()),
-            _ => (left_by, left.to_vec()),
-        };
         self.inner
             .prompt
             .lock()
@@ -606,11 +602,20 @@ impl Runs {
                 if let saved::Earlier::Skipped(save) = earlier {
                     prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));
                 }
-                match left_by.filter(|_| !left.is_empty()) {
-                    Some(number) => format!(
+                if let saved::Earlier::Back { number, paths } = earlier {
+                    prompt = format!(
                         "{prompt}\nAttempt {number} of this task ended without a commit and left \
                          these files uncommitted inside your writes: {}. Read them first; keep \
                          what is right, fix or remove the rest, then commit only this task's work.",
+                        paths.join(", ")
+                    );
+                }
+                match left_by.filter(|_| !left.is_empty()) {
+                    Some(number) => format!(
+                        "{prompt}\nThese files inside your writes also hold uncommitted changes \
+                         since attempt {number} of this task ended: {}. They may be the person's \
+                         own work. Read them first and build on them; never undo or remove one, \
+                         and name in your report each one you commit.",
                         left.join(", ")
                     ),
                     None => prompt,

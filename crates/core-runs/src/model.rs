@@ -354,6 +354,9 @@ pub enum SavedState {
     Failed,
     /// Not copied: it is still in the folder.
     Left,
+    /// Changed inside the attempt's writes, and no tool call of the attempt names it, so it may
+    /// be the person's: not copied, and left as it is.
+    Unproven,
 }
 
 /// A saved file that cannot be put back as things stand, and why.

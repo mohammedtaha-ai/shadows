@@ -714,6 +714,20 @@ async fn conflict_keeps_uncommitted_files() {
     let f = fixture().await;
     let attempt = f.start("s1", 1, "wait-for-release").await;
     std::fs::write(f.root.join("lib/wip.rs"), "half done\n").unwrap();
+    shadows_core::Threads::append_thread_entry_for_test(
+        &f.storage,
+        &attempt.thread_id,
+        shadows_core::testing::NewThreadEntry {
+            kind: shadows_core::ThreadEntryKind::ToolCall,
+            author: shadows_core::Actor::system(),
+            body: "",
+            refs: &[],
+            card: Some(&serde_json::json!({ "wrote": ["lib/wip.rs"] })),
+            operation_id: None,
+        },
+    )
+    .await
+    .unwrap();
     let grant = f.executor(&attempt).await;
     f.core
         .runs()

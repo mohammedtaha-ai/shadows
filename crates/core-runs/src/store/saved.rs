@@ -26,6 +26,8 @@ pub(crate) struct Save {
     pub(crate) number: u32,
     pub(crate) commit: String,
     pub(crate) files: Vec<SavedEntry>,
+    /// The files recorded beside them that were never copied: they are not put back.
+    beside: Vec<SavedEntry>,
 }
 
 /// The attempt's id and number, the copy, its files and when the attempt started.
@@ -228,13 +230,34 @@ impl RunsStore {
         found.map(Self::into_save).transpose()
     }
 
+    /// The files a Start of `by` put back, as the attempt before it had left them.
+    pub async fn put_back_for(&self, by: &AttemptId) -> Result<Vec<SavedEntry>, RunsError> {
+        let found: Option<String> = sqlx::query_scalar(
+            "SELECT files_json FROM run_attempt_saved WHERE restored_by=?
+             ORDER BY restored_at DESC, attempt_id DESC LIMIT 1",
+        )
+        .bind(by.as_str())
+        .fetch_optional(self.storage.reader())
+        .await?;
+        let mut files: Vec<SavedEntry> = match found {
+            Some(files) => serde_json::from_str(&files)?,
+            None => Vec::new(),
+        };
+        files.retain(|file| file.state != SavedState::Unproven);
+        Ok(files)
+    }
+
     fn into_save((id, number, commit, files, _): SaveRow) -> Result<Save, RunsError> {
+        let recorded: Vec<SavedEntry> = serde_json::from_str(&files)?;
+        let (beside, files) =
+            (recorded.into_iter()).partition(|file| file.state == SavedState::Unproven);
         Ok(Save {
             attempt: AttemptId::from_recorded(id),
             number: u32::try_from(number)
                 .map_err(|_| StorageError::Constraint("run_attempts number".into()))?,
             commit,
-            files: serde_json::from_str(&files)?,
+            files,
+            beside,
         })
     }
 
@@ -242,7 +265,8 @@ impl RunsStore {
     /// the save was still free to take.
     pub async fn begin_restore(&self, save: &Save, by: &AttemptId) -> Result<bool, RunsError> {
         let (id, by) = (save.attempt.clone(), by.clone());
-        let files = serde_json::to_string(&save.files)?;
+        let files: Vec<&SavedEntry> = save.files.iter().chain(&save.beside).collect();
+        let files = serde_json::to_string(&files)?;
         self.storage
             .write_txn_as(move |conn| {
                 Box::pin(async move {

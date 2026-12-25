@@ -156,10 +156,14 @@ confirms it with this spec.
 as the Planner's Stop does today. An attempt stopped before its commit has no commit; its
 working-tree changes are set aside as below.
 
-**What an attempt leaves (amended 2026-12-21).** An attempt that ends without a commit, by Stop,
-a failed turn or a conflict, has the uncommitted files inside its `writes` set aside before its
-scope is freed, so the folder is clean for the next task and its checks.
+**What an attempt leaves (amended 2026-12-25).** An attempt that ends without a commit, by Stop,
+a failed turn or a conflict, has the uncommitted files it wrote inside its `writes` set aside
+before its scope is freed.
 
+- It wrote a file when one of its own finished tool calls names the path, or when the file was
+  put back for it and is as it was left. Every other changed file inside its `writes` stays in
+  the folder as it is and is named: the person works in the same folder, and it may be theirs.
+  What a command wrote is among these, because a command names no file.
 - The copy is a commit under `refs/shadows/saved/<attempt id>`: in no branch, and not in the
   person's stash list. What was staged is kept as the copy's second parent.
 - Each file is recorded, then copied, then put back as HEAD has it. A failed copy changes no
@@ -167,7 +171,7 @@ scope is freed, so the folder is clean for the next task and its checks.
 - Files outside `writes`, the person's staged files and stashes, the branch and HEAD are never
   touched. A committed attempt saves nothing.
 - A check blocked by another task's paths names the holding attempt, or a released attempt
-  if both the folder and staged versions still match a recorded leftover. Otherwise the source
+  if both the folder and staged versions still match a leftover it wrote. Otherwise the source
   is unknown. The inconclusive verdict and retry rules stay the same.
 - The file list reads the captured contract, writes and up to 500 changes in path order with
   their source. A folder observation shows scope only. A leftover that differs in the folder

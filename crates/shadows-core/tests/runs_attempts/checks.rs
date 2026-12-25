@@ -1571,6 +1571,7 @@ async fn a_check_names_the_task_that_left_files() {
     let (other, _) = f.begin(5).await;
     std::fs::write(f.root.join(".git/refs/shadows"), "").unwrap();
     f.put("web/unfinished.go", "package unfinished\n");
+    f.wrote(&other, &["web/unfinished.go"]).await;
     f.core.runs().stop(&other).await.unwrap();
     f.core.runs().recover().await.unwrap();
     let rows = results(&f, &id, 1).await;
@@ -1591,6 +1592,7 @@ async fn a_file_edited_after_a_stop_is_not_the_stopped_tasks() {
     let (f, id, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
     let (other, _) = f.begin(5).await;
     f.put("web/unfinished.go", "before");
+    f.wrote(&other, &["web/unfinished.go"]).await;
     f.core.runs().stop(&other).await.unwrap();
     f.put("web/unfinished.go", "after");
     f.core.runs().recover().await.unwrap();
@@ -1624,6 +1626,7 @@ async fn a_later_attempt_with_nothing_left_does_not_hide_who_left_a_file() {
     let (other, _) = f.begin(5).await;
     std::fs::write(f.root.join(".git/refs/shadows"), "").unwrap();
     f.put("web/unfinished.go", "package unfinished\n");
+    f.wrote(&other, &["web/unfinished.go"]).await;
     let stopped = f.core.runs().stop(&other).await.unwrap();
     let later = f
         .chain_attempt(&stopped.thread_id, 5, 2, "failed", None, true)

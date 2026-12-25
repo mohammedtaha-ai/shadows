@@ -17,7 +17,20 @@ async fn seeded(f: &Fixture) -> AttemptId {
         f.put(&format!("web/{name}.txt"), "start\n");
     }
     f.commit(&["web/a.txt", "web/b.txt", "web/c.txt"], "seed");
-    f.begin(5).await.0
+    let (id, _) = f.begin(5).await;
+    // Every file these tests have it write.
+    let numbered: Vec<String> = (0..9).map(|n| format!("web/f{n}.txt")).collect();
+    let mut wrote = vec!["web/a.txt", "web/b.txt", "web/c.txt", "web/new.txt"];
+    wrote.extend([
+        "web/deep/new.txt",
+        "web/one.txt",
+        "web/run.log",
+        "web/two.txt",
+        "web/z.txt",
+    ]);
+    wrote.extend(numbered.iter().map(String::as_str));
+    f.wrote(&id, &wrote).await;
+    id
 }
 
 fn status(f: &Fixture) -> Vec<String> {
@@ -157,20 +170,16 @@ async fn a_save_runs_no_hook_the_repository_holds() {
 #[tokio::test]
 async fn a_failed_turn_saves_its_files_too() {
     let f = fixture().await;
-    f.core.runs().set_first_prompt_for_tests("exit");
-    // The file appears after Start's own look at the folder, before the turn fails.
-    let (reached, go) = f.core.runs().gate_admission_for_tests();
-    let (start, ()) = tokio::join!(f.start("s1", 5), async {
-        reached.await.unwrap();
-        f.put("web/half.txt", "half\n");
-        go.send(()).unwrap();
-    });
-    let id = start.unwrap().id;
+    std::fs::create_dir_all(f.root.join("web")).unwrap();
+    // The turn's own edit call writes the file, and the turn ends with no commit.
+    let prompt = "edits web/half.txt";
+    f.core.runs().set_first_prompt_for_tests(prompt);
+    let id = f.start("s1", 5).await.unwrap().id;
     freed(&f, &id).await;
     let now = f.core.runs().attempt(&id).await.unwrap();
     assert_eq!(now.state, AttemptState::Failed);
     assert_eq!(status(&f), Vec::<String>::new());
-    assert_eq!(saved_text(&f, &id, "", "web/half.txt"), "half\n");
+    assert_eq!(saved_text(&f, &id, "", "web/half.txt"), "the agent's\n");
     f.finish().await;
 }
 
@@ -179,6 +188,7 @@ async fn another_tasks_check_is_judged_on_a_clean_folder() {
     let (f, checked, _, _) = candidate(vec![cmd(&["git", "--version"])]).await;
     let (other, _) = f.begin(5).await;
     f.put("web/unfinished.go", "package unfinished\n");
+    f.wrote(&other, &["web/unfinished.go"]).await;
     f.core.runs().stop(&other).await.unwrap();
     let _ = f.core.runs().confirm_for_test(&checked).await;
     let rows = f.core.runs().check_results(&checked).await.unwrap();
@@ -212,6 +222,7 @@ async fn stop_answers_while_a_check_holds_the_lock() {
     });
     started(&f, &checked).await;
     f.put("web/half.txt", "half\n");
+    f.wrote(&id, &["web/half.txt"]).await;
     let stopped = f.core.runs().stop(&id).await.unwrap();
     assert_eq!(stopped.state, AttemptState::Stopped);
     let rows = f.core.runs().check_results(&checked).await.unwrap();
@@ -244,6 +255,7 @@ async fn a_second_release_saves_nothing() {
     f.hold();
     let first = f.start("s1", 5).await.unwrap();
     f.put("web/one.txt", "one\n");
+    f.wrote(&first.id, &["web/one.txt"]).await;
     f.core.runs().stop(&first.id).await.unwrap();
     let next = f.start("s2", 5).await.unwrap();
     f.put("web/two.txt", "two\n");
@@ -418,6 +430,7 @@ async fn a_question_to_a_stopped_attempt_saves_when_it_closes() {
         .unwrap();
     // The question is on its way while the attempt's scope waits to be freed.
     f.put("web/half.txt", "half\n");
+    f.wrote(&attempt.id, &["web/half.txt"]).await;
     sqlx::query("UPDATE run_attempts SET released_at=NULL WHERE id=?")
         .bind(attempt.id.as_str())
         .execute(f.storage.reader())
@@ -823,6 +836,8 @@ async fn an_undo_that_fails_keeps_the_scope() {
     let (id, _) = f.begin(3).await;
     f.put("backend/app/a.txt", "attempt\n");
     f.put("backend/app/new.txt", "attempt\n");
+    f.wrote(&id, &["backend/app/a.txt", "backend/app/new.txt"])
+        .await;
     f.core.runs().stop(&id).await.unwrap();
     std::fs::write(f.root.join(".git/info/exclude"), "*.ignored\n").unwrap();
     f.put("backend/app/new.txt/x.ignored", "somebody's\n");

@@ -598,6 +598,16 @@ impl Runs {
                 core_plans::TaskLabel(attempt.task)
             ));
         }
+        if card
+            .left_files
+            .as_ref()
+            .is_some_and(|left| !left.is_empty())
+        {
+            prompt.push_str(
+                "\nThe files still in the folder may be the person's own work: neither remove \
+                 nor undo them.",
+            );
+        }
         Ok((prompt, card))
     }
 

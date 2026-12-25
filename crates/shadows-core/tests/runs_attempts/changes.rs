@@ -81,6 +81,7 @@ async fn a_stopped_attempt_lists_its_save() {
     let f = fixture().await;
     let (id, _) = f.begin(5).await;
     f.put("web/a.txt", "new");
+    f.wrote(&id, &["web/a.txt"]).await;
     f.core.runs().stop(&id).await.unwrap();
     let list = changes(&f, &id).await;
     assert_eq!(list["source"], "saved");
@@ -106,6 +107,7 @@ async fn a_failed_save_lists_what_was_left() {
     std::fs::write(f.root.join(".git/refs/shadows"), "").unwrap();
     f.put("web/a.txt", "new");
     f.put("web/b.txt", "new");
+    f.wrote(&id, &["web/a.txt", "web/b.txt"]).await;
     f.core.runs().stop(&id).await.unwrap();
     let list = changes(&f, &id).await;
     assert_eq!(list["source"], "left");

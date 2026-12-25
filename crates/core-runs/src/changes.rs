@@ -77,6 +77,7 @@ impl Runs {
             source = ChangeSource::Commit;
         } else if let Some(row) = store.recorded_save(id).await? {
             let mut entries: Vec<SavedEntry> = serde_json::from_str(&row.files_json)?;
+            let uncopied = entries.iter().any(|f| f.state == SavedState::Left);
             entries.sort_by(|a, b| a.path.cmp(&b.path));
             more = entries.len().saturating_sub(MAX_FILES);
             entries.truncate(MAX_FILES);
@@ -103,8 +104,10 @@ impl Runs {
             }
             source = if row.commit_sha.is_some() {
                 ChangeSource::Saved
-            } else {
+            } else if uncopied {
                 ChangeSource::Left
+            } else {
+                ChangeSource::Folder
             };
         } else if store.holds_scope(id).await? {
             let git = Git::at(&self.folder(&attempt.project_id).await?);
