@@ -212,6 +212,99 @@ runs:
     a_done_mark_frees_the_tasks_that_need_it, the_folder_decides_start_not_git_and_dirty_scope,
     a_file_at_an_attempts_commit_is_served, live_a_task_started_over_http_commits_only_its_writes]
 
+# The shapes are fixed. `later` names what is not mounted yet; the rest answers as written.
+works:
+  module: works.rs
+  what: >
+    One work's own folder and branch, and its way into the person's branch. A task's work is
+    named by its owner: { kind: "task", workflow_id, version, task } or { kind: "thread",
+    thread_id }. Every id, commit and tree is an opaque string; every time is RFC 3339.
+  routes:
+    - 'GET /api/projects/{id}/works -> Workspaces::list ([Workspace], in the order they were made, deleted ones too; 404 for a missing project)'
+    - 'GET /api/works/{work} -> Workspaces::get (Workspace)'
+    - 'GET /api/works/{work}/changes -> Workspaces::changes (WorkspaceChanges)'
+    - 'GET /api/works/{work}/difference?path= -> Workspaces::difference (FileDifference, as the editor''s own; path as `changes` names it)'
+    - 'POST /api/projects/{id}/works/prepare { works: [id] } -> Workspaces::prepare (Preparing); moves nothing of the person''s and needs no command id'
+    - 'DELETE /api/works/prepared/{prepared} -> Workspaces::discard, 204; the person closed the dialog'
+    - 'POST /api/works/accept { command_id, prepared } -> Accepting'
+    - 'POST /api/works/{work}/undo { command_id } -> Workspaces::undo (UndoOutcome)'
+    - 'POST /api/works/{work}/reject { command_id, include_dependents } -> { works: [id] }, every work that was rejected'
+    - 'DELETE /api/works/{work}?command_id=&accept_not_kept= -> Workspaces::delete (Deleted)'
+  later:
+    - 'POST /api/works/{work}/send-back { command_id, words } -> Workspace, open again; the words are the next message its agent gets'
+    - 'POST /api/works/{work}/take-over { command_id } -> Workspace; its agent is stopped and told, and `folder` is where the person works'
+  shapes:
+    Workspace: >
+      { id, project_id, number, owner, folder, prefix, branch, base, result|null,
+      result_tree|null, stands_on: [id], state, reason: Held|null, applied_commit|null,
+      deleted: Deleted|null, created_at, updated_at }. state is opening | open | ready |
+      applying | applied | undone | rejected | deleted. folder is the project's folder inside
+      the workspace; number counts the project's works.
+    Held: >
+      Why a ready result waits: { kind: "conflict", files } | { kind: "checks_not_passed",
+      checks } | { kind: "no_checks" } | { kind: "your_edits", files } | { kind: "files_in_use",
+      files } | { kind: "policy", rule: PolicyRule } | { kind: "failed", message }. On a work
+      that is opening, applying or being deleted, "failed" says why a start could not settle it.
+    WorkspaceChanges: >
+      { files: [ChangedFile], commits: [{ commit, subject, at, writer }] oldest first,
+      uncommitted: [path], not_kept: [path] }. ChangedFile is { path, change: added | modified |
+      deleted, added|null, removed|null, writers: [Writer] }; a rename is two of them and null
+      counts are a binary file. Writer is { kind: "agent", name } | { kind: "person" } |
+      { kind: "unknown" }. not_kept is what a delete would lose. Paths are from the top of the
+      repository, `prefix` first.
+    Preparing: >
+      { kind: "ready", prepared } | { kind: "conflict", work, files }. prepared is { id,
+      project_id, branch, head, commit, tree, takes: [id], files: [ChangedFile] }: takes names
+      every work that comes with it, to be shown before the last press. The files of a prepared
+      result carry no writers.
+    Accepting: >
+      { kind: "applied", commit, works: [id] } | { kind: "held", reason: Held } |
+      { kind: "checking" }. checking says the combined files are not the ones that were checked:
+      their checks run now, and each work's own row then says applied, or ready with a reason.
+    UndoOutcome: '{ kind: "undone", commit|null } | { kind: "held", reason: Held }'
+    Deleted: '{ files, commits, kept_ref|null }: counts of what was nowhere else, and where it is kept'
+  refusals: >
+    A work refused is 409 WorkRefusal { code, reason, works: [id], files: [path] }: code is the
+    owner's opaque id and reason the text to show. stood_on names the works to include,
+    not_kept the files a delete would lose, prepare_again asks for a new prepare, unfinished
+    and folder_in_use name files a program still holds, wrong_state says the work moved on.
+    A body or path that cannot be meant is 422 INVALID_COMMAND, an unknown work or prepared
+    result 404, a replay with another body 409 COMMAND_CONFLICT (these three as ErrorBody).
+  who: >
+    The person alone. No MCP tool accepts, rejects, undoes, deletes or sends back a work.
+work_modes:
+  module: work_modes.rs
+  what: Where a project's agents write, and the permissions to write in the person's folder.
+  routes:
+    - 'GET /api/projects/{id}/work-modes -> Workspaces::modes (WorkModes)'
+    - 'PUT /api/projects/{id}/work-modes { command_id, role|null, mode: "isolated" | "autonomous" | null } -> WorkModes; role null is the project, mode null takes the setting away'
+    - 'PUT /api/projects/{id}/work-policy { command_id, policy: Policy|null } -> WorkModes'
+    - 'PUT /api/projects/{id}/work-copies { command_id, copies: [path] } -> WorkModes; the whole list each time'
+    - 'POST /api/projects/{id}/direct-grants { command_id, owner, agent, paths, ends_at|null } -> DirectGrant'
+    - 'DELETE /api/direct-grants/{grant}?command_id= -> DirectGrant, with ended_at'
+  shapes:
+    WorkModes: >
+      { in_force: Effective, set: Mode|null, roles: [{ role, set: Mode|null, in_force:
+      Effective }], policy: SavedPolicy, copies: [path], direct: [DirectGrant] }. roles has one
+      row for every role whose setting counts, set or not: executor now, planner and designer
+      once conversations have folders of their own. direct holds the live permissions only.
+    Effective: >
+      { mode: isolated | autonomous | direct, from: default | project | role | work,
+      stricter_because: null | { kind: "unreadable_setting" } | { kind: "no_permission" } |
+      { kind: "policy", rule: PolicyRule }, grant: DirectGrant|null }.
+    SavedPolicy: '{ kind: "none" } | { kind: "set", policy: Policy } | { kind: "unreadable" }'
+    Policy: '{ max_files|null, max_lines|null, sensitive: [pattern], allow_new_dependencies }; a null limit is an incomplete policy'
+    PolicyRule: >
+      { rule: "no_policy" | "unreadable" } | { rule: "incomplete", missing } | { rule:
+      "sensitive", path, pattern } | { rule: "outside_project", path } | { rule:
+      "too_many_files", files, limit } | { rule: "too_many_lines", lines, limit } | { rule:
+      "binary", path } | { rule: "dependencies", path }.
+    DirectGrant: '{ id, project_id, owner, agent, paths: [pattern], ends_at|null, granted_at, ended_at|null }; ends_at null ends it with the work'
+  refusals: >
+    direct as a mode is 409 WorkRefusal direct_is_per_work: only a grant gives it, to one work.
+    A pattern, path or time that cannot be meant is 422 INVALID_COMMAND.
+  who: The person alone. No MCP tool sets a mode or a policy, or gives a permission.
+
 code_inventory:
   module: code.rs
   routes:
