@@ -32,6 +32,8 @@ pub(super) struct ProjectSubscribeQuery {
 /// changed_outcomes and vision_changed, never the vision content.
 /// PermissionsChanged names a request_id and waiting/answered/refused state on
 /// the AYLUL project; clients refetch GET /api/aylul/permissions for current options.
+/// PersonQuestionChanged names a question_id and its asked/answered state, never its text.
+/// OperationCreated says a turn began, and the kinds that end one say how it ended.
 /// MessageAdded carries a group_id and group-local seq in its payload.
 /// Use the outer durable seq to resume the project stream.
 #[utoipa::path(

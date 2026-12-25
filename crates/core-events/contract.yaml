@@ -179,9 +179,10 @@ functions:
       # PlanArchived, PlanUnarchived, ProjectDesignChanged, PlanDependenciesChanged,
       # ProjectLinked, ProjectUnlinked, ProjectRemoved, AgreementChanged,
       # ProjectStandardsSaved, TaskExecutorChosen, DesignElementChanged, CodeRecordChanged,
-      # MockupSaved, MockupApproved, TaskProgressChanged, ThreadRetitled, ThreadRemoved, OperationCompleted,
-      # OperationFailed, OperationCancelled, OperationInterrupted (the thread list's
-      # changes; payloads unchanged), RecheckStarted, RecheckFinished
+      # MockupSaved, MockupApproved, TaskProgressChanged, ThreadRetitled, ThreadRemoved, OperationCreated,
+      # OperationCompleted, OperationFailed, OperationCancelled, OperationInterrupted (the thread
+      # list's changes; payloads unchanged), PersonQuestionChanged ({question_id, state}: asked or
+      # answered, never the text), RecheckStarted, RecheckFinished
       # ({project_id, workflow_id, recheck_id}), ProjectChangeNoted ({project_id,
       # paths, reason}: an external agent's note, actor its grant), ProposalWithdrawn
       # ({project_id, kind, id, version}: an agent took back its own card). An executor choice event carries

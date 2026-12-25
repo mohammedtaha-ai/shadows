@@ -100,11 +100,11 @@ impl EventsStore {
                                 'VisionProposalDeclined', 'MapProposalDeclined',
                                 'RoadmapProposalDeclined', 'DecisionDeclined',
                                 'ProposalWithdrawn',
-                               'PermissionsChanged',
+                               'PermissionsChanged', 'PersonQuestionChanged',
                                'MessageAdded', 'DesignElementChanged', 'IdentityChanged', 'CodeRecordChanged',
                                'MockupSaved', 'MockupApproved',
                                'TaskProgressChanged', 'TaskSplitChanged', 'ThreadRetitled', 'ThreadRemoved',
-                               'OperationCompleted', 'OperationFailed',
+                               'OperationCreated', 'OperationCompleted', 'OperationFailed',
                                'OperationCancelled', 'OperationInterrupted',
                                'RecheckStarted', 'RecheckFinished', 'ProjectChangeNoted')
               ORDER BY e.seq LIMIT ?",

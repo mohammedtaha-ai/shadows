@@ -101,7 +101,12 @@ async fn the_project_stream_says_when_a_thread_list_changes() {
     let kinds: Vec<&str> = rows.iter().map(|r| r.kind.as_str()).collect();
     assert_eq!(
         kinds,
-        ["ThreadRetitled", "OperationCompleted", "ThreadRemoved"]
+        [
+            "ThreadRetitled",
+            "OperationCreated",
+            "OperationCompleted",
+            "ThreadRemoved"
+        ]
     );
     assert!(rows.windows(2).all(|w| w[0].seq < w[1].seq));
     assert!(rows.iter().all(|r| r.thread_id.as_ref() == Some(&thread)));
