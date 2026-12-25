@@ -55,9 +55,6 @@ it('one_press_puts_the_caret_in_the_message_box_with_the_conflict_named_and_send
   const app = await startApp('/projects/p1/threads/t1', answers({ entries: [{ ...entryOfKind('n1', 'UserMessage', 'x'),
     author: { kind: 'Executor', id: 'thread-x' }, card: { ...card } }] }))
   try {
-    const summary = () => [...document.querySelectorAll('button')].find(button => button.textContent.includes('Received a notice'))
-    await until(() => summary() !== undefined)
-    await act(async () => summary()?.click())
     await until(() => app.button('Write to the Planner about it') !== undefined)
     const box = () => document.querySelector<HTMLTextAreaElement>('[data-composer-input] textarea')!
     await act(async () => app.button('Write to the Planner about it')?.click())

@@ -32,7 +32,12 @@ function roleOf(row: Row): Role {
   if (row.kind === 'tools') return 'item'
   if (row.kind === 'text') return 'text'
   const { entry } = row
-  if (entry.kind === 'UserMessage') return noticeOf(entry) === null ? 'prompt' : 'item'
+  if (entry.kind === 'UserMessage') {
+    const notice = noticeOf(entry)
+    if (notice === null) return 'prompt'
+    // It says whether the person must act, so it is not known to be mere activity.
+    return notice.card !== null && 'conflict' in notice.card && notice.card.conflict != null ? 'outside' : 'item'
+  }
   if (entry.kind === 'AgentMessage') return 'text'
   if (entry.kind === 'PermissionAnswered' || entry.kind === 'PermissionRefused') return 'line'
   // A card the person reads or acts on (a question, a proposal, a plan, a task list) and any

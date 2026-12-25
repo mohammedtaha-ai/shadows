@@ -185,9 +185,7 @@ it('a_streamed_conflict_notice_reaches_the_conversation', async () => {
   try {
     await until(() => app.sources.length > 0)
     await act(async () => { app.sources.filter((x) => x.url.includes('/threads/t1/')).forEach((x) => x.caughtUp(0)) })
-    const summary = () => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('Received a notice'))
-    await until(() => summary() !== undefined)
-    await act(async () => { summary()?.click() })
+    // In view without opening the turn's activity.
     await until(() => app.text().includes('E1'))
     expect(app.text()).toContain('O1')
     expect(app.text()).toContain('Executor (sonnet)')

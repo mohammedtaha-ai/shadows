@@ -38,6 +38,15 @@ describe('turnBlocks', () => {
     expect(box?.kind === 'turn' && box.summary).toEqual({ notices: [{ card: null, recheck: null, sender: 'Executor' }], tools: 2 })
   })
 
+  it('a_reported_conflict_is_never_folded_away', () => {
+    const conflict = { attempt_id: 'a9', expected: 'one', observed: 'two', evidence: [] }
+    const n: ThreadEntry = { ...notice('n1'), card: { workflow_id: 'w1', version: 1, task: 1, title: 'Login', attempt: 1, attempt_id: 'a9',
+      model: 'sonnet', outcome: 'stopped', commit: null, report: null, reason: null, last_addition: false, conflict } }
+    const t1 = toolEntry('t1', 'Read a.ts')
+    const final = agentEntry('a2', 'I corrected the plan.')
+    expect(shape(turnBlocks([entryRow(n), toolRow(t1), entryRow(final)], null, [n, t1, final]))).toEqual(['n1', 'turn(1)', 'a2'])
+  })
+
   it('the_planner_text_between_tools_stays_outside_and_splits_the_box', () => {
     const n = notice('n1')
     const t1 = toolEntry('t1', 'Read a.ts')
