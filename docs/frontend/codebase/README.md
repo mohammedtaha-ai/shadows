@@ -246,6 +246,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/structures.ts` | The structure a project follows, with the person's exceptions to it | `web/src/api/contract.yaml` |
 | `web/src/api/works.ts` | A work: its files, what became of them, the decisions on it | `web/src/api/contract.yaml` |
 | `web/src/api/work-modes.ts` | Where a project's agents write, by the person's settings | `web/src/api/contract.yaml` |
+| `web/src/api/lessons.ts` | What a project's stopped tasks taught it, with the person's word on each | `web/src/api/contract.yaml` |
 | `web/src/api/schema.d.ts` | Types generated from the daemon's OpenAPI document | `web/src/api/contract.yaml` |
 | `web/src/app/agents/agent-env.tsx` | One agent's environment variables, values write-only | `web/src/app/agents/contract.yaml` |
 | `web/src/app/agents/agent-settings.tsx` | Agent editing form | `web/src/app/agents/contract.yaml` |
@@ -956,6 +957,9 @@ it is that folder's `contract.yaml`.
 | `web/src/app/design/open-point-words.test.ts` | Every open point that Core writes has its words | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/analysis-view.tsx` | What each area of the analysis holds at a glance | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/decisions-view.tsx` | Every decision of the project, the open ones first | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/lessons-view.tsx` | What the project's stopped tasks taught it, each to be corrected or removed | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/lessons-view.test.tsx` | What the person can do with a lesson | `web/src/app/design/contract.yaml` |
+| `web/src/app/design/lesson-messages.ts` | Bilingual phrases for a project's lessons | `web/src/app/design/contract.yaml` |
 | `web/src/app/design/identity-board.tsx` | The project's identity shown as it looks | `web/src/app/design/contract.yaml` |
 | `web/src/app/environment/command-text.ts` | A command as the one line a person types | `web/src/app/environment/environment-settings.tsx` |
 | `web/src/app/environment/environment-settings.tsx` | Edits what a project needs to run | `web/src/app/environment/environment-settings.tsx` |

@@ -163,6 +163,12 @@ standards:
   # The Editor inside it (not exported) saves via saveStandardsAdditions with a
   # command id from attemptFor; a new rule id is the first free P<n>.
 
+lessons:
+  LessonsView: "({ projectId }) -> JSX.Element"
+  note: >
+    Below the decisions, at view=decisions. A corrected lesson shows the person's words as theirs,
+    the Planner's behind a fold. Files Git did not speak of are said to be unknown, never unchanged.
+
 workspace:
   WorkspacePage: "() -> JSX.Element"
   note: >

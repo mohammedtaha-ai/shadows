@@ -34,6 +34,7 @@ refresh_pinning:
   project: "pins project refresh for %s covers all five plan event kinds: design, agreement versions, project maps/lists, plan versions, sibling versions and project neighbours."
   permissions: "PermissionsChanged on the project stream invalidates the waiting permissions query. Every project caught-up also reconciles it, covering reconnects and late subscribers."
   standing: "Every live event of a project stream, whatever its kind, and every project caught-up ask for the standing of all projects, and for how far each has come, again; api/ask-again joins what comes while one reading runs."
+  lessons: "LessonsChanged and a project caught-up read that project's lessons again."
 
   works: "WorkspaceChanged reads the list of works of the project and the work it names again, WorkSettingsChanged the project's work modes; a project caught-up asks for them all again, once for every project that catches up meanwhile."
 connection_registry:

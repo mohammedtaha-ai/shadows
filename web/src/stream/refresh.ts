@@ -8,6 +8,7 @@ import { invalidateProjects } from '@/api/projects'
 import { invalidateEntries, invalidateOperations, invalidateThreadLists, syncLoadedHead } from '@/api/threads'
 import { invalidatePermissions } from '@/api/permissions'
 import { groupKeys } from '@/api/groups'
+import { invalidateLessons } from '@/api/lessons'
 import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateProjectExecutions, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
 import { invalidateMockups } from '@/api/mockups'
@@ -23,7 +24,7 @@ type RefreshTarget =
   | { kind: 'entry-appended'; threadId: string; ordinal: number }
   | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' | 'standing' | 'works' }
   | { kind: 'design' | 'agreements' | 'agreement-versions' | 'project-workflows'; projectId: string }
-  | { kind: 'project-state' | 'waiting-checks' | 'project-executions' | 'mockups' | 'work-modes'; projectId: string }
+  | { kind: 'project-state' | 'waiting-checks' | 'project-executions' | 'mockups' | 'work-modes' | 'lessons'; projectId: string }
   | { kind: 'work'; projectId: string; workId: string }
   | { kind: 'element-revisions'; projectId: string; elementId: string }
   | { kind: 'entries' | 'operations'; threadId: string }
@@ -74,6 +75,7 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
       targets.push({ kind: 'waiting-checks', projectId })
     }
     if (event.kind === 'WorkSettingsChanged') targets.push({ kind: 'work-modes', projectId })
+    if (event.kind === 'LessonsChanged') targets.push({ kind: 'lessons', projectId })
     if (event.kind === 'WorkspaceChanged' && typeof payload === 'object' && payload !== null &&
         'workspace_id' in payload && typeof payload.workspace_id === 'string') {
       targets.push({ kind: 'work', projectId, workId: payload.workspace_id })
@@ -161,6 +163,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
       case 'works': void askWorksAgain(client); break
       case 'work': invalidateWork(client, target.projectId, target.workId); break
       case 'work-modes': void invalidateWorkModes(client, target.projectId); break
+      case 'lessons': void invalidateLessons(client, target.projectId); break
       case 'element-revisions': invalidateElementRevisions(client, target.projectId, target.elementId); break
       case 'entries': invalidateEntries(client, target.threadId); break
       case 'entry-appended': void syncLoadedHead(client, target.threadId, target.ordinal); break
@@ -182,7 +185,7 @@ interface RefreshScope { projectId?: string; threadId?: string; plansOnly?: bool
 
 function baseline(scope: RefreshScope): RefreshTarget[] {
   return scope.threadId === undefined
-    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'permissions' }, { kind: 'executor-choices' }, { kind: 'works' }, { kind: 'work-modes', projectId: scope.projectId! }, { kind: 'standing' }]
+    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'permissions' }, { kind: 'executor-choices' }, { kind: 'works' }, { kind: 'work-modes', projectId: scope.projectId! }, { kind: 'lessons', projectId: scope.projectId! }, { kind: 'standing' }]
     : scope.plansOnly ? [{ kind: 'workflows' }]
     : [{ kind: 'workflows' }, { kind: 'entries', threadId: scope.threadId }, { kind: 'operations', threadId: scope.threadId }]
 }

@@ -102,6 +102,9 @@ works:
   makeWorkReady: "(id, commandId, words) -> Promise<{ work, not_taken }>; what the person made in a work they took over is its result, with one line of theirs or none; it marks no task done"
   Despite: "what acceptPrepared sends over checks that did not pass: the run, its commit and the person's reason, with the prepared result that run was on; null leaves the result to its checks"
   workRefusal: "(error) -> WorkRefusal | null; the { code, reason, works, files } inside a 409, null for any other failure"
+lessons:
+  lessonsQuery: "(projectId) -> queryOptions<Lesson[]>; GET /api/projects/{id}/lessons; LessonsChanged reads it again"
+  correctLesson, removeLesson: "the person's words over a lesson, and its removal for good; each takes the caller's command id"
 work_modes:
   workModesQuery: "(projectId) -> queryOptions<WorkModes>; GET /api/projects/{id}/work-modes; WorkSettingsChanged reads it again"
   setWorkMode, setWorkPolicy, setWorkCopies: "each answers the whole WorkModes, which saveModesAnswer writes over the read"

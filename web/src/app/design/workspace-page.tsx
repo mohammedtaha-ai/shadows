@@ -1,7 +1,9 @@
 // One job: the design and planning pages kept at the project's workspace address.
 import { useParams, useSearch } from '@tanstack/react-router'
+import { Fragment } from 'react'
 import { ProjectPageFrame } from '@/app/project/page-frame'
 import { DecisionsView } from './decisions-view'
+import { LessonsView } from './lessons-view'
 import { AnalysisView } from './analysis-view'
 import { VisionEditor } from './vision-editor'
 import { PartsView } from './parts-view'
@@ -25,7 +27,7 @@ export function WorkspacePage() {
       ) : view === 'plans' ? (
         <WorkspacePlans key={projectId} projectId={projectId} />
       ) : view === 'decisions' ? (
-        <DecisionsView key={projectId} projectId={projectId} />
+        <Fragment key={projectId}><DecisionsView projectId={projectId} /><LessonsView projectId={projectId} /></Fragment>
       ) : (
         <VisionEditor key={projectId} projectId={projectId} />
       )}
