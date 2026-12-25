@@ -1,7 +1,7 @@
 // One job: an edit's hunks drawn as lines with their old and new numbers.
 
 import { cn } from 'cn'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, type ReactNode, useMemo } from 'react'
 import type { DiffHunk } from '@/api/threads'
 import { useMessages } from '@/i18n'
 import { conversationMessages } from './conversation-messages'
@@ -24,10 +24,35 @@ export interface DrawnLine {
   readonly cells: ReactNode
 }
 
+function drawLines(hunk: DiffHunk, index: number): DrawnLine[] {
+  const counted = hunk.old_start != null || hunk.new_start != null
+  return numberedLines(hunk).map(({ op, text, old, next }, at) => ({
+    hunk: index, at, op, className: cn('flex whitespace-pre px-1.5 py-0.5', TINTS[op]),
+    cells: <>
+      {counted && (
+        <>
+          <span className="w-9 shrink-0 pe-1.5 text-end text-faint-foreground tabular-nums select-none">
+            {old}
+          </span>
+          <span className="w-9 shrink-0 pe-1.5 text-end text-faint-foreground tabular-nums select-none">
+            {next}
+          </span>
+        </>
+      )}
+      <span aria-hidden className="w-5 shrink-0 text-center font-bold select-none">
+        {MARKS[op]}
+      </span>
+      <span>{text}</span>
+    </>,
+  }))
+}
+
 /** `diff` null with a count set is a diff Core left out for its size. `row` draws each line in place of the plain one,
  * and what it puts beneath a line may be as wide as the frame: `100cqw`. */
 export function ToolDiff({ diff, row }: { diff: readonly DiffHunk[] | null; row?: (line: DrawnLine) => ReactNode }) {
   const t = useMessages(conversationMessages)
+  // A long difference is drawn once, not at every key pressed over it.
+  const drawn = useMemo(() => (diff ?? []).map(drawLines), [diff])
   if (diff === null || diff.length === 0) {
     return <p className="ps-6 text-xs text-muted-foreground">{t('diffTooLong')}</p>
   }
@@ -48,27 +73,8 @@ export function ToolDiff({ diff, row }: { diff: readonly DiffHunk[] | null; row?
             {hunk.path}
           </div>
         )}
-        {numberedLines(hunk).map(({ op, text, old, next }, at) => {
-          const className = cn('flex whitespace-pre px-1.5 py-0.5', TINTS[op])
-          const cells = <>
-            {(hunk.old_start != null || hunk.new_start != null) && (
-              <>
-                <span className="w-9 shrink-0 pe-1.5 text-end text-faint-foreground tabular-nums select-none">
-                  {old}
-                </span>
-                <span className="w-9 shrink-0 pe-1.5 text-end text-faint-foreground tabular-nums select-none">
-                  {next}
-                </span>
-              </>
-            )}
-            <span aria-hidden className="w-5 shrink-0 text-center font-bold select-none">
-              {MARKS[op]}
-            </span>
-            <span>{text}</span>
-          </>
-          return row === undefined ? <div key={at} data-diff={op} className={className}>{cells}</div>
-            : <Fragment key={at}>{row({ hunk: index, at, op, className, cells })}</Fragment>
-        })}
+        {drawn[index]!.map(line => row === undefined ? <div key={line.at} data-diff={line.op} className={line.className}>{line.cells}</div>
+          : <Fragment key={line.at}>{row(line)}</Fragment>)}
       </Fragment>
     )
   })

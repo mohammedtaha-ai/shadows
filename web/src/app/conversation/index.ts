@@ -3,7 +3,7 @@ export { offerToComposer, sendComposer } from './composer-inbox'
 export { offerDraft } from './kept-drafts'
 export { ReplyText } from './reply-text'
 export { type NumberedLine, numberedLines } from './numbered-lines'
-export { ToolDiff } from './tool-diff'
+export { type DrawnLine, ToolDiff } from './tool-diff'
 // The read-only executor Run tab shares the conversation view and its thread state.
 export { Messages } from './messages'
 export { useConversation } from './use-conversation'
