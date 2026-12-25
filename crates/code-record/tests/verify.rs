@@ -384,6 +384,33 @@ async fn a_file_no_server_can_be_asked_about_is_read_by_the_index() {
     f.close().await;
 }
 
+/// The person's folder holds an older file under the same name, and no new one yet.
+#[tokio::test]
+async fn a_work_with_a_folder_of_its_own_is_compared_there() {
+    let f = Fixture::new(&[("src/orders.js", "export const old = () => 1\n")]).await;
+    let work = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(work.path().join("src")).unwrap();
+    std::fs::write(work.path().join("src/orders.js"), ORDERS).unwrap();
+    let c = contract(
+        &[
+            ("src/orders.js", FileAction::Modify),
+            ("src/refunds.js", FileAction::Create),
+        ],
+        &[
+            ("s1", "src/orders.js", "add"),
+            ("s2", "src/orders.js", "old"),
+            ("s3", "src/refunds.js", "refund"),
+        ],
+    );
+    let verdict = f.record.verify_in("a", &f.project, work.path(), 2, &c);
+    let verdict = verdict.await.unwrap();
+    let states: Vec<SymbolState> = verdict.symbols.iter().map(|s| s.state).collect();
+    use SymbolState::{Found, Missing, Unchecked};
+    assert_eq!(states, [Found, Unchecked, Missing], "{verdict:?}");
+    assert!(verdict.lines().contains("not this work's own"), "{verdict:?}");
+    f.close().await;
+}
+
 #[tokio::test]
 async fn the_index_gives_a_rust_method_its_type_and_lists_what_is_not_promised() {
     let f = Fixture::new(&[("src/store.rs", STORE)]).await;

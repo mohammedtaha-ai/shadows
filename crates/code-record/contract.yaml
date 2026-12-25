@@ -231,6 +231,9 @@ functions:
       # once (`ask`); `compare` makes the verdict, stored under `key` (an
       # attempt id, or `recheck:{attempt_id}`), replacing one
       # stored before. Only storage fails it.
+    verify_in:
+      signature: "(&self, key: &str, project: &ProjectId, folder: &Path, task: u32, contract: &TaskContract) -> Result<Verdict, CodeRecordError>"
+      # `verify` in the folder a work has of its own, by the symbol index alone.
     verdict:
       signature: "(&self, key: &str) -> Result<Option<Verdict>, CodeRecordError>"
     record_answer_for_tests:
@@ -498,6 +501,11 @@ obligations:
     tested_by: [a_file_no_server_can_be_asked_about_is_read_by_the_index,
       the_index_gives_a_rust_method_its_type_and_lists_what_is_not_promised,
       files_of_a_starting_server_share_one_start_wait]
+  - rule: >
+      A work with a folder of its own is compared there. The project's language servers read
+      the project's folder, so none is asked: an absent file makes its symbols missing, and
+      what the index does not find is unchecked.
+    tested_by: a_work_with_a_folder_of_its_own_is_compared_there
   - rule: A file neither a server nor the index reads is unchecked (not_run).
     tested_by: a_file_nothing_reads_is_unchecked
   - rule: >

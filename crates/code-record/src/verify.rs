@@ -4,6 +4,7 @@
 //! missing: a grammar cannot see what is generated.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use codebase::{
@@ -23,6 +24,10 @@ use crate::{
 const RETRY_EVERY: Duration = Duration::from_secs(5);
 /// The longest one verification waits for such servers, shared by its files.
 const RETRY_FOR: Duration = Duration::from_secs(120);
+
+/// Why no language server is asked about a work with a folder of its own.
+const NOT_THIS_FOLDER: &str =
+    "the project's language servers read the project's folder, not this work's own";
 
 /// The `documentSymbol` kinds that count: class, method, constructor, enum,
 /// interface, function and struct. Enum, interface and struct are the
@@ -84,6 +89,32 @@ impl CodeRecord {
         task: u32,
         contract: &TaskContract,
     ) -> Result<Verdict, CodeRecordError> {
+        self.verify_at(key, project, None, task, contract).await
+    }
+
+    /// `verify` in the `folder` a work has of its own. The project's language servers read the
+    /// project's folder and are not asked, so the symbol index answers alone: what it does not
+    /// find is not checked, never missing.
+    pub async fn verify_in(
+        &self,
+        key: &str,
+        project: &ProjectId,
+        folder: &Path,
+        task: u32,
+        contract: &TaskContract,
+    ) -> Result<Verdict, CodeRecordError> {
+        self.verify_at(key, project, Some(folder), task, contract)
+            .await
+    }
+
+    async fn verify_at(
+        &self,
+        key: &str,
+        project: &ProjectId,
+        apart: Option<&Path>,
+        task: u32,
+        contract: &TaskContract,
+    ) -> Result<Verdict, CodeRecordError> {
         let created: BTreeSet<&str> = contract
             .files
             .iter()
@@ -101,7 +132,8 @@ impl CodeRecord {
         let started = Instant::now();
         let mut answers = BTreeMap::new();
         for path in paths {
-            answers.insert(path.to_string(), self.ask(project, path, started).await);
+            let answer = self.ask(project, apart, path, started).await;
+            answers.insert(path.to_string(), answer);
         }
         let verdict = CodeRecord::compare(task, contract, &answers);
         self.store.put(key, project, &verdict).await?;
@@ -110,12 +142,22 @@ impl CodeRecord {
 
     /// One file: absent, its counted symbols and who read them, or why it could
     /// not be checked.
-    async fn ask(&self, project: &ProjectId, path: &str, started: Instant) -> FileAnswer {
-        let why = match self.ask_server(project, path, started).await {
+    async fn ask(
+        &self,
+        project: &ProjectId,
+        apart: Option<&Path>,
+        path: &str,
+        started: Instant,
+    ) -> FileAnswer {
+        let why = match self.ask_server(project, apart, path, started).await {
             Ok(answer) => return answer,
             Err(why) => why,
         };
-        match self.code.definitions(project, path).await {
+        let defined = match apart {
+            Some(folder) => self.code.definitions_in(folder, path).await,
+            None => self.code.definitions(project, path).await,
+        };
+        match defined {
             Ok(Some(symbols)) => FileAnswer::Indexed {
                 found: CodeRecord::indexed(symbols),
                 why,
@@ -131,6 +173,7 @@ impl CodeRecord {
     async fn ask_server(
         &self,
         project: &ProjectId,
+        apart: Option<&Path>,
         path: &str,
         started: Instant,
     ) -> Result<FileAnswer, String> {
@@ -149,12 +192,17 @@ impl CodeRecord {
                 Some(RecordedAnswer::References { .. } | RecordedAnswer::Starting) | None => {}
             }
         }
-        match self
-            .code
-            .missing_inputs(Asker::Person(project), &[path.to_string()])
-            .await
-        {
+        let paths = [path.to_string()];
+        let absent = match apart {
+            Some(folder) => self.code.missing_in(folder, &paths).await,
+            None => {
+                let asker = Asker::Person(project);
+                self.code.missing_inputs(asker, &paths).await
+            }
+        };
+        match absent {
             Ok(absent) if !absent.is_empty() => return Ok(FileAnswer::Absent),
+            Ok(_) if apart.is_some() => return Err(NOT_THIS_FOLDER.into()),
             Ok(_) => {}
             Err(error) => {
                 let why = format!("it could not be read: {error}");

@@ -509,7 +509,8 @@ functions:
       # What the file defines on disk now, by its grammar and not the stored rows:
       # `person_path`, then `open` on a blocking thread. None when the index reads no
       # code in its language (a style sheet included), or the file is absent, past
-      # 1 MiB, not text or a secret. No use of the project.
+      # 1 MiB, not text or a secret. No use of the project. definitions_in asks the
+      # same of a folder that a work has of its own.
     checked_path:
       signature: "(dir: &Path, relative: &str, allow_missing: bool) -> Result<PathBuf, CodebaseError>"
       private: true
@@ -525,6 +526,7 @@ functions:
       # then checked_path with
       # allow_missing. Answers the absent ones, sorted, each once. An escaping
       # path, a secret, a folder or an unreadable path is an error, never absent.
+      # missing_in asks the same of a folder that a work has of its own.
     located:
       signature: "(value: Value, roots: &[Root], file: &str) -> Value"
       private: true

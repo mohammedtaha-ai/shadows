@@ -1,6 +1,8 @@
 //! One job: what one project file defines as it stands on disk now, read by its
 //! grammar and not from the stored index, which may be a scan behind.
 
+use std::path::Path;
+
 use shadows_index::Language;
 
 use crate::model::CodeSymbol;
@@ -19,6 +21,16 @@ impl Codebase {
         project: &ProjectId,
         path: &str,
     ) -> Result<Option<Vec<CodeSymbol>>, CodebaseError> {
+        let dir = self.edited_folder(project).await?;
+        self.definitions_in(&dir, path).await
+    }
+
+    /// `definitions` in the folder `dir` that a work has of its own, the project's elsewhere.
+    pub async fn definitions_in(
+        &self,
+        dir: &Path,
+        path: &str,
+    ) -> Result<Option<Vec<CodeSymbol>>, CodebaseError> {
         let path = Codebase::person_path(path)?;
         // A style sheet's `class` is a selector, not code.
         let language =
@@ -26,7 +38,7 @@ impl Codebase {
         let Some(language) = language else {
             return Ok(None);
         };
-        let dir = self.edited_folder(project).await?;
+        let dir = dir.to_path_buf();
         let read = tokio::task::spawn_blocking(move || {
             let file = Codebase::open(&dir, &path)?.file;
             let FileContent::Text { text, .. } = file.content else {
