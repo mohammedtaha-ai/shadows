@@ -86,6 +86,19 @@ standing:
   standingQuery: "GET /api/standing: how every project stands at one moment, what waits, works, stopped and is not settled, with the parts that could not be read. The only reading the marks, Today and Start draw from. Asked again by the project streams (stream/refresh.ts) and once a minute while the page is visible. A lost read has its second try only while the page is visible: hidden, it is said at once, so the next event reads again."
   invalidateStanding: "Asks again. While one reading runs, whatever else is announced is answered by one more after it, never by one each."
   tested_by: ["answers a burst of events with one more reading, begun after the one they interrupted", "reads at the next event after one lost reading, though the page is hidden"]
+works:
+  worksQuery: "(projectId) -> queryOptions<Work[]>; GET /api/projects/{id}/works, every work of the project in the order made; WorkspaceChanged reads it again"
+  workQuery: "(id) -> queryOptions<Work>; GET /api/works/{work}"
+  workChangesQuery: "(id, open) -> queryOptions<WorkChanges>; GET /api/works/{work}/changes; read every ten seconds while `open` and the page is visible, because typing into a work's files sends no event"
+  workDifferenceQuery: "(id, path) -> queryOptions<FileDifference>; GET /api/works/{work}/difference?path=, asked for only when the person opens the file"
+  prepareWorks: "(projectId, works) -> Promise<Preparing>; nothing of the person's moves, so it carries no command id"
+  discardPrepared: "(prepared) -> Promise<void>; what was prepared for a dialog the person closed"
+  acceptPrepared, undoWork, rejectWork, deleteWork, sendBackWork, takeOverWork: "each takes the caller's command id; an outcome of kind held is an answer, not an error"
+  workRefusal: "(error) -> WorkRefusal | null; the { code, reason, works, files } inside a 409, null for any other failure"
+work_modes:
+  workModesQuery: "(projectId) -> queryOptions<WorkModes>; GET /api/projects/{id}/work-modes; WorkSettingsChanged reads it again"
+  setWorkMode, setWorkPolicy, setWorkCopies: "each answers the whole WorkModes, which saveModesAnswer writes over the read"
+  grantDirect, withdrawDirect: "leave to write in the person's own folder, for one work; WorkMode has no such value, so it can never be sent as a setting"
 code_record:
   codeWhereQuery: GET /api/projects/{id}/code-where with query topic exactly as typed (never trimmed); key codeRecordKeys.where(projectId, topic); retry with retryLost; staleTime Infinity, so it is asked again only by the person's Ask again, never by the stream.
   aliases: WhereAnswer, WhereEntry, FileEntry, ElementEntry, SymbolEntry, UsesLive, Live, UseLine, UnrecordedFile, Owner, FileTask and Rank come from the generated schemas.

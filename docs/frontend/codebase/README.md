@@ -234,6 +234,8 @@ it is that folder's `contract.yaml`.
 | `web/src/api/workflows.ts` | Workflow server state | `web/src/api/contract.yaml` |
 | `web/src/api/runs.ts` | A task's runs server state | `web/src/api/contract.yaml` |
 | `web/src/api/saved-answer.ts` | A mutation's answer written to the cache over any earlier read | `web/src/api/contract.yaml` |
+| `web/src/api/works.ts` | A work: its files, what became of them, the decisions on it | `web/src/api/contract.yaml` |
+| `web/src/api/work-modes.ts` | Where a project's agents write, by the person's settings | `web/src/api/contract.yaml` |
 | `web/src/api/schema.d.ts` | Types generated from the daemon's OpenAPI document | `web/src/api/contract.yaml` |
 | `web/src/app/agents/agent-env.tsx` | One agent's environment variables, values write-only | `web/src/app/agents/contract.yaml` |
 | `web/src/app/agents/agent-settings.tsx` | Agent editing form | `web/src/app/agents/contract.yaml` |

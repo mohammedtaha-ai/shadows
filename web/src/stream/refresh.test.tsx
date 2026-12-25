@@ -11,6 +11,8 @@ import { useProjectEvents } from './use-project-events'
 import { useThreadStream } from './use-thread-stream'
 import { waitingPermissionsQuery } from '@/api/permissions'
 import * as standing from '@/api/standing'
+import { workModesQuery } from '@/api/work-modes'
+import { workChangesQuery, workQuery, worksQuery } from '@/api/works'
 import { historyKey, historyQuery, loadWindow, threadKeys, type History, type ThreadEntry } from '@/api/threads'
 import { entryPageOf } from '@/test/fake-daemon'
 import { agentEntry, userEntry } from '@/test/contract-fixtures'
@@ -71,6 +73,21 @@ it.each(['DecisionProposed', 'DecisionAccepted'])('decision_events_refetch_the_d
     kind, seq: 1, threadId: null, operationId: null, projectId: 'p1', payload: { project_id: 'p1' },
   }))
   expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+  client.clear()
+})
+
+it('a work that moved on reads itself, its files and its list again, and no other work', () => {
+  const client = new QueryClient()
+  const mine = [worksQuery('p1').queryKey, workQuery('k1').queryKey, workChangesQuery('k1', false).queryKey]
+  const others = [worksQuery('p2').queryKey, workQuery('k2').queryKey, workModesQuery('p1').queryKey]
+  for (const key of [...mine, ...others]) client.getQueryCache().build(client, { queryKey: key as readonly unknown[] })
+  dispatchRefresh(client, classifyRefresh({
+    kind: 'WorkspaceChanged', seq: 1, threadId: null, operationId: null, projectId: 'p1', payload: { workspace_id: 'k1', state: 'ready' },
+  }))
+  for (const key of mine) expect(client.getQueryState(key)?.isInvalidated).toBe(true)
+  for (const key of others) expect(client.getQueryState(key)?.isInvalidated).toBe(false)
+  dispatchRefresh(client, classifyRefresh({ kind: 'WorkSettingsChanged', seq: 2, threadId: null, operationId: null, projectId: 'p1', payload: null }))
+  expect(client.getQueryState(workModesQuery('p1').queryKey)?.isInvalidated).toBe(true)
   client.clear()
 })
 
