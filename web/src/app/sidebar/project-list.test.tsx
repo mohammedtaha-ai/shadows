@@ -285,6 +285,17 @@ describe('the project tree', () => {
     expect(document.querySelector('[aria-controls="project-p2-tools"]')).toBeNull()
   })
 
+  it('Enter takes the words on to the search over everything', async () => {
+    app = await startApp('/', twoProjects())
+    await until(() => toggleOf('Second') !== undefined)
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Search sidebar"]')?.click())
+    await until(() => document.querySelector('input[aria-label="Filter sidebar"]') !== null)
+    typeFilter('other')
+    act(() => { document.querySelector('input[aria-label="Filter sidebar"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    await until(() => document.querySelector<HTMLInputElement>('[role="dialog"] input')?.value === 'other')
+    await until(() => document.querySelector('[cmdk-item]')?.textContent?.includes('Other talk') === true)
+  })
+
   it('Escape closes the search and clears the filter', async () => {
     app = await startApp('/', twoProjects())
     await until(() => toggleOf('Second') !== undefined)

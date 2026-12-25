@@ -86,7 +86,7 @@ external:
 components:
   Sidebar:
     signature: "({ narrow: boolean, onToggle: () => void, onHide: () => void }) => JSX.Element"
-    note: The Search row turns into a field in place; its text is passed to the lists as `filter`. Escape or the clear button closes it and clears the text. A search reads the conversation lists of the listed projects that were not read yet; the Pinned group hides while it is on.
+    note: The Search row turns into a field in place; its text is passed to the lists as `filter`. Escape or the clear button closes it and clears the text. Enter, or the row under the field, takes the words on to the command palette. A search reads the conversation lists of the listed projects that were not read yet; the Pinned group hides while it is on.
     tested_by: ["the agent filter narrows by name and by description, and says when nothing matches"]
     # The aside: TitleBar, NavRows, then the scrolling PinnedList with the project or agent
     # groups, the desktop's own row, AccountMenu and the connection indicator.

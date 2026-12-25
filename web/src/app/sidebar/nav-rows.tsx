@@ -21,7 +21,7 @@ import { PAGE_GROUPS } from '@/app/project/pages'
 import { Ltr, useMessages } from '@/i18n'
 import { useCurrentProject } from './current-project'
 import { sidebarMessages } from './messages'
-import { navRow } from './row-style'
+import { listRow, navRow } from './row-style'
 import type { Workspace } from './workspace'
 
 export function NavRows({ workspace, filter, onFilter, onExtensions }: {
@@ -101,10 +101,13 @@ export function NavRows({ workspace, filter, onFilter, onExtensions }: {
   )
 }
 
-/** The Search row turns into the field it opens, in place. */
+/** The Search row turns into the field it opens, in place. The lists under it hold names only; its words can be taken on
+ * to the search over everything, by the row under the field or by Enter. */
 function SearchRow({ workspace, filter, onFilter }: { workspace: Workspace; filter: string; onFilter: (text: string) => void }) {
   const t = useMessages(sidebarMessages)
   const [open, setOpen] = useState(false)
+  const searchAll = useOpenPalette()
+  const words = filter.trim()
   const input = useRef<HTMLInputElement | null>(null)
   const row = useRef<HTMLButtonElement | null>(null)
   const close = () => {
@@ -125,7 +128,7 @@ function SearchRow({ workspace, filter, onFilter }: { workspace: Workspace; filt
       </button>
     )
   }
-  return (
+  return (<>
     <div className={cn(navRow(false), 'relative bg-foreground/6 focus-within:ring-2 focus-within:ring-ring/60')}>
       <Search aria-hidden className="size-4.5" />
       <input
@@ -134,7 +137,11 @@ function SearchRow({ workspace, filter, onFilter }: { workspace: Workspace; filt
         dir={filter === '' ? undefined : 'auto'}
         value={filter}
         onChange={(e) => onFilter(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') { e.stopPropagation(); close() }
+          // While Arabic or another script is being composed, Enter belongs to the keyboard.
+          if (e.key === 'Enter' && words !== '' && !e.nativeEvent.isComposing) { e.preventDefault(); searchAll(words) }
+        }}
         placeholder={workspace === 'aylul' ? t('filterAgents') : t('filterProjects')}
         aria-label={t('filterSidebar')}
         className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-faint-foreground [&::-webkit-search-cancel-button]:hidden"
@@ -148,7 +155,11 @@ function SearchRow({ workspace, filter, onFilter }: { workspace: Workspace; filt
         <X aria-hidden className="size-3.5" />
       </button>
     </div>
-  )
+    {words !== '' && <button type="button" className={cn(listRow(false), 'mt-0.5 text-muted-foreground')} onClick={() => searchAll(words)}>
+      <span className="truncate">{t('searchEverythingFor', { words })}</span>
+      <span aria-hidden className="ms-auto text-xs text-faint-foreground">↵</span>
+    </button>}
+  </>)
 }
 
 /** What has no row of its own: the search over everything, and the current project's other pages. */
@@ -161,7 +172,7 @@ function MoreMenu({ project }: { project: Project | undefined }) {
         <Ellipsis aria-hidden className="size-4.5" />{t('more')}
       </DropdownMenuTrigger>
       <DropdownMenuContent side="inline-end" className="min-w-52">
-        <DropdownMenuItem onClick={openPalette}>
+        <DropdownMenuItem onClick={() => openPalette()}>
           <Search aria-hidden />{t('searchEverything')}
           <span className="ms-auto text-xs text-muted-foreground"><Ltr>Ctrl+K</Ltr></span>
         </DropdownMenuItem>

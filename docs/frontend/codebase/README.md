@@ -241,6 +241,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/conversation/role-picker.tsx` | Pick one available role for the draft CLI | `web/src/app/conversation/contract.yaml` |
 | `web/src/api/workflows.ts` | Workflow server state | `web/src/api/contract.yaml` |
 | `web/src/api/runs.ts` | A task's runs server state | `web/src/api/contract.yaml` |
+| `web/src/api/said.ts` | The messages that hold some words, across every conversation | `web/src/api/contract.yaml` |
 | `web/src/api/saved-answer.ts` | A mutation's answer written to the cache over any earlier read | `web/src/api/contract.yaml` |
 | `web/src/api/structures.ts` | The structure a project follows, with the person's exceptions to it | `web/src/api/contract.yaml` |
 | `web/src/api/works.ts` | A work: its files, what became of them, the decisions on it | `web/src/api/contract.yaml` |
@@ -890,11 +891,14 @@ it is that folder's `contract.yaml`.
 | `web/src/api/task-label.ts` | A task's number as people read it | `web/src/api/contract.yaml` |
 | `web/src/api/terminals.ts` | Reads or changes a project's terminals | `web/src/api/contract.yaml` |
 | `web/src/stream/environment.ts` | Holds a project's environment stream while a component reads it | `web/src/stream/contract.yaml` |
-| `web/src/app/command-palette/command-palette.tsx` | Goes anywhere by name | `web/src/app/command-palette/command-palette.tsx` |
+| `web/src/app/command-palette/command-palette.tsx` | Goes anywhere by some words | `web/src/app/command-palette/command-palette.tsx` |
 | `web/src/app/command-palette/index.ts` | Expose app/command-palette public capabilities | `web/src/app/command-palette/command-palette.tsx` |
+| `web/src/app/command-palette/matching.ts` | Which texts hold the words a person typed | `web/src/app/command-palette/command-palette.tsx` |
 | `web/src/app/command-palette/messages.ts` | Bilingual phrases for the command palette | `web/src/app/command-palette/command-palette.tsx` |
-| `web/src/app/command-palette/palette-context.ts` | Shares whether the command palette is open | `web/src/app/command-palette/provider.tsx` |
+| `web/src/app/command-palette/palette-context.ts` | Shares whether the command palette is open, with its first words | `web/src/app/command-palette/provider.tsx` |
 | `web/src/app/command-palette/provider.tsx` | Opens the command palette by its key from anywhere | `web/src/app/command-palette/provider.tsx` |
+| `web/src/app/command-palette/use-found.ts` | What the open project holds for the words being searched | `web/src/app/command-palette/command-palette.tsx` |
+| `web/src/app/command-palette/use-said.ts` | What was said in any conversation that holds the words being searched | `web/src/app/command-palette/command-palette.tsx` |
 | `web/src/app/news/choice.ts` | What the person chose to be told of outside the window | `web/src/app/news/contract.yaml` |
 | `web/src/app/news/in-front.ts` | Which places the person has in front of them, across tabs | `web/src/app/news/contract.yaml` |
 | `web/src/app/news/index.ts` | Expose app/news public capabilities | `web/src/app/news/contract.yaml` |
@@ -1065,7 +1069,9 @@ session; the day's dashboard is `/today`.
   layout of its own starts with its project's.
 - `app/editor/`: one file of the project, open in the files panel. **A page that shows a path draws it with
   `FilePath` or `OpenFileButton`** (`app/file-path.tsx`); the panels' provider answers the press.
-- `app/command-palette/`: Ctrl/Cmd+K goes to any page, conversation, plan, project, panel or setting by name.
+- `app/command-palette/`: Ctrl/Cmd+K goes to any page, conversation, plan, project, panel or setting by name, to a
+  task, decision, file or symbol of the open project (`use-found.ts`), and to a message of any conversation by its
+  words (`use-said.ts`). **What arrives late goes below what is drawn**, and a source that could not be read is named.
 - `app/news/`: what a person in another window learns: the count on the tab, and the notifications they turn on.
 - `app/shortcuts/`: the keys that lead to what waits. **A key the app answers is named in `keys.ts`**, wherever
   it is answered; the list, the palette and the account menu read it there.

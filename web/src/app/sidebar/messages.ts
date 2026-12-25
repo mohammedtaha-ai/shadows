@@ -4,6 +4,7 @@ export const sidebarMessages = defineMessages({
   en: {
     today: 'Today',
     searchEverything: 'Search everything',
+    searchEverythingFor: 'Search everything for “{words}”',
     overview: 'Overview',
     galaxy: 'Galaxy',
     environment: 'Environment',
@@ -122,6 +123,7 @@ export const sidebarMessages = defineMessages({
   ar: {
     today: 'اليوم',
     searchEverything: 'البحث في كل شيء',
+    searchEverythingFor: 'ابحث في كل شيء عن «{words}»',
     overview: 'نظرة عامة',
     galaxy: 'المجرّة',
     environment: 'بيئة التشغيل',

@@ -1,10 +1,10 @@
 // One job: the project's files as a tree to choose from, with the ones that hold unsaved text on top.
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { cn } from 'cn'
 import { ChevronRight, File, FileCode2, FilePen, Folder, FolderOpen, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react'
-import { codeFilesQuery, type InventoryEntry, refreshCodeFiles } from '@/api/code'
+import { type InventoryEntry, refreshCodeFiles, useCodeFiles } from '@/api/code'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useLocale, useMessages } from '@/i18n'
@@ -16,8 +16,6 @@ import type { FilesState } from './files-state'
 import { panelsMessages } from './messages'
 import { WhatForLink } from './what-for-link'
 
-// Read ahead this far by itself; a larger project continues on demand.
-const READ_AHEAD = 10
 const ROW = 28
 const EXCLUDED = ['dependencies', 'ignored', 'secret', 'link'] as const
 
@@ -34,13 +32,11 @@ export function FileList({ projectId, state, onState, filter, onFilter, focus, o
   const t = useMessages(panelsMessages)
   const { direction } = useLocale()
   const cache = useQueryClient()
-  const files = useInfiniteQuery(codeFilesQuery(projectId))
+  const files = useCodeFiles(projectId)
   const refresh = useMutation({ mutationFn: () => refreshCodeFiles(cache, projectId) })
   const unsaved = useUnsavedFiles(projectId)
   const pages = files.data?.pages
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = files
-  const readOn = hasNextPage && !isFetchingNextPage && !files.isError && (pages?.length ?? 0) < READ_AHEAD
-  useEffect(() => { if (readOn) void fetchNextPage() }, [readOn, fetchNextPage])
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, readOn } = files
   const open = useMemo(() => new Set(state.open), [state.open])
   const entries = useMemo(() => pages?.flatMap(page => page.entries) ?? [], [pages])
   const rows = useMemo(() => fileRows(entries, open, filter), [entries, open, filter])

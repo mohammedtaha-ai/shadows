@@ -1,4 +1,5 @@
-import { infiniteQueryOptions, queryOptions, type QueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, type QueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { writeSaved } from './saved-answer'
 import type { components } from './schema'
 import { client, unwrap, unwrapEmpty } from './transport'
@@ -10,6 +11,7 @@ export const codeKeys = {
   file: (projectId: string, path: string) => ['projects', projectId, 'code', 'file', path],
   difference: (projectId: string, path: string) => ['projects', projectId, 'code', 'difference', path],
   git: (projectId: string) => ['projects', projectId, 'code', 'git'],
+  symbols: (projectId: string, words: string) => ['projects', projectId, 'code', 'symbols', words],
 }
 
 export type InventoryEntry = components['schemas']['InventoryEntry']
@@ -86,6 +88,28 @@ export function codeFilesQuery(projectId: string) {
     getNextPageParam: page => page.next ?? undefined,
     // The first listing of a folder ends by itself; a listed one changes only when somebody asks.
     refetchInterval: query => (query.state.data?.pages.at(-1)?.state === 'indexing' ? 1_500 : false),
+  })
+}
+
+// Read ahead this far by itself; a larger project continues on demand.
+const READ_AHEAD = 10
+
+/** The file list with its first pages read on by themselves; `readOn` while another of those is due. */
+export function useCodeFiles(projectId: string, enabled = true) {
+  const files = useInfiniteQuery({ ...codeFilesQuery(projectId), enabled })
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = files
+  const readOn = enabled && hasNextPage && !isFetchingNextPage && !files.isError && (files.data?.pages.length ?? 0) < READ_AHEAD
+  useEffect(() => { if (readOn) void fetchNextPage() }, [readOn, fetchNextPage])
+  return { ...files, readOn }
+}
+
+/** What the project's index holds for some words, best first. A question nobody waits for any more is dropped. */
+export function codeSymbolsQuery(projectId: string, words: string) {
+  return queryOptions({
+    queryKey: codeKeys.symbols(projectId, words),
+    queryFn: ({ signal }) => unwrap(client.GET('/api/projects/{id}/code/symbols', {
+      params: { path: { id: projectId }, query: { query: words, limit: 30 } }, signal,
+    })),
   })
 }
 
