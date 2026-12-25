@@ -185,6 +185,12 @@ pub enum Held {
     Policy {
         rule: PolicyRule,
     },
+    /// The person's branch moved while the checks ran, so they stand behind files that are not
+    /// what it would become. Accepting it again checks it on the branch as it is.
+    BranchMoved,
+    /// The person has a merge of their own unfinished in the project's folder. It waits until
+    /// they finish it or give it up.
+    MergeUnderWay,
     Failed {
         message: String,
     },
@@ -216,6 +222,25 @@ pub struct Readied {
     pub work: Workspace,
     /// The files and folders Git ignores in the work's folder: they are not taken.
     pub not_taken: Vec<String>,
+}
+
+/// The person's branch in a work that changed the same lines: one commit that holds both.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[schema(as = WorkBroughtIn)]
+pub struct BroughtIn {
+    /// The work's last commit before that: its own version of every file.
+    pub own: String,
+    /// The person's commit, with the results the work stands on. The work begins there since.
+    pub theirs: String,
+    pub commit: String,
+    /// The files that came to hold both versions, with Git's marks between them.
+    pub both: Vec<String>,
+    /// The files Git could not write both versions into: they hold the person's.
+    pub taken: Vec<String>,
+    /// A commit offered as the work's result since then had no mark of it left.
+    #[serde(default)]
+    #[schema(required)]
+    pub settled: bool,
 }
 
 /// What a deleted workspace held that was nowhere else.
@@ -269,6 +294,10 @@ pub struct Workspace {
     /// The person made the result ready themselves; null for one an agent reported.
     #[schema(required)]
     pub made_ready: Option<MadeReady>,
+    /// The last time the person's branch was brought into the work, over a conflict. Until it is
+    /// settled, the files it names wait in the folder for whoever goes on there.
+    #[schema(required)]
+    pub brought_in: Option<BroughtIn>,
     #[schema(required)]
     pub deleted: Option<Deleted>,
     pub created_at: String,
@@ -282,6 +311,21 @@ pub struct Workspace {
     pub(crate) project_top: String,
     #[serde(skip)]
     pub(crate) deleting: bool,
+    /// What a deleted one was before.
+    #[serde(skip)]
+    pub(crate) ended_as: Option<WorkspaceState>,
+}
+
+impl Workspace {
+    /// Whether the person's branch took the result and still has it, whatever became of the
+    /// folder.
+    pub fn in_branch(&self) -> bool {
+        let state = match self.state {
+            WorkspaceState::Deleted => self.ended_as,
+            state => Some(state),
+        };
+        state == Some(WorkspaceState::Applied)
+    }
 }
 
 /// A workspace ready for its agent, and what is not in it.
@@ -353,6 +397,9 @@ pub struct WorkspaceChanges {
     pub files: Vec<WrittenFile>,
     /// Oldest first.
     pub commits: Vec<WorkspaceCommit>,
+    /// The commits Shadows brought the person's branch in with. They are nobody's change.
+    #[serde(skip)]
+    pub brought_in: Vec<String>,
     /// Written on the work's branch after its result, and so not in it.
     pub left_out: Vec<String>,
     /// Not committed yet.

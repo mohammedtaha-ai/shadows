@@ -8,7 +8,7 @@ use core_db::CommandContext;
 
 use crate::Workspaces;
 use crate::error::WorkspacesError;
-use crate::git::{AGENT_MAIL, Git, Logged, Who};
+use crate::git::{AGENT_MAIL, Git, Logged, Who, made_here};
 use crate::model::{Held, Workspace, WorkspaceId, WorkspaceState, Writer};
 
 /// What keeping a work's folder came to.
@@ -131,7 +131,7 @@ impl Workspaces {
             None => Self::branch_tip(&git, work).await?,
         };
         let new: Vec<_> = (commits.iter())
-            .filter(|commit| !known.contains_key(&commit.commit))
+            .filter(|commit| !known.contains_key(&commit.commit) && !made_here(commit))
             .map(|commit| {
                 let writer = signed_by_agent(commit).unwrap_or_else(|| writer.clone());
                 (commit.commit.clone(), writer)
@@ -166,6 +166,7 @@ impl Workspaces {
         if git.reaches(&work.base, &commit).await? {
             return Err(WorkspacesError::EmptyResult);
         }
+        self.must_be_settled(&git, &work, &commit).await?;
         let tree = git.tree(&commit).await?;
         self.set_result(id, commit, tree).await?;
         self.inner.store.get(id).await
@@ -182,19 +183,48 @@ impl Workspaces {
         store.shift(id, WORKING, to, result, None).await
     }
 
-    /// More is wanted of it: it has no result until the next one.
+    /// More is wanted of it: it has no result until the next one. When it changes the same lines
+    /// as the person's branch, its folder holds both versions then (`Workspace::brought_in`).
     pub async fn send_back(
         &self,
         command: String,
         id: &WorkspaceId,
     ) -> Result<Workspace, WorkspacesError> {
+        self.open_again(command, id, true).await
+    }
+
+    /// Its result waits no more, and nobody goes on in its folder yet: that stays as it is.
+    pub async fn take_back(
+        &self,
+        command: String,
+        id: &WorkspaceId,
+    ) -> Result<Workspace, WorkspacesError> {
+        self.open_again(command, id, false).await
+    }
+
+    async fn open_again(
+        &self,
+        command: String,
+        id: &WorkspaceId,
+        goes_on: bool,
+    ) -> Result<Workspace, WorkspacesError> {
         let params = serde_json::json!({ "workspace": id });
         let ctx = CommandContext::user(command, "workspace.send_back", params);
-        let work = self.inner.store.get(id).await?;
-        let _lock = self.lock(&work.repository).await;
-        self.settle_or_warn(&work.repository).await;
-        self.inner.store.send_back(&ctx, &work).await?;
-        self.inner.store.get(id).await
+        let (this, id) = (self.clone(), id.clone());
+        Self::whole(async move {
+            let store = &this.inner.store;
+            let work = store.get(&id).await?;
+            let _lock = this.lock(&work.repository).await;
+            this.settle_or_warn(&work.repository).await;
+            if store.replay(&ctx, &work.project_id).await?.is_none() {
+                if goes_on {
+                    this.bring_in(&store.get(&id).await?).await?;
+                }
+                store.send_back(&ctx, &work).await?;
+            }
+            store.get(&id).await
+        })
+        .await
     }
 
     /// Writes on a waiting result why it waits, as the policy or its checks answered.
@@ -224,6 +254,7 @@ impl Workspaces {
         if work.result.as_deref() == Some(result.as_str()) {
             return Ok(work.clone());
         }
+        self.must_be_settled(&git, work, &result).await?;
         let tree = git.tree(&result).await?;
         self.set_result(&work.id, result, tree).await?;
         self.inner.store.get(&work.id).await

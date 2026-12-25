@@ -30,18 +30,27 @@ impl Workspaces {
     }
 
     /// Writes that a work that still goes on is in the person's hands. One that was ready is
-    /// open again: its commits stay on its branch, and it has no result until the next one.
+    /// open again: its commits stay on its branch, and it has no result until the next one. One
+    /// that changes the same lines as their branch holds both versions then.
     pub async fn take_over(
         &self,
         command: String,
         id: &WorkspaceId,
     ) -> Result<Workspace, WorkspacesError> {
-        let work = self.inner.store.get(id).await?;
-        let _lock = self.lock(&work.repository).await;
-        self.settle_or_warn(&work.repository).await;
         let ctx = Self::taking(command, id);
-        self.inner.store.take_over(&ctx, &work).await?;
-        self.inner.store.get(id).await
+        let (this, id) = (self.clone(), id.clone());
+        Self::whole(async move {
+            let store = &this.inner.store;
+            let work = store.get(&id).await?;
+            let _lock = this.lock(&work.repository).await;
+            this.settle_or_warn(&work.repository).await;
+            if store.replay(&ctx, &work.project_id).await?.is_none() {
+                this.bring_in(&store.get(&id).await?).await?;
+                store.take_over(&ctx, &work).await?;
+            }
+            store.get(&id).await
+        })
+        .await
     }
 
     /// `words` as they are kept: one line, or none.
@@ -119,6 +128,7 @@ impl Workspaces {
             if git.reaches(&work.base, &tip).await? || tree == git.tree(&work.base).await? {
                 return Err(WorkspacesError::EmptyResult);
             }
+            this.must_be_settled(&git, &work, &tip).await?;
             let result = (tip, tree);
             store
                 .make_ready(&ctx, &work, result, words, &not_taken)

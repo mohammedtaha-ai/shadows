@@ -61,6 +61,22 @@ pub enum WorkspacesError {
         files.join(", ")
     )]
     Unfinished { files: Vec<String> },
+    #[error(
+        "these files hold both the person's version and this work's, with git's marks between \
+         them, since commit {commit}: {}; choose what stays in each and commit that",
+        files.join(", ")
+    )]
+    ConflictMarkers {
+        files: Vec<String>,
+        /// The commit that brought the two together: a result comes after it.
+        commit: String,
+    },
+    #[error(
+        "the person's branch could not be brought into the work's folder: a program has these \
+         files open there, or git ignores what is in their place: {}; free them, then try again",
+        files.join(", ")
+    )]
+    InTheWay { files: Vec<String> },
     #[error("an agent writes in this work now; wait until it has ended, or stop it")]
     AgentAtWork { works: Vec<WorkspaceId> },
     #[error("direct is a permission for one task or one conversation, never a wider setting")]
@@ -106,6 +122,8 @@ impl WorkspacesError {
             Self::NotOurMerge => "not_our_merge",
             Self::NotKept { .. } => "not_kept",
             Self::Unfinished { .. } => "unfinished",
+            Self::ConflictMarkers { .. } => "conflict_markers",
+            Self::InTheWay { .. } => "in_the_way",
             Self::AgentAtWork { .. } => "agent_at_work",
             Self::DirectIsPerWork => "direct_is_per_work",
             Self::Invalid(_) => "invalid",
@@ -133,6 +151,8 @@ impl WorkspacesError {
         match self {
             Self::BaseConflict { files, .. }
             | Self::NotKept { files }
+            | Self::ConflictMarkers { files, .. }
+            | Self::InTheWay { files }
             | Self::Unfinished { files } => files,
             _ => &[],
         }

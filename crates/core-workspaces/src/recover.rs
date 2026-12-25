@@ -5,6 +5,7 @@
 use crate::Workspaces;
 use crate::error::WorkspacesError;
 use crate::model::{Held, Recovered, Workspace, WorkspaceId, WorkspaceState};
+use crate::prepare::kept_name;
 use crate::store::MoveState;
 
 /// What a work whose checks a stop cut short says until somebody accepts it again.
@@ -51,6 +52,9 @@ impl Workspaces {
             }
             for moving in store.left_prepared().await? {
                 let _lock = this.lock(&moving.repository).await;
+                // Older builds gave every prepared result a name in the person's Git.
+                let name = kept_name(moving.id.as_str());
+                Self::unnamed(&this.git(&moving.project_top), &name).await;
                 if let Err(error) = this.let_go(&moving).await {
                     tracing::warn!(prepared = %moving.id, %error, "workspaces.prepared_left");
                 }
@@ -94,11 +98,15 @@ impl Workspaces {
         }
     }
 
-    /// Finishes a deletion, or takes back an opening nobody was told of. True when finished.
+    /// Finishes a deletion, settles the person's branch on its way into a work, or takes back an
+    /// opening nobody was told of. True when finished.
     async fn settle_work(&self, work: &Workspace) -> Result<bool, WorkspacesError> {
         if work.state == WorkspaceState::Opening {
             self.take_back_opening(work).await?;
             return Ok(false);
+        }
+        if let Some(bringing) = self.inner.store.bringing_in(&work.id).await? {
+            return self.conclude_bring_in(work, &bringing).await;
         }
         if let Some(command) = self.inner.store.deleting(&work.id).await? {
             self.finish_delete(work, &command.context()).await?;

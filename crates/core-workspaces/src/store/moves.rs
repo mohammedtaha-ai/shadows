@@ -318,12 +318,14 @@ impl Store {
                         // was accepted over a check stays said, also once it is undone.
                         sqlx::query(
                             "UPDATE workspace SET
+                               ended_as = CASE state WHEN 'deleted' THEN ? END,
                                state = CASE state WHEN 'deleted' THEN state ELSE ? END,
                                reason_json = NULL, applied_commit = ?,
                                accepted_over_json = COALESCE(?, accepted_over_json),
                                updated_at = ?
                               WHERE id = ?",
                         )
+                        .bind(state.as_str())
                         .bind(state.as_str())
                         .bind(commit)
                         .bind(over)

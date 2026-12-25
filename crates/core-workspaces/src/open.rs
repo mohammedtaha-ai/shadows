@@ -59,7 +59,7 @@ impl Workspaces {
     }
 
     /// The commit a work starts from: `head` with every result it stands on.
-    async fn base(
+    pub(crate) async fn base(
         &self,
         git: &Git,
         head: &str,
@@ -79,8 +79,8 @@ impl Workspaces {
                 continue;
             }
             base = match git.combine(&base, result, None).await? {
-                Merged::Conflict(files) => {
-                    let work = work.id;
+                Merged::Conflict(clash) => {
+                    let (work, files) = (work.id, clash.names());
                     return Err(WorkspacesError::BaseConflict { work, files });
                 }
                 Merged::Clean(tree) => {
@@ -119,7 +119,7 @@ impl Workspaces {
             matches!(
                 work.state,
                 WorkspaceState::Rejected | WorkspaceState::Undone
-            ) || (work.state == WorkspaceState::Deleted && work.applied_commit.is_none())
+            ) || (work.state == WorkspaceState::Deleted && !work.in_branch())
         });
         if !works.is_empty() {
             return Err(WorkspacesError::TakenOut { works });

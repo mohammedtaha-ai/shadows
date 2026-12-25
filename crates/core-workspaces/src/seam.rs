@@ -14,6 +14,10 @@ pub enum Step {
     BranchMoved,
     /// The throwaway folder of a prepared result is made.
     PreparedFolderMade,
+    /// The row says the person's branch is on its way into a work; its folder is as it was.
+    BringInRecorded,
+    /// The work's folder holds both versions; the row still says they are on their way.
+    BroughtIn,
     /// The row says the workspace is being deleted; nothing else happened.
     DeleteRecorded,
     /// What it held is kept; its folder is still there.

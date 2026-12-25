@@ -22,6 +22,11 @@ obligations:
     why: >
       `recover` looks at rows only. What the branch and the disk hold then says which way each
       goes; Git's exit never does, because it can stop half way.
+  - rule: A commit made aside has a name in Git only while a branch moves to it.
+    why: >
+      Every Git program of the person's lists what has a name. Without one it stays for Git's
+      own two weeks, and `prepare` makes it again after that.
+    tested_by: a_prepared_result_is_in_no_list_of_the_persons_git
   - rule: A step a start cannot settle is on its work's row as the reason, beside the log.
     why: The person sees the work, never the log.
   - rule: A work's folder is never made inside the project.
@@ -62,6 +67,29 @@ obligations:
       take-over.
     tested_by: a_ready_work_goes_on_with_all_that_is_in_it
 
+  - rule: >
+      A work that goes on (`send_back`, `take_over`) while it changes the same lines as the
+      person's branch gets both versions in its folder: one commit on its branch, made by
+      Shadows, of its own last commit and the person's. The work's base is the person's commit
+      since, so `changes` names nothing of theirs. `take_back`, where nobody goes on, does not.
+    why: >
+      Whoever settles the conflict must have both versions, and a merge that begins at the old
+      base would find it again.
+    tested_by: a_work_sent_back_over_a_conflict_holds_both_versions_and_then_combines
+  - rule: >
+      While a file still has one of Git's marks from that commit, no commit of the work is a
+      result: `send_ready`, `make_ready`, `prepare` and `settled` refuse with `conflict_markers`
+      and name it. The commit's id in a mark tells it from text that looks like one.
+    tested_by: a_result_with_one_mark_left_is_refused
+  - rule: >
+      Of a file Git cannot mark, the person's version is taken and `brought_in.taken` names it;
+      the work's own is at `brought_in.own`.
+    tested_by: a_file_git_cannot_mark_takes_the_persons_version_and_is_named
+  - rule: >
+      `Workspace::in_branch` answers whether the person's branch has a result, also once its
+      folder is deleted. `applied_commit` does not: they may have merged it themselves.
+    tested_by: a_result_the_person_merged_themselves_stays_taken_once_its_folder_is_deleted
+
 agreements:
   - between: [prepare, open]
     must: >
@@ -73,6 +101,10 @@ agreements:
     must: name the same files as not kept
   - between: [apply, undo, recover]
     must: settle a stopped move through `conclude`
+  - between: [apply, bring_in]
+    must: look for what is in the way, and put a half changed checkout back, through `Passage`
+  - between: [send_ready, make_ready, prepare, settled]
+    must: refuse the same marks, through `must_be_settled`
 
 not_the_caller's:
   - Finding a work's folder. `folder_of` is None only for an owner that never had one; an error
@@ -97,6 +129,10 @@ gaps:
     gap: >
       A file removed by hand between the check and Git's own start comes back. The two are
       milliseconds apart.
+  - at: bring_in
+    gap: >
+      Two waiting results that change the same lines, and not the person's branch, stay in
+      conflict until one of them is in the branch: then the other one gets it.
   - at: commit_all
     gap: Content that was staged and then typed over is kept by `delete` only.
   - at: add_worktree

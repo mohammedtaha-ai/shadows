@@ -60,6 +60,13 @@ path a shell command names. The page never says "isolated" alone: it says the *f
    and the names of the checks go into the commit and stay on the work; it reads as accepted over them for good,
    never as proved. No agent, no policy and no setting can say it. When the person has uncommitted edits to a file it changes, Git
    refuses, nothing moves, and the files are named.
+   **A conflict is settled in the work's own folder** (decided 2026-12-25). When a work goes on, sent back or
+   taken over, and changes the same lines as the person's branch, Shadows brings that branch into it: one commit
+   that holds both versions, with Git's marks between them, and names the files. The work begins at the person's
+   commit since, so nothing of theirs is called the agent's. No result is taken while one of those marks is
+   left. A file Git cannot mark, such as an image or one that a side deleted, is as the person has it, and the
+   work's own version is named beside it. When the two combine, nothing is brought in: the checks run on the
+   combined files all the same.
 10. **An applied result can be undone** with one revert commit, under the same protection of uncommitted
     edits.
 11. **Rejecting deletes nothing.** The workspace stays until the person deletes it. Rejecting a work others
@@ -95,7 +102,9 @@ open ──agent or person works──► ready ──► applying ──► app
 ```
 
 `applying` is written before the person's branch moves and names the prepared commit. After a crash, recovery
-reads the branch: when it holds that commit the work is `applied`, otherwise it is `ready` again.
+reads the branch: when it holds that commit the work is `applied`, otherwise it is `ready` again. A prepared
+commit has a name in the person's Git only for those seconds. Bringing their branch into a work is written on
+its row the same way, and read from the work's own branch.
 
 ### Applying without losing anything
 

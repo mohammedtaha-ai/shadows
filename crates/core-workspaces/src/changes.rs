@@ -7,7 +7,7 @@ use codebase::FileDifference;
 use crate::Workspaces;
 use crate::error::WorkspacesError;
 use crate::folder;
-use crate::git::{Git, Logged};
+use crate::git::{Git, Logged, made_here};
 use crate::keep::signed_by_agent;
 use crate::model::{
     Workspace, WorkspaceChanges, WorkspaceCommit, WorkspaceId, WorkspaceState, Writer, WrittenFile,
@@ -35,7 +35,8 @@ impl Workspaces {
             unsaved
         );
         let (uncommitted, not_kept) = unsaved?;
-        for commit in logged? {
+        let (brought_in, logged): (Vec<_>, Vec<_>) = logged?.into_iter().partition(made_here);
+        for commit in logged {
             let writer = (known.get(&commit.commit).cloned())
                 .or_else(|| signed_by_agent(&commit))
                 .unwrap_or(Writer::Unknown);
@@ -76,6 +77,7 @@ impl Workspaces {
         Ok(WorkspaceChanges {
             files,
             commits,
+            brought_in: brought_in.into_iter().map(|logged| logged.commit).collect(),
             left_out,
             uncommitted,
             not_kept,

@@ -4,7 +4,7 @@
 //! time limit. Every checkout of a repository shares one `.git`, so a hook or a setting an agent
 //! put there would otherwise run inside Shadows' own commits and merges.
 //! Paths go out and come back relative to the repository's top, with `/`.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::iter::Peekable;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -32,6 +32,7 @@ const OVER: &[(&str, &str)] = &[
     ("merge.autostash", "false"),
     ("submodule.recurse", "false"),
     ("core.safecrlf", "false"),
+    ("merge.conflictstyle", "merge"),
     ("core.fsmonitor", "false"),
     ("gc.auto", "0"),
     ("maintenance.auto", "false"),
@@ -49,6 +50,9 @@ const OVER: &[(&str, &str)] = &[
 ];
 
 const SHADOWS: (&str, &str) = ("Shadows", "shadows@localhost");
+
+/// How Git tells a file it could not combine: the commit both come from, ours, theirs.
+pub(crate) type Sides = [Option<Entry>; 3];
 
 /// The address an agent's commits carry, so one that was never recorded is still known.
 pub(crate) const AGENT_MAIL: &str = "agent@shadows.localhost";
@@ -129,7 +133,20 @@ impl Unsaved {
 
 pub(crate) enum Merged {
     Clean(String),
-    Conflict(Vec<String>),
+    Conflict(Clash),
+}
+
+/// Two commits that change the same lines.
+pub(crate) struct Clash {
+    /// All that Git made of them, with its marks where it could write both versions of a text.
+    pub(crate) tree: String,
+    pub(crate) files: BTreeMap<String, Sides>,
+}
+
+impl Clash {
+    pub(crate) fn names(self) -> Vec<String> {
+        self.files.into_keys().collect()
+    }
 }
 
 /// The name and address a commit is signed with.
@@ -180,6 +197,26 @@ fn listed<'a>(paths: impl IntoIterator<Item = &'a str>) -> Vec<u8> {
         .into_iter()
         .flat_map(|path| path.bytes().chain([0]))
         .collect()
+}
+
+/// `entries` as Git reads them into an index; one without content is removed.
+fn index_lines(entries: &[(&str, Option<&Entry>)]) -> Vec<u8> {
+    let mut list = Vec::new();
+    for (path, entry) in entries {
+        let about = match entry {
+            Some(entry) => format!("{} {}\t", entry.mode, entry.blob),
+            None => format!("0 {}\t", "0".repeat(40)),
+        };
+        list.extend_from_slice(about.as_bytes());
+        list.extend(listed([*path]));
+    }
+    list
+}
+
+/// Whether Shadows made this commit itself: it brings other commits together and is nobody's
+/// work.
+pub(crate) fn made_here(commit: &Logged) -> bool {
+    commit.mail == SHADOWS.1
 }
 
 impl Git {
@@ -462,8 +499,7 @@ impl Git {
         base: Option<&str>,
     ) -> Result<Merged, GitError> {
         let base = base.map(|base| format!("--merge-base={base}"));
-        let mut args = vec!["merge-tree", "--write-tree", "-z", "--name-only"];
-        args.push("--no-messages");
+        let mut args = vec!["merge-tree", "--write-tree", "-z", "--no-messages"];
         args.extend(base.as_deref());
         args.extend([ours, theirs]);
         let output = self.call(&args, &[], &[], LONG).await?;
@@ -472,21 +508,83 @@ impl Git {
             Some(1) => false,
             _ => return Err(Self::failed(&args, output)),
         };
-        let mut names = fields(output.out)?;
-        names.retain(|name| !name.is_empty());
-        if names.is_empty() {
-            return Err(GitError::Failed {
-                command: "merge-tree".into(),
-                message: "it named no tree".into(),
-            });
+        let mut told = fields(output.out)?.into_iter();
+        let tree = told.next().filter(|tree| !tree.is_empty());
+        let tree = tree.ok_or_else(|| GitError::Failed {
+            command: "merge-tree".into(),
+            message: "it named no tree".into(),
+        })?;
+        if clean {
+            return Ok(Merged::Clean(tree));
         }
-        let tree = names.remove(0);
-        names.sort();
-        names.dedup();
-        Ok(match clean {
-            true => Merged::Clean(tree),
-            false => Merged::Conflict(names),
-        })
+        let mut files: BTreeMap<String, Sides> = BTreeMap::new();
+        for record in told {
+            let Some((about, path)) = record.split_once('\t') else {
+                continue;
+            };
+            let sides = files.entry(path.to_string()).or_default();
+            if let [mode, blob, stage] = about.split(' ').collect::<Vec<_>>()[..]
+                && let Some(side) = stage.parse::<usize>().ok().and_then(|at| at.checked_sub(1))
+                && let Some(side) = sides.get_mut(side)
+            {
+                let (mode, blob) = (mode.to_string(), blob.to_string());
+                *side = Some(Entry { mode, blob });
+            }
+        }
+        Ok(Merged::Conflict(Clash { tree, files }))
+    }
+
+    /// `tree` with each of `entries` in it, or without the file where there is none.
+    pub(crate) async fn with_entries(
+        &self,
+        tree: &str,
+        entries: &[(&str, Option<&Entry>)],
+    ) -> Result<String, GitError> {
+        let index = Scratch::new();
+        let own = [("GIT_INDEX_FILE", index.text.as_str())];
+        self.run_with(&["read-tree", tree], &own, &[], SHORT)
+            .await?;
+        let args = ["update-index", "-z", "--index-info"];
+        self.run_with(&args, &own, &index_lines(entries), SHORT)
+            .await?;
+        line(self.run_with(&["write-tree"], &own, &[], SHORT).await?)
+    }
+
+    /// The content of each file named as `commit:path`, as Git holds it; none for one that is
+    /// not there.
+    pub(crate) async fn contents(
+        &self,
+        names: &[String],
+    ) -> Result<Vec<Option<Vec<u8>>>, GitError> {
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let broken = || GitError::Failed {
+            command: "cat-file".into(),
+            message: "its answer is cut short".into(),
+        };
+        let args = ["cat-file", "--batch=%(objecttype) %(objectsize)", "-z"];
+        let list = listed(names.iter().map(String::as_str));
+        let out = self.run_with(&args, &[], &list, LONG).await?;
+        let (mut rest, mut found) = (&out[..], Vec::new());
+        for name in names {
+            // One that is not there is told by its name, which can hold any letter.
+            let missing = format!("{name} missing\n");
+            if let Some(after) = rest.strip_prefix(missing.as_bytes()) {
+                rest = after;
+                found.push(None);
+                continue;
+            }
+            let end = rest.iter().position(|byte| *byte == b'\n');
+            let (about, after) = rest.split_at(end.ok_or_else(broken)?);
+            let size = std::str::from_utf8(about).ok();
+            let size = size.and_then(|about| about.rsplit_once(' ')?.1.parse::<usize>().ok());
+            let size = size.ok_or_else(broken)?;
+            let text = after.get(1..size + 1).ok_or_else(broken)?;
+            found.push(Some(text.to_vec()));
+            rest = after.get(size + 2..).ok_or_else(broken)?;
+        }
+        Ok(found)
     }
 
     /// Records `tree` as a commit no branch holds yet. `by` is who wrote it; Shadows makes it.
@@ -549,6 +647,11 @@ impl Git {
     /// Removes `name`, only while it holds `was`.
     pub(crate) async fn drop_ref(&self, name: &str, was: &str) -> Result<(), GitError> {
         self.run(&["update-ref", "-d", name, was]).await.map(|_| ())
+    }
+
+    /// Removes `name`, whatever it holds; one that is not there is fine.
+    pub(crate) async fn forget_ref(&self, name: &str) -> Result<(), GitError> {
+        self.run(&["update-ref", "-d", name]).await.map(|_| ())
     }
 
     /// Every path that differs between two commits, a rename as both ends.
@@ -784,6 +887,28 @@ impl Git {
         Ok(entries)
     }
 
+    /// Those of `paths` Git would not write over. It takes a file for edited when its size is
+    /// not the one it remembers, even with the same content, as after an editor that changed
+    /// nothing but the line ends.
+    pub(crate) async fn taken_for_edited(&self, paths: &[&str]) -> Result<Vec<String>, GitError> {
+        let mut edited = Vec::new();
+        for chunk in paths.chunks(AT_ONCE) {
+            let mut args = vec![
+                "status",
+                "--porcelain=v1",
+                "-z",
+                "-uno",
+                "--no-renames",
+                "--",
+            ];
+            args.extend(chunk);
+            for record in fields(self.run(&args).await?)? {
+                edited.extend(record.get(3..).map(str::to_string));
+            }
+        }
+        Ok(edited)
+    }
+
     /// The files among `paths` the person's sparse checkout leaves out of the folder.
     async fn left_out(&self, paths: &[&str]) -> Result<HashSet<String>, GitError> {
         let mut out = HashSet::new();
@@ -859,16 +984,8 @@ impl Git {
         if entries.is_empty() {
             return Ok(());
         }
-        let mut list = Vec::new();
-        for (path, entry) in entries {
-            let about = match entry {
-                Some(entry) => format!("{} {}\t", entry.mode, entry.blob),
-                None => format!("0 {}\t", "0".repeat(40)),
-            };
-            list.extend_from_slice(about.as_bytes());
-            list.extend(listed([*path]));
-        }
-        self.run_on_index(&["update-index", "-z", "--index-info"], &[], &list)
+        let args = ["update-index", "-z", "--index-info"];
+        self.run_on_index(&args, &[], &index_lines(entries))
             .await
             .map(|_| ())
     }

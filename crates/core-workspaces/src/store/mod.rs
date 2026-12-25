@@ -12,7 +12,7 @@ use sqlx::sqlite::SqliteRow;
 use crate::error::WorkspacesError;
 use crate::keep::WORKING;
 use crate::model::{
-    Deleted, Held, MadeReady, WorkOwner, Workspace, WorkspaceId, WorkspaceState, Writer,
+    BroughtIn, Deleted, Held, MadeReady, WorkOwner, Workspace, WorkspaceId, WorkspaceState, Writer,
 };
 
 pub(crate) use moves::{Move, MoveKind, MoveState, MoveStep};
@@ -20,8 +20,8 @@ pub(crate) use settings::ProjectColumn;
 
 const COLUMNS: &str = "id, project_id, number, owner_kind, owner_key, repository, project_top, \
     prefix, top, branch, base, result, result_tree, state, reason_json, applied_commit, \
-    accepted_over_json, taken_over_at, made_ready_json, deleting_json, kept_ref, kept_files, \
-    kept_commits, created_at, updated_at";
+    accepted_over_json, taken_over_at, made_ready_json, brought_in_json, ended_as, \
+    deleting_json, kept_ref, kept_files, kept_commits, created_at, updated_at";
 
 /// Commands of one project share a scope: an id used for one is refused for another.
 const PROJECT: &str = "Project";
@@ -43,6 +43,14 @@ pub(crate) struct NewWorkspace<'a> {
     pub(crate) top: &'a str,
     pub(crate) branch: &'a str,
     pub(crate) base: &'a str,
+}
+
+/// The person's branch on its way into a work.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Bringing {
+    pub(crate) brought: BroughtIn,
+    /// The folders that were not there before: only these go when it is taken back.
+    pub(crate) new_folders: Vec<String>,
 }
 
 /// The command identity a step keeps, so a start after a crash records it as the step would have.
@@ -100,6 +108,8 @@ impl Store {
         let reason: Option<String> = row.get("reason_json");
         let over: Option<String> = row.get("accepted_over_json");
         let ready: Option<String> = row.get("made_ready_json");
+        let brought: Option<String> = row.get("brought_in_json");
+        let ended: Option<String> = row.get("ended_as");
         Ok(Workspace {
             id,
             project_id: ProjectId::from_recorded(row.get("project_id")),
@@ -121,6 +131,10 @@ impl Store {
             accepted_over: over.map(|text| serde_json::from_str(&text)).transpose()?,
             taken_over_at: row.get("taken_over_at"),
             made_ready: ready.map(|text| serde_json::from_str(&text)).transpose()?,
+            brought_in: brought
+                .map(|text| serde_json::from_str(&text))
+                .transpose()?,
+            ended_as: ended.as_deref().and_then(WorkspaceState::parse),
             deleted: (state == WorkspaceState::Deleted).then(|| Deleted {
                 files: row.get("kept_files"),
                 commits: row.get("kept_commits"),
@@ -204,12 +218,14 @@ impl Store {
         .await
     }
 
-    /// Rows whose folder is being made or removed, in `repository`, or everywhere.
+    /// Rows with a step on their folder half done, in `repository`, or everywhere: it is being
+    /// made, removed, or brought together with the person's branch.
     pub(crate) async fn half_done(
         &self,
         repository: Option<&str>,
     ) -> Result<Vec<Workspace>, WorkspacesError> {
-        let what = "(state = 'opening' OR (deleting_json IS NOT NULL AND state != 'deleted'))";
+        let what = "(state = 'opening' OR bringing_in_json IS NOT NULL
+              OR (deleting_json IS NOT NULL AND state != 'deleted'))";
         match repository {
             Some(repository) => {
                 self.select(
@@ -333,7 +349,7 @@ impl Store {
     }
 
     /// Moves one work from a state in `from` to `to`, with the reason it waits. Refused when it
-    /// is in another state, or its deletion has begun.
+    /// is in another state, or a step on its folder is half done.
     pub(crate) async fn shift(
         &self,
         id: &WorkspaceId,
@@ -391,14 +407,16 @@ impl Store {
         to: WorkspaceState,
         reason_json: Option<String>,
     ) -> Result<(), WorkspacesError> {
-        let row = sqlx::query("SELECT state, deleting_json FROM workspace WHERE id = ?")
+        let half = "deleting_json IS NOT NULL OR bringing_in_json IS NOT NULL";
+        let text = format!("SELECT state, {half} FROM workspace WHERE id = ?");
+        let row = sqlx::query(sqlx::AssertSqlSafe(text))
             .bind(id.as_str())
             .fetch_optional(&mut *conn)
             .await?
             .ok_or(StorageError::NotFound("workspace"))?;
         let found: String = row.get(0);
         let found = WorkspaceState::parse(&found).ok_or_else(|| unreadable("state"))?;
-        if !from.contains(&found) || row.get::<Option<String>, _>(1).is_some() {
+        if !from.contains(&found) || row.get::<bool, _>(1) {
             let wanted = to.as_str();
             return Err(WorkspacesError::WrongState { found, wanted });
         }
@@ -430,6 +448,100 @@ impl Store {
                     Self::open_again_in(conn, &id).await?;
                     Self::tell(conn, &id).await?;
                     Ok(Self::record(conn, &ctx, project, id.as_str()).await?)
+                })
+            })
+            .await
+    }
+
+    /// Written before the work's folder changes: the person's branch is on its way into it.
+    pub(crate) async fn begin_bring_in(
+        &self,
+        id: &WorkspaceId,
+        bringing: &Bringing,
+    ) -> Result<(), WorkspacesError> {
+        self.set_bringing_in(id, Some(serde_json::to_string(bringing)?))
+            .await
+    }
+
+    /// The work's folder is as it was before.
+    pub(crate) async fn drop_bring_in(&self, id: &WorkspaceId) -> Result<(), WorkspacesError> {
+        self.set_bringing_in(id, None).await
+    }
+
+    async fn set_bringing_in(
+        &self,
+        id: &WorkspaceId,
+        text: Option<String>,
+    ) -> Result<(), WorkspacesError> {
+        let id = id.clone();
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    sqlx::query("UPDATE workspace SET bringing_in_json = ? WHERE id = ?")
+                        .bind(text)
+                        .bind(id.as_str())
+                        .execute(conn)
+                        .await?;
+                    Ok::<_, WorkspacesError>(())
+                })
+            })
+            .await
+    }
+
+    /// Nobody has to settle the two versions any more.
+    pub(crate) async fn settle_both(&self, id: &WorkspaceId) -> Result<(), WorkspacesError> {
+        let id = id.clone();
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    sqlx::query(
+                        "UPDATE workspace SET brought_in_json =
+                           json_set(brought_in_json, '$.settled', json('true')) WHERE id = ?",
+                    )
+                    .bind(id.as_str())
+                    .execute(&mut *conn)
+                    .await?;
+                    Ok(Self::tell(conn, &id).await?)
+                })
+            })
+            .await
+    }
+
+    pub(crate) async fn bringing_in(
+        &self,
+        id: &WorkspaceId,
+    ) -> Result<Option<Bringing>, WorkspacesError> {
+        let text: Option<String> =
+            sqlx::query_scalar("SELECT bringing_in_json FROM workspace WHERE id = ?")
+                .bind(id.as_str())
+                .fetch_one(self.storage.reader())
+                .await?;
+        Ok(text.map(|text| serde_json::from_str(&text)).transpose()?)
+    }
+
+    /// The work's branch holds both versions: it begins at the person's commit since, and what
+    /// it had as its result no longer is one.
+    pub(crate) async fn finish_bring_in(
+        &self,
+        id: &WorkspaceId,
+        brought: &BroughtIn,
+    ) -> Result<(), WorkspacesError> {
+        let (id, base) = (id.clone(), brought.theirs.clone());
+        let brought = serde_json::to_string(brought)?;
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    sqlx::query(
+                        "UPDATE workspace SET base = ?, brought_in_json = ?,
+                           bringing_in_json = NULL WHERE id = ?",
+                    )
+                    .bind(base)
+                    .bind(brought)
+                    .bind(id.as_str())
+                    .execute(&mut *conn)
+                    .await?;
+                    Self::open_again_in(conn, &id).await?;
+                    Ok(Self::tell(conn, &id).await?)
                 })
             })
             .await
@@ -698,8 +810,9 @@ impl Store {
             .write_txn_as(move |conn| {
                 Box::pin(async move {
                     sqlx::query(
-                        "UPDATE workspace SET state = 'deleted', deleting_json = NULL,
-                           reason_json = NULL, updated_at = ? WHERE id = ?",
+                        "UPDATE workspace SET ended_as = state, state = 'deleted',
+                           deleting_json = NULL, reason_json = NULL, updated_at = ?
+                          WHERE id = ?",
                     )
                     .bind(Storage::now())
                     .bind(id.as_str())

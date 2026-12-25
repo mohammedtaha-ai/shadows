@@ -73,6 +73,26 @@ const OBSTACLES: &[Obstacle] = &[
     ),
 ];
 
+/// An editor wrote the same lines with other line ends. Git refuses to write over that file, so
+/// it is named like any other edit.
+#[tokio::test]
+async fn a_file_with_only_its_line_ends_changed_is_named_and_stays() {
+    let world = World::new().await;
+    git(&world.top, &["config", "core.autocrlf", "true"]);
+    std::fs::remove_file(world.top.join("a.txt")).unwrap();
+    git(&world.top, &["checkout", "-q", "--", "a.txt"]);
+    let work = world.done("one", &[], &[("a.txt", "the agent's\n")]).await;
+    let theirs = read(&world.top, "a.txt").replace("\r\n", "\n");
+    write(&world.top, "a.txt", &theirs);
+    let (prepared, head) = (world.prepared(&[&work]).await, world.head());
+
+    let held = world.apply(&prepared).await;
+    assert_eq!(in_the_way(&held), ["a.txt"]);
+    assert_eq!((read(&world.top, "a.txt"), world.head()), (theirs, head));
+    git(&world.top, &["add", "a.txt"]);
+    world.applied(&work).await;
+}
+
 #[tokio::test]
 async fn nothing_moves_while_the_persons_work_is_in_the_way() {
     for (what, place, named) in OBSTACLES {

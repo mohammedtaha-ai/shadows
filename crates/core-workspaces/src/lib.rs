@@ -15,12 +15,15 @@ use core_projects::{ProjectId, Projects};
 use tokio::sync::OwnedMutexGuard;
 
 mod apply;
+mod bring_in;
 mod changes;
+mod checkout;
 mod delete;
 mod error;
 mod folder;
 mod git;
 mod keep;
+mod marks;
 mod model;
 mod open;
 mod paths;
@@ -37,8 +40,8 @@ mod undo;
 pub use apply::Despite;
 pub use error::WorkspacesError;
 pub use model::{
-    AcceptedOver, ApplyOutcome, ChangedFile, Deleted, FileChange, Held, MadeReady, Opened,
-    Prepared, PreparedId, Preparing, Readied, Recovered, UndoOutcome, WorkOwner, Workspace,
+    AcceptedOver, ApplyOutcome, BroughtIn, ChangedFile, Deleted, FileChange, Held, MadeReady,
+    Opened, Prepared, PreparedId, Preparing, Readied, Recovered, UndoOutcome, WorkOwner, Workspace,
     WorkspaceChanges, WorkspaceCommit, WorkspaceId, WorkspaceState, Writer, WrittenFile,
 };
 pub use policy::{CheckEnd, CheckFact, Facts, Judged, Judgment, Policy, PolicyRule, SavedPolicy};

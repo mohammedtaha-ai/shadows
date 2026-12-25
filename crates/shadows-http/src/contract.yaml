@@ -326,7 +326,9 @@ works:
     not_kept the files a delete would lose, prepare_again asks for a new prepare, unfinished
     and folder_in_use name files a program still holds, wrong_state says the work moved on,
     agent_at_work names the works an agent is in a turn in, not_taken_over and empty_result
-    answer `ready`.
+    answer `ready`; conflict_markers, from `ready` and `prepare`, names the files that still
+    hold the person's version and the work's own, and in_the_way, from `send-back` and
+    `take-over`, those of the work's folder that keep the person's branch out of it.
     A body or path that cannot be meant is 422 INVALID_COMMAND, an unknown work or prepared
     result 404, a replay with another body 409 COMMAND_CONFLICT (these three as ErrorBody).
   who: >

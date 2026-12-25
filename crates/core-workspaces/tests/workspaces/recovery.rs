@@ -214,6 +214,23 @@ async fn an_apply_that_died_after_the_branch_moved_is_applied() {
     assert_eq!(git(&world.top, &["for-each-ref", "refs/shadows"]), "");
 }
 
+/// The person renamed their branch before the next start.
+#[tokio::test]
+async fn an_apply_that_died_after_the_branch_moved_is_applied_under_the_branchs_new_name() {
+    let world = World::new().await;
+    let work = world.done("one", &[], &[("a.txt", "the agent's\n")]).await;
+    let prepared = world.prepared(&[&work]).await;
+    let _dead = world.dies_applying(&prepared, Step::BranchMoved).await;
+    git(&world.top, &["branch", "-m", "trunk"]);
+    let before = theirs(&world.top);
+
+    let service = world.restarted();
+    service.recover().await.unwrap();
+    let now = service.get(&work.id).await.unwrap();
+    assert_eq!((now.state, now.reason), (WorkspaceState::Applied, None));
+    assert_eq!(theirs(&world.top), before);
+}
+
 #[tokio::test]
 async fn a_prepared_folder_left_behind_goes_and_the_work_still_waits() {
     let world = World::new().await;

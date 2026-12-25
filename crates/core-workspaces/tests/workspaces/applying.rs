@@ -96,6 +96,21 @@ async fn a_result_the_person_merged_themselves_is_applied_without_a_commit() {
     assert!(exists(&world.top, "a.txt"));
 }
 
+/// Its files are in the branch, so its folder can go and a work can still stand on it.
+#[tokio::test]
+async fn a_result_the_person_merged_themselves_stays_taken_once_its_folder_is_deleted() {
+    let world = World::new().await;
+    let work = world.done("one", &[], &[("a.txt", "the agent's\n")]).await;
+    git(&world.top, &["merge", "-q", "--ff-only", &work.branch]);
+    let prepared = world.prepared(&[&work]).await;
+    world.apply(&prepared).await;
+    let deleted = world.workspaces.delete(command(), &work.id, true).await;
+    deleted.unwrap();
+    let next = world.open_work("two", std::slice::from_ref(&work.id)).await;
+    let next = next.unwrap().workspace;
+    assert_eq!(read(Path::new(&next.folder), "a.txt"), "the agent's\n");
+}
+
 /// Git finishes no other merge than the one the person began.
 #[tokio::test]
 async fn a_merge_the_person_has_under_way_stops_the_move_and_stays_as_it_is() {

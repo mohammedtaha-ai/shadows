@@ -14,8 +14,12 @@ use crate::seam::Step;
 use crate::store::{Move, MoveKind, MoveState, MoveStep};
 use crate::{Workspaces, short};
 
-/// The reference that keeps a prepared commit while nothing else holds it.
-pub(crate) fn prepared_ref(id: &PreparedId) -> String {
+/// Git keeps a commit nothing names for two weeks; the person's own cleaning can take it sooner.
+pub(crate) const CLEANED: &str = "Git has cleaned it away";
+
+/// What names a commit made aside while a branch moves to it, and at no other time: every Git
+/// program of the person's lists what has a name.
+pub(crate) fn kept_name(id: &str) -> String {
     format!("refs/shadows/prepared/{id}")
 }
 
@@ -98,7 +102,8 @@ impl Workspaces {
                 }
                 let merged = match merged? {
                     Merged::Clean(tree) => tree,
-                    Merged::Conflict(files) => {
+                    Merged::Conflict(clash) => {
+                        let files = clash.names();
                         let reason = Held::Conflict {
                             files: files.clone(),
                         };
@@ -141,12 +146,8 @@ impl Workspaces {
                 command: None,
                 state: MoveState::Prepared,
             };
-            let (kept, files) = tokio::join!(
-                this.keep_prepared(&git, &new),
-                git.changed(&new.head, &new.commit)
-            );
-            kept?;
-            let files = files?;
+            this.inner.store.insert_move(&new).await?;
+            let files = git.changed(&new.head, &new.commit).await?;
             let takes = new.works();
             for id in &takes {
                 // They combine now, whatever stood in the way before.
@@ -172,15 +173,16 @@ impl Workspaces {
             return Err(WorkspacesError::PrepareAgain(why));
         }
         let git = self.git(&moving.project_top);
+        Self::still_there(&git, &moving).await?;
         let files = git.changed(&moving.head, &moving.commit).await?;
         Ok(Prepared::of(moving, files))
     }
 
-    /// Records a move before it is made, and keeps its commit from Git's own cleaning.
-    pub(crate) async fn keep_prepared(&self, git: &Git, new: &Move) -> Result<(), WorkspacesError> {
-        self.inner.store.insert_move(new).await?;
-        let name = prepared_ref(&new.id);
-        Ok(git.set_ref(&name, &new.commit, None).await?)
+    async fn still_there(git: &Git, moving: &Move) -> Result<(), WorkspacesError> {
+        match git.commit(&moving.commit).await? {
+            Some(_) => Ok(()),
+            None => Err(WorkspacesError::PrepareAgain(CLEANED.into())),
+        }
     }
 
     /// A throwaway folder with the combined files, for their checks; made at the first ask. It
@@ -208,6 +210,7 @@ impl Workspaces {
                     return Ok(folder);
                 }
             }
+            Self::still_there(&person, &moving).await?;
             let top = this.near(moving.project_id.as_str())?;
             let top = top.join(short(id.as_str()));
             if std::fs::symlink_metadata(&top).is_ok() {
@@ -254,7 +257,7 @@ impl Workspaces {
         .await
     }
 
-    /// Nobody will apply it: its folder and its commit are let go.
+    /// Nobody will apply it: it waits no more, and its folder goes.
     pub async fn discard(&self, id: &PreparedId) -> Result<(), WorkspacesError> {
         let (this, id) = (self.clone(), id.clone());
         Self::whole(async move {
@@ -271,11 +274,6 @@ impl Workspaces {
             return Ok(());
         }
         self.inner.store.drop_move(&moving.id).await?;
-        let git = self.git(&moving.project_top);
-        let name = prepared_ref(&moving.id);
-        if let Some(at) = git.commit(&name).await? {
-            git.drop_ref(&name, &at).await?;
-        }
         if let Some(folder) = &moving.folder {
             self.drop_folder(moving, folder).await?;
         }
