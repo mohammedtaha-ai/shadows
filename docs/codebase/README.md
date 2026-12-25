@@ -284,7 +284,6 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/amend.rs` | carrying an attempt on with the Planner's addition | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/lessons.rs` | the lesson a task leaves when it stops on the cap | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/lessons.rs` | persistence of lessons with the person's word on them | `crates/core-runs/contract.yaml` |
-| `crates/core-runs/src/store/kept_texts.rs` | taking secrets out of what Runs stored already | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/brief.rs` | reading the context an attempt was given | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/question.rs` | answering an executor's question about its own attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/brief.rs` | saved attempt context SQL | `crates/core-runs/contract.yaml` |

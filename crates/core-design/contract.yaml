@@ -374,12 +374,8 @@ functions:
       # card entry id is stored on the revision (entry_id), read as entry_ordinal. The four
       # texts go through Secrets::redactor before the write, so the card has no secret either;
       # when a saved value cannot be read the proposal is refused. The fingerprint is of the
-      # texts as they came.
-    hide_kept_secrets:
-      signature: "(&self) -> Result<u64, DesignError>"
-      # At each start, off startup: every stored revision's four texts written again without
-      # what the redactor finds; answers how many revisions changed. A card already in a
-      # conversation stays as it was written.
+      # texts as they came. A revision's words never change once it is proposed: the person
+      # accepts the very words that stay.
     decisions:
       signature: "(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError>"
       # Every revision, ordered by the id's number, then version.

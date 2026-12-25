@@ -46,14 +46,6 @@ impl Design {
             .await
     }
 
-    /// Takes out of the decisions stored already what `propose_decision` hides before it stores:
-    /// a row may be older than that rule, or than the value's being saved as a secret. Safe to
-    /// repeat; answers how many revisions it changed. The card in the conversation stays.
-    pub async fn hide_kept_secrets(&self) -> Result<u64, DesignError> {
-        let hide = self.secrets.redactor().await?;
-        self.store.hide_kept_decisions(&hide).await
-    }
-
     /// Every revision of every decision of `project`, by id then version.
     pub async fn decisions(&self, project: &ProjectId) -> Result<Vec<DecisionRecord>, DesignError> {
         self.store.decisions(project).await

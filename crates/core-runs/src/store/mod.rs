@@ -10,7 +10,6 @@ pub(super) mod checks;
 mod combined;
 mod conflict;
 mod executor_choice;
-mod kept_texts;
 pub(super) mod lessons;
 pub(super) mod marks;
 pub(super) mod messages;

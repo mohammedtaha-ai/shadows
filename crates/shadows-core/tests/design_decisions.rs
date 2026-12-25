@@ -201,20 +201,6 @@ async fn a_decision_is_kept_without_secrets() {
     .unwrap();
     assert!(!card.contains(saved) && !card.contains(token), "{card}");
 
-    // A row an earlier version wrote as it came.
-    sqlx::query("UPDATE design_decisions SET decision = ?")
-        .bind(&words)
-        .execute(f.storage.reader())
-        .await
-        .unwrap();
-    let design = f.core.design();
-    assert_eq!(design.hide_kept_secrets().await.unwrap(), 1);
-    assert_eq!(design.hide_kept_secrets().await.unwrap(), 0);
-    assert_eq!(
-        design.decisions(&f.project).await.unwrap()[0].decision,
-        kept
-    );
-
     // While a saved value cannot be read, nobody can say that the words do not hold it.
     sqlx::query("UPDATE secret_env SET ciphertext = x'00'")
         .execute(f.storage.reader())

@@ -588,14 +588,6 @@ impl Runs {
         Ok(plan)
     }
 
-    /// Takes out of the reports and lessons stored already what `report` and the lessons hide
-    /// before they store: a row may be older than that rule, or than the value's being saved as
-    /// a secret. Safe to repeat; answers how many texts it changed.
-    pub async fn hide_kept_secrets(&self) -> Result<u64, RunsError> {
-        let hide = self.inner.secrets.redactor().await?;
-        self.inner.store.hide_kept(&hide).await
-    }
-
     /// The folder `project` works in.
     pub(crate) async fn folder(&self, project: &ProjectId) -> Result<PathBuf, RunsError> {
         let project = self

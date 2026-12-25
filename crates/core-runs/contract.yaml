@@ -113,7 +113,6 @@ modules:
   store/mod.rs: run SQL
   store/marks.rs: done marks SQL
   store/lessons.rs: lessons records and the person's word on them, SQL
-  store/kept_texts.rs: taking secrets out of the reports and lessons that are stored already
   store/brief.rs: saved attempt context SQL
   store/checks.rs: check results SQL
   store/proof.rs: the results that count for a task's proof
@@ -336,7 +335,6 @@ functions:
   lessons: "(project) -> [Lesson]; that project's only, one for a task in all versions of its plan (Plans::task_lineages_in), the newest record first, at most 50; files_changed from Codebase::changed_since"
   correct_lesson: "(command_id, project, task_id, words) -> Lesson; the person's; words trimmed, 1..=2,000 characters, else LessonWords, and through the redactor; kept in run_lesson_words for every id the task had, so they stand over later records and what the Planner writes; a task with no lesson in this project is NotFound; replayed by its command id, another request under it is CommandConflict"
   remove_lesson: "(command_id, project, task_id); the person's; deletes the task's records in every version and keeps the removal in run_lesson_words, so put_lesson keeps no other for any copy of the task; replayed as correct_lesson is. Every change of a project's lessons appends LessonsChanged { project_id }, with no text"
-  hide_kept_secrets: "() -> how many texts changed; at each start, off startup: reports, what they say was not verified, notes of reported checks, an external author's kept reports, lessons and the person's words over them, written again without what the redactor finds; a row written before that rule, or before the value was saved. Nothing changes when a saved secret cannot be read"
   ready_group: "private: (plan) -> Vec<ReadyTask>; tasks in number order; skipped: one whose writes Scope::may_overlap with a task already chosen, one with a done mark, one with any attempt (never retried automatically), one start_answer refuses (waiting, a held scope, invalid inputs, the version's state or a missing executor choice). No reservation, batch start, queue or range lock: every Start checks admission again"
   changes: "(attempt) -> AttemptChanges; frozen writes, the files its contract creates, modifies or deletes (one it only reads is not listed), observed paths from the commit, recorded copy, failed save or live scope, sorted by path, capped at 500 plus more. Folder evidence does not identify the writer. Pending paths compare both hashes."
   diff: "(attempt) -> Vec<FileDiff>; each file of the attempt's commit, nothing before it commits; each @@ -a[,b] +c[,d] @@ starts a hunk with old_start a and new_start c, lines led by space, + or - are Context, Add, Remove without that character, no-newline markers skipped"
@@ -684,9 +682,9 @@ obligations:
     tested_by: [the_planner_writes_what_the_plan_should_have_said]
   - rule: A project's lessons are its own; the person corrects one or removes it, their words stand over the Planner's, and a removed one never comes back, from no later stop of the task in any version of its plan.
     tested_by: [a_lesson_opens_the_next_draft_until_the_person_removes_it, the_persons_words_stand_over_the_planners, a_lesson_never_reaches_another_project]
-  - rule: A report and a lesson are stored without saved secrets and without tokens of a known shape, and what was stored before is cleaned at the next start.
-    tested_by: [a_report_and_a_lesson_are_kept_without_secrets]
-    note: The conversations' own entries, an addition's text and a commit are not Runs' to change and stay as written. A secret that was not saved here and has no known shape is not known.
+  - rule: A report and a lesson are stored without saved secrets and without tokens of a known shape; once stored, no text is written again, at a start or later.
+    tested_by: [a_report_and_a_lesson_are_kept_without_secrets, a_start_rewrites_nothing_the_person_accepted]
+    note: A text stored before that rule, or before a value was saved, still holds it. The conversations' own entries, an addition's text and a commit are not Runs' to change and stay as written. A secret that was not saved here and has no known shape is not known.
   - rule: On the real adapter, an addition carries the executor on in its session as a new attempt on the same thread whose commit builds on the first; the Planner runs, judges and amends a task end to end.
     tested_by: [live_an_addition_continues_the_executor_in_its_session, live_the_planner_runs_judges_and_amends_a_task]
   - rule: Stop ends the attempt, closes its session, revokes its grant and frees its scope.

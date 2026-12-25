@@ -462,7 +462,6 @@ impl AppCore {
         if let Err(error) = core.environment.start().await {
             tracing::warn!(%error, "environment.start_failed");
         }
-        core.hide_kept_secrets();
         if config.aylul.is_some() {
             core.start_messages();
         }
@@ -504,25 +503,6 @@ impl AppCore {
             }
             Err(error) => tracing::warn!(%error, "recovery.workspaces_failed"),
         }
-    }
-
-    /// Takes saved secrets and tokens out of the reports, lessons and decisions an earlier
-    /// version stored as they came, off startup. Until every saved secret can be read nothing
-    /// changes, and the next start tries again.
-    fn hide_kept_secrets(self: &Arc<Self>) {
-        let core = self.clone();
-        tokio::spawn(async move {
-            match core.runs.hide_kept_secrets().await {
-                Ok(0) => {}
-                Ok(texts) => tracing::info!(texts, "secrets.hidden_in_runs"),
-                Err(error) => tracing::warn!(%error, "secrets.runs_not_hidden"),
-            }
-            match core.design.hide_kept_secrets().await {
-                Ok(0) => {}
-                Ok(decisions) => tracing::info!(decisions, "secrets.hidden_in_decisions"),
-                Err(error) => tracing::warn!(%error, "secrets.decisions_not_hidden"),
-            }
-        });
     }
 
     fn data_dir(db_path: &Path) -> PathBuf {
@@ -1064,6 +1044,57 @@ mod startup_tests {
         let core = start().await;
         assert!(core.workspaces().list(&project).await.unwrap().is_empty());
         assert!(!Path::new(&work.folder).exists());
+        core.storage.close().await.unwrap();
+    }
+
+    /// `main` is a secret of one project, and an ordinary word of what the person accepted and
+    /// wrote in another.
+    #[tokio::test]
+    async fn a_start_rewrites_nothing_the_person_accepted() {
+        let root = tempfile::tempdir().unwrap();
+        let mut config = config(root.path(), false);
+        config.secret_key = KeySource::Given(Some(SecretKey::from_bytes([7; 32])));
+        let core = AppCore::start(&config, String::new()).await.unwrap();
+        let secrets = core.secrets();
+        let scope = Secrets::project_scope("another");
+        let set = secrets.set_env("s".into(), &scope, "BRANCH", "main");
+        set.await.unwrap();
+        core.storage
+            .write_txn(|conn| {
+                Box::pin(async move {
+                    sqlx::raw_sql(
+                        "INSERT INTO design_decisions
+                           (project_id, decision_id, version, title, decision, rationale,
+                            source, state, proposed_by, created_at)
+                         VALUES ('one', 'D1', 1, 'The domain', 'the domain stays pure',
+                            'main', '', 'accepted', 'someone', '2026-01-01T00:00:00Z');
+                         INSERT INTO run_lesson_words
+                           (task_id, project_id, words, said_at)
+                         VALUES ('t', 'one', 'Build on main.', '2026-01-01T00:00:00Z');",
+                    )
+                    .execute(conn)
+                    .await?;
+                    Ok(())
+                })
+            })
+            .await
+            .unwrap();
+        core.storage.close().await.unwrap();
+        drop(core);
+
+        let core = AppCore::start(&config, String::new()).await.unwrap();
+        // Long enough for what a start leaves running behind it.
+        for _ in 0..20 {
+            let kept: (String, String, String) = sqlx::query_as(
+                "SELECT decision, rationale, words FROM design_decisions, run_lesson_words",
+            )
+            .fetch_one(core.storage.reader())
+            .await
+            .unwrap();
+            let kept = (&*kept.0, &*kept.1, &*kept.2);
+            assert_eq!(kept, ("the domain stays pure", "main", "Build on main."));
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
         core.storage.close().await.unwrap();
     }
 

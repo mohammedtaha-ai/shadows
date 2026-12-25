@@ -312,7 +312,7 @@ async fn a_report_and_a_lesson_are_kept_without_secrets() {
     let environment = f.core.environment();
     let saved = environment.set_secret("s".into(), &f.project, "ORDER_KEY", SAVED);
     saved.await.unwrap();
-    let (attempt, grant) = f.begin(3).await;
+    let (_, grant) = f.begin(3).await;
     f.put(FILE, "one\n");
     let sha = f.commit(&[FILE], "build");
     let words = format!("Used {SAVED}, then {TOKEN}.");
@@ -331,22 +331,12 @@ async fn a_report_and_a_lesson_are_kept_without_secrets() {
     assert_eq!(reported.report.as_deref(), Some(kept));
     assert_eq!(reported.not_verified, Some(vec![kept.to_string()]));
 
-    // Rows an earlier version wrote as they came.
-    sqlx::query("UPDATE run_attempts SET report = ?, not_verified_json = ? WHERE id = ?")
-        .bind(&words)
-        .bind(serde_json::to_string(&[&words]).unwrap())
-        .bind(attempt.as_str())
-        .execute(f.storage.reader())
-        .await
-        .unwrap();
     stopped(&f, (&f.workflow, 1), &words).await;
     explain(&f, &words).await.unwrap();
     let lesson = lessons(&f).await.remove(0);
     let words = runs.correct_lesson("w".into(), &f.project, &lesson.task_id, words);
     assert_eq!(words.await.unwrap().corrected.unwrap().words, kept);
 
-    assert!(runs.hide_kept_secrets().await.unwrap() > 0);
-    assert_eq!(runs.hide_kept_secrets().await.unwrap(), 0);
     let texts: Vec<String> = sqlx::query_scalar(
         "SELECT report FROM run_attempts UNION ALL SELECT not_verified_json FROM run_attempts
          WHERE not_verified_json IS NOT NULL UNION ALL SELECT record_json FROM run_lessons
