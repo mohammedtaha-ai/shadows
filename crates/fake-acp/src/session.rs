@@ -55,6 +55,8 @@ pub(crate) struct Setup {
     pub(crate) append: Option<String>,
     pub(crate) allowed: Value,
     pub(crate) options: Value,
+    /// The folders beside its own that the session may use.
+    pub(crate) directories: Vec<PathBuf>,
 }
 
 pub(crate) fn setup_of(servers: &[McpServer], meta: Option<&Meta>) -> Setup {
@@ -67,6 +69,7 @@ pub(crate) fn setup_of(servers: &[McpServer], meta: Option<&Meta>) -> Setup {
         .map(|m| Value::Object(m.clone()))
         .unwrap_or(Value::Null);
     Setup {
+        directories: Vec::new(),
         options: meta
             .pointer("/claudeCode/options")
             .cloned()

@@ -21,6 +21,7 @@ use core_instructions::{Instructions, InstructionsVersion};
 use core_projects::{ProjectId, Projects, ToolAccess};
 use core_standards::{EffectiveStandards, Standards, StandardsPin};
 use core_threads::{DesignOrigin, ThreadId, ThreadKind};
+use core_workspaces::Workspaces;
 use shadows_agent::connection::{CodexPlugin, McpServerSpec, SessionSetup};
 use shadows_agent::policy;
 
@@ -104,6 +105,8 @@ pub(crate) struct Setups {
     /// without AYLUL, when a Planner gets no library item.
     pub(super) aylul_root: Option<PathBuf>,
     pub(super) add_ons: AddOns,
+    /// The folder of every work, where a Planner's own changes are written.
+    works: Option<PathBuf>,
     held: Mutex<HashMap<ThreadId, Held>>,
     /// Threads that are executor sessions: what their next opening is built from.
     executors: Mutex<HashMap<ThreadId, ExecutorSession>>,
@@ -127,8 +130,29 @@ impl Setups {
             extensions,
             aylul_root,
             add_ons,
+            works: None,
             held: Mutex::new(HashMap::new()),
             executors: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub(crate) fn with_works(self, works: Option<PathBuf>) -> Self {
+        Self { works, ..self }
+    }
+
+    /// The folders beside the project's that `thread`'s Planner may write in: its own work's
+    /// alone. Told at every opening, before there is a work. A session opens without it when it
+    /// cannot be made, and the first note of a change says why nothing can be written.
+    fn own_folder(&self, project: &ProjectId, thread: &ThreadId, harness: &str) -> Vec<PathBuf> {
+        let Some(works) = self.works.as_ref().filter(|_| harness != policy::AYLUL) else {
+            return Vec::new();
+        };
+        match Workspaces::thread_folder_in(works, project, thread.as_str()) {
+            Ok(folder) => vec![folder],
+            Err(error) => {
+                tracing::error!(%error, thread_id = %thread, "harness.own_folder_missing");
+                Vec::new()
+            }
         }
     }
 
@@ -332,7 +356,7 @@ impl Setups {
         Ok(SessionSetup {
             mcp,
             append: Some(append),
-            directories: vec![],
+            directories: self.own_folder(project, thread, harness),
             allowed_tools: vec![ALLOWED.to_string()],
             full,
             tools: (!full).then_some(tools),

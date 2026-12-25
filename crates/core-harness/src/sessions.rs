@@ -41,6 +41,9 @@ pub struct SessionsConfig {
     pub codex: Option<Arc<CodexProgram>>,
     /// Where Claude Code keeps its records; `None` is where its own environment says.
     pub claude_home: Option<std::path::PathBuf>,
+    /// The folder of every work: a Planner may write in its conversation's part of it. `None`
+    /// in tests whose Planner writes nothing apart.
+    pub works: Option<std::path::PathBuf>,
 }
 
 impl Default for SessionsConfig {
@@ -55,6 +58,7 @@ impl Default for SessionsConfig {
             aylul: None,
             codex: None,
             claude_home: None,
+            works: None,
         }
     }
 }
@@ -169,7 +173,8 @@ impl Sessions {
                 extensions,
                 config.aylul.as_ref().map(|a| a.home_root.clone()),
                 add_ons,
-            ),
+            )
+            .with_works(config.works.clone()),
             adapter,
             storage,
             config,

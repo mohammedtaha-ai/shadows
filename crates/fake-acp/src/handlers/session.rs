@@ -48,7 +48,8 @@ impl SessionHandlers {
         st.next += 1;
         // Unique across adapter processes, as the real harness's ids are.
         let id = format!("fake-{}-{}", std::process::id(), st.next);
-        let s = make_session(r.cwd, "new", setup_of(&r.mcp_servers, r.meta.as_ref()));
+        let mut s = make_session(r.cwd, "new", setup_of(&r.mcp_servers, r.meta.as_ref()));
+        s.setup.directories = r.additional_directories;
         let opts = options(&s);
         st.sessions.insert(id.clone(), s);
         drop(st);
@@ -78,6 +79,7 @@ impl SessionHandlers {
         st.resumes += 1;
         let reports_accept_edits = r.cwd.join(".fake-acp-resume-accept-edits").is_file();
         let mut s = make_session(r.cwd, how, setup_of(&r.mcp_servers, r.meta.as_ref()));
+        s.setup.directories = r.additional_directories;
         if reports_accept_edits {
             s.mode = "acceptEdits".into();
         }

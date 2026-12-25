@@ -416,6 +416,7 @@ impl AppCore {
                 mcp_url: Some(mcp_url.clone()),
                 aylul: config.aylul.clone(),
                 codex,
+                works: Some(Self::works_dir(&Self::data_dir(&config.db_path))),
                 ..SessionsConfig::default()
             },
             owners.clone(),
@@ -513,6 +514,11 @@ impl AppCore {
             .to_path_buf()
     }
 
+    /// The folder every work is in, as the works and the sessions that write there know it.
+    fn works_dir(data_dir: &Path) -> PathBuf {
+        data_dir.join("works")
+    }
+
     #[cfg(feature = "test-support")]
     fn fixture_data_dir(storage: &Storage) -> PathBuf {
         Self::data_dir(storage.reader().connect_options().get_filename())
@@ -554,7 +560,7 @@ impl AppCore {
             storage.clone(),
             projects.clone(),
             code.clone(),
-            data_dir.join("works"),
+            Self::works_dir(&data_dir),
         );
         let design = Design::new(
             storage.clone(),

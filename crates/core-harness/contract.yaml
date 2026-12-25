@@ -348,6 +348,11 @@ shapes:
     # AppCore's one CodexProgram when `--codex` and `--codex-home` are given;
     # `None` leaves Codex unavailable.
     codex: Option<Arc<CodexProgram>>
+    # The folder of every work (AppCore's `works` beside the database). A Planner session is
+    # opened, resumed and forked with its conversation's part of it as its one additional
+    # directory (Workspaces::thread_folder_in, made then); it still runs in the project.
+    # `None` in tests, and none for AYLUL, a Designer or an executor.
+    works: Option<PathBuf>
   OpenSession:
     # Kept across a resume: the harness's own session id.
     session_id: String
@@ -1451,6 +1456,7 @@ dependencies:
   secrets: crates/core-secrets/contract.yaml
   standards: crates/core-standards/contract.yaml
   threads: crates/core-threads/contract.yaml
+  workspaces: crates/core-workspaces/contract.yaml # thread_folder_in alone
 
 planning_context:
   modules: [context_record.rs, store/context_record.rs]

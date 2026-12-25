@@ -288,6 +288,7 @@ pub(crate) async fn answer(
                 "append": s.setup.append,
                 "allowed": s.setup.allowed,
                 "options": s.setup.options,
+                "directories": s.setup.directories,
                 "blocks": blocks,
                 "resumes": resumes,
                 "client_meta": client_meta,
