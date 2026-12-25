@@ -249,6 +249,34 @@ pub(super) async fn assemble_profiles(
     }
 }
 
+/// Moves the project into a repository of its own beside Shadows' data, as a person's is, with
+/// one commit in it. For an app that has opened nothing of the project yet.
+pub async fn repository_beside_the_data(app: &App) {
+    let project = app.core.projects().get(&app.project).await.unwrap();
+    let root = Path::new(&project.directory.unwrap()).join("project");
+    std::fs::create_dir(&root).unwrap();
+    for args in [
+        &["init", "-q"][..],
+        &["config", "user.email", "person@example.invalid"],
+        &["config", "user.name", "Person"],
+        &["config", "core.autocrlf", "false"],
+        &["commit", "-q", "--allow-empty", "-m", "start"],
+    ] {
+        let out = std::process::Command::new("git")
+            .current_dir(&root)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {out:?}");
+    }
+    sqlx::query("UPDATE project SET directory=? WHERE id=?")
+        .bind(root.to_str().unwrap())
+        .bind(app.project.as_str())
+        .execute(app.storage.reader())
+        .await
+        .unwrap();
+}
+
 /// Stops the daemon as `serve` does on a signal, so the directory can be
 /// opened again by `test_app_at`.
 pub async fn shut_down_app(app: App) {

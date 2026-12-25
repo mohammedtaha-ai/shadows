@@ -514,16 +514,6 @@ async fn an_archived_plan_is_read_only_until_unarchived() {
         .unwrap();
 }
 
-/// Runs `git` in `root`, which must succeed.
-fn git(root: &std::path::Path, args: &[&str]) {
-    let out = std::process::Command::new("git")
-        .current_dir(root)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?}: {out:?}");
-}
-
 #[tokio::test]
 async fn progress_reads_every_task_in_order() {
     let tmp = tempfile::tempdir().unwrap();
@@ -531,15 +521,7 @@ async fn progress_reads_every_task_in_order() {
     let app = app::test_app_on(tmp.path(), acp::test_config(), acp::MCP_URL, missing)
         .await
         .owning(tmp);
-    let project = app.core.projects().get(&app.project).await.unwrap();
-    let root = std::path::PathBuf::from(project.directory.unwrap());
-    git(&root, &["init", "-q"]);
-    git(&root, &["config", "user.email", "routes@example.invalid"]);
-    git(&root, &["config", "user.name", "Routes"]);
-    git(&root, &["config", "core.autocrlf", "false"]);
-    std::fs::write(root.join(".gitignore"), "*.sqlite3*\n").unwrap();
-    git(&root, &["add", ".gitignore"]);
-    git(&root, &["commit", "-q", "-m", "start"]);
+    app::repository_beside_the_data(&app).await;
 
     let v1 = draft(&app).await.workflow_id;
     let revision = edit(&app, &v1, 0, &[add(1), add(2), add(3)]).await;
@@ -584,7 +566,10 @@ async fn progress_reads_every_task_in_order() {
     assert_eq!(rows[1]["state"], "failed");
     assert_eq!(
         rows[2],
-        json!({ "task": 3, "done": false, "done_at": null, "state": null })
+        json!({
+            "task": 3, "done": false, "done_at": null, "done_by": null, "stands_over": null,
+            "no_longer_holds": false, "state": null,
+        })
     );
 
     let (status, _) = call(

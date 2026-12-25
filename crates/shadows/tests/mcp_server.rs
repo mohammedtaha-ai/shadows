@@ -553,15 +553,6 @@ async fn an_external_connection_only_reaches_its_chosen_projects() {
         .unwrap();
 }
 
-fn git(root: &std::path::Path, args: &[&str]) {
-    let out = std::process::Command::new("git")
-        .current_dir(root)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(out.status.success(), "git {args:?}: {out:?}");
-}
-
 fn layers(kind: &str) -> Vec<shadows_core::PartLayer> {
     shadows_core::Standards::base()
         .parts
@@ -634,15 +625,7 @@ async fn task_wait_is_an_external_tool_bounded_under_a_minute() {
 /// agent starts its task: the attempt it answers is running.
 async fn an_external_task_started() -> (Listening, listening::Client, Value) {
     let l = listening::listening_unseeded().await;
-    let project = l.app.core.projects().get(&l.app.project).await.unwrap();
-    let root = std::path::PathBuf::from(project.directory.unwrap());
-    git(&root, &["init", "-q"]);
-    git(&root, &["config", "user.email", "external@example.invalid"]);
-    git(&root, &["config", "user.name", "External"]);
-    git(&root, &["config", "core.autocrlf", "false"]);
-    std::fs::write(root.join(".gitignore"), "*.sqlite3*\n").unwrap();
-    git(&root, &["add", ".gitignore"]);
-    git(&root, &["commit", "-q", "-m", "start"]);
+    app::repository_beside_the_data(&l.app).await;
     let (_, c) = project_client(&l).await;
 
     for (n, field) in [
