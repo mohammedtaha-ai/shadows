@@ -26,6 +26,7 @@ functions:
   create_group: Creates a group and its hidden member threads in one replayable write.
   groups: Lists groups in name and id order.
   group: Reads one group with its members and current attention flag.
+  member_threads: Reads which group each member's hidden thread belongs to, for ProjectState's standing read.
   messages: Reads a group's durable messages after its group-local cursor.
   send: Atomically records a person message with its bounded delivery intents.
   listen: Runs the dispatcher and journal consumer in one worker.

@@ -1,46 +1,71 @@
 //! Person answers to the permission requests of live AYLUL and Planner sessions.
+use crate::live::Live;
 use crate::{Harness, HarnessError, PermissionAnswer, WaitingPermission};
 use core_db::{CommandContext, Storage};
 use core_threads::ThreadId;
 use shadows_agent::acp::PermissionError;
+use std::time::Duration;
 
 impl Harness {
     /// Every request a live AYLUL or Planner session holds, oldest first; a
     /// Planner's is named `Planner`. An executor's session holds none.
     pub async fn waiting_permissions(&self) -> Vec<WaitingPermission> {
         let mut out = Vec::new();
-        for (thread_id, slot) in self.sessions.slots().await {
-            let live = slot.lock().await;
-            let Some(item) = live.as_ref() else { continue };
-            let agent = match &item.opened.aylul_usage {
-                Some(usage) => usage.agent_slug.clone(),
-                None => "Planner".to_string(),
-            };
-            if item.opened.connection.is_closed() {
-                continue;
-            }
-            for waiting in item.opened.connection.held_permissions() {
-                let nanos = i128::try_from(waiting.asked_at)
-                    .unwrap_or(i128::MAX)
-                    .saturating_mul(1_000_000);
-                let date = time::OffsetDateTime::from_unix_timestamp_nanos(nanos)
-                    .unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
-                out.push(WaitingPermission {
-                    thread_id: thread_id.clone(),
-                    agent: agent.clone(),
-                    request_id: waiting.request,
-                    title: waiting.title,
-                    options: waiting.options,
-                    asked_at: date
-                        .format(time::macros::format_description!(
-                            "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
-                        ))
-                        .expect("UTC timestamp formats"),
-                });
+        for (thread, slot) in self.sessions.slots().await {
+            Self::add_held(&mut out, &thread, slot.lock().await.as_ref());
+        }
+        Self::oldest_first(out)
+    }
+
+    /// The same requests, read within `bound` over all the sessions, and the
+    /// conversations whose session stayed busy (being opened or stopped) until then.
+    pub async fn waiting_permissions_within(
+        &self,
+        bound: Duration,
+    ) -> (Vec<WaitingPermission>, Vec<ThreadId>) {
+        let until = tokio::time::Instant::now() + bound;
+        let (mut out, mut unread) = (Vec::new(), Vec::new());
+        for (thread, slot) in self.sessions.slots().await {
+            match tokio::time::timeout_at(until, slot.lock()).await {
+                Ok(live) => Self::add_held(&mut out, &thread, live.as_ref()),
+                Err(_) => unread.push(thread),
             }
         }
-        out.sort_by(|a, b| (&a.asked_at, &a.request_id).cmp(&(&b.asked_at, &b.request_id)));
-        out
+        (Self::oldest_first(out), unread)
+    }
+
+    fn oldest_first(mut held: Vec<WaitingPermission>) -> Vec<WaitingPermission> {
+        held.sort_by(|a, b| (&a.asked_at, &a.request_id).cmp(&(&b.asked_at, &b.request_id)));
+        held
+    }
+
+    fn add_held(out: &mut Vec<WaitingPermission>, thread: &ThreadId, live: Option<&Live>) {
+        let Some(item) = live.filter(|item| !item.opened.connection.is_closed()) else {
+            return;
+        };
+        let agent = match &item.opened.aylul_usage {
+            Some(usage) => usage.agent_slug.clone(),
+            None => "Planner".to_string(),
+        };
+        for waiting in item.opened.connection.held_permissions() {
+            let nanos = i128::try_from(waiting.asked_at)
+                .unwrap_or(i128::MAX)
+                .saturating_mul(1_000_000);
+            let date = time::OffsetDateTime::from_unix_timestamp_nanos(nanos)
+                .unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
+            out.push(WaitingPermission {
+                thread_id: thread.clone(),
+                agent: agent.clone(),
+                request_id: waiting.request,
+                title: waiting.title,
+                options: waiting.options,
+                asked_at: date
+                    .format(time::macros::format_description!(
+                        "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"
+                    ))
+                    .expect("UTC timestamp formats"),
+            });
+        }
     }
 
     pub async fn answer_permission(

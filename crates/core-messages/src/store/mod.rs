@@ -1,6 +1,7 @@
 use crate::{Group, GroupId, Member, Message, MessageId, MessageKind, MessagesError};
 use core_db::Tx;
 use core_threads::ThreadId;
+use std::collections::HashMap;
 
 mod deliveries;
 mod write;
@@ -106,6 +107,20 @@ impl Store {
             groups.push(Self::group(conn, &GroupId::from_stored(id)).await?);
         }
         Ok(groups)
+    }
+
+    pub(super) async fn member_threads(
+        conn: &mut Tx,
+    ) -> Result<HashMap<ThreadId, GroupId>, MessagesError> {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT thread_id, group_id FROM message_group_member ORDER BY thread_id",
+        )
+        .fetch_all(conn)
+        .await?;
+        Ok(rows
+            .into_iter()
+            .map(|(thread, group)| (ThreadId::from_recorded(thread), GroupId::from_stored(group)))
+            .collect())
     }
 
     pub(super) async fn messages(

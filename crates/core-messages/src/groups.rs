@@ -1,5 +1,7 @@
 use crate::{Group, GroupId, Message, Messages, MessagesError, store::Store};
 use core_db::{CommandContext, Storage};
+use core_threads::ThreadId;
+use std::collections::HashMap;
 
 impl Messages {
     pub async fn create_group(
@@ -69,6 +71,12 @@ impl Messages {
     pub async fn groups(&self) -> Result<Vec<Group>, MessagesError> {
         let mut conn = self.storage.reader().begin().await?;
         Store::groups(&mut conn).await
+    }
+
+    /// The group each member's hidden conversation belongs to.
+    pub async fn member_threads(&self) -> Result<HashMap<ThreadId, GroupId>, MessagesError> {
+        let mut conn = self.storage.reader().begin().await?;
+        Store::member_threads(&mut conn).await
     }
 
     pub async fn group(&self, id: &GroupId) -> Result<Group, MessagesError> {
