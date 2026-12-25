@@ -68,6 +68,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `environment` | `app/environment/**` | `app/environment/index.ts` | `-` | `api, stream, ui, shared` |
 | `intake` | `app/intake/**` | `app/intake/intake-page.tsx, app/intake/status.tsx, app/intake/places.tsx, app/intake/words.ts` | `-` | `api, ui, shared, home, panels, project, structures` |
 | `terminal` | `app/terminal/**` | `app/terminal/index.ts` | `-` | `api, ui, shared` |
+| `live` | `app/live/**` | `app/live/index.ts` | `app/live/contract.yaml` | `api, ui, shared, desktop, stream, navigation, voice` |
 | `voice` | `app/voice/**` | `app/voice/index.ts` | `app/voice/contract.yaml` | `api, ui, navigation` |
 | `quote` | `app/quote/**` | `app/quote/index.ts` | `app/quote/contract.yaml` | `api, ui, voice, shared` |
 | `navigation` | `app/navigation/**` | `app/navigation/index.ts` | `app/navigation/contract.yaml` | `-` |
@@ -78,7 +79,7 @@ boundaries do not exempt their sources from the other architecture rules.
 | `shared` | `app/error-line.tsx, app/unsent.ts, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/daemon-status.test.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/spent-line.test.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-geometry.ts, app/activity-motion.ts, app/activity-motion.test.ts, app/activity-mark.tsx, app/activity-mark.test.tsx, app/activity-presence.ts, app/activity-presence.test.tsx, app/request-wait.test.tsx` | `app/error-line.tsx, app/request-wait.tsx, app/copy-button.tsx, app/daemon-status.tsx, app/confirm-panel.tsx, app/check-row.tsx, app/element-content.tsx, app/saving-switch.tsx, app/spent-line.tsx, app/mockup-browser.tsx, app/design-handoff.tsx, app/role-icon.tsx, app/activity-mark.tsx, app/activity-motion.ts, app/activity-presence.ts` | `-` | `api, stream, ui` |
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared` |
-| `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, navigation, voice, quote` |
+| `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, navigation, voice, live, quote` |
 | `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows` |
 | `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents` |
@@ -441,7 +442,15 @@ it is that folder's `contract.yaml`.
 | `web/src/app/desktop/settings-sections.tsx` | Register desktop settings content by capability | `web/src/app/desktop/contract.yaml` |
 | `web/src/app/desktop/sidebar-actions.tsx` | Present desktop sidebar actions | `web/src/app/desktop/contract.yaml` |
 | `web/src/app/settings/sections/providers.tsx` | Provider settings navigation | `web/src/app/settings/contract.yaml` |
+| `web/src/app/settings/sections/live-voice.tsx` | The live call's key and voice | `web/src/app/settings/contract.yaml` |
 | `web/src/app/settings/sections/voice.tsx` | Voice provider settings | `web/src/app/settings/contract.yaml` |
+| `web/src/app/live/index.ts` | Live call public entry | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/call.ts` | The window's one call and what the voice may do | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/line.ts` | The call's socket, joined again when it drops | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/sound.ts` | Microphone pieces out, the voice in | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/capture.worklet.js` | The microphone at 16 kHz | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/behind.ts` | Asking and watching the agent behind the voice | `web/src/app/live/contract.yaml` |
+| `web/src/app/live/card.tsx` | The call in its conversation and over other pages | `web/src/app/live/contract.yaml` |
 | `web/src/app/voice/index.ts` | Voice public entry | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/clean-text.ts` | Reply markdown as sentences to hear | `web/src/app/voice/contract.yaml` |
 | `web/src/app/voice/speaker.ts` | Saying queued sentences aloud | `web/src/app/voice/contract.yaml` |

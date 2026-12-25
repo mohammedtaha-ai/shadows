@@ -13,6 +13,7 @@ import { ErrorLine } from '../error-line'
 import { useOpenSettings } from '@/app/navigation'
 import { MarkChips, marksSent, prepareMarks, usePageMarks, type PreparedMarks } from '@/app/page-marks'
 import { QuoteChips, useQuotes, withQuotes } from '@/app/quote'
+import { CallStrip, endCall, startCall, useLiveCall } from '@/app/live'
 import { inThread, useUnsent } from '@/app/unsent'
 import { type HeardReply, TalkButton, TalkStrip, useDictation, useTalk } from '@/app/voice'
 import { type CarriedSend } from './carried-send'
@@ -42,7 +43,7 @@ import { type SessionView } from './use-session'
  * whose `draft` makes the thread first and answers the turn's operation. */
 export type SendTo =
   | { threadId: string }
-  | { place: string; draft: (commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
+  | { place: string; draft: (commandId: string, text: string, settings: TurnSettings, images: PendingImage[], changed: () => void) => Promise<string>; call?: (settings: TurnSettings) => Promise<void>; planId?: string; selectableModels?: boolean; draftModels?: readonly CatalogModel[] }
 
 const NONE: readonly SlashCommand[] = []
 const UNHEARD: HeardReply = { op: null, text: '', done: true }
@@ -273,6 +274,17 @@ export function Composer({
     else requestAnimationFrame(() => messageBox.current?.focus())
   })
   const talk = useTalk(heard ?? UNHEARD, words => submit(false, words))
+  const call = useLiveCall()
+  const inCall = threadId !== null && call?.threadId === threadId && call.phase !== 'ended'
+  const firstCall = 'draft' in to ? to.call : undefined
+  const [opening, setOpening] = useState(false)
+  const callNow = () => {
+    if (threadId !== null) return void startCall(threadId)
+    if (firstCall === undefined || settings === null) return
+    setOpening(true)
+    setCarriedError(null)
+    void firstCall(settings).catch(setCarriedError).finally(() => setOpening(false))
+  }
 
   const error = sendError ?? stopError ?? settingsError ?? carriedError
 
@@ -313,6 +325,7 @@ export function Composer({
         />
 
         {pointed !== null && <FocusChip pointed={pointed} onClear={() => onPointed(pointed)} />}
+        {threadId !== null && <CallStrip threadId={threadId} />}
         {talk.on ? <TalkStrip phase={talk.phase} level={talk.level} problem={talk.problem}
           onInterrupt={talk.interrupt} onEnd={talk.stop} /> : dictation.strip}
         <ComposerInput input={{
@@ -378,7 +391,9 @@ export function Composer({
               </div>
             )}
           </>}
-          action={<>{!talk.on && dictation.button}{heard !== undefined && <TalkButton on={talk.on} onStart={talk.start} onStop={talk.stop} />}{running === null ? (
+          action={<>{!talk.on && !inCall && dictation.button}{(heard !== undefined || firstCall !== undefined) && <TalkButton
+            on={talk.on || inCall} disabled={opening || (threadId === null && !ready)} onCall={callNow}
+            onStart={heard === undefined ? undefined : talk.start} onStop={() => talk.on ? talk.stop() : endCall()} />}{running === null ? (
             <ComposerSendButton
               onClick={() => submit()}
               disabled={!canSend}

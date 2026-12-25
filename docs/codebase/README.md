@@ -139,6 +139,7 @@ pattern to follow, not merely an example.
 | `crates/core-speech/src/` | speech in and out | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/model.rs` | speech types with their preset rules | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/remote.rs` | bounded requests to a speech provider | `crates/core-speech/contract.yaml` |
+| `crates/core-speech/src/live.rs` | opening a live call: its key, voice, instructions and pass | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/error.rs` | speech refusals | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/store/` | speech settings SQL | `crates/core-speech/contract.yaml` |
 | `crates/core-secrets/src/crypto.rs` | authenticated environment encryption | `crates/core-secrets/src/crypto.rs` |

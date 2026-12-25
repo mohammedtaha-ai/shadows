@@ -26,6 +26,7 @@ pub use core_turns::{
     DesignPage, DesignTarget, ProjectRole, RoleCatalog, RoleChoice, TargetFilter, TaskEvidence,
 };
 mod error;
+mod live;
 pub use core_project_lifecycle::ProjectLifecycle;
 #[cfg(feature = "test-support")]
 pub mod testing;
@@ -131,8 +132,9 @@ pub use core_providers::{
 pub use core_runtime::{RuntimeInstanceId, StopKind};
 pub use core_secrets::{EnvEntry, KeySource, SecretKey, Secrets, SecretsError};
 pub use core_speech::{
-    MAX_AUDIO_BYTES, Speech, SpeechAudio, SpeechChoice, SpeechError, SpeechLanguage,
-    SpeechProvider, SpeechProviderId, SpeechProviderInput, SpeechService, SpeechTest,
+    LiveBriefing, LiveCall, LiveVoice, MAX_AUDIO_BYTES, Speech, SpeechAudio, SpeechChoice,
+    SpeechError, SpeechLanguage, SpeechProvider, SpeechProviderId, SpeechProviderInput,
+    SpeechService, SpeechTest,
 };
 pub use core_threads::{
     Attachment, AttachmentId, AttachmentRef, DesignOfferId, DesignScreenRef, DesignSessionOffer,

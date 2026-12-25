@@ -44,6 +44,8 @@ pub(super) fn build(
                     also("img-src", "data:");
                     // A reply read aloud plays from memory.
                     also("media-src", "blob:");
+                    // A live call's sound goes straight to the provider.
+                    also("connect-src", "wss://generativelanguage.googleapis.com");
                     if let Some(origin) = configured_origin() {
                         // A terminal's socket goes to the same daemon.
                         also("connect-src", &origin.replacen("http", "ws", 1));

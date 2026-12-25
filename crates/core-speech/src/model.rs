@@ -90,6 +90,8 @@ pub struct Speech {
     pub listen_wav: bool,
     /// `null`: the client speaks with the system's own voice.
     pub speak: Option<SpeechProviderId>,
+    /// Who the person talks to in a live call.
+    pub live: super::LiveVoice,
 }
 
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]

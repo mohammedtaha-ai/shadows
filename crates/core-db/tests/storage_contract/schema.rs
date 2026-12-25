@@ -105,6 +105,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "harness_thread_mode",
             "intake_area",
             "invocation_context",
+            "live_voice",
             "mcp_grant",
             "message",
             "message_cursor",

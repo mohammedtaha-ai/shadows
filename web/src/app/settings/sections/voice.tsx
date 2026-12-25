@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { say, stopSpeaking, useSpeaking } from '@/app/voice'
 import { ErrorLine } from '../../error-line'
+import { LiveVoiceSettings } from './live-voice'
 
 const HINTS: Record<SpeechProviderId, string> = {
   groq: 'Fast and inexpensive. Get a key at console.groq.com.',
@@ -38,10 +39,11 @@ export function VoiceSection({ onUnsavedChange }: { onUnsavedChange?: (unsaved: 
   const ready = providers.filter(provider => provider.ready)
   return (
     <div className="space-y-5">
+      <LiveVoiceSettings live={speech.data.live} select={select} onSpeech={put} onUnsavedChange={open === null ? onUnsavedChange : undefined} />
       {ready.length === 0 ? (
         <div className="space-y-2 rounded-xl border border-accent-line/35 bg-accent/10 p-4 text-sm">
-          <p className="font-medium">Speaking to Shadows needs a speech provider.</p>
-          <p className="text-muted-foreground">Replies can already be read aloud with this device’s own voice. To talk, the two easiest ways:</p>
+          <p className="font-medium">Dictation needs a speech provider.</p>
+          <p className="text-muted-foreground">Replies can already be read aloud with this device’s own voice. To write by speaking, the two easiest ways:</p>
           <ol className="list-decimal space-y-1 ps-5 text-muted-foreground">
             <li>Paste a Groq key (console.groq.com) or a MiniMax key (platform.minimax.io) below.</li>
             <li>Or run a local server, then save “Local server” below: <code dir="ltr" className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">uv run scripts/local-voice.py</code></li>

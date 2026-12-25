@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { plainModel } from '@/api/model-groups'
-import { type TurnSettings, changeModel, openSession } from '@/api/sessions'
+import { type TurnSettings, changeEffort, changeMode, changeModel, openSession } from '@/api/sessions'
 import { createThread, startTurn, threadsQuery } from '@/api/threads'
 import { type Attempt, attemptFor } from '@/api/command-id'
 import { ApiError } from '@/api/error'
@@ -14,11 +14,46 @@ import { agentThreadsQuery } from '@/api/aylul-profiles'
 import {noteCompanionSend} from '@/desktop'
 import { tabId } from '@/stream'
 import { anchorWriteKey, anchorWriteRefused, carrySend } from './carried-send'
+import { startCall } from '@/app/live'
 import { uploadImages, type PendingImage } from './upload-images'
 import { DRAFT_SESSION_MODEL } from './draft-session'
 
 /** The API requires a title; the first message and harness supply its meaningful replacements. */
 const DRAFT_TITLE = 'New conversation'
+
+function newThread(harness: string, profile: string | undefined, role: string, targets: PlanningThread['targets']) {
+  return {
+    title: DRAFT_TITLE, harness, ...(profile === undefined ? {} : { profile }),
+    ...(role === 'planner' ? {} : {
+      agent_role: role,
+      targets: [...targets].sort((a, b) => a.screen.id.localeCompare(b.screen.id)),
+    }),
+  }
+}
+
+/** Call from a draft: a conversation of its own with the chosen settings, opened with the call on. */
+export function useFirstCall(projectId: string, harness: string, profile?: string, role = 'planner', targets: PlanningThread['targets'] = []) {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const create = useRef<Attempt | null>(null)
+  return async (chosen: TurnSettings) => {
+    const request = newThread(harness, profile, role, targets)
+    create.current = attemptFor(create.current, request)
+    const thread = await createThread(projectId, { ...request, command_id: create.current.commandId })
+    void queryClient.invalidateQueries({ queryKey: threadsQuery(projectId).queryKey })
+    if (profile !== undefined) void queryClient.invalidateQueries({ queryKey: agentThreadsQuery(profile).queryKey })
+    // The call asks the agent with whatever its session holds.
+    let { current } = chosen.model === DRAFT_SESSION_MODEL || plainModel(chosen.model) === chosen.model
+      ? await openSession(thread.id) : await changeModel(thread.id, chosen.model)
+    if (chosen.model !== DRAFT_SESSION_MODEL) {
+      if (chosen.model !== current.model) current = (await changeModel(thread.id, chosen.model)).current
+      if (chosen.effort !== null && chosen.effort !== current.effort) current = (await changeEffort(thread.id, chosen.effort)).current
+    }
+    if (chosen.mode !== current.mode) await changeMode(thread.id, crypto.randomUUID(), chosen.mode)
+    void startCall(thread.id)
+    await navigate({ to: '/projects/$projectId/threads/$threadId', params: { projectId, threadId: thread.id }, replace: true })
+  }
+}
 
 /** Send from a draft: create the thread, set its planning anchor when the draft
  * has one, open its session, start the turn with the chosen settings, then replace the draft's URL
@@ -44,13 +79,7 @@ export function useFirstSend(projectId: string, harness: string, planId?: string
   }, [])
 
   return async (commandId: string, text: string, chosen: TurnSettings, images: PendingImage[], changed: () => void): Promise<string> => {
-    const request = {
-      title: DRAFT_TITLE, harness, ...(profile === undefined ? {} : { profile }),
-      ...(role === 'planner' ? {} : {
-        agent_role: role,
-        targets: [...targets].sort((a, b) => a.screen.id.localeCompare(b.screen.id)),
-      }),
-    }
+    const request = newThread(harness, profile, role, targets)
     create.current = attemptFor(create.current, request)
     const thread = await createThread(projectId, { ...request, command_id: create.current.commandId })
     await noteCompanionSend(thread.id)

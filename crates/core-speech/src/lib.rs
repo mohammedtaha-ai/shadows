@@ -1,11 +1,13 @@
 //! Speech: which provider hears the person and which one speaks to them. Audio passes
 //! through in memory only: it is never stored and never logged.
 mod error;
+mod live;
 mod model;
 mod remote;
 mod store;
 
 pub use error::SpeechError;
+pub use live::{LiveBriefing, LiveCall, LiveVoice, LiveVoiceOption};
 pub use model::{
     Speech, SpeechAudio, SpeechChoice, SpeechLanguage, SpeechProvider, SpeechProviderId,
     SpeechProviderInput, SpeechTest,
@@ -14,11 +16,13 @@ pub use remote::MAX_AUDIO_BYTES;
 
 use core_db::{CommandContext, Storage};
 use core_secrets::{Secrets, SecretsError};
+use live::LiveEndpoint;
 use remote::Endpoint;
 use std::sync::Arc;
 use store::SpeechStore;
 
 const KEY_NAME: &str = "SPEECH_API_KEY";
+const LIVE_SCOPE: &str = "speech/gemini";
 
 pub struct SpeechService {
     store: SpeechStore,
@@ -66,7 +70,66 @@ impl SpeechService {
             listen,
             listen_wav: listen == Some(SpeechProviderId::Minimax),
             speak,
+            live: live::voice(
+                self.store.live_voice().await?,
+                self.has_key(LIVE_SCOPE).await?,
+            ),
         })
+    }
+
+    /// The voice the person's live calls speak with.
+    pub async fn choose_live_voice(
+        &self,
+        command_id: String,
+        voice: String,
+    ) -> Result<Speech, SpeechError> {
+        if !live::known(&voice) {
+            return Err(SpeechError::Invalid("There is no such voice.".into()));
+        }
+        let command = CommandContext::user(
+            command_id,
+            "speech.live_voice",
+            serde_json::json!({ "voice": voice }),
+        );
+        self.store.choose_live_voice(command, voice).await?;
+        self.speech().await
+    }
+
+    pub async fn set_live_key(
+        &self,
+        command_id: String,
+        value: &str,
+    ) -> Result<Speech, SpeechError> {
+        self.secrets
+            .set_env(command_id, LIVE_SCOPE, KEY_NAME, value.trim())
+            .await?;
+        self.speech().await
+    }
+
+    pub async fn remove_live_key(&self, command_id: String) -> Result<(), SpeechError> {
+        self.secrets
+            .remove_env(command_id, LIVE_SCOPE, KEY_NAME)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn test_live(&self) -> Result<SpeechTest, SpeechError> {
+        self.live().await?.test().await
+    }
+
+    /// Opens a call the client joins with the pass it is given; the key stays here.
+    pub async fn open_live_call(&self, briefing: LiveBriefing) -> Result<LiveCall, SpeechError> {
+        let endpoint = self.live().await?;
+        let voice = live::voice(self.store.live_voice().await?, true).voice;
+        endpoint.open(&voice, briefing).await
+    }
+
+    async fn live(&self) -> Result<LiveEndpoint, SpeechError> {
+        let key = self
+            .key(LIVE_SCOPE)
+            .await?
+            .ok_or(SpeechError::LiveNotConfigured)?;
+        Ok(LiveEndpoint::new(key))
     }
 
     pub async fn save(
@@ -171,29 +234,35 @@ impl SpeechService {
             .into_iter()
             .find(|p| p.id == id)
             .unwrap_or_else(|| id.preset());
-        let key = if self.key_set(id).await? {
-            self.secrets
-                .resolve_env(&scope(id))
-                .await?
-                .into_iter()
-                .find(|(name, _)| name == KEY_NAME)
-                .map(|(_, value)| value)
-        } else {
-            None
-        };
+        let key = self.key(&scope(id)).await?;
         if id.needs_key() && key.is_none() {
             return Err(SpeechError::NotConfigured);
         }
         Ok(Endpoint::new(settings, key))
     }
 
-    /// Without a master key no key can be stored, and a keyless local server still works.
     async fn key_set(&self, id: SpeechProviderId) -> Result<bool, SpeechError> {
-        match self.secrets.list_env(&scope(id)).await {
+        self.has_key(&scope(id)).await
+    }
+
+    /// Without a master key no key can be stored, and a keyless local server still works.
+    async fn has_key(&self, scope: &str) -> Result<bool, SpeechError> {
+        match self.secrets.list_env(scope).await {
             Ok(entries) => Ok(entries.iter().any(|e| e.name == KEY_NAME)),
             Err(SecretsError::Unavailable) => Ok(false),
             Err(error) => Err(error.into()),
         }
+    }
+
+    async fn key(&self, scope: &str) -> Result<Option<String>, SpeechError> {
+        if !self.has_key(scope).await? {
+            return Ok(None);
+        }
+        let values = self.secrets.resolve_env(scope).await?;
+        Ok(values
+            .into_iter()
+            .find(|(name, _)| name == KEY_NAME)
+            .map(|(_, value)| value))
     }
 }
 

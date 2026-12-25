@@ -8,7 +8,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use shadows_core::{
-    CoreError, ErrorCode, Speech, SpeechChoice, SpeechProviderId, SpeechProviderInput, SpeechTest,
+    CoreError, ErrorCode, LiveCall, Speech, SpeechChoice, SpeechProviderId, SpeechProviderInput,
+    SpeechTest, ThreadId,
 };
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
@@ -165,4 +166,71 @@ pub(super) async fn speak_text(
         Body::from_stream(audio.chunks),
     )
         .into_response())
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct LiveVoiceChoice {
+    command_id: String,
+    voice: String,
+}
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(super) struct LiveCallRequest {
+    thread_id: ThreadId,
+}
+
+#[utoipa::path(put, path="/api/speech/live/voice", tag="speech", request_body=LiveVoiceChoice,
+    responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
+pub(super) async fn choose_live_voice(
+    State(s): State<AppState>,
+    EnvJson(b): EnvJson<LiveVoiceChoice>,
+) -> Result<Json<Speech>, Failure> {
+    Ok(Json(
+        s.core
+            .speech()
+            .choose_live_voice(b.command_id, b.voice)
+            .await?,
+    ))
+}
+
+#[utoipa::path(put, path="/api/speech/live/key", tag="speech", request_body=SpeechKey,
+    responses((status=200,body=Speech),(status=400,body=ErrorBody),(status=409,body=ErrorBody),
+        (status=503,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn set_live_key(
+    State(s): State<AppState>,
+    EnvJson(b): EnvJson<SpeechKey>,
+) -> Result<Json<Speech>, Failure> {
+    Ok(Json(
+        s.core.speech().set_live_key(b.command_id, &b.value).await?,
+    ))
+}
+
+#[utoipa::path(delete, path="/api/speech/live/key", tag="speech", params(SpeechKeyRemoval),
+    responses((status=204),(status=409,body=ErrorBody),(status=503,body=ErrorBody),
+        (status=500,body=ErrorBody)))]
+pub(super) async fn remove_live_key(
+    State(s): State<AppState>,
+    Query(q): Query<SpeechKeyRemoval>,
+) -> Result<StatusCode, Failure> {
+    s.core.speech().remove_live_key(q.command_id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(post, path="/api/speech/live/test", tag="speech",
+    responses((status=200,body=SpeechTest),(status=409,body=ErrorBody),(status=500,body=ErrorBody)))]
+pub(super) async fn test_live(State(s): State<AppState>) -> Result<Json<SpeechTest>, Failure> {
+    Ok(Json(s.core.speech().test_live().await?))
+}
+
+/// The answer holds a pass for this one call, so it is never cached.
+#[utoipa::path(post, path="/api/speech/live/calls", tag="speech", request_body=LiveCallRequest,
+    responses((status=200,body=LiveCall),(status=400,body=ErrorBody),(status=404,body=ErrorBody),
+        (status=409,body=ErrorBody),(status=502,body=ErrorBody)))]
+pub(super) async fn open_live_call(
+    State(s): State<AppState>,
+    EnvJson(b): EnvJson<LiveCallRequest>,
+) -> Result<Response, Failure> {
+    let call = s.core.open_live_call(&b.thread_id).await?;
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(call)).into_response())
 }

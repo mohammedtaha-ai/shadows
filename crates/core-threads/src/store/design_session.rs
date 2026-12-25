@@ -131,6 +131,16 @@ impl Threads {
             .collect()
     }
 
+    /// [`Self::latest_messages_in`], in a read of its own.
+    pub async fn latest_messages(
+        &self,
+        thread: &ThreadId,
+        limit: u32,
+    ) -> Result<Vec<crate::ThreadEntry>, crate::ThreadsError> {
+        let mut read = self.store.storage.reader().begin().await?;
+        Ok(Self::latest_messages_in(&mut read, thread, limit).await?)
+    }
+
     /// The newest `limit` messages anyone wrote in the conversation, oldest first.
     pub async fn latest_messages_in(
         conn: &mut Tx,

@@ -53,7 +53,7 @@ web ── thread, turn ── core-harness ── ACP ── shadows assistant 
 
 | Slice | What |
 |---|---|
-| 2 | A live call: a speech-to-speech model listens and speaks, and hands work to this engine. The provider is a choice; Gemini Live first, GPT-Live beside it |
+| 2 | Built: a live call with AYLUL, the Planner or the Designer. A speech-to-speech model listens and speaks, and hands work to the conversation's own agent. Gemini Live 1 is the voice; GPT-Live beside it is meant, not built (`crates/core-speech/src/live.rs`, `web/src/app/live/`) |
 | 3 | Memory the person reads, corrects and deletes; planning an idea into a brief that goes to the Planner on the person's yes |
 | 4 | The desktop's browser: it looks on its own; sending, buying and deleting ask |
 | 5 | Making agents and handing them work |

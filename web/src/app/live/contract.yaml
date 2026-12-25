@@ -1,0 +1,8 @@
+module: web/src/app/live
+owns: The live call - one voice for each window, its sound, its socket and the agent it speaks for.
+rules:
+  - The voice is a fast model at the provider; the work is done by the conversation's own agent, asked through the same queue a typed message uses.
+  - The key never reaches the client - Core opens the call and hands over a pass for that call alone.
+  - Tools let the voice ask, look, stop and answer a question's choice. Approving a plan and allowing a tool are not among them.
+  - The call belongs to the window, not to a page, and goes on while the person looks elsewhere.
+  - Words of the call are shown while it lasts and are kept nowhere.

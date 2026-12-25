@@ -22,7 +22,7 @@ import { roleModelOf, roleModelsQuery } from '@/api/role-models'
 import { ErrorLine } from '../error-line'
 import { forgetUnsent } from '../unsent'
 import { draftSession } from './draft-session'
-import { useFirstSend } from './first-send'
+import { useFirstCall, useFirstSend } from './first-send'
 import { AYLUL_HARNESS, CliMenu } from './cli-picker'
 import { Composer } from './composer'
 import { DEFAULT_HARNESS } from './conversation'
@@ -118,6 +118,7 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
     : undefined
   const place = `new.${profile ?? projectId}${initialDesign === undefined ? '' : JSON.stringify(initialDesign)}`
   const draft = useFirstSend(projectId, harness, role === 'planner' ? planId : undefined, profile, selectedAnchor, role, targets, () => forgetUnsent(place))
+  const call = useFirstCall(projectId, harness, profile, role, targets)
   function chooseRole(next: string) {
     if (role === next) return
     if (next !== 'planner' && (planId || anchor)) {
@@ -231,7 +232,8 @@ function Draft({ initialDesign, projectId, planId, profile, provider, defaultMod
       )}
       <Composer
         agentRole={role}
-        to={{ draft, place, planId: role === 'planner' ? planId : undefined, selectableModels: profile !== undefined || (models?.length ?? 0) > 0, draftModels: models }}
+        // A plan or a place on the map is part of the first message, so such a draft starts with one.
+        to={{ draft, place, call: planId === undefined && selectedAnchor === undefined ? call : undefined, planId: role === 'planner' ? planId : undefined, selectableModels: profile !== undefined || (models?.length ?? 0) > 0, draftModels: models }}
         harness={harness}
         harnessLabel={label}
         session={session}

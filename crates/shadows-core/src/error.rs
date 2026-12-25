@@ -485,7 +485,9 @@ impl From<core_speech::SpeechError> for CoreError {
         use core_speech::SpeechError;
         let code = match &error {
             SpeechError::Invalid(_) => ErrorCode::InvalidCommand,
-            SpeechError::NotConfigured => ErrorCode::SpeechNotConfigured,
+            SpeechError::NotConfigured | SpeechError::LiveNotConfigured => {
+                ErrorCode::SpeechNotConfigured
+            }
             SpeechError::Provider(_) => ErrorCode::SpeechProviderFailed,
             SpeechError::Secrets(_) | SpeechError::Storage(_) => {
                 return match error {
