@@ -36,7 +36,7 @@ export const workflowsMessages = defineMessages({
     tablesAndScreens: 'Tables and screens',
     acceptance: 'Acceptance',
     acceptanceProgress: 'Acceptance progress',
-    acceptanceReason: 'Planned: docs/core/future.md, "Acceptance ticks"',
+    acceptanceReason: 'How many of these are met is not counted here yet.',
     waitsForNames: 'waits for {names}',
     // Graph nodes, edges and legend
     legendThenWaits: 'then: phase order · waits for: phase prerequisite',
@@ -184,7 +184,7 @@ export const workflowsMessages = defineMessages({
     tablesAndScreens: 'الجداول والشاشات',
     acceptance: 'معايير القبول',
     acceptanceProgress: 'تقدّم القبول',
-    acceptanceReason: 'مخطَّط: docs/core/future.md، "Acceptance ticks"',
+    acceptanceReason: 'لا يُحسب هنا بعد كم تحقّق منها.',
     waitsForNames: 'تنتظر {names}',
     legendThenWaits: 'ثم: ترتيب المراحل · تنتظر: متطلب المرحلة',
     legendNeeds: 'تحتاج: تبدأ بعد',

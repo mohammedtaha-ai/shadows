@@ -209,7 +209,7 @@ function ConnectionRow({ connection, projects, onRevoked }: {
             {t('editProjects')}
           </Button>
           <Button type="button" size="sm" variant="ghost" disabled={!!edit || revoke.isPending}
-            aria-label={t('revokeConnection', { id: connection.id })} onClick={() => {
+            aria-label={t('revokeConnection', { name: connection.name ?? t('unnamed') })} onClick={() => {
               pending.current = attemptFor(pending.current, { revoke: connection.id })
               revoke.mutate(pending.current.commandId)
             }}>{t('revoke')}</Button>
