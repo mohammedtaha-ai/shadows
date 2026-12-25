@@ -2,6 +2,7 @@
 use crate::CheckedCommit;
 use crate::git::Git;
 use crate::no_test::Runner;
+use crate::place::Ground;
 use crate::recheck_live::LiveRow;
 use crate::scope::Scope;
 use crate::store::{Continued, checks::Finished};
@@ -11,6 +12,7 @@ use code_record::VerdictOutcome;
 use core_db::Storage;
 use core_plans::{FileAction, Plan, TaskCheck, TaskContract};
 use core_projects::ProjectId;
+use core_threads::ThreadId;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -187,22 +189,37 @@ pub(crate) enum CheckFor<'a> {
     },
     /// A check a divided task kept, once its parts are done.
     Closing { plan: &'a Plan, task: u32 },
+    /// An accepted result combined with others before it enters the person's branch. Nothing is
+    /// recorded: whoever combined them gets the answer.
+    Combined(&'a Attempt),
 }
 
 impl CheckFor<'_> {
     fn project(&self) -> &ProjectId {
         match self {
-            Self::Attempt(attempt) | Self::Recheck { attempt, .. } => &attempt.project_id,
+            Self::Attempt(attempt) | Self::Recheck { attempt, .. } | Self::Combined(attempt) => {
+                &attempt.project_id
+            }
             Self::Closing { plan, .. } => &plan.project_id,
         }
     }
 
     fn task(&self) -> u32 {
         match self {
-            Self::Attempt(attempt) | Self::Recheck { attempt, .. } => attempt.task,
+            Self::Attempt(attempt) | Self::Recheck { attempt, .. } | Self::Combined(attempt) => {
+                attempt.task
+            }
             Self::Closing { task, .. } => *task,
         }
     }
+}
+
+/// One check of an attempt on a folder that is not its own, and what it came to.
+pub(crate) struct Ran {
+    /// The task the check belongs to: the attempt's own, or one it uses.
+    pub(crate) task: u32,
+    pub(crate) check: TaskCheck,
+    pub(crate) result: Finished,
 }
 
 /// Where a confirmation in progress stands, as only this process knows it.
@@ -452,9 +469,30 @@ impl Runs {
         }
     }
 
-    pub(crate) async fn wait_for_quiet(&self, work: &CheckFor<'_>) -> Result<(), RunsError> {
+    /// The executor threads whose turns can change the files `work` is checked on: every one
+    /// that shares the project's folder, only its own in a folder of its own, and none in one
+    /// made for the check. With `ended`, those of past attempts too.
+    async fn writers_on(
+        &self,
+        work: &CheckFor<'_>,
+        ground: &Ground,
+        ended: bool,
+    ) -> Result<Vec<ThreadId>, RunsError> {
+        match work {
+            _ if ground.shared && ended => self.inner.store.executor_threads(work.project()).await,
+            _ if ground.shared => self.inner.store.quiet_threads(work.project()).await,
+            CheckFor::Attempt(attempt) => Ok(vec![attempt.thread_id.clone()]),
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    pub(crate) async fn wait_for_quiet(
+        &self,
+        work: &CheckFor<'_>,
+        ground: &Ground,
+    ) -> Result<(), RunsError> {
         // Named on each pass, so a read names the executor busy now.
-        while let Some(task) = self.executor_busy(work.project()).await? {
+        while let Some(task) = self.executor_busy(work, ground).await? {
             if let CheckFor::Attempt(attempt) = work {
                 self.set_live(&attempt.id, Live::Quiet(task));
             }
@@ -463,12 +501,13 @@ impl Runs {
         Ok(())
     }
 
-    /// The task, when it is known, of an executor whose turn runs in the project now.
-    pub(crate) async fn executor_busy(
+    /// The task, when it is known, of an executor whose turn can change the checked files now.
+    async fn executor_busy(
         &self,
-        project: &ProjectId,
+        work: &CheckFor<'_>,
+        ground: &Ground,
     ) -> Result<Option<Option<u32>>, RunsError> {
-        for thread in self.inner.store.quiet_threads(project).await? {
+        for thread in self.writers_on(work, ground, false).await? {
             // The owner's one-row check, not the thread's whole history.
             if self.inner.operations.thread_is_busy(&thread).await? {
                 return Ok(Some(self.inner.store.task_of_thread(&thread).await?));
@@ -477,13 +516,14 @@ impl Runs {
         Ok(None)
     }
 
-    pub(crate) async fn overlapped(
+    async fn overlapped(
         &self,
-        project: &ProjectId,
+        work: &CheckFor<'_>,
+        ground: &Ground,
         start: &str,
         end: &str,
     ) -> Result<bool, RunsError> {
-        for thread in self.inner.store.executor_threads(project).await? {
+        for thread in self.writers_on(work, ground, true).await? {
             let operations = self
                 .inner
                 .turns
@@ -548,26 +588,117 @@ impl Runs {
             return self.after_checks(attempt).await;
         }
         let work = CheckFor::Attempt(attempt);
-        self.wait_for_quiet(&work).await?;
+        let ground = match self.ground_of(attempt).await {
+            Ok(ground) => ground,
+            // Nothing can be checked in a folder that is gone, and the judge is told all the same.
+            Err(RunsError::Workspace(error)) => {
+                tracing::warn!(attempt = %attempt.id, %error, "runs.checks_have_no_folder");
+                self.notify(attempt).await?;
+                return self.inner.store.mark_notice_sent(&attempt.id).await;
+            }
+            Err(error) => return Err(error),
+        };
+        self.wait_for_quiet(&work, &ground).await?;
         self.set_live(&attempt.id, Live::Lock);
         let lock = self.checking_lock(&attempt.project_id).await;
         let held = lock.lock().await;
         let holding = self.hold_checks(&attempt.project_id, Holder::Task(attempt.task));
-        self.wait_for_quiet(&work).await?;
+        self.wait_for_quiet(&work, &ground).await?;
         self.set_live(&attempt.id, Live::Running);
         for (task, ordinal, check) in checks {
-            let result = self.run_check(&work, task, ordinal, &check).await?;
+            let result = self
+                .run_check(&work, &ground, task, ordinal, &check)
+                .await?;
             self.inner
                 .store
                 .finish_check(&attempt.id, task, &check.id, result)
                 .await?;
         }
         if let Some(contract) = contract {
-            self.check_contract(attempt, &contract).await?;
+            self.check_contract(attempt, &ground, &contract).await?;
         }
         drop(holding);
         drop(held);
         self.after_checks(attempt).await
+    }
+
+    /// Runs every check `attempt` must pass on `folder`, a checkout of its result combined with
+    /// others, under the project's checking lock. Answers what each came to and records none.
+    pub(crate) async fn checks_on(
+        &self,
+        attempt: &Attempt,
+        folder: &Path,
+    ) -> Result<Vec<Ran>, RunsError> {
+        let ground = self.ground_at(&attempt.project_id, folder).await?;
+        let lock = self.checking_lock(&attempt.project_id).await;
+        let held = lock.lock().await;
+        let holding = self.hold_checks(&attempt.project_id, Holder::Task(attempt.task));
+        let work = CheckFor::Combined(attempt);
+        let mut ran = Vec::new();
+        for (task, ordinal, check) in self.inner.store.check_specs(&attempt.id).await? {
+            let result = self.run_check(&work, &ground, task, ordinal, &check).await;
+            let result = result?;
+            ran.push(Ran {
+                task,
+                check,
+                result,
+            });
+        }
+        if let Some(contract) = self.due_contract(attempt).await? {
+            let key = format!("combined:{}", attempt.id);
+            ran.push(Ran {
+                task: attempt.task,
+                check: Self::contract_check(),
+                result: self
+                    .verify_contract(&key, attempt, attempt.task, &ground, &contract)
+                    .await?,
+            });
+        }
+        drop(holding);
+        drop(held);
+        Ok(ran)
+    }
+
+    /// The check Shadows runs itself, as a row names it.
+    fn contract_check() -> TaskCheck {
+        TaskCheck {
+            id: CONTRACT_CHECK.into(),
+            run: vec![],
+            folder: None,
+            timeout_secs: None,
+            proves: vec![],
+        }
+    }
+
+    /// What the code of `ground` holds of what `contract` promises, kept under `key`.
+    pub(crate) async fn verify_contract(
+        &self,
+        key: &str,
+        attempt: &Attempt,
+        task: u32,
+        ground: &Ground,
+        contract: &TaskContract,
+    ) -> Result<Finished, RunsError> {
+        let (record, project) = (&self.inner.code_record, &attempt.project_id);
+        let verdict = match ground.shared {
+            true => record.verify(key, project, task, contract).await,
+            false => {
+                record
+                    .verify_in(key, project, &ground.folder, task, contract)
+                    .await
+            }
+        };
+        let verdict = verdict.map_err(|e| RunsError::Unavailable(e.to_string()))?;
+        let outcome = Self::contract_outcome(verdict.outcome());
+        Ok(Finished {
+            outcome,
+            exit_code: None,
+            head: Git::at(&ground.folder).head().await,
+            output: verdict.lines(),
+            truncated: false,
+            proved_nothing: outcome == CheckOutcome::NotRun,
+            foreign_leftovers: false,
+        })
     }
 
     /// The attempt's own contract, when its `contract` check is due: at least
@@ -587,16 +718,11 @@ impl Runs {
     async fn check_contract(
         &self,
         attempt: &Attempt,
+        ground: &Ground,
         contract: &TaskContract,
     ) -> Result<(), RunsError> {
-        let check = TaskCheck {
-            id: CONTRACT_CHECK.into(),
-            run: vec![],
-            folder: None,
-            timeout_secs: None,
-            proves: vec![],
-        };
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let check = Self::contract_check();
+        let git = Git::at(&ground.folder);
         self.inner
             .store
             .start_check(
@@ -607,70 +733,54 @@ impl Runs {
                 git.head().await,
             )
             .await?;
-        let verdict = self
-            .inner
-            .code_record
-            .verify(
-                attempt.id.as_str(),
-                &attempt.project_id,
-                attempt.task,
-                contract,
-            )
-            .await
-            .map_err(|e| RunsError::Unavailable(e.to_string()))?;
-        let outcome = Self::contract_outcome(verdict.outcome());
-        let result = Finished {
-            outcome,
-            exit_code: None,
-            head: git.head().await,
-            output: verdict.lines(),
-            truncated: false,
-            proved_nothing: outcome == CheckOutcome::NotRun,
-            foreign_leftovers: false,
-        };
+        let (key, task) = (attempt.id.as_str(), attempt.task);
+        let result = self
+            .verify_contract(key, attempt, task, ground, contract)
+            .await?;
         self.inner
             .store
             .finish_check(&attempt.id, attempt.task, CONTRACT_CHECK, result)
             .await
     }
 
-    /// Runs `check` of `task` for `work`, under the project's checking lock, and answers what it
-    /// came to: only while no executor's turn runs, on a folder with nothing uncommitted in any
-    /// attempt's writes, again when a turn ran beside it, and inconclusive when it moved HEAD
-    /// or changed the working tree.
+    /// Runs `check` of `task` for `work` on `ground`, under the project's checking lock, and
+    /// answers what it came to: only while no turn runs that could change the files, on a folder
+    /// with nothing uncommitted in the writes of any attempt that shares it, again when a turn
+    /// ran beside it, and inconclusive when it moved HEAD or changed the working tree.
     pub(crate) async fn run_check(
         &self,
         work: &CheckFor<'_>,
+        ground: &Ground,
         task: u32,
         ordinal: usize,
         check: &TaskCheck,
     ) -> Result<Finished, RunsError> {
         let project = work.project();
-        let folder = self.folder(project).await?;
-        let git = Git::at(&folder);
+        let folder = &ground.folder;
+        let git = Git::at(folder);
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
         let own = match work {
-            CheckFor::Attempt(attempt) | CheckFor::Recheck { attempt, .. } => {
-                self.inner.store.writes(&attempt.id).await?
-            }
+            CheckFor::Attempt(attempt)
+            | CheckFor::Recheck { attempt, .. }
+            | CheckFor::Combined(attempt) => self.inner.store.writes(&attempt.id).await?,
             CheckFor::Closing { plan, task } => (plan.tasks.iter())
                 .find(|t| t.content.number == *task)
                 .map(|t| t.content.writes.clone())
                 .unwrap_or_default(),
         };
         let own = Scope::new(&own).map_err(RunsError::BadScope)?;
-        let scopes = self
-            .inner
-            .store
-            .attempt_writes(project)
-            .await?
+        let shared = match ground.shared {
+            true => self.inner.store.attempt_writes(project).await?,
+            false => Vec::new(),
+        };
+        let scopes = shared
             .iter()
             .map(|s| Scope::new(s).map_err(RunsError::BadScope))
             .collect::<Result<Vec<_>, _>>()?;
         // A divided task's own paths may be no attempt's.
         let watched = |path: &String| own.admits(path) || scopes.iter().any(|s| s.admits(path));
         for repetition in 0..3 {
-            self.wait_for_quiet(work).await?;
+            self.wait_for_quiet(work, ground).await?;
             let dirty = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;
             let leftovers: Vec<_> = dirty.iter().filter(|p| watched(p)).cloned().collect();
             let before = git.head().await;
@@ -689,8 +799,8 @@ impl Runs {
                         .await?;
                     None
                 }
-                // All of its rows began together.
-                CheckFor::Closing { .. } => None,
+                // All of its rows began together, or there is none.
+                CheckFor::Closing { .. } | CheckFor::Combined(_) => None,
             };
             if !leftovers.is_empty() {
                 let foreign = !leftovers.iter().any(|p| own.admits(p));
@@ -710,9 +820,12 @@ impl Runs {
             // What the check writes is Shadows' own work, not a change for the project's
             // Planner to explain (a regenerator a check runs rewrites its files). The hold
             // outlives the check briefly, since the watcher reports a write after its pause.
-            let claim = self.inner.code.hold_claiming(project, |_| true).await;
+            let claim = match ground.shared {
+                true => Some(self.inner.code.hold_claiming(project, |_| true).await),
+                false => None,
+            };
             let values = self.check_values(project).await;
-            let mut result = Self::execute_check(&folder, check, &values, live).await;
+            let mut result = Self::execute_check(folder, check, &values, live).await;
             tokio::spawn(async move {
                 tokio::time::sleep(CHECK_CLAIM_AFTER).await;
                 drop(claim);
@@ -721,7 +834,7 @@ impl Runs {
             result.head = git.head().await;
             let after = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;
             let after_hashes = git.hash(&after).await.map_err(RunsError::Unavailable)?;
-            if self.overlapped(project, &start, &end).await? {
+            if self.overlapped(work, ground, &start, &end).await? {
                 if repetition < 2 {
                     continue;
                 }
@@ -977,7 +1090,7 @@ impl Runs {
                 finish inside the task's writes, then commit and report as before. \
                 If nothing needs to change, report the same commit {sha}. {}",
                 core_plans::TaskLabel(attempt.task),
-                crate::COMMIT
+                Self::how_to_commit(attempt)
             );
             // A question's turn on this thread would make the return's turn fail to send:
             // wait for it to end under the lock `pump` sends under, so none starts before
@@ -991,21 +1104,20 @@ impl Runs {
                 drop(held);
                 tokio::time::sleep(Duration::from_secs(1)).await;
             };
-            let next = self
-                .inner
-                .store
-                .continue_attempt(
-                    &attempt.id,
-                    Continued {
-                        addition: prompt.clone(),
-                        start_head: Git::at(&self.folder(&attempt.project_id).await?)
-                            .head()
-                            .await,
-                        origin: AttemptOrigin::Checks,
-                        command_id: format!("checks-{}", attempt.id),
-                    },
-                )
-                .await;
+            let next = async {
+                let returned = Continued {
+                    addition: prompt.clone(),
+                    start_head: self.head_after(attempt).await?,
+                    origin: AttemptOrigin::Checks,
+                    command_id: format!("checks-{}", attempt.id),
+                    fingerprint: None,
+                };
+                self.inner
+                    .store
+                    .continue_attempt(&attempt.id, returned)
+                    .await
+            };
+            let next = next.await;
             drop(held);
             match next {
                 Ok(next) => {

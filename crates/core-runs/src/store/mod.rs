@@ -23,6 +23,7 @@ use std::sync::Arc;
 use sqlx::SqliteConnection;
 
 use crate::model::{Attempt, AttemptId, AttemptRange, AttemptState, Need, ProjectExecution};
+use crate::place::Place;
 use crate::scope::Scope;
 use crate::{Runs, RunsError};
 use core_db::{Actor, JournalEntry, Storage, StorageError};
@@ -31,6 +32,7 @@ use core_operations::OperationId;
 use core_plans::{Plan, Plans, TaskContent, WorkflowId};
 use core_projects::ProjectId;
 use core_threads::ThreadId;
+use core_workspaces::WorkspaceId;
 
 #[derive(sqlx::FromRow)]
 struct AttemptRow {
@@ -55,6 +57,10 @@ struct AttemptRow {
     origin: String,
     not_verified_json: Option<String>,
     range_json: Option<String>,
+    workspace_id: Option<String>,
+    mode: String,
+    mode_from: Option<String>,
+    unseen_json: Option<String>,
 }
 
 /// An accepted report, as the attempt keeps it.
@@ -142,12 +148,16 @@ pub(crate) struct NewAttempt {
     pub(crate) writes: Vec<String>,
     /// The commit HEAD named at Start; `None` on a branch with no commit.
     pub(crate) start_head: Option<String>,
+    pub(crate) place: Place,
 }
 
 /// What an addition asks the store to record on the attempt it begins.
 pub(crate) struct Continued {
     pub(crate) origin: crate::AttemptOrigin,
     pub(crate) command_id: String,
+    /// What the person's own command asked, so that its replay is told from another; none for
+    /// what an agent or Shadows begins. Theirs may take up a scope that was freed.
+    pub(crate) fingerprint: Option<String>,
     pub(crate) addition: String,
     /// The commit HEAD named when the addition was sent.
     pub(crate) start_head: Option<String>,
@@ -466,7 +476,8 @@ impl RunsStore {
                         });
                     }
                     Runs::admit_in(conn, &new.workflow, new.version, new.task).await?;
-                    Self::check_free(conn, &new).await?;
+                    let task = (&new.workflow, new.version, new.task);
+                    Self::check_free(conn, &new.project, task, &new.writes).await?;
                     let choice = Self::executor_choice_in(conn, &new.workflow, new.task)
                         .await?
                         .ok_or(RunsError::NoExecutorChoice)?;
@@ -486,13 +497,18 @@ impl RunsStore {
                     .bind(i64::from(new.task))
                     .fetch_one(&mut *conn)
                     .await?;
+                    let place = &new.place;
+                    if let Some(work) = &place.workspace {
+                        let folder = std::path::Path::new(&work.folder);
+                        core_threads::Threads::set_folder_in(conn, &thread, folder).await?;
+                    }
                     let id = AttemptId::generate();
                     sqlx::query(
                         "INSERT INTO run_attempts
                            (id, project_id, workflow_id, version, task, number, thread_id,
                             model, state, writes_json, started_at, command_id, fingerprint,
-                            start_head, harness, effort)
-                         VALUES (?,?,?,?,?,?,?,?,'running',?,?,?,?,?,?,?)",
+                            start_head, harness, effort, workspace_id, mode, mode_from, unseen_json)
+                         VALUES (?,?,?,?,?,?,?,?,'running',?,?,?,?,?,?,?,?,?,?,?)",
                     )
                     .bind(id.as_str())
                     .bind(new.project.as_str())
@@ -509,6 +525,13 @@ impl RunsStore {
                     .bind(&new.start_head)
                     .bind(&choice.harness)
                     .bind(&choice.effort)
+                    .bind(place.workspace.as_ref().map(|work| work.id.as_str()))
+                    .bind(place.mode.as_str())
+                    .bind(place.from.map(Self::word).transpose()?)
+                    .bind(match place.unseen.is_empty() {
+                        true => None,
+                        false => Some(serde_json::to_string(&place.unseen)?),
+                    })
                     .execute(&mut *conn)
                     .await?;
                     attempt_progress_in(conn, &id, Actor::system(), &ts).await?;
@@ -592,36 +615,40 @@ impl RunsStore {
 
     /// The busy and overlap checks of `begin_attempt`, read without writing:
     /// what Start would answer now. Only `begin_attempt`'s write decides.
-    pub async fn check_held(&self, new: &NewAttempt) -> Result<(), RunsError> {
+    pub async fn check_held(&self, plan: &Plan, content: &TaskContent) -> Result<(), RunsError> {
         let mut conn = self
             .storage
             .reader()
             .acquire()
             .await
             .map_err(StorageError::from)?;
-        Self::check_free(&mut conn, new).await
+        let task = (&plan.id, plan.version, content.number);
+        Self::check_free(&mut conn, &plan.project_id, task, &content.writes).await
     }
 
     /// An attempt holds its scope until `released_at`, whatever its state.
-    async fn check_free(conn: &mut SqliteConnection, new: &NewAttempt) -> Result<(), RunsError> {
+    async fn check_free(
+        conn: &mut SqliteConnection,
+        project: &ProjectId,
+        (workflow, version, task): (&WorkflowId, i64, u32),
+        wanted: &[String],
+    ) -> Result<(), RunsError> {
         let held: Vec<(i64, i64, String, String)> = sqlx::query_as(
             "SELECT task, version, workflow_id, writes_json FROM run_attempts
              WHERE project_id = ? AND released_at IS NULL ORDER BY started_at, id",
         )
-        .bind(new.project.as_str())
+        .bind(project.as_str())
         .fetch_all(&mut *conn)
         .await?;
-        let same = |(task, version, workflow, _): &(i64, i64, String, String)| {
-            *task == i64::from(new.task)
-                && *version == new.version
-                && workflow == new.workflow.as_str()
+        let same = |(held, at, of, _): &(i64, i64, String, String)| {
+            *held == i64::from(task) && *at == version && of == workflow.as_str()
         };
         if held.iter().any(same) {
             return Err(RunsError::TaskBusy);
         }
         for (task, _, _, writes) in &held {
             let writes: Vec<String> = serde_json::from_str(writes)?;
-            if Scope::may_overlap(&new.writes, &writes) {
+            if Scope::may_overlap(wanted, &writes) {
                 return Err(RunsError::Overlap {
                     task: u32::try_from(*task).unwrap_or(0),
                 });
@@ -656,7 +683,8 @@ impl RunsStore {
         let row: Option<AttemptRow> = sqlx::query_as(
             "SELECT id, project_id, workflow_id, version, task, number, thread_id,
                     operation_id, model, state, commit_sha, reason, started_at, ended_at,
-                    report, addition, origin, harness, effort, not_verified_json, range_json
+                    report, addition, origin, harness, effort, not_verified_json, range_json,
+                    workspace_id, mode, mode_from, unseen_json
                  FROM run_attempts WHERE id = ?",
         )
         .bind(id.as_str())
@@ -716,6 +744,13 @@ impl RunsStore {
         let state = AttemptState::parse(&row.state)
             .ok_or_else(|| StorageError::Constraint(format!("run_attempts.state {}", row.state)))?;
         Ok(Attempt {
+            workspace_id: row.workspace_id.map(WorkspaceId::from_recorded),
+            mode: Self::wire(row.mode)?,
+            mode_from: row.mode_from.map(Self::wire).transpose()?,
+            unseen: (row.unseen_json.as_deref())
+                .map(serde_json::from_str)
+                .transpose()?
+                .unwrap_or_default(),
             not_verified: (row.not_verified_json.as_deref())
                 .map(serde_json::from_str)
                 .transpose()?,
@@ -741,9 +776,74 @@ impl RunsStore {
             report: row.report,
             addition: row.addition,
             saved: None,
-            origin: serde_json::from_value(serde_json::Value::String(row.origin))
-                .map_err(|e| StorageError::Constraint(e.to_string()))?,
+            origin: Self::wire(row.origin)?,
         })
+    }
+
+    /// A column that keeps a value by the name it is served under.
+    fn wire<T: serde::de::DeserializeOwned>(text: String) -> Result<T, StorageError> {
+        serde_json::from_value(serde_json::Value::String(text))
+            .map_err(|error| StorageError::Constraint(error.to_string()))
+    }
+
+    /// The name `value` is served under, for the column `wire` reads.
+    fn word<T: serde::Serialize>(value: T) -> Result<String, StorageError> {
+        match serde_json::to_value(value)? {
+            serde_json::Value::String(word) => Ok(word),
+            other => Err(StorageError::Constraint(format!("{other} is not one word"))),
+        }
+    }
+
+    /// The folder of its own that the newest accepted commit of `task`, in any version of its
+    /// plan, was made in; none when that commit was made in the project's folder.
+    pub async fn accepted_in(
+        &self,
+        workflow: &WorkflowId,
+        task: u32,
+    ) -> Result<Option<Attempt>, RunsError> {
+        let mut read = self.snapshot().await?;
+        let mut newest: Option<(String, String)> = None;
+        for (workflow, task) in Self::copies_in(&mut read, workflow, task).await? {
+            let found: Option<(String, String)> = sqlx::query_as(
+                "SELECT started_at, id FROM run_attempts
+                 WHERE workflow_id=? AND task=? AND state='committed'
+                 ORDER BY started_at DESC, id DESC LIMIT 1",
+            )
+            .bind(workflow.as_str())
+            .bind(i64::from(task))
+            .fetch_optional(&mut *read)
+            .await?;
+            newest = newest.max(found);
+        }
+        let Some((_, id)) = newest else {
+            return Ok(None);
+        };
+        let attempt = Self::load(&mut read, &AttemptId::from_recorded(id)).await?;
+        Ok(Some(attempt).filter(|attempt| attempt.workspace_id.is_some()))
+    }
+
+    /// The folders of their own in which attempts of the project had a commit accepted, each
+    /// with the patterns its task may write.
+    pub async fn accepted_apart(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<(WorkspaceId, Vec<String>)>, RunsError> {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT DISTINCT workspace_id, writes_json FROM run_attempts
+             WHERE project_id=? AND state='committed' AND workspace_id IS NOT NULL
+             ORDER BY workspace_id, writes_json",
+        )
+        .bind(project.as_str())
+        .fetch_all(self.storage.reader())
+        .await?;
+        rows.into_iter()
+            .map(|(id, writes)| {
+                Ok((
+                    WorkspaceId::from_recorded(id),
+                    serde_json::from_str(&writes)?,
+                ))
+            })
+            .collect()
     }
 
     pub async fn set_operation(
@@ -979,7 +1079,8 @@ impl RunsStore {
 
     /// One write: `previous`, committed and still holding its scope, is
     /// released into a new `Running` attempt on the same thread carrying the
-    /// addition. Any other `previous` is `NotAwaiting`; a version that may no
+    /// addition. Any other `previous` is `NotAwaiting`, except that the person may
+    /// go on with one whose scope was freed, when nothing else holds it; a version that may no
     /// longer start work keeps its scope with `previous` and answers why.
     pub async fn continue_attempt(
         &self,
@@ -1000,64 +1101,95 @@ impl RunsStore {
                             return Self::load(conn, &AttemptId::from_recorded(id)).await;
                         }
                     }
-                    type Row = (i64, String, Option<String>, String, i64, String);
-                    let row: Option<Row> = sqlx::query_as(
-                        "SELECT task, state, released_at, workflow_id, version, project_id
-                         FROM run_attempts WHERE id = ?",
+                    let person = next.fingerprint.is_some();
+                    let (project, workflow, task) =
+                        Self::may_go_on_in(conn, &previous, person).await?;
+                    sqlx::query(
+                        "UPDATE run_attempts SET released_at = COALESCE(released_at, ?)
+                         WHERE id = ?",
                     )
+                    .bind(&ts)
                     .bind(previous.as_str())
-                    .fetch_optional(&mut *conn)
+                    .execute(&mut *conn)
                     .await?;
-                    let (task, state, released, workflow, version, project) =
-                        row.ok_or(RunsError::NotFound)?;
-                    if state != AttemptState::Committed.as_str() || released.is_some() {
-                        return Err(RunsError::NotAwaiting {
-                            task: u32::try_from(task).unwrap_or(0),
-                        });
-                    }
-                    let workflow = WorkflowId::from_recorded(workflow);
-                    let execution = Plans::execution_plan_in(conn, &workflow, version)
-                        .await
-                        .map_err(RunsError::from_plans)?;
-                    if let Some(refusal) = execution.refusal {
-                        return Err(refusal.into());
-                    }
-                    sqlx::query("UPDATE run_attempts SET released_at = ? WHERE id = ?")
-                        .bind(&ts)
-                        .bind(previous.as_str())
-                        .execute(&mut *conn)
-                        .await?;
                     let id = AttemptId::generate();
                     sqlx::query(
                         "INSERT INTO run_attempts
                            (id, project_id, workflow_id, version, task, number, thread_id,
                             model, state, writes_json, started_at, command_id, fingerprint,
-                            start_head, addition, origin, harness, effort)
+                            start_head, addition, origin, harness, effort,
+                            workspace_id, mode, mode_from, unseen_json)
                          SELECT ?, p.project_id, p.workflow_id, p.version, p.task,
                                 (SELECT MAX(o.number) + 1 FROM run_attempts o
                                  WHERE o.workflow_id = p.workflow_id
                                    AND o.version = p.version AND o.task = p.task),
                                 p.thread_id, p.model, 'running', p.writes_json, ?, ?,
-                                'amend', ?, ?, ?, p.harness, p.effort
+                                COALESCE(?, 'amend'), ?, ?, ?, p.harness, p.effort,
+                                p.workspace_id, p.mode, p.mode_from, p.unseen_json
                          FROM run_attempts p WHERE p.id = ?",
                     )
                     .bind(id.as_str())
                     .bind(&ts)
                     .bind(&next.command_id)
+                    .bind(&next.fingerprint)
                     .bind(&next.start_head)
                     .bind(&next.addition)
                     .bind(serde_json::to_value(next.origin)?.as_str().unwrap())
                     .bind(previous.as_str())
                     .execute(&mut *conn)
                     .await?;
-                    let project = ProjectId::from_recorded(project);
-                    let task = u32::try_from(task).unwrap_or(0);
                     attempt_progress_in(conn, &id, Actor::system(), &ts).await?;
                     Self::capture_in(conn, &id, (&project, &workflow, task), &ts).await?;
                     Self::load(conn, &id).await
                 })
             })
             .await
+    }
+
+    /// Whether the person may go on with the work of `previous` now, asked before anything of
+    /// it is moved.
+    pub async fn may_go_on(&self, previous: &AttemptId) -> Result<(), RunsError> {
+        let conn = self.storage.reader().acquire().await;
+        let mut conn = conn.map_err(StorageError::from)?;
+        Self::may_go_on_in(&mut conn, previous, true)
+            .await
+            .map(|_| ())
+    }
+
+    /// Whether the work of `previous` may go on in a new attempt: it was accepted, its version
+    /// may still start work, and it holds its scope, which the `person` may also take again.
+    async fn may_go_on_in(
+        conn: &mut SqliteConnection,
+        previous: &AttemptId,
+        person: bool,
+    ) -> Result<(ProjectId, WorkflowId, u32), RunsError> {
+        type Row = (i64, String, Option<String>, String, i64, String, String);
+        let row: Option<Row> = sqlx::query_as(
+            "SELECT task, state, released_at, workflow_id, version, project_id, writes_json
+             FROM run_attempts WHERE id = ?",
+        )
+        .bind(previous.as_str())
+        .fetch_optional(&mut *conn)
+        .await?;
+        let (task, state, released, workflow, version, project, writes) =
+            row.ok_or(RunsError::NotFound)?;
+        let task = u32::try_from(task).unwrap_or(0);
+        if state != AttemptState::Committed.as_str() || (released.is_some() && !person) {
+            return Err(RunsError::NotAwaiting { task });
+        }
+        let project = ProjectId::from_recorded(project);
+        let workflow = WorkflowId::from_recorded(workflow);
+        let execution = Plans::execution_plan_in(conn, &workflow, version)
+            .await
+            .map_err(RunsError::from_plans)?;
+        if let Some(refusal) = execution.refusal {
+            return Err(refusal.into());
+        }
+        if released.is_some() {
+            let writes: Vec<String> = serde_json::from_str(&writes)?;
+            Self::check_free(conn, &project, (&workflow, version, task), &writes).await?;
+        }
+        Ok((project, workflow, task))
     }
 
     pub async fn project_executions(
@@ -1100,7 +1232,8 @@ impl RunsStore {
         let rows: Vec<AttemptRow> = sqlx::query_as(
             "SELECT id, project_id, workflow_id, version, task, number, thread_id,
                     operation_id, model, state, commit_sha, reason, started_at, ended_at,
-                    report, addition, origin, harness, effort, not_verified_json, range_json
+                    report, addition, origin, harness, effort, not_verified_json, range_json,
+                    workspace_id, mode, mode_from, unseen_json
              FROM run_attempts
              WHERE workflow_id = ? AND version = ? AND task = ? ORDER BY number DESC",
         )

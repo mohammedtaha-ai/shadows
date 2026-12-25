@@ -11,8 +11,9 @@ use crate::model::{Attempt, AttemptRange, AttemptState, ReportedCheck};
 use crate::range::Range;
 use crate::scope::Scope;
 use crate::store::Reported;
-use crate::{Runs, RunsError};
+use crate::{AttemptOrigin, Runs, RunsError};
 use core_grants::{Grant, GrantKind};
+use core_workspaces::{Workspace, Writer};
 
 impl Runs {
     /// Accepts the commit `commit` as the work of the attempt `grant` belongs
@@ -82,7 +83,7 @@ impl Runs {
                 )
             })
             .collect();
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let git = Git::at(&self.folder_of(&attempt).await?);
         let (sha, range) = self.verify(&git, &attempt, commit.trim()).await?;
         let reported = Reported {
             commit: sha.clone(),
@@ -140,7 +141,13 @@ impl Runs {
             return Err(unknown());
         }
         let sha = git.commit(commit).await.ok_or_else(unknown)?;
-        let repeated = attempt.origin == crate::AttemptOrigin::Checks
+        if let Some(id) = &attempt.workspace_id {
+            let work = self.inner.workspaces.get(id).await?;
+            let range = self.verify_apart(git, attempt, &work, &sha).await?;
+            return Ok((sha, range));
+        }
+        let permission = self.grant_of(attempt).await?;
+        let repeated = attempt.origin == AttemptOrigin::Checks
             && self
                 .inner
                 .store
@@ -173,20 +180,18 @@ impl Runs {
         if !outside.is_empty() {
             return Err(RunsError::OutsideWrites { paths: outside });
         }
-        let binary: Vec<String> = changes
-            .into_iter()
-            .filter(|c| c.binary)
-            .map(|c| c.path)
-            .collect();
-        if !binary.is_empty() {
-            let plan = self.read_plan(&attempt.workflow_id).await?;
-            let refused: Vec<String> = (binary.into_iter())
-                .filter(|path| !Self::brings_binary(&plan, attempt.task, &prefix, path))
+        if let Some(grant) = permission {
+            let refused: Vec<String> = (changes.iter())
+                .map(|c| c.path.strip_prefix(&prefix).unwrap_or(&c.path))
+                .filter(|path| !grant.admits(path))
+                .map(str::to_string)
                 .collect();
             if !refused.is_empty() {
-                return Err(RunsError::BinaryFiles { paths: refused });
+                return Err(RunsError::OutsidePermission { paths: refused });
             }
         }
+        let binary = changes.into_iter().filter(|c| c.binary).map(|c| c.path);
+        self.no_binary(attempt, &prefix, binary.collect()).await?;
         // Left over, such a change would refuse the next Start of a task
         // with these writes.
         let dirty = self.dirty(git, &prefix, &matcher).await?;
@@ -202,11 +207,116 @@ impl Runs {
             writes: &matcher,
             reported: &reported,
             // The person and other attempts commit in the project folder too.
-            alone: false,
+            refused: &[],
         }
         .read(git)
         .await?;
         Ok((sha, range))
+    }
+
+    /// What `verify` asks of a commit in a folder of its own. It must be the last one of the
+    /// work's branch, since that is what the checks run on and what is accepted. What enters the
+    /// person's branch is the difference from the commit the work began at, so that is judged,
+    /// and a commit an earlier attempt left counts with it; what only the person wrote there is
+    /// theirs to answer for.
+    async fn verify_apart(
+        &self,
+        git: &Git,
+        attempt: &Attempt,
+        work: &Workspace,
+        sha: &str,
+    ) -> Result<AttemptRange, RunsError> {
+        let commit = || sha.to_string();
+        if git.branch().await.as_deref() != Some(work.branch.as_str()) {
+            return Err(RunsError::OffBranch {
+                branch: work.branch.clone(),
+            });
+        }
+        if !git.reaches("HEAD", sha).await {
+            return Err(RunsError::NotOnBranch { commit: commit() });
+        }
+        // A new attempt may find its task finished by the one before it; one that was asked for
+        // more, by the Planner or the person, has to bring something.
+        let asked = match (attempt.origin, &attempt.addition) {
+            (AttemptOrigin::Checks, _) | (_, None) => None,
+            (_, Some(_)) => self.inner.store.start_head(&attempt.id).await?,
+        };
+        for start in std::iter::once(work.base.clone()).chain(asked) {
+            if git.reaches(&start, sha).await {
+                return Err(RunsError::NotNew { commit: commit() });
+            }
+        }
+        if let Some(tip) = git.head().await.filter(|tip| tip != sha) {
+            return Err(RunsError::NotTip {
+                commit: commit(),
+                tip,
+            });
+        }
+        let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
+        let writes = self.inner.store.writes(&attempt.id).await?;
+        let matcher = Scope::new(&writes).map_err(RunsError::BadScope)?;
+        let changes = self.inner.workspaces.changes(&work.id).await?;
+        if changes.files.is_empty() {
+            return Err(RunsError::EmptyCommit { commit: commit() });
+        }
+        let agents: Vec<_> = (changes.files.into_iter())
+            .filter(|file| file.writers != [Writer::Person])
+            .map(|written| written.file)
+            .collect();
+        let outside: Vec<String> = (agents.iter())
+            .filter(|file| !matcher.admits_under(&prefix, &file.path))
+            .map(|file| file.path.clone())
+            .collect();
+        let reported = self.inner.store.reported_elsewhere(attempt).await?;
+        let range = Range {
+            start: Some(&work.base),
+            result: sha,
+            prefix: &prefix,
+            writes: &matcher,
+            reported: &reported,
+            refused: &outside,
+        }
+        .read(git)
+        .await?;
+        if !outside.is_empty() {
+            return Err(RunsError::OutsideWrites { paths: outside });
+        }
+        let binary = agents.into_iter().filter(|file| file.added.is_none());
+        self.no_binary(attempt, &prefix, binary.map(|file| file.path).collect())
+            .await?;
+        let (dirty, left): (Vec<_>, Vec<_>) =
+            (changes.uncommitted.into_iter()).partition(|path| matcher.admits_under(&prefix, path));
+        let in_project = |path: String| match path.strip_prefix(&prefix) {
+            Some(path) => path.to_string(),
+            None => path,
+        };
+        if !dirty.is_empty() {
+            let paths = dirty.into_iter().map(in_project).collect();
+            return Err(RunsError::DirtyScope { paths });
+        }
+        if !left.is_empty() {
+            let paths = left.into_iter().map(in_project).collect();
+            return Err(RunsError::LeftOutside { paths });
+        }
+        Ok(range)
+    }
+
+    /// Refuses the binary files among `paths` that the task has no business bringing.
+    async fn no_binary(
+        &self,
+        attempt: &Attempt,
+        prefix: &str,
+        mut paths: Vec<String>,
+    ) -> Result<(), RunsError> {
+        if paths.is_empty() {
+            return Ok(());
+        }
+        let plan = self.read_plan(&attempt.workflow_id).await?;
+        paths.retain(|path| !Self::brings_binary(&plan, attempt.task, prefix, path));
+        match paths.is_empty() {
+            true => Ok(()),
+            false => Err(RunsError::BinaryFiles { paths }),
+        }
     }
 
     /// Whether `task` may commit the binary file `path`: a setup brings a scaffold, whose

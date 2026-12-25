@@ -3,6 +3,8 @@
 //! runs on `fake_acp`; `wait-for-release` holds its turn until a `release`
 //! file appears in the project folder. `live` runs the real adapter.
 
+#[path = "runs_attempts/apart.rs"]
+mod apart;
 #[path = "runs_attempts/carried_marks.rs"]
 mod carried_marks;
 #[path = "runs_attempts/changes.rs"]
@@ -187,7 +189,25 @@ async fn fixture_full(approve: bool, adapter: Option<Arc<ClaudeAdapter>>, title:
     fixture_with_codex(approve, adapter, title, None).await
 }
 
+/// The person allowed every task of both plans to write in the project's own folder, so its
+/// attempts work there.
 async fn fixture_with_codex(
+    approve: bool,
+    adapter: Option<Arc<ClaudeAdapter>>,
+    title: &str,
+    codex: Option<Arc<shadows_agent::codex::CodexProgram>>,
+) -> Fixture {
+    let f = fixture_unasked(approve, adapter, title, codex).await;
+    let target = WorkflowId::from_literal(TARGET);
+    let tasks = (1..=8).map(|task| (&f.workflow, 1, task));
+    for work in tasks.chain([(&target, 1, 2)]) {
+        shadows_core::testing::allow_direct(&f.core, &f.project, work).await;
+    }
+    f
+}
+
+/// Nobody chose where agents work, so each attempt gets a folder of its own.
+async fn fixture_unasked(
     approve: bool,
     adapter: Option<Arc<ClaudeAdapter>>,
     title: &str,
@@ -349,7 +369,15 @@ impl Fixture {
         std::fs::write(self.root.join("release"), b"").unwrap();
     }
 
+    /// Starts `task` in the project's own folder, which the person allowed for it.
     async fn start(&self, command: &str, task: u32) -> Result<Attempt, RunsError> {
+        let work = (&self.workflow, 1, task);
+        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
+        self.start_apart(command, task).await
+    }
+
+    /// Starts `task` in a folder of its own.
+    async fn start_apart(&self, command: &str, task: u32) -> Result<Attempt, RunsError> {
         let seed = self
             .core
             .runs()

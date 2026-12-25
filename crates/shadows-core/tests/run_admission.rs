@@ -264,6 +264,8 @@ impl Fixture {
             )
             .await;
         assert!(seed.is_ok() || matches!(seed, Err(RunsError::NotFound)));
+        let work = (&self.workflow, 1, task);
+        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
         self.core
             .runs()
             .start(command.into(), &self.workflow, 1, task)
@@ -279,6 +281,8 @@ impl Fixture {
         tokio::task::JoinHandle<Result<Attempt, RunsError>>,
         tokio::sync::oneshot::Sender<()>,
     ) {
+        let work = (&self.workflow, 1, task);
+        shadows_core::testing::allow_direct(&self.core, &self.project, work).await;
         let (reached, release) = self.core.runs().gate_admission_for_tests();
         let (core, workflow, command) = (
             self.core.clone(),
@@ -406,6 +410,34 @@ async fn missing_existing_inputs_refuse_start() {
         f.start("s2b", 2).await.unwrap().state,
         AttemptState::Running
     );
+    f.finish().await;
+}
+
+/// An agent in a folder of its own would not have what the person never committed.
+#[tokio::test]
+async fn a_required_file_nobody_committed_refuses_a_folder_of_its_own() {
+    let f = fixture().await;
+    let missing = vec!["core/gone.rs".to_string(), "missing/x.rs".to_string()];
+    for path in &missing {
+        let at = f.root.join(path);
+        std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+        std::fs::write(at, "here\n").unwrap();
+    }
+    let runs = f.core.runs();
+    runs.choose_executor_for_test(&f.workflow, 2, "claude-code", "fake-large", Some("high"))
+        .await
+        .unwrap();
+    let refused = runs.start("apart".into(), &f.workflow, 1, 2).await;
+    assert!(
+        matches!(&refused, Err(RunsError::UncommittedInput { paths }) if paths == &missing),
+        "{refused:?}"
+    );
+    assert_eq!(f.written().await, (0, 0));
+    git(&f.root, &["add", "--", "core/gone.rs", "missing/x.rs"]);
+    git(&f.root, &["commit", "-q", "-m", "what the task needs"]);
+    let started = runs.start("again".into(), &f.workflow, 1, 2).await.unwrap();
+    assert_eq!(started.state, AttemptState::Running);
+    assert!(started.workspace_id.is_some());
     f.finish().await;
 }
 

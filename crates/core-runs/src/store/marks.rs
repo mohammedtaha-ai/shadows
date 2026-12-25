@@ -93,8 +93,8 @@ pub struct DoneFacts {
     pub by: DoneBy,
     /// The code record's entry for the task, when it has a contract.
     pub record: Option<DoneRecord>,
-    /// Every plan of the project, so the recheck can tell which versions are superseded.
-    pub plans: Vec<core_plans::PlanId>,
+    /// What the recheck of a completed plan judges.
+    pub tasks: super::rechecks::DoneTasks,
 }
 
 /// A check due on an attempt, with its result once it finished.
@@ -267,7 +267,7 @@ impl RunsStore {
         reason: Option<String>,
         facts: DoneFacts,
     ) -> Result<super::Marked, RunsError> {
-        let DoneFacts { by, record, plans } = facts;
+        let DoneFacts { by, record, tasks } = facts;
         let (workflow, version, ts) = (plan.id.clone(), plan.version, Storage::now());
         self.storage
             .write_txn_as(move |conn| {
@@ -401,7 +401,7 @@ impl RunsStore {
                     // Only the mark that completes its plan version rechecks the project.
                     let recheck = if done && Self::plan_complete_in(conn, &plan).await? {
                         let cause = super::rechecks::RecheckCause::Mark(task);
-                        Self::begin_recheck_in(conn, &plan, &plans, cause, command_id).await?
+                        Self::begin_recheck_in(conn, &plan, &tasks, cause, command_id).await?
                     } else {
                         None
                     };

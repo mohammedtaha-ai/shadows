@@ -3,7 +3,7 @@
 //! The reported commit alone does not say what an attempt did: a commit before it stays on the
 //! branch as well. In the project's shared folder the person and other attempts commit in
 //! between, so a commit outside the task's writes is named to whoever judges, never refused. In
-//! a folder that is only this attempt's, it can be nobody else's and is refused.
+//! a folder of the attempt's own, one whose outside paths still stand in the result is refused.
 use crate::RunsError;
 use crate::git::Git;
 use crate::model::{AttemptRange, ChangedTest, FileChange, RangeCommit};
@@ -31,8 +31,9 @@ pub(crate) struct Range<'a> {
     pub(crate) writes: &'a Scope,
     /// The commits other work already answers for.
     pub(crate) reported: &'a [String],
-    /// Nobody but this attempt commits in this folder.
-    pub(crate) alone: bool,
+    /// The outside paths the result may not hold, in a folder nobody else commits in: the
+    /// commit that brought one is named and refused.
+    pub(crate) refused: &'a [String],
 }
 
 impl Range<'_> {
@@ -60,10 +61,14 @@ impl Range<'_> {
                 worked_on.extend(inside);
                 continue;
             }
-            if self.alone && !outside.is_empty() {
+            let refused: Vec<String> = (outside.iter())
+                .filter(|path| self.refused.contains(path))
+                .cloned()
+                .collect();
+            if !refused.is_empty() {
                 return Err(RunsError::CommitOutsideWrites {
                     commit: logged.commit,
-                    paths: outside,
+                    paths: refused,
                 });
             }
             if self.reported.contains(&logged.commit) || inside.len() + outside.len() == 0 {
@@ -245,7 +250,7 @@ mod tests {
             start: Option<&str>,
             result: &str,
             reported: &[String],
-            alone: bool,
+            refused: &[String],
         ) -> Result<AttemptRange, RunsError> {
             let writes = Scope::new(&["app/**".to_string()]).unwrap();
             let range = Range {
@@ -254,7 +259,7 @@ mod tests {
                 prefix: "",
                 writes: &writes,
                 reported,
-                alone,
+                refused,
             };
             range.read(&Git::at(&self.0)).await
         }
@@ -267,7 +272,8 @@ mod tests {
         let outside = repo.commit(&[("app/a.rs", "2"), ("other/b.rs", "1")]);
         let result = repo.commit(&[("app/a.rs", "3")]);
 
-        let refused = repo.read(Some(&start), &result, &[], true).await;
+        let standing = ["other/b.rs".to_string()];
+        let refused = repo.read(Some(&start), &result, &[], &standing).await;
         let error = refused.unwrap_err();
         assert_eq!(error.code(), "outside_writes");
         let text = error.to_string();
@@ -277,7 +283,7 @@ mod tests {
         );
         assert!(!text.contains("app/a.rs"), "{text}");
 
-        let shared = repo.read(Some(&start), &result, &[], false).await.unwrap();
+        let shared = repo.read(Some(&start), &result, &[], &[]).await.unwrap();
         assert_eq!(shared.commits.len(), 1);
         assert_eq!(shared.commits[0].commit, outside);
         assert_eq!(shared.commits[0].outside, ["other/b.rs"]);
@@ -294,7 +300,7 @@ mod tests {
         repo.git(&["merge", "-q", "--no-ff", "side", "-m", "merge"]);
         let result = repo.commit(&[("app/a.rs", "2")]);
 
-        let range = repo.read(Some(&start), &result, &[], false).await.unwrap();
+        let range = repo.read(Some(&start), &result, &[], &[]).await.unwrap();
         let outside: Vec<_> = (range.commits.iter())
             .filter(|commit| !commit.outside.is_empty())
             .map(|commit| commit.commit.clone())
@@ -309,7 +315,7 @@ mod tests {
         let first = repo.commit(&[("README.md", "1"), ("app/tests/a.rs", "1")]);
         let result = repo.commit(&[("app/tests/a.rs", "2")]);
 
-        let range = repo.read(None, &result, &[], false).await.unwrap();
+        let range = repo.read(None, &result, &[], &[]).await.unwrap();
         assert!(range.whole && range.start.is_none());
         assert_eq!(range.commits.len(), 1);
         assert_eq!(range.commits[0].commit, first);
@@ -324,7 +330,7 @@ mod tests {
         let result = repo.commit(&[("app/tests/a.rs", "2")]);
 
         let lost = "0123456789012345678901234567890123456789";
-        let range = repo.read(Some(lost), &result, &[], true).await.unwrap();
+        let range = repo.read(Some(lost), &result, &[], &[]).await.unwrap();
         assert!(!range.whole && range.commits.is_empty());
         assert_eq!(range.changed_tests.len(), 1);
     }
@@ -347,7 +353,7 @@ mod tests {
             ("app/a.rs", "2"),
         ]);
 
-        let range = repo.read(Some(&start), &result, &[], false).await.unwrap();
+        let range = repo.read(Some(&start), &result, &[], &[]).await.unwrap();
         let named: Vec<_> = (range.changed_tests.iter())
             .map(|test| (test.path.as_str(), test.change))
             .collect();

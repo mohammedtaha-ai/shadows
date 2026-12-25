@@ -39,7 +39,7 @@ Mohammed's, 2026-11-08, in conversation unless marked as the controller's call.
 |---|---|
 | D1 | A task whose `needs` links are not complete waits; its Start is disabled with the waiting task named. |
 | D2 | Independent tasks run **at the same time**, from the first release. This replaces the roadmap's "serial first, concurrency at Stage 8" and vision §6's "initial execution remains serial". |
-| D3 | Concurrent tasks run **in the same project folder**, not in separate worktrees. Their declared `writes` keep them apart. |
+| D3 | Concurrent tasks run **in the same project folder**, not in separate worktrees. Their declared `writes` keep them apart. On this branch a folder of its own is the default instead (§6). |
 | D4 | A test that fails because another task's code is missing is not the executor's fault. It is pending on that task (vision §3). |
 | D5 | The task opens on **its own page** with tabs: Details, Run, Diff, Report (mockup "A", chosen 2026-11-08). |
 | D6 | Each task stores its executor's CLI, model and effort. The Planner proposes them and Mohammed edits them on the task page. The latest saved choice is used at Start. Its lineage follows copied tasks across versions. A replacement starts without a choice. |
@@ -476,6 +476,11 @@ about 9 seconds while its turn still ran (report at 21:51:18, turn end 21:51:27 
 were done 50 seconds after Start, so waiting for a quiet project costs little.
 
 ## 6. Running together in one folder (D2, D3)
+
+**Changed on this branch, 2026-12-25; Mohammed has not reviewed it.** A task's agent works in a
+folder and branch of its own, and only a task the person permits works in the project's folder.
+[Work modes](../../elon-ux/work-modes-design.md) owns that decision; this section and §7 describe
+the project's folder, and what §7 asks of a commit is asked on the work's branch as well.
 
 - A task is **ready** when its plan version is Frozen, its `needs` links are complete, and no
   running task's `writes` intersects its own. Intersection is decided on the glob patterns,

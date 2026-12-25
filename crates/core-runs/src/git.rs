@@ -243,6 +243,12 @@ impl Git {
         self.commit("HEAD").await
     }
 
+    /// The branch checked out, or `None` when HEAD names a commit itself.
+    pub(crate) async fn branch(&self) -> Option<String> {
+        let out = self.run(&["symbolic-ref", "-q", "--short", "HEAD"]).await;
+        Some(String::from_utf8_lossy(&out.ok()?).trim().to_string())
+    }
+
     /// Reads only a blob at a validated commit and repository path, never the working tree.
     pub(crate) async fn blob(&self, commit: &str, path: &str) -> Result<Option<Vec<u8>>, String> {
         let object = format!("{commit}:{path}");
@@ -273,9 +279,19 @@ impl Git {
     /// for a root commit), a rename as both ends.
     pub(crate) async fn changes(&self, commit: &str) -> Result<Vec<Change>, String> {
         let parent = self.commit(&format!("{commit}^1")).await;
+        self.between(parent.as_deref(), commit).await
+    }
+
+    /// Every path that differs from commit `from` (from nothing) to `commit`, a rename as both
+    /// ends.
+    pub(crate) async fn between(
+        &self,
+        from: Option<&str>,
+        commit: &str,
+    ) -> Result<Vec<Change>, String> {
         let mut args = vec!["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id"];
-        let trees: Vec<&str> = match &parent {
-            Some(parent) => vec![parent.as_str(), commit],
+        let trees: Vec<&str> = match from {
+            Some(from) => vec![from, commit],
             None => vec!["--root", commit],
         };
         let statuses = {

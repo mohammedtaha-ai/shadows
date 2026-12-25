@@ -2,7 +2,7 @@
 # nothing of theirs by SQL. Database infrastructure: core-db, whose command record keeps the
 # done-mark commands, as every service's mutating commands are kept; globset is infrastructure
 # for pattern matching, the overlap rule itself is written here. Git runs through
-# shadows-process, one child per call in the project folder, never through a shell.
+# shadows-process, one child per call in the attempt's folder, never through a shell.
 # Owns the attempts at the tasks of an approved plan version: Start, Stop, the reported commit,
 # the scope an attempt holds while its session can still write, the person's done marks that
 # `needs` links wait for, and what a restart does with attempts it finds running.
@@ -16,6 +16,14 @@
 # start work and every task it needs is marked done, so a Draft or mark racing Start cannot
 # admit work from an older observation. Files on disk are observed by the preflight only:
 # they are not locked.
+#
+# An attempt works in a folder of its own (`workspace_id`, a Git worktree and branch that
+# core-workspaces makes and owns, one per task of a version), unless the person permits Direct
+# for that task: then, and for every attempt from before 0132, it works in the project's own
+# folder. `folder_of` answers which, for everything about one attempt; a folder that cannot be
+# made or is gone is an error, never the project's folder instead. In a folder of its own
+# nothing is lifted out and put back (saved_work): what an attempt leaves is committed on its
+# branch under the agent's name, and the person's edits there under theirs.
 #
 # The executor commits its own files with git and reports that commit with its account of
 # what it did (Mohammed, 2026-11-09). Runs checks the reported commit and records it; Runs
@@ -68,11 +76,12 @@ modules:
   scope.rs: task write-scope enforcement over Plans' WritePaths
   ready.rs: whether a task may start now
   ready_group.rs: the tasks the Planner may start together
-  git.rs: git calls in a project folder
+  git.rs: git calls in an attempt's folder
   init.rs: giving a project folder its repository
   planner.rs: the Planner's calls on its project's tasks
   start.rs: starting an attempt
-  amend.rs: carrying an attempt on with the Planner's addition
+  place.rs: the folder an attempt works in, with what is kept there when somebody stops writing
+  amend.rs: carrying an attempt on with the Planner's addition or the person's words
   brief.rs: reading the context an attempt was given
   checks.rs: confirming an attempt's task checks
   usage.rs: measuring the attempt's own turn
@@ -117,7 +126,12 @@ dependencies:
   turns: Turns sends the first turn and stops it, and queues the Planner's notice in the executor's name (Turns::queue_notice). plan_usage reads an attempt's own operation window (Turns::operations).
   threads: Threads creates the executor thread inside the Start write, and reads the executor's entries for a lessons record and a failed notice's last message; plan_usage reads the executor thread's recorded session (Threads::harness_session_id).
   grants: Grants revokes an interrupted attempt's grant at startup; an executor grant names the attempt's task. Grants::check_live_in rechecks a task question's grant inside a read RunsStore opens on the shared storage, and a conflict's grant inside the conflict's own write; no Grants SQL is in Runs.
-  projects: Projects names the folder git runs in.
+  projects: Projects names the project's own folder.
+  workspaces: >-
+    Workspaces says the mode a task works in (mode_for), makes its folder and branch (open), keeps
+    in commits what the agent or the person left there, and takes a finished work on (send_ready)
+    or back (send_back). Runs asks it for the folder of an attempt and never writes its tables.
+  project_environment: The saved setup runs once in a work's own folder before its first turn (ensure_setup_in).
   code_record: CodeRecord::verify compares the attempt's own contract with the code for the `contract` check, its verdict stored under the attempt id, and a recheck's under recheck:{attempt_id}, which each recheck replaces, so the table does not grow per batch; a done mark's record is written by CodeRecord::record_done_in and removed by forget_done_in with the mark's project inside put_mark's write; CodeRecord never calls Runs.
   code: Codebase answers a task question's language-server question (Codebase::lsp, Asker::Grant). Codebase lists the project's files, to leave secret and dependency files out of the first commit (Codebase::refresh_inventory and Codebase::inventory, asked with Asker::Grant), and answers which of a task's required files are absent (Codebase::missing_inputs, Asker::Grant); the same check refuses a conflict's evidence path outside the project or holding a secret, an absent path being evidence too.
   # A running attempt holds `Codebase::hold_claiming` of its project until its turn ends, so the project stays active; its claim is the attempt's `writes` through Runs' own `Scope::admits`, so a path inside them is the attempt's work and never another hold's change (the Planner's end-of-turn check), while a path outside them still reaches every hold. Each check Runs executes (a done mark's, a confirmation's or a recheck's) runs under its own `hold_claiming` of every path, kept 3 s past the check (the watcher's pause): what a check writes (a regenerator) is Shadows' own work and never a Planner's unnoted change (a_checks_own_writes_are_not_the_planners_changes).
@@ -137,6 +151,10 @@ shapes:
     saved: the SavedWork its end set aside, null when it left nothing or committed
     not_verified: what the executor said it did not verify, [] when it said nothing is left; null before a report and for one accepted before this was asked
     range: the AttemptRange read when the report was accepted; null as not_verified is
+    workspace_id: the work's own folder and branch in core-workspaces; null in the project's folder
+    mode: isolated, autonomous or direct, as it began; a later setting changes the next Start only. direct for every row from before 0132
+    mode_from: what the mode was set for; null for a row from before
+    unseen: the person's uncommitted files inside the task's writes that its folder does not hold, as Start saw them
   AttemptRange: "{ start, whole, commits: [RangeCommit], more_commits, changed_tests: [ChangedTest] }: start is HEAD where the work began (work_start: a checks return counts from the attempt it continues), null on a branch with no commit; whole false when the repository lost that commit, and then only the reported commit was read; commits are those after start but the reported one, oldest first, 20 at most, without any that an attempt at another task reported (left out again at each read); changed_tests are the tests (test_file.rs) this work touched that stood at start and are changed or gone, a new one never"
   RangeCommit: "{ commit, outside: [path], more_outside }: outside is what it changes beyond the task's writes, 20 at most; empty for a commit inside them"
   ChangedTest: "{ path, change: FileChange (modified or deleted) }"
@@ -165,7 +183,7 @@ shapes:
   ExecutorChoice: "{ harness, model, effort, chosen_by, chosen_at }: the choice saved for a task"
   ReadyGroup: "{ workflow_id, version, tasks: [ReadyTask] }: tasks ascending by number, pairwise write-compatible; an observation, never a reservation"
   FileDiff: "{ path, added, removed, patch, hunks }: the patch cut at 2,000 lines with a marker; hunks (shadows-agent DiffHunk) read from the same patch before the cut, lines stopping at 2,000 in all, none for a binary file"
-  AttemptNotice: "{ workflow_id, version, task, title, attempt, attempt_id, model, outcome, commit, report, not_verified?, range?, reason, last_addition, left_files: Option<Vec<String>>, saved_files?: Vec<String> (cleaned paths only, also counted in the external author report), conflict?, checks? }: the card of an executor's notice; title is the task's or T{task}; report is the executor's report when committed, its last message (cut at 4,000 chars) when failed, else null; conflict, left out of an ordinary notice, is the TaskConflict as it stood when the conflict's notice was first resolved, outcome then its attempt_state"
+  AttemptNotice: "{ workflow_id, version, task, title, attempt, attempt_id, model, outcome, commit, report, not_verified?, range?, reason, last_addition, left_files: Option<Vec<String>>, kept_files?: Vec<String> (every file its work changed so far, kept in its own folder; left out for the project's folder), saved_files?: Vec<String> (cleaned paths only, also counted in the external author report), conflict?, checks? }: the card of an executor's notice; title is the task's or T{task}; report is the executor's report when committed, its last message (cut at 4,000 chars) when failed, else null; conflict, left out of an ordinary notice, is the TaskConflict as it stood when the conflict's notice was first resolved, outcome then its attempt_state"
   ConflictEvidence: "{ path, line: Option<u32>, summary }: a project-relative path, a one-based line or null, what it shows"
   ConflictInput: "{ command_id, expected, observed, evidence: [ConflictEvidence] }: deserialized from task_conflict's input"
   ConflictDelivery: "[pending, delivered, no_planner]: delivered is a durable enqueue on the Planner's conversation, not a reply; no_planner when the plan has no live Planner conversation"
@@ -185,7 +203,7 @@ shapes:
   TaskLesson: "{ workflow_id, version, task, title, attempts: [LessonAttempt], commands: [LessonCommand], stopped_by, plan_should_have_said, recorded_at }: the record a task leaves when it stops on the cap, stored as run_lessons.record_json; the two Planner fields null until it writes them. No route serves it"
   LessonAttempt: "{ number, addition, commit, report }: the chain from the Start to the stopped attempt, oldest first; addition is what was missing"
   LessonCommand: "{ command, status, error }: a ToolCall entry of kind execute on the executor's thread: its title, its card's status as its wire text and its error; no output is stored"
-  RunsError: [ReportedChecks, NotVerifiedMissing, CommitOutsideWrites, ChecksNotPassed, ChecksNotConfirmed, NothingCommitted, NotFrozen, Superseded, Archived, Waiting, TaskBusy, Overlap, NotGit, DirtyScope, SavedClash, MissingInput, InputUnavailable, AlreadyCommitted, UnknownCommit, NotOnBranch, NotNew, EmptyCommit, OutsideWrites, BinaryFiles, AlreadyGit, NoFolder, NotListed, NoExecutorChoice, ExecutorNotOffered, CatalogUnavailable, NotAwaiting, EmptyAddition, AdditionsSpent, NoLesson, EmptyLesson, CommandConflict, ContextNotRecorded, InvalidQuestion, QuestionTooLarge, InvalidConflict, ContractConflict, NotFound, BadScope, Unavailable, Grants, Code, Storage]
+  RunsError: [ReportedChecks, NotVerifiedMissing, CommitOutsideWrites, ChecksNotPassed, ChecksNotConfirmed, NothingCommitted, NotFrozen, Superseded, Archived, Waiting, TaskBusy, Overlap, NotGit, DirtyScope, SavedClash, MissingInput, InputUnavailable, AlreadyCommitted, UnknownCommit, NotOnBranch, NotNew, EmptyCommit, OutsideWrites, BinaryFiles, UncommittedInput, ResultsWaiting, NotTip, OffBranch, LeftOutside, OutsidePermission, PermissionEnded, OwnFolder, Workspace, AlreadyGit, NoFolder, NotListed, NoExecutorChoice, ExecutorNotOffered, CatalogUnavailable, NotAwaiting, EmptyAddition, AdditionsSpent, NoLesson, EmptyLesson, CommandConflict, ContextNotRecorded, InvalidQuestion, QuestionTooLarge, InvalidConflict, ContractConflict, NotFound, BadScope, Unavailable, Grants, Code, Storage]
   # InvalidQuestion (invalid_question): a selector, after or limit Plans refused. QuestionTooLarge
   # (question_too_large): the answer is over 64 KiB; nothing is cut, a narrower selector is asked
   # for. Grants (grant) and Code (code) carry the owner's own refusal, which adapters translate
@@ -196,7 +214,14 @@ shapes:
   # EmptyCommit (empty_commit): a reported commit changes no file; the attempt stays Running.
   # NotVerifiedMissing (not_verified_missing): a report that does not say what was not verified.
   # CommitOutsideWrites (outside_writes, as OutsideWrites): an earlier commit of the range
-  # changes paths outside writes in a folder that is only this attempt's; no caller asks so yet.
+  # changes paths outside writes in a folder that is only this attempt's.
+  # UncommittedInput (uncommitted_input, its paths): a required file is in the project's folder
+  # only as uncommitted work. ResultsWaiting (results_waiting, its tasks): a Direct Start needs
+  # results that are not in the project's folder yet. NotTip (not_tip), OffBranch (off_branch),
+  # LeftOutside (left_outside), OutsidePermission (outside_permission) and PermissionEnded
+  # (permission_ended) are report's. OwnFolder (own_folder): a tool of the project's folder
+  # asked by an executor that works in another. Workspace carries core-workspaces' refusal
+  # under that service's code: why a folder could not be made or used.
   # NothingCommitted (nothing_committed): an agent's done mark with no reason and no commit.
   # NoExecutorChoice (no_executor_choice): Start found no choice saved or inherited.
   # ExecutorNotOffered (executor_not_offered): the catalog refused the CLI, model or effort.
@@ -235,7 +260,13 @@ functions:
     check_holders for the project at the time of the read ({check, n}, {recheck, null}, or
     {check, null} with no holder); no entry (a restart, an early error) waits for no one
   check_results: '(attempt) -> Vec<CheckResult>; unknown attempt NotFound; reported outcomes apart from nullable Shadows outcomes; by_shadows true only for the `contract` row (CONTRACT_CHECK), as in a recheck notice''s CheckResults; own task first then used task and ordinal'
-  confirm: 'private: a committed attempt whose turn ended; waits for quiet, serializes per project, records commands, then returns a failed confirmation at most twice or notifies the Planner; a check inconclusive only for another attempt''s uncommitted files never returns; only the latest attempt acts'
+  place: 'private: (command, checked) -> Place; the mode is mode_for''s, read again by the write that begins the attempt; Direct is the project''s folder; otherwise the task''s work is opened on HEAD and the waiting results of the tasks it needs (stands_on), one that nobody has written in is made anew on them, and one that holds work stays on its older base, which the first prompt says. Its executor thread runs in that folder (Threads::set_folder_in, in the write that begins the attempt), the required files are looked for there, and the saved setup runs there once, before the turn'
+  keep_left: 'private: (attempt) once its session has ended: commits what it left in its own folder under the agent''s name; the person''s edits there are committed under theirs before the next turn (keep_person)'
+  send_result: 'private: (attempt) a done mark sends the work of its accepted attempt on (Workspaces::send_ready); a not-done mark takes it back when the person''s branch has not taken it (take_back_result)'
+  send_back: "(command, workflow, version, task, words) -> Attempt; the person's words to a finished work: its newest attempt must be committed in a folder of its own and its result not applied; the task is not done any more, and a new attempt goes on in the same session and folder with the words as its addition and origin start, so the Planner's three additions count anew"
+  stop_work: "(owner) stops the running attempt of the task that owns a work and answers once it has"
+  in_project_folder: "(grant) OwnFolder for an executor whose attempt has a folder of its own; code_where, code_outline, code_lsp and environment_run ask it first, and task_question answers code_error with the same words"
+  confirm: 'private: a committed attempt whose turn ended; waits for quiet (in a folder of its own only for its own executor), serializes per project, records commands, runs them in the attempt''s folder, then returns a failed confirmation at most twice or notifies the Planner; a check inconclusive only for another attempt''s uncommitted files never returns; only the latest attempt acts'
   new: "(storage, plans, harness, turns, operations, projects, threads, code, code_record) -> Runs; AppCore constructs the service; operations answers the quiet wait (Operations::thread_is_busy, one row per executor thread)"
   start: "(command, workflow, version, task) -> Attempt; a replay answers the first attempt before any check the plan's later state could fail, the same id with other input is CommandConflict; then checks: admit_in in one read snapshot (Archived, NotFrozen, Superseded from Plans::execution_plan_in, the task NotFound, BadScope, Waiting), then the folder: NotGit, DirtyScope when git lists a changed path inside writes unless last_ended qualifies; SavedClash first when the newest save of the task (newest_save) holds a file that cannot go back (look_at); admitted paths no save holds and the previous attempt number are carried into the first prompt, then required_inputs through Codebase::missing_inputs (MissingInput, InputUnavailable); then begin_attempt, one write that replays, runs admit_in again, then the busy and overlap check, then reads the nearest saved choice (NoExecutorChoice when absent) and inserts; the attempt records the commit HEAD names then (start_head); then restore_saved, before any session, whose files and attempt number the first prompt names; an attempt whose session or turn cannot start is recorded, so it is answered Failed with its reason, not refused; once the session opened it sends the turn only if the attempt is still Running (a Stop while the session opened found no turn to stop), and a Stop between that check and the turn's record stops the turn"
   required_inputs: "private: (content) -> paths; the exact files a rich contract reads, modifies or deletes, and its Existing uses' paths; a Create target, a reads pattern and a task without a contract require nothing"
@@ -251,7 +282,7 @@ functions:
   stop_for: "(grant, command_id, attempt) -> Attempt; unknown attempt NotFound; planner_plan of the attempt's version (a Thread or Project grant of its project, else NotFound); command run.stop schema 1, principal Thread/<grant thread> or Grant/<project grant id>, scope Attempt/<attempt>, fingerprint { attempt }: a replay answers the attempt as it stands, the same id with other input is CommandConflict; else stop_by(Planner or External), which owes no generic notice and settles the attempt's notice with nothing sent when its Stop moved it (so an author's wait does not count it pending), then the command recorded. MCP task_stop"
   conflict_for: "(grant, ConflictInput) -> TaskConflict; an Executor grant with a thread and scope, else NotFound; the attempt is executor_attempt of that thread and scope, never one the caller names; then the input normalized (trimmed texts, paths with forward slashes, no leading ./ or doubled slash, evidence order kept; InvalidConflict); Codebase::missing_inputs with Asker::Grant over the evidence paths (its refusal is Code; a missing path is accepted); then record_conflict, one write: Grants::check_live_in, the command (run.conflict schema 1, principal Executor/<thread>, scope Attempt/<attempt>, fingerprint of the normalized conflict) classified before any state (a replay writes nothing; other input is CommandConflict), an accepted conflict ContractConflict, Committed AlreadyCommitted, any other non-Running NotFound, then conflict_json, conflict_at and conflict_delivery pending with the command record. A new conflict calls notify while the attempt may still run; its failure leaves delivery pending and is logged. Answers conflict. MCP task_conflict"
   conflict: "(attempt) -> Option<TaskConflict>; unknown attempt NotFound; null for an attempt with no conflict. Reads only"
-  report: "(grant, commit, report, checks, not_verified) -> Attempt; the executor grant's attempt must be Running (Committed is AlreadyCommitted); not_verified absent is NotVerifiedMissing, its lines trimmed and blank ones dropped; then, in order: commit is a hex SHA git resolves to a commit (UnknownCommit), reachable from HEAD (NotOnBranch), not reachable from start_head (NotNew); changes at least one file (EmptyCommit with its full sha when Git::changes is empty); every path it changes against its first parent (a root commit against nothing, a rename as both ends) lies inside writes, a path outside the project folder outside them (OutsideWrites, all listed); none it adds or modifies is binary by git's numstat (BinaryFiles, all listed), except what brings_binary allows: a task titled Setup or \"Setup: ...\" (or a part of one), a task of a plan titled Setup, or a file the task's contract names; last, dirty finds nothing uncommitted inside writes (DirtyScope, all listed; a change outside writes does not refuse it). Then Range::read reads every commit since the start: in the shared project folder a commit outside writes that no attempt reported may be the person's own, so it is named in the attempt's range and refuses nothing; with alone, which no caller sets yet, it is CommitOutsideWrites. A refusal leaves the attempt Running. On acceptance the attempt becomes Committed with the full sha, the trimmed report, not_verified and the range; only a Running attempt with no conflict_json moves, in the record's own write; a report that loses to an accepted conflict, even one accepted after its preflight, is ContractConflict"
+  report: "(grant, commit, report, checks, not_verified) -> Attempt; the executor grant's attempt must be Running (Committed is AlreadyCommitted); not_verified absent is NotVerifiedMissing, its lines trimmed and blank ones dropped; then, in order: commit is a hex SHA git resolves to a commit (UnknownCommit), reachable from HEAD (NotOnBranch), not reachable from start_head (NotNew); changes at least one file (EmptyCommit with its full sha when Git::changes is empty); every path it changes against its first parent (a root commit against nothing, a rename as both ends) lies inside writes, a path outside the project folder outside them (OutsideWrites, all listed); none it adds or modifies is binary by git's numstat (BinaryFiles, all listed), except what brings_binary allows: a task titled Setup or \"Setup: ...\" (or a part of one), a task of a plan titled Setup, or a file the task's contract names; last, dirty finds nothing uncommitted inside writes (DirtyScope, all listed; a change outside writes does not refuse it). Then Range::read reads every commit since the start: in the shared project folder a commit outside writes that no attempt reported may be the person's own, so it is named in the attempt's range and refuses nothing; under a Direct permission a path it does not allow is OutsidePermission and an ended one PermissionEnded. In a folder of its own verify_apart asks instead: the work's branch is checked out (OffBranch), the commit is its last one (NotTip) and new since the work's base, for an addition since the attempt began (NotNew); what is judged is the difference from the base, less what only the person committed there: a path outside writes is CommitOutsideWrites with the commit that brought it, and any uncommitted file outside writes is LeftOutside. A refusal leaves the attempt Running. On acceptance the attempt becomes Committed with the full sha, the trimmed report, not_verified and the range; only a Running attempt with no conflict_json moves, in the record's own write; a report that loses to an accepted conflict, even one accepted after its preflight, is ContractConflict"
   init_git: "(grant) -> String; a Thread (Planner) or external Project grant, else NotFound; the folder from Projects (NoFolder when none); a folder inside any work tree, its own or a parent's, is AlreadyGit; then Codebase::refresh_inventory and Codebase::inventory page by page (prefix empty, limit 200, after the page's next), collecting every entry whose excluded_reason is secret or dependencies; a page Indexing or Missing, or InventoryStale after one fresh start from the first page, is NotListed, nothing written yet; then git init; Git::exclude appends one line per collected path to .git/info/exclude (`/` + the path, its backslash, star, question mark, brackets, bang and hash escaped by a backslash, a trailing `/` for a path that is a folder on disk, a link not followed); then Git::commit_all, git add -A and one commit `Initial commit` as Shadows <shadows@localhost> with --allow-empty, so an empty folder gets one; a git failure Unavailable; answers the full sha, writes no project file, logs runs.git_initialised with the commit and the number of paths left out"
   set_executor: "(command, workflow, version, task, input) -> ExecutorChoice; a person saves one choice through the shared write on the newest version, keeping the Settings command fingerprint and replaying older single-choice outcomes"
   set_executor_for: >-
@@ -669,7 +700,25 @@ obligations:
     tested_by: [failed_stop_or_close_keeps_the_scope]
   - rule: The Planner's task_stop ends an executor that does not end itself; a Planner or external grant of the project may.
     tested_by: [planner_can_stop_a_nonending_executor]
-  - rule: The end of an attempt takes out of the folder only what its own tool calls wrote or what was put back for it; every other changed file inside its writes, the person's edit among them, stays and is named to the Planner, in the attempt's saved work and on its files.
+  - rule: Two attempts at two tasks write the same file at once, each in its own folder, and the person's uncommitted edit of that file stays as it is; it refuses no Start except in Direct.
+    tested_by: [two_agents_write_one_file_at_once_and_the_persons_edit_stays, the_agent_writes_in_the_folder_of_its_work]
+  - rule: A folder that cannot be made refuses the Start with the reason, writes no attempt and spends no turn; nothing falls back to the project's folder.
+    tested_by: [a_folder_that_cannot_be_made_refuses_the_start]
+  - rule: What a stopped, failed or interrupted attempt left is committed on its own branch under the agent's name, what the person wrote there under theirs, and the next Start of the task goes on from both.
+    tested_by: [a_stopped_agents_files_stay_on_its_branch_for_the_next_start, a_restart_keeps_what_an_agent_left_and_sends_an_accepted_result_on]
+  - rule: A commit is accepted only as the last one of its own work's branch, with nothing outside the task's writes in what enters the person's branch.
+    tested_by: [a_commit_is_judged_on_the_branch_of_its_own_work]
+  - rule: Checks run in the folder of the work they judge, and one with a folder of its own waits for its own executor only.
+    tested_by: [the_checks_run_where_the_work_is_while_another_agent_works]
+  - rule: A task stands on the waiting results of the tasks it needs; marking one not done takes its result back.
+    tested_by: [a_task_stands_on_the_waiting_result_of_the_one_it_needs, a_task_not_done_after_all_takes_its_result_back]
+  - rule: The person's words send a finished work back to the same agent in its old session and folder.
+    tested_by: [the_persons_words_send_a_finished_work_back_to_its_agent]
+  - rule: An agent in the person's folder stops when the permission it stands on ends or is withdrawn.
+    tested_by: [a_permission_that_ends_stops_its_agent]
+  - rule: A tool that reads or runs the project's folder refuses an executor that works in another one, and says what to use instead.
+    tested_by: [a_tool_of_the_projects_folder_answers_only_who_works_there]
+  - rule: The end of an attempt in the project's folder takes out of it only what its own tool calls wrote or what was put back for it; every other changed file inside its writes, the person's edit among them, stays and is named to the Planner, in the attempt's saved work and on its files.
     tested_by: [a_stop_leaves_the_persons_edit_in_the_folder_and_names_it, a_start_after_a_stopped_attempt_continues_from_its_files]
   - rule: A conflict stop sets the executor's uncommitted files aside; nothing is lost or committed, and the next Start is not refused for them.
     tested_by: [conflict_keeps_uncommitted_files]

@@ -3,10 +3,10 @@
 //! answer without writing.
 use crate::model::{Need, StartAnswer};
 use crate::scope::Scope;
-use crate::store::{NewAttempt, RunsStore};
+use crate::store::RunsStore;
 use crate::{Runs, RunsError};
 use core_db::Tx;
-use core_plans::{LinkKind, Plan, Plans, TaskContent, TaskParent, WorkflowId};
+use core_plans::{Link, LinkKind, Plan, Plans, TaskContent, TaskLabel, TaskParent, WorkflowId};
 
 impl Runs {
     /// Whether Start may run now, by the same checks in the same order as
@@ -22,21 +22,7 @@ impl Runs {
                 plan: admitted,
                 content,
                 ..
-            }) => {
-                self.inner
-                    .store
-                    .check_held(&NewAttempt {
-                        command_id: String::new(),
-                        fingerprint: String::new(),
-                        project: admitted.project_id,
-                        workflow: plan.id.clone(),
-                        version: plan.version,
-                        task,
-                        writes: content.writes,
-                        start_head: None,
-                    })
-                    .await
-            }
+            }) => self.inner.store.check_held(&admitted, &content).await,
             Err(error) => Err(error),
         };
         let checked = match checked {
@@ -115,6 +101,38 @@ impl Runs {
         self.inner.store.needs(plan, task).await
     }
 
+    /// The links by which `task` waits for another, in their order.
+    fn needs_links(plan: &Plan, task: u32) -> impl Iterator<Item = &Link> {
+        (plan.links.iter()).filter(move |link| link.task == task && link.kind == LinkKind::Needs)
+    }
+
+    /// The tasks of the plan's own project that `task` needs, by version and number: a divided
+    /// one with its parts, which did what it no longer does itself.
+    pub(crate) fn needed_tasks(plan: &Plan, task: u32) -> Vec<(WorkflowId, u32)> {
+        let mut needed = Vec::new();
+        for link in Self::needs_links(plan, task) {
+            match &link.after {
+                TaskParent::Local(number) => {
+                    let parts = (plan.tasks.iter().map(|t| t.content.number))
+                        .filter(|n| TaskLabel(*n).part_of().is_some_and(|(of, _)| of == *number));
+                    let all = std::iter::once(*number).chain(parts);
+                    needed.extend(all.map(|number| (plan.id.clone(), number)));
+                }
+                TaskParent::Plan { .. } => {
+                    let reached = (plan.linked_tasks.iter())
+                        .find(|linked| !linked.incoming && linked.link == *link)
+                        .filter(|linked| linked.project_id.as_ref() == Some(&plan.project_id));
+                    if let Some(linked) = reached
+                        && let (Some(workflow), Some(preview)) = (&linked.workflow_id, &linked.task)
+                    {
+                        needed.push((workflow.clone(), preview.number));
+                    }
+                }
+            }
+        }
+        needed
+    }
+
     /// `needs`, as `tx` sees the marks. A link to another plan reads the mark
     /// of the version the link reaches, that plan's latest; one that reaches no
     /// task is never done.
@@ -124,11 +142,7 @@ impl Runs {
         task: u32,
     ) -> Result<Vec<Need>, RunsError> {
         let mut needs = Vec::new();
-        for link in plan
-            .links
-            .iter()
-            .filter(|link| link.task == task && link.kind == LinkKind::Needs)
-        {
+        for link in Self::needs_links(plan, task) {
             let need = match &link.after {
                 TaskParent::Local(number) => Need {
                     task: link.after.clone(),

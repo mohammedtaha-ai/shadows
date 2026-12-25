@@ -267,6 +267,7 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/ready.rs` | whether a task may start now | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/ready_group.rs` | the tasks the Planner may start together | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/start.rs` | starting an attempt | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/place.rs` | the folder an attempt works in | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/amend.rs` | carrying an attempt on with the Planner's addition | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/lessons.rs` | the record a task leaves when it stops on the cap | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/store/lessons.rs` | lessons records SQL | `crates/core-runs/contract.yaml` |

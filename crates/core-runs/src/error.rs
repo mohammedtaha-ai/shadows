@@ -63,6 +63,18 @@ pub enum RunsError {
     SavedClash { files: Vec<SavedClash> },
     #[error("the task's required files do not exist: {}", paths.join(", "))]
     MissingInput { paths: Vec<String> },
+    #[error(
+        "the task requires files that are in the project's folder only as uncommitted work, so \
+         an agent in a folder of its own would not have them: {}; commit them, then start again",
+        paths.join(", ")
+    )]
+    UncommittedInput { paths: Vec<String> },
+    #[error(
+        "this task would work in the person's folder, where the results of {} are not yet; \
+         accept them first, or let it work in a folder of its own",
+        tasks.iter().map(|task| TaskLabel(*task).to_string()).collect::<Vec<_>>().join(", ")
+    )]
+    ResultsWaiting { tasks: Vec<u32> },
     #[error("the task's required files cannot be checked: {0}")]
     InputUnavailable(String),
     #[error("this attempt already reported its commit")]
@@ -105,6 +117,38 @@ pub enum RunsError {
         paths.join(", ")
     )]
     BinaryFiles { paths: Vec<String> },
+    #[error(
+        "commit {commit} is not the last one on this work's branch, which is at {tip}; its \
+         checks run on the last one, so report that, with nothing after it"
+    )]
+    NotTip { commit: String, tip: String },
+    #[error(
+        "this work's folder is not on its own branch `{branch}`; switch it back with \
+         `git switch {branch}`, bring your commits to it, and report again"
+    )]
+    OffBranch { branch: String },
+    #[error(
+        "files outside the task's writes are changed and not committed: {}; put back what was \
+         there as it was, delete what you made, and report again",
+        paths.join(", ")
+    )]
+    LeftOutside { paths: Vec<String> },
+    #[error(
+        "the person let you write in their folder only at the paths they named, and the commit \
+         changes others: {}; take them out of the commit and report again",
+        paths.join(", ")
+    )]
+    OutsidePermission { paths: Vec<String> },
+    #[error(
+        "the person's permission to write in their folder has ended; change nothing more and \
+         end with what is left to do"
+    )]
+    PermissionEnded,
+    #[error(
+        "you work in a folder of your own, and this tool answers for the project's, which does \
+         not hold your changes; in your folder use your own file and search tools and your shell"
+    )]
+    OwnFolder,
     #[error("the project folder is already inside a git repository")]
     AlreadyGit,
     #[error("the project has no folder")]
@@ -162,8 +206,20 @@ pub enum RunsError {
     /// reach), which adapters translate as Codebase's error.
     #[error(transparent)]
     Code(#[from] codebase::CodebaseError),
+    /// Why the work's own folder cannot be made or used, with that service's code.
+    #[error(transparent)]
+    Workspace(core_workspaces::WorkspacesError),
     #[error(transparent)]
     Storage(#[from] StorageError),
+}
+
+impl From<core_workspaces::WorkspacesError> for RunsError {
+    fn from(error: core_workspaces::WorkspacesError) -> Self {
+        match error {
+            core_workspaces::WorkspacesError::Storage(error) => Self::Storage(error),
+            other => Self::Workspace(other),
+        }
+    }
 }
 
 impl RunsError {
@@ -187,7 +243,16 @@ impl RunsError {
             Self::DirtyScope { .. } => "dirty_scope",
             Self::SavedClash { .. } => "saved_clash",
             Self::MissingInput { .. } => "missing_input",
+            Self::UncommittedInput { .. } => "uncommitted_input",
+            Self::ResultsWaiting { .. } => "results_waiting",
             Self::InputUnavailable(_) => "input_unavailable",
+            Self::NotTip { .. } => "not_tip",
+            Self::OffBranch { .. } => "off_branch",
+            Self::LeftOutside { .. } => "left_outside",
+            Self::OutsidePermission { .. } => "outside_permission",
+            Self::PermissionEnded => "permission_ended",
+            Self::OwnFolder => "own_folder",
+            Self::Workspace(error) => error.code(),
             Self::AlreadyCommitted => "already_committed",
             Self::UnknownCommit { .. } => "unknown_commit",
             Self::NotOnBranch { .. } => "not_on_branch",
@@ -238,7 +303,10 @@ impl RunsError {
                 | Self::DirtyScope { .. }
                 | Self::SavedClash { .. }
                 | Self::MissingInput { .. }
+                | Self::UncommittedInput { .. }
+                | Self::ResultsWaiting { .. }
                 | Self::InputUnavailable(_)
+                | Self::Workspace(_)
                 | Self::BadScope(_)
         )
     }

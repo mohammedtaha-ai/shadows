@@ -14,7 +14,8 @@
 //! context each attempt was given, `question` an executor's question about
 //! its own attempt, `conflict` an executor's contract conflict, `start`,
 //! `stop`, `report`, `watch` and `recover` the transitions, `saved` the
-//! files an attempt left when it ended without a commit, `diff` the
+//! files an attempt left in the project's folder when it ended without a commit, `place`
+//! the folder an attempt works in and what is kept in one of its own, `diff` the
 //! reading of a commit, `range` the reading of every commit since the start,
 //! `test_file` which paths are tests, `no_test` the check that ran none.
 
@@ -34,6 +35,7 @@ mod message;
 mod model;
 mod no_test;
 mod notify;
+mod place;
 mod planner;
 mod question;
 mod range;
@@ -90,7 +92,9 @@ use core_plans::{Plans, PlansError, WorkflowId};
 use core_projects::{ProjectId, Projects, ProjectsError};
 use core_threads::{ThreadId, Threads};
 use core_turns::Turns;
+use core_workspaces::Workspaces;
 use store::RunsStore;
+use store::rechecks::DoneTasks;
 
 /// A committed attempt's commit, its saved contract and its `contract` verdict.
 type AttemptRecord = (
@@ -164,6 +168,8 @@ struct Inner {
     code_record: CodeRecord,
     /// The variables and secrets a check runs with.
     environment: project_environment::Environment,
+    /// The folder and branch each work has of its own, and the mode it starts in.
+    workspaces: Workspaces,
     /// Replaces the first prompt, so a test can script the fake adapter.
     prompt: Mutex<Option<String>>,
 }
@@ -188,6 +194,7 @@ impl Runs {
         code: Codebase,
         code_record: CodeRecord,
         environment: project_environment::Environment,
+        workspaces: Workspaces,
     ) -> Self {
         Self {
             inner: Arc::new(Inner {
@@ -209,6 +216,7 @@ impl Runs {
                 code,
                 code_record,
                 environment,
+                workspaces,
                 prompt: Mutex::new(None),
             }),
         }
@@ -420,24 +428,28 @@ impl Runs {
             ..CommandContext::user(command, "run.mark_done", input)
         };
         let facts = if done {
+            let plans = self.inner.plans.list(&plan.project_id, true).await;
+            let plans = plans.map_err(|e| RunsError::Unavailable(e.to_string()))?;
             store::marks::DoneFacts {
                 by,
                 record: self.done_record(&plan, task).await?,
-                plans: self
-                    .inner
-                    .plans
-                    .list(&plan.project_id, true)
-                    .await
-                    .map_err(|e| RunsError::Unavailable(e.to_string()))?
-                    .into_iter()
-                    .map(|listing| listing.plan_id)
-                    .collect(),
+                tasks: DoneTasks {
+                    plans: plans.into_iter().map(|listing| listing.plan_id).collect(),
+                    outside: self.not_in_project(&plan.project_id).await?,
+                },
             }
         } else {
+            // Before the mark: a result nobody stands behind must not enter the person's branch,
+            // and one that was taken back too early is sent again by the mark it still has.
+            self.take_back_result(&command.command_id, &plan, task)
+                .await?;
             store::marks::DoneFacts {
                 by,
                 record: None,
-                plans: vec![],
+                tasks: DoneTasks {
+                    plans: vec![],
+                    outside: vec![],
+                },
             }
         };
         let marked = self
@@ -451,6 +463,7 @@ impl Runs {
             self.release_after_mark(&attempt, &thread).await;
         }
         if done {
+            self.work_accepted(workflow, version, task).await;
             self.part_done(workflow, version, task).await;
         }
         if let Some(batch) = marked.recheck {
@@ -583,12 +596,14 @@ impl Runs {
 
     /// `left` are changed files in the task's writes that no save holds, there since attempt
     /// `left_by` ended and perhaps the person's; `earlier` is what became of the saved ones.
+    /// `told` is what the turn must know of its folder, a paragraph each.
     fn first_prompt(
         &self,
-        task: u32,
+        attempt: &Attempt,
         earlier: &saved::Earlier,
         left: &[String],
         left_by: Option<u32>,
+        told: &[String],
     ) -> String {
         self.inner
             .prompt
@@ -597,8 +612,11 @@ impl Runs {
             .clone()
             .unwrap_or_else(|| {
                 let mut prompt = FIRST_PROMPT
-                    .replace("{n}", &core_plans::TaskLabel(task).to_string())
-                    .replace("{commit}", COMMIT);
+                    .replace("{n}", &core_plans::TaskLabel(attempt.task).to_string())
+                    .replace("{commit}", Self::how_to_commit(attempt));
+                for note in told {
+                    prompt = format!("{prompt}\n{note}");
+                }
                 if let saved::Earlier::Skipped(save) = earlier {
                     prompt = format!("{prompt}\n{}", Self::told_of_skipped(save));
                 }

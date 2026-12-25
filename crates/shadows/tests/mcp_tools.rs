@@ -696,6 +696,7 @@ async fn task_start_status_matches_the_task_read() {
         .output()
         .unwrap();
     assert!(init.status.success(), "git init: {:?}", init.stderr);
+    shadows_core::testing::allow_direct(core, &l.app.project, (&workflow, 1, 1)).await;
 
     let runs = core.runs();
     runs.choose_executor_for_test(&workflow, 1, "claude-code", "fake-small", Some("high"))

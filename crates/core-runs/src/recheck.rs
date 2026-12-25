@@ -3,9 +3,10 @@
 use crate::checks::{CONTRACT_CHECK, CheckFor, Holder};
 use crate::git::Git;
 use crate::notify::NoticeIntent;
+use crate::place::Ground;
 use crate::store::author::AuthorRow;
 use crate::store::checks::Finished;
-use crate::store::rechecks::{Batch, ResultRow};
+use crate::store::rechecks::{Batch, DoneTasks, ResultRow};
 use crate::{
     Attempt, AttemptId, CheckOutcome, CheckResult, LastRecheck, ProjectRecheck, RecheckBegan,
     RecheckFailure, RecheckNotice, Runs, RunsError,
@@ -13,6 +14,7 @@ use crate::{
 use core_db::CommandContext;
 use core_grants::GrantId;
 use core_plans::{TaskCheck, WorkflowId, WrittenBy};
+use core_projects::ProjectId;
 use core_threads::ThreadId;
 use std::collections::{BTreeMap, HashMap};
 
@@ -67,10 +69,14 @@ impl Runs {
             "asker_grant": asker_grant.as_ref().map(|grant| grant.as_str().to_string()),
         });
         let command = CommandContext::user(command, "run.recheck", input);
+        let done = DoneTasks {
+            plans,
+            outside: self.not_in_project(&plan.project_id).await?,
+        };
         let (id, fresh) = self
             .inner
             .store
-            .ask_recheck(command, plan, plans, asker, asker_grant)
+            .ask_recheck(command, plan, done, asker, asker_grant)
             .await?;
         if let Some(batch) = id.clone().filter(|_| fresh) {
             let runs = self.clone();
@@ -155,11 +161,12 @@ impl Runs {
                     batch: id,
                     attempt: &attempt,
                 };
-                self.wait_for_quiet(&work).await?;
+                let ground = self.ground_of_project(&attempt.project_id).await?;
+                self.wait_for_quiet(&work, &ground).await?;
                 let lock = self.checking_lock(&attempt.project_id).await;
                 let held = lock.lock().await;
                 let holding = self.hold_checks(&attempt.project_id, Holder::Recheck);
-                self.wait_for_quiet(&work).await?;
+                self.wait_for_quiet(&work, &ground).await?;
                 // A command several tasks share (`go vet ./...`, `npm test`) runs once per
                 // batch: its passed or failed result stands for each row that names the
                 // same program, folder and timeout while HEAD has not moved. Rerunning a
@@ -173,13 +180,11 @@ impl Runs {
                         .await?;
                     let check: TaskCheck = serde_json::from_str(&row.run_json)?;
                     let key = (check.run.clone(), check.folder.clone(), check.timeout_secs);
-                    let head = Git::at(&self.folder(&attempt.project_id).await?)
-                        .head()
-                        .await;
+                    let head = Git::at(&ground.folder).head().await;
                     let reused = ran.get(&key).filter(|done| done.head == head).cloned();
                     let result = if check.id == CONTRACT_CHECK {
                         self.live_started(id, row.task, &attempt.id, &check.id);
-                        self.recheck_contract(id, &attempt, row.task, &check)
+                        self.recheck_contract(id, &attempt, &ground, row.task, &check)
                             .await?
                     } else if let Some(done) = reused {
                         self.inner
@@ -193,7 +198,7 @@ impl Runs {
                             batch: id,
                             attempt: &attempt,
                         };
-                        let done = self.run_check(&work, row.task, 0, &check).await?;
+                        let done = self.run_check(&work, &ground, row.task, 0, &check).await?;
                         if matches!(done.outcome, CheckOutcome::Passed | CheckOutcome::Failed) {
                             ran.insert(key, done.clone());
                         }
@@ -221,6 +226,7 @@ impl Runs {
         &self,
         id: &str,
         attempt: &Attempt,
+        ground: &Ground,
         task: u32,
         check: &TaskCheck,
     ) -> Result<Finished, RunsError> {
@@ -235,29 +241,20 @@ impl Runs {
             .await?
             .and_then(|(context, _)| context.task.contract)
             .ok_or_else(|| RunsError::Unavailable("the attempt has no contract".into()))?;
-        let verdict = self
-            .inner
-            .code_record
-            .verify(
-                &format!("recheck:{}", attempt.id.as_str()),
-                &attempt.project_id,
-                task,
-                &contract,
-            )
+        let key = format!("recheck:{}", attempt.id.as_str());
+        self.verify_contract(&key, attempt, task, ground, &contract)
             .await
-            .map_err(|e| RunsError::Unavailable(e.to_string()))?;
-        let outcome = Self::contract_outcome(verdict.outcome());
-        Ok(Finished {
-            outcome,
-            exit_code: None,
-            head: Git::at(&self.folder(&attempt.project_id).await?)
-                .head()
-                .await,
-            output: verdict.lines(),
-            truncated: false,
-            proved_nothing: outcome == CheckOutcome::NotRun,
-            foreign_leftovers: false,
-        })
+    }
+
+    /// The folders whose results the project's own folder does not hold, so a recheck there
+    /// says nothing of the tasks done in them.
+    pub(crate) async fn not_in_project(
+        &self,
+        project: &ProjectId,
+    ) -> Result<Vec<String>, RunsError> {
+        let works = self.inner.workspaces.list(project).await?.into_iter();
+        let outside = works.filter(|work| !Self::applied(work));
+        Ok(outside.map(|work| work.id.to_string()).collect())
     }
 
     async fn end_recheck(&self, batch: &Batch) -> Result<(), RunsError> {

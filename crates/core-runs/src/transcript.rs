@@ -15,7 +15,7 @@ impl Runs {
         call: &str,
     ) -> Result<Option<ToolCallDetail>, RunsError> {
         let attempt = self.inner.store.get(attempt).await?;
-        let cwd = match self.folder(&attempt.project_id).await {
+        let cwd = match self.ran_in(&attempt).await {
             Ok(path) => path,
             Err(RunsError::NotGit) => return Ok(None),
             Err(error) => return Err(error),

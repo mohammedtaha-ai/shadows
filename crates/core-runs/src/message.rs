@@ -127,6 +127,7 @@ impl Runs {
             .store
             .get(&AttemptId::from_recorded(message.attempt_id.clone()))
             .await?;
+        self.keep_person(&attempt).await?;
         self.inner
             .harness
             .open_executor(
@@ -211,6 +212,14 @@ impl Runs {
                 Err(error) => tracing::warn!(id=%message.id,%error,"runs.reply_read_failed"),
             }
             tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        // Asked to change nothing, it may have all the same.
+        match (self.inner.store)
+            .get(&AttemptId::from_recorded(message.attempt_id.clone()))
+            .await
+        {
+            Ok(attempt) => self.keep_left(&attempt).await,
+            Err(error) => tracing::warn!(id=%message.id,%error,"runs.keep_failed"),
         }
         self.notify_reply_logged(&message.id).await;
         if let Err(error) = self.close_if_idle(&message).await {

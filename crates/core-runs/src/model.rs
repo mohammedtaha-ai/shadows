@@ -5,6 +5,7 @@ use core_operations::OperationId;
 use core_plans::{TaskParent, WorkflowId};
 use core_projects::ProjectId;
 use core_threads::ThreadId;
+use core_workspaces::{Mode, SetFor, WorkOwner, WorkspaceId};
 
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, utoipa::ToSchema,
@@ -126,8 +127,11 @@ pub struct ReportedCheck {
 )]
 #[serde(rename_all = "snake_case")]
 pub enum AttemptOrigin {
+    /// A Start, or the person's own words on a finished work, which `addition` then holds.
     Start,
+    /// The Planner's addition.
     Planner,
+    /// Shadows, over checks that did not pass.
     Checks,
 }
 
@@ -285,6 +289,28 @@ pub struct Attempt {
     /// They stay listed after a later attempt got them back.
     #[schema(required)]
     pub saved: Option<SavedWork>,
+    /// The folder of its own it works in; null when it works in the project's folder.
+    #[schema(required)]
+    pub workspace_id: Option<WorkspaceId>,
+    /// The mode it started in, which no later setting changes.
+    pub mode: Mode,
+    /// What that mode was set for; null for an attempt from before there were modes.
+    #[schema(required)]
+    pub mode_from: Option<SetFor>,
+    /// The files inside the task's writes that held uncommitted work of the person when it
+    /// started, which it does not see. Always empty in the project's folder.
+    pub unseen: Vec<String>,
+}
+
+impl Attempt {
+    /// Whose work its workspace holds: its task's, whichever attempt works in it.
+    pub fn owner(&self) -> WorkOwner {
+        WorkOwner::Task {
+            workflow_id: self.workflow_id.to_string(),
+            version: self.version,
+            task: self.task,
+        }
+    }
 }
 
 /// What the commits after an attempt's start hold, up to the one it reported. An attempt Shadows
@@ -927,6 +953,10 @@ pub struct AttemptNotice {
     /// Uncommitted files left by a Stop or interruption; unknown when git failed.
     #[serde(default)]
     pub left_files: Option<Vec<String>>,
+    /// The files its work changed so far, all kept in its own folder, where the next attempt
+    /// goes on; left out of a notice of an attempt in the project's folder.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kept_files: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub checks: Vec<CheckResult>,
     pub workflow_id: WorkflowId,

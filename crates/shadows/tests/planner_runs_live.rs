@@ -106,6 +106,7 @@ async fn approved_task_with(app: &app::App, goal: &str) -> shadows_core::Workflo
         .approve_plan_for_test(&app::ctx("approve-1", "PlanApprove"), &v1, 1)
         .await
         .unwrap();
+    shadows_core::testing::allow_direct(&app.core, &app.project, (&v1, 1, 1)).await;
     v1
 }
 
@@ -588,6 +589,10 @@ async fn live_the_planner_sets_up_an_empty_folder() {
         )
         .await
         .unwrap();
+    for task in &setup.tasks {
+        let work = (&setup.id, setup.version, task.content.number);
+        shadows_core::testing::allow_direct(&app.core, &app.project, work).await;
+    }
 
     let run = "The Setup plan is approved. Run it.";
     let second = live::planner_turn_on(app, "live-setup-2", run, live::SUBSCRIPTION_MODEL).await;

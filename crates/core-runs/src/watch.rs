@@ -94,6 +94,8 @@ impl Runs {
             // A committed attempt waits, holding its scope, for the Planner's
             // judgment; a cancelled turn was Stop's, which released it.
             AttemptState::Committed => {
+                // Before a question or the person writes there, so each is named for their own.
+                self.keep_left(&now).await;
                 if told {
                     let runs = self.clone();
                     tokio::spawn(async move {

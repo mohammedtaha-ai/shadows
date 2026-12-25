@@ -96,6 +96,7 @@ async fn fixture() -> Fixture {
             .choose_executor_for_test(&workflow, task, "claude-code", "fake-large", Some("high"))
             .await
             .unwrap();
+        shadows_core::testing::allow_direct(&core, &project, (&workflow, 1, task)).await;
     }
     core.runs().set_first_prompt_for_tests("wait-for-release");
     Fixture {

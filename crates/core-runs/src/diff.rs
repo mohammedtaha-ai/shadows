@@ -3,6 +3,7 @@ use crate::git::Git;
 use crate::model::{AttemptFile, FileDiff};
 use crate::scope::Scope;
 use crate::{AttemptId, Runs, RunsError};
+use core_workspaces::WorkspaceId;
 use shadows_agent::events::{DiffHunk, DiffLine, DiffOp};
 
 /// A patch longer than this is cut, with a marker saying how much was left.
@@ -32,9 +33,12 @@ impl Runs {
             .await
             .map_err(RunsError::Unavailable)?;
         let Some(blob) = blob else {
-            if git
-                .changes(&commit)
-                .await
+            let base = self.result_base(attempt.workspace_id.as_ref()).await?;
+            let changes = match &base {
+                Some(base) => git.between(Some(base), &commit).await,
+                None => git.changes(&commit).await,
+            };
+            if changes
                 .map_err(RunsError::Unavailable)?
                 .iter()
                 .any(|change| change.path == file.path)
@@ -61,23 +65,35 @@ impl Runs {
         Ok(file)
     }
 
+    /// The commit that the result of work `id` differs from as it is judged and accepted; none
+    /// without a folder of its own, where a commit is read against the one before it.
+    pub(crate) async fn result_base(
+        &self,
+        id: Option<&WorkspaceId>,
+    ) -> Result<Option<String>, RunsError> {
+        Ok(match id {
+            Some(id) => Some(self.inner.workspaces.get(id).await?.base),
+            None => None,
+        })
+    }
+
     /// Each file of the attempt's commit with its counts and patch; nothing
-    /// for an attempt with no commit. A binary file counts no lines.
+    /// for an attempt with no commit. A binary file counts no lines. In a folder
+    /// of its own, everything the work holds at that commit.
     pub async fn diff(&self, attempt: &AttemptId) -> Result<Vec<FileDiff>, RunsError> {
         let attempt = self.inner.store.get(attempt).await?;
         let Some(commit) = attempt.commit else {
             return Ok(Vec::new());
         };
         let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let base = self.result_base(attempt.workspace_id.as_ref()).await?;
+        let (read, commits): (&[&str], Vec<&str>) = match &base {
+            Some(base) => (&["diff"], vec![base, &commit]),
+            None => (&["show", "--format="], vec![&commit]),
+        };
+        let counts: &[&str] = &["--numstat", "-z", "--no-renames"];
         let numstat = git
-            .run(&[
-                "show",
-                "--format=",
-                "--numstat",
-                "-z",
-                "--no-renames",
-                &commit,
-            ])
+            .run(&[read, counts, &commits].concat())
             .await
             .map_err(RunsError::Unavailable)?;
         let mut files = Vec::new();
@@ -88,18 +104,14 @@ impl Runs {
             else {
                 continue;
             };
+            let plain: &[&str] = &[
+                "--no-color",
+                "--no-ext-diff",
+                "--no-textconv",
+                "--no-renames",
+            ];
             let patch = git
-                .run(&[
-                    "show",
-                    "--format=",
-                    "--no-color",
-                    "--no-ext-diff",
-                    "--no-textconv",
-                    "--no-renames",
-                    &commit,
-                    "--",
-                    path,
-                ])
+                .run(&[read, plain, &commits, &["--", path]].concat())
                 .await
                 .map_err(RunsError::Unavailable)?;
             let patch = String::from_utf8_lossy(&patch);

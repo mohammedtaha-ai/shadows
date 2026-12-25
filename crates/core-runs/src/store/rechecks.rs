@@ -56,6 +56,14 @@ pub(crate) struct ResultRow {
     pub finished_at: Option<String>,
 }
 
+/// What a recheck must know of the project's done tasks that other services hold.
+pub struct DoneTasks {
+    /// Every plan of the project, so the recheck can tell which versions are superseded.
+    pub plans: Vec<PlanId>,
+    /// The workspaces whose results the project's own folder does not hold.
+    pub outside: Vec<String>,
+}
+
 /// What began a recheck batch.
 pub(crate) enum RecheckCause {
     /// The done mark of this task, which completed its plan version.
@@ -104,7 +112,7 @@ impl RunsStore {
         &self,
         command: core_db::CommandContext,
         plan: Plan,
-        plans: Vec<PlanId>,
+        done: DoneTasks,
         asker: Option<core_threads::ThreadId>,
         asker_grant: Option<GrantId>,
     ) -> Result<(Option<String>, bool), RunsError> {
@@ -126,7 +134,7 @@ impl RunsStore {
                     let id = Self::begin_recheck_in(
                         conn,
                         &plan,
-                        &plans,
+                        &done,
                         RecheckCause::Asked(asker, asker_grant),
                         &command.command_id,
                     )
@@ -152,7 +160,7 @@ impl RunsStore {
     pub(super) async fn begin_recheck_in(
         conn: &mut Tx,
         plan: &Plan,
-        plans: &[PlanId],
+        done: &DoneTasks,
         cause: RecheckCause,
         command: &str,
     ) -> Result<Option<String>, RunsError> {
@@ -160,9 +168,10 @@ impl RunsStore {
             RecheckCause::Mark(task) => (Some(task), false, None, None),
             RecheckCause::Asked(asker, grant) => (None, true, asker, grant),
         };
-        let superseded = Self::superseded_in(conn, plans).await?;
+        let superseded = Self::superseded_in(conn, &done.plans).await?;
         // Every done task of the project, in any plan and version: a done task is in the
         // project when one of its attempts ran there, and one with no attempt has no checks.
+        // One whose accepted result waits outside the project's folder is left out below.
         let marks: Vec<(String, i64, u32, Option<String>)> = sqlx::query_as(
             "SELECT m.workflow_id,m.version,m.task,m.judged_attempt_id FROM run_task_marks m
              WHERE m.done=1 AND EXISTS (SELECT 1 FROM run_attempts a
@@ -197,6 +206,14 @@ impl RunsStore {
             let Some(attempt) = attempt else {
                 continue;
             };
+            let apart: Option<String> =
+                sqlx::query_scalar("SELECT workspace_id FROM run_attempts WHERE id=?")
+                    .bind(&attempt)
+                    .fetch_one(&mut *conn)
+                    .await?;
+            if apart.is_some_and(|id| done.outside.contains(&id)) {
+                continue;
+            }
             let json: Option<String> = sqlx::query_scalar(
                 "SELECT context_json FROM run_attempt_context WHERE attempt_id=?",
             )

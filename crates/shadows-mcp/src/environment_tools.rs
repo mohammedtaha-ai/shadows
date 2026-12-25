@@ -158,6 +158,7 @@ impl Shadows {
         Parameters(args): Parameters<EnvironmentRunArgs>,
     ) -> CallToolResult {
         let run = async {
+            self.core.runs().in_project_folder(&grant).await?;
             let environment = self.core.environment();
             environment
                 .run(&grant.project_id, &args.command, args.restart)

@@ -16,11 +16,6 @@ impl Runs {
         version: i64,
     ) -> Result<PlanUsage, RunsError> {
         let plan = self.plan(workflow, version).await?;
-        let cwd = match self.folder(&plan.project_id).await {
-            Ok(path) => Some(path),
-            Err(RunsError::NotGit) => None,
-            Err(error) => return Err(error),
-        };
         let mut usage = PlanUsage {
             tasks: Vec::with_capacity(plan.tasks.len()),
             total: Spent::default(),
@@ -31,6 +26,11 @@ impl Runs {
             let task = task.content.number;
             let mut attempts = Vec::new();
             for attempt in self.attempts(workflow, version, task).await? {
+                let cwd = match self.ran_in(&attempt).await {
+                    Ok(path) => Some(path),
+                    Err(RunsError::NotGit) => None,
+                    Err(error) => return Err(error),
+                };
                 let read = self.attempt_usage(attempt, cwd.as_deref()).await?;
                 usage.partial |= read.partial;
                 if let Some(tokens) = read.spent.tokens {

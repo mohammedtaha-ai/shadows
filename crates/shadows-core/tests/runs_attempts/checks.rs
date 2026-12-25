@@ -12,39 +12,7 @@ async fn candidate_with_timeout(
     timeout: u32,
 ) -> (Fixture, AttemptId, Grant, String) {
     let f = fixture_with(false, None).await;
-    let PlanOp::TaskAdd { task: mut content } = task(3, "backend/app/**") else {
-        unreachable!()
-    };
-    let checks: Vec<_> = run
-        .into_iter()
-        .enumerate()
-        .map(|(i, run)| json!({"id":format!("c{}",i+1),"run":run,"timeout_secs":timeout}))
-        .collect();
-    content.contract = Some(
-        serde_json::from_value(json!({
-            "files":[{"path":"backend/app/a.php","action":"create","purpose":"Count"}],
-            "checks":checks
-        }))
-        .unwrap(),
-    );
-
-    f.core
-        .plans()
-        .edit_plan_for_test(
-            &command("checks"),
-            &Writer::Person,
-            None,
-            &f.workflow,
-            1,
-            &[PlanOp::TaskUpdate { task: content }],
-        )
-        .await
-        .unwrap();
-    f.core
-        .plans()
-        .approve_plan_for_test(&command("approve-checks"), &f.workflow, 2)
-        .await
-        .unwrap();
+    let checks = approve_with_checks(&f, run, timeout).await;
     let (id, grant) = f.begin(3).await;
     let context = f
         .core
@@ -79,6 +47,48 @@ async fn candidate_with_timeout(
         .await
         .unwrap();
     (f, id, grant, sha)
+}
+
+/// T3 gets a contract with one check for each of `run`, and the plan is approved with it.
+pub(super) async fn approve_with_checks(
+    f: &Fixture,
+    run: Vec<Vec<String>>,
+    timeout: u32,
+) -> Vec<Value> {
+    let PlanOp::TaskAdd { task: mut content } = task(3, "backend/app/**") else {
+        unreachable!()
+    };
+    let checks: Vec<_> = run
+        .into_iter()
+        .enumerate()
+        .map(|(i, run)| json!({"id":format!("c{}",i+1),"run":run,"timeout_secs":timeout}))
+        .collect();
+    content.contract = Some(
+        serde_json::from_value(json!({
+            "files":[{"path":"backend/app/a.php","action":"create","purpose":"Count"}],
+            "checks":checks
+        }))
+        .unwrap(),
+    );
+
+    f.core
+        .plans()
+        .edit_plan_for_test(
+            &command("checks"),
+            &Writer::Person,
+            None,
+            &f.workflow,
+            1,
+            &[PlanOp::TaskUpdate { task: content }],
+        )
+        .await
+        .unwrap();
+    f.core
+        .plans()
+        .approve_plan_for_test(&command("approve-checks"), &f.workflow, 2)
+        .await
+        .unwrap();
+    checks
 }
 
 async fn clone_attempt(f: &Fixture, previous: &AttemptId, name: &str, origin: &str) -> AttemptId {

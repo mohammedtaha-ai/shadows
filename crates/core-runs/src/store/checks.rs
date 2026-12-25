@@ -34,14 +34,14 @@ pub(crate) struct CheckScope {
 }
 
 impl RunsStore {
-    /// Load attribution only for a blocked command. Newer scopes take precedence over
-    /// older evidence on the same path.
+    /// Load attribution only for a blocked command, of the attempts that wrote in the project's
+    /// folder. Newer scopes take precedence over older evidence on the same path.
     pub async fn check_scopes(&self, project: &ProjectId) -> Result<Vec<CheckScope>, RunsError> {
         Ok(sqlx::query_as(
             "SELECT a.workflow_id,a.task,a.number,a.state,a.writes_json,
                     a.released_at IS NULL AS held,s.files_json
              FROM run_attempts a LEFT JOIN run_attempt_saved s ON a.id=s.attempt_id
-             WHERE a.project_id=?
+             WHERE a.project_id=? AND a.workspace_id IS NULL
              ORDER BY held DESC, a.started_at DESC, a.id DESC",
         )
         .bind(project.as_str())
@@ -364,12 +364,14 @@ impl RunsStore {
             .await
     }
 
+    /// The executor threads that may write in the project's own folder now.
     pub async fn quiet_threads(&self, project: &ProjectId) -> Result<Vec<ThreadId>, RunsError> {
         let ids: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT thread_id FROM run_attempts
-            WHERE project_id=? AND released_at IS NULL
+            WHERE project_id=? AND workspace_id IS NULL AND released_at IS NULL
             UNION SELECT m.thread_id FROM run_agent_messages m JOIN run_attempts a
-              ON a.id=m.attempt_id WHERE a.project_id=? AND m.state='sent' ORDER BY thread_id",
+              ON a.id=m.attempt_id WHERE a.project_id=? AND a.workspace_id IS NULL
+              AND m.state='sent' ORDER BY thread_id",
         )
         .bind(project.as_str())
         .bind(project.as_str())
@@ -378,10 +380,11 @@ impl RunsStore {
         Ok(ids.into_iter().map(ThreadId::from_recorded).collect())
     }
 
+    /// The executor threads that ever wrote in the project's own folder.
     pub async fn executor_threads(&self, project: &ProjectId) -> Result<Vec<ThreadId>, RunsError> {
         let ids: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT thread_id FROM run_attempts
-            WHERE project_id=? ORDER BY thread_id",
+            WHERE project_id=? AND workspace_id IS NULL ORDER BY thread_id",
         )
         .bind(project.as_str())
         .fetch_all(self.storage.reader())
@@ -389,10 +392,11 @@ impl RunsStore {
         Ok(ids.into_iter().map(ThreadId::from_recorded).collect())
     }
 
+    /// What the attempts that worked in the project's own folder might write.
     pub async fn attempt_writes(&self, project: &ProjectId) -> Result<Vec<Vec<String>>, RunsError> {
         let rows: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT writes_json FROM run_attempts
-            WHERE project_id=? ORDER BY writes_json",
+            WHERE project_id=? AND workspace_id IS NULL ORDER BY writes_json",
         )
         .bind(project.as_str())
         .fetch_all(self.storage.reader())

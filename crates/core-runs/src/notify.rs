@@ -189,6 +189,7 @@ impl Runs {
         let card = AttemptNotice {
             saved_files: Vec::new(),
             left_files: None,
+            kept_files: None,
             checks: vec![],
             workflow_id: attempt.workflow_id.clone(),
             version: attempt.version,
@@ -300,9 +301,11 @@ impl Runs {
             );
         }
         if !range.commits.is_empty() {
-            lines.push(
-                "Committed since it began, reported by no other task and not in task_diff:".into(),
-            );
+            lines.push(match Self::shares(attempt) {
+                true => "Committed since it began, reported by no other task and not in task_diff:"
+                    .into(),
+                false => "Also committed on its branch, and in task_diff:".into(),
+            });
         }
         for commit in &range.commits {
             let sha = &commit.commit;
@@ -391,6 +394,7 @@ impl Runs {
         let mut card = AttemptNotice {
             saved_files: Vec::new(),
             left_files: None,
+            kept_files: None,
             checks: vec![],
             workflow_id: attempt.workflow_id.clone(),
             version: attempt.version,
@@ -420,7 +424,15 @@ impl Runs {
         ) {
             // Resolve after release, even if the caller still holds the pre-save attempt.
             let ended = self.inner.store.get(&attempt.id).await?;
-            if let Some(saved) = ended.saved {
+            if let Some(work) = &ended.workspace_id {
+                card.kept_files = match self.kept_files(work).await {
+                    Ok(files) => Some(files),
+                    Err(error) => {
+                        tracing::warn!(attempt = %attempt.id, %error, "runs.notify_kept_unread");
+                        None
+                    }
+                };
+            } else if let Some(saved) = ended.saved {
                 let mut left = Vec::new();
                 for file in saved.files {
                     if file.state == crate::SavedState::Cleaned {
@@ -538,10 +550,14 @@ impl Runs {
             }
             AttemptState::Interrupted | AttemptState::Stopped => {
                 card.reason = None;
-                let dirty = match &card.left_files {
-                    Some(files) if files.is_empty() => "none".into(),
-                    Some(files) => files.join(", "),
-                    None => "unknown".into(),
+                let (files, left) = match Self::shares(attempt) {
+                    true => (&card.left_files, "Uncommitted files in its writes"),
+                    false => (&card.kept_files, "What it wrote, kept on its own branch"),
+                };
+                let left = match files {
+                    Some(files) if files.is_empty() => format!("{left}: none"),
+                    Some(files) => format!("{left}: {}", files.join(", ")),
+                    None => format!("{left}: unknown"),
                 };
                 let last = match &attempt.operation_id {
                     Some(operation) => self.last_message(&attempt.thread_id, operation).await,
@@ -552,16 +568,13 @@ impl Runs {
                 if attempt.state == AttemptState::Interrupted {
                     format!(
                         "{head} was interrupted: Shadows stopped while it ran, and nothing \
-                        was committed.\nUncommitted files in its writes: {dirty}\n{last}Tell the \
-                        person; start it again only if they ask. A new Start continues from \
-                        these files."
+                        was reported.\n{left}\n{last}Tell the person; start it again only if they \
+                        ask. A new Start continues from these files."
                     )
                 } else {
                     format!(
-                        "{head} was stopped by the person.\nUncommitted files in its writes: \
-                        {dirty}\n{last}Do not start it again unless they ask. A new Start \
-                        continues \
-                        from these files."
+                        "{head} was stopped by the person.\n{left}\n{last}Do not start it again \
+                        unless they ask. A new Start continues from these files."
                     )
                 }
             }
@@ -588,6 +601,15 @@ impl Runs {
             prompt.push_str(&format!(
                 "\nUncommitted files in its writes: {}",
                 left.join(", ")
+            ));
+        }
+        if attempt.state == AttemptState::Failed
+            && let Some(kept) = &card.kept_files
+            && !kept.is_empty()
+        {
+            prompt.push_str(&format!(
+                "\nWhat it wrote, kept on its own branch, where a new Start continues: {}",
+                kept.join(", ")
             ));
         }
         if !card.saved_files.is_empty() {

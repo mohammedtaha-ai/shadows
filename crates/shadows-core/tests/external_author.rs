@@ -219,6 +219,7 @@ async fn fixture_of(external: bool, checks: &[Vec<String>], two: bool) -> Fixtur
         .choose_executor_for_test(&workflow, 1, "claude-code", "fake-large", Some("high"))
         .await
         .unwrap();
+    shadows_core::testing::allow_direct(&core, &project.id, (&workflow, 1, 1)).await;
     Fixture {
         core,
         storage,

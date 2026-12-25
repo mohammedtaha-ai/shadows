@@ -80,7 +80,8 @@ pub struct HarnessInfo {
 }
 
 impl super::Harness {
-    pub(super) fn label(kind: &str) -> &'static str {
+    /// What people call the agent of `kind`.
+    pub fn label(kind: &str) -> &'static str {
         match kind {
             policy::CLAUDE_CODE => "Claude Code",
             policy::CODEX => "Codex",

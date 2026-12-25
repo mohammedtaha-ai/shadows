@@ -131,6 +131,7 @@ async fn checks_returns_judgment_and_agent_replies_on_the_subscription() {
         .choose_executor_for_test(&workflow, 1, "claude-code", live::SUBSCRIPTION_MODEL, None)
         .await
         .unwrap();
+    shadows_core::testing::allow_direct(&app.core, &app.project, (&workflow, 1, 1)).await;
     let started = app
         .core
         .runs()

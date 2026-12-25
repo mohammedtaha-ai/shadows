@@ -108,8 +108,11 @@ impl Shadows {
         } else {
             Asker::Grant(&grant.project_id)
         };
-        let asked = self.core.codebase().lsp(asker, question);
-        answer(asked.await.map_err(Refusal::from))
+        let asked = async {
+            self.core.runs().in_project_folder(&grant).await?;
+            Ok::<_, Refusal>(self.core.codebase().lsp(asker, question).await?)
+        };
+        answer(asked.await)
     }
 
     #[tool(

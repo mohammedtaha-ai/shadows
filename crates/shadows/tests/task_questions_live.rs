@@ -219,6 +219,8 @@ impl World {
                     .choose_executor_for_test(&v1, task.number, "claude-code", MODEL, None)
                     .await
                     .unwrap();
+                let work = (&v1, 1, task.number);
+                shadows_core::testing::allow_direct(&app.core, &app.project, work).await;
             }
         }
         v1

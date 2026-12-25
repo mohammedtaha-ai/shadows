@@ -6,7 +6,7 @@ use shadows_core::{SplitPart, TaskLabel};
 
 /// T3 approved with two files, each with its acceptance item and check, and a third item
 /// proved by the command `last`, a check that names neither file.
-async fn divisible(last: &[&str]) -> Fixture {
+pub(super) async fn divisible(last: &[&str]) -> Fixture {
     let f = fixture_with(false, None).await;
     let PlanOp::TaskAdd { task: mut three } = task(3, "backend/app/**") else {
         unreachable!()
@@ -53,7 +53,18 @@ async fn divisible(last: &[&str]) -> Fixture {
     f
 }
 
+/// Divides T3 in its two parts, which the person lets work in the project's own folder.
 async fn divide(f: &Fixture) -> Vec<SplitPart> {
+    let parts = divide_apart(f).await;
+    for place in [1, 2] {
+        let work = (&f.workflow, 1, TaskLabel::part(3, place).unwrap());
+        shadows_core::testing::allow_direct(&f.core, &f.project, work).await;
+    }
+    parts
+}
+
+/// Divides T3 in its two parts, each to work in a folder of its own.
+pub(super) async fn divide_apart(f: &Fixture) -> Vec<SplitPart> {
     let runs = f.core.runs();
     let proposal = runs.propose_split(&f.workflow, 1, 3, None).await.unwrap();
     let held: Vec<_> = (proposal.parts.iter())
@@ -77,7 +88,7 @@ async fn done(f: &Fixture, workflow: &WorkflowId, version: i64, task: u32) {
 }
 
 /// The closing checks of T3 as they end.
-async fn closed(f: &Fixture) -> shadows_core::TaskRun {
+pub(super) async fn closed(f: &Fixture) -> shadows_core::TaskRun {
     for _ in 0..200 {
         let run = f.core.runs().task(&f.workflow, 1, 3).await.unwrap();
         let state = run.closing.as_ref().unwrap().state;

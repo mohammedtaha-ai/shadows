@@ -566,6 +566,10 @@ async fn next_version(f: &Fixture, edit: &[PlanOp], renumber: Option<(u32, u32)>
         .approve_plan_for_test(&command("approve-next"), &next, revision)
         .await
         .unwrap();
+    for task in plans.get(&next).await.unwrap().tasks {
+        let work = (&next, 2, task.content.number);
+        shadows_core::testing::allow_direct(&f.core, &f.project, work).await;
+    }
     next
 }
 

@@ -185,6 +185,9 @@ async fn runs_app() -> (App, WorkflowId) {
         .owning(tmp);
     repository(&folder(&app).await);
     let v1 = plan::approved_v1(&app).await;
+    for task in [1, 2] {
+        shadows_core::testing::allow_direct(&app.core, &app.project, (&v1, 1, task)).await;
+    }
     (app, v1)
 }
 

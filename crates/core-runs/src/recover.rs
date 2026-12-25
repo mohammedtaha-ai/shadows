@@ -1,5 +1,6 @@
 //! One job: settling the attempts a stopped daemon left running.
 use crate::{RecoverReport, Runs, RunsError};
+use core_operations::OperationId;
 
 impl Runs {
     /// Every `Running` attempt found at startup becomes `Interrupted`, none
@@ -23,6 +24,7 @@ impl Runs {
                     tracing::error!(%id, %error, "runs.recover_scope_failed");
                 }
             }
+            runs.send_unsent().await;
             for id in pending {
                 let sent = match runs.inner.store.get(&id).await {
                     Ok(attempt) => runs.retry_conflict_notice(&attempt).await,
@@ -80,5 +82,33 @@ impl Runs {
             runs.recover_rechecks(rechecks).await;
         });
         Ok(RecoverReport { interrupted })
+    }
+
+    /// What the agents of the turns this start found unfinished had left in the folder of an
+    /// accepted commit is kept as theirs, before the person writes there again. What an attempt
+    /// without a commit left is `recover`'s.
+    pub async fn keep_interrupted(&self, turns: &[OperationId]) -> Result<(), RunsError> {
+        for turn in turns {
+            if let Some(id) = self.inner.store.committed_apart(turn).await? {
+                self.keep_left(&self.inner.store.get(&id).await?).await;
+            }
+        }
+        Ok(())
+    }
+
+    /// Sends on the accepted results a stopped daemon had not.
+    async fn send_unsent(&self) {
+        let sent = async {
+            for id in self.inner.store.accepted_apart_done().await? {
+                let attempt = self.inner.store.get(&id).await?;
+                if let Err(error) = self.send_result(&attempt).await {
+                    tracing::error!(%id, %error, "runs.result_not_sent");
+                }
+            }
+            Ok::<(), RunsError>(())
+        };
+        if let Err(error) = sent.await {
+            tracing::error!(%error, "runs.results_not_sent");
+        }
     }
 }

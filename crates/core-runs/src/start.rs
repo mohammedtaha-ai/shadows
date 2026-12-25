@@ -9,7 +9,9 @@ use codebase::Asker;
 use core_db::CommandContext;
 use core_grants::TaskScope;
 use core_plans::{FileAction, Plan, TaskContent, WorkflowId};
+use core_projects::ProjectId;
 use core_turns::{BegunBy, SendTurn};
+use core_workspaces::{Effective, Mode, Workspace, WorkspaceId, WorkspacesError};
 
 pub(crate) struct Checked {
     pub(crate) plan: Plan,
@@ -18,6 +20,9 @@ pub(crate) struct Checked {
     pub(crate) left: Vec<String>,
     /// The number of the ended attempt `left` is carried on from.
     pub(crate) left_by: Option<u32>,
+    pub(crate) mode: Effective,
+    /// The works whose results a folder of its own starts with.
+    pub(crate) stands_on: Vec<WorkspaceId>,
 }
 
 impl Runs {
@@ -86,14 +91,24 @@ impl Runs {
         {
             return Ok(first);
         }
+        let checked = self.checks(workflow, version, task, without_saved).await?;
+        let place = self.place(&command, &checked).await?;
         let Checked {
             plan,
             content,
             left,
             left_by,
-        } = self.checks(workflow, version, task, without_saved).await?;
+            ..
+        } = checked;
         // A reported commit already reachable from here is not this attempt's work.
-        let start_head = Git::at(&self.folder(&plan.project_id).await?).head().await;
+        let start_head = match &place.workspace {
+            Some(work) => self.ready_folder(work, &content).await?,
+            None => {
+                let folder = self.folder(&plan.project_id).await?;
+                Git::at(&folder).head().await
+            }
+        };
+        let told = place.told(start_head.as_deref());
         let begun = self
             .inner
             .store
@@ -106,6 +121,7 @@ impl Runs {
                 task,
                 writes: content.writes.clone(),
                 start_head,
+                place,
             })
             .await?;
         if begun.replayed {
@@ -117,7 +133,7 @@ impl Runs {
             self.after_abandon(&failed).await;
             return Ok(failed);
         };
-        let prompt = self.first_prompt(task, &earlier, &left, left_by);
+        let prompt = self.first_prompt(&attempt, &earlier, &left, left_by, &told);
         self.run_turn(attempt, prompt, begun_by).await
     }
 
@@ -130,14 +146,14 @@ impl Runs {
         prompt: String,
         begun_by: BegunBy,
     ) -> Result<Attempt, RunsError> {
-        // Its project is prepared before an executor spends a token in it.
-        if let Err(error) = self
-            .inner
-            .environment
-            .ensure_setup(&attempt.project_id)
-            .await
-        {
-            return self.abandon(attempt, error.to_string()).await;
+        // Its folder is prepared before an executor spends a token in it.
+        if let Err(reason) = self.prepare_folder(&attempt).await {
+            return self.abandon(attempt, reason).await;
+        }
+        match self.grant_of(&attempt).await {
+            Ok(Some(_)) => self.stop_at_end(&attempt),
+            Ok(None) => {}
+            Err(error) => return self.abandon(attempt, error.to_string()).await,
         }
         let model = attempt.model.clone();
         let scope = TaskScope {
@@ -216,12 +232,29 @@ impl Runs {
         self.inner.store.get(&attempt.id).await
     }
 
+    /// Runs the project's saved setup script in the folder `attempt` works in, unless it ran
+    /// there already. The error is what the person reads.
+    async fn prepare_folder(&self, attempt: &Attempt) -> Result<(), String> {
+        let (environment, project) = (&self.inner.environment, &attempt.project_id);
+        let folder = self.folder_of(attempt).await;
+        let folder = folder.map_err(|error| error.to_string())?;
+        let ready = match Self::shares(attempt) {
+            true => environment.ensure_setup(project).await,
+            false => environment.ensure_setup_in(project, &folder).await,
+        };
+        ready.map_err(|error| error.to_string())
+    }
+
     /// The attempt's hold on its project, claiming the paths its `writes`
     /// admit: they are its own work, not changes for the project's Planner.
     /// A path it writes outside them still reaches every hold. Writes that
-    /// cannot be read or compiled claim nothing.
+    /// cannot be read or compiled claim nothing, and neither does an attempt in
+    /// a folder of its own: what changes in the project's is not its work.
     async fn hold(&self, attempt: &Attempt) -> codebase::ActiveHold {
         let code = &self.inner.code;
+        if !Self::shares(attempt) {
+            return code.hold(&attempt.project_id).await;
+        }
         let writes = self.inner.store.writes(&attempt.id).await;
         match writes.ok().and_then(|writes| Scope::new(&writes).ok()) {
             Some(scope) => {
@@ -255,19 +288,18 @@ impl Runs {
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
         // Before the folder: files of an attempt that still holds the scope, or whose save
         // waits for a check, are not leftovers of an ended one.
-        self.inner
-            .store
-            .check_held(&NewAttempt {
-                command_id: String::new(),
-                fingerprint: String::new(),
-                project: plan.project_id.clone(),
-                workflow: workflow.clone(),
-                version,
-                task,
-                writes: content.writes.clone(),
-                start_head: None,
-            })
-            .await?;
+        self.inner.store.check_held(&plan, &content).await?;
+        let mode = self.mode_of(&plan, task).await?;
+        if mode.mode != Mode::Direct {
+            return self.checks_apart(plan, content, mode, &git).await;
+        }
+        let waiting: Vec<u32> = (self.needed_works(&plan, task).await?.iter())
+            .filter(|(_, work)| !Self::applied(work))
+            .map(|(task, _)| *task)
+            .collect();
+        if !waiting.is_empty() {
+            return Err(RunsError::ResultsWaiting { tasks: waiting });
+        }
         let saved = self.inner.store.newest_save(workflow, task).await?;
         if let Some(save) = saved.as_ref().filter(|_| !without_saved) {
             let (_, files) = self.look_at(&git, save, &matcher).await?;
@@ -288,23 +320,78 @@ impl Runs {
             }
         }
         let required = Self::required_inputs(&content);
-        if !required.is_empty() {
-            let missing = self
-                .inner
-                .code
-                .missing_inputs(Asker::Grant(&plan.project_id), &required)
-                .await
-                .map_err(|error| RunsError::InputUnavailable(error.to_string()))?;
-            if !missing.is_empty() {
-                return Err(RunsError::MissingInput { paths: missing });
-            }
+        let missing = self.absent(&plan.project_id, &required).await?;
+        if !missing.is_empty() {
+            return Err(RunsError::MissingInput { paths: missing });
         }
         Ok(Checked {
             plan,
             content,
             left: dirty,
             left_by,
+            mode,
+            stands_on: Vec::new(),
         })
+    }
+
+    /// The rest of `checks` for a task that works in a folder of its own. What the person has
+    /// not committed is no reason to refuse there, since the agent neither sees nor touches it;
+    /// a required file that is only uncommitted is.
+    async fn checks_apart(
+        &self,
+        plan: Plan,
+        content: TaskContent,
+        mode: Effective,
+        git: &Git,
+    ) -> Result<Checked, RunsError> {
+        if git.head().await.is_none() {
+            return Err(WorkspacesError::NoCommit.into());
+        }
+        let stands_on = self.stands_on(&plan, &content).await?;
+        let required = Self::required_inputs(&content);
+        let absent = self.absent(&plan.project_id, &required).await?;
+        self.missing_apart(&plan, content.number, &stands_on, &required, &absent)
+            .await?;
+        Ok(Checked {
+            plan,
+            content,
+            left: Vec::new(),
+            left_by: None,
+            mode,
+            stands_on,
+        })
+    }
+
+    /// Those of `required` that are no file in the project's folder.
+    async fn absent(
+        &self,
+        project: &ProjectId,
+        required: &[String],
+    ) -> Result<Vec<String>, RunsError> {
+        if required.is_empty() {
+            return Ok(Vec::new());
+        }
+        let code = &self.inner.code;
+        let absent = code.missing_inputs(Asker::Grant(project), required).await;
+        absent.map_err(|error| RunsError::InputUnavailable(error.to_string()))
+    }
+
+    /// Makes `work`'s folder ready for the task's next attempt and answers its HEAD: what the
+    /// person wrote there is committed as theirs, and every file the task requires is there.
+    async fn ready_folder(
+        &self,
+        work: &Workspace,
+        content: &TaskContent,
+    ) -> Result<Option<String>, RunsError> {
+        self.inner.workspaces.keep_person_work(&work.id).await?;
+        let folder = std::path::Path::new(&work.folder);
+        let required = Self::required_inputs(content);
+        let missing = self.inner.code.missing_in(folder, &required).await;
+        let missing = missing.map_err(|error| RunsError::InputUnavailable(error.to_string()))?;
+        if !missing.is_empty() {
+            return Err(RunsError::MissingInput { paths: missing });
+        }
+        Ok(Git::at(folder).head().await)
     }
 
     /// The exact files a task's contract says already exist: those it reads,

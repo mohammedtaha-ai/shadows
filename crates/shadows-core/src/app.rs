@@ -354,7 +354,7 @@ impl AppCore {
         // Recover durable work before grants, sessions or callers can accept new turns.
         let runtime = Runtime::start(storage.clone()).await?;
         let operations = Operations::new(storage.clone());
-        Turns::recover(&storage, runtime.instance_id()).await?;
+        let unfinished = Turns::recover(&storage, runtime.instance_id()).await?;
         let runtime = Arc::new(runtime);
         // A Planner's grant lives as long as its adapter, and every
         // adapter of an earlier daemon is gone. Before anything is served.
@@ -446,8 +446,9 @@ impl AppCore {
             projects,
             data_dir,
         );
-        core.recover_workspaces().await;
         core.turns.end_old_questions().await?;
+        core.recover_workspaces().await;
+        core.runs.keep_interrupted(&unfinished.interrupted).await?;
         // No attempt survives its daemon: settle them before anything is served.
         let recovered = core.runs.recover().await?;
         tracing::info!(interrupted = recovered.interrupted, "recovery.runs_settled");
@@ -590,6 +591,7 @@ impl AppCore {
             code.clone(),
             code_record.clone(),
             environment.clone(),
+            workspaces.clone(),
         );
         let messages = Messages::new(storage.clone(), agents.clone(), person.clone());
         let events = Arc::new(Events::new(

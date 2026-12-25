@@ -459,6 +459,7 @@ async fn a_running_attempt_shows_started_with_its_state() {
         .await
         .unwrap();
     f.hold();
+    shadows_core::testing::allow_direct(&f.core, &f.project, (&workflow, 1, 1)).await;
     let attempt = runs.start("start-1".into(), &workflow, 1, 1).await.unwrap();
     let state = f.core.project_state();
     let line = |view: &shadows_core::ProjectStateView| {
@@ -583,6 +584,7 @@ async fn outcome_progress_counts_each_live_task_once() {
         .await
         .unwrap();
     f.hold();
+    shadows_core::testing::allow_direct(&f.core, &f.project, (&workflow, 1, 2)).await;
     let attempt = runs
         .start("shared-start".into(), &workflow, 1, 2)
         .await

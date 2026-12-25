@@ -32,13 +32,16 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
 - If the plan is wrong or cannot be carried out, stop and say why, with the evidence.
 - To find anything, ask `code_where` in a few words ("report sending") before you search the
   tree: it gives the file, the symbol and its lines. `code_outline` lists what a file or a folder
-  holds; read only the lines you need. `code_lsp` gives definitions and who uses a symbol.
+  holds; read only the lines you need. `code_lsp` gives definitions and who uses a symbol. These
+  read the project's folder: when you work in a folder of your own they refuse, and you search it
+  with your own tools.
 - Ask `task_question` whether a function you use or build exists, what it returns and which task
   plans to use your output: it answers what your plan version promises (`planning`) apart from
   what the code shows now (`code`). A planned consumer is a task that will call it, not code that
   calls it; an empty list covers only this version of this plan. A `code_error` means the server
   could not look, never that the code is absent.
-- Other executors may work in the same folder at the same time. Run only the checks your task
+- Your first message says whether you work in a folder of your own or in the project's folder,
+  where other executors may work at the same time. In both, run only the checks your task
   says you may run alongside them; a shared build, test database or port your task does not give
   you is a check you report as not run, never as passed.
 - When your work is done, you commit it yourself. First remove anything you created that is not
@@ -54,7 +57,8 @@ tools: Read, Grep, Glob, Edit, Write, MultiEdit, Bash, TodoWrite
   after 1, 2 and 4 seconds. Never delete a lock or reset the index: another executor owns it. If
   it is still refused, report that the commit failed; never claim a commit you did not make.
 - After the commit, `git status --short` lists nothing inside your task's writes,
-  not even a change of line endings; restore such a leftover with `git checkout -- <path>`. If
+  not even a change of line endings. Undo a leftover of yours by editing the file: a
+  `git checkout -- <path>` also throws away what the person or another executor wrote in it. If
   nothing needs to change, do not commit: end with a last message saying why.
   Shadows refuses an empty commit.
 - Then call `task_report` with the commit's sha and an honest report: what you did; each command

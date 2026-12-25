@@ -253,6 +253,7 @@ async fn approved_task(app: &App) -> WorkflowId {
         .approve_plan_for_test(&app::ctx("approve-1", "PlanApprove"), &v1, 1)
         .await
         .unwrap();
+    shadows_core::testing::allow_direct(&app.core, &app.project, (&v1, 1, 1)).await;
     v1
 }
 
@@ -351,6 +352,7 @@ async fn live_an_executor_builds_the_function_its_contract_names() {
         .approve_plan_for_test(&app::ctx("approve-cart", "PlanApprove"), &v1, 1)
         .await
         .unwrap();
+    shadows_core::testing::allow_direct(&app.core, &app.project, (&v1, 1, 1)).await;
     app.core
         .runs()
         .choose_executor_for_test(&v1, 1, "claude-code", SUBSCRIPTION_MODEL, None)

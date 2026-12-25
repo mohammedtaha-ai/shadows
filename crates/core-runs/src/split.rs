@@ -10,10 +10,11 @@ use std::time::Duration;
 
 use crate::checks::{CheckFor, Holder};
 use crate::model::{ClosingCheck, ClosingRun, ConfirmationState};
+use crate::place::Ground;
 use crate::{AttemptId, DoneBy, Runs, RunsError, TaskRun};
 use core_db::{Actor, CommandContext};
 use core_grants::Grant;
-use core_plans::{Closing, Plan, SplitPart, SplitProposal, TaskLabel, WorkflowId};
+use core_plans::{Closing, Plan, SplitPart, SplitProposal, TaskCheck, TaskLabel, WorkflowId};
 
 /// How long a caller that marks the last part done waits to hear how the task closed.
 const HEARD_WITHIN: Duration = Duration::from_secs(40);
@@ -211,21 +212,37 @@ impl Runs {
         .map(|_| ())
     }
 
-    async fn run_closing(&self, plan: Plan, task: u32, checks: Vec<core_plans::TaskCheck>) {
+    async fn check_closing(
+        &self,
+        plan: &Plan,
+        ground: &Ground,
+        task: u32,
+        checks: &[TaskCheck],
+    ) -> Result<(), RunsError> {
+        let work = CheckFor::Closing { plan, task };
+        self.wait_for_quiet(&work, ground).await?;
+        let lock = self.checking_lock(&plan.project_id).await;
+        let _held = lock.lock().await;
+        let _holding = self.hold_checks(&plan.project_id, Holder::Task(task));
+        for (ordinal, check) in checks.iter().enumerate() {
+            let result = self.run_check(&work, ground, task, ordinal, check).await?;
+            (self.inner.store)
+                .finish_closing(plan, task, &check.id, result)
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn run_closing(&self, plan: Plan, task: u32, checks: Vec<TaskCheck>) {
         let ended = async {
-            let work = CheckFor::Closing { plan: &plan, task };
-            self.wait_for_quiet(&work).await?;
-            let lock = self.checking_lock(&plan.project_id).await;
-            let held = lock.lock().await;
-            let holding = self.hold_checks(&plan.project_id, Holder::Task(task));
-            for (ordinal, check) in checks.iter().enumerate() {
-                let result = self.run_check(&work, task, ordinal, check).await?;
-                (self.inner.store)
-                    .finish_closing(&plan, task, &check.id, result)
-                    .await?;
+            let (ground, made) = self.closing_ground(&plan, task).await?;
+            let checked = self.check_closing(&plan, &ground, task, &checks).await;
+            if let Some(made) = made
+                && let Err(error) = self.drop_closing(&made).await
+            {
+                tracing::warn!(work = %made, %error, "runs.closing_folder_left");
             }
-            drop(holding);
-            drop(held);
+            checked?;
             let ended = (self.inner.store)
                 .closing_checks(&plan.id, plan.version, task)
                 .await?;
