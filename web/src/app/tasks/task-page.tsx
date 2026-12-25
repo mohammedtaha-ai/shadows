@@ -65,7 +65,7 @@ function TaskView({ projectId, workflowId, version, taskNumber }: {
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       <TaskHeader projectId={projectId} workflowId={workflowId} planTitle={plan.data.title} task={taskNumber}
-        title={planTask.title} run={run.data} error={actionError} busy={busy}
+        title={planTask.title} writes={planTask.writes} run={run.data} error={actionError} busy={busy}
         onStart={(withoutSaved) => { start.mutate(withoutSaved) }} onStop={(id) => { stop.mutate(id) }}
         onDone={(value, reason) => { done.mutate({ done: value, reason }) }} />
       <div className="mx-auto w-full max-w-5xl px-4 pb-3 empty:hidden sm:px-8">

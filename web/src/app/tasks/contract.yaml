@@ -50,6 +50,8 @@ checks:
 # when Core names none; the plan's outcomes link to Roadmap. Absent delivery shows the
 # plain paths (the task page delivery links).
 
+executor_limits: While Start is offered, one line under it says what the executor may do alone (ExecutorLimits): it does not ask the person, since Core refuses what it asks permission for; the first three paths the task writes and how many more; that a commit changing anything else is not accepted; and where it stops. It is a fact, in no warning tone, and is left out while the task runs, is done or cannot start (says beside Start that the executor does not ask, and what it may write).
+
 stop_confirmation: The person confirms Stop and can explicitly start without a conflicting save. Each attempt shows its saved work and return status.
 
 attempt_files: The Run tab selects an attempt and shows its captured declarations, permitted writes and files with source and save state. A saved-work entry selects the attempt. Truncated results do not imply an absent file was unchanged.

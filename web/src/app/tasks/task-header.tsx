@@ -16,19 +16,22 @@ import { taskState } from '../task-state'
 import { TaskStateMark } from '../task-state-mark'
 import { tasksMessages } from '../tasks-messages'
 import { AttemptEnd } from './attempt-end'
+import { ExecutorLimits } from './executor-limits'
 
 function needName(need: Need): string {
   return typeof need.task === 'number' ? taskLabel(need.task) : `${need.task.plan_id.slice(0, 8)} · ${taskLabel(need.task.task)}`
 }
 
 /** What a person sees of the task before any tab: where it is, what it waits on, and its three actions. */
-export function TaskHeader({ projectId, workflowId, planTitle, task, title, run, error, busy,
+export function TaskHeader({ projectId, workflowId, planTitle, task, title, writes, run, error, busy,
   onStart, onStop, onDone }: {
   projectId: string
   workflowId: string
   planTitle: string
   task: number
   title: string
+  /** What the task may write, as its plan version declares it. */
+  writes: readonly string[]
   run: TaskRun
   error: Error | null
   busy: boolean
@@ -91,6 +94,7 @@ export function TaskHeader({ projectId, workflowId, planTitle, task, title, run,
           {run.done ? t('headerMarkNotDone') : t('headerMarkDone')}
         </Button>
       </div>
+      {!running && !run.done && run.start.allowed && <ExecutorLimits writes={writes} />}
       {!running && run.start.code === 'saved_clash' && (
         <div className="mt-2 space-y-2 text-xs">
           <p className="font-medium">{t('headerClashIntro')}</p>
