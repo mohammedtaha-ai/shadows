@@ -15,12 +15,12 @@ import { LookIcon } from '../task-state-mark'
 import { useHeldWord } from './held-word'
 import { listMessages } from './list-messages'
 import { WorkName } from './work-name'
-import { standingOf, useWorkStandingWord, WORK_LOOK, type WorkStanding } from './work-state'
+import { type Ended, standingOf, useWorkStandingWord, WORK_LOOK, type WorkStanding } from './work-state'
 
 const route = getRouteApi('/projects/$projectId/works')
 
 const GROUPS: readonly { title: 'waits' | 'going' | 'inside' | 'outside' | 'gone'; holds: readonly WorkStanding[]; shown: number }[] = [
-  { title: 'waits', holds: ['ready', 'held', 'yours', 'unknown'], shown: Infinity },
+  { title: 'waits', holds: ['ready', 'held', 'yours', 'stopped', 'unknown'], shown: Infinity },
   { title: 'going', holds: ['opening', 'open', 'checking', 'applying'], shown: Infinity },
   { title: 'inside', holds: ['applied', 'applied_over'], shown: 8 },
   { title: 'outside', holds: ['undone', 'rejected'], shown: 8 },
@@ -32,8 +32,12 @@ export function WorksPage() {
   const { projectId } = route.useParams()
   const read = useQuery(worksQuery(projectId))
   const standing = useQuery(standingQuery)
-  /** A finished attempt nobody judged: its work is still open, and it waits for the person. */
-  const finished = new Set(standing.data?.projects.find(entry => entry.project_id === projectId)?.waiting.flatMap(row => row.kind === 'result' ? row.at.work_id ?? [] : []))
+  const here = standing.data?.projects.find(entry => entry.project_id === projectId)
+  const finished = new Set(here?.waiting.flatMap(row => row.kind === 'result' ? row.at.work_id ?? [] : []))
+  /** A try nobody judged, or one that stopped: its work is still open, and it waits for the person. */
+  const endedOf = ({ id, owner }: Work): Ended | undefined => finished.has(id) ? 'finished'
+    // A stopped try is named by its task.
+    : owner.kind === 'task' && here?.stopped.some(({ at }) => at.workflow_id === owner.workflow_id && at.version === owner.version && at.task === owner.task) ? 'stopped' : undefined
   // The newest first: `number` counts them in the order they were made.
   const works = [...read.data ?? []].sort((a, b) => b.number - a.number)
   return (
@@ -41,20 +45,20 @@ export function WorksPage() {
       {read.isPending ? <SkeletonContent label={t('reading')} /> : <ReadLine read={read} unread={t('unread')} />}
       {read.data?.length === 0 && <Nothing>{t('none')}</Nothing>}
       {GROUPS.map(({ title, holds, shown }) => {
-        const held = works.filter(work => holds.includes(standingOf(work, finished.has(work.id))))
-        return held.length > 0 && <Group key={title} title={t(title)} works={held} finished={finished} shown={shown} />
+        const held = works.filter(work => holds.includes(standingOf(work, endedOf(work))))
+        return held.length > 0 && <Group key={title} title={t(title)} works={held} endedOf={endedOf} shown={shown} />
       })}
     </ProjectPageFrame>
   )
 }
 
-function Group({ title, works, finished, shown }: { title: string; works: readonly Work[]; finished: ReadonlySet<string>; shown: number }) {
+function Group({ title, works, endedOf, shown }: { title: string; works: readonly Work[]; endedOf: (work: Work) => Ended | undefined; shown: number }) {
   const t = useMessages(listMessages)
   const [all, setAll] = useState(false)
   const rows = all ? works : works.slice(0, shown)
   return (
     <Section title={title}>
-      {rows.length > 0 && <Rows>{rows.map(work => <WorkRow key={work.id} work={work} finished={finished.has(work.id)} />)}</Rows>}
+      {rows.length > 0 && <Rows>{rows.map(work => <WorkRow key={work.id} work={work} ended={endedOf(work)} />)}</Rows>}
       {rows.length < works.length && <button type="button" onClick={() => setAll(true)}
         className="rounded-sm text-sm text-muted-foreground underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring">
         {t(rows.length === 0 ? 'showAll' : 'more', { n: works.length - rows.length })}</button>}
@@ -62,12 +66,12 @@ function Group({ title, works, finished, shown }: { title: string; works: readon
   )
 }
 
-function WorkRow({ work, finished }: { work: Work; finished: boolean }) {
+function WorkRow({ work, ended }: { work: Work; ended?: Ended }) {
   const t = useMessages(listMessages)
   const word = useWorkStandingWord()
   const held = useHeldWord()
   const ago = useAgo()
-  const standing = standingOf(work, finished)
+  const standing = standingOf(work, ended)
   const obstacle = standing === 'held' ? held(work.reason!.kind) : undefined
   return (
     <li>

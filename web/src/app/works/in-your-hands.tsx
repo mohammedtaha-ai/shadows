@@ -34,7 +34,7 @@ export function InYourHands({ work, onReady }: { work: Work; onReady: () => void
     },
   )
   return (
-    <form className="max-w-3xl space-y-3 rounded-xl border border-border bg-card p-3" onSubmit={event => {
+    <form className="space-y-3 rounded-xl border border-border bg-card p-3" onSubmit={event => {
       event.preventDefault()
       ready.press({ said: words.text.trim() })
     }}>

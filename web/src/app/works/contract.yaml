@@ -68,6 +68,17 @@ obligations:
     why: A good result must not be lost to a failed second try.
     tested_by: [keeps the result from before when a later try ended with nothing, does not say that nothing changed when the later try left something, sends it again with the words, says that the words were sent only until]
   - rule: >
+      A work the person's newest files were brought into names the files that hold both versions, who
+      chooses between them, and the files taken as the person has them with where the work's own are.
+      Until that is settled, the result from before is offered to nobody.
+    why: Core takes no result with a mark left in it, and one from before is no longer what the files hold.
+    tested_by: [names to the person who took over the files they have to choose in, leaves the choice to the agent while the work is the agent’s, offers no way in for the result from before while both versions are still in the files, says nothing more of the two versions once they were settled]
+  - rule: >
+      An open work whose agent stopped without a result says so and waits for the person, in the list as
+      on its page. While the same lines stand against each other, accepting is not the step pointed at.
+    why: "\"Being worked on\" over a stopped agent makes a person wait for nobody."
+    tested_by: [says that an agent stopped, never that its work is being worked on, does not point at accepting while the same lines stand against each other]
+  - rule: >
       Above an agent's own conversation in the side panel stands where that agent writes, with the way
       to its work when it has one. It is read from the one attempt, never from the task's history.
     why: Whoever watches an agent write must see whose files it writes in, without leaving it.

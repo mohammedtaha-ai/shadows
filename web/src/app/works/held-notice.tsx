@@ -46,7 +46,7 @@ function RuleNames({ work, rule }: { work: Pick<Work, 'project_id' | 'prefix'>; 
   }
 }
 
-const SAID = ['conflict', 'checks_not_passed', 'no_checks', 'your_edits', 'files_in_use', 'policy', 'failed'] as const
+const SAID = ['conflict', 'checks_not_passed', 'no_checks', 'your_edits', 'files_in_use', 'policy', 'failed', 'merge_under_way', 'branch_moved'] as const
 type Said = (typeof SAID)[number]
 
 /** `undoing`: the same obstacle, met on the way out of the person's files. */

@@ -9,7 +9,7 @@ import type { Answer } from './test-app'
 export const workFixture = (over: Partial<Work> = {}): Work => ({
   id: 'k1', project_id: 'p1', number: 1, owner: { kind: 'task', workflow_id: 'w1', version: 1, task: 1 },
   folder: 'C:/copies/k1/shop', prefix: 'shop/', branch: 'shadows/work-1', base: 'aaaaaaaaaaaa', result: 'bbbbbbbbbbbb',
-  result_tree: 'tree-1', stands_on: [], state: 'ready', reason: null, applied_commit: null, accepted_over: null, taken_over_at: null, made_ready: null, deleted: null,
+  result_tree: 'tree-1', stands_on: [], state: 'ready', reason: null, applied_commit: null, accepted_over: null, taken_over_at: null, made_ready: null, brought_in: null, deleted: null,
   created_at: '2026-12-24T10:00:00Z', updated_at: '2026-12-24T11:00:00Z', ...over,
 })
 

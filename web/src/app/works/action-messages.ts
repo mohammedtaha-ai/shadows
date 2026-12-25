@@ -66,6 +66,7 @@ export const actionMessages = defineMessages({
     // Take over
     takeOverTitle: 'Take this work over?',
     takeOverAbout: 'Its agent is stopped and told that you are going on with it. You work in the work’s own folder, and your own files stay as they are until you accept.',
+    takeOverBoth: 'The same lines changed in your files. Your newest files come into its folder, and you choose there what stays.',
     takeOverNow: 'Take over',
     takingOver: 'Stopping the agent…',
     goOn: 'Go on with it',
@@ -167,6 +168,7 @@ export const actionMessages = defineMessages({
     wordsNotKept: 'لا مكان في هذا المتصفح لحفظ هذه الكلمات: إعادة تحميل الصفحة تُضيّعها.',
     takeOverTitle: 'هل تتولّى هذا العمل؟',
     takeOverAbout: 'يُوقف وكيله ويُخبَر بأنك تتابعه. تعمل في مجلد هذا العمل، وتبقى ملفاتك كما هي حتى تقبله.',
+    takeOverBoth: 'تغيّرت الأسطر نفسها في ملفاتك. تدخل أحدث ملفاتك إلى مجلد هذا العمل، وتختار أنت هناك ما يبقى.',
     takeOverNow: 'تولّي العمل',
     takingOver: 'جارٍ إيقاف الوكيل…',
     goOn: 'متابعة العمل عليه',

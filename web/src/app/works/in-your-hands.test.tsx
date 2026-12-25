@@ -54,6 +54,14 @@ it('makes what the person did the result once, names what git leaves out, and ca
   expect(document.querySelector('section[aria-label="Proven"]')).toBeNull()
 })
 
+it('offers the words of a failed try no more once the person finished the work', async () => {
+  const failed = attemptOfWork({ id: 'a2', number: 2, state: 'failed', commit: null, checks: [], addition: 'Settle both versions' })
+  await open({ ...inHand(byHand()), 'GET /api/workflows/w1/versions/1/tasks/1': runOfWork({ latest: failed }), 'GET /api/workflows/w1/versions/1/tasks/1/attempts': [failed, attemptOfWork()] })
+  await until(() => app!.button('Accept') !== undefined)
+  act(() => app!.button('Send back')!.click())
+  expect(document.querySelector('textarea')!.value).toBe('')
+})
+
 it('keeps the words when saying it is ready fails, and sends the same command again', async () => {
   let down = true
   await open({ ...inHand(), [READY]: () => down

@@ -785,6 +785,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/accept-dialog.tsx` | What comes into the person's files, shown before the last press | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/accepted-over.tsx` | The person's word over checks that did not pass, said for good | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/action-messages.ts` | Bilingual words for the decisions on a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/both-versions.test.tsx` | A work that holds the person's version beside its own | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/both-versions.tsx` | What of the person's newest files came into a work | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/checks-not-passed.tsx` | The checks that did not pass, apart by what became of each | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/claim-list.tsx` | Agreed lines, each with how far it is proven | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/combined-run.ts` | What the checks came to on a work's files together with the person's | `web/src/app/works/contract.yaml` |
@@ -813,6 +815,7 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/made-ready.tsx` | That a result is the person's own | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/mode-choice.tsx` | Choosing where agents write for a project or one role | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/name-list.tsx` | The names a sentence points at | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/offered.ts` | What a person can do with a work where it stands | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/overrule.tsx` | Letting a result in over the checks that did not pass on it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/project-path.ts` | A path of the repository as the project's folder names it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/refusal-messages.ts` | Bilingual words for Core's refusals of a work's command | `web/src/app/works/contract.yaml` |

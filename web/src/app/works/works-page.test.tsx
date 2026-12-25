@@ -36,6 +36,22 @@ it('puts a finished attempt nobody judged under what waits for the person, altho
   expect(document.querySelectorAll('section[aria-label="Being worked on"] li').length).toBe(1)
 })
 
+it('says that an agent stopped, never that its work is being worked on', async () => {
+  const place = { thread_id: null, group_id: null, workflow_id: 'w1', version: 1, task: 1, attempt_id: 'a1', work_id: null, request_id: null, item_id: null }
+  const stopped = { agent: 'codex', title: 'Save the order', cause: 'no_commit', how: 'failed', reason: null, resets_at: null, ended_at: 1, at: place }
+  app = await startApp('/projects/p1/works', { ...workAnswers(),
+    'GET /api/projects/p1/works': [
+      workFixture({ state: 'open' }), workFixture({ id: 'k2', number: 2, state: 'open', owner: { kind: 'task', workflow_id: 'w1', version: 1, task: 2 } }),
+      workFixture({ id: 'k3', number: 3, state: 'rejected' }),
+    ],
+    'GET /api/standing': { read_at: 1, unread: [], projects: [
+      { project_id: 'p1', title: 'Shop', assistant: false, waiting: [], working: [], stopped: [stopped], older_stopped: 0, unsettled: [], unread: [] },
+    ] } })
+  await until(() => document.querySelectorAll('section[aria-label="Waits for you"] li').length === 1)
+  expect(document.querySelector('section[aria-label="Waits for you"]')!.textContent).toContain('Its agent stopped')
+  expect(document.querySelectorAll('section[aria-label="Being worked on"] li').length).toBe(1)
+})
+
 it('never says a work is waiting for the person while its checks run, nor that one let in over them is in order', async () => {
   app = await startApp('/projects/p1/works', { ...workAnswers(), 'GET /api/projects/p1/works': [
     workFixture({ id: 'k1', number: 1, reason: { kind: 'checking' } }),

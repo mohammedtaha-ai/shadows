@@ -8,6 +8,7 @@ import { useMessages } from '@/i18n'
 import { DoneLine } from '../done-line'
 import { ReadLine } from '../read-line'
 import { AcceptedOverNote } from './accepted-over'
+import { BothVersions } from './both-versions'
 import { Findings } from './findings'
 import { HeldNotice } from './held-notice'
 import { LaterTry } from './later-try'
@@ -55,7 +56,7 @@ function Review({ work }: { work: Work }) {
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h1 className="min-w-0 text-xl font-semibold tracking-tight"><WorkName work={work} /></h1>
-          <WorkStateMark work={work} finished={hasResult(came)} />
+          <WorkStateMark work={work} ended={hasResult(came) ? 'finished' : came === 'stopped' ? 'stopped' : undefined} />
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {/* A work exists only where an agent has files of its own. */}
@@ -71,6 +72,7 @@ function Review({ work }: { work: Work }) {
       {!yours && work.state === 'open' && came === 'stands' && attempt?.commit != null && <LaterTry commit={attempt.commit} changes={changes.data} />}
       {work.accepted_over != null && <AcceptedOverNote over={work.accepted_over} />}
       {work.made_ready !== null && <MadeReadyNote made={work.made_ready} prefix={work.prefix} notTaken={work.state === 'deleted' ? [] : changes.data?.not_kept ?? []} />}
+      {work.brought_in != null && (work.state === 'open' || work.state === 'ready') && <BothVersions brought={work.brought_in} prefix={work.prefix} yours={yours} />}
       {/* The verdict says all there is to say of checks that run. */}
       {work.reason !== null && work.reason.kind !== 'checking' && <HeldNotice work={work} reason={work.reason} />}
       <WorkActions work={work} checked={record.checked} verdict={verdict} came={came} newest={run?.latest ?? null} done={run?.done === true} byRules={attempt?.mode === 'autonomous'} />

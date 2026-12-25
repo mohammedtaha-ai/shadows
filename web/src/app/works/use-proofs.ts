@@ -82,10 +82,12 @@ export function useProofs(work: Work, changes: WorkChanges | undefined): WorkPro
   const waiting = needed.some(read => read.data === undefined && read.error === null)
   const passed = rows.length > 0 && rows.every(row => row.outcome === 'passed')
   const newestRun = run.data?.latest
+  // The person's files came in after it, and Core takes nothing while both versions are in there.
+  const bothInside = work.brought_in !== null && !work.brought_in.settled
   const came: Came = !asked ? 'going'
     : run.data === undefined ? run.error === null ? 'reading' : 'unread'
     : newestRun == null || newestRun.state === 'running' || newestRun.id !== mine?.[0]?.id ? 'going'
-    : newestRun.state === 'committed' ? 'result' : attempt?.state === 'committed' ? 'stands' : 'stopped'
+    : newestRun.state === 'committed' ? 'result' : attempt?.state === 'committed' && !bothInside ? 'stands' : 'stopped'
   return {
     came,
     proofs: !asked || (plan.data !== undefined && agreed === undefined) ? 'none' : lost ? 'unread' : waiting ? 'reading'

@@ -15,6 +15,7 @@ import { DecisionDialog } from './decision-dialog'
 import { DoneDialog } from './done-dialog'
 import { HeldNotice } from './held-notice'
 import { InYourHands } from './in-your-hands'
+import { type Action, isUnsettled, isYours, offeredOf } from './offered'
 import { Refusal } from './refusal'
 import { RejectDialog } from './reject-dialog'
 import { RemoveDialog } from './remove-dialog'
@@ -25,42 +26,11 @@ import { useDone } from './use-done'
 import type { Checked } from './use-proofs'
 import { useWorkCommand } from './use-work-command'
 import { standingOf } from './work-state'
-import { type Came, hasResult, type Verdict } from './verdict'
+import type { Came, Verdict } from './verdict'
 import { waitingWords } from './waiting-words'
-
-type Action = 'doneFiles' | 'doneOnly' | 'accept' | 'sendBack' | 'takeOver' | 'reject' | 'undo' | 'remove'
-
-/** Back to its agent: a conversation's own work is spoken of in that conversation. Its checks take a result in, or not,
- * before the person is asked again. */
-const fits = (work: Work) => (action: Action) =>
-  !(action === 'sendBack' && work.owner.kind === 'thread') && !(action === 'accept' && work.reason?.kind === 'checking')
-
-/** What can lead somewhere from each state. Core still decides, and says why when it does not. */
-const OFFERED: Record<WorkState, readonly Action[]> = {
-  opening: [],
-  open: ['takeOver', 'reject'],
-  ready: ['accept', 'sendBack', 'takeOver', 'reject'],
-  applying: [],
-  applied: ['undo', 'remove'],
-  undone: ['remove'],
-  rejected: ['remove'],
-  deleted: [],
-}
 
 /** Its agent gets nothing more about it. */
 const OVER: readonly WorkState[] = ['applied', 'undone', 'rejected', 'deleted']
-
-const isYours = (work: Work) => work.state === 'open' && work.taken_over_at !== null
-
-/** A result nobody judged stands as open, and so does one whose task was marked done until Core has sent it on. */
-const offeredOf = (work: Work, came: Came, done: boolean): readonly Action[] =>
-  // A done mark would send its agent's result on, not what the person makes of it.
-  isYours(work) ? ['sendBack', 'reject'] :
-  work.state === 'deleted' && work.applied_commit !== null ? ['undo']
-    // A state from a newer Core than this page offers nothing.
-    : work.state !== 'open' ? OFFERED[work.state] ?? []
-    // Buttons that change under the hand are worse than ones that come a moment later.
-    : came === 'reading' ? [] : !hasResult(came) ? OFFERED.open : done ? OFFERED.ready : ['doneFiles', 'doneOnly', 'sendBack', 'takeOver', 'reject']
 
 /** What was done, where the page's own sentence about the work does not say it. */
 type Said = { key: 'didDone' | 'didUndoNothing' | 'didRemove' } | { key: 'kept'; ref: string }
@@ -87,7 +57,7 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
   const t = useMessages(actionMessages)
   const verdicts = useMessages(reviewMessages)
   /** Nothing speaks against the result, so taking it in is the step the page points to. */
-  const clear = verdict === 'proven'
+  const clear = verdict === 'proven' && work.reason?.kind !== 'conflict'
   const client = useQueryClient()
   const home = useRef<HTMLElement>(null)
   const sendBackButton = useRef<HTMLButtonElement>(null)
@@ -99,6 +69,8 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
   const close = () => setAsking(null)
   /** Its result is the person's own. */
   const own = work.made_ready !== null
+  /** Its last try came to nothing, and its agent can be given the same words. */
+  const again = !own && !isYours(work) && (came === 'stands' || (came === 'stopped' && isUnsettled(work)))
 
   const accept = useAccept(work)
   /** Whether the files are to come in after the done mark that is being asked about. */
@@ -127,7 +99,7 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
     },
   )
 
-  const offered = offeredOf(work, came, done).filter(fits(work))
+  const offered = offeredOf(work, came, done)
   const press = (action: Action) => {
     setSaid(null)
     setStuck(null)
@@ -139,7 +111,7 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
     }
     else if (action === 'sendBack') {
       // The words went with a try that came to nothing: the person need not write them again.
-      if (came === 'stands' && !isYours(work) && waitingWords(work.id) === '') setFirst(newest?.addition ?? '')
+      if (again && waitingWords(work.id) === '') setFirst(newest?.addition ?? '')
       setWriting(true)
     }
     else setAsking(action)
@@ -153,7 +125,7 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
             // What its checks say decides whether a done mark is asked about first.
             disabled={judged.pending || (verdict === 'reading' && (action === 'doneFiles' || action === 'doneOnly'))}
             variant={(action === 'accept' || action === 'doneFiles') && clear ? 'default' : action === 'reject' || action === 'remove' ? 'ghost' : 'outline'}
-            aria-expanded={action === 'sendBack' ? writing : undefined} onClick={() => press(action)}>{t(action === 'sendBack' && came === 'stands' && !isYours(work) ? 'sendAgain' : action === 'takeOver' && own ? 'goOn' : action)}</Button>
+            aria-expanded={action === 'sendBack' ? writing : undefined} onClick={() => press(action)}>{t(action === 'sendBack' && again ? 'sendAgain' : action === 'takeOver' && own ? 'goOn' : action)}</Button>
         ))}
       </div>}
       {offered.includes('doneOnly') && <p className="max-w-2xl text-sm text-muted-foreground">{t(byRules ? 'doneRules' : 'doneAbout')}</p>}
@@ -180,6 +152,7 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
       <DecisionDialog open={asking === 'takeOver'} title={t(own ? 'goOnTitle' : 'takeOverTitle')} about={t(own ? 'goOnAbout' : 'takeOverAbout')} home={home}
         confirm={t(own ? 'goOn' : 'takeOverNow')} confirming={t('takingOver')} pending={takeOver.pending}
         onConfirm={() => takeOver.press({ take: work.id })} onClose={close}>
+        {work.reason?.kind === 'conflict' && <p>{t('takeOverBoth')}</p>}
         <Refusal projectId={work.project_id} prefix={work.prefix} error={takeOver.error} />
       </DecisionDialog>
       <RejectDialog work={work} open={asking === 'reject'} home={home} onClose={close} />

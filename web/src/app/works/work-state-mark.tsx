@@ -4,15 +4,14 @@ import { cn } from 'cn'
 import type { Work } from '@/api/works'
 import { TONE_CLASS } from '../task-state'
 import { LookIcon } from '../task-state-mark'
-import { standingOf, useWorkStandingWord, WORK_LOOK } from './work-state'
+import { type Ended, standingOf, useWorkStandingWord, WORK_LOOK } from './work-state'
 
-export function WorkStateMark({ work, finished = false }: {
+export function WorkStateMark({ work, ended }: {
   work: Pick<Work, 'state' | 'reason' | 'applied_commit' | 'accepted_over' | 'taken_over_at'>
-  /** Its agent committed a result that nobody has judged. */
-  finished?: boolean
+  ended?: Ended
 }) {
   const word = useWorkStandingWord()
-  const standing = standingOf(work, finished)
+  const standing = standingOf(work, ended)
   const look = WORK_LOOK[standing]
   const tone = TONE_CLASS[look.tone]
   return (

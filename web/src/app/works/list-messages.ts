@@ -22,6 +22,8 @@ export const listMessages = defineMessages({
     held_files_in_use: 'another program has its files open',
     held_policy: 'your rules keep it for you to decide',
     held_failed: 'a step could not be finished',
+    held_merge_under_way: 'a merge you began in git is not finished',
+    held_branch_moved: 'your branch moved while its checks ran',
   },
   ar: {
     reading: 'جارٍ قراءة أعمال وكلاء هذا المشروع…',
@@ -43,5 +45,7 @@ export const listMessages = defineMessages({
     held_files_in_use: 'برنامج آخر يفتح ملفاته',
     held_policy: 'قواعدك تترك قراره لك',
     held_failed: 'خطوة لم تكتمل',
+    held_merge_under_way: 'جمعٌ بدأته في git لم يكتمل',
+    held_branch_moved: 'تغيّر فرعك أثناء عمل فحوصه',
   },
 })

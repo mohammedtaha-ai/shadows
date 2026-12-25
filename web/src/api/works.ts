@@ -34,6 +34,8 @@ export type Accepting = Schemas['Accepting']
 export type Undoing = Schemas['WorkUndone']
 /** A work the person finished themselves. */
 export type MadeReady = NonNullable<Work['made_ready']>
+/** The person's branch, brought into a work that changed the same lines. */
+export type BroughtIn = NonNullable<Work['brought_in']>
 /** Core's no to a work's command: `code` is matched on, `reason` is Core's own text. */
 export type WorkRefusal = Schemas['WorkRefusal']
 
