@@ -9,6 +9,7 @@ import { Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { previousChange, remember } from './change-attempt'
 import { Ltr, useMessages } from '@/i18n'
+import { useCoreWords } from '../core-words'
 import { extensionMessages } from './messages'
 
 type Props = { cli: NativeCli; item: string; detail?: NativeDetail }
@@ -17,6 +18,7 @@ type Operation = 'submit' | 'check' | 'reconcile'
 export function ChangeReview({ cli, item, detail }: Props) {
   const client = useQueryClient()
   const t = useMessages(extensionMessages)
+  const core = useCoreWords()
   const provider = cli === 'codex' ? 'Codex' : 'Claude Code'
   const [pending, setPending] = useState(() => previousChange(cli, item, detail?.profile_id))
   const [review, setReview] = useState<NativeDetail>()
@@ -60,12 +62,12 @@ export function ChangeReview({ cli, item, detail }: Props) {
       const state = receipt.state
       if (state === 'unknown' || state === 'running') {
         setUnknown(state === 'unknown')
-        setMessage(receipt.reason != null ? <Ltr>{receipt.reason}</Ltr> : state === 'running' ? t('changeInProgress') : t('outcomeUnknown'))
+        setMessage(receipt.reason != null ? <bdi>{core.why(receipt.reason)}</bdi> : state === 'running' ? t('changeInProgress') : t('outcomeUnknown'))
         return
       }
       finish()
       if (state === 'failed') {
-        setMessage(receipt.reason != null ? <Ltr>{receipt.reason}</Ltr> : t('providerFailed'))
+        setMessage(receipt.reason != null ? <bdi>{core.why(receipt.reason)}</bdi> : t('providerFailed'))
         return
       }
       setMessage(state === 'observed_present' ? t('observedInstalled')

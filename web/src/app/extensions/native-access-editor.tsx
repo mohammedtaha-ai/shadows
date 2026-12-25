@@ -6,6 +6,7 @@ import { nativeAccessQuery, saveNativeAccess, type AccessEdit, type NativeRole }
 import type { NativeCli, NativeDetail } from '@/api/native-extensions'
 import { ApiError } from '@/api/error'
 import { Button } from '@/components/ui/button'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { Ltr, useMessages } from '@/i18n'
 import { extensionMessages } from './messages'
@@ -21,6 +22,9 @@ type Props = {
   cancel: () => void
   onSaved?: () => void
 }
+const EFFECT = { included: 'effectIncluded', excluded: 'effectExcluded', unknown: 'effectUnknown' } as const
+/** When a change of this access is felt. */
+const TIMING = { next_open: 'timingNextOpen', new_session: 'timingNewSession', provider: 'timingProvider' } as const
 const labelKeys = { planner: 'rolePlanner', ui_ux: 'roleDesigner' } as const
 /** The roles' own marks: Planner layers in violet, designer petals in rose. */
 const marks = { planner: { Icon: Layers, tone: 'var(--accent-line)' }, ui_ux: { Icon: Flower, tone: 'var(--destructive-foreground)' } }
@@ -35,6 +39,7 @@ type Change = AccessEdit['changes'][number]
 
 export function NativeAccessEditor({ projectId, projectName, cli, item, profileId, role, detail, cancel, onSaved }: Props) {
   const t = useMessages(extensionMessages)
+  const core = useCoreWords()
   const labels = { planner: t(labelKeys.planner), ui_ux: t(labelKeys.ui_ux) }
   const query = useQuery(nativeAccessQuery(projectId, cli))
   const [edits, setEdits] = useState<Change[]>([])
@@ -110,7 +115,7 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
       <span className="rounded-[7px] border border-border bg-card px-2 py-[3px] text-[11px] text-muted-foreground"><bdi>{projectName}</bdi> · {provider}</span>
     </div>
     <p className="text-xs text-muted-foreground">{t('accessChangesApply', { provider })}</p>
-    {data.reason && <p className="text-xs">{data.reason}</p>}
+    {data.reason && <p className="text-xs">{core.why(data.reason)}</p>}
     {stale.map(s => <div key={s.role} className="flex flex-wrap items-center gap-3 border-b border-border py-3.5 break-all">
       <RoleMark role={s.role} />
       <p className="min-w-0 flex-1 text-[13px] font-semibold">{labels[s.role]} · {t('savedRevision')} <Ltr>{s.item_revision}</Ltr></p>
@@ -137,7 +142,7 @@ export function NativeAccessEditor({ projectId, projectName, cli, item, profileI
               setMessage('')
             }} />
         </label> : <p className="text-[13px] font-semibold">{labels[r.role]} · {r.scope === 'provider' ? t('managedBy', { provider }) : r.scope === 'built_in' ? t('builtIn') : t('unavailable')}</p>}
-        <p className="text-xs text-muted-foreground">{r.reason} {t('effectiveAccess')} · <Ltr>{r.effective}</Ltr> · <Ltr>{r.applies.replaceAll('_',' ')}</Ltr></p>
+        <p className="text-xs text-muted-foreground">{r.reason != null && `${core.why(r.reason)} `}{t('effectiveAccess')} · {t(EFFECT[r.effective])} · {t(TIMING[r.applies])}</p>
         </div>
       </div>
     })}

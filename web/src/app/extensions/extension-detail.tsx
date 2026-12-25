@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { type NativeCli, type NativeItem, nativeDetailQuery } from '@/api/native-extensions'
 import { Button } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { ComponentList } from './component-list'
 import { ItemPicture } from './marketplace'
@@ -44,6 +45,7 @@ function BackButton({ label, onBack }: { label: string; onBack: () => void }) {
 /** The provider owns installation. The person reviews each change here. */
 export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, returnToAgent, chooser }: DetailProps) {
   const t = useMessages(extensionMessages)
+  const core = useCoreWords()
   const detail = useQuery(nativeDetailQuery(cli, item))
   const verified = !detail.isError && detail.data?.item.key === item ? detail.data : undefined
   const profileId = target?.profile ?? verified?.profile_id
@@ -141,7 +143,7 @@ export function ExtensionDetail({ cli, item, backLabel, onBack, onOpen, target, 
       </section>
 
       {/* Core's detail reason is the item's own, or else the access rule's, which the access controls show beside the rule. */}
-      {shown.reason != null && <p dir="auto" role="status" className="text-xs text-muted-foreground">{shown.reason}</p>}
+      {shown.reason != null && <p dir="auto" role="status" className="text-xs text-muted-foreground">{core.why(shown.reason)}</p>}
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-xs">
         {facts.map(([label, value]) => (

@@ -2,6 +2,7 @@ import { CircleAlert } from 'lucide-react'
 import type { NativeItem } from '@/api/native-extensions'
 import { ItemPicture } from './marketplace'
 import { useMessages } from '@/i18n'
+import { useCoreWords } from '../core-words'
 import { extensionMessages } from './messages'
 
 const AVAILABILITY: Record<NativeItem['availability'], 'needsSetup' | 'unavailable' | null> = {
@@ -13,6 +14,7 @@ const AVAILABILITY: Record<NativeItem['availability'], 'needsSetup' | 'unavailab
 /** The pieces a package ships, as Core listed them. A piece Core could not verify stays in the list with its reason. */
 export function ComponentList({ title, items, onOpen }: { title: string; items: NativeItem[]; onOpen: (key: string) => void }) {
   const t = useMessages(extensionMessages)
+  const core = useCoreWords()
   if (items.length === 0) return null
   return (
     <section aria-label={title} className="space-y-1">
@@ -37,7 +39,7 @@ export function ComponentList({ title, items, onOpen }: { title: string; items: 
                       <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0" />
                       <span>
                         {t(problem)}
-                        {item.reason != null && <>: <span dir="auto">{item.reason}</span></>}
+                        {item.reason != null && <>: <span dir="auto">{core.why(item.reason)}</span></>}
                       </span>
                     </span>
                   )}

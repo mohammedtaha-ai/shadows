@@ -5,6 +5,7 @@ import { designTargetsQuery, type ScreenScope } from '@/api/design-targets'
 import { RolePicker } from './role-picker'
 import { conversationRolesQuery } from '@/api/conversation-roles'
 import { ActivityMark } from '../activity-mark'
+import { useCoreWords } from '../core-words'
 import { sharedMessages } from '../shared-messages'
 import { StartScreen } from '../start-screen'
 import { SkeletonContent } from '@/components/ui/skeleton'
@@ -96,6 +97,7 @@ function DraftPage({ initialDesign, projectId, planId, profile, provider, defaul
 }) {
   const t = useMessages(conversationMessages)
   const newSession = useMessages(sharedMessages)('newSession')
+  const core = useCoreWords()
   const navigate = useNavigate()
   const [kept] = useState(() => keptDraft(place)?.choices)
   const project = useQuery(projectsQuery).data?.find((p) => p.id === projectId)
@@ -243,7 +245,7 @@ function DraftPage({ initialDesign, projectId, planId, profile, provider, defaul
       <div className="mt-3 space-y-1 px-4 text-center text-xs text-muted-foreground">
         {projectDraft && !availability?.available && !roles.isPending && (
           <div role="status" className="flex flex-wrap items-center justify-center gap-2">
-            {availability?.reason ?? t('roleUnavailable')}
+            {availability?.reason == null ? t('roleUnavailable') : core.why(availability.reason)}
             {availability?.recovery === 'planner' && <button className="text-primary underline" onClick={() => chooseRole('planner')}>{t('switchToPlanner')}</button>}
             <button className="text-primary underline" onClick={() => void roles.refetch()}>{t('refreshRoles')}</button>
           </div>

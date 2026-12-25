@@ -11,6 +11,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useCoreWords } from '../core-words'
 import { ErrorLine } from '../error-line'
 import { useMessages } from '@/i18n'
 import { extensionMessages, type ExtensionKey, type Translate } from './messages'
@@ -60,6 +61,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
   onAgentAccess?: () => void
 }) {
   const t = useMessages(extensionMessages)
+  const core = useCoreWords()
   const queryClient = useQueryClient()
   const searching = q.trim() !== ''
   const scope = tab === 'marketplace' && !searching && opened !== null ? opened : undefined
@@ -131,7 +133,7 @@ export function Marketplace({ cli, name, tab, q, opened, onOpenMarketplace, onCl
     return (
       <div className="space-y-3" role="status">
         <p className="text-sm">{t(STATUS_LINE[first.status], { cli: name })}</p>
-        {first.reason != null && <p dir="auto" className="text-xs text-muted-foreground">{first.reason}</p>}
+        {first.reason != null && <p dir="auto" className="text-xs text-muted-foreground">{core.why(first.reason)}</p>}
         <p className="text-xs text-faint-foreground">{t('otherKeepsWorking')}</p>
         <Button type="button" variant="outline" size="sm" disabled={refreshing} onClick={() => { void refresh() }}>
           {first.status === 'timeout' ? t('retry') : t('refresh')}

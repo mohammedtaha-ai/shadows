@@ -44,7 +44,7 @@ const SKILLS: Record<Translated, Record<string, string>> = {
   ar: { 'aylul-hello': 'تشرح مكتبة AYLUL المضمّنة ومفاتيح القدرات لكل وكيل.' },
 }
 
-/** Why an agent or a task cannot be chosen, by Core's own sentence. */
+/** Why something cannot be chosen, granted or done, by Core's own sentence. */
 const REASONS: Record<Translated, Record<string, string>> = {
   ar: {
     'CLI unavailable': 'برنامج هذا الوكيل غير متاح الآن.',
@@ -52,6 +52,19 @@ const REASONS: Record<Translated, Record<string, string>> = {
     'Start Shadows with --codex and --codex-home to use Codex': 'لاستخدام Codex شغّل Shadows مع \u2066--codex\u2069 و\u2066--codex-home\u2069.',
     'Ask the Planner for a fresh offer.': 'اطلب من المخطِّط عرضًا جديدًا.',
     'The plan changed after this offer. Ask the Planner for a fresh offer.': 'تغيّرت الخطة بعد هذا العرض. اطلب من المخطِّط عرضًا جديدًا.',
+    "Managed by the project's Claude Code settings.": 'تضبطه إعدادات Claude Code في المشروع.',
+    'Plugin servers stay off. Only skills are granted.': 'خوادم الإضافات تبقى مطفأة. لا تُمنح إلا المهارات.',
+    'Install this plugin before granting access.': 'ثبّت هذه الإضافة قبل منح الوصول إليها.',
+    'This plugin has no skills to grant.': 'لا مهارات في هذه الإضافة لمنحها.',
+    'This package has no verified skill delivery for this scope.': 'لم يثبت أن مهارات هذه الحزمة تصل إلى الوكلاء من هنا.',
+    'Approved for an earlier revision. Review it again.': 'سُمح بإصدار أقدم. راجعه من جديد.',
+    'Grant the plugin before choosing its skills.': 'امنح الإضافة قبل اختيار مهاراتها.',
+    'The installed inventory is unavailable.': 'تعذّرت قراءة ما هو مثبّت.',
+    'The installed inventory is unavailable. Saved decisions stay revocable.': 'تعذّرت قراءة ما هو مثبّت. ما سُمح به من قبل يمكن سحبه.',
+    'Native changes affect the provider profile outside Shadows.': 'هذه التغييرات تمس إعدادات البرنامج نفسه خارج Shadows.',
+    'Component inventory could not be verified.': 'تعذّر التحقق من المكوّنات.',
+    'Could not confirm the change. Check installed state.': 'تعذّر التأكد من التغيير. تحقّق مما هو مثبّت.',
+    'Plugins are disabled for the managed Codex designer.': 'الإضافات معطّلة لمصمّم Codex الذي يديره Shadows.',
     "That task does not build this Screen's latest revision.": 'هذه المهمة لا تبني أحدث نسخة من هذه الشاشة.',
   },
 }
