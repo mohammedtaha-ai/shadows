@@ -3,8 +3,11 @@
 # Secrets is imported from core-secrets; application error conversion preserves caller responses.
 # Database infrastructure: core-db; domain rules and private stores remain here.
 # Owns AYLUL agent identities: an agent's configuration, its permanent slug, its
-# isolated home and its environment variables (through Secrets), and the rule that
+# isolated home and its environment variables (through Secrets), which of the person's
+# projects it may read, the person's hand on the notes it keeps, and the rule that
 # no live agent loses its provider or its default model.
+# The notes are Claude Code's own: files under <home>/projects/*/memory, with an index
+# (MEMORY.md) whose text opens every new conversation. No copy of them is kept here.
 # Provider updates and deletions run here, because checking who uses a provider
 # reads aylul_agent; the provider row is written through Providers' in-transaction
 # methods. An agent's existence elsewhere is proved through require_live_in.
@@ -19,6 +22,9 @@ modules:
   lib.rs: agent reads, writes, provider use and environment
   model.rs: public agent metadata
   home.rs: agent home seeding, the instructions template and the one-time import of the home file
+  readable.rs: the projects the person lets an agent read
+  memory.rs: the notes an agent keeps, as the person reads, corrects and forgets them
+  notes.rs: the note files in an agent's home
   error.rs: agent refusals
   store/: agent SQL
   ../assets/aylul-profile/CLAUDE.md: bundled home instructions
@@ -81,6 +87,11 @@ functions:
   instructions_template: public; the bundled instructions a new agent's form starts from.
   home_instructions: public; the agent name and nonempty role precede the stored text or template, None before the import.
   import_home_instructions: public; once at start, store each live agent's never-imported home CLAUDE.md (absent or equal to the template is empty; text without NUL as read) and return the slugs left unimported.
+  readable_projects: public; the live projects an agent may read, with the revision the next choice names.
+  choose_readable_projects: public; in one write replay, or refuse a stale revision and an unknown, removed or assistant project, then replace the choice.
+  memory: public; read a live agent's notes and name what among them was not opened; a link is never followed.
+  correct_note: public; replace the note read at a hash, whole; a note that changed since is answered as it is now and stays untouched.
+  forget_note: public; remove the index's lines that lead to a note, then the note; one already gone counts as forgotten.
   seed_home: private; create absent settings.json only, whole (a temporary file hard-linked into place; where hard links fail, created in place; never replacing an existing file); Harness owns writing CLAUDE.md at opening.
 
 called_by_other_services:
@@ -88,6 +99,7 @@ called_by_other_services:
   require_live_in: Threads checks an agent thread's agent and Extensions checks a switch's agent inside their writes.
   delete_in: Harness::delete_agent, in the same write as Extensions::remove_agent_in.
   home: Harness asks for the home an opening runs in.
+  readable_projects: Harness asks at an opening whether there is anything to read; ProjectState asks at each reading which projects.
 
 shared_in_transaction:
   require_live_in: Agent existence in the caller snapshot.
@@ -115,6 +127,10 @@ obligations:
     tested_by: [home_instructions_import_once_and_never_again, an_unreadable_home_file_stays_unimported]
   - rule: Home instructions begin with the agent name and nonempty description before the selected text.
     tested_by: [home_instructions_open_with_the_name_and_role, an_empty_description_writes_no_role_line]
+  - rule: An agent reads no project until the person names it, and a removed project is read no more.
+    tested_by: [an_agent_reads_no_project_until_the_person_names_it, a_removed_project_is_read_no_more]
+  - rule: A note's path is matched against what the folder lists, so no path a caller sends leads elsewhere. A change is recorded after it is made; a repeat finds the file already as asked.
+    tested_by: [a_link_out_of_the_folder_is_named_and_never_followed, a_change_to_a_note_is_made_once]
 
 agreements:
   - between: [Agent, AgentInput]

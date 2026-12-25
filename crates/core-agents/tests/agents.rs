@@ -1,7 +1,7 @@
 //! Agent validation, normalized replay and stored metadata through the owner API.
-use core_agents::{AgentInput, Agents, AgentsError};
-use core_db::Storage;
-use core_projects::Projects;
+use core_agents::{AgentInput, Agents, AgentsError, NoteContent, NoteOutcome};
+use core_db::{Storage, StorageError};
+use core_projects::{ProjectId, Projects};
 use core_providers::{ProviderInput, Providers, ProvidersError};
 use core_secrets::{SecretKey, Secrets};
 use std::sync::Arc;
@@ -628,5 +628,107 @@ async fn an_empty_description_writes_no_role_line() {
         text,
         format!("Your name is Work.\n\n{}", w.agents.instructions_template())
     );
+    w.storage.close().await.unwrap();
+}
+
+/// The agent Work, and the ids of a shop, a clinic and AYLUL's own project.
+async fn with_projects(w: &World) -> [ProjectId; 3] {
+    let folder = w._tmp.path().to_string_lossy().into_owned();
+    let projects = Projects::new(w.storage.clone());
+    let mut ids = Vec::new();
+    for slug in ["shop", "clinic"] {
+        let made = projects.create(slug.into(), slug, slug, &folder).await;
+        ids.push(made.unwrap().id);
+    }
+    let own = projects.ensure_assistant("aylul", "AYLUL", w._tmp.path());
+    ids.push(own.await.unwrap().id);
+    (w.agents.create_agent("work".into(), agent("Work")).await).unwrap();
+    ids.try_into().unwrap()
+}
+
+#[tokio::test]
+async fn an_agent_reads_no_project_until_the_person_names_it() {
+    let w = seeded().await;
+    let [shop, clinic, own] = with_projects(&w).await;
+    let none = w.agents.readable_projects("work").await.unwrap();
+    assert!(none.project_ids.is_empty());
+
+    let choose = |command: &'static str, over: i64, projects: &[&ProjectId]| {
+        let projects = projects.iter().copied().cloned().collect();
+        w.agents
+            .choose_readable_projects(command.into(), "work", over, projects)
+    };
+    let both = choose("a", none.revision, &[&shop, &clinic, &shop])
+        .await
+        .unwrap();
+    assert_eq!(both.project_ids.len(), 2);
+
+    // Another window still shows the first choice: its change is refused, not laid over.
+    assert!(matches!(
+        choose("b", none.revision, &[]).await,
+        Err(AgentsError::Storage(StorageError::RevisionConflict { current, .. }))
+            if current == both.revision
+    ));
+    let one = choose("c", both.revision, &[&shop]).await.unwrap();
+    assert_eq!(one.project_ids, [shop.clone()]);
+    // The first command again changes nothing and answers what is chosen now.
+    let again = choose("a", none.revision, &[&clinic, &shop]).await.unwrap();
+    assert_eq!(again, one);
+
+    assert!(matches!(
+        choose("d", one.revision, &[&own]).await,
+        Err(AgentsError::Invalid(_))
+    ));
+    assert_eq!(w.agents.readable_projects("work").await.unwrap(), one);
+    w.storage.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn a_removed_project_is_read_no_more() {
+    let w = seeded().await;
+    let [shop, clinic, _] = with_projects(&w).await;
+    w.agents
+        .choose_readable_projects("a".into(), "work", 0, vec![shop.clone(), clinic.clone()])
+        .await
+        .unwrap();
+    let gone = shop.clone();
+    w.storage
+        .write_txn(move |conn| {
+            Box::pin(async move { Projects::mark_removed_in(conn, &gone, "2026-12-25").await })
+        })
+        .await
+        .unwrap();
+    let left = w.agents.readable_projects("work").await.unwrap();
+    assert_eq!(left.project_ids, [clinic]);
+    w.storage.close().await.unwrap();
+}
+
+/// The same request again after she wrote the note anew: her new text stays.
+#[tokio::test]
+async fn a_change_to_a_note_is_made_once() {
+    let w = seeded().await;
+    with_projects(&w).await;
+    let folder = w.agents.home("work").unwrap().join("projects/x/memory");
+    std::fs::create_dir_all(&folder).unwrap();
+    let path = "projects/x/memory/tea.md";
+    std::fs::write(folder.join("tea.md"), "green").unwrap();
+    let memory = w.agents.memory("work").await.unwrap();
+    let NoteContent::Text { hash, .. } = &memory.notes[0].content else {
+        panic!("{memory:?}");
+    };
+    let correct = |command: &'static str, text: &'static str| {
+        let (path, hash) = (path.into(), hash.clone());
+        (w.agents).correct_note(command.into(), "work", path, hash, text.into())
+    };
+    let done = correct("a", "black").await.unwrap();
+    assert!(matches!(done, NoteOutcome::Corrected { .. }));
+    std::fs::write(folder.join("tea.md"), "none at all").unwrap();
+    assert_eq!(correct("a", "black").await.unwrap(), done);
+    let now = std::fs::read_to_string(folder.join("tea.md")).unwrap();
+    assert_eq!(now, "none at all");
+    assert!(matches!(
+        correct("a", "white").await,
+        Err(AgentsError::Storage(StorageError::CommandConflict))
+    ));
     w.storage.close().await.unwrap();
 }

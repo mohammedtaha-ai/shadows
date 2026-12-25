@@ -2,11 +2,18 @@
 //! provider.
 mod error;
 mod home;
+mod memory;
 mod model;
+mod notes;
+mod readable;
 mod store;
 
 pub use error::AgentsError;
+pub use memory::{
+    AgentMemory, MemoryNote, NoteContent, NoteKeeping, NoteOutcome, UnreadMemory, UnreadReason,
+};
 pub use model::{Agent, AgentInput, AgentWorkspace};
+pub use readable::ReadableProjects;
 
 use core_db::{CommandContext, Storage};
 use core_projects::ProjectId;
@@ -24,6 +31,8 @@ pub struct Agents {
     secrets: Arc<Secrets>,
     projects: Projects,
     home_root: Option<PathBuf>,
+    /// Held by the one change to a note that runs.
+    notes: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl Agents {
@@ -40,6 +49,7 @@ impl Agents {
             secrets,
             projects,
             home_root,
+            notes: Arc::default(),
         })
     }
 
@@ -242,6 +252,7 @@ impl Agents {
         }
         AgentsStore::require_live_in(conn, slug).await?;
         AgentsStore::tombstone_in(conn, slug).await?;
+        AgentsStore::forget_readable_in(conn, slug).await?;
         self.secrets.remove_scope_in(conn, slug).await?;
         Ok(AgentsStore::record_in(conn, &command, slug).await?)
     }

@@ -85,6 +85,9 @@ pattern to follow, not merely an example.
 | `crates/core-agents/src/` | permanent AYLUL agent identities | `crates/core-agents/contract.yaml` |
 | `crates/core-agents/src/model.rs` | public agent metadata | `crates/core-agents/contract.yaml` |
 | `crates/core-agents/src/home.rs` | agent home seeding | `crates/core-agents/contract.yaml` |
+| `crates/core-agents/src/readable.rs` | the projects the person lets an agent read | `crates/core-agents/contract.yaml` |
+| `crates/core-agents/src/memory.rs` | an agent's notes, as the person controls them | `crates/core-agents/contract.yaml` |
+| `crates/core-agents/src/notes.rs` | the note files in an agent's home | `crates/core-agents/contract.yaml` |
 | `crates/core-agents/src/error.rs` | agent refusals | `crates/core-agents/contract.yaml` |
 | `crates/core-agents/src/store/` | agent identity SQL | `crates/core-agents/contract.yaml` |
 | `crates/core-extensions/src/` | the shared extension library | `crates/core-extensions/contract.yaml` |

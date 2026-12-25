@@ -47,6 +47,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "aylul_agent_extension",
             "aylul_agent_mcp",
             "aylul_agent_mcp_tool_rule",
+            "aylul_agent_project",
             "aylul_extension",
             "aylul_extension_declined",
             "aylul_mcp_server",
@@ -197,7 +198,8 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
          0119 the project's add-ons, \
          0123 each work's own folder, its modes and permissions, \
          0126 the structures, their versions, a project's choice and its exceptions, \
-         0128 what a library item's own check answered here)"
+         0128 what a library item's own check answered here, \
+         0129 the projects an AYLUL agent may read)"
     );
 
     storage.close().await.unwrap();

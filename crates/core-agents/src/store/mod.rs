@@ -1,4 +1,5 @@
 //! Transactional SQL for agent identities.
+mod readable;
 use crate::{Agent, AgentInput, Agents, AgentsError};
 use core_db::{CommandContext, Storage, StorageError};
 use core_providers::{Providers, SlugBase};
@@ -29,6 +30,7 @@ fn agent_row(row: sqlx::sqlite::SqliteRow) -> Agent {
 }
 
 /// The service's SQL, over the shared storage handle.
+#[derive(Clone)]
 pub(super) struct AgentsStore {
     storage: Arc<Storage>,
 }
@@ -313,5 +315,27 @@ impl AgentsStore {
         let (scope, key) = COMMAND_SCOPE;
         CommandContext::record_command(conn, command, scope, key, "Profile", id, &Storage::now())
             .await
+    }
+
+    /// What a change to a note did, when this very command already made it.
+    pub(super) async fn recorded_note(
+        &self,
+        command: &CommandContext,
+    ) -> Result<Option<String>, AgentsError> {
+        let mut conn = self.storage.reader().acquire().await?;
+        let (scope, key) = COMMAND_SCOPE;
+        Ok(CommandContext::classify(&mut conn, command, scope, key).await?)
+    }
+
+    /// The file is changed by then; without this record the same command finds it so.
+    pub(super) async fn record_note(
+        &self,
+        command: CommandContext,
+        outcome: String,
+    ) -> Result<(), AgentsError> {
+        self.write(move |conn| {
+            Box::pin(async move { Ok(Self::record_in(conn, &command, &outcome).await?) })
+        })
+        .await
     }
 }
