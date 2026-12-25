@@ -9,6 +9,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::{Connection, SqliteConnection, SqlitePool};
 use tokio::sync::{Mutex, watch};
 
+mod before_upgrade;
 mod command;
 mod derive;
 mod embedded_migrations;
@@ -95,10 +96,11 @@ impl Storage {
             .connect_with(opts.clone())
             .await?;
 
-        embedded_migrations::EmbeddedMigrations::for_database(&read)
-            .await?
-            .run(&read)
+        let migrations = embedded_migrations::EmbeddedMigrations::for_database(&read).await?;
+        before_upgrade::BeforeUpgrade { db_path }
+            .keep(&read, &migrations)
             .await?;
+        migrations.run(&read).await?;
 
         let write = SqliteConnection::connect_with(&opts).await?;
         let highest: Option<i64> = sqlx::query_scalar(MAX_SEQ).fetch_one(&read).await?;

@@ -321,6 +321,12 @@ with the feature that writes it, and there are no placeholder migrations (§16.9
 
 Do not create a custom migration runner.
 
+Before the first migration a database has not had, `Storage::open` copies the database beside
+itself (`<its name>.at-<the migration it stood at>`, the three latest kept): a migration has
+no way back, and an older program refuses the database it leaves. Without the copy the upgrade
+does not begin. To go back, the person stops the program, and puts the copy in the database's
+place, without the `-wal` and `-shm` files beside it.
+
 Required migration tests:
 
 ```text

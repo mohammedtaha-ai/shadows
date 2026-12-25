@@ -258,6 +258,7 @@ pattern to follow, not merely an example.
 | `crates/core-db/src/journal.rs` | durable journal publication | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/id.rs` | the UUID id newtype pattern | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/embedded_migrations.rs` | Historical Windows profiles migration source selection | `docs/core/specs/2026-09-21-persistence-api-and-migrations-design.md` |
+| `crates/core-db/src/before_upgrade.rs` | the copy of the database kept before an upgrade | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/lib.rs` | shared SQLite lifetime | `crates/core-db/contract.yaml` |
 | `crates/core-db/src/error.rs` | database failure vocabulary | `crates/core-db/contract.yaml` |
 | `crates/core-runs/src/` | the attempts at plan tasks | `crates/core-runs/src/lib.rs` |
