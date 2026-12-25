@@ -13,6 +13,7 @@ mod executor_choice;
 mod lessons;
 pub(super) mod marks;
 pub(super) mod messages;
+mod proof;
 pub(super) mod rechecks;
 mod recover;
 pub(super) mod saved;
@@ -805,9 +806,19 @@ impl RunsStore {
         }
     }
 
-    /// The folder of its own that the newest accepted commit of `task`, in any version of its
-    /// plan, was made in; none when that commit was made in the project's folder.
+    /// The attempt that made the newest accepted commit of `task`, in any version of its plan, in
+    /// a folder of its own; none when that commit was made in the project's folder.
     pub async fn accepted_in(
+        &self,
+        workflow: &WorkflowId,
+        task: u32,
+    ) -> Result<Option<Attempt>, RunsError> {
+        let newest = self.newest_committed(workflow, task).await?;
+        Ok(newest.filter(|attempt| attempt.workspace_id.is_some()))
+    }
+
+    /// The attempt that made the newest accepted commit of `task`, in any version of its plan.
+    pub async fn newest_committed(
         &self,
         workflow: &WorkflowId,
         task: u32,
@@ -830,7 +841,7 @@ impl RunsStore {
             return Ok(None);
         };
         let attempt = Self::load(&mut read, &AttemptId::from_recorded(id)).await?;
-        Ok(Some(attempt).filter(|attempt| attempt.workspace_id.is_some()))
+        Ok(Some(attempt))
     }
 
     /// The folders of their own that attempts of the project worked in, each with the patterns

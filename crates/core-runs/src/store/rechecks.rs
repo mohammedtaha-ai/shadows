@@ -54,6 +54,7 @@ pub(crate) struct ResultRow {
     pub truncated: bool,
     pub started_at: Option<String>,
     pub finished_at: Option<String>,
+    pub basis_json: Option<String>,
 }
 
 /// What a recheck must know of the project's done tasks that other services hold.
@@ -366,7 +367,8 @@ impl RunsStore {
     pub async fn recheck_rows(&self, id: &str) -> Result<Vec<ResultRow>, RunsError> {
         Ok(sqlx::query_as(
             "SELECT attempt_id,workflow_id,version,task,check_id,run_json,outcome,proved_nothing,
-             exit_code,head,output,truncated,started_at,finished_at FROM run_recheck_results
+             exit_code,head,output,truncated,started_at,finished_at,basis_json
+             FROM run_recheck_results
              WHERE recheck_id=? ORDER BY workflow_id,version,task,ordinal,attempt_id",
         )
         .bind(id)
@@ -483,7 +485,7 @@ impl RunsStore {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE run_recheck_results SET outcome=?,exit_code=?,head=?,output=?,
-                truncated=?,foreign_leftovers=?,proved_nothing=?,finished_at=?
+                truncated=?,foreign_leftovers=?,proved_nothing=?,basis_json=?,finished_at=?
                 WHERE recheck_id=? AND attempt_id=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str().unwrap())
@@ -493,6 +495,7 @@ impl RunsStore {
                     .bind(result.truncated)
                     .bind(result.foreign_leftovers)
                     .bind(result.proved_nothing)
+                    .bind(crate::Basis::written(result.basis.as_ref())?)
                     .bind(Storage::now())
                     .bind(batch)
                     .bind(attempt.as_str())

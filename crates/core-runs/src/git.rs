@@ -2,7 +2,7 @@
 //!
 //! Each call is one `git` child with the folder as its working directory and
 //! no shell between. Paths are relative to the project folder, with `/`.
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -266,6 +266,53 @@ impl Git {
             .await
             .ok()?;
         Some(String::from_utf8_lossy(&out).trim().to_string())
+    }
+
+    /// The last commit that changed `path`, or `None` when none holds it.
+    pub(crate) async fn last_change(&self, path: &str) -> Result<Option<String>, String> {
+        let out = self.run(&["log", "-1", "--format=%H", "--", path]).await?;
+        let commit = String::from_utf8_lossy(&out).trim().to_string();
+        Ok(Some(commit).filter(|commit| !commit.is_empty()))
+    }
+
+    /// The files of `commit` as one id.
+    pub(crate) async fn tree_of(&self, commit: &str) -> Result<String, String> {
+        let tree = format!("{commit}^{{tree}}");
+        let out = self.run(&["rev-parse", "--verify", "-q", &tree]).await?;
+        Ok(String::from_utf8_lossy(&out).trim().to_string())
+    }
+
+    /// Whether the repository still holds the files `tree`.
+    pub(crate) async fn holds(&self, tree: &str) -> bool {
+        self.run(&["cat-file", "-e", tree]).await.is_ok()
+    }
+
+    /// The paths below the folder that differ between the files `tree` and those of `commit`, or
+    /// the folder's as they are now, without what Git ignores.
+    pub(crate) async fn differs(
+        &self,
+        tree: &str,
+        commit: Option<&str>,
+    ) -> Result<BTreeSet<String>, String> {
+        let mut args = vec![
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--relative",
+            tree,
+        ];
+        args.extend(commit);
+        args.push("--");
+        let mut out = self.run(&args).await?;
+        if commit.is_none() {
+            let added = ["ls-files", "--others", "--exclude-standard", "-z"];
+            out.extend(self.run(&added).await?);
+        }
+        let paths = out.split(|b| *b == 0).filter(|path| !path.is_empty());
+        Ok(paths
+            .map(|path| String::from_utf8_lossy(path).into_owned())
+            .collect())
     }
 
     /// Whether `commit` is `of` or one of its ancestors.

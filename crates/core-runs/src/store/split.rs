@@ -207,7 +207,7 @@ impl RunsStore {
                     let ts = Storage::now();
                     sqlx::query(
                         "UPDATE run_closing_checks SET outcome=?,exit_code=?,head=?,output=?,
-                           proved_nothing=?,finished_at=?
+                           proved_nothing=?,basis_json=?,finished_at=?
                           WHERE workflow_id=? AND version=? AND task=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str())
@@ -215,6 +215,7 @@ impl RunsStore {
                     .bind(result.head)
                     .bind(result.output)
                     .bind(result.proved_nothing)
+                    .bind(crate::Basis::written(result.basis.as_ref())?)
                     .bind(&ts)
                     .bind(plan.id.as_str())
                     .bind(plan.version)

@@ -179,9 +179,9 @@ pub struct CheckResult {
     pub reported: Option<ReportedOutcome>,
     pub reported_note: Option<String>,
     pub outcome: Option<CheckOutcome>,
-    /// The check judged nothing: its command ended well and ran no test, or it is the
-    /// `contract` check and could not run. Null until it finishes, and for a command recorded
-    /// before Shadows looked.
+    /// The check judged nothing: its command ended well and ran no test, or did not show that
+    /// the tests the plan names ran; or it is the `contract` check and could not run. Null until
+    /// it finishes, and for a command recorded before Shadows looked.
     #[schema(required)]
     pub proved_nothing: Option<bool>,
     pub matches: Option<bool>,
@@ -195,6 +195,10 @@ pub struct CheckResult {
     pub truncated: bool,
     pub started_at: Option<String>,
     pub finished_at: Option<String>,
+    /// What the result stood on. Null until the check finishes, for one that did not begin, for
+    /// the `contract` check, and for one recorded before Shadows kept it.
+    #[schema(required)]
+    pub basis: Option<crate::Basis>,
 }
 
 impl AttemptId {

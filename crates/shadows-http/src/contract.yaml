@@ -222,6 +222,7 @@ runs:
   module: runs.rs
   routes:
     - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task} -> Runs::task (TaskRun with needs, start, executor)'
+    - 'GET /api/workflows/{workflow}/versions/{version}/tasks/{task}/proof -> Runs::proof (TaskProof: what stands behind each acceptance item now; 404 as the task read)'
     - 'GET /api/workflows/{workflow}/versions/{version}/progress -> Runs::progress ([TaskProgress] in task order; 404 as the task read)'
     - 'GET /api/workflows/{workflow}/versions/{version}/usage -> Runs::plan_usage (PlanUsage; 404 as progress)'
     - 'GET /api/projects/{id}/executions -> Runs::project_executions ([ProjectExecution]; 404 for a missing project)'

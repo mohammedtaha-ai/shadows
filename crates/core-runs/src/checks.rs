@@ -1,10 +1,12 @@
 //! Confirming an attempt's command checks on the shared project folder.
 use crate::CheckedCommit;
+use crate::basis::Basis;
 use crate::git::Git;
 use crate::no_test::Runner;
 use crate::place::Ground;
 use crate::recheck_live::LiveRow;
 use crate::scope::Scope;
+use crate::shown::Shown;
 use crate::store::{Continued, checks::Finished};
 use crate::{Attempt, AttemptId, AttemptOrigin, CheckOutcome, CheckResult, Runs, RunsError};
 use crate::{AttemptChecks, Confirmation, ConfirmationState, ConfirmationWait, WaitKind};
@@ -695,6 +697,7 @@ impl Runs {
             truncated: false,
             proved_nothing: outcome == CheckOutcome::NotRun,
             foreign_leftovers: false,
+            basis: None,
         })
     }
 
@@ -810,9 +813,18 @@ impl Runs {
                     truncated: false,
                     proved_nothing: false,
                     foreign_leftovers: foreign,
+                    basis: None,
                 });
             }
             let hashes = git.hash(&dirty).await.map_err(RunsError::Unavailable)?;
+            let values = self.check_values(project).await;
+            let basis = match &before {
+                Some(commit) => Some(
+                    self.basis_of(work, ground, check, commit, &hashes, values.stamp())
+                        .await?,
+                ),
+                None => None,
+            };
             let start = Storage::now();
             // What the check writes is Shadows' own work, not a change for the project's
             // Planner to explain (a regenerator a check runs rewrites its files). The hold
@@ -821,8 +833,7 @@ impl Runs {
                 true => Some(self.inner.code.hold_claiming(project, |_| true).await),
                 false => None,
             };
-            let values = self.check_values(project).await;
-            let mut result = Self::execute_check(folder, check, &values, live).await;
+            let mut result = Self::execute_check(folder, check, &values, live, basis).await;
             tokio::spawn(async move {
                 tokio::time::sleep(CHECK_CLAIM_AFTER).await;
                 drop(claim);
@@ -901,7 +912,6 @@ impl Runs {
         line
     }
 
-    /// Runs the check's command; `live`, for a recheck row, hears its output as it is printed.
     /// The project's saved variables and secrets for a check's command. A check still runs without
     /// them: its own output says what it missed.
     pub(crate) async fn check_values(
@@ -917,11 +927,14 @@ impl Runs {
         }
     }
 
+    /// Runs the check's command; `live`, for a recheck row, hears its output as it is printed.
+    /// `basis`, what it stands on, comes back with what only the run could tell.
     pub(crate) async fn execute_check(
         root: &Path,
         check: &TaskCheck,
         values: &project_environment::EnvironmentValues,
         mut live: Option<LiveRow>,
+        basis: Option<Basis>,
     ) -> Finished {
         let mut result = Finished {
             outcome: CheckOutcome::NotRun,
@@ -931,6 +944,7 @@ impl Runs {
             truncated: false,
             proved_nothing: false,
             foreign_leftovers: false,
+            basis,
         };
         let folder = root.join(check.folder.as_deref().unwrap_or("."));
         let canonical = match (root.canonicalize(), folder.canonicalize()) {
@@ -944,7 +958,7 @@ impl Runs {
             result.output = "check has no program".into();
             return result;
         };
-        let env = std::env::vars()
+        let env: Vec<(String, String)> = std::env::vars()
             .filter(|(name, _)| {
                 let key = name.to_ascii_uppercase();
                 !["KEY", "TOKEN", "SECRET", "PASSWORD"]
@@ -970,6 +984,14 @@ impl Runs {
             })
             .chain(values.for_commands())
             .collect();
+        if let Some(basis) = &mut result.basis {
+            // A value saved for the project stands after the program's own.
+            let mut last_first = env.iter().rev();
+            basis.program = last_first
+                .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+                .and_then(|(_, path)| shadows_process::find_command(program, path.as_ref()))
+                .map(|found| found.display().to_string());
+        }
         let mut handle = match shadows_process::spawn(shadows_process::ProcessSpec {
             executable: PathBuf::from(program),
             args: check.run[1..].to_vec(),
@@ -991,8 +1013,21 @@ impl Runs {
         drop(stdin);
         let (send, mut receive) = tokio::sync::mpsc::channel(16);
         // The output is stored, shown and given to the Planner, so no secret stays in it.
-        let out = tokio::spawn(read_check_output(stdout, send.clone(), values.redactor()));
-        let err = tokio::spawn(read_check_output(stderr, send.clone(), values.redactor()));
+        let read = (
+            read_check_output(
+                stdout,
+                send.clone(),
+                values.redactor(),
+                Shown::of(&check.shows),
+            ),
+            read_check_output(
+                stderr,
+                send.clone(),
+                values.redactor(),
+                Shown::of(&check.shows),
+            ),
+        );
+        let (out, err) = (tokio::spawn(read.0), tokio::spawn(read.1));
         drop(send);
         let collect = async {
             let mut bytes = VecDeque::new();
@@ -1045,14 +1080,21 @@ impl Runs {
                 }
             }
         };
-        if !matches!(reads, (Ok(Ok(())), Ok(Ok(())))) {
+        let mut not_shown = Vec::new();
+        if let (Ok(Ok(out)), Ok(Ok(err))) = reads {
+            not_shown = out.into_iter().filter(|name| err.contains(name)).collect();
+        } else {
             result.outcome = CheckOutcome::Inconclusive;
             result
                 .output
                 .push_str("\ncheck output could not be fully read");
         }
         result.proved_nothing = result.outcome == CheckOutcome::Passed
-            && Runner::ran_nothing(&check.run, &result.output, truncated);
+            && (!not_shown.is_empty()
+                || Runner::ran_nothing(&check.run, &result.output, truncated));
+        if let Some(basis) = &mut result.basis {
+            basis.not_shown = not_shown;
+        }
         result
     }
 
@@ -1071,7 +1113,7 @@ impl Runs {
                 .iter()
                 .map(|c| {
                     let line = Self::check_line(c, attempt.task, "you");
-                    if c.outcome == Some(CheckOutcome::Passed) {
+                    if c.outcome == Some(CheckOutcome::Passed) && c.proved_nothing != Some(true) {
                         return line;
                     }
                     let output = c.output.as_deref().unwrap_or_default();
@@ -1165,7 +1207,15 @@ impl Runs {
         };
         match check.outcome {
             Some(CheckOutcome::Passed) if check.proved_nothing == Some(true) => {
-                line.push_str(" ended well and ran no test");
+                let unseen = check.basis.iter().flat_map(|basis| &basis.not_shown);
+                let unseen: Vec<&str> = unseen.map(String::as_str).collect();
+                match unseen.is_empty() {
+                    true => line.push_str(" ended well and ran no test"),
+                    false => line.push_str(&format!(
+                        " ended well and did not show that these tests ran: {}",
+                        unseen.join("; ")
+                    )),
+                }
             }
             Some(outcome) => {
                 line.push(' ');
@@ -1187,11 +1237,14 @@ impl Runs {
     }
 }
 
+/// Hands on what `stream` prints without its secrets, and answers which names of `shown` it never
+/// showed.
 async fn read_check_output<T: AsyncRead + Unpin>(
     mut stream: T,
     send: tokio::sync::mpsc::Sender<Vec<u8>>,
     mut redactor: project_environment::Redactor,
-) -> std::io::Result<()> {
+    mut shown: Shown,
+) -> std::io::Result<Vec<String>> {
     let mut buf = [0; 8192];
     loop {
         let n = stream.read(&mut buf).await?;
@@ -1199,9 +1252,10 @@ async fn read_check_output<T: AsyncRead + Unpin>(
             0 => redactor.finish(),
             _ => redactor.push(&buf[..n]),
         };
+        shown.read(&safe);
         let gone = !safe.is_empty() && send.send(safe).await.is_err();
         if n == 0 || gone {
-            return Ok(());
+            return Ok(shown.missing());
         }
     }
 }

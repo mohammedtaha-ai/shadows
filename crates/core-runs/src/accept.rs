@@ -13,6 +13,7 @@ use core_workspaces::{
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
+use crate::basis::Basis;
 use crate::checks::Ran;
 use crate::{Attempt, CheckOutcome, ConfirmationState, Runs, RunsError, StandsOver};
 
@@ -86,6 +87,10 @@ pub struct CombinedCheck {
     pub exit_code: Option<i32>,
     pub output: String,
     pub truncated: bool,
+    /// Null in a run from before it was kept.
+    #[serde(default)]
+    #[schema(required)]
+    pub basis: Option<Basis>,
 }
 
 impl CombinedCheck {
@@ -101,6 +106,7 @@ impl CombinedCheck {
             exit_code: ran.result.exit_code,
             output: ran.result.output,
             truncated: ran.result.truncated,
+            basis: ran.result.basis,
         }
     }
 
@@ -353,6 +359,7 @@ impl Runs {
             None => match works.apply(command, &prepared.id).await {
                 // What was in the way is on each work's row already.
                 Ok(_) => return,
+                Err(WorkspacesError::PrepareAgain(_)) => Held::BranchMoved,
                 Err(error) => failed(error.to_string()),
             },
         };

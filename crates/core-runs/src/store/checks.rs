@@ -1,5 +1,6 @@
 //! Persistence of confirmations and their delivery on the owning attempt.
 use super::RunsStore;
+use crate::basis::Basis;
 use crate::{
     AttemptId, CheckOutcome, CheckResult, CheckedCommit, ReportedOutcome, Runs, RunsError,
 };
@@ -20,6 +21,8 @@ pub(crate) struct Finished {
     pub proved_nothing: bool,
     /// Inconclusive only because of uncommitted files in another attempt's writes.
     pub foreign_leftovers: bool,
+    /// None for a check that did not begin, and for the `contract` check.
+    pub basis: Option<Basis>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -243,6 +246,7 @@ impl RunsStore {
                     truncated: r.try_get("truncated")?,
                     started_at: r.try_get("started_at")?,
                     finished_at,
+                    basis: Basis::read(r.try_get("basis_json")?)?,
                 })
             })
             .collect()
@@ -250,11 +254,14 @@ impl RunsStore {
 
     /// Whether any check of the attempt did not pass for a reason its executor can act on:
     /// every non-passed result but one made inconclusive only by another attempt's files,
-    /// and a `contract` check that could not be run (no language server reads its files).
+    /// and a `contract` check that could not be run (no language server reads its files), and a
+    /// pass that did not show the tests the plan names.
     pub async fn returnable_checks(&self, id: &AttemptId) -> Result<bool, RunsError> {
         Ok(sqlx::query_scalar(
             "SELECT EXISTS(SELECT 1 FROM run_checks WHERE attempt_id=?
-             AND (outcome IS NULL OR outcome<>'passed') AND foreign_leftovers=0
+             AND (outcome IS NULL OR outcome<>'passed'
+                  OR json_array_length(basis_json,'$.not_shown')>0)
+             AND foreign_leftovers=0
              AND NOT (check_id='contract' AND outcome='not_run'))",
         )
         .bind(id.as_str())
@@ -280,7 +287,8 @@ impl RunsStore {
                 VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (attempt_id,for_task,check_id) DO UPDATE SET
                 started_at=excluded.started_at,head_before=excluded.head_before,
                 outcome=NULL,finished_at=NULL,exit_code=NULL,head_after=NULL,
-                 output=NULL,truncated=0,foreign_leftovers=0,proved_nothing=NULL",
+                 output=NULL,truncated=0,foreign_leftovers=0,proved_nothing=NULL,
+                 basis_json=NULL",
                     )
                     .bind(id.as_str())
                     .bind(i64::from(task))
@@ -313,7 +321,7 @@ impl RunsStore {
                 Box::pin(async move {
                     sqlx::query(
                         "UPDATE run_checks SET outcome=?,exit_code=?,head_after=?,output=?,
-                truncated=?,foreign_leftovers=?,proved_nothing=?,finished_at=?
+                truncated=?,foreign_leftovers=?,proved_nothing=?,basis_json=?,finished_at=?
                 WHERE attempt_id=? AND for_task=? AND check_id=?",
                     )
                     .bind(serde_json::to_value(result.outcome)?.as_str().unwrap())
@@ -323,6 +331,7 @@ impl RunsStore {
                     .bind(result.truncated)
                     .bind(result.foreign_leftovers)
                     .bind(result.proved_nothing)
+                    .bind(Basis::written(result.basis.as_ref())?)
                     .bind(Storage::now())
                     .bind(id.as_str())
                     .bind(i64::from(task))

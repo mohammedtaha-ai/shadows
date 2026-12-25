@@ -248,6 +248,8 @@ pub use core_runs::{ConflictDelivery, ConflictEvidence, ConflictInput, TaskConfl
 pub use core_runs::{PlannedScope, ProducerStatus, TaskAnswer, TaskQuestion};
 
 pub use core_runs::AttemptChecks;
+pub use core_runs::{Aged, AgedKind, Basis, BesideFile, JudgedTest, TestWriter};
+pub use core_runs::{CheckProof, ItemProof, ProofRun, ProofState, TaskProof};
 pub use core_runs::{AttemptOrigin, CheckOutcome, CheckResult};
 pub use core_runs::{AttemptRange, ChangedTest, CheckedCommit, DoneBy, RangeCommit, StandsOver};
 

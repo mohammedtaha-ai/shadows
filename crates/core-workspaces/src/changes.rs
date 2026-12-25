@@ -1,5 +1,5 @@
 //! One job: what a work changed since its base, for a person who decides about it.
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 use codebase::FileDifference;
@@ -80,6 +80,16 @@ impl Workspaces {
             uncommitted,
             not_kept,
         })
+    }
+
+    /// The commits of the work that Shadows made of what the person wrote in its folder.
+    pub async fn commits_of_person(
+        &self,
+        id: &WorkspaceId,
+    ) -> Result<BTreeSet<String>, WorkspacesError> {
+        let known = self.inner.store.writers(id).await?;
+        let theirs = known.into_iter().filter(|(_, by)| *by == Writer::Person);
+        Ok(theirs.map(|(commit, _)| commit).collect())
     }
 
     /// How one file, named as `changes` names it, differs from the work's base: with what is

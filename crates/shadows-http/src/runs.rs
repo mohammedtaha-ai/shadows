@@ -124,6 +124,30 @@ pub(super) async fn task(
     Ok(Json(s.core.runs().task(&workflow, version, task).await?))
 }
 
+/// What stands behind each acceptance item of the task now: the newest result of each check,
+/// compared with the files as they stand. It runs no check.
+#[utoipa::path(
+    get,
+    path = "/api/workflows/{workflow}/versions/{version}/tasks/{task}/proof",
+    tag = "runs",
+    params(
+        ("workflow" = WorkflowId, Path, description = "The plan version"),
+        ("version" = i64, Path, description = "Its version number"),
+        ("task" = u32, Path, description = "The task's number"),
+    ),
+    responses(
+        (status = 200, body = shadows_core::TaskProof),
+        (status = 404, description = "no such plan version or task", body = ErrorBody),
+        (status = 500, description = "STORAGE_UNAVAILABLE", body = ErrorBody),
+    )
+)]
+pub(super) async fn proof(
+    State(s): State<AppState>,
+    Path((workflow, version, task)): TaskPath,
+) -> Result<Json<shadows_core::TaskProof>, RunFailure> {
+    Ok(Json(s.core.runs().proof(&workflow, version, task).await?))
+}
+
 /// Every task of a plan version in task order: its done mark and the state
 /// of its latest attempt.
 #[utoipa::path(

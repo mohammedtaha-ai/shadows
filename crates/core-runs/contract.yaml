@@ -101,6 +101,9 @@ modules:
   range.rs: reading every commit since an attempt's start
   test_file.rs: which paths are tests, by the common layouts
   no_test.rs: telling a check's command that ended well and ran no test
+  shown.rs: finding the lines a check has to show in its whole output, colours and split chunks aside
+  basis.rs: what a check's result stands on, and what of it changed since
+  proof.rs: what stands behind each acceptance item of a task now
   changes.rs: attempt file list by source
   diff.rs: reading an attempt's commit
   watch.rs: settling an attempt when its turn ends
@@ -112,6 +115,7 @@ modules:
   store/lessons.rs: lessons records SQL
   store/brief.rs: saved attempt context SQL
   store/checks.rs: check results SQL
+  store/proof.rs: the results that count for a task's proof
   store/messages.rs: ordered questions SQL
   store/conflict.rs: attempt conflict SQL
   store/author.rs: external author reports SQL
@@ -174,10 +178,13 @@ shapes:
   Confirmation: "{ state: ConfirmationState, waiting_for: Option<ConfirmationWait>, head: Option<String>, checked_commit: Option<CheckedCommit> }: served as AttemptConfirmation (code-record already serves a Confirmation); head only when every finished due row ran at one HEAD and left it unmoved; checked_commit once every due check finished, null when a row does not say"
   CheckedCommit: "[same, another]: whether a finished check ran at the attempt's reported commit; CheckResult carries it for its own row"
   ConfirmationState: "[none, waiting, running, passed, partly_proved, proved_nothing, not_passed]: not_passed when any check failed, timed out, was inconclusive or did not run; else, by CheckResult.proved_nothing, passed when no check proved nothing, proved_nothing when all did, partly_proved between (ConfirmationState::of, the one rule, a divided task's closing checks included)"
-  proved_nothing: "on CheckResult, RecheckRow and ClosingCheck: true for a `contract` check that could not run and for a command that ended well and ran no test (no_test.rs); null while unfinished and for a command that passed before Shadows looked. RecheckCounts counts such commands apart from passed"
+  proved_nothing: "on CheckResult, RecheckRow and ClosingCheck: true for a `contract` check that could not run and for a command that ended well and ran no test (no_test.rs) or did not show a line its check names in `shows` (basis.not_shown says which); null while unfinished and for a command that passed before Shadows looked. RecheckCounts counts such commands apart from passed"
   ConfirmationWait: "{ kind: WaitKind, task: Option<u32> }"
   WaitKind: "[executor, check, recheck]: a busy executor turn, another attempt's check holding the project lock, a recheck holding it"
   AttemptChecks: "{ confirmation: Confirmation, checks: [CheckResult] }: GET /api/attempts/{id}/checks and task_checks"
+  Basis: "{ commit, tree, beside: [{ path, id }], more_beside, tests: [{ path, commit, by }], not_shown: [String], program, values, system }: what a finished check stood on, on CheckResult, CombinedCheck and the rows a proof reads; null for a check that never started and for one from before Shadows kept it. Paths, Git's ids and digests only. by is before, work, person or unknown: who last changed a file that holds the check's tests"
+  TaskProof: "{ items: [{ item, text, state, checks }], checks: [{ id, state, ran, outcome, commit, at, why, others_changed }] }: an item's state is the worst of the checks that prove it. ran is attempt, recheck, closing or combined; why is filled for needs_recheck"
+  ProofState: "[proven, proven_earlier, not_checked, needs_recheck, could_not_run, proved_nothing, failed], best first"
   TaskProgress: "{ task, done, done_at, done_by, stands_over, no_longer_holds, state }: the mark's fields as in TaskRun; state is the latest attempt's AttemptState, null with none"
   StartAnswer: "{ allowed, code, reason, clash: [SavedClash] }: code and reason null when allowed; clash lists the files of a saved_clash refusal, empty otherwise"
   SavedClash: "{ path, why: ClashReason }: a saved file that cannot go back as things stand"
@@ -515,6 +522,18 @@ obligations:
     tested_by: [a_done_task_no_longer_holds_from_a_failed_recheck_until_one_that_passes, a_task_judged_again_after_a_failed_recheck_holds, a_carried_task_that_no_longer_holds_says_so_in_the_next_version]
   - rule: Checks that ended well and proved nothing are not a pass; the wait still ends, the Planner is told, nothing returns to the executor and no reason is asked.
     tested_by: [a_command_that_ran_no_test_proved_nothing_and_holds_no_one, a_real_pass_beside_a_check_that_ran_no_test_is_not_a_pass, a_contract_check_that_could_not_run_still_ends_the_wait]
+  - rule: A check that ended well and did not show a line its plan names proves nothing, and unlike a command that ran no test it goes back to its executor, with the names that are missing and the output, within the same two returns.
+    tested_by: [a_pass_that_did_not_run_the_named_test_proves_nothing_and_goes_back]
+  - rule: >-
+      A passed result ages, by one rule wherever it ran (Basis::since, over trees and not commits),
+      when something it stands on changed: the check's tests, what its task writes, what the used
+      contracts name, a file or folder the check's command names, a dependency file, or the
+      project's saved values. Another change is counted (others_changed) and ages nothing. Runs::proof
+      reads it on every ask and stores nothing: from the work's own folder until the person's branch
+      took it, from the project's folder after that. A result counts only while the version asked for
+      runs the same command in the same folder, and one on several works' files together only for a
+      work that entered the branch.
+    tested_by: [a_result_ages_by_what_it_stands_on_and_by_nothing_else, a_result_stands_on_what_the_task_and_its_check_name, a_result_enters_at_once_on_its_own_files_and_beside_others_after_its_checks]
   - rule: A confirmation says whether its checks ran at the reported commit, and a return names the commit they ran at.
     tested_by: [a_check_names_whether_it_ran_at_the_reported_commit, a_return_names_the_commit_the_checks_failed_at]
   - rule: The checks a divided task kept run under the same guards as an attempt's (run_check), and close it only if its parts are still done and nobody marked it meanwhile.

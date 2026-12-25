@@ -296,6 +296,10 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/range.rs` | reading every commit since an attempt's start | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/test_file.rs` | which paths are tests | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/no_test.rs` | telling a check that ran no test | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/shown.rs` | whether the tests a check names were run | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/basis.rs` | what a check's result stood on | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/proof.rs` | what proves each acceptance item now | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/proof.rs` | the finished results of a task's own checks, SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/changes.rs` | an attempt's file list by source | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/diff.rs` | reading an attempt's commit | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/watch.rs` | settling an attempt when its turn ends | `crates/core-runs/contract.yaml` |
