@@ -1,0 +1,29 @@
+# A structure says which parts and layers a project is made of, and which may use which. This folder
+# is where the person chooses one, sees what of the project does not fit it, and grants exceptions.
+
+name: web-structure
+version: 1
+status: current
+source: web/src/app/structure
+loading: Initial content reads use labelled SkeletonContent regions; cached content stays visible during background reads. Errors and mutation progress keep their own presentation.
+
+owns: >
+  The person's side of a project's structure. Core owns every rule: which layers exist, what does not
+  fit, when an exception has ended. This folder says Core's answers in the reader's language.
+
+obligations:
+  - rule: >
+      Looking at a structure chooses nothing. What would not fit it is shown before the button that
+      chooses it, as Core worked it out for this project.
+    why: A person who learns it after the choice has already changed what every agent is told.
+    tested_by: [says what would not fit a structure before it is chosen and chooses only on the button]
+  - rule: A failed command keeps what the person picked or typed, and pressing again is the same command.
+    tested_by: [keeps what was typed when Core refuses an exception]
+  - rule: An ended exception stays in the list and says that agents are no longer told of it.
+    tested_by: [shows an ended exception as ended and withdraws one after asking]
+  - rule: A read that failed is never shown as no exceptions or no structures.
+    tested_by: [says the structure could not be read instead of showing none]
+  - rule: A structure Shadows did not ship keeps its own name and words.
+  - rule: >
+      The first map's card names the structure it was written for, not the one the project follows now.
+    tested_by: [names on a first map’s card the structure it was written for]

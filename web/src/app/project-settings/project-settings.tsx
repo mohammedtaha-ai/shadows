@@ -3,6 +3,7 @@ import { getRouteApi } from '@tanstack/react-router'
 import { projectsQuery } from '@/api/projects'
 import { EnvironmentSettings } from '@/app/environment'
 import { WorkSettings } from '@/app/works'
+import { StructureSettings } from '@/app/structure/structure-settings'
 import { AgentSettings } from './agent-settings'
 import { CodeIndex } from './code-index'
 import { ProjectModes } from './project-modes'
@@ -32,7 +33,7 @@ export function ProjectSettings() {
             <p className="text-xs text-faint-foreground">
               <span dir="auto">{project.name}</span>
               {project.directory != null && (
-                <span className="ms-2 font-mono"><Ltr>{project.directory}</Ltr></span>
+                <span className="ms-2 font-mono break-all"><Ltr>{project.directory}</Ltr></span>
               )}
             </p>
           )}
@@ -52,6 +53,7 @@ export function ProjectSettings() {
           )}
           {shown === 'work' && <WorkSettings key={`work-${projectId}`} projectId={projectId} />}
           {shown === 'environment' && <EnvironmentSettings key={`environment-${projectId}`} projectId={projectId} />}
+          {shown === 'structure' && <StructureSettings key={`structure-${projectId}`} projectId={projectId} />}
           {shown === 'modes' && project !== undefined && <ProjectModes key={`modes-${projectId}`} project={project} />}
           {shown === 'code' && project !== undefined && <CodeIndex key={`code-${projectId}`} project={project} />}
           {shown === 'general' && project !== undefined && <RemoveProject key={`remove-${projectId}`} project={project} />}

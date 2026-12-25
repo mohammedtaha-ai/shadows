@@ -26,6 +26,14 @@ it('the_map_card_shows_each_parts_layers', async () => {
   expect(a.text()).toContain('domain')
 })
 
+it('names on a first map’s card the structure it was written for', async () => {
+  const card = {...pending(),structure:{id:'small',name:'Small'}}
+  const a = app = await startApp('/projects/p1/threads/t1',{...answers({entries:[{...entry(),card}]}),
+    'GET /api/projects/p1/map-proposals':[card]})
+  await until(() => a.text().includes('Written for the structure Small'))
+  expect(a.container.querySelector('[data-map-proposal] a[href$="settings?section=structure"]')?.textContent).toBe('Small')
+})
+
 it('the_map_card_links_a_grouping_parts_children', async () => {
   const proposed = pending()
   const content = proposed.parts[0].content

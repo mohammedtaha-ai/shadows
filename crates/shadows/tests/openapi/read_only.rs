@@ -247,6 +247,7 @@ async fn no_get_route_changes_state() {
                 "id" if template.starts_with("/api/groups/") => group.id.to_string(),
                 "id" if template.starts_with("/api/operations/") => op.to_string(),
                 "id" if template.starts_with("/api/attempts/") => "read-attempt".into(),
+                "id" if template.starts_with("/api/structures/") => "full".into(),
                 "workflow" => workflow.to_string(),
                 "kind" if template.starts_with("/api/harnesses/") => "claude-code".into(),
                 "cli" => "claude-code".into(),

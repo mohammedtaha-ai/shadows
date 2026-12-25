@@ -9,6 +9,7 @@ import { useQuery } from '@tanstack/react-query'
 import {MapPartDetails} from './map-part-details'
 import { mapHeading, mapName } from './proposal-name'
 import { useMessages } from '@/i18n'
+import { FollowsStructure } from '../structure'
 import { designMessages } from '../design-messages'
 
 function snapshot(entry:ThreadEntry): MapProposal | null {
@@ -38,6 +39,7 @@ export function MapProposalCard({ entry, proposal, projectId, actions }: {
     className={panelVariants({ className: 'space-y-4' })}
   >
     <h3 className="font-semibold text-foreground">{mapHeading(proposed.action, t)}</h3>
+    {proposed.action === 'first' && <FollowsStructure projectId={projectId} proposal={proposed} />}
     {proposed.old && <section className="rounded-xl border border-accent-line/20 bg-background/70 p-3 text-sm"><h4>{t('changedFields')}</h4>
       {Object.keys(proposed.old).filter(key => JSON.stringify(proposed.old?.[key as keyof typeof proposed.old])
         !== JSON.stringify(proposed.parts[0]?.content[key as keyof typeof proposed.old])).map(key =>

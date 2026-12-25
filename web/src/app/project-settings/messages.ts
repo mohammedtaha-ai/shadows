@@ -13,6 +13,7 @@ export const projectSettingsMessages = defineMessages({
     navLabel: 'Project settings sections',
     sectionAgents: 'Agents',
     sectionGeneral: 'General',
+    sectionStructure: 'Structure',
     sectionModes: 'Allowed modes',
     sectionCode: 'Code access',
     // agent settings
@@ -118,6 +119,7 @@ export const projectSettingsMessages = defineMessages({
     navLabel: 'أقسام إعدادات المشروع',
     sectionAgents: 'الوكلاء',
     sectionGeneral: 'عام',
+    sectionStructure: 'البنية',
     sectionModes: 'الأوضاع المسموح بها',
     sectionCode: 'الوصول إلى الشيفرة',
     roleGroup: 'الوكيل',

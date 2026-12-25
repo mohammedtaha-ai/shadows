@@ -5,10 +5,11 @@ import { projectSettingsMessages } from './messages'
 
 export type SettingsSection = NonNullable<ProjectSettingsSearch['section']>
 
-const SECTIONS: { id: SettingsSection; label: 'sectionAgents' | 'sectionWork' | 'sectionEnvironment' | 'sectionGeneral' | 'sectionModes' | 'sectionCode' }[] = [
+const SECTIONS: { id: SettingsSection; label: 'sectionAgents' | 'sectionWork' | 'sectionEnvironment' | 'sectionStructure' | 'sectionGeneral' | 'sectionModes' | 'sectionCode' }[] = [
   { id: 'agents', label: 'sectionAgents' },
   { id: 'work', label: 'sectionWork' },
   { id: 'environment', label: 'sectionEnvironment' },
+  { id: 'structure', label: 'sectionStructure' },
   { id: 'general', label: 'sectionGeneral' },
   { id: 'modes', label: 'sectionModes' },
   { id: 'code', label: 'sectionCode' },

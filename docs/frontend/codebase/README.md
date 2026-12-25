@@ -88,11 +88,12 @@ boundaries do not exempt their sources from the other architecture rules.
 | `agents` | `app/agents/**` | `app/agents/index.ts, app/agents/home.tsx` | `app/agents/contract.yaml` | `api, ui, shared, desktop, navigation, i18n` |
 | `agreements` | `app/agreements/**` | `app/agreements/index.ts, app/agreements/agreements-page.tsx` | `app/agreements/contract.yaml` | `api, ui, shared, project, i18n, home` |
 | `conversation` | `app/conversation/**` | `app/conversation/index.ts, app/conversation/conversation.tsx, app/conversation/draft.tsx, app/conversation/conversation-messages.ts, app/conversation/turn-stop-messages.ts, app/conversation/plan-card.tsx, app/conversation/context-ring.tsx` | `app/conversation/contract.yaml` | `api, ui, shared, desktop, stream, design, workflows, desktop-ui, new-project, navigation, panels, shell, i18n, voice, page-marks` |
-| `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx, app/design/waiting-item.ts` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows, conversation, home, project, i18n` |
+| `design` | `app/design/**` | `app/design/index.ts, app/design/workspace-page.tsx, app/design/waiting-page.tsx, app/design/waiting-item.ts` | `app/design/contract.yaml` | `api, stream, ui, shared, workflows, conversation, home, project, structure, i18n` |
 | `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows, project, i18n, home` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents, i18n` |
 | `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared, i18n` |
-| `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation, environment, works, i18n` |
+| `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation, environment, structure, works, i18n` |
+| `structure` | `app/structure/**` | `app/structure/index.ts, app/structure/structure-settings.tsx` | `app/structure/contract.yaml` | `api, ui, shared, i18n` |
 | `settings` | `app/settings/**` | `app/settings/index.ts` | `app/settings/contract.yaml` | `api, ui, shared, desktop, agents, desktop-ui, navigation, news, conversation, stream, i18n, voice` |
 | `sidebar` | `app/sidebar/**` | `app/sidebar/index.ts` | `app/sidebar/contract.yaml` | `api, ui, shared, desktop, stream, agents, groups, new-project, workflows, navigation, desktop-ui, command-palette, shortcuts, home, project, i18n` |
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation, i18n, voice` |
@@ -136,6 +137,7 @@ above.
 - `web/src/app/settings`
 - `web/src/app/agents`
 - `web/src/app/sidebar`
+- `web/src/app/structure`
 - `web/src/app/workflows`
 - `web/src/app/works`
 - `web/src/i18n`
@@ -236,6 +238,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/workflows.ts` | Workflow server state | `web/src/api/contract.yaml` |
 | `web/src/api/runs.ts` | A task's runs server state | `web/src/api/contract.yaml` |
 | `web/src/api/saved-answer.ts` | A mutation's answer written to the cache over any earlier read | `web/src/api/contract.yaml` |
+| `web/src/api/structures.ts` | The structure a project follows, with the person's exceptions to it | `web/src/api/contract.yaml` |
 | `web/src/api/works.ts` | A work: its files, what became of them, the decisions on it | `web/src/api/contract.yaml` |
 | `web/src/api/work-modes.ts` | Where a project's agents write, by the person's settings | `web/src/api/contract.yaml` |
 | `web/src/api/schema.d.ts` | Types generated from the daemon's OpenAPI document | `web/src/api/contract.yaml` |
@@ -664,6 +667,17 @@ it is that folder's `contract.yaml`.
 | `web/src/app/sidebar/workspace-switcher.tsx` | Moves between the two workspaces, by menu or by switch | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/workspace.ts` | Which workspace the sidebar shows, the page deciding before the stored choice | `web/src/app/sidebar/contract.yaml` |
 | `web/src/app/sidebar/index.ts` | Expose app/sidebar public capabilities | `web/src/app/sidebar/contract.yaml` |
+| `web/src/app/structure/exception-dialog.tsx` | Granting an exception to a project's structure | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/exception-list.tsx` | The exceptions the person granted, each with a way to withdraw it | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/follows-structure.tsx` | Which structure a proposed map was written for | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/index.ts` | The line other pages draw | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/messages.ts` | Bilingual words for a project's structure | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/misfit-list.tsx` | What of the project a structure has no place for | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/structure-choice.tsx` | Choosing the structure a project follows | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/structure-settings.test.tsx` | Choosing a structure, with the exceptions to it | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/structure-settings.tsx` | A project's settings for the structure it follows | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/structure-words.ts` | What a structure is called in the reader's language | `web/src/app/structure/contract.yaml` |
+| `web/src/app/structure/use-structure-change.ts` | One press as one command on a project's structure | `web/src/app/structure/contract.yaml` |
 | `web/src/app/tasks/attempt-end.tsx` | Why the task's last try did not finish, with what it left | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/attempt-end.test.tsx` | A try that did not finish, as the page tells it | `web/src/app/tasks/contract.yaml` |
 | `web/src/app/tasks/file-count.ts` | A number of files in the page's language | `web/src/app/tasks/contract.yaml` |

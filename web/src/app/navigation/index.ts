@@ -52,7 +52,7 @@ export function useCloseSettings(): () => void {
 }
 
 export type ProjectSettingsSearch = {
-  section?: 'agents' | 'work' | 'environment' | 'general' | 'modes' | 'code'
+  section?: 'agents' | 'work' | 'environment' | 'structure' | 'general' | 'modes' | 'code'
   agent_role?: 'planner' | 'ui_ux'
   cli?: 'codex' | 'claude-code'
   panel?: 'instructions' | 'access'
@@ -65,7 +65,7 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[]): T | und
 /** Unknown values fall away, so the page applies its own defaults. */
 export function parseProjectSettingsSearch(search: Record<string, unknown>): ProjectSettingsSearch {
   return {
-    section: oneOf(search.section, ['agents', 'work', 'environment', 'general', 'modes', 'code'] as const),
+    section: oneOf(search.section, ['agents', 'work', 'environment', 'structure', 'general', 'modes', 'code'] as const),
     agent_role: oneOf(search.agent_role, ['planner', 'ui_ux'] as const),
     cli: oneOf(search.cli, ['codex', 'claude-code'] as const),
     panel: oneOf(search.panel, ['instructions', 'access'] as const),
