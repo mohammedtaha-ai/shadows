@@ -656,7 +656,16 @@ file disagrees with either, they are right and this file is the defect.
 | `crates/codebase/src/error.rs` | index refusals | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/testing.rs` | gated index inspection | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/inventory.rs` | the paged file inventory of a project's folder | `crates/codebase/contract.yaml` |
-| `crates/codebase/src/inputs.rs` | the real-path check of a project path | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/place.rs` | what stands on disk at a path, by its real path | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/inputs.rs` | refusing a path that is not the project's own file | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/text_file.rs` | opening one file for the person to edit | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/save.rs` | saving the file the person edited, never over a newer one | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/endings.rs` | a text file's line endings | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/replace.rs` | putting a whole file in another's place | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/git.rs` | asking git about a project's folder | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/folder_git.rs` | where a project's folder stands in git | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/difference.rs` | how one file differs from the last commit | `crates/codebase/contract.yaml` |
+| `crates/codebase/src/store/saves.rs` | the record of the files a person saved | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/store/inventory.rs` | file inventory persistence | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/lsp/` | the language servers a project's files want | `crates/codebase/contract.yaml` |
 | `crates/codebase/src/lsp/catalog.rs` | the language-server catalog | `crates/codebase/contract.yaml` |

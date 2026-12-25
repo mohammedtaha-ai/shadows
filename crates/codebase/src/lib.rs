@@ -6,22 +6,34 @@
 //! `model` holds the types, `store` the queries, `scan` the walk and the
 //! indexing of one file, `scope` who may read what, `watch` one active
 //! project's worker, `active` which projects have one, `links` the links as
-//! commands, `inventory` the paged file list, `inputs` the real-path check
-//! of a project path, `symbols` the questions the symbol index answers, `lsp`
-//! the language servers.
+//! commands, `inventory` the paged file list, `place` what stands at a path by
+//! its real path, `inputs` the refusals built on it, `symbols` the questions
+//! the symbol index answers, `lsp` the language servers.
+//!
+//! For the person's own editor: `text_file` opens one file, `save` saves it
+//! (`endings` keeps its line endings, `replace` puts it in place whole), and
+//! `folder_git` and `difference` ask `git` where the folder and a file stand.
 
 mod active;
 mod content;
+mod difference;
+mod endings;
+mod folder_git;
+mod git;
 mod inputs;
 mod inventory;
 mod links;
 mod lsp;
 mod model;
+mod place;
+mod replace;
+mod save;
 mod scan;
 mod scope;
 mod source;
 mod store;
 mod symbols;
+mod text_file;
 mod watch;
 
 use std::path::PathBuf;
@@ -29,13 +41,19 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub use active::ActiveHold;
+pub use difference::{FileDifference, FileHunk, HunkLine, HunkOp};
+pub use endings::LineEndings;
+pub use folder_git::{FolderGit, GitChange, GitChangeKind, UnderWay, Upstream};
+pub use git::GitTrouble;
 pub use model::{
     AddedServer, CodeSymbol, CodebaseConfig, IndexState, InventoryEntry, InventoryKind,
     InventoryPage, InventoryQuery, InventoryState, LspAnswer, LspOperation, LspQuestion,
     ProjectLink, ProjectStatus, ServerState, ServerStatus, Skipped, SymbolHits, SymbolMatch,
     SymbolQuery,
 };
+pub use save::{FileSave, NotSaved, SaveOutcome};
 pub use scope::Asker;
+pub use text_file::{AccessTrouble, FileContent, MAX_FILE_BYTES, ProjectFile};
 
 mod error;
 pub use error::CodebaseError;
@@ -61,6 +79,8 @@ struct Inner {
         std::sync::Mutex<std::collections::HashMap<String, std::collections::HashSet<String>>>,
     /// Per project, its last content snapshot, which the next one reuses.
     snapshots: std::sync::Mutex<std::collections::HashMap<String, content::Snapshot>>,
+    /// Held by the one save that runs: two projects may share a folder.
+    saves: Arc<tokio::sync::Mutex<()>>,
 }
 
 /// A project's code on disk. Cheap to clone: `ProjectLifecycle`, `Turns` and `Runs`
@@ -82,6 +102,7 @@ impl Codebase {
                 listings: Default::default(),
                 extensions: Default::default(),
                 snapshots: Default::default(),
+                saves: Default::default(),
             }),
         }
     }

@@ -1,13 +1,12 @@
-//! One job: the real-path check of a project path, whether it exists or not.
+//! One job: refusing a path that is not the project's own file.
 //!
-//! The containment check is the one `lsp`'s file, a report's paths and a
-//! task's required inputs all pass. An absent path is checked through its
-//! nearest existing folder, so a missing file under a link out of the project
-//! is refused, never answered as absent.
+//! `lsp`'s file, a report's paths and a task's required inputs all pass
+//! `checked_path`, which turns what `place` found into an answer or a refusal.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
+use crate::place::Place;
 use crate::scope::Asker;
 use crate::{Codebase, CodebaseError};
 
@@ -29,7 +28,7 @@ impl Codebase {
         let mut checked = Vec::with_capacity(paths.len());
         for path in paths {
             let rel = Codebase::inside(path)?;
-            if rel.split('/').any(Codebase::secret_name) {
+            if Codebase::secret_path(&rel) {
                 return Err(CodebaseError::InvalidCommand(format!(
                     "{rel} holds a secret; a task cannot require it"
                 )));
@@ -66,46 +65,20 @@ impl Codebase {
         if rel.is_empty() {
             return Err(outside());
         }
-        let canonical_dir = tokio::fs::canonicalize(dir).await.map_err(|_| refuse())?;
         let full = dir.join(&rel);
-        let parts: Vec<&str> = rel.split('/').collect();
-        for depth in (0..=parts.len()).rev() {
-            let prefix = parts[..depth].join("/");
-            let here = dir.join(&prefix);
-            match tokio::fs::symlink_metadata(&here).await {
-                Ok(_) => {}
-                Err(error) if error.kind() == ErrorKind::NotFound => {
-                    if !allow_missing {
-                        return Err(refuse());
-                    }
-                    continue;
-                }
-                Err(error) => return Err(Codebase::unreadable(&prefix, &error)),
-            }
-            let real = tokio::fs::canonicalize(&here)
+        let place = {
+            let dir = dir.to_path_buf();
+            tokio::task::spawn_blocking(move || Codebase::standing_at(&dir, &rel))
                 .await
-                .map_err(|error| Codebase::unreadable(&prefix, &error))?;
-            let inside = if prefix.is_empty() {
-                real == canonical_dir
-            } else {
-                Codebase::real_path_is(&real, &canonical_dir, &prefix)
-            };
-            if !inside {
-                return Err(outside());
-            }
-            if depth == parts.len() {
-                let meta = tokio::fs::metadata(&real)
-                    .await
-                    .map_err(|error| Codebase::unreadable(&rel, &error))?;
-                if !meta.is_file() {
-                    return Err(refuse());
-                }
-            } else if !tokio::fs::metadata(&real).await.is_ok_and(|m| m.is_dir()) {
-                return Err(refuse());
-            }
-            return Ok(full);
+                .map_err(|_| refuse())?
+        };
+        match place {
+            Place::File { .. } => Ok(full),
+            Place::Missing { .. } if allow_missing => Ok(full),
+            Place::Elsewhere => Err(outside()),
+            Place::Unreadable { path, error } => Err(Codebase::unreadable(&path, &error)),
+            _ => Err(refuse()),
         }
-        Err(refuse())
     }
 
     fn unreadable(path: &str, error: &std::io::Error) -> CodebaseError {

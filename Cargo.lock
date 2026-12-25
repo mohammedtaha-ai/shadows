@@ -621,12 +621,15 @@ dependencies = [
  "sha2 0.10.9",
  "shadows-index",
  "shadows-lsp",
+ "shadows-process",
+ "similar",
  "sqlx",
  "tempfile",
  "thiserror 2.0.20",
  "tokio",
  "tracing",
  "utoipa",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
