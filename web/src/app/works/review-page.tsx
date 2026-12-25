@@ -1,0 +1,79 @@
+// One job: one work's page: whether its result may come into the person's files, and everything that speaks to it.
+
+import { useQuery } from '@tanstack/react-query'
+import { getRouteApi, Link } from '@tanstack/react-router'
+import { placeOf } from '@/api/work-modes'
+import { type Work, workChangesQuery, workQuery } from '@/api/works'
+import { SkeletonContent } from '@/components/ui/skeleton'
+import { useMessages } from '@/i18n'
+import { ReadLine } from '../read-line'
+import { Findings } from './findings'
+import { HeldNotice } from './held-notice'
+import { reviewMessages } from './review-messages'
+import { useProofs } from './use-proofs'
+import { verdictOf } from './verdict'
+import { WhereLine } from './where-line'
+import { WorkActions } from './work-actions'
+import { WorkFiles } from './work-files'
+import { WorkName } from './work-name'
+import { WorkStateMark } from './work-state-mark'
+
+const route = getRouteApi('/projects/$projectId/works/$workId')
+const linkClass = 'rounded-sm underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-2 focus-visible:ring-ring'
+
+export function ReviewPage() {
+  const t = useMessages(reviewMessages)
+  const { projectId, workId } = route.useParams()
+  const read = useQuery(workQuery(workId))
+  return (
+    <div className="flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 sm:px-8 sm:py-6">
+        <Link to="/projects/$projectId/works" params={{ projectId }}
+          className="rounded-sm text-xs text-muted-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{t('back')}</Link>
+        {read.isPending ? <SkeletonContent label={t('reading')} layout="detail" /> : <ReadLine read={read} unread={t('unread')} />}
+        {read.data !== undefined && <Review key={read.data.id} work={read.data} />}
+      </div>
+    </div>
+  )
+}
+
+function Review({ work }: { work: Work }) {
+  const t = useMessages(reviewMessages)
+  const open = work.state === 'open' || work.state === 'opening'
+  const changes = useQuery({ ...workChangesQuery(work.id, open), enabled: work.state !== 'opening' && work.state !== 'deleted' })
+  const record = useProofs(work, changes.data)
+  const { attempt, run } = record
+  const place = attempt === undefined ? {} : placeOf(attempt)
+  const verdict = verdictOf(work, record.proofs)
+  const { owner, project_id: projectId } = work
+  return (
+    <>
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          <h1 className="min-w-0 text-xl font-semibold tracking-tight"><WorkName work={work} /></h1>
+          <WorkStateMark work={work} />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {/* A work exists only where an agent has files of its own. */}
+          <WhereLine projectId={projectId} folder={work.folder} where={{ mode: place.mode ?? 'isolated', from: place.mode_from ?? null }} />
+          {run !== undefined && <span>{t(!run.done ? 'notJudged' : 'stands_over' in run && run.stands_over != null ? 'judgedOver' : 'judgedRight')}</span>}
+          {owner.kind === 'task'
+            ? <Link to="/projects/$projectId/workflows/$workflowId/versions/$version/tasks/$task" className={linkClass}
+              params={{ projectId, workflowId: owner.workflow_id, version: String(owner.version), task: String(owner.task) }}>{t('toTask')}</Link>
+            : <Link to="/projects/$projectId/threads/$threadId" className={linkClass} params={{ projectId, threadId: owner.thread_id }}>{t('toThread')}</Link>}
+        </div>
+      </header>
+      <p aria-live="polite" className="text-lg leading-snug font-medium">{t(`verdict_${verdict}`)}</p>
+      {work.reason !== null && <HeldNotice prefix={work.prefix} reason={work.reason} />}
+      <WorkActions work={work} checked={record.checked} clear={verdict === 'proven'} />
+      {work.state !== 'deleted' && <>
+        {record.reads.length > 0 && <ReadLine read={record.reads} />}
+        {owner.kind === 'thread' && <p className="text-sm text-muted-foreground">{t('noTask')}</p>}
+        {/* While its agent works there is no result to weigh. Half of what was read would put proven lines above one that failed. */}
+        {open ? null : record.proofs === 'reading' ? <SkeletonContent label={t('verdict_reading')} />
+          : <Findings record={record} task={owner.kind === 'task' ? owner.task : null} prefix={work.prefix} />}
+        <WorkFiles work={work} read={changes} outside={record.outside} />
+      </>}
+    </>
+  )
+}

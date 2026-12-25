@@ -28,6 +28,8 @@ const TodayPage = lazyRouteComponent(() => import('./app/home/today'), 'TodayPag
 const ProjectsPage = lazyRouteComponent(() => import('./app/home/projects-page'), 'ProjectsPage')
 const ProjectOverview = lazyRouteComponent(() => import('./app/project/overview'), 'ProjectOverview')
 const TasksPage = lazyRouteComponent(() => import('./app/project/tasks-page'), 'TasksPage')
+const WorksPage = lazyRouteComponent(() => import('./app/works/works-page'), 'WorksPage')
+const ReviewPage = lazyRouteComponent(() => import('./app/works/review-page'), 'ReviewPage')
 const AddOnsPage = lazyRouteComponent(() => import('./app/extensions/add-ons-page'), 'AddOnsPage')
 const LibraryPage = lazyRouteComponent(() => import('./app/extensions/library-page'), 'LibraryPage')
 const PlanPage = lazyRouteComponent(() => import('./app/workflows/plan-page'), 'PlanPage')
@@ -65,6 +67,10 @@ const projectsRoute = createRoute({ getParentRoute: () => rootRoute, path: '/pro
 const projectRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId', component: ProjectOverview })
 
 const tasksRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId/tasks', component: TasksPage })
+
+const worksRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId/works', component: WorksPage })
+
+const reviewRoute = createRoute({ getParentRoute: () => rootRoute, path: '/projects/$projectId/works/$workId', component: ReviewPage })
 
 type DraftSearch = {
   plan?: string; anchor?: string; role?: 'ui_ux'
@@ -267,6 +273,8 @@ export const router = createRouter({
     projectsRoute,
     projectRoute,
     tasksRoute,
+    worksRoute,
+    reviewRoute,
     draftRoute,
     threadRoute,
     planRoute,

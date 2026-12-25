@@ -72,6 +72,9 @@ export interface WorkChanges {
   files: WorkFile[]
   /** The oldest first. */
   commits: { commit: string; subject: string; at: string; writer: Writer }[]
+  /** What its agent alone wrote after the result: not in it, and accepting does not bring it in. */
+  left_out: string[]
+  /** What the person typed there and has not saved to git: accepting takes it in as theirs. */
   uncommitted: string[]
   /** What deleting the work would lose. */
   not_kept: string[]

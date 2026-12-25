@@ -1,6 +1,7 @@
 # Unconfirmed access changes retain their retry key on a client timeout.
-# Owns the project settings page, organized in five sections: Agents (a Planner / UI/UX Designer
-# chooser with a CLI choice, each role's instructions and access), Environment (app/environment), General
+# Owns the project settings page, organized in sections: Agents (a Planner / UI/UX Designer
+# chooser with a CLI choice, each role's instructions and access), Where agents write (app/works),
+# Environment (app/environment), General
 # (project removal), allowed modes and code links.
 # Each mounted section is keyed by project. Search keys: section, agent_role, cli, panel (see navigation).
 
@@ -48,7 +49,7 @@ components:
     # render only once the project list has answered.
   SettingsNav:
     signature: "({ section: SettingsSection }) => JSX.Element"
-    # The five section buttons; the open one carries aria-current.
+    # The section buttons; the open one carries aria-current.
   AgentSettings:
     signature: "({ projectId, role?, cli?, panel? }: AgentSettingsProps) => JSX.Element"
     # Defaults to the Planner on its supported CLI (Claude Code; the designer falls back to Codex). A CLI the

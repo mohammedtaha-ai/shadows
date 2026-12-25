@@ -3,6 +3,7 @@ import { defineMessages } from '@/i18n'
 /** Text of the project settings page and everything on it. */
 export const projectSettingsMessages = defineMessages({
   en: {
+    sectionWork: 'Where agents write',
     sectionEnvironment: 'Environment',
     // settings page and navigation
     pageTitle: 'Project settings',
@@ -108,6 +109,7 @@ export const projectSettingsMessages = defineMessages({
     removing: 'Removing…',
   },
   ar: {
+    sectionWork: 'مكان الكتابة',
     sectionEnvironment: 'بيئة التشغيل',
     pageTitle: 'إعدادات المشروع',
     loadingProject: 'جارٍ تحميل المشروع…',

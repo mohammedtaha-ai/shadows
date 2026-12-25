@@ -1,0 +1,71 @@
+# A work is the files one agent made apart from the person's, in a copy of the project. This folder
+# answers "may I let this in?", and says where each agent writes.
+
+name: web-works
+version: 1
+status: current
+source: web/src/app/works
+loading: Initial content reads use labelled SkeletonContent regions; placeholder shapes are decorative, motion respects reduced-motion preferences, and cached content stays visible during background reads. Errors and mutation progress keep their own presentation.
+
+owns: >
+  The person's side of a work: its review, their decisions on it, the list of a project's works, and
+  the settings and permissions that decide where an agent writes. Core owns every rule; this folder
+  shows its answers and turns each refusal into the files or checks it names and the next step.
+
+obligations:
+  - rule: >
+      The review answers first: one sentence of verdict, then what speaks against the result, then what
+      is proven with its evidence, then what only the agent says, then the files.
+    why: A page that has to be read to the end is accepted unread.
+    tested_by: [answers whether the work may come in before anything else]
+  - rule: >
+      A line is proven only when every check that stands for it passed, tested something, and ran on
+      these files. An unknown counts as unproven, and a read that failed counts as nothing proven.
+    why: Green over a check that tested nothing is the one mistake a person cannot see.
+    tested_by: [never calls a check that tested nothing a proof, counts nothing as proven while the checks cannot be read]
+  - rule: >
+      What an agent wrote after its result is named first, as left out by accepting. Nothing is weighed
+      while the agent still works.
+    why: A person who accepts believes they have everything they see.
+    tested_by: [names what the agent of a task wrote after its result, warns of no check while the agent still works]
+  - rule: >
+      Accept never sends before `prepare` has answered and the person has seen what comes in with the
+      work. When the files moved meanwhile, it is put together again and asked again.
+    tested_by: [shows what comes in with a work before it moves, puts it together again when the files moved meanwhile]
+  - rule: >
+      Closing the dialog, or leaving the page, discards the prepared result, unless an accept may have
+      reached Core: then the same prepared result is offered again under the same command.
+    why: Discarding what Core is letting in would lose the answer; a new command could let it in twice.
+    tested_by: [lets go of what was put together when the dialog is closed, offers the same command again after an answer that never came]
+  - rule: >
+      Words written for a send back stay in this browser until the agent has them, with their command.
+      A typed setting stays until it is saved or dropped.
+    tested_by: [keeps the words of a send back that failed, keeps what was typed when saving failed]
+  - rule: >
+      Reject sends without its dependents first and names them from Core's refusal; only a second press
+      includes them. Delete names what git does not keep and needs the person's word for exactly those files.
+    tested_by: [rejects a work only after saying which others go with it, names what deleting loses for good]
+  - rule: >
+      Writing in the person's own folder is never offered as a setting. It is given to one work from a
+      dialog that names the agent, the paths and the end.
+    tested_by: [offers no way to choose the person's own folder as a setting, lets one agent write in the folder only after its paths and its end were shown]
+  - rule: >
+      The words "separate" are always about the files, and one press away stands what is not separate.
+    why: Ports, databases, services, secrets and any path a command names are shared.
+
+agreements:
+  - between: [held-word.ts, held-notice.tsx]
+    must: say the same obstacle, one in a row's few words and one as a sentence with its files
+  - between: [index.ts, review-page.tsx, works-page.tsx]
+    must: >
+      stay apart. index.ts is drawn by the task page and the settings, and may not reach the editor or
+      the lists of the home pages; the two pages are lazy routes.
+
+gaps:
+  - at: WorkActions
+    gap: >
+      That an accepted result is being checked is known only from the answer to this window's accept. A
+      reload shows the work as waiting until its checks end.
+  - at: useProofs
+    gap: >
+      A work of a conversation has no agreed lines, so its review starts from the files.

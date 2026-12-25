@@ -62,7 +62,7 @@ boundaries do not exempt their sources from the other architecture rules.
 
 | Owner | Sources | Entry | Contract | Allowed dependencies |
 |---|---|---|---|---|
-| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/shell.tsx, app/language-slice.test.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/shell.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, command-palette, conversation, design, galaxy, home, panels, project, project-state, shell, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, navigation, news, shortcuts, extensions, i18n` |
+| `composition` | `main.tsx, app-root.tsx, router.tsx, env.d.ts, app/shell/shell.tsx, app/language-slice.test.tsx, app/page-pending.tsx, app/version-gate.tsx, app/version-gate.test.tsx` | `main.tsx, app-root.tsx, router.tsx, app/shell/shell.tsx, app/page-pending.tsx, app/version-gate.tsx` | `-` | `api, stream, desktop, ui, shared, agents, agreements, command-palette, conversation, design, galaxy, home, panels, project, project-state, shell, desktop-ui, groups, new-project, project-settings, settings, sidebar, workflows, tasks, works, navigation, news, shortcuts, extensions, i18n` |
 | `shell` | `app/shell/**, app/start-screen.tsx, app/start-below.ts, app/greeting.tsx, app/starfield.tsx` | `app/shell/top-bar.tsx, app/shell/sidebar-context.ts, app/start-screen.tsx, app/start-below.ts, app/starfield.tsx` | `-` | `api, ui, shared, panels, project, sidebar, i18n` |
 | `home` | `app/home/**, app/home-messages.ts, app/projects-gate.tsx, app/start-page.tsx, app/start-page.test.tsx` | `app/home/index.ts, app/home/section.tsx, app/home/today.tsx, app/home/projects-page.tsx, app/start-page.tsx` | `-` | `api, stream, ui, shared, conversation, new-project, project, shell, sidebar, i18n` |
 | `project` | `app/project/**` | `app/project/messages.ts, app/project/pages.ts, app/project/page-frame.tsx, app/project/overview.tsx, app/project/tasks-page.tsx, app/project/stage-track.tsx, app/project/plan-progress.tsx, app/project/new-session.tsx` | `-` | `api, ui, shared, home, shell, conversation, workflows, i18n` |
@@ -92,12 +92,13 @@ boundaries do not exempt their sources from the other architecture rules.
 | `project-state` | `app/project-state/**` | `app/project-state/index.ts, app/project-state/state-page.tsx` | `app/project-state/contract.yaml` | `api, ui, shared, workflows, project, i18n, home` |
 | `desktop-ui` | `app/desktop/**` | `app/desktop/index.ts, app/desktop/startup.ts, app/desktop/activity.tsx` | `app/desktop/contract.yaml` | `api, ui, shared, desktop, agents, i18n` |
 | `new-project` | `app/new-project/**` | `app/new-project/index.ts` | `app/new-project/contract.yaml` | `api, ui, shared, i18n` |
-| `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation, environment, i18n` |
+| `project-settings` | `app/project-settings/**` | `app/project-settings/index.ts, app/project-settings/project-settings.tsx` | `app/project-settings/contract.yaml` | `api, ui, shared, navigation, environment, works, i18n` |
 | `settings` | `app/settings/**` | `app/settings/index.ts` | `app/settings/contract.yaml` | `api, ui, shared, desktop, agents, desktop-ui, navigation, news, conversation, stream, i18n, voice` |
 | `sidebar` | `app/sidebar/**` | `app/sidebar/index.ts` | `app/sidebar/contract.yaml` | `api, ui, shared, desktop, stream, agents, groups, new-project, workflows, navigation, desktop-ui, command-palette, shortcuts, home, project, i18n` |
 | `groups` | `app/groups/**` | `app/groups/index.ts, app/groups/group-page.tsx` | `app/groups/contract.yaml` | `api, ui, shared, stream, agents, conversation, i18n, voice` |
 | `workflows` | `app/workflows/**` | `app/workflows/index.ts, app/workflows/plan-state.ts, app/workflows/plan-page.tsx, app/workflows/plan-map.tsx, app/workflows/flow-theme.ts` | `app/workflows/contract.yaml` | `api, ui, shared, stream, agreements, i18n` |
 | `tasks` | `app/tasks/**` | `app/tasks/task-page.tsx, app/tasks/diff-tab.tsx` | `app/tasks/contract.yaml` | `api, ui, shared, stream, conversation, i18n` |
+| `works` | `app/works/**` | `app/works/index.ts, app/works/review-page.tsx, app/works/works-page.tsx` | `app/works/contract.yaml` | `api, ui, shared, editor, home, project, i18n` |
 | `test-support` | `test/**, architecture.test.ts, architecture.fixtures.ts, codemap.test.ts` | `test/**, architecture.fixtures.ts` | `-` | `composition, api, stream, desktop, ui, shared, i18n` |
 
 The two `startup.ts` entries expose only pre-readiness dependencies; their static
@@ -136,6 +137,7 @@ above.
 - `web/src/app/agents`
 - `web/src/app/sidebar`
 - `web/src/app/workflows`
+- `web/src/app/works`
 - `web/src/i18n`
 
 ## What each file owns
@@ -712,6 +714,60 @@ it is that folder's `contract.yaml`.
 | `web/src/app/workflows/use-task-states.ts` | Where each task of an approved version stands | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/version-line.tsx` | Line naming a version's writer, with its reason | `web/src/app/workflows/contract.yaml` |
 | `web/src/app/workflows/index.ts` | Expose app/workflows public capabilities | `web/src/app/workflows/contract.yaml` |
+| `web/src/app/works/accept-dialog.tsx` | What comes into the person's files, shown before the last press | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/action-messages.ts` | Bilingual words for the decisions on a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/claim-list.tsx` | Agreed lines, each with how far it is proven | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/copies-form.tsx` | The files each new work gets a copy of | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/decision-dialog.tsx` | The last question before a decision on a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/decisions.test.tsx` | What a person decides on a work, from the press to the answer | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/direct-list.tsx` | The permissions to write in the person's folder that are in force | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/evidence.test.ts` | What counts as proven | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/evidence.ts` | How far each agreed line is proven by the checks that ran | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/file-facts.tsx` | What happened to one file of a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/files-messages.ts` | Bilingual words for the files of a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/findings.tsx` | What the record says of a result, what speaks against it first | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/grant-dialog.tsx` | Giving one agent leave to write in the person's folder for one work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/grant-messages.ts` | Bilingual words for giving that leave | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/held-messages.ts` | Bilingual words for why a result waits | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/held-notice.tsx` | Why a result waits, as a sentence with its files | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/held-word.ts` | Why a result waits, in the few words of a row | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/index.ts` | The pieces other pages draw | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/list-messages.ts` | Bilingual words for the list of works | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/mode-choice.tsx` | Choosing where agents write for a project or one role | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/name-list.tsx` | The names a sentence points at | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/project-path.ts` | A path of the repository as the project's folder names it | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/refusal-messages.ts` | Bilingual words for Core's refusals of a work's command | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/refusal.tsx` | A work's command that did not go through | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/reject-dialog.tsx` | Rejecting a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/remove-dialog.tsx` | Deleting a work's own copy | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/review-messages.ts` | Bilingual words for the review of a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/review-page.test.tsx` | What the review of a work says first | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/review-page.tsx` | One work's review page | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/rules-form.tsx` | The person's rules for a result that comes in without them | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/send-back.tsx` | The words a work goes back to its agent with | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/setting-save.tsx` | The foot of a form of settings | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/settings-messages.ts` | Bilingual words for where a project's agents write | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/state-messages.ts` | Bilingual words for where a work stands | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/task-where.tsx` | Where a task's agent writes | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/typed-lines.ts` | The names a person typed, one on each line | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/use-accept.ts` | Letting a result into the person's files | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/use-proofs.ts` | Everything the record holds for or against a result | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/use-setting-draft.ts` | One field of a setting while it is typed | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/use-work-command.ts` | One press as one command on a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/verdict.ts` | The one sentence a work's page opens with | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/waiting-words.ts` | The words that wait to go back to a work's agent | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/where-line.tsx` | Where an agent writes, in one line | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/where-words.ts` | Where an agent writes, in the words every page uses | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/where-messages.ts` | Bilingual words for where an agent writes | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/work-actions.tsx` | The decisions a person can take on a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/work-files.tsx` | The files a work changed | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/work-name.tsx` | What a work is called | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/work-settings.test.tsx` | Setting where a project's agents write | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/work-settings.tsx` | A project's settings for where its agents write | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/work-state-mark.tsx` | Draws where a work stands | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/work-state.ts` | Where a work stands, as a word with its icon | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/works-page.test.tsx` | Finding a work without its conversation | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/works-page.tsx` | A project's works in one list | `web/src/app/works/contract.yaml` |
 | `web/src/components/ui/alert.tsx` | Alert box with its title, body, action | `web/src/components/ui/input.tsx` |
 | `web/src/components/ui/button.tsx` | Button, styled by its variant props | `web/src/components/ui/input.tsx` |
 | `web/src/components/ui/dialog.tsx` | Modal dialog built on Base UI's Dialog | `web/src/components/ui/button.tsx` |
@@ -759,6 +815,7 @@ it is that folder's `contract.yaml`.
 | `web/src/test/fake-resize-observer.ts` | Test ResizeObserver resized by hand | `web/src/test/fake-daemon.ts` |
 | `web/src/test/standing-fixtures.ts` | Readings of how the projects stand, for tests | `web/src/api/standing.ts` |
 | `web/src/test/test-app.tsx` | Test harness running the app over a fake daemon | `web/src/test/fake-daemon.ts` |
+| `web/src/test/work-fixtures.ts` | A finished work with its checks, as Core answers it | `web/src/test/fake-daemon.ts` |
 | `web/src/architecture.test.ts` | Enforces the frontend ownership ratchet | `docs/frontend/codebase/README.md` |
 | `web/src/architecture.fixtures.ts` | Supplies in-memory architecture rejection cases | `web/src/architecture.test.ts` |
 | `web/src/api/add-ons.ts` | Reads the add-ons Shadows ships, with their switch for each role | `web/src/api/contract.yaml` |
