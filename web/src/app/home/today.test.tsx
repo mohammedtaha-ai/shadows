@@ -174,7 +174,7 @@ it('names the first files an agent wrote outside its folder and counts the rest,
   })
   await until(() => hrefOf('Sort the list') !== undefined)
   const row = linkTo('Sort the list')!.textContent
-  expect(row).toContain('كتب أيضًا خارج مجلده:')
+  expect(row).toContain('كتب أيضًا خارج المكان المحدد له:')
   expect(row).toContain(paths[2])
   expect(row).not.toContain(paths[3])
   expect(row).toContain('وغيرها: 2')

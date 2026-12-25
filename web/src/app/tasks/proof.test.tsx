@@ -95,7 +95,7 @@ describe('before a task is marked done', () => {
     const paths = ['a', 'b', 'c', 'd', 'e'].map(name => `C:/of-the-person/${name}.txt`)
     const wrote = { wrote_outside: paths }
     await open(taskRun({ latest: committed(wrote) }), 'ar', { attempts: [committed({ ...wrote, id: 'a0', state: 'stopped', commit: null })] })
-    const named = () => document.querySelector('header ul[aria-label="كتب أيضًا خارج مجلده:"]')
+    const named = () => document.querySelector('header ul[aria-label="كتب أيضًا خارج المكان المحدد له:"]')
     await until(() => named() !== null)
     expect([...named()!.querySelectorAll('li')].map(line => line.textContent)).toEqual(paths.slice(0, 3))
     expect(named()!.parentElement!.textContent).toContain('عرض البقية (2)')
