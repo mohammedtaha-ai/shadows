@@ -1,0 +1,13 @@
+//! The `Workspaces` service on real repositories, by the real Git, in temporary folders.
+mod applying;
+mod combining;
+mod commands;
+mod deleting;
+mod edits;
+#[cfg(windows)]
+mod held_files;
+mod hooks;
+mod opening;
+mod recovery;
+mod settings;
+mod support;

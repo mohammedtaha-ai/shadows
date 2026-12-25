@@ -1,0 +1,37 @@
+[package]
+name = "core-workspaces"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+core-db = { path = "../core-db" }
+core-projects = { path = "../core-projects" }
+shadows-process = { path = "../shadows-process" }
+dunce = { workspace = true }
+# Infrastructure: matching a path against the person's patterns, as `core-plans` does.
+globset = "0.4"
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true }
+
+[features]
+# Compiles in the seam a test stops an operation at. Never a default.
+test-support = []
+
+[dev-dependencies]
+core-workspaces = { path = ".", features = ["test-support"] }
+tempfile = { workspace = true }
+time = { workspace = true }

@@ -139,6 +139,13 @@ pattern to follow, not merely an example.
 | `crates/core-speech/src/remote.rs` | bounded requests to a speech provider | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/error.rs` | speech refusals | `crates/core-speech/contract.yaml` |
 | `crates/core-speech/src/store/` | speech settings SQL | `crates/core-speech/contract.yaml` |
+| `crates/core-workspaces/src/` | each work's own folder and branch | `crates/core-workspaces/contract.yaml` |
+| `crates/core-workspaces/src/git.rs` | the Git calls of workspaces | `crates/core-workspaces/contract.yaml` |
+| `crates/core-workspaces/src/apply.rs` | moving the person's branch whole or not at all | `crates/core-workspaces/contract.yaml` |
+| `crates/core-workspaces/src/recover.rs` | settling steps that stopped half way | `crates/core-workspaces/contract.yaml` |
+| `crates/core-workspaces/src/settings.rs` | work modes with their permissions | `crates/core-workspaces/contract.yaml` |
+| `crates/core-workspaces/src/policy.rs` | what may apply without the person | `crates/core-workspaces/contract.yaml` |
+| `crates/core-workspaces/src/store/` | workspace SQL | `crates/core-workspaces/contract.yaml` |
 | `crates/core-secrets/src/crypto.rs` | authenticated environment encryption | `crates/core-secrets/src/crypto.rs` |
 | `crates/core-grants/src/approval.rs` | transaction-local approval provenance | `docs/core/specs/2026-10-08-approval-authority-design.md` |
 | `crates/core-db/src/template.rs` | test-only migrated database, made once a program and copied | `crates/core-db/contract.yaml` |

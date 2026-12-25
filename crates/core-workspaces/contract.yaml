@@ -1,0 +1,81 @@
+name: core-workspaces
+version: 1
+source: crates/core-workspaces/src
+
+owns: >
+  The Git folder and branch each work gets of its own, how its result reaches the person's
+  branch and comes back out of it, and the person's settings for both: modes, permissions to
+  write in their own folder, and each project's policy. Rules and states are in
+  docs/elon-ux/work-modes-design.md. It knows works by an owner's kind and key, and nothing of
+  tasks, turns or checks.
+
+obligations:
+  - rule: The person's branch moves only forward, to one commit that was made aside.
+    why: Then "before" always exists as a commit, and an undo is one more commit.
+  - rule: Nothing uncommitted in the person's folder is ever written over, removed or staged.
+    why: >
+      It exists nowhere else. `edits` looks before Git runs, because Git itself brings a file
+      the person removed back without a word, and a mark in the index hides an edit from it.
+  - rule: A file is put back only when its content is the move's own, or the beginning of it.
+    why: Anything else was typed after the crash. A folder that stands in a file's place stops it.
+  - rule: Every step is written on its row before it changes a folder, a branch or a reference.
+    why: >
+      `recover` looks at rows only. What the branch and the disk hold then says which way each
+      goes; Git's exit never does, because it can stop half way.
+  - rule: A folder is removed only when `Git::is_worktree` says that Shadows made it there.
+    why: A path in a row is a claim. Somebody may have put something else at it.
+  - rule: A branch is removed only once the kept reference, the base or the person's HEAD has all of it.
+    why: Rejecting and deleting must never lose work.
+  - rule: Every Git call goes through `Git::call`.
+    why: >
+      Every checkout shares one `.git`, where an agent can plant a hook or a setting. The call
+      builds its environment and sets those off, together with prompts, signing, automatic
+      stashes and the network.
+  - rule: An operation that changes something runs in `whole`, under its repository's lock.
+    why: A request that is dropped would stop it between two steps.
+  - rule: Errors and logs name files by path and never show their content.
+    why: Ignored files such as `.env` pass through here.
+
+agreements:
+  - between: [prepare, open]
+    must: >
+      take the same works for one `stands_on`: `under` answers for both, in the order the works
+      were made
+  - between: [mode_for, judge]
+    must: read a policy the same way, so a mode is never Autonomous under one that allows nothing
+  - between: [changes, delete]
+    must: name the same files as not kept
+  - between: [apply, undo, recover]
+    must: settle a stopped move through `conclude`
+
+not_the_caller's:
+  - Finding a work's folder. `folder_of` is None only for an owner that never had one; an error
+    is never a reason to use the person's folder.
+  - Merging. A caller compares `Prepared.tree` with `Workspace.result_tree` to know whether its
+    checks still hold, and asks for `prepared_folder` only when they do not.
+  - Remembering why a result waits. `hold` keeps the caller's own reasons beside this one's.
+
+gaps:
+  - at: Git::call
+    gap: >
+      Filter and merge drivers named in the repository's settings still run, because Git LFS and
+      others need them. One an agent plants runs with Shadows' rights, as it does in the
+      person's own commands.
+  - at: put_back
+    gap: >
+      A file is written again with the line ends the person's settings give, which can differ
+      from the ones it had. Git finds it unchanged.
+  - at: Git::fast_forward
+    gap: >
+      A file removed by hand between the check and Git's own start comes back. The two are
+      milliseconds apart.
+  - at: commit_all
+    gap: Content that was staged and then typed over is kept by `delete` only.
+  - at: add_worktree
+    gap: >
+      A repository with a branch named `shadows` cannot have branches below that name: Git
+      refuses, and so does `open`, with Git's own words.
+  - at: conclude
+    gap: >
+      A `.git/index.lock` left by a power cut is named and never removed. The work stays
+      applying until the person removes it.
