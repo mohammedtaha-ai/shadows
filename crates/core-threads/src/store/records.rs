@@ -326,6 +326,24 @@ impl Threads {
         .fetch_all(conn)
         .await?)
     }
+
+    /// The turns of a conversation that had begun when an entry of another one was written.
+    pub async fn operations_when_in(
+        conn: &mut SqliteConnection,
+        thread: &ThreadId,
+        entry: &ThreadEntryId,
+    ) -> Result<Vec<String>, StorageError> {
+        Ok(sqlx::query_scalar(
+            "SELECT operation_id FROM thread_entry
+             WHERE thread_id=? AND operation_id IS NOT NULL
+               AND created_at <= (SELECT created_at FROM thread_entry WHERE id=?)
+             GROUP BY operation_id ORDER BY MIN(ordinal)",
+        )
+        .bind(thread.as_str())
+        .bind(entry.as_str())
+        .fetch_all(conn)
+        .await?)
+    }
 }
 
 impl Threads {

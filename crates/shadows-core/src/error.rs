@@ -776,6 +776,13 @@ impl From<project_state::ProjectStateError> for CoreError {
             ProjectStateError::Grants(error) => error.into(),
             ProjectStateError::Threads(error) => error.into(),
             ProjectStateError::Agents(error) => error.into(),
+            ProjectStateError::Messages(core_messages::MessagesError::Storage(error)) => {
+                error.into()
+            }
+            ProjectStateError::Messages(other) => Self::Refused {
+                code: ErrorCode::InvalidCommand,
+                message: other.to_string(),
+            },
         }
     }
 }

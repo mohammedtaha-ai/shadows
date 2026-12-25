@@ -46,7 +46,7 @@ dependencies:
   operations: "crates/core-operations/contract.yaml # standing: latest_of_threads, records"
   turns: "crates/core-turns/contract.yaml # standing: open_questions, queued_counts, signs"
   harness: "crates/core-harness/contract.yaml # standing: waiting_permissions_within"
-  messages: "crates/core-messages/contract.yaml # standing: member_threads, calls"
+  messages: "crates/core-messages/contract.yaml # standing: member_threads, calls; drawn_on: member_threads"
   secrets: "crates/core-secrets/contract.yaml # standing_for_assistant: Redactor"
   agents: "crates/core-agents/contract.yaml # standing_for_assistant: readable_projects"
   workspaces: "crates/core-workspaces/contract.yaml # standing: waiting"
@@ -97,6 +97,7 @@ shapes:
     Plans: PlansError
     Runs: RunsError
     CodeRecord: CodeRecordError
+    Messages: "MessagesError; only drawn_on's list of group members"
 
 functions:
   service:
@@ -156,8 +157,10 @@ functions:
       rule: >
         Every project told in the reply's conversation in a turn that has an entry up to the
         reply, whether it may still be read or not: what the person is shown before the words go
-        to another project. A fork's copied turns keep their ids, so theirs count too. What came
-        to the agent by another road, such as another agent's message in a group, is not known.
+        to another project. A fork's copied turns keep their ids, so theirs count too. A
+        group hands each member's words to the others, so for a member's reply every project told
+        to any member of its group by then counts, whether that member spoke of it or not. What
+        the person pasted, or the agent read with a command, is not known.
     standing:
       signature: "(&self) -> Result<Standing, ProjectStateError>"
       rule: >

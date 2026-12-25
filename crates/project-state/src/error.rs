@@ -26,4 +26,6 @@ pub enum ProjectStateError {
     Threads(#[from] core_threads::ThreadsError),
     #[error(transparent)]
     Agents(#[from] core_agents::AgentsError),
+    #[error(transparent)]
+    Messages(#[from] core_messages::MessagesError),
 }

@@ -226,6 +226,41 @@ async fn words_passed_on_reach_only_a_chosen_projects_planner_and_as_the_persons
     app::shut_down_app(w.l.app).await;
 }
 
+/// In a group the words of one member reach the others, and a member repeats what it was told.
+#[tokio::test]
+async fn a_reply_in_a_group_names_what_another_member_had_read_before_it() {
+    let w = world().await;
+    let core = &w.l.app.core;
+    let demo = w.l.app.project.clone();
+    w.choose(0, &[&demo]).await;
+    let other = json!({ "name": "Noor", "provider": "fixture", "default_model": "fake-large" });
+    let other = serde_json::from_value(other).unwrap();
+    let made = core.agents().create_agent("noor".into(), other);
+    made.await.unwrap();
+    let body = json!({ "command_id": "group", "name": "Desk", "members": ["aylul", "noor"] });
+    let (status, group) = app::post(&w.l.app, "/api/groups", body).await;
+    assert_eq!(status, 200, "{group}");
+    let member = |slug: &str| {
+        let members = group["members"].as_array().unwrap();
+        let found = members.iter().find(|member| member["slug"] == slug);
+        found.unwrap()["thread_id"].as_str().unwrap().to_owned()
+    };
+    let (aylul, noor) = (member("aylul"), member("noor"));
+    let say = async |thread: &str, prompt: &str| {
+        let settings = app::default_settings();
+        app::start_and_finish_on(&w.l.app, thread, prompt, settings).await;
+        app::last_agent_entry_on(&w.l.app, thread).await
+    };
+
+    let before = say(&noor, "hello").await;
+    let read = say(&aylul, "mcp standing {}").await;
+    assert!(read.body.contains(demo.as_str()), "{}", read.body);
+    let after = say(&noor, "hello").await;
+    assert!(w.drawn_on(before.id.as_str()).await.is_empty());
+    assert_eq!(w.drawn_on(after.id.as_str()).await, [demo.to_string()]);
+    app::shut_down_app(w.l.app).await;
+}
+
 /// The words of one project may stand in a reply that is passed on to another.
 #[tokio::test]
 async fn a_reply_names_every_project_that_was_read_before_it() {
