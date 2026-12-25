@@ -58,6 +58,7 @@ impl Workspaces {
                 return Err(WorkspacesError::FolderGone(live.folder));
             }
             self.must_be_ours(&live)?;
+            self.whole_again(&live).await?;
             return self.opened(project, live).await;
         }
         let git = self.git(&place.top);

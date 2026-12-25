@@ -957,6 +957,26 @@ impl Git {
 
     /// Writes `paths` in the folder as `commit` has them. No index of the person's is touched.
     pub(crate) async fn write_files(&self, commit: &str, paths: &[&str]) -> Result<(), GitError> {
+        self.write_below("", commit, paths).await
+    }
+
+    /// Writes `paths` below `folder` as `commit` would have them in this checkout.
+    pub(crate) async fn write_files_in(
+        &self,
+        commit: &str,
+        paths: &[&str],
+        folder: &Path,
+    ) -> Result<(), GitError> {
+        let folder = folder.to_string_lossy().replace('\\', "/");
+        self.write_below(&format!("{folder}/"), commit, paths).await
+    }
+
+    async fn write_below(
+        &self,
+        prefix: &str,
+        commit: &str,
+        paths: &[&str],
+    ) -> Result<(), GitError> {
         if paths.is_empty() {
             return Ok(());
         }
@@ -964,9 +984,28 @@ impl Git {
         let own = [("GIT_INDEX_FILE", index.text.as_str())];
         self.run_with(&["read-tree", commit], &own, &[], SHORT)
             .await?;
-        let args = ["checkout-index", "-f", "-q", "-z", "--stdin"];
+        let below = format!("--prefix={prefix}");
+        let mut args = vec!["checkout-index", "-f", "-q", "-z", "--stdin"];
+        if !prefix.is_empty() {
+            args.push(&below);
+        }
         let list = listed(paths.iter().copied());
         self.run_with(&args, &own, &list, LONG).await.map(|_| ())
+    }
+
+    /// What changed from the file `base` to `one` and to `other`, in one; none when they change
+    /// the same lines, or are no text.
+    pub(crate) async fn merge_file(
+        &self,
+        one: &Path,
+        base: &Path,
+        other: &Path,
+    ) -> Result<Option<Vec<u8>>, GitError> {
+        let files = [one, base, other].map(|file| file.to_string_lossy().into_owned());
+        let mut args = vec!["merge-file", "-p", "-q", "--"];
+        args.extend(files.iter().map(String::as_str));
+        let output = self.call(&args, &[], &[], SHORT).await?;
+        Ok((output.code == Some(0)).then_some(output.out))
     }
 
     /// `path` as Git writes it from `commit` into this folder.

@@ -59,6 +59,7 @@ impl Workspaces {
             }
             if std::fs::symlink_metadata(&work.top).is_ok() {
                 this.must_be_ours(&work)?;
+                this.whole_again(&work).await?;
                 let (_, files) = this.uncommitted(&work).await?;
                 if !files.is_empty() && !accept_not_kept {
                     return Err(WorkspacesError::NotKept { files });

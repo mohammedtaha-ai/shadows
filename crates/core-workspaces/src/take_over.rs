@@ -45,6 +45,7 @@ impl Workspaces {
             let _lock = this.lock(&work.repository).await;
             this.settle_or_warn(&work.repository).await;
             if store.replay(&ctx, &work.project_id).await?.is_none() {
+                this.whole_again(&work).await?;
                 this.bring_in(&store.get(&id).await?).await?;
                 store.take_over(&ctx, &work).await?;
             }

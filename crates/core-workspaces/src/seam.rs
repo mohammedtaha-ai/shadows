@@ -18,6 +18,8 @@ pub enum Step {
     BringInRecorded,
     /// The work's folder holds both versions; the row still says they are on their way.
     BroughtIn,
+    /// The work's changes are out of its folder for a run, and nothing stands in their place.
+    ChangesOut,
     /// The row says the workspace is being deleted; nothing else happened.
     DeleteRecorded,
     /// What it held is kept; its folder is still there.

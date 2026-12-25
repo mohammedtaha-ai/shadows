@@ -96,6 +96,29 @@ obligations:
       `Workspace::in_branch` answers whether the person's branch has a result, also once its
       folder is deleted. `applied_commit` does not: they may have merged it themselves.
     tested_by: a_result_the_person_merged_themselves_stays_taken_once_its_folder_is_deleted
+  - rule: >
+      A run may see a work's folder without some of its files (`lend`, `Loan::without`): each is
+      as its base has it, or as a text given for it, for that run only. Every other step on the
+      work asks for the folder back, waits, and begins with a whole one (`whole_again`). A row
+      in `workspace_without` says which files are out before the first is moved, and `recover`
+      and the next step on the work put back what a stopped daemon left out.
+    why: >
+      What the work's program needs is installed in that folder only, so a second checkout could
+      not run it. What stands in for a file must never be taken for work.
+    tested_by:
+      - a_run_sees_the_base_beside_the_tests_and_the_folder_is_whole_after_it
+      - whoever_wants_the_folder_gets_it_whole_and_no_file_of_the_base_becomes_work
+      - a_daemon_that_died_in_the_middle_leaves_a_folder_the_next_start_makes_whole
+  - rule: >
+      What somebody writes in the folder during such a run stays: a file they wrote is joined
+      with the work's own, and where both cannot stand, theirs stays and the work's is in its
+      commit. A folder with unsaved files of the work, or whose files cannot be moved, is not
+      lent.
+    tested_by:
+      - what_the_person_writes_meanwhile_stays_and_the_works_change_comes_back_to_it
+      - the_changes_stay_where_taking_them_out_could_cost_somebody_something
+      - a_file_that_git_no_longer_knows_is_not_written_over
+      - a_file_a_program_holds_comes_back_once_it_is_free
 
 agreements:
   - between: [prepare, open]

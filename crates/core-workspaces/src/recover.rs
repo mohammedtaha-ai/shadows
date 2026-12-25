@@ -81,6 +81,10 @@ impl Workspaces {
     pub(crate) async fn settle(&self, repository: &str) -> Result<(), WorkspacesError> {
         let store = &self.inner.store;
         for work in store.half_done(Some(repository)).await? {
+            // Nothing is left behind there: a run has it, and brings it back.
+            if self.is_lent(&work.id) {
+                continue;
+            }
             if let Err(error) = self.settle_work(&work).await {
                 tracing::warn!(workspace = %work.id, %error, "workspaces.half_done");
             }
@@ -98,11 +102,16 @@ impl Workspaces {
         }
     }
 
-    /// Finishes a deletion, settles the person's branch on its way into a work, or takes back an
-    /// opening nobody was told of. True when finished.
+    /// Finishes a deletion, settles the person's branch on its way into a work, brings back the
+    /// files a stopped run left out, or takes back an opening nobody was told of. True when
+    /// finished.
     async fn settle_work(&self, work: &Workspace) -> Result<bool, WorkspacesError> {
         if work.state == WorkspaceState::Opening {
             self.take_back_opening(work).await?;
+            return Ok(false);
+        }
+        // Every other step begins with a whole folder, so this one is never beside another.
+        if self.brought_back(work).await? {
             return Ok(false);
         }
         if let Some(bringing) = self.inner.store.bringing_in(&work.id).await? {

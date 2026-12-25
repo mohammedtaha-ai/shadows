@@ -1,6 +1,7 @@
 //! One job: the workspace rows and their states. SQL lives only in this folder.
 mod moves;
 mod settings;
+mod without;
 
 use std::sync::Arc;
 
@@ -219,13 +220,14 @@ impl Store {
     }
 
     /// Rows with a step on their folder half done, in `repository`, or everywhere: it is being
-    /// made, removed, or brought together with the person's branch.
+    /// made, removed, or brought together with the person's branch, or a run has files out of it.
     pub(crate) async fn half_done(
         &self,
         repository: Option<&str>,
     ) -> Result<Vec<Workspace>, WorkspacesError> {
         let what = "(state = 'opening' OR bringing_in_json IS NOT NULL
-              OR (deleting_json IS NOT NULL AND state != 'deleted'))";
+              OR (deleting_json IS NOT NULL AND state != 'deleted')
+              OR id IN (SELECT workspace_id FROM workspace_without))";
         match repository {
             Some(repository) => {
                 self.select(

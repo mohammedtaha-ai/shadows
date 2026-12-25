@@ -36,6 +36,7 @@ mod settings;
 mod store;
 mod take_over;
 mod undo;
+mod without;
 
 pub use apply::Despite;
 pub use error::WorkspacesError;
@@ -51,11 +52,13 @@ pub use settings::{
     AgentRole, DirectGrant, DirectRequest, Effective, GrantId, Mode, ModeScope, RoleMode, SetFor,
     Stricter, WorkModes,
 };
+pub use without::{AskedBack, Loan, STANDS_IN, StaysIn, Without};
 
 use git::Git;
 use model::ProjectFolder;
 use seam::Seam;
 use store::Store;
+use without::Lent;
 
 #[derive(Clone)]
 pub struct Workspaces {
@@ -72,6 +75,8 @@ struct Inner {
     no_hooks: PathBuf,
     /// One lock for each repository: what moves its branches or folders goes one by one.
     locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
+    /// The folders a run has now.
+    lent: Mutex<HashMap<WorkspaceId, Arc<Lent>>>,
     seam: Seam,
 }
 
@@ -92,6 +97,7 @@ impl Workspaces {
                 no_hooks: root.join("no-hooks"),
                 root,
                 locks: Mutex::default(),
+                lent: Mutex::default(),
                 seam: Default::default(),
             }),
         }

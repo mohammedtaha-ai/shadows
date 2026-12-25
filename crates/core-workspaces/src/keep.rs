@@ -99,6 +99,7 @@ impl Workspaces {
             return Err(WorkspacesError::FolderGone(work.top.clone()));
         }
         self.must_be_ours(work)?;
+        self.whole_again(work).await?;
         let git = self.git(&work.top);
         let branch = format!("refs/heads/{}", work.branch);
         // Asked at once: starting Git is most of their time, and mostly nothing is unsaved.

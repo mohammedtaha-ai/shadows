@@ -105,7 +105,9 @@ impl Workspaces {
         let code = &self.inner.code;
         let project = Path::new(&work.project_top);
         let (end, tip) = self.ends(&self.git(project), &work).await?;
-        if end == tip && work.state.live() && Self::has_folder(&work) {
+        // While a run has the folder, its files may not be the work's.
+        let whole = Self::has_folder(&work) && !self.is_lent(id);
+        if end == tip && work.state.live() && whole {
             let top = Path::new(&work.top);
             return Ok(code.difference_since(top, &work.base, path).await?);
         }
@@ -148,9 +150,11 @@ impl Workspaces {
         work: &Workspace,
     ) -> Result<(Vec<String>, Vec<String>), WorkspacesError> {
         let (mut files, mut lost) = (Vec::new(), Vec::new());
+        let out = self.out_now(&work.id);
         for one in self.git(&work.top).unsaved(true).await? {
             match one.ignored() || one.nested() {
                 true => lost.push(one.path),
+                false if out.contains(&one.path) => {}
                 false => files.push(one.path),
             }
         }
