@@ -39,6 +39,8 @@ pub struct SessionsConfig {
     /// AYLUL's profile; `None` when the daemon has no `aylul` section.
     pub aylul: Option<AylulConfig>,
     pub codex: Option<Arc<CodexProgram>>,
+    /// Where Claude Code keeps its records; `None` is where its own environment says.
+    pub claude_home: Option<std::path::PathBuf>,
 }
 
 impl Default for SessionsConfig {
@@ -52,6 +54,7 @@ impl Default for SessionsConfig {
             mcp_url: None,
             aylul: None,
             codex: None,
+            claude_home: None,
         }
     }
 }

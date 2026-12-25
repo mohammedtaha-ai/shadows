@@ -2,6 +2,7 @@
 //! the fake agent running in them.
 use super::*;
 use core_runs::ConfirmationState;
+use serde_json::json;
 use shadows_core::workspaces::{
     DirectRequest, Mode, WorkOwner, Workspace, WorkspaceState, WorkspacesError, Writer as Wrote,
 };
@@ -158,6 +159,53 @@ async fn the_agent_writes_in_the_folder_of_its_work() {
     f.finish().await;
 }
 
+/// Claude Code files what an agent used under the name of the folder it ran in.
+#[tokio::test]
+async fn what_an_agent_used_is_read_where_its_own_folder_keeps_it() {
+    let f = unasked(true).await;
+    f.hold();
+    let attempt = f.start_apart("s1", 3).await.unwrap();
+    let folder = f.folder(&attempt).await;
+    let turn = attempt.operation_id.as_ref().unwrap();
+    until("its turn began", async || {
+        let turns = f.core.turns().operations(&attempt.thread_id).await;
+        let mut turns = turns.unwrap().into_iter();
+        turns.any(|one| &one.id == turn && one.started_at.is_some())
+    })
+    .await;
+    let while_it_ran = Storage::now();
+    std::fs::write(folder.join("release"), "").unwrap();
+    f.settled(&attempt).await;
+    f.ended(&attempt).await;
+
+    let session: String =
+        sqlx::query_scalar("SELECT harness_session_id FROM planning_thread WHERE id=?")
+            .bind(attempt.thread_id.as_str())
+            .fetch_one(f.storage.reader())
+            .await
+            .unwrap();
+    // The folder as the system names it: no separator after its last part.
+    let folder: PathBuf = folder.components().collect();
+    let name = folder.to_string_lossy();
+    let name = name.replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+    let line = json!({
+        "timestamp": while_it_ran, "type": "assistant",
+        "message": { "id": "m1", "content": [{ "type": "tool_use", "id": "t1" }], "usage": {
+            "input_tokens": 2, "output_tokens": 40,
+            "cache_read_input_tokens": 3, "cache_creation_input_tokens": 5
+        } }
+    });
+    let records = f._tmp.path().join("claude/projects").join(name);
+    put_in(&records, &format!("{session}.jsonl"), &line.to_string());
+
+    let usage = f.core.runs().plan_usage(&f.workflow, 1).await.unwrap();
+    let task = usage.tasks.iter().find(|task| task.task == 3).unwrap();
+    let spent = &task.attempts[0].spent;
+    assert_eq!(spent.tokens.unwrap().output, 40);
+    assert_eq!(spent.tool_calls, Some(1));
+    f.finish().await;
+}
+
 /// What reads or runs the project's folder would tell it of files that are not its own.
 #[tokio::test]
 async fn a_tool_of_the_projects_folder_answers_only_who_works_there() {
@@ -176,6 +224,29 @@ async fn a_tool_of_the_projects_folder_answers_only_who_works_there() {
     f.core.runs().in_project_folder(&grant).await.unwrap();
     f.release();
     f.settled(&direct).await;
+    f.finish().await;
+}
+
+/// The Planner hears what an ended attempt left, committed there or not, and nothing of the
+/// person's own folder.
+#[tokio::test]
+async fn an_ended_attempt_names_the_files_kept_on_its_branch() {
+    let f = unasked(true).await;
+    let planner = checks::prepare_planner(&f).await;
+    f.put("README.md", "the person's, not committed\n");
+    f.hold();
+    let attempt = f.start_apart("s1", 3).await.unwrap();
+    let folder = f.folder(&attempt).await;
+    commit_in(&folder, "backend/app/a.php", "committed\n");
+    put_in(&folder, "backend/app/b.php", "half\n");
+    f.core.runs().stop(&attempt.id).await.unwrap();
+
+    let card = stops::notice(&f, &planner).await.notice.unwrap().card;
+    assert_eq!(card["attempt_id"], attempt.id.as_str());
+    assert_eq!(card["outcome"], "stopped");
+    let kept = json!(["backend/app/a.php", "backend/app/b.php"]);
+    assert_eq!(card["kept_files"], kept, "{card}");
+    assert!(card["left_files"].is_null(), "{card}");
     f.finish().await;
 }
 

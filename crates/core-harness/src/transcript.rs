@@ -65,12 +65,13 @@ impl Sessions {
             policy::CLAUDE_CODE => {
                 let spec = self.adapter.process_spec(cwd);
                 let home_var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-                let config = spec
+                let named = spec
                     .env
                     .iter()
                     .rev()
-                    .find(|(name, _)| name == "CLAUDE_CONFIG_DIR")
-                    .map(|(_, value)| PathBuf::from(value))
+                    .find(|(name, _)| name == "CLAUDE_CONFIG_DIR");
+                let config = (self.config.claude_home.clone())
+                    .or_else(|| named.map(|(_, value)| PathBuf::from(value)))
                     .or_else(|| {
                         std::env::var_os(home_var).map(|home| PathBuf::from(home).join(".claude"))
                     })?;

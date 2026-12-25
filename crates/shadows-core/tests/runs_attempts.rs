@@ -326,17 +326,15 @@ async fn fixture_unasked(
     }
     let (runtime, _report) = AppCore::runtime_for_tests(storage.clone()).await.unwrap();
     let runtime = Arc::new(runtime);
-    let sessions = match adapter {
-        Some(adapter) => AppCore::harness_for_tests(
-            adapter,
-            storage.clone(),
-            shadows_core::testing::SessionsConfig {
-                codex,
-                ..acp::test_config()
-            },
-        ),
-        None => acp::fake_sessions(storage.clone()),
-    };
+    let sessions = AppCore::harness_for_tests(
+        adapter.unwrap_or_else(acp::fake_adapter),
+        storage.clone(),
+        shadows_core::testing::SessionsConfig {
+            codex,
+            claude_home: Some(tmp.path().join("claude")),
+            ..acp::test_config()
+        },
+    );
     let core = AppCore::assemble(CoreParts {
         operations: AppCore::operations_for_tests(storage.clone()),
         secrets: shadows_core::testing::secrets(storage.clone(), None),

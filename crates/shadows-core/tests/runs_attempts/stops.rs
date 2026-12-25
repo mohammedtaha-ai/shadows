@@ -9,7 +9,7 @@ async fn running(f: &Fixture) -> core_runs::AttemptId {
     id
 }
 
-async fn notice(f: &Fixture, planner: &ThreadId) -> shadows_core::QueuedMessage {
+pub(super) async fn notice(f: &Fixture, planner: &ThreadId) -> shadows_core::QueuedMessage {
     // A restart saves the files before it tells, with some ten runs of git.
     for _ in 0..1200 {
         if let Some(message) = f
