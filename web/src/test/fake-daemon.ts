@@ -191,6 +191,7 @@ export function answers(o: Overrides = {}): Record<string, Answer> {
     'GET /api/threads/t1': threadFixture,
     'GET /api/threads/t1/entries': o.entries ?? [userEntry('u1', 'hi'), agentEntry('a1', 'hello')],
     'GET /api/threads/t1/operations': o.operations ?? [],
+    'GET /api/threads/t1/queue': [],
     'POST /api/threads/t1/session': o.session ?? fakeChoices,
     'PUT /api/threads/t1/session/model':
       o.model ??
