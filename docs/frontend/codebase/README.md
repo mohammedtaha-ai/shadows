@@ -811,6 +811,8 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/review-page.test.tsx` | What the review of a work says first | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/review-page.tsx` | One work's review page | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/rules-form.tsx` | The person's rules for a result that comes in without them | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/run-where.test.tsx` | Where an agent writes, as its own conversation says it | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/run-where.tsx` | Where one attempt's agent writes, above its conversation | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/send-back.tsx` | The words a work goes back to its agent with | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/setting-save.tsx` | The foot of a form of settings | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/settings-messages.ts` | Bilingual words for where a project's agents write | `web/src/app/works/contract.yaml` |

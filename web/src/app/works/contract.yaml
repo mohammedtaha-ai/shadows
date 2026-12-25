@@ -68,6 +68,11 @@ obligations:
     why: A good result must not be lost to a failed second try.
     tested_by: [keeps the result from before when a later try ended with nothing, does not say that nothing changed when the later try left something, sends it again with the words, says that the words were sent only until]
   - rule: >
+      Above an agent's own conversation in the side panel stands where that agent writes, with the way
+      to its work when it has one. It is read from the one attempt, never from the task's history.
+    why: Whoever watches an agent write must see whose files it writes in, without leaving it.
+    tested_by: [says above an agent’s own conversation where it writes, offers no work for an agent that writes in the person’s folder]
+  - rule: >
       A work the person took over says so at every visit: since when, where its folder is, and how to say
       that it is ready. No done mark is offered on it, and no result of its agent is weighed.
     why: Core sends an agent's result on with a done mark, and never what the person made after it.

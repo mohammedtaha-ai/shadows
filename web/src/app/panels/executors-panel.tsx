@@ -9,6 +9,7 @@ import { ErrorLine } from '../error-line'
 import { ATTEMPT_LOOK, useAttemptWord } from '../task-state'
 import { AttemptMark, LookIcon } from '../task-state-mark'
 import { RunTab, StopExecutor } from '@/app/conversation'
+import { RunWhere } from '@/app/works'
 import { conversationMessages } from '../conversation/conversation-messages'
 import type { PanelProps } from './panel'
 
@@ -49,6 +50,7 @@ export function ExecutorsPanel({ context: { projectId }, state, onState }: Panel
             label={t('stopExecutor')} busy={stop.isPending} stop={() => stop.mutate(row.id)} />}
         </header>
         {stop.error && stop.variables === row.id && <ErrorLine error={stop.error} />}
+        <RunWhere projectId={projectId} attemptId={row.id} />
         <RunTab key={row.id} attempt={{ ...row, effort: row.effort ?? null }} projectId={projectId} />
       </section>
     )
