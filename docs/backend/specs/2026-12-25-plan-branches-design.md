@@ -1,6 +1,6 @@
 # A branch and a pull request for each plan
 
-Decided with Mohammed, 2026-12-25. **Status: approved; built after existing projects.**
+Decided with Mohammed, 2026-12-25. **Status: Core is built; the panel is not.**
 
 Until now every executor commits on whichever branch is open in the project's folder. From here a plan's
 work stands on a branch of its own and reaches the main branch in one piece.
@@ -25,15 +25,24 @@ project's folder by a run (start, scope, commit, checks, saved work, structure c
 | Case | Folder |
 |---|---|
 | The folder is clean and no other plan works in it | The project's own folder, switched to the plan's branch |
-| Another plan is working, the folder holds uncommitted work, or the plan puts an existing project in order | A git worktree under Shadows' data folder, prepared with the environment's setup commands |
+| Another plan is working, the folder holds uncommitted work, or the plan was given a folder of its own (`separate_folder`, which the Planner sets for one that puts an existing project in order) | A git worktree under Shadows' data folder, prepared with the environment's setup commands |
 
 - The person's uncommitted work is never moved, stashed or committed. It sends the plan to a worktree.
+- A repository with no commit, or with no branch open, keeps the old way, and so does a version whose
+  tasks already began on the open branch. While a plan's branch is open in the project's folder,
+  nothing else commits there.
+- A task is done for a task on another branch once its branch is merged, inside one plan as between two.
 - The place is chosen when the plan's first task starts, and the page says where before that.
 - Two plans in two folders do not hold each other's files; a clash shows at the merge, as in any project.
-- The code index follows the project's folder. For a worktree, the files the branch changed are read over it,
-  so the structure check and `code_outline` answer for the branch.
+- The code index follows the project's folder. For a worktree, the files that differ from it are read over it, so
+  the structure check, the contract check, `code_outline` and `code_read` answer for the branch. `code_where` and the
+  language servers (`code_lsp`) still answer for the project's folder, and the executor is told so.
 
 ## From the last task to the merge
+
+A repair (a conflict, a failed check, comments) is an attempt on the session of a task of the branch, not a new task:
+no done mark moves and the Planner is not woken. It may write any file, but no workflow under `.github/workflows/`.
+The Planner hears of a merge only when tasks waited for it.
 
 1. The last task is done and the plan's recheck passes.
 2. Shadows pushes the branch and opens the pull request. Title and text come from the plan: its goal, what each
@@ -41,11 +50,16 @@ project's folder by a run (start, scope, commit, checks, saved work, structure c
 3. Checks are read with `gh` while they run; the page and the conversation show them. No checks: said, not waited for.
 4. A failure starts one fixing attempt with the failed job's log, at most three in a row; then the person is asked. A
    check that failed the same way on the base branch is said and not fixed.
+   The rest of the base's new commits come in when they conflict, or when the person asks (`update`); on this
+   machine they come in before every merge, and the plan's checks run on the result first.
 5. New review comments are shown, and sent to an executor only when the person says so: anyone can write them.
 6. Merge by the person, or by Shadows where they turned that on and every check passed. A conflict with the base
    branch is an executor's task on the plan's branch, never a forced push.
-7. After it: the base branch is brought up to date in the project's folder when that folder is clean, and the
-   worktree and the merged local branch are removed. A worktree with uncommitted files is kept and named.
+7. After it: the base branch is brought up to date and opened in the project's folder where Git can do that without
+   losing an uncommitted change, and the worktree and the merged local branch are removed. A worktree with
+   uncommitted files is kept and named. The branch on GitHub stays; the merged commits stay readable under
+   `refs/shadows/merged/`.
+8. The person may set a branch aside without a merge: it is kept, and the plan's next Start takes it up again.
 
 ## What Shadows never does
 

@@ -248,6 +248,16 @@ pattern to follow, not merely an example.
 | `crates/core-runs/src/error.rs` | run refusals | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/scope.rs` | enforcing task write scopes | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/ready.rs` | whether a task may start now | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/place.rs` | the branch and folder a plan's work stands in | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/finish.rs` | a branch from its last task to the merge | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/repair.rs` | an executor that mends a finished branch | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/pull.rs` | a plan's pull request and its checks | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/github.rs` | asking GitHub through the person's `gh` | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/branch_page.rs` | a plan's branch as its page reads it | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/model_branch.rs` | branch values | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/command.rs` | one program run to its end | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/places.rs` | places and branch choices SQL | `crates/core-runs/contract.yaml` |
+| `crates/core-runs/src/store/pulls.rs` | pull requests SQL | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/ready_group.rs` | the tasks the Planner may start together | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/start.rs` | starting an attempt | `crates/core-runs/contract.yaml` |
 | `crates/core-runs/src/amend.rs` | carrying an attempt on with the Planner's addition | `crates/core-runs/contract.yaml` |

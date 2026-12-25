@@ -1,5 +1,6 @@
 //! Confirming an attempt's command checks on the shared project folder.
 use crate::git::Git;
+use crate::place::Site;
 use crate::recheck_live::LiveRow;
 use crate::scope::Scope;
 use crate::store::{Continued, checks::Finished};
@@ -48,7 +49,7 @@ impl Runs {
         if pending.is_empty() {
             return Ok(lines.join("\n"));
         }
-        for row in self.inner.store.check_scopes(&attempt.project_id).await? {
+        for row in self.inner.store.check_scopes(attempt).await? {
             if pending.is_empty() {
                 break;
             }
@@ -396,21 +397,26 @@ impl Runs {
         }
     }
 
-    pub(crate) async fn wait_for_quiet(&self, attempt: &Attempt) -> Result<(), RunsError> {
+    pub(crate) async fn wait_for_quiet(
+        &self,
+        attempt: &Attempt,
+        site: &Site,
+    ) -> Result<(), RunsError> {
         // Named on each pass, so a read names the executor busy now.
-        while let Some(task) = self.executor_busy(&attempt.project_id).await? {
+        while let Some(task) = self.executor_busy(&attempt.project_id, site).await? {
             self.set_live(&attempt.id, Live::Quiet(task));
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
         Ok(())
     }
 
-    /// The task, when it is known, of an executor whose turn runs in the project now.
+    /// The task, when it is known, of an executor whose turn runs in the folder now.
     pub(crate) async fn executor_busy(
         &self,
         project: &ProjectId,
+        site: &Site,
     ) -> Result<Option<Option<u32>>, RunsError> {
-        for thread in self.inner.store.quiet_threads(project).await? {
+        for thread in self.inner.store.quiet_threads(project, site).await? {
             // The owner's one-row check, not the thread's whole history.
             if self.inner.operations.thread_is_busy(&thread).await? {
                 return Ok(Some(self.inner.store.task_of_thread(&thread).await?));
@@ -422,10 +428,11 @@ impl Runs {
     pub(crate) async fn overlapped(
         &self,
         project: &ProjectId,
+        site: &Site,
         start: &str,
         end: &str,
     ) -> Result<bool, RunsError> {
-        for thread in self.inner.store.executor_threads(project).await? {
+        for thread in self.inner.store.executor_threads(project, site).await? {
             let operations = self
                 .inner
                 .turns
@@ -473,6 +480,7 @@ impl Runs {
             runs: self,
             attempt: attempt.id.clone(),
         };
+        let site = self.site_of(attempt).await?;
         let contract = self.due_contract(attempt).await?;
         let checks = self.inner.store.check_specs(&attempt.id).await?;
         let recorded = self.inner.store.check_results(&attempt.id).await?;
@@ -489,15 +497,17 @@ impl Runs {
         {
             return self.after_checks(attempt).await;
         }
-        self.wait_for_quiet(attempt).await?;
+        self.wait_for_quiet(attempt, &site).await?;
         self.set_live(&attempt.id, Live::Lock);
         let lock = self.checking_lock(&attempt.project_id).await;
         let held = lock.lock().await;
         let holding = self.hold_checks(&attempt.project_id, Holder::Task(attempt.task));
-        self.wait_for_quiet(attempt).await?;
+        self.wait_for_quiet(attempt, &site).await?;
         self.set_live(&attempt.id, Live::Running);
         for (task, ordinal, check) in checks {
-            let result = self.run_check(attempt, task, ordinal, &check, None).await?;
+            let result = self
+                .run_check(attempt, task, ordinal, &check, None, &site)
+                .await?;
             self.inner
                 .store
                 .finish_check(&attempt.id, task, &check.id, result)
@@ -537,7 +547,8 @@ impl Runs {
             timeout_secs: None,
             proves: vec![],
         };
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let site = self.site_of(attempt).await?;
+        let git = Git::at(&site.folder);
         self.inner
             .store
             .start_check(
@@ -556,6 +567,7 @@ impl Runs {
                 &attempt.project_id,
                 attempt.task,
                 contract,
+                site.worktree(),
             )
             .await
             .map_err(|e| RunsError::Unavailable(e.to_string()))?;
@@ -581,14 +593,15 @@ impl Runs {
         ordinal: usize,
         check: &TaskCheck,
         batch: Option<&str>,
+        site: &Site,
     ) -> Result<Finished, RunsError> {
-        let folder = self.folder(&attempt.project_id).await?;
+        let folder = site.folder.clone();
         let git = Git::at(&folder);
         let prefix = git.prefix().await.ok_or(RunsError::NotGit)?;
         let scopes = self
             .inner
             .store
-            .attempt_writes(&attempt.project_id)
+            .attempt_writes(&attempt.project_id, site)
             .await?
             .iter()
             .map(|s| Scope::new(s).map_err(RunsError::BadScope))
@@ -596,7 +609,7 @@ impl Runs {
         let own = Scope::new(&self.inner.store.writes(&attempt.id).await?)
             .map_err(RunsError::BadScope)?;
         for repetition in 0..3 {
-            self.wait_for_quiet(attempt).await?;
+            self.wait_for_quiet(attempt, site).await?;
             let dirty = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;
             let leftovers: Vec<_> = dirty
                 .iter()
@@ -654,7 +667,10 @@ impl Runs {
             result.head = git.head().await;
             let after = git.changed(&prefix).await.map_err(RunsError::Unavailable)?;
             let after_hashes = git.hash(&after).await.map_err(RunsError::Unavailable)?;
-            if self.overlapped(&attempt.project_id, &start, &end).await? {
+            if self
+                .overlapped(&attempt.project_id, site, &start, &end)
+                .await?
+            {
                 if repetition < 2 {
                     continue;
                 }
@@ -925,9 +941,7 @@ impl Runs {
                     &attempt.id,
                     Continued {
                         addition: prompt.clone(),
-                        start_head: Git::at(&self.folder(&attempt.project_id).await?)
-                            .head()
-                            .await,
+                        start_head: Git::at(&self.attempt_folder(attempt).await?).head().await,
                         origin: AttemptOrigin::Checks,
                         command_id: format!("checks-{}", attempt.id),
                     },

@@ -140,6 +140,9 @@ pub(super) struct StartRun {
     /// Stops a running one first; without it a running one is left alone and answered.
     #[serde(default)]
     restart: bool,
+    /// Runs it in the folder this plan version works in, when it has one of its own.
+    #[serde(default)]
+    workflow: Option<shadows_core::WorkflowId>,
 }
 
 /// Starts a command, or the setup script as `setup`, with the project's variables and
@@ -155,7 +158,12 @@ pub(super) async fn start(
     Path((id, command)): Path<(ProjectId, String)>,
     EnvJson(body): EnvJson<StartRun>,
 ) -> Result<Json<RunView>, Failure> {
-    let run = s.core.environment().run(&id, &command, body.restart);
+    let folder = match &body.workflow {
+        Some(workflow) => s.core.runs().plan_folder(workflow).await?,
+        None => None,
+    };
+    let environment = s.core.environment();
+    let run = environment.run_in(&id, &command, body.restart, folder.as_deref());
     Ok(Json(run.await?))
 }
 

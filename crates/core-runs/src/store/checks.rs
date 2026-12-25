@@ -1,6 +1,7 @@
 //! Persistence of confirmations and their delivery on the owning attempt.
 use super::RunsStore;
-use crate::{AttemptId, CheckOutcome, CheckResult, ReportedOutcome, RunsError};
+use crate::place::Site;
+use crate::{Attempt, AttemptId, CheckOutcome, CheckResult, ReportedOutcome, RunsError};
 use core_db::{Actor, Storage};
 use core_plans::{TaskCheck, WorkflowId};
 use core_projects::ProjectId;
@@ -32,15 +33,17 @@ pub(crate) struct CheckScope {
 impl RunsStore {
     /// Load attribution only for a blocked command. Newer scopes take precedence over
     /// older evidence on the same path.
-    pub async fn check_scopes(&self, project: &ProjectId) -> Result<Vec<CheckScope>, RunsError> {
+    pub async fn check_scopes(&self, attempt: &Attempt) -> Result<Vec<CheckScope>, RunsError> {
         Ok(sqlx::query_as(
             "SELECT a.workflow_id,a.task,a.number,a.state,a.writes_json,
                     a.released_at IS NULL AS held,s.files_json
              FROM run_attempts a LEFT JOIN run_attempt_saved s ON a.id=s.attempt_id
-             WHERE a.project_id=?
+             WHERE a.project_id=?1
+               AND a.place_id IS (SELECT place_id FROM run_attempts WHERE id=?2)
              ORDER BY held DESC, a.started_at DESC, a.id DESC",
         )
-        .bind(project.as_str())
+        .bind(attempt.project_id.as_str())
+        .bind(attempt.id.as_str())
         .fetch_all(self.storage.reader())
         .await?)
     }
@@ -340,37 +343,53 @@ impl RunsStore {
             .await
     }
 
-    pub async fn quiet_threads(&self, project: &ProjectId) -> Result<Vec<ThreadId>, RunsError> {
+    /// The executors that may still write in the folder of `site`.
+    pub async fn quiet_threads(
+        &self,
+        project: &ProjectId,
+        site: &Site,
+    ) -> Result<Vec<ThreadId>, RunsError> {
         let ids: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT thread_id FROM run_attempts
-            WHERE project_id=? AND released_at IS NULL
+            WHERE project_id=?1 AND released_at IS NULL AND place_id IS ?2
             UNION SELECT m.thread_id FROM run_agent_messages m JOIN run_attempts a
-              ON a.id=m.attempt_id WHERE a.project_id=? AND m.state='sent' ORDER BY thread_id",
+              ON a.id=m.attempt_id WHERE a.project_id=?1 AND a.place_id IS ?2
+              AND m.state='sent' ORDER BY thread_id",
         )
         .bind(project.as_str())
-        .bind(project.as_str())
+        .bind(&site.place)
         .fetch_all(self.storage.reader())
         .await?;
         Ok(ids.into_iter().map(ThreadId::from_recorded).collect())
     }
 
-    pub async fn executor_threads(&self, project: &ProjectId) -> Result<Vec<ThreadId>, RunsError> {
+    pub async fn executor_threads(
+        &self,
+        project: &ProjectId,
+        site: &Site,
+    ) -> Result<Vec<ThreadId>, RunsError> {
         let ids: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT thread_id FROM run_attempts
-            WHERE project_id=? ORDER BY thread_id",
+            WHERE project_id=? AND place_id IS ? ORDER BY thread_id",
         )
         .bind(project.as_str())
+        .bind(&site.place)
         .fetch_all(self.storage.reader())
         .await?;
         Ok(ids.into_iter().map(ThreadId::from_recorded).collect())
     }
 
-    pub async fn attempt_writes(&self, project: &ProjectId) -> Result<Vec<Vec<String>>, RunsError> {
+    pub async fn attempt_writes(
+        &self,
+        project: &ProjectId,
+        site: &Site,
+    ) -> Result<Vec<Vec<String>>, RunsError> {
         let rows: Vec<String> = sqlx::query_scalar(
             "SELECT DISTINCT writes_json FROM run_attempts
-            WHERE project_id=? ORDER BY writes_json",
+            WHERE project_id=? AND place_id IS ? ORDER BY writes_json",
         )
         .bind(project.as_str())
+        .bind(&site.place)
         .fetch_all(self.storage.reader())
         .await?;
         rows.into_iter()

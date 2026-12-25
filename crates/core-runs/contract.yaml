@@ -26,6 +26,14 @@
 # `task_amend` (`amend`). Failed command checks may return the task before judgment. `notify` is the one place a
 # reviewer would be added; no trait, hook or field is built for it now.
 #
+# A plan's work has a place (place.rs): a branch and a folder, the project's own or a git worktree.
+# An attempt keeps its place_id; every use of the project's folder by a run asks for its Site.
+# Attempts in two places hold nothing against each other. A task is done for a task on another
+# branch only once its branch is merged. A repair is an attempt on a done task's thread that
+# moves no done mark, is judged by nobody and wakes nobody; its branch's page says how it ended.
+# Nothing is forced, no branch Shadows did not make is rewritten, and uncommitted work is never
+# touched (docs/backend/specs/2026-12-25-plan-branches-design.md).
+#
 # An addition is a new attempt on the same executor thread, carrying the Planner's text; the
 # frozen plan version never changes. A task takes three additions after its Start (Mohammed,
 # 2026-11-11); a fourth stops the waiting attempt and the task goes back to the person.
@@ -52,7 +60,7 @@ version: 1
 status: current
 source: crates/core-runs/src
 
-owns_tables: [run_attempts, run_attempt_context, run_task_marks, run_lessons, run_checks, run_agent_messages, run_rechecks, run_recheck_results, run_author_report, run_attempt_saved]
+owns_tables: [run_attempts, run_attempt_context, run_task_marks, run_lessons, run_checks, run_agent_messages, run_rechecks, run_recheck_results, run_author_report, run_attempt_saved, plan_place, project_branching, plan_branching, plan_pull_request]
 
 modules:
   split.rs: dividing a task of an approved version (refused once it is done or has a running or committed attempt), undoing it while no part has begun, and closing it after its parts
@@ -66,6 +74,16 @@ modules:
   scope.rs: task write-scope enforcement over Plans' WritePaths
   ready.rs: whether a task may start now
   ready_group.rs: the tasks the Planner may start together
+  place.rs: where a plan's work stands (its branch and folder), chosen and opened with its first task
+  finish.rs: a branch from its last task to the merge on this machine (go_on, idempotent)
+  repair.rs: an executor that mends a finished branch (a conflict, a failed check, comments)
+  pull.rs: a finished branch as a pull request, its checks and its merge
+  github.rs: asking GitHub through the person's own gh and git
+  branch_page.rs: a plan's branch as its page and the Planner read it, and what is chosen for it
+  model_branch.rs: the branch types callers meet
+  command.rs: one program run to its end within a time limit
+  store/places.rs: places and choices SQL
+  store/pulls.rs: pull requests SQL
   git.rs: git calls in a project folder
   init.rs: giving a project folder its repository
   planner.rs: the Planner's calls on its project's tasks
@@ -135,7 +153,7 @@ shapes:
   FileChange: "[added, modified, deleted]: against HEAD at the save"
   SavedState: "[cleaned, kept, failed, left]: cleaned is copied and put back as HEAD has it; kept is copied, then changed by somebody else before its cleaning, so left as it is; failed is copied, but git could not put it back; left is still in the folder, not cleaned"
   # start_head, the commit HEAD named at Start (none on a branch with no commit), is stored, not served.
-  Need: "{ task: TaskParent, title, done }: a task this one needs, in link order"
+  Need: "{ task: TaskParent, title, done, waits_for_merge? }: a task this one needs, in link order; done only where this task can see its commits: on the same branch, or merged. waits_for_merge names the branch of one that is done and not merged"
   TaskRun: "{ task, done, done_at, done_reason, latest, needs, start: StartAnswer, executor, author_waiting, confirmation }: author_waiting is true while the latest attempt has an ended or conflict run_author_report row not yet acknowledged (claimed or not); confirmation is attempt_checks' confirmation of the latest attempt while it is Committed, else null"
   Confirmation: "{ state: ConfirmationState, waiting_for: Option<ConfirmationWait>, head: Option<String> }: served as AttemptConfirmation (code-record already serves a Confirmation); head only when every finished due row ran at one HEAD and left it unmoved"
   ConfirmationState: [none, waiting, running, passed, not_passed]

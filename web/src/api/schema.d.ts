@@ -1164,6 +1164,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/branches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the project does with its plans' work, and the branches they have open. */
+        get: operations["project_branches"];
+        /** Saves what the project does with its plans' work. Plans that began keep their way. */
+        put: operations["set_project_branches"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{id}/code-where": {
         parameters: {
             query?: never;
@@ -3472,6 +3490,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflows/{workflow}/branch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan's branch: where its work is or will be, what it changed, and what the person can do
+         *     now. Follow `PlanBranchChanged` on the project's events.
+         */
+        get: operations["plan_branch"];
+        /** Saves what was chosen for the plan's branch, whole. */
+        put: operations["choose_plan_branch"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflows/{workflow}/branch/act": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merges the branch, brings its base in, or sets it aside. A merge goes on in the background:
+         *     the answer's state is `merging` until it ends.
+         */
+        post: operations["act_on_plan_branch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workflows/{workflow}/recheck": {
         parameters: {
             query?: never;
@@ -3710,6 +3769,16 @@ export interface components {
             /** @description When the daemon received the report (RFC 3339). */
             observed_at: string;
             seven_day: null | components["schemas"]["LimitWindow"];
+        };
+        ActOnBranch: {
+            act: components["schemas"]["BranchAct"];
+            /** @description The idempotency key: the same key and body answer the branch as it stands. */
+            command_id: string;
+            /**
+             * Format: int32
+             * @description The task whose own branch is meant; without it the plan's.
+             */
+            task?: number | null;
         };
         Actor: {
             id: string;
@@ -4280,12 +4349,97 @@ export interface components {
             workflow_id: components["schemas"]["WorkflowId"];
             workflow_state: components["schemas"]["WorkflowState"];
         };
+        /** @description One plan's branch, or one task's own, as its page reads it. */
+        Branch: {
+            /** Format: int32 */
+            added: number;
+            base: string | null;
+            branch: string | null;
+            can: components["schemas"]["BranchCan"];
+            /** Format: int32 */
+            commit_count: number;
+            /** @description Newest first, 100 at most. */
+            commits: components["schemas"]["BranchCommit"][];
+            /** Format: int32 */
+            file_count: number;
+            /** @description By path, 300 at most. */
+            files: components["schemas"]["BranchFile"][];
+            /** @description The folder its executors work in. */
+            folder: string | null;
+            /** @description Changes with each place; null while it is only planned. */
+            id: string | null;
+            /** @description Its folder, kept after the end because it holds uncommitted work. */
+            kept_folder: string | null;
+            /** @description What stands in the way; null when nothing does. */
+            note: string | null;
+            pull_request: null | components["schemas"]["PullRequestRead"];
+            /** Format: int32 */
+            removed: number;
+            /** @description One sentence for the person: where the work is, or will be, and why. */
+            says: string;
+            /** @description The folder is a git worktree beside the project's own. */
+            separate_folder: boolean;
+            state: components["schemas"]["BranchState"];
+            /**
+             * Format: int32
+             * @description The task whose own branch this is; null for the plan's.
+             */
+            task: number | null;
+        };
+        /**
+         * @description What the person asks of a branch.
+         * @enum {string}
+         */
+        BranchAct: "merge" | "merge_anyway" | "update" | "close" | "open_pull_request" | "send_comments";
+        /** @description What the person can do with a branch now. */
+        BranchCan: {
+            /** @description Setting it aside without a merge. */
+            close: components["schemas"]["Can"];
+            merge: components["schemas"]["Can"];
+            /** @description Merging although a check did not pass, by the person's own word. */
+            merge_anyway: components["schemas"]["Can"];
+            /** @description Trying again to open the pull request, after something stopped it. */
+            open_pull_request: components["schemas"]["Can"];
+            /** @description Sending the pull request's new comments to an executor. */
+            send_comments: components["schemas"]["Can"];
+            /** @description Bringing the base branch's new commits into it. */
+            update: components["schemas"]["Can"];
+        };
+        BranchCommit: {
+            at: string;
+            sha: string;
+            subject: string;
+            /**
+             * Format: int32
+             * @description The task whose attempt made it; null for a merge or another commit.
+             */
+            task: number | null;
+        };
+        /** @description One file the branch changed against its base; no counts for a binary one. */
+        BranchFile: {
+            /** Format: int32 */
+            added: number | null;
+            change: components["schemas"]["FileChange"];
+            path: string;
+            /** Format: int32 */
+            removed: number | null;
+        };
+        /**
+         * @description Where a plan's branch stands.
+         * @enum {string}
+         */
+        BranchState: "none" | "planned" | "open" | "checking" | "review" | "merging" | "merged" | "closed";
         /** @enum {string} */
         BuildState: "planned" | "built" | "gap" | "unchecked" | "removed";
         /** @enum {string} */
         CallKind: "read" | "edit" | "delete" | "move" | "search" | "execute" | "think" | "fetch" | "switch_mode" | "other";
         /** @enum {string} */
         CallStatus: "pending" | "in_progress" | "completed" | "failed" | "stopped";
+        /** @description Whether the person can do one thing now, and why not. */
+        Can: {
+            allowed: boolean;
+            reason: string | null;
+        };
         /**
          * @description How many rows of the first table meet how many of the second.
          * @enum {string}
@@ -4365,6 +4519,13 @@ export interface components {
             started_at?: string | null;
             truncated: boolean;
         };
+        /** @enum {string} */
+        CheckState: "running" | "passed" | "failed" | "skipped";
+        /**
+         * @description What a pull request's checks come to.
+         * @enum {string}
+         */
+        ChecksState: "waiting" | "none" | "running" | "passed" | "failed";
         /**
          * @description One value the session offers for a setting. `enabled: false`
          *     carries the `reason` it cannot be chosen.
@@ -5452,6 +5613,14 @@ export interface components {
             version?: number | null;
             workflow_id?: null | components["schemas"]["WorkflowId"];
         };
+        /** @description Whether a project's plans go to GitHub. */
+        GitHubState: {
+            /** @description `github.com/owner/name`, when it is usable. */
+            repository: string | null;
+            /** @description Why it is not, or that it is, for the person. */
+            says: string;
+            usable: boolean;
+        };
         /** Format: uuid */
         GrantId: string;
         Group: {
@@ -6167,6 +6336,11 @@ export interface components {
             slug: string;
             thread_id: components["schemas"]["ThreadId"];
         };
+        /**
+         * @description How a branch becomes part of the one it came from.
+         * @enum {string}
+         */
+        MergeHow: "merge" | "squash";
         Message: {
             body: string;
             created_at: string;
@@ -6430,11 +6604,13 @@ export interface components {
          *     version, or of another plan's latest version.
          */
         Need: {
-            /** @description Marked done by the person in the version the link reaches. */
+            /** @description Marked done in the version the link reaches, its commits where this task can see them. */
             done: boolean;
             /** @description A number for a task of this version; `{ plan_id, task }` for another plan's. */
             task: components["schemas"]["TaskParent"];
             title: string;
+            /** @description The branch that holds its finished work, when it is done and waits only to be merged. */
+            waits_for_merge?: string | null;
         };
         /** @description A later version of the structure a project uses, and what differs. */
         NewerVersion: {
@@ -6455,6 +6631,20 @@ export interface components {
             /** @description The facts the conversation draws, as the sender shaped them. */
             card: Record<string, never>;
             executor: null | components["schemas"]["ThreadId"];
+        };
+        /** @description One open branch of a project, for a list. */
+        OpenBranch: {
+            base: string;
+            branch: string;
+            folder: string;
+            note: string | null;
+            plan_id: components["schemas"]["PlanId"];
+            separate_folder: boolean;
+            /** Format: int32 */
+            task: number | null;
+            title: string;
+            /** @description The version whose task opened it. */
+            workflow_id: components["schemas"]["WorkflowId"];
         };
         /** @description The durable operation record; its thread reference is stored as plain text. */
         Operation: {
@@ -6772,6 +6962,27 @@ export interface components {
             /** @description Who wrote this version. */
             written_by: components["schemas"]["WrittenBy"];
         };
+        /** @description A plan's branch, those of its tasks that have their own, and what was chosen. */
+        PlanBranch: {
+            branch: components["schemas"]["Branch"];
+            choices: components["schemas"]["PlanChoices"];
+            plan_id: components["schemas"]["PlanId"];
+            project: components["schemas"]["ProjectBranching"];
+            task_branches: components["schemas"]["Branch"][];
+            workflow_id: components["schemas"]["WorkflowId"];
+        };
+        /** @description What was chosen for one plan. */
+        PlanChoices: {
+            /** @description Merge by itself once every check passed; null follows the project. */
+            auto_merge: boolean | null;
+            body: string | null;
+            /** @description The tasks with a branch and a pull request of their own, by number. */
+            own_tasks?: number[];
+            /** @description Always in a folder of its own, beside the project's. */
+            separate_folder?: boolean;
+            /** @description The pull request's title and text, when somebody wrote them; else Shadows does. */
+            title: string | null;
+        };
         PlanCommand: {
             /** @description The idempotency key, scoped to the plan. */
             command_id: string;
@@ -7020,6 +7231,25 @@ export interface components {
             /** @description The roles this project's agents have. */
             roles: components["schemas"]["AddOnRole"][];
         };
+        /** @description A project's settings and the branches its plans have open. */
+        ProjectBranches: {
+            github: components["schemas"]["GitHubState"];
+            open: components["schemas"]["OpenBranch"][];
+            settings: components["schemas"]["ProjectBranching"];
+        };
+        /** @description What a project does with its plans' work. */
+        ProjectBranching: {
+            /** @description Shadows merges a finished plan itself once every check passed. */
+            auto_merge: boolean;
+            merge: components["schemas"]["MergeHow"];
+            /** @description Each plan on a branch of its own. Off: every plan commits on the open branch. */
+            plan_branches: boolean;
+            /**
+             * @description A pull request for each plan where the project is on GitHub. Off: Shadows merges on this
+             *     machine.
+             */
+            pull_requests: boolean;
+        };
         /** @description The recorded identity and display fields needed to inspect an executor. */
         ProjectExecution: {
             effort?: string | null;
@@ -7236,6 +7466,47 @@ export interface components {
             /** Format: int64 */
             tokens_out: number;
         };
+        /** @description One check of a pull request. */
+        PullCheck: {
+            name: string;
+            state: components["schemas"]["CheckState"];
+            url: string | null;
+            workflow: string | null;
+        };
+        /**
+         * @description What somebody wrote on a pull request: shown, and followed by nobody unless the person
+         *     sends it to an executor.
+         */
+        PullComment: {
+            at: string;
+            author: string;
+            body: string;
+            id: string;
+            /** Format: int32 */
+            line: number | null;
+            /** @description The file and line it is on; null for one on the whole. */
+            path: string | null;
+            /** @description It was sent to an executor. */
+            sent: boolean;
+            url: string | null;
+        };
+        /** @description A pull request as GitHub answered it last. */
+        PullRequestRead: {
+            checks: components["schemas"]["PullCheck"][];
+            checks_state: components["schemas"]["ChecksState"];
+            /** @description By time. */
+            comments: components["schemas"]["PullComment"][];
+            /** @description It cannot be merged before its conflicts with the base are settled. */
+            conflicts: boolean;
+            merged_sha: string | null;
+            /** Format: int32 */
+            number: number;
+            state: components["schemas"]["PullRequestState"];
+            title: string;
+            url: string;
+        };
+        /** @enum {string} */
+        PullRequestState: "open" | "merged" | "closed";
         PutLink: {
             /** @description The idempotency key, scoped to the project. */
             command_id: string;
@@ -7303,6 +7574,9 @@ export interface components {
             task: number;
             /** Format: int64 */
             version: number;
+        } | {
+            /** @enum {string} */
+            kind: "branch";
         } | {
             /** @enum {string} */
             kind: "person";
@@ -7515,6 +7789,8 @@ export interface components {
             ended_at?: string | null;
             /** Format: int32 */
             exit_code?: number | null;
+            /** @description The plan's own folder it runs in; null for the project's. */
+            folder?: string | null;
             name: string;
             /** Format: int32 */
             pid?: number | null;
@@ -7928,6 +8204,7 @@ export interface components {
         StartRun: {
             /** @description Stops a running one first; without it a running one is left alone and answered. */
             restart?: boolean;
+            workflow?: null | components["schemas"]["WorkflowId"];
         };
         /** @description Starts a turn as one command. */
         StartTurn: {
@@ -13894,6 +14171,115 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    project_branches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBranches"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    set_project_branches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["schemas"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectBranching"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBranches"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -22726,6 +23112,197 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    plan_branch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A version of the plan */
+                workflow: components["schemas"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanBranch"];
+                };
+            };
+            /** @description no such plan version */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    choose_plan_branch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A version of the plan */
+                workflow: components["schemas"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanChoices"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanBranch"];
+                };
+            };
+            /** @description no such plan version */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description branch_refused */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Shadows is busy; retry after Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description The request ran past its deadline */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    act_on_plan_branch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A version of the plan */
+                workflow: components["schemas"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActOnBranch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanBranch"];
+                };
+            };
+            /** @description no such plan version */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description branch_refused, command_conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRefusal"];
+                };
+            };
+            /** @description STORAGE_UNAVAILABLE */
             500: {
                 headers: {
                     [name: string]: unknown;

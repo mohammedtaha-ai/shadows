@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::{Duration, Instant};
 
-use codebase::{Asker, LspAnswer, LspOperation, LspQuestion, ServerState};
+use codebase::{Asker, Codebase, LspAnswer, LspOperation, LspQuestion, ServerState};
 use core_plans::{FileAction, TaskContract};
 use core_projects::ProjectId;
 use serde_json::Value;
@@ -52,13 +52,15 @@ impl CodeRecord {
     /// under `key` (an attempt id, or a recheck's key), replacing one stored
     /// before, and answers it. Each distinct file is asked once: whether it
     /// exists, then `documentSymbol` as a system call made for the project.
-    /// Only storage fails it.
+    /// Only storage fails it. In a `worktree`, where no language server runs, each file is
+    /// read by its grammar.
     pub async fn verify(
         &self,
         key: &str,
         project: &ProjectId,
         task: u32,
         contract: &TaskContract,
+        worktree: Option<&std::path::Path>,
     ) -> Result<Verdict, CodeRecordError> {
         let created: BTreeSet<&str> = contract
             .files
@@ -77,11 +79,49 @@ impl CodeRecord {
         let started = Instant::now();
         let mut answers = BTreeMap::new();
         for path in paths {
-            answers.insert(path.to_string(), self.ask(project, path, started).await);
+            let answer = match worktree {
+                Some(folder) => CodeRecord::read_in(folder, path).await,
+                None => self.ask(project, path, started).await,
+            };
+            answers.insert(path.to_string(), answer);
         }
         let verdict = CodeRecord::compare(task, contract, &answers);
         self.store.put(key, project, &verdict).await?;
         Ok(verdict)
+    }
+
+    /// One file of a worktree, by its grammar.
+    async fn read_in(folder: &std::path::Path, path: &str) -> FileAnswer {
+        const COUNTED: [&str; 7] = [
+            "class",
+            "method",
+            "enum",
+            "interface",
+            "function",
+            "struct",
+            "trait",
+        ];
+        match Codebase::read_symbols(folder, path).await {
+            Ok(None) => FileAnswer::Absent,
+            Ok(Some(_)) if !Codebase::reads_symbols(path) => {
+                FileAnswer::Unchecked("Shadows reads no symbols from this kind of file".into())
+            }
+            Ok(Some(rows)) => FileAnswer::Symbols {
+                found: (rows.into_iter())
+                    .filter(|row| COUNTED.contains(&row.kind.as_str()))
+                    .map(|row| Found {
+                        name: row.name,
+                        top: row.parent.is_none(),
+                        parent: (row.parent)
+                            .map(|p| p.rsplit('.').next().unwrap_or(&p).to_string()),
+                        line: Some(row.line),
+                        character: None,
+                    })
+                    .collect(),
+                truncated: false,
+            },
+            Err(error) => FileAnswer::Unchecked(format!("it could not be read: {error}")),
+        }
     }
 
     /// One file: absent, its counted symbols, or why it could not be checked.

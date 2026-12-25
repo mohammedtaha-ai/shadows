@@ -395,6 +395,8 @@ pub enum RecheckBegan {
         version: i64,
         task: u32,
     },
+    /// The plan's branch took in the newest commits of the branch it came from.
+    Branch,
     /// The person asked.
     Person,
     /// A Planner asked from this thread.
@@ -649,6 +651,8 @@ pub struct ReadyGroup {
     pub workflow_id: WorkflowId,
     pub version: i64,
     pub tasks: Vec<ReadyTask>,
+    /// Where the plan's work is, or will be, and what stands in its way.
+    pub branch: String,
 }
 
 /// Whether Start may run now, by the same checks as Start, without writing.
@@ -675,8 +679,12 @@ pub struct Need {
     /// A number for a task of this version; `{ plan_id, task }` for another plan's.
     pub task: TaskParent,
     pub title: String,
-    /// Marked done by the person in the version the link reaches.
+    /// Marked done in the version the link reaches, its commits where this task can see them.
     pub done: bool,
+    /// The branch that holds its finished work, when it is done and waits only to be merged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schema(required = false)]
+    pub waits_for_merge: Option<String>,
 }
 
 /// One file of an attempt's commit: its line counts, its patch cut at 2,000

@@ -37,6 +37,24 @@ pub enum RunsError {
     Archived,
     #[error("the task waits for {}", RunsError::named(tasks))]
     Waiting { tasks: Vec<TaskParent> },
+    #[error("the task waits for a merge: {}", RunsError::unmerged(tasks))]
+    WaitsForMerge { tasks: Vec<(TaskParent, String)> },
+    #[error(
+        "the project's folder is on {branch}, another plan's branch, until that one is merged or \
+         set aside"
+    )]
+    FolderTaken { branch: String },
+    #[error(
+        "the project's folder is on {now}, not on this plan's branch {branch}, and holds \
+         uncommitted work: commit it or put it away, then start again"
+    )]
+    OffBranch { branch: String, now: String },
+    #[error("the plan's branch could not be opened: {why}")]
+    PlaceNotOpened { why: String },
+    #[error("{0}")]
+    BranchRefused(String),
+    #[error("the merge is not finished: {why}; put it right and report again")]
+    MergeNotFinished { why: String },
     #[error("the task already has an attempt that can still write")]
     TaskBusy,
     #[error("{} is running and may write the same files", TaskLabel(*task))]
@@ -172,6 +190,12 @@ impl RunsError {
             Self::Superseded => "superseded",
             Self::Archived => "archived",
             Self::Waiting { .. } => "waiting",
+            Self::WaitsForMerge { .. } => "waits_for_merge",
+            Self::FolderTaken { .. } => "folder_taken",
+            Self::OffBranch { .. } => "off_branch",
+            Self::PlaceNotOpened { .. } => "place_not_opened",
+            Self::BranchRefused(_) => "branch_refused",
+            Self::MergeNotFinished { .. } => "merge_not_finished",
             Self::TaskBusy => "task_busy",
             Self::Overlap { .. } => "overlap",
             Self::NotGit => "not_git",
@@ -225,6 +249,9 @@ impl RunsError {
                 | Self::Superseded
                 | Self::Archived
                 | Self::Waiting { .. }
+                | Self::WaitsForMerge { .. }
+                | Self::FolderTaken { .. }
+                | Self::OffBranch { .. }
                 | Self::TaskBusy
                 | Self::Overlap { .. }
                 | Self::NotGit
@@ -293,6 +320,13 @@ impl RunsError {
                 };
                 format!("{} ({why})", file.path)
             })
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    fn unmerged(tasks: &[(TaskParent, String)]) -> String {
+        (tasks.iter())
+            .map(|(task, branch)| format!("{task} is done on the branch {branch}"))
             .collect::<Vec<_>>()
             .join(", ")
     }

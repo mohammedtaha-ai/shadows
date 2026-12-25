@@ -3,6 +3,7 @@
 use crate::checks::{CONTRACT_CHECK, Holder};
 use crate::git::Git;
 use crate::notify::NoticeIntent;
+use crate::place::Site;
 use crate::store::author::AuthorRow;
 use crate::store::checks::Finished;
 use crate::store::rechecks::{Batch, ResultRow};
@@ -81,6 +82,33 @@ impl Runs {
         Ok(ProjectRecheck { recheck_id: id })
     }
 
+    /// Runs the plan's checks on its branch as it stands at `head`, once for each head; whether
+    /// they run now.
+    pub(crate) async fn recheck_branch(
+        &self,
+        place: &crate::store::places::Place,
+        head: &str,
+    ) -> Result<bool, RunsError> {
+        let plan = self.place_plan(place).await?;
+        let plans = (self.inner.plans.list(&plan.project_id, true).await)
+            .map_err(|e| RunsError::Unavailable(e.to_string()))?
+            .into_iter()
+            .map(|listing| listing.plan_id)
+            .collect();
+        let command = CommandContext::user(
+            format!("branch-{}-{head}", place.id),
+            "run.recheck",
+            serde_json::json!({ "place": place.id, "head": head }),
+        );
+        let (id, fresh) = self.inner.store.recheck_place(command, plan, plans).await?;
+        if let Some(batch) = id.filter(|_| fresh) {
+            let runs = self.clone();
+            tokio::spawn(async move { runs.recheck_done(batch).await });
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
     /// The newest recheck batch of the project of plan version `workflow`, with its rows
     /// counted by outcome; none when the project has had no recheck.
     pub async fn last_recheck(
@@ -99,6 +127,7 @@ impl Runs {
         let began = match (batch.asked, batch.asker_thread_id) {
             (true, Some(thread_id)) => RecheckBegan::Planner { thread_id },
             (true, None) => RecheckBegan::Person,
+            (false, _) if batch.cause_task == 0 => RecheckBegan::Branch,
             (false, _) => {
                 let cause = WorkflowId::from_recorded(batch.cause_workflow_id);
                 let plan_title = if &cause == workflow {
@@ -127,6 +156,11 @@ impl Runs {
             tracing::warn!(%id, %error, "runs.recheck_failed");
             self.abandon_recheck(&id, &error).await;
         }
+        // A branch that waited for these checks takes its next step.
+        match self.inner.store.recheck_plan(&id).await {
+            Ok(plan) => self.go_on_in(&plan),
+            Err(error) => tracing::warn!(%id, %error, "runs.recheck_plan_unread"),
+        }
     }
 
     /// A worker that failed still ends its batch, so the plan page and a watcher stop
@@ -144,18 +178,22 @@ impl Runs {
     async fn run_recheck(&self, id: &str) -> Result<(), RunsError> {
         let batch = self.inner.store.recheck_batch(id).await?;
         if batch.finished_at.is_none() {
-            let rows = self.inner.store.recheck_rows(id).await?;
+            let cause = self
+                .read_plan(&WorkflowId::from_recorded(batch.cause_workflow_id.clone()))
+                .await?;
+            let site = self.site_of_task(&cause, batch.cause_task).await?;
+            let rows = self.here(id, &site).await?;
             if let Some(first) = rows.first() {
                 let attempt = self
                     .inner
                     .store
                     .get(&AttemptId::from_recorded(first.attempt_id.clone()))
                     .await?;
-                self.wait_for_quiet(&attempt).await?;
+                self.wait_for_quiet(&attempt, &site).await?;
                 let lock = self.checking_lock(&attempt.project_id).await;
                 let held = lock.lock().await;
                 let holding = self.hold_checks(&attempt.project_id, Holder::Recheck);
-                self.wait_for_quiet(&attempt).await?;
+                self.wait_for_quiet(&attempt, &site).await?;
                 // A command several tasks share (`go vet ./...`, `npm test`) runs once per
                 // batch: its passed or failed result stands for each row that names the
                 // same program, folder and timeout while HEAD has not moved. Rerunning a
@@ -169,13 +207,11 @@ impl Runs {
                         .await?;
                     let check: TaskCheck = serde_json::from_str(&row.run_json)?;
                     let key = (check.run.clone(), check.folder.clone(), check.timeout_secs);
-                    let head = Git::at(&self.folder(&attempt.project_id).await?)
-                        .head()
-                        .await;
+                    let head = Git::at(&site.folder).head().await;
                     let reused = ran.get(&key).filter(|done| done.head == head).cloned();
                     let result = if check.id == CONTRACT_CHECK {
                         self.live_started(id, row.task, &attempt.id, &check.id);
-                        self.recheck_contract(id, &attempt, row.task, &check)
+                        self.recheck_contract(id, &attempt, row.task, &check, &site)
                             .await?
                     } else if let Some(done) = reused {
                         self.inner
@@ -186,7 +222,7 @@ impl Runs {
                         done
                     } else {
                         let done = self
-                            .run_check(&attempt, row.task, 0, &check, Some(id))
+                            .run_check(&attempt, row.task, 0, &check, Some(id), &site)
                             .await?;
                         if matches!(done.outcome, CheckOutcome::Passed | CheckOutcome::Failed) {
                             ran.insert(key, done.clone());
@@ -209,6 +245,27 @@ impl Runs {
         self.deliver_recheck(id).await
     }
 
+    /// The batch's rows whose work stands in the folder it runs in: another plan's, on a branch
+    /// not merged into this one, is taken off the batch, since its files are not there.
+    async fn here(&self, id: &str, site: &Site) -> Result<Vec<ResultRow>, RunsError> {
+        let mut rows = self.inner.store.recheck_rows(id).await?;
+        let mut away = Vec::new();
+        for row in &rows {
+            if !away.contains(&row.attempt_id)
+                && !self
+                    .stands_in(&AttemptId::from_recorded(row.attempt_id.clone()), site)
+                    .await?
+            {
+                away.push(row.attempt_id.clone());
+            }
+        }
+        if !away.is_empty() {
+            rows.retain(|row| !away.contains(&row.attempt_id));
+            self.inner.store.drop_recheck_rows(id, away).await?;
+        }
+        Ok(rows)
+    }
+
     /// The judged attempt's contract, verified again as the folder stands now, under the
     /// recheck's own verdict key.
     async fn recheck_contract(
@@ -217,6 +274,7 @@ impl Runs {
         attempt: &Attempt,
         task: u32,
         check: &TaskCheck,
+        site: &Site,
     ) -> Result<Finished, RunsError> {
         self.inner
             .store
@@ -237,6 +295,7 @@ impl Runs {
                 &attempt.project_id,
                 task,
                 &contract,
+                site.worktree(),
             )
             .await
             .map_err(|e| RunsError::Unavailable(e.to_string()))?;
@@ -244,9 +303,7 @@ impl Runs {
         Ok(Finished {
             outcome,
             exit_code: None,
-            head: Git::at(&self.folder(&attempt.project_id).await?)
-                .head()
-                .await,
+            head: Git::at(&site.folder).head().await,
             output: verdict.lines(),
             truncated: false,
             foreign_leftovers: false,
@@ -331,6 +388,9 @@ impl Runs {
         } else if let Some(recipient) = recipient {
             let asker = batch.asker_thread_id.is_some() || batch.asker_grant_id.is_some();
             let why = match (batch.asked, asker) {
+                (false, _) if batch.cause_task == 0 => {
+                    "After the plan's branch took in the newest commits of its base".to_string()
+                }
                 (false, _) => format!(
                     "After {} of version {} was marked done and completed its plan",
                     core_plans::TaskLabel(batch.cause_task),

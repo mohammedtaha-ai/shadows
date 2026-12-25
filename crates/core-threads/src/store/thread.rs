@@ -339,6 +339,20 @@ impl crate::Threads {
         Ok(id)
     }
 
+    /// The folder an executor's sessions open in, in place of its project's own.
+    pub async fn set_folder_in(
+        conn: &mut SqliteConnection,
+        thread: &ThreadId,
+        folder: &str,
+    ) -> Result<(), StorageError> {
+        sqlx::query("UPDATE planning_thread SET folder=? WHERE id=?")
+            .bind(folder)
+            .bind(thread.as_str())
+            .execute(conn)
+            .await?;
+        Ok(())
+    }
+
     pub async fn profile_in(
         conn: &mut SqliteConnection,
         thread: &ThreadId,

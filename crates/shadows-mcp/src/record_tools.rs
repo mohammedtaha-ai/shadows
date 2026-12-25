@@ -77,13 +77,13 @@ impl Shadows {
         Extension(grant): Extension<Grant>,
         Parameters(args): Parameters<CodeOutlineArgs>,
     ) -> CallToolResult {
-        answer(
-            self.core
-                .code_record()
-                .code_outline(&grant.project_id, &args.path)
-                .await
-                .map(|outline| outline.text())
-                .map_err(Refusal::from),
-        )
+        let read = async {
+            let worktree = self.core.runs().worktree(&grant).await?;
+            let outline = (self.core.code_record())
+                .code_outline(&grant.project_id, &args.path, worktree.as_ref())
+                .await?;
+            Ok::<_, Refusal>(outline.text())
+        };
+        answer(read.await)
     }
 }

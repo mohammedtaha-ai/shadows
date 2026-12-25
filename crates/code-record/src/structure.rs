@@ -203,11 +203,12 @@ impl CodeRecord {
 
     /// The violations `files` hold now and did not before, none the person
     /// excepted. A file that moved keeps what it had: its old text is the one of a
-    /// removed file with its name.
+    /// removed file with its name. With a `worktree`, its files are the project's.
     pub async fn added_violations(
         &self,
         project: &ProjectId,
         files: Vec<Rewritten>,
+        worktree: Option<&codebase::Worktree>,
     ) -> Result<Vec<Violation>, CodeRecordError> {
         let rules = self.rules(project).await?;
         // A structure whose layers stand nowhere yet judges nothing.
@@ -228,7 +229,10 @@ impl CodeRecord {
                 }
             }
         }
-        let read = self.code.imports_of(project, &changed, texts).await?;
+        let read = self
+            .code
+            .imports_of(project, &changed, texts, worktree)
+            .await?;
         let (mut now, mut before, mut lost) = (Vec::new(), Vec::new(), Vec::new());
         for (read, is_now) in read.iter().zip(after) {
             let found = rules.judge(&read.found);

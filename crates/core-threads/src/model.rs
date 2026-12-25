@@ -164,7 +164,8 @@ pub struct PlanningThread {
 pub struct TurnContext {
     pub design_origin: Option<DesignOrigin>,
     pub profile: Option<String>,
-    /// The owning project's directory; `None` when no directory is recorded.
+    /// The owning project's directory, or the worktree an executor was given; `None` when no
+    /// directory is recorded.
     pub project_directory: Option<PathBuf>,
     /// The harness session this thread's turns continue, once one of them
     /// has reached its turn-end. `None` means the next turn starts a session.

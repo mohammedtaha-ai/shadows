@@ -12,6 +12,8 @@ mod executor_choice;
 mod lessons;
 pub(super) mod marks;
 pub(super) mod messages;
+pub(super) mod places;
+pub(super) mod pulls;
 pub(super) mod rechecks;
 mod recover;
 pub(super) mod saved;
@@ -22,6 +24,7 @@ use std::sync::Arc;
 use sqlx::SqliteConnection;
 
 use crate::model::{Attempt, AttemptId, AttemptState, Need, ProjectExecution};
+use crate::repair::RepairKind;
 use crate::scope::Scope;
 use crate::{Runs, RunsError};
 use core_db::{Actor, JournalEntry, Storage, StorageError};
@@ -130,6 +133,10 @@ pub(crate) struct NewAttempt {
     pub(crate) writes: Vec<String>,
     /// The commit HEAD named at Start; `None` on a branch with no commit.
     pub(crate) start_head: Option<String>,
+    /// The place it works in; none on the open branch.
+    pub(crate) place: Option<String>,
+    /// The worktree its session opens in; none for the project's own folder.
+    pub(crate) folder: Option<String>,
 }
 
 /// What an addition asks the store to record on the attempt it begins.
@@ -465,6 +472,9 @@ impl RunsStore {
                         &choice.harness,
                     )
                     .await?;
+                    if let Some(folder) = &new.folder {
+                        core_threads::Threads::set_folder_in(conn, &thread, folder).await?;
+                    }
                     let number: i64 = sqlx::query_scalar(
                         "SELECT COALESCE(MAX(number), 0) + 1 FROM run_attempts
                          WHERE workflow_id = ? AND version = ? AND task = ?",
@@ -479,8 +489,8 @@ impl RunsStore {
                         "INSERT INTO run_attempts
                            (id, project_id, workflow_id, version, task, number, thread_id,
                             model, state, writes_json, started_at, command_id, fingerprint,
-                            start_head, harness, effort)
-                         VALUES (?,?,?,?,?,?,?,?,'running',?,?,?,?,?,?,?)",
+                            start_head, harness, effort, place_id)
+                         VALUES (?,?,?,?,?,?,?,?,'running',?,?,?,?,?,?,?,?)",
                     )
                     .bind(id.as_str())
                     .bind(new.project.as_str())
@@ -497,6 +507,7 @@ impl RunsStore {
                     .bind(&new.start_head)
                     .bind(&choice.harness)
                     .bind(&choice.effort)
+                    .bind(&new.place)
                     .execute(&mut *conn)
                     .await?;
                     attempt_progress_in(conn, &id, Actor::system(), &ts).await?;
@@ -592,11 +603,14 @@ impl RunsStore {
 
     /// An attempt holds its scope until `released_at`, whatever its state.
     async fn check_free(conn: &mut SqliteConnection, new: &NewAttempt) -> Result<(), RunsError> {
+        // Work in another folder is in nobody's way: a clash with it shows at the merge.
         let held: Vec<(i64, i64, String, String)> = sqlx::query_as(
             "SELECT task, version, workflow_id, writes_json FROM run_attempts
-             WHERE project_id = ? AND released_at IS NULL ORDER BY started_at, id",
+             WHERE project_id = ? AND released_at IS NULL AND place_id IS ?
+             ORDER BY started_at, id",
         )
         .bind(new.project.as_str())
+        .bind(&new.place)
         .fetch_all(&mut *conn)
         .await?;
         let same = |(task, version, workflow, _): &(i64, i64, String, String)| {
@@ -964,13 +978,13 @@ impl RunsStore {
                         "INSERT INTO run_attempts
                            (id, project_id, workflow_id, version, task, number, thread_id,
                             model, state, writes_json, started_at, command_id, fingerprint,
-                            start_head, addition, origin, harness, effort)
+                            start_head, addition, origin, harness, effort, place_id)
                          SELECT ?, p.project_id, p.workflow_id, p.version, p.task,
                                 (SELECT MAX(o.number) + 1 FROM run_attempts o
                                  WHERE o.workflow_id = p.workflow_id
                                    AND o.version = p.version AND o.task = p.task),
                                 p.thread_id, p.model, 'running', p.writes_json, ?, ?,
-                                'amend', ?, ?, ?, p.harness, p.effort
+                                'amend', ?, ?, ?, p.harness, p.effort, p.place_id
                          FROM run_attempts p WHERE p.id = ?",
                     )
                     .bind(id.as_str())
@@ -990,6 +1004,71 @@ impl RunsStore {
                 })
             })
             .await
+    }
+
+    /// A new `Running` attempt that carries on the session of `previous`, a done task's, to mend
+    /// its branch. Nobody is told of its end: the branch's page says it.
+    pub(crate) async fn begin_repair(
+        &self,
+        previous: &Attempt,
+        kind: RepairKind,
+        prompt: &str,
+        start_head: Option<String>,
+    ) -> Result<Attempt, RunsError> {
+        let (previous, prompt, ts) = (previous.id.clone(), prompt.to_string(), Storage::now());
+        self.storage
+            .write_txn_as(move |conn| {
+                Box::pin(async move {
+                    let id = AttemptId::generate();
+                    let begun = sqlx::query(
+                        "INSERT INTO run_attempts
+                           (id, project_id, workflow_id, version, task, number, thread_id,
+                            model, state, writes_json, started_at, command_id, fingerprint,
+                            start_head, addition, origin, harness, effort, place_id, repair,
+                            notice_sent_at)
+                         SELECT ?1, p.project_id, p.workflow_id, p.version, p.task,
+                                (SELECT MAX(o.number) + 1 FROM run_attempts o
+                                 WHERE o.workflow_id = p.workflow_id
+                                   AND o.version = p.version AND o.task = p.task),
+                                p.thread_id, p.model, 'running', ?2, ?3, 'repair-' || ?1,
+                                'repair', ?4, ?5, 'checks', p.harness, p.effort, p.place_id, ?6, ?3
+                         FROM run_attempts p WHERE p.id = ?7 AND NOT EXISTS
+                           (SELECT 1 FROM run_attempts b
+                             WHERE b.place_id = p.place_id AND b.released_at IS NULL)",
+                    )
+                    .bind(id.as_str())
+                    // What a merge, a check or a review asks for may be in any file.
+                    .bind(r#"["**"]"#)
+                    .bind(&ts)
+                    .bind(&start_head)
+                    .bind(&prompt)
+                    .bind(kind.as_str())
+                    .bind(previous.as_str())
+                    .execute(&mut *conn)
+                    .await?;
+                    if begun.rows_affected() == 0 {
+                        return Err(RunsError::TaskBusy);
+                    }
+                    let attempt = Self::load(conn, &id).await?;
+                    attempt_progress_in(conn, &id, Actor::system(), &ts).await?;
+                    let task = (&attempt.project_id, &attempt.workflow_id, attempt.task);
+                    Self::capture_in(conn, &id, task, &ts).await?;
+                    Ok(attempt)
+                })
+            })
+            .await
+    }
+
+    pub(crate) async fn repair_kind(
+        &self,
+        id: &AttemptId,
+    ) -> Result<Option<RepairKind>, RunsError> {
+        let kind: Option<Option<String>> =
+            sqlx::query_scalar("SELECT repair FROM run_attempts WHERE id=?")
+                .bind(id.as_str())
+                .fetch_optional(self.storage.reader())
+                .await?;
+        Ok(kind.flatten().map(|kind| RepairKind::from_stored(&kind)))
     }
 
     pub async fn work_begun(&self, project: &ProjectId) -> Result<bool, StorageError> {

@@ -131,6 +131,19 @@ impl Environment {
         command: &str,
         restart: bool,
     ) -> Result<RunView, EnvironmentError> {
+        self.run_in(project, command, restart, None).await
+    }
+
+    /// `run` in `folder`, a plan's own; one that runs in another folder is moved only by
+    /// `restart`.
+    pub async fn run_in(
+        &self,
+        project: &ProjectId,
+        command: &str,
+        restart: bool,
+        folder: Option<&Path>,
+    ) -> Result<RunView, EnvironmentError> {
+        let shown = folder.map(|folder| folder.to_string_lossy().into_owned());
         let runs = &self.inner.runs;
         let _one = runs.starting.lock().await;
         if runs.closed.load(std::sync::atomic::Ordering::Acquire) {
@@ -140,13 +153,24 @@ impl Environment {
         if let Some(view) = runs.view(&key)
             && view.state == RunState::Running
         {
-            if !restart {
+            if !restart && view.folder == shown {
                 return Ok(view);
+            }
+            if !restart {
+                return Err(EnvironmentError::NotStarted(format!(
+                    "`{command}` runs in {} now; ask with restart to run it here instead",
+                    view.folder.as_deref().unwrap_or("the project's own folder")
+                )));
             }
             self.end(&key).await;
         }
         let root = self.root(project).await?;
         let (content, _) = self.current(project, &root).await?;
+        let root = match folder {
+            Some(folder) => dunce::canonicalize(folder)
+                .map_err(|_| EnvironmentError::NotStarted("the plan's folder is gone".into()))?,
+            None => root,
+        };
         let values = self.values(project).await?;
         // Values a repository's file suggests reach the command the person starts.
         let mut env = Self::base_env();
@@ -197,6 +221,7 @@ impl Environment {
             pid,
             exit_code: None,
             url,
+            folder: shown,
             started_at: Storage::now(),
             ended_at: None,
         };
@@ -283,6 +308,58 @@ impl Environment {
         )))
     }
 
+    /// Prepares `folder`, a worktree of the project, with the saved setup script, unless `done`
+    /// says this very script prepared it. Answers the script's digest once it ended well.
+    pub async fn setup_in(
+        &self,
+        project: &ProjectId,
+        folder: &Path,
+        done: Option<&str>,
+    ) -> Result<Option<String>, EnvironmentError> {
+        let Some((_, content)) = self.inner.store.saved(project).await? else {
+            return Ok(None);
+        };
+        let Some(script) = content.setup.here() else {
+            return Ok(None);
+        };
+        let digest = Self::digest(script);
+        if done == Some(digest.as_str()) {
+            return Ok(None);
+        }
+        let values = self.values(project).await?;
+        let mut env = Self::base_env();
+        env.extend(values.for_commands());
+        let (spec, _script) = Self::script(script, folder, env)?;
+        let failed = |how: String| {
+            EnvironmentError::NotStarted(format!("the setup of the plan's folder {how}"))
+        };
+        let mut handle =
+            shadows_process::spawn(spec).map_err(|e| failed(format!("did not start: {e}")))?;
+        let (stdin, stdout, stderr) =
+            (handle.take_stdio()).ok_or_else(|| failed("gave no output".into()))?;
+        drop(stdin);
+        let out = tokio::spawn(last_output(stdout, values.redactor()));
+        let err = tokio::spawn(last_output(stderr, values.redactor()));
+        let ended = tokio::time::timeout(SETUP_WAIT, handle.wait()).await;
+        if ended.is_err() {
+            handle.end_tree(END_WAIT).await;
+        }
+        let printed = tokio::time::timeout(Duration::from_secs(2), async {
+            let (out, err) = tokio::join!(out, err);
+            [out.unwrap_or_default(), err.unwrap_or_default()].join("\n")
+        });
+        let printed = printed.await.unwrap_or_default();
+        match ended {
+            Ok(Ok(status)) if status.success() => Ok(Some(digest)),
+            Ok(Ok(status)) => Err(failed(format!("failed, {status}:\n{}", printed.trim()))),
+            Ok(Err(error)) => Err(failed(format!("was lost: {error}"))),
+            Err(_) => Err(failed(format!(
+                "has not finished after 15 minutes:\n{}",
+                printed.trim()
+            ))),
+        }
+    }
+
     async fn supervise(
         &self,
         key: Key,
@@ -364,6 +441,16 @@ impl Environment {
             .runs
             .view(&key)
             .ok_or_else(|| EnvironmentError::Invalid(format!("`{command}` is not running")))
+    }
+
+    /// Stops what runs in `folder`, a plan's own, before the folder goes.
+    pub async fn stop_in(&self, project: &ProjectId, folder: &Path) {
+        let shown = folder.to_string_lossy();
+        for run in self.runs(project) {
+            if run.state == RunState::Running && run.folder.as_deref() == Some(&*shown) {
+                self.end(&(project.clone(), run.command_id)).await;
+            }
+        }
     }
 
     async fn end(&self, key: &Key) {
@@ -619,4 +706,20 @@ impl Environment {
             file,
         ))
     }
+}
+
+/// The last lines a script printed, its secrets taken out.
+async fn last_output(mut stream: impl AsyncRead + Unpin, mut redactor: Redactor) -> String {
+    const KEPT: usize = 4 * 1024;
+    let mut kept = Vec::new();
+    let mut buffer = vec![0; 16 * 1024];
+    while let Ok(read @ 1..) = stream.read(&mut buffer).await {
+        kept.extend(redactor.push(&buffer[..read]));
+        if kept.len() > KEPT * 4 {
+            kept.drain(..kept.len() - KEPT);
+        }
+    }
+    kept.extend(redactor.finish());
+    let from = kept.len().saturating_sub(KEPT);
+    String::from_utf8_lossy(&kept[from..]).into_owned()
 }

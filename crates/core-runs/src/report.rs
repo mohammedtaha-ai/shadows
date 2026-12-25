@@ -8,6 +8,7 @@
 //! report again.
 use crate::git::Git;
 use crate::model::{Attempt, AttemptState, ReportedCheck};
+use crate::repair::RepairKind;
 use crate::scope::Scope;
 use crate::{Runs, RunsError};
 use core_grants::{Grant, GrantKind};
@@ -41,8 +42,11 @@ impl Runs {
             .and_then(|(c, _)| c.task.contract.as_ref())
             .map(|c| c.checks.as_slice())
             .unwrap_or_default();
+        let repair = self.inner.store.repair_kind(&attempt.id).await?;
+        // The branch's own checks judge a repair, not its task's.
+        let expected = if repair.is_some() { &[] } else { expected };
         let mut reported = std::collections::BTreeMap::new();
-        if context.is_some() {
+        if context.is_some() && repair.is_none() {
             for check in &checks {
                 if !expected.iter().any(|e| e.id == check.id)
                     || reported.insert(check.id.as_str(), check).is_some()
@@ -71,7 +75,7 @@ impl Runs {
                 )
             })
             .collect();
-        let git = Git::at(&self.folder(&attempt.project_id).await?);
+        let git = Git::at(&self.attempt_folder(&attempt).await?);
         let sha = self.verify(&git, &attempt, commit.trim()).await?;
         if !self
             .inner
@@ -133,6 +137,17 @@ impl Runs {
         if !git.reaches("HEAD", &sha).await {
             return Err(RunsError::NotOnBranch { commit: sha });
         }
+        match self.inner.store.repair_kind(&attempt.id).await? {
+            Some(RepairKind::Conflict) => {
+                self.verify_merge(git, attempt, &sha).await?;
+                return Ok(sha);
+            }
+            // Nothing had to change: it names the commit it began from.
+            Some(_) if self.inner.store.start_head(&attempt.id).await?.as_ref() == Some(&sha) => {
+                return Ok(sha);
+            }
+            _ => {}
+        }
         if !repeated
             && let Some(start) = self.inner.store.start_head(&attempt.id).await?
             && git.reaches(&start, &sha).await
@@ -146,10 +161,13 @@ impl Runs {
         if changes.is_empty() && !repeated {
             return Err(RunsError::EmptyCommit { commit: sha });
         }
+        let repair = self.inner.store.repair_kind(&attempt.id).await?.is_some();
+        // What decides whether a check passes is not an executor's to change on GitHub's word.
+        let workflow = |path: &str| repair && path.starts_with(".github/workflows/");
         // A path outside the project folder is outside every pattern.
         let outside: Vec<String> = changes
             .iter()
-            .filter(|c| !matcher.admits_under(&prefix, &c.path))
+            .filter(|c| !matcher.admits_under(&prefix, &c.path) || workflow(&c.path))
             .map(|c| c.path.clone())
             .collect();
         if !outside.is_empty() {

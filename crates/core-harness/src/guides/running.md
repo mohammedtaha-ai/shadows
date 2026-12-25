@@ -11,6 +11,10 @@
 - task_runs lists attempts that still hold files. task_stop stops one.
 - Start the dev server with environment_run, never in your own shell; environment_output shows why it failed.
 - Tasks running together share build outputs, databases and ports: say in their instructions which task runs a shared build or test. Run a check no executor could run yourself, once those tasks ended.
+- A plan works on a branch of its own, opened by its first task: in the project's folder when that is clean and free, else in a folder beside it, with its own dependencies to install. Two plans may run at once. task_ready's `branch` says where. What you read in the project's folder is not the work of a plan that stands beside it: use task_diff and task_file.
+- The plan ends with a merge, not with its last task. When every task is done Shadows reruns the checks; on GitHub it opens the pull request, follows its checks and sends an executor to a failed one. The person reads the changes and merges, on the plan's page: tell them so, never merge or push yourself. Before the last task_done, plan_branch may give the pull request a better title and text than the plan's own.
+- waits_for_merge: the task needs work that is done on another branch. It starts once the person merged that one; Shadows tells you then.
+- A task with a branch and a pull request of its own only when the person asks: plan_branch own_tasks, before it starts.
 - project_git_init makes the folder a repository when Start says it is not one.
 - project_recheck reruns the checks of every done task when the person asks. A plan that completes starts one by itself.
 - When code_lsp says a language server is missing, offer its install line with person_ask.

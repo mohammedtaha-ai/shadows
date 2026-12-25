@@ -13,6 +13,7 @@ impl Runs {
     /// to its return or notice. Questions go first, so their replies do not wait
     /// behind a long check.
     pub async fn recover(&self) -> Result<RecoverReport, RunsError> {
+        self.follow_pull_requests();
         let (interrupted, scopes) = self.inner.store.settle_running().await?;
         let pending = self.inner.store.pending_conflicts().await?;
         let rechecks = self.inner.store.unfinished_rechecks().await?;
@@ -78,6 +79,7 @@ impl Runs {
             }
             runs.recover_closings().await;
             runs.recover_rechecks(rechecks).await;
+            runs.recover_places().await;
         });
         Ok(RecoverReport { interrupted })
     }

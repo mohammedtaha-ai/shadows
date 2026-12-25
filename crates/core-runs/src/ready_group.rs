@@ -30,6 +30,7 @@ impl Runs {
             workflow_id: workflow.clone(),
             version: plan.version,
             tasks: self.ready_group(&plan).await?,
+            branch: self.branch_line(workflow).await?,
         })
     }
 

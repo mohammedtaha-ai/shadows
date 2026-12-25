@@ -81,7 +81,7 @@ impl Runs {
             return Err(RunsError::AdditionsSpent { task });
         }
         let previous = self.inner.store.get(&awaiting).await?;
-        let start_head = Git::at(&self.folder(&plan.project_id).await?).head().await;
+        let start_head = Git::at(&self.attempt_folder(&previous).await?).head().await;
         let next = self
             .inner
             .store
