@@ -178,6 +178,7 @@ async fn fresh_database_migrates_and_applies_the_connection_policy() {
             "workspace_commit",
             "workspace_move",
             "workspace_stands_on",
+            "workspace_without",
         ],
         "spec §7.1: the migrations carry only the milestones' tables \
          (0005 adds §12's four, 0007 §13.15's six, 0008 §15.4's four, \
