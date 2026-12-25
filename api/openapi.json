@@ -9090,6 +9090,17 @@
           "status_kind": {
             "type": "string"
           },
+          "stop_cause": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/StopCause",
+                "description": "Why it stopped before its end; `None` while it has not, and when the person stopped it."
+              }
+            ]
+          },
           "thread_id": {
             "type": [
               "string",
@@ -9102,6 +9113,7 @@
           "kind",
           "status_kind",
           "runtime_instance_id",
+          "stop_cause",
           "created_at",
           "limit",
           "seq",
@@ -14387,6 +14399,16 @@
           "unchecked"
         ],
         "type": "object"
+      },
+      "StopCause": {
+        "description": "Why a turn stopped before its end.",
+        "enum": [
+          "sign_in",
+          "limit",
+          "restart",
+          "other"
+        ],
+        "type": "string"
       },
       "StreamAck": {
         "properties": {

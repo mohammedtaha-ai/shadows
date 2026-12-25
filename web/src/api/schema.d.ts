@@ -5788,6 +5788,7 @@ export interface components {
             seq: number;
             started_at?: string | null;
             status_kind: string;
+            stop_cause: null | components["schemas"]["StopCause"];
             thread_id?: string | null;
         };
         /** Format: uuid */
@@ -7210,6 +7211,11 @@ export interface components {
             /** Format: int32 */
             unchecked: number;
         };
+        /**
+         * @description Why a turn stopped before its end.
+         * @enum {string}
+         */
+        StopCause: "sign_in" | "limit" | "restart" | "other";
         StreamAck: {
             /** Format: int64 */
             revision: number;
