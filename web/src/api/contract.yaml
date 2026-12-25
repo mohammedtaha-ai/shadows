@@ -609,7 +609,7 @@ gaps:
       problem (`HTTP 204: a success with no body`). Nothing checks the choice against
       the OpenAPI document, and no test covers that branch.
 
-deadlines: Generated from x-shadows-timeout-ms. Only fetch TypeErrors become unreachable. Preserve caller cancellation. Fail closed for retries when the request method is unknown.
+deadlines: Generated from x-shadows-timeout-ms; an operation the table does not name gets the common one and is named in the console. Only fetch TypeErrors become unreachable. Preserve caller cancellation. Fail closed for retries when the request method is unknown.
 
 
 # ── open_questions ───────────────────────────────────────────────────────────

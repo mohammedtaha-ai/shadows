@@ -11,6 +11,13 @@ it('matches every operation in the daemon contract',()=>{
     }
   }
 })
+it('an operation the table does not name is still asked, and only the console hears of it',async()=>{
+  const said=vi.spyOn(console,'error').mockImplementation(()=>{})
+  vi.stubGlobal('fetch',async()=>Response.json({ok:true}))
+  await expect(unwrap(client.GET('/api/not-in-the-table' as '/api/projects'))).resolves.toEqual({ok:true})
+  expect(said).toHaveBeenCalledOnce()
+  said.mockRestore()
+})
 it('abort is silent and timeout is typed',async()=>{
   const abort=new AbortController()
   abort.abort()
