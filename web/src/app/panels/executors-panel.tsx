@@ -24,7 +24,7 @@ export function ExecutorsPanel({ context: { projectId }, state, onState }: Panel
   const t = useMessages(conversationMessages)
   const word = useAttemptWord()
   const under = (row: ProjectExecution) => <>
-    <bdi>{row.plan_title ?? t('plan')}</bdi> · <Ltr>v{row.version}</Ltr> · {t('attemptNumber', { number: row.number })}
+    <bdi>{row.plan_title ?? t('plan')}</bdi> · <Ltr>{`v${row.version}`}</Ltr> · {t('attemptNumber', { number: row.number })}
   </>
   const selected = state ?? null
   const client = useQueryClient()

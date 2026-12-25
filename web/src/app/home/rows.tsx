@@ -92,7 +92,7 @@ export function StoppedRow({ of: { project, item }, named = false }: RowOf<Stand
     under={item.reason !== null && item.reason !== '' && (
       <details className="px-4 pb-3 ps-11 text-xs text-muted-foreground">
         <summary className="w-fit cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">{stop('original')}</summary>
-        <p dir="ltr" className="mt-1 text-left font-mono break-words whitespace-pre-wrap">{item.reason}</p>
+        <p dir="ltr" className="mt-1 text-start font-mono break-words whitespace-pre-wrap">{item.reason}</p>
       </details>
     )} />
 }

@@ -9,6 +9,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, it, vi } from 'vitest'
 import { savePersonAnswer, type Person } from '@/api/person'
 import { answers } from '@/test/fake-daemon'
+import { FakeSource } from '@/test/fake-event-source'
 import { typeInto, until } from '@/test/test-app'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -25,6 +26,8 @@ async function open(language: string, projects: unknown[] = [project], url = '/'
     'GET /api/projects': projects,
     'GET /api/fs/dirs': { path: '/home/dev', parent: '/home', entries: [{ path: '/home/dev/a', name: 'a', hidden: false }] },
   }
+  // The projects are followed on their streams wherever they are listed.
+  vi.stubGlobal('EventSource', FakeSource)
   vi.stubGlobal('fetch', async (request: Request) => {
     const answer = routes[`${request.method} ${new URL(request.url).pathname}`]
     if (answer === undefined) return new Response('no such route', { status: 404 })
