@@ -14,6 +14,7 @@ import { stateLabel } from '@/app/workflows/plan-state'
 import { buttonVariants } from '@/components/ui/button'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
+import { IntakeStatus } from '../intake/status'
 import { RoleIcon } from '../role-icon'
 import { PlanProgressBar } from './plan-progress'
 import { StageTrack } from './stage-track'
@@ -49,6 +50,7 @@ export function ProjectOverview() {
             <MessageSquarePlus aria-hidden />Talk to the Planner
           </Link>
         </header>
+        <IntakeStatus projectId={projectId} />
         {stage.error !== null && <ErrorLine error={stage.error} />}
         {stage.data !== undefined && <StageTrack projectId={projectId} stage={stage.data.stage} missing={stage.data.missing} />}
 

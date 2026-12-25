@@ -3,6 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useParams, useRouter } from '@tanstack/react-router'
 import { Blocks, Clock, LayoutDashboard, type LucideIcon, Orbit, PencilRuler, Plus, Settings, Workflow } from 'lucide-react'
 import { waitingQuery } from '@/api/design'
+import { intakeQuery } from '@/api/intake'
+import { matters } from '@/app/intake/words'
 import { parseProjectSettingsSearch } from '@/app/navigation'
 import { PAGE_GROUPS, pageAt } from '@/app/project/pages'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -20,6 +22,8 @@ export function ProjectNav({ projectId, filter }: { projectId: string; filter: s
   const { pathname, search } = useLocation()
   const router = useRouter()
   const waiting = useQuery(waitingQuery(projectId)).data?.items.length ?? 0
+  // Its entry is there while the reading asks something or has a report.
+  const intake = matters(useQuery(intakeQuery(projectId)).data)
   const here = pageAt(pathname, (search as { view?: string }).view)
   // The galaxy page joins the list with its route.
   const galaxy = Object.hasOwn(router.routesByPath, '/projects/$projectId/galaxy')
@@ -44,7 +48,7 @@ export function ProjectNav({ projectId, filter }: { projectId: string; filter: s
         {PAGE_GROUPS.map(group => (
           <NavFold key={group.id} label={group.label} icon={GROUP_ICONS[group.id]} open={here?.group.id === group.id || (group.id === 'plan' && workflowId !== undefined)}>
             <ul className="space-y-px">
-              {group.pages.map(page => (
+              {group.pages.filter(page => page.id !== 'intake' || intake || here?.page.id === 'intake').map(page => (
                 <li key={page.id}>
                   <Link to={page.address.to} params={{ projectId }} search={page.address.search as never}
                     aria-current={here?.page.id === page.id ? 'page' : undefined} className={navRow(here?.page.id === page.id)}>

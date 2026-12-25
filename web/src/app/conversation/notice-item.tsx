@@ -5,10 +5,13 @@
 import { plainModel } from '@/api/model-groups'
 import { taskLabel } from '@/api/task-label'
 import { cn } from 'cn'
-import { Bell, ChevronRight } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Bell, BookOpenText, ChevronRight } from 'lucide-react'
 import { Suspense, lazy, useState } from 'react'
 import type { AgentNotice, AgentReplyNotice, AttemptNotice, RecheckNotice } from '@/api/runs'
 import type { ThreadEntry } from '@/api/threads'
+import type { IntakeNotice } from '@/api/intake'
+import { CHOSEN, many } from '../intake/words'
 import { ConflictNotice } from './conflict-notice'
 import { RecheckNoticeItem } from './recheck-notice'
 
@@ -28,8 +31,9 @@ function outcomeWord(outcome: AttemptNotice['outcome']): string {
 }
 
 /** The header's line, from the card alone. */
-export function noticeTitle(card: AgentNotice | null): string {
+export function noticeTitle(card: AgentNotice | IntakeNotice | null): string {
   if (card === null) return 'Executor'
+  if ('intake' in card) return card.intake === 'read' ? 'The project is read' : `You chose: ${CHOSEN[card.choice].toLowerCase()}`
   if ('message' in card) return `${card.reason != null ? 'No reply' : 'Reply'} from task agent · ${taskLabel(card.task)}`
   return `${noticeName(card)} · ${taskLabel(card.task)} · attempt ${card.attempt} ${outcomeWord(card.outcome)}`
 }
@@ -94,16 +98,18 @@ function Report({ text }: { text: string }) {
 }
 
 /** A notice from an executor, or from Shadows itself. `body` is shown only when the card is missing or unreadable. */
-export function NoticeItem({ body, card, recheck = null, projectId = '', sender = 'Executor' }: {
+export function NoticeItem({ body, card, recheck = null, intake, projectId = '', sender = 'Executor' }: {
   body: string
   card: AgentNotice | null
   recheck?: RecheckNotice | null
+  intake?: IntakeNotice
   projectId?: string
   sender?: 'Executor' | 'Shadows'
 }) {
   const [open, setOpen] = useState(true)
   if (recheck !== null) return <RecheckNoticeItem recheck={recheck} projectId={projectId} body={body} />
   if (card !== null && 'message' in card) return <AgentReplyItem card={card} />
+  if (intake !== undefined) return <IntakeNoticeItem notice={intake} projectId={projectId} />
   const conflict = card?.conflict ?? null
   const left = card !== null && (card.outcome === 'interrupted' || card.outcome === 'stopped')
   const saved = card?.saved_files ?? []
@@ -173,6 +179,23 @@ export function NoticeItem({ body, card, recheck = null, projectId = '', sender 
         </div>
       )}
     </div>
+  )
+}
+
+/** What Shadows told the Planner about taking in the project, with the way to its page. */
+function IntakeNoticeItem({ notice, projectId }: { notice: IntakeNotice; projectId: string }) {
+  return (
+    <section aria-label="Existing code" className="surface-panel flex flex-wrap items-center gap-2.5 rounded-xl p-3 text-xs">
+      <BookOpenText aria-hidden className="size-3.5 shrink-0 text-accent-line/85" />
+      <span className="font-medium text-foreground">{noticeTitle(notice)}</span>
+      <span className="text-muted-foreground">
+        {notice.intake === 'read' ? `${many(notice.read, 'area')} read${notice.failed > 0 ? `, ${notice.failed} failed` : ''}`
+          : notice.structure !== null && <bdi>{notice.structure}</bdi>}
+      </span>
+      <Link to="/projects/$projectId/intake" params={{ projectId }} className="ms-auto font-medium text-accent-line underline underline-offset-2">
+        {notice.intake === 'read' ? 'See the reading' : 'See the report'}
+      </Link>
+    </section>
   )
 }
 

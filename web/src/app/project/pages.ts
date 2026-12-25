@@ -1,7 +1,7 @@
 // One job: a project's pages — what each is called, what it is for and where it lives. The sidebar,
 // the breadcrumb, the command palette and the page's own heading all read this one list.
 import {
-  Compass, Component, FileSearch, Flag, Gavel, Image, ListTodo, type LucideIcon, Map, Network, PanelsTopLeft, Route,
+  BookOpenText, Compass, Component, FileSearch, Flag, Gavel, Image, ListTodo, type LucideIcon, Map, Network, PanelsTopLeft, Route,
   Ruler, ScrollText, Table2, Target,
 } from 'lucide-react'
 
@@ -10,7 +10,7 @@ type StateView = 'state' | 'tables' | 'screens' | 'where' | 'mockups'
 type Address =
   | { to: '/projects/$projectId/workspace'; search: { view: WorkspaceView } }
   | { to: '/projects/$projectId/state'; search: { view: StateView } }
-  | { to: '/projects/$projectId/agreements' | '/projects/$projectId/tasks' | '/projects/$projectId/map'; search?: undefined }
+  | { to: '/projects/$projectId/agreements' | '/projects/$projectId/intake' | '/projects/$projectId/tasks' | '/projects/$projectId/map'; search?: undefined }
 
 export interface ProjectPage {
   readonly id: string
@@ -28,6 +28,8 @@ export interface ProjectPageGroup {
 
 export const PAGE_GROUPS: readonly ProjectPageGroup[] = [
   { id: 'design', label: 'Analysis & Design', pages: [
+    { id: 'intake', label: 'Existing code', icon: BookOpenText, about: 'What was here before Shadows, read once so plans start from what is true.',
+      address: { to: '/projects/$projectId/intake' } },
     { id: 'vision', label: 'Vision', icon: Target, about: 'What the project is for, who it serves and what it must not do.',
       address: { to: '/projects/$projectId/workspace', search: { view: 'vision' } } },
     { id: 'analysis', label: 'Analysis', icon: Compass, about: 'Technologies, flows, tables, screens and identity: what is agreed and what is still open.',
