@@ -186,7 +186,14 @@ impl Workspaces {
         }
         let new_folders = passage.new_folders(&changes);
         let store = &self.inner.store;
-        store.begin_move(moving, ctx, &new_folders).await?;
+        let mut line_ends = passage.line_ends(&changes).await?;
+        if let (MoveKind::Undo, [step]) = (moving.kind, &moving.steps[..]) {
+            let applied = store.ends_at_apply(&step.work).await?;
+            line_ends.extend(passage.ends_before(&changes, applied).await?);
+        }
+        store
+            .begin_move(moving, ctx, &new_folders, &line_ends)
+            .await?;
         self.inner.seam.reached(Step::MoveRecorded).await;
         let said = Self::forward(&git, moving.id.as_str(), &moving.commit).await;
         if said.is_none() {
@@ -255,6 +262,11 @@ impl Workspaces {
                 WorkspacesError::Git("a move that began has no command on its row".into())
             })?;
             let store = &self.inner.store;
+            if !moving.line_ends.is_empty() {
+                let passage = Self::passage(&git, moving);
+                let changes = passage.changes().await?;
+                passage.end_as_before(&changes, &moving.line_ends).await;
+            }
             Self::unnamed(&git, &kept_name(moving.id.as_str())).await;
             store.finish_move(moving, &command.context()).await?;
             // The branch holds the commit now: what was made to prepare it can go, or later.
@@ -265,7 +277,9 @@ impl Workspaces {
             return Ok(None);
         }
         let passage = Self::passage(&git, moving);
-        let files = passage.put_back(&moving.new_folders).await?;
+        let files = passage
+            .put_back(&moving.new_folders, &moving.line_ends)
+            .await?;
         if !files.is_empty() {
             return Err(WorkspacesError::Unfinished { files });
         }

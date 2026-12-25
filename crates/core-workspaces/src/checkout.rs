@@ -8,17 +8,18 @@ use std::path::Path;
 use crate::error::WorkspacesError;
 use crate::folder;
 use crate::git::{Change, Entry, Git};
+use crate::line_ends::KeptEnds;
 use crate::model::Held;
 
 /// Whether two names that differ only in case are one file here.
 const ONE_CASE: bool = cfg!(any(windows, target_os = "macos"));
 
 /// One file a move changes on the disk.
-struct Touched<'a> {
-    path: &'a str,
-    old: Option<&'a Entry>,
+pub(crate) struct Touched<'a> {
+    pub(crate) path: &'a str,
+    pub(crate) old: Option<&'a Entry>,
     /// The name it has afterwards: another only when a rename changes nothing but the case.
-    new: Option<&'a str>,
+    pub(crate) new: Option<&'a str>,
 }
 
 /// The files of `changes` on the disk. Where case does not tell names apart, a file renamed
@@ -59,6 +60,10 @@ pub(crate) struct Passage<'a> {
 }
 
 impl Passage<'_> {
+    pub(crate) fn touched(changes: &[Change]) -> Vec<Touched<'_>> {
+        touched(changes)
+    }
+
     pub(crate) async fn changes(&self) -> Result<Vec<Change>, WorkspacesError> {
         Ok(self.git.between(self.from, self.to).await?)
     }
@@ -135,6 +140,7 @@ impl Passage<'_> {
     pub(crate) async fn put_back(
         &self,
         new_folders: &[String],
+        line_ends: &[KeptEnds],
     ) -> Result<Vec<String>, WorkspacesError> {
         let top = self.top;
         let mut changes = self.changes().await?;
@@ -178,6 +184,7 @@ impl Passage<'_> {
         // A name can go from file to folder: what leaves makes room for what comes.
         back.sort_by_key(|(_, entry)| entry.is_some());
         self.git.set_index(&back).await?;
+        self.end_as_they_were(&changes, line_ends).await;
         let left = self.half_changed(&changes).await?;
         Ok(left.iter().map(|half| half.path.to_string()).collect())
     }

@@ -7,6 +7,7 @@ use sqlx::sqlite::SqliteRow;
 
 use super::{KeptCommand, Store, unreadable};
 use crate::error::WorkspacesError;
+use crate::line_ends::KeptEnds;
 use crate::model::{AcceptedOver, Held, PreparedId, WorkspaceId, WorkspaceState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -60,13 +61,15 @@ pub(crate) struct Move {
     pub(crate) tree: String,
     pub(crate) steps: Vec<MoveStep>,
     pub(crate) new_folders: Vec<String>,
+    /// How the files it writes over or removes ended their lines, where Git ends them otherwise.
+    pub(crate) line_ends: Vec<KeptEnds>,
     pub(crate) folder: Option<String>,
     pub(crate) command: Option<KeptCommand>,
     pub(crate) state: MoveState,
 }
 
 const COLUMNS: &str = "id, project_id, kind, repository, project_top, branch, head, commit_sha, \
-    tree, steps_json, new_folders_json, folder, command_json, state";
+    tree, steps_json, new_folders_json, line_ends_json, folder, command_json, state";
 
 impl Move {
     fn read(row: SqliteRow) -> Result<Self, WorkspacesError> {
@@ -87,6 +90,8 @@ impl Move {
             tree: text("tree"),
             steps: serde_json::from_str(&text("steps_json"))?,
             new_folders: serde_json::from_str(&text("new_folders_json"))?,
+            line_ends: (row.get::<Option<String>, _>("line_ends_json"))
+                .map_or(Ok(Vec::new()), |text| serde_json::from_str(&text))?,
             folder: row.get("folder"),
             command: command.map(|c| serde_json::from_str(&c)).transpose()?,
             state: match text("state").as_str() {
@@ -112,6 +117,24 @@ impl Store {
             .fetch_optional(self.storage.reader())
             .await?;
         Move::read(row.ok_or(StorageError::NotFound("prepared result"))?)
+    }
+
+    /// What was noted of the line ends when the result of `work` was last applied.
+    pub(crate) async fn ends_at_apply(
+        &self,
+        work: &WorkspaceId,
+    ) -> Result<Vec<KeptEnds>, WorkspacesError> {
+        let text: Option<Option<String>> = sqlx::query_scalar(
+            "SELECT line_ends_json FROM workspace_move
+              WHERE kind = 'apply' AND state = 'applied' AND EXISTS (
+                SELECT 1 FROM json_each(steps_json) WHERE json_extract(value, '$.work') = ?)
+              ORDER BY updated_at DESC, id DESC LIMIT 1",
+        )
+        .bind(work.as_str())
+        .fetch_optional(self.storage.reader())
+        .await?;
+        let text = text.flatten();
+        Ok(text.map_or(Ok(Vec::new()), |text| serde_json::from_str(&text))?)
     }
 
     /// Moves Git may have left half way, in `repository` or everywhere, oldest first.
@@ -252,10 +275,13 @@ impl Store {
         moving: &Move,
         ctx: &CommandContext,
         new_folders: &[String],
+        line_ends: &[KeptEnds],
     ) -> Result<(), WorkspacesError> {
         let (moving, now) = (moving.clone(), Storage::now());
         let command = serde_json::to_string(&KeptCommand::of(ctx))?;
         let folders = serde_json::to_string(new_folders)?;
+        let ends = (!line_ends.is_empty()).then(|| serde_json::to_string(line_ends));
+        let ends = ends.transpose()?;
         self.storage
             .write_txn_as(move |conn| {
                 Box::pin(async move {
@@ -279,11 +305,12 @@ impl Store {
                     }
                     let changed = sqlx::query(
                         "UPDATE workspace_move SET state = 'applying', command_json = ?,
-                           new_folders_json = ?, updated_at = ?
+                           new_folders_json = ?, line_ends_json = ?, updated_at = ?
                           WHERE id = ? AND state = 'prepared'",
                     )
                     .bind(command)
                     .bind(folders)
+                    .bind(ends)
                     .bind(now)
                     .bind(moving.id.as_str())
                     .execute(conn)

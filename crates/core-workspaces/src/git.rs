@@ -149,6 +149,37 @@ impl Clash {
     }
 }
 
+/// What `.gitattributes` says of a file's line ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EolRule {
+    /// Nothing: the person's settings decide.
+    None,
+    /// It is text; with which ends it is written, the person's settings decide.
+    Text,
+    /// The very ends, or that no end is ever changed.
+    Named,
+}
+
+/// How a file ends its lines: `lf`, `crlf`, `mixed`, `none`, or `-text` for no text.
+pub(crate) struct Eol {
+    pub(crate) index: String,
+    pub(crate) folder: String,
+    pub(crate) rule: EolRule,
+}
+
+/// The person's settings of line ends.
+pub(crate) struct EolSetting {
+    auto: Option<&'static str>,
+    text: &'static str,
+}
+
+impl EolSetting {
+    /// The ends Git writes a file with; none when it leaves it as it is.
+    pub(crate) fn written(&self, is_text: bool) -> Option<&'static str> {
+        self.auto.or(is_text.then_some(self.text))
+    }
+}
+
 /// The name and address a commit is signed with.
 #[derive(Debug, Clone)]
 pub(crate) struct Who {
@@ -885,6 +916,73 @@ impl Git {
             }
         }
         Ok(entries)
+    }
+
+    /// How each of `paths` ends its lines, in the index and in the folder.
+    pub(crate) async fn eols(&self, paths: &[&str]) -> Result<HashMap<String, Eol>, GitError> {
+        let mut found = HashMap::new();
+        for chunk in paths.chunks(AT_ONCE) {
+            let mut args = vec!["ls-files", "--eol", "-z", "--"];
+            args.extend(chunk);
+            for record in fields(self.run(&args).await?)? {
+                let Some((about, path)) = record.split_once('\t') else {
+                    continue;
+                };
+                let (ends, rule) = about.split_once("attr/").unwrap_or((about, ""));
+                let mut ends = ends
+                    .split_whitespace()
+                    .map(|end| match end.split_once('/') {
+                        Some((_, end)) => end.to_string(),
+                        None => String::new(),
+                    });
+                let eol = Eol {
+                    index: ends.next().unwrap_or_default(),
+                    folder: ends.next().unwrap_or_default(),
+                    rule: match rule.trim() {
+                        "" => EolRule::None,
+                        rule if rule.contains("eol=") || rule.contains("-text") => EolRule::Named,
+                        _ => EolRule::Text,
+                    },
+                };
+                found.insert(path.to_string(), eol);
+            }
+        }
+        Ok(found)
+    }
+
+    pub(crate) async fn eol_setting(&self) -> Result<EolSetting, GitError> {
+        let args = ["config", "-z", "--get-regexp", r"^core\.(autocrlf|eol)$"];
+        let output = self.call(&args, &[], &[], SHORT).await?;
+        let told = match output.code {
+            Some(0) => fields(output.out)?,
+            Some(1) => Vec::new(),
+            _ => return Err(Self::failed(&args, output)),
+        };
+        let native = if cfg!(windows) { "crlf" } else { "lf" };
+        let mut setting = EolSetting {
+            auto: None,
+            text: native,
+        };
+        for one in told {
+            // A key without a value stands for true.
+            let (key, value) = one.split_once('\n').unwrap_or((&one, "true"));
+            let value = value.to_ascii_lowercase();
+            match (key, value.as_str()) {
+                ("core.autocrlf", "input") => setting.auto = Some("lf"),
+                ("core.autocrlf", "true" | "yes" | "on" | "1") => setting.auto = Some("crlf"),
+                ("core.autocrlf", _) => setting.auto = None,
+                (_, "lf") => setting.text = "lf",
+                (_, "crlf") => setting.text = "crlf",
+                _ => setting.text = native,
+            }
+        }
+        Ok(setting)
+    }
+
+    /// Has Git compare the files whose entries remember nothing, and remember them.
+    pub(crate) async fn look_again(&self) -> Result<(), GitError> {
+        let args = ["update-index", "-q", "--refresh"];
+        self.run_on_index(&args, &[], &[]).await.map(|_| ())
     }
 
     /// Those of `paths` Git would not write over. It takes a file for edited when its size is

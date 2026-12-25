@@ -78,6 +78,16 @@ impl LineEndings {
         text.replace("\r\n", "\n").replace('\r', "\n")
     }
 
+    /// `restore` for the bytes of a file in any encoding that writes a line's
+    /// end as ASCII does.
+    pub fn restore_bytes(file: &[u8], edited: &[u8]) -> Vec<u8> {
+        // Each byte as the letter of its number, there and back.
+        let text = |bytes: &[u8]| bytes.iter().map(|byte| char::from(*byte)).collect();
+        let (file, edited): (String, String) = (text(file), text(edited));
+        let ended = Self::restore(&file, &edited);
+        ended.chars().map(|letter| letter as u8).collect()
+    }
+
     /// `edited`, whose lines end in `\n`, with the endings of `file`, the text
     /// it was edited from. A file that has none gets `\n`.
     pub(crate) fn restore(file: &str, edited: &str) -> String {

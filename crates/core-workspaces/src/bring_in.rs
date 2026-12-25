@@ -115,6 +115,7 @@ impl Workspaces {
         }
         let bringing = Bringing {
             new_folders: passage.new_folders(&changes),
+            line_ends: passage.line_ends(&changes).await?,
             brought,
         };
         self.inner.store.begin_bring_in(&work.id, &bringing).await?;
@@ -157,6 +158,12 @@ impl Workspaces {
             None => false,
         };
         if holds {
+            if !bringing.line_ends.is_empty() && Path::new(&work.top).is_dir() {
+                let git = self.git(&work.top).with_their_long_paths();
+                let passage = Self::into(&git, work, brought);
+                let changes = passage.changes().await?;
+                passage.end_as_before(&changes, &bringing.line_ends).await;
+            }
             Self::unnamed(&person, &name).await;
             store.finish_bring_in(&work.id, brought).await?;
             return Ok(true);
@@ -164,7 +171,9 @@ impl Workspaces {
         if Path::new(&work.top).is_dir() {
             let git = self.git(&work.top).with_their_long_paths();
             let passage = Self::into(&git, work, brought);
-            let files = passage.put_back(&bringing.new_folders).await?;
+            let files = passage
+                .put_back(&bringing.new_folders, &bringing.line_ends)
+                .await?;
             if !files.is_empty() {
                 return Err(WorkspacesError::Unfinished { files });
             }

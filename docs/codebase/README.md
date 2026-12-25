@@ -157,6 +157,7 @@ pattern to follow, not merely an example.
 | `crates/core-workspaces/src/bring_in.rs` | the person's branch in a work that conflicts with it | `crates/core-workspaces/contract.yaml` |
 | `crates/core-workspaces/src/marks.rs` | telling the marks of one conflict from text like them | `crates/core-workspaces/contract.yaml` |
 | `crates/core-workspaces/src/recover.rs` | settling steps that stopped half way | `crates/core-workspaces/contract.yaml` |
+| `crates/core-workspaces/src/line_ends.rs` | how the lines of a file end, before Git writes it and after | `crates/core-workspaces/contract.yaml` |
 | `crates/core-workspaces/src/without.rs` | taking a work's changes out of its folder for one run | `crates/core-workspaces/contract.yaml` |
 | `crates/core-workspaces/src/settings.rs` | work modes with their permissions | `crates/core-workspaces/contract.yaml` |
 | `crates/core-workspaces/src/policy.rs` | what may apply without the person | `crates/core-workspaces/contract.yaml` |

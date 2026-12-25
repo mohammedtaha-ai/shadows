@@ -23,6 +23,7 @@ mod error;
 mod folder;
 mod git;
 mod keep;
+mod line_ends;
 mod marks;
 mod model;
 mod open;

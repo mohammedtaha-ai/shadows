@@ -12,6 +12,7 @@ use sqlx::sqlite::SqliteRow;
 
 use crate::error::WorkspacesError;
 use crate::keep::WORKING;
+use crate::line_ends::KeptEnds;
 use crate::model::{
     BroughtIn, Deleted, Held, MadeReady, WorkOwner, Workspace, WorkspaceId, WorkspaceState, Writer,
 };
@@ -52,6 +53,9 @@ pub(crate) struct Bringing {
     pub(crate) brought: BroughtIn,
     /// The folders that were not there before: only these go when it is taken back.
     pub(crate) new_folders: Vec<String>,
+    /// How the files it writes over ended their lines.
+    #[serde(default)]
+    pub(crate) line_ends: Vec<KeptEnds>,
 }
 
 /// The command identity a step keeps, so a start after a crash records it as the step would have.

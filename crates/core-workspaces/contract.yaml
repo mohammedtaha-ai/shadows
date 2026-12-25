@@ -97,6 +97,23 @@ obligations:
       folder is deleted. `applied_commit` does not: they may have merged it themselves.
     tested_by: a_result_the_person_merged_themselves_stays_taken_once_its_folder_is_deleted
   - rule: >
+      Moving a branch changes no byte of a file that the work did not change: where Git would
+      write other line ends than the file had, every line it kept has its own again, and a new
+      line ends as the one before it. A new file is written as Git writes it. A rule of the
+      repository (`eol=`, `-text`) stands over this, and a file somebody saved meanwhile is
+      theirs. Git finds the files unchanged. It holds for a result taken in or out, for a move
+      that was put back, for the person's branch in a work, and after a stop in between.
+    why: >
+      `core.autocrlf` is on in Git's own settings on Windows, and Git then writes a whole file
+      anew for one changed line, whatever the person's editor had written.
+    tested_by:
+      - a_result_taken_in_and_out_again_changes_only_its_own_bytes
+      - a_rule_of_the_repository_about_a_file_stands_over_what_was_on_the_disk
+      - a_stop_before_the_lines_are_ended_is_finished_and_the_persons_save_wins
+      - a_folder_that_gets_the_persons_version_keeps_the_ends_of_its_lines
+      - a_result_on_top_of_one_keeps_the_ends_the_first_one_kept
+      - when_git_stops_half_way_every_file_is_put_back_and_no_other_is_touched
+  - rule: >
       A run may see a work's folder without some of its files (`lend`, `Loan::without`): each is
       as its base has it, or as a text given for it, for that run only. Every other step on the
       work asks for the folder back, waits, and begins with a whole one (`whole_again`). A row
@@ -119,6 +136,9 @@ obligations:
       - the_changes_stay_where_taking_them_out_could_cost_somebody_something
       - a_file_that_git_no_longer_knows_is_not_written_over
       - a_file_a_program_holds_comes_back_once_it_is_free
+      - what_somebody_saves_as_the_files_are_taken_is_not_written_over
+      - a_file_removed_during_a_run_comes_back_and_is_named
+      - a_stop_once_the_files_are_back_undoes_nothing_the_person_did_since
 
 agreements:
   - between: [prepare, open]
@@ -151,10 +171,15 @@ gaps:
       Filter and merge drivers named in the repository's settings still run, because Git LFS and
       others need them. One an agent plants runs with Shadows' rights, as it does in the
       person's own commands.
-  - at: put_back
+  - at: Passage::end_as_before
     gap: >
-      A file is written again with the line ends the person's settings give, which can differ
-      from the ones it had. Git finds it unchanged.
+      A file a program opens between Git's move and this keeps the line ends Git gave it; its
+      words are right, and Git finds it unchanged. A stop within the milliseconds of a write can
+      leave one `.shadows-save-*.tmp` beside the file.
+  - at: Passage::line_ends
+    gap: >
+      A file that got another name and other words at once is a new one to Git, and gets the line
+      ends the person's settings give. One that only got another name keeps its bytes.
   - at: Git::fast_forward
     gap: >
       A file removed by hand between the check and Git's own start comes back. The two are

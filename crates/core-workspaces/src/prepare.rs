@@ -142,6 +142,7 @@ impl Workspaces {
                 commit,
                 steps,
                 new_folders: Vec::new(),
+                line_ends: Vec::new(),
                 folder: None,
                 command: None,
                 state: MoveState::Prepared,

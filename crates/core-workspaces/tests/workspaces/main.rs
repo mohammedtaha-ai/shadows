@@ -9,6 +9,7 @@ mod edits;
 #[cfg(windows)]
 mod held_files;
 mod hooks;
+mod line_ends;
 mod opening;
 mod overruled;
 mod prepared;
