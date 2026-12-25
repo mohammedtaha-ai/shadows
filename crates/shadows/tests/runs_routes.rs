@@ -350,6 +350,9 @@ async fn the_folder_decides_start_not_git_and_dirty_scope() {
     std::fs::write(root.join("src").join("t1.rs"), "fn main() {}\n").unwrap();
     // A change outside T1's writes does not count.
     std::fs::write(root.join("notes.md"), "mine\n").unwrap();
+    // Only an agent that works in the person's own folder meets their uncommitted files.
+    shadows_core::testing::allow_direct(&app.core, &app.project, (&v1, 1, 1)).await;
+    seed_choice(&app, &v1, 1).await;
     let (_, t1) = call(&app, "GET", &format!("{}/1", tasks(&v1)), None).await;
     assert_eq!(t1["start"]["code"], "dirty_scope");
     assert!(
