@@ -224,7 +224,9 @@ impl Rpc {
                 let _ = writer.send(json!({"id":id,"result":{"decision":decision}}));
             }
         });
-        held.hold_with(session, title, options, respond);
+        let call = params["itemId"].as_str().unwrap_or_default();
+        let details = crate::events::PermissionDetails::of_codex(params);
+        held.hold_with(session, title, options, (call, details), respond);
     }
 
     pub(super) fn is_closed(&self) -> bool {

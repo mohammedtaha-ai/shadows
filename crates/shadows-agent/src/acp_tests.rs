@@ -535,6 +535,49 @@ fn an_auth_required_error_says_the_account_is_signed_out() {
     assert!(!crate::SignedOut::is_told_in(&other));
 }
 
+/// The two messages Claude Code's adapter sends for one action, as it sent them.
+#[test]
+fn a_held_request_tells_what_its_call_told_before_it() {
+    use crate::events::PermissionDetails;
+    let held = std::sync::Arc::new(permissions::Permissions::new(|_| {}));
+    let seen = held.clone();
+    connection::dispatch_notification(
+        &move |event| seen.saw(&event),
+        &Default::default(),
+        agent_client_protocol::UntypedMessage::new(
+            "session/update",
+            serde_json::json!({"sessionId":"s", "update":{"sessionUpdate":"tool_call",
+                "toolCallId":"t1", "title":"Write notes.txt", "kind":"edit", "status":"pending",
+                "locations":[{"path":"C:/out/notes.txt"}],
+                "_meta":{"claudeCode":{"toolName":"Write"}}}}),
+        )
+        .unwrap(),
+    );
+    let request = serde_json::from_value(serde_json::json!({
+        "sessionId":"s", "options":[],
+        "toolCall":{"toolCallId":"t1", "title":"Write notes.txt",
+            "rawInput":{"file_path":"C:/out/notes.txt"}},
+        "_meta":{"jetbrains":{"air":{"version":1, "permission":{"version":1,
+            "title":"Write notes.txt",
+            "description":"Reason: Path is outside allowed working directories"}}}}
+    }))
+    .unwrap();
+    let details = PermissionDetails::of_request(&request);
+    held.hold_with(
+        "s".into(),
+        String::new(),
+        vec![],
+        ("t1", details),
+        Box::new(|_| {}),
+    );
+    let told = serde_json::to_value(&held.held()[0].details).unwrap();
+    assert_eq!(
+        told,
+        serde_json::json!({"tool":"Write", "kind":"edit", "targets":["C:/out/notes.txt"],
+            "reason":"Path is outside allowed working directories"})
+    );
+}
+
 #[test]
 fn a_rate_limit_error_is_a_usage_limit() {
     let words = "Internal error: You've hit your 5-hour limit · resets 3:20am (Asia/Aden)";

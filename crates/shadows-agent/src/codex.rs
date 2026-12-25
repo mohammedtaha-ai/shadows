@@ -395,7 +395,11 @@ impl Connection {
         version: &str,
     ) -> Result<Self, ConnectionError> {
         let permissions = crate::acp::Permissions::new(events.clone());
-        let prompts = Arc::new(Prompts::new(events));
+        let seen = permissions.clone();
+        let prompts = Arc::new(Prompts::new(move |event| {
+            seen.saw(&event);
+            events(event);
+        }));
         let notify = prompts.clone();
         let closed = prompts.clone();
         let refused = permissions.clone();

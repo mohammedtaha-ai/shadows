@@ -54,11 +54,13 @@ impl Harness {
             let date = time::OffsetDateTime::from_unix_timestamp_nanos(nanos)
                 .unwrap_or(time::OffsetDateTime::UNIX_EPOCH);
             out.push(WaitingPermission {
+                project_id: item.project.clone(),
                 thread_id: thread.clone(),
                 agent: agent.clone(),
                 request_id: waiting.request,
                 title: waiting.title,
                 options: waiting.options,
+                details: waiting.details,
                 asked_at: date
                     .format(time::macros::format_description!(
                         "[year]-[month]-[day]T[hour]:[minute]:[second].[subsecond digits:3]Z"

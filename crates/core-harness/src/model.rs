@@ -207,11 +207,13 @@ pub struct PermissionAnswer {
 
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct WaitingPermission {
+    pub project_id: core_projects::ProjectId,
     pub thread_id: core_threads::ThreadId,
     pub agent: String,
     pub request_id: String,
     pub title: String,
     pub options: Vec<shadows_agent::events::PermissionOption>,
+    pub details: shadows_agent::events::PermissionDetails,
     pub asked_at: String,
 }
 /// Planning material prepared for one invocation.

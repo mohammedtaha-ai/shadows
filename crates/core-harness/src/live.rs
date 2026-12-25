@@ -24,6 +24,7 @@ use tokio::{
 pub(super) struct Live {
     pub(super) handle: ProcessHandle,
     pub(super) opened: OpenSession,
+    pub(super) project: core_projects::ProjectId,
     /// `None` while a turn or setting change has taken them.
     pub(super) events: Option<mpsc::UnboundedReceiver<HarnessEvent>>,
     pub(super) last_used: Instant,
@@ -472,6 +473,7 @@ impl Sessions {
             *live = Some(Live {
                 handle,
                 opened: opened.clone(),
+                project: context.project_id.clone(),
                 events: Some(rx),
                 last_used: Instant::now(),
                 window,

@@ -34,7 +34,11 @@ impl Connection {
         let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
         let permissions = Permissions::new(events.clone());
         let dispatch_permissions = permissions.clone();
-        let notify = events.clone();
+        let (notify, seen) = (events.clone(), permissions.clone());
+        let notify = move |event| {
+            seen.saw(&event);
+            notify(event);
+        };
         let costs = crate::usage::Costs::default();
         let dispatch_costs = costs.clone();
         tokio::spawn(async move {

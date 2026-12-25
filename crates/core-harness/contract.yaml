@@ -255,7 +255,10 @@ source: crates/core-harness/src
 
 shapes:
   WaitingPermission:
-    note: Thread and agent identity, request id, title, normalized options and UTC asked_at.
+    note: >
+      Project, thread and agent identity, request id, title, normalized options, UTC asked_at and
+      `details`: the tool, its kind, the agent's own description, why it is asked, the MCP server
+      and the paths or hosts, each absent when the harness did not send it.
   PermissionAnswer:
     note: The command's immutable thread, request, option, kind and answered_at result.
   AylulOwners:

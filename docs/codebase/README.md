@@ -520,6 +520,7 @@ pattern to follow, not merely an example.
 | `crates/shadows-agent/src/acp/permissions.rs` | held ACP permission requests | `crates/shadows-agent/src/acp.rs` |
 | `crates/shadows-agent/src/acp/mapping.rs` | ordered ACP event translation | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/events/tool.rs` | tool activity reports | `crates/shadows-agent/src/events.rs` |
+| `crates/shadows-agent/src/events/permission.rs` | what a permission request tells beside its title | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/events/subagent.rs` | subagent metadata | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/events/limits.rs` | reported account limits | `crates/shadows-agent/src/events.rs` |
 | `crates/shadows-agent/src/events/usage.rs` | reported turn usage | `crates/shadows-agent/src/events.rs` |

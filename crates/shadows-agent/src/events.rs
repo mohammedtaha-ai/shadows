@@ -1,9 +1,11 @@
 mod limits;
+mod permission;
 mod subagent;
 mod tool;
 mod usage;
 
 pub use limits::{AccountLimits, LimitCut, LimitWindow};
+pub use permission::{PermissionDetails, ToolServer};
 pub use subagent::{AgentFacts, SubagentCard, ToolMeta};
 pub use tool::{
     CallKind, CallStatus, DiffHunk, DiffLine, DiffOp, TodoItem, TodoListCard, TodoStatus,
