@@ -1001,6 +1001,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "shadows-agent",
+ "shadows-process",
  "sqlx",
  "tempfile",
  "thiserror 2.0.20",

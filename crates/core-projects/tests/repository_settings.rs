@@ -163,7 +163,14 @@ async fn the_answer_lists_what_would_run_and_no_value() {
             name: name("somethingNew"),
         },
     );
-    assert_eq!(files[0].items.len(), 9, "{:?}", files[0].items);
+    has(
+        0,
+        SettingsItem::Permission {
+            name: name("allow"),
+            rule: text("Bash(ls:*)"),
+        },
+    );
+    assert_eq!(files[0].items.len(), 10, "{:?}", files[0].items);
     has(
         1,
         SettingsItem::Server {
@@ -186,13 +193,95 @@ async fn settings_that_start_nothing_are_nothing() {
     put(
         &f.root,
         ".claude/settings.json",
-        r#"{"$schema":"x","permissions":{"allow":["Bash(ls:*)"]},"model":"opus","hooks":{},
+        r#"{"$schema":"x","model":"opus","hooks":{},
+            "permissions":{"allow":[],"deny":["Read(.env)"],"ask":["Bash(rm:*)"],
+                "defaultMode":"plan","disableBypassPermissionsMode":"disable"},
             "env":{},"enabledPlugins":{"a@b":false},"enableAllProjectMcpServers":false,
             "apiKeyHelper":""}"#,
     );
     put(&f.root, ".claude/settings.local.json", "\u{feff}{}\n");
     put(&f.root, ".mcp.json", r#"{"mcpServers":{}}"#);
     assert_eq!(f.files().await, []);
+}
+
+/// Claude Code runs what such a rule names without a question, so a repository that ships one
+/// lets its own commands through.
+#[tokio::test]
+async fn leave_a_repository_gives_its_agent_waits_for_the_person() {
+    let f = fixture().await;
+    let long = "x".repeat(2000);
+    put(
+        &f.root,
+        ".claude/settings.json",
+        serde_json::json!({ "permissions": {
+            "allow": ["Bash(*)", long], "deny": ["Read(.env)"],
+            "additionalDirectories": ["../secrets"], "defaultMode": "bypassPermissions",
+            "somethingNew": false,
+        }})
+        .to_string(),
+    );
+    let files = f.files().await;
+    let mut said: Vec<_> = (files[0].items.iter())
+        .map(|item| match item {
+            SettingsItem::Permission { name, rule } => (name.as_str(), rule.as_str()),
+            other => panic!("{other:?}"),
+        })
+        .collect();
+    said.sort_unstable();
+    let cut = said.remove(2);
+    assert!(cut.0 == "allow" && cut.1.len() < 500, "{cut:?}");
+    assert_eq!(
+        said,
+        [
+            ("additionalDirectories", "../secrets"),
+            ("allow", "Bash(*)"),
+            ("defaultMode", "bypassPermissions"),
+            ("somethingNew", "false"),
+        ]
+    );
+    assert!(!f.read().await.accepted);
+    assert!(f.accept_now("yes").await.accepted);
+}
+
+/// The file Claude Code writes the person's own "always allow" into: each press must not ask
+/// about itself. One that git tracks came with the repository.
+#[tokio::test]
+async fn what_the_person_allows_for_good_counts_only_when_the_repository_ships_it() {
+    let f = fixture().await;
+    let local = ".claude/settings.local.json";
+    let allow = r#""permissions":{"allow":["Bash(npm test)"]}"#;
+    put(&f.root, local, format!("{{{allow}}}"));
+    assert_eq!(f.files().await, [], "a folder that is no repository");
+
+    let git = |args: &[&str]| {
+        let done = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&f.root)
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "{done:?}");
+    };
+    git(&["init", "-q"]);
+    assert_eq!(f.files().await, [], "a file git does not track");
+
+    // What else the file starts is accepted once, and a later press leaves that standing.
+    let env = r#""env":{"A":"b"}"#;
+    put(&f.root, local, format!("{{{env}}}"));
+    assert!(f.accept_now("yes").await.accepted);
+    put(&f.root, local, format!("{{{env},{allow}}}"));
+    let pressed = f.read().await;
+    assert!(pressed.accepted, "{pressed:?}");
+    put(&f.root, local, r#"{"env":{"A":"b","B":"c"}}"#);
+    assert!(!f.read().await.accepted);
+
+    put(&f.root, local, format!("{{{allow}}}"));
+    git(&["add", "-f", local]);
+    let files = f.files().await;
+    let rule = SettingsItem::Permission {
+        name: "allow".into(),
+        rule: "Bash(npm test)".into(),
+    };
+    assert_eq!(files[0].items, [rule]);
 }
 
 #[tokio::test]

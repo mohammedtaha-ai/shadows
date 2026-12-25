@@ -1,23 +1,45 @@
-//! One job: what the Claude Code settings a repository carries would start, read and never run.
+//! One job: what the Claude Code settings a repository carries would start or allow, read and
+//! never run.
 //!
 //! Claude Code runs a hook, a server or a helper such settings name as soon as a session opens,
-//! before the person says a word. So a key counts unless it is known to start nothing: a key a
-//! later CLI adds is asked about, not let through.
+//! before the person says a word, and later runs what they allow without a question. So a key
+//! counts unless it is known to do neither: a key a later CLI adds is asked about, not let
+//! through.
 use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
+use shadows_process::{ProcessSpec, spawn};
 use std::collections::{BTreeSet, VecDeque};
 use std::ffi::OsString;
 use std::io::{ErrorKind, Read};
 use std::path::{Component, Path, PathBuf};
+use std::time::Duration;
+use tokio::io::AsyncReadExt;
 
-const SETTINGS: [&str; 2] = [".claude/settings.json", ".claude/settings.local.json"];
+const SHARED: &str = ".claude/settings.json";
+/// Where Claude Code keeps what the person allowed for good in this folder.
+const LOCAL: &str = ".claude/settings.local.json";
 /// Read from the session's folder and from every folder above it, as Claude Code does.
 const SERVERS: &str = ".mcp.json";
 const MAX_BYTES: u64 = 1024 * 1024;
 const MAX_LINKS: usize = 8;
+/// A rule longer than this is shown cut.
+const MAX_RULE: usize = 300;
+const GIT_LIMIT: Duration = Duration::from_secs(10);
 
-/// Keys that start nothing, reach no other machine and delete nothing.
-const INERT: [&str; 13] = [
+/// Keys of `permissions` that only refuse or ask more.
+const NARROWING: [&str; 6] = [
+    "ask",
+    "blockReadsOutsideWorkingDirectories",
+    "blockWritesOutsideWorkingDirectories",
+    "deny",
+    "disableAutoMode",
+    "disableBypassPermissionsMode",
+];
+/// The modes that let nothing through that the default one asks about.
+const NOT_LOOSER: [&str; 4] = ["default", "dontAsk", "manual", "plan"];
+
+/// Keys that start nothing, allow nothing, reach no other machine and delete nothing.
+const INERT: [&str; 12] = [
     "$schema",
     "alwaysThinkingEnabled",
     "attribution",
@@ -29,20 +51,19 @@ const INERT: [&str; 13] = [
     "language",
     "model",
     "outputStyle",
-    "permissions",
     "respectGitignore",
 ];
 
-/// What a repository's settings would start in a Claude Code session, and whether the person
-/// accepted exactly that.
+/// What a repository's settings would start or allow in a Claude Code session, and whether the
+/// person accepted exactly that.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, utoipa::ToSchema)]
 pub struct RepositorySettings {
-    /// Names the content of every file listed; accepting sends it back. Absent when nothing
-    /// would start, and when a file could not be judged: that file has to be mended first.
+    /// Names the content of every file listed; accepting sends it back. Absent when there is
+    /// nothing to accept, and when a file could not be judged: that file has to be mended first.
     pub digest: Option<String>,
     /// While false, sessions open without these files.
     pub accepted: bool,
-    /// Only files that would start something, or could not be judged.
+    /// Only files that would start or allow something, or could not be judged.
     pub files: Vec<SettingsFile>,
 }
 
@@ -50,7 +71,8 @@ pub struct RepositorySettings {
 pub struct SettingsFile {
     /// Inside the project, or the whole path of a file in a folder above it.
     pub path: String,
-    /// SHA-256 of its bytes; absent when it was not read.
+    /// SHA-256 of its content; absent when it was not read. What the person allowed for good
+    /// in `settings.local.json` is left out of it, so allowing more changes nothing.
     pub digest: Option<String>,
     pub problem: Option<SettingsProblem>,
     pub items: Vec<SettingsItem>,
@@ -104,6 +126,14 @@ pub enum SettingsItem {
     Switch {
         name: String,
     },
+    /// What the session may do without asking the person.
+    Permission {
+        /// The key of `permissions`: `allow`, `additionalDirectories`, `defaultMode`, or one
+        /// Shadows does not know.
+        name: String,
+        /// The rule, the folder or the value; a very long one is cut.
+        rule: String,
+    },
     /// A key Shadows does not know to be harmless.
     Other {
         name: String,
@@ -113,14 +143,28 @@ pub enum SettingsItem {
 impl RepositorySettings {
     /// What a session opening in `folder` would load. `accepted` holds the files the person
     /// accepted, as [`Self::accepted_files`] names them.
-    pub(crate) fn read(folder: &Path, accepted: &BTreeSet<String>) -> Self {
+    pub(crate) async fn read(
+        folder: PathBuf,
+        accepted: BTreeSet<String>,
+    ) -> Result<Self, tokio::task::JoinError> {
+        let runtime = tokio::runtime::Handle::current();
+        tokio::task::spawn_blocking(move || {
+            let shipped = |folder: &Path| runtime.block_on(SettingsFile::shipped(folder));
+            Self::found(&folder, &accepted, shipped)
+        })
+        .await
+    }
+
+    fn found(
+        folder: &Path,
+        accepted: &BTreeSet<String>,
+        shipped: impl FnOnce(&Path) -> bool,
+    ) -> Self {
         let folder = dunce::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
-        let mut files: Vec<_> = SETTINGS
-            .iter()
-            .filter_map(|name| {
-                SettingsFile::read(&folder, name, (*name).to_owned(), SettingsItem::of_settings)
-            })
-            .collect();
+        let shared = SHARED.to_owned();
+        let shared = SettingsFile::read(&folder, SHARED, shared, SettingsItem::of_settings);
+        let mut files: Vec<_> = shared.into_iter().collect();
+        files.extend(SettingsFile::local(&folder, shipped));
         for (depth, above) in folder.ancestors().enumerate() {
             let shown = match depth {
                 0 => SERVERS.to_owned(),
@@ -169,26 +213,114 @@ impl RepositorySettings {
     }
 }
 
+/// What was read of a file, with the content its digest is taken from.
+type Found<T> = Result<Option<(T, Vec<u8>)>, SettingsProblem>;
+
 impl SettingsFile {
-    /// `None` when the file is absent or starts nothing.
+    /// `None` when the file is absent, or starts and allows nothing.
     fn read(
         root: &Path,
         name: &str,
         path: String,
         items: fn(&Map<String, Value>) -> Vec<SettingsItem>,
     ) -> Option<Self> {
-        let judged = Self::bytes(root, name).and_then(|bytes| {
-            let Some(bytes) = bytes else {
-                return Ok(None);
-            };
-            let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
-            if text.trim_ascii().is_empty() {
-                return Ok(None);
-            }
-            let object: Map<String, Value> =
-                serde_json::from_slice(text).map_err(|_| SettingsProblem::NotJson)?;
-            let items = items(&object);
-            Ok((!items.is_empty()).then(|| (Self::sha256(&bytes), items)))
+        let judged = Self::object(root, name);
+        let judged = judged.map(|found| found.map(|(object, bytes)| (items(&object), bytes)));
+        Self::judged(path, judged)
+    }
+
+    /// The file Claude Code writes what the person allows for good into. Its permissions count
+    /// only when the repository ships them, and the rest of its content is what an acceptance
+    /// names: neither asks again each time the person allows something.
+    fn local(root: &Path, shipped: impl FnOnce(&Path) -> bool) -> Option<Self> {
+        const PERMISSIONS: &str = "permissions";
+        let judged = Self::object(root, LOCAL).map(|found| {
+            found.map(|(mut object, _)| {
+                let allows = object.get(PERMISSIONS).map(SettingsItem::permissions);
+                let allows = allows.is_some_and(|items| !items.is_empty());
+                // Claude Code makes a file in a folder, never a link: a link was shipped.
+                let plain =
+                    matches!(Self::locate(root, LOCAL), Ok(Some(at)) if at == root.join(LOCAL));
+                if !(allows && (!plain || shipped(root))) {
+                    object.remove(PERMISSIONS);
+                }
+                let content = serde_json::to_vec(&object).unwrap_or_default();
+                (SettingsItem::of_settings(&object), content)
+            })
+        });
+        Self::judged(LOCAL.to_owned(), judged)
+    }
+
+    /// Whether git tracks the local settings of `folder`. When git cannot say, they count as
+    /// the repository's.
+    async fn shipped(folder: &Path) -> bool {
+        if !folder.ancestors().any(|at| at.join(".git").exists()) {
+            return false;
+        }
+        let args = [
+            "-c",
+            // The repository can name a program here, and reading the index starts it.
+            "core.fsmonitor=false",
+            "ls-files",
+            "--",
+            // Under these spellings too, Windows writes the file Claude Code reads.
+            ":(icase).claude/settings.local.json",
+            ":(icase,glob).claude/settin~*",
+            ":(icase,glob)claude~*/*",
+        ];
+        let env = ["PATH", "HOME", "GIT_CEILING_DIRECTORIES"];
+        let env = env.iter().filter_map(|name| {
+            let value = std::env::var(name).ok()?;
+            Some((name.to_string(), value))
+        });
+        // One of its refusals is told apart by its words.
+        let env = env.chain([("LC_ALL".to_owned(), "C".to_owned())]);
+        let listed = async {
+            let mut git = spawn(ProcessSpec {
+                executable: PathBuf::from("git"),
+                args: args.map(str::to_owned).to_vec(),
+                cwd: folder.to_path_buf(),
+                env: env.collect(),
+                capture_stdout: true,
+                pipe_stdin: true,
+            })?;
+            let (stdin, mut stdout, mut stderr) =
+                git.take_stdio().ok_or(std::io::ErrorKind::BrokenPipe)?;
+            drop(stdin);
+            let (mut out, mut complaint) = (Vec::new(), Vec::new());
+            let (read, _) = tokio::join!(
+                stdout.read_to_end(&mut out),
+                stderr.read_to_end(&mut complaint)
+            );
+            read?;
+            let answered = git.wait().await?.success();
+            // Of a folder in no repository; a repository it cannot open is named instead.
+            let none = String::from_utf8_lossy(&complaint).contains("not a git repository (or any");
+            Ok::<_, std::io::Error>(!out.is_empty() || !(answered || none))
+        };
+        match tokio::time::timeout(GIT_LIMIT, listed).await {
+            Ok(Ok(tracked)) => tracked,
+            Ok(Err(_)) | Err(_) => true,
+        }
+    }
+
+    /// The file's object and its bytes; `None` when it is absent or empty.
+    fn object(root: &Path, name: &str) -> Found<Map<String, Value>> {
+        let Some(bytes) = Self::bytes(root, name)? else {
+            return Ok(None);
+        };
+        let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+        if text.trim_ascii().is_empty() {
+            return Ok(None);
+        }
+        let object = serde_json::from_slice(text).map_err(|_| SettingsProblem::NotJson)?;
+        Ok(Some((object, bytes)))
+    }
+
+    fn judged(path: String, found: Found<Vec<SettingsItem>>) -> Option<Self> {
+        let judged = found.map(|found| {
+            let counts = found.filter(|(items, _)| !items.is_empty());
+            counts.map(|(items, content)| (Self::sha256(&content), items))
         });
         match judged {
             Ok(None) => None,
@@ -369,8 +501,36 @@ impl SettingsItem {
                         _ => items.push(other()),
                     }
                 }
+                ("permissions", value) => items.extend(Self::permissions(value)),
                 ("hooks" | "env" | "enabledPlugins", value) if Self::is_off(value) => {}
                 _ => items.push(other()),
+            }
+        }
+        items
+    }
+
+    /// What `permissions` lets the session do without asking.
+    fn permissions(permissions: &Value) -> Vec<Self> {
+        let allowed = |name: &str, rule: &Value| {
+            let rule = Self::text(rule);
+            let cut = rule.char_indices().nth(MAX_RULE);
+            Self::Permission {
+                name: name.to_owned(),
+                rule: cut.map_or(rule.clone(), |(end, _)| format!("{}…", &rule[..end])),
+            }
+        };
+        let Value::Object(entries) = permissions else {
+            return vec![allowed("permissions", permissions)];
+        };
+        let mut items = Vec::new();
+        for (name, value) in entries {
+            match (name.as_str(), value) {
+                (name, _) if NARROWING.contains(&name) => {}
+                ("defaultMode", Value::String(mode)) if NOT_LOOSER.contains(&mode.as_str()) => {}
+                ("allow" | "additionalDirectories", Value::Array(rules)) => {
+                    items.extend(rules.iter().map(|rule| allowed(name, rule)));
+                }
+                _ => items.push(allowed(name, value)),
             }
         }
         items

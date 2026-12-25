@@ -15,6 +15,7 @@ workspace = true
 core-db = { path = "../core-db" }
 dunce = { workspace = true }
 shadows-agent = { path = "../shadows-agent" }
+shadows-process = { path = "../shadows-process" }
 tracing = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

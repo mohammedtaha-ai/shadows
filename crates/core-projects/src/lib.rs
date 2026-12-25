@@ -253,7 +253,7 @@ impl Projects {
         folder: std::path::PathBuf,
         accepted: BTreeSet<String>,
     ) -> Result<RepositorySettings, StorageError> {
-        tokio::task::spawn_blocking(move || RepositorySettings::read(&folder, &accepted))
+        RepositorySettings::read(folder, accepted)
             .await
             .map_err(|_| StorageError::Unavailable("the project's settings were not read".into()))
     }
