@@ -142,9 +142,11 @@ permission_cards:
   presentation: "A glow surface and a text-labelled warning pill distinguish a live request; palette and surfaces remain in index.css."
   owner: permission-card.tsx
   authority: "Only a matching thread/request in the live waiting list offers option buttons; malformed and historical cards offer no actions. The project stream refreshes the list without polling."
+  asker: "A live request names who asks, as the page's header does, and since when. The group page names its member itself, so PermissionAnswer adds the time alone there."
+  choices: "Each option says what it does in this client's words, by its kind, beside the provider's own words when they differ; a kind it does not know shows the provider's words alone. One-time answers come first in every order (page, keyboard, screen reader) whatever order the provider sent, and the lasting ones last, never emphasised, after one line that says what lasting means."
   answers: "A button sends its offered option id; one answer stays in flight. Equal retries reuse the command id; a settled/not-found error refetches and keeps Core's message."
   entries: "entry.tsx renders PermissionAsked through PermissionCard, PermissionAnswered with its body and by you, and held PermissionRefused with its reason; Planner's legacy mode hint remains for unstructured refusals."
-  tested_by: ["only a live matching request offers option buttons and a click answers it", "an uncertain failed answer retries with the same command id", "the project event removes a request settled by another surface", "one answer stays in flight and every option is disabled until it settles", a_planner_permission_request_shows_its_card]
+  tested_by: ["a lasting grant comes after the one-time answers, in the provider words too, under what it means", "says what a choice does in its own words, beside the provider words when they differ", "says which agent asks and since when", "only a live matching request offers option buttons and a click answers it", "an uncertain failed answer retries with the same command id", "the project event removes a request settled by another surface", "one answer stays in flight and every option is disabled until it settles", a_planner_permission_request_shows_its_card]
 
 question_cards:
   owner: person-question-card.tsx
