@@ -9,6 +9,7 @@ import { useLocale, useMessages } from '@/i18n'
 import { ErrorLine } from '../error-line'
 import { ExtensionImport } from './extension-import'
 import { ExtensionList } from './extension-list'
+import { LibraryItem } from './library-item'
 import { McpForm } from './mcp-form'
 import { pluginsMessages } from './plugins-messages'
 
@@ -16,7 +17,7 @@ const route = getRouteApi('/extensions/library')
 
 export function PluginsSection() {
   const library = useQuery(extensionsQuery)
-  const { kind: asked = 'plugin' } = route.useSearch()
+  const { kind: asked = 'plugin', item: opened } = route.useSearch()
   const navigate = route.useNavigate()
   // Shown at once; the address follows, and an address opened from the sidebar leads.
   const [kind, show] = useState<ExtensionKind>(asked)
@@ -32,6 +33,11 @@ export function PluginsSection() {
   if (adding || editing) return kind === 'mcp'
     ? <McpForm item={editing} onDone={() => { setAdding(false); setEditing(null) }} />
     : <ExtensionImport kind={kind} onDone={() => setAdding(false)} />
+  if (opened !== undefined && kind !== 'mcp' && library.data !== undefined) return <LibraryItem
+    kind={kind}
+    item={(kind === 'plugin' ? library.data.plugins : library.data.skills).find(item => item.id === opened)}
+    onBack={() => { void navigate({ search: previous => ({ ...previous, item: undefined }) }) }}
+  />
   return <div className="space-y-4">
     <div
       role="tablist"
@@ -84,7 +90,9 @@ export function PluginsSection() {
         <ExtensionList
           kind={kind}
           items={kind === 'plugin' ? library.data.plugins : kind === 'skill' ? library.data.skills : library.data.mcp}
+          tried={library.data.tried}
           onEdit={setEditing}
+          onOpen={kind === 'mcp' ? undefined : item => { void navigate({ search: { kind, item } }) }}
         />
       </>}
     </div>

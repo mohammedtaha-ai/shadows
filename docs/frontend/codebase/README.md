@@ -573,6 +573,7 @@ it is that folder's `contract.yaml`.
 | `web/src/api/person.ts` | Person server state | `web/src/api/contract.yaml` |
 | `web/src/api/usage.ts` | Usage report server state | `web/src/api/contract.yaml` |
 | `web/src/api/extensions.ts` | Extension library server state | `web/src/api/contract.yaml` |
+| `web/src/api/item-trials.ts` | What a library item was really tried with on this computer | `web/src/api/contract.yaml` |
 | `web/src/app/extensions/catalog-search.tsx` | Search box for a catalog | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/component-list.tsx` | The components a package ships | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/extension-detail.tsx` | Detail of one extension | `web/src/app/extensions/contract.yaml` |
@@ -769,10 +770,13 @@ it is that folder's `contract.yaml`.
 | `web/src/app/extensions/add-ons-page.tsx` | The add-ons Shadows ships, switched on for each role | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/extension-import.tsx` | Imports an extension from a folder or a repository | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/extension-list.tsx` | One kind of extension in the library | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/library-item.tsx` | The page of one library item with its trial | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/library-page.tsx` | The page of what a person imported into Shadows | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/library.tsx` | The library's tabs over its extensions | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/mcp-form.tsx` | Edits one MCP server | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/extensions/plugins-messages.ts` | Bilingual phrases for the library | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/trial-messages.ts` | Bilingual phrases for an item's trial | `web/src/app/extensions/contract.yaml` |
+| `web/src/app/extensions/tried-line.tsx` | The words for what trying an item here gave | `web/src/app/extensions/contract.yaml` |
 | `web/src/app/galaxy/messages.ts` | Bilingual phrases for the galaxy | `web/src/app/galaxy/contract.yaml` |
 | `web/src/app/galaxy/words.ts` | How each state, kind or link reads to a person | `web/src/app/galaxy/contract.yaml` |
 | `web/src/app/home/ago.ts` | How long ago an instant was, in the chosen language | `web/src/app/home/today.tsx` |

@@ -13,6 +13,7 @@ import { CopyButton } from '../copy-button'
 import { ErrorLine } from '../error-line'
 import { useMessages } from '@/i18n'
 import { extensionMessages } from './messages'
+import { TriedLine } from './tried-line'
 
 const route = getRouteApi('/extensions/add-ons')
 const ROLES = { planner: 'forPlanner', designer: 'forDesigner', executor: 'forExecutors', aylul: 'forAylul' } as const satisfies Record<AddOnRole, string>
@@ -87,6 +88,8 @@ function Card({ project, addOn, roles }: { project: Project; addOn: AddOn; roles
           {addOn.asks && <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"><Hand aria-hidden className="size-3" />{t('asksEachUse')}</span>}
         </div>
         <p dir="auto" className="text-start text-xs text-muted-foreground">{addOn.gives}</p>
+        {/* An add-on is a server of its makers', with no check of its own to run. */}
+        <TriedLine tried={null} />
       </div>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         {roles.map(role => (

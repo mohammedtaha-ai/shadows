@@ -174,8 +174,9 @@ const addOnsRoute = createRoute({
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/extensions/library',
-  validateSearch: (search: Record<string, unknown>): { kind?: 'plugin' | 'skill' | 'mcp' } => ({
+  validateSearch: (search: Record<string, unknown>): { kind?: 'plugin' | 'skill' | 'mcp'; item?: string } => ({
     kind: search.kind === 'plugin' || search.kind === 'skill' || search.kind === 'mcp' ? search.kind : undefined,
+    item: typeof search.item === 'string' && search.item !== '' && search.item.length <= 64 ? search.item : undefined,
   }),
   component: LibraryPage,
 })
