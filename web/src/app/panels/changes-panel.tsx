@@ -1,4 +1,4 @@
-// One job: what changed in the project's files: this conversation's own edits, then each executor's.
+// One job: what changed in the project's files: what the folder holds uncommitted, this conversation's own edits, then each executor's.
 import { taskLabel } from '@/api/task-label'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ChevronRight, GitCommitHorizontal } from 'lucide-react'
@@ -7,13 +7,19 @@ import { DiffTab } from '@/app/tasks/diff-tab'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { ErrorLine } from '../error-line'
 import { EditsSlot } from './conversation-slot'
+import { FolderBranch } from './folder-branch'
+import { FolderChanges } from './folder-changes'
 import type { PanelProps } from './panel'
+import { usePanels } from './panels-context'
+import { useFreshFolder } from './use-fresh-folder'
 import { useMessages } from '@/i18n'
 import { panelsMessages } from './messages'
 
 export function ChangesPanel({ context: { projectId, project, threadId }, state: opened, onState }: PanelProps<ProjectExecution>) {
   const t = useMessages(panelsMessages)
   const executions = useQuery({ ...projectExecutionsQuery(projectId), enabled: !project.assistant })
+  const { openFile } = usePanels()
+  useFreshFolder(projectId)
   const committed = executions.data?.filter(row => row.state === 'committed') ?? []
   if (opened !== undefined) return (
     <section aria-label={t('executorChanges')} className="flex min-h-0 flex-1 flex-col">
@@ -28,6 +34,11 @@ export function ChangesPanel({ context: { projectId, project, threadId }, state:
   )
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">
+      {!project.assistant && project.directory != null && <section aria-label={t('folder')} className="space-y-2">
+        <h2 className="text-xs font-semibold text-muted-foreground">{t('folder')}</h2>
+        <FolderBranch projectId={projectId} />
+        <FolderChanges projectId={projectId} onOpen={path => openFile({ path }, 'changes')} />
+      </section>}
       {threadId !== undefined && <section aria-label={t('thisConversation')} className="space-y-2">
         <h2 className="text-xs font-semibold text-muted-foreground">{t('thisConversation')}</h2>
         <EditsSlot />

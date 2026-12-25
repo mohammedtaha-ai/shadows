@@ -1,6 +1,7 @@
 // Public lazy route modules: conversation.tsx, draft.tsx.
 export { offerToComposer, sendComposer } from './composer-inbox'
 export { ReplyText } from './reply-text'
+export { ToolDiff } from './tool-diff'
 // The read-only executor Run tab shares the conversation view and its thread state.
 export { Messages } from './messages'
 export { useConversation } from './use-conversation'

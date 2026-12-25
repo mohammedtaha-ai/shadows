@@ -35,7 +35,7 @@ export function PanelDock({ available }: { available: number | null }) {
   const max = Math.max(MIN, Math.min(MAX, (available ?? 1180) - PAGE))
   const width = Math.max(MIN, Math.min(max, preferred ?? Math.round((available ?? 1000) * 0.42)))
   useEffect(() => {
-    if (layout.open && narrow) panel.current?.focus()
+    if (layout.open && narrow && panel.current?.contains(document.activeElement) === false) panel.current.focus()
   }, [layout.open, narrow])
   if (!layout.open || context === undefined) return null
 

@@ -13,9 +13,12 @@ const COPIED_MS = 1500
 export function CopyButton({
   text,
   size,
+  label,
 }: {
   text: string
   size: ComponentProps<typeof Button>['size']
+  /** What it copies, where "Copy" alone does not say. */
+  label?: string
 }) {
   const t = useMessages(sharedMessages)
   const [copied, setCopied] = useState(false)
@@ -39,8 +42,8 @@ export function CopyButton({
       variant="ghost"
       size={size}
       onClick={copy}
-      aria-label={copied ? t('copied') : t('copy')}
-      title={copied ? t('copied') : t('copy')}
+      aria-label={copied ? t('copied') : label ?? t('copy')}
+      title={copied ? t('copied') : label ?? t('copy')}
     >
       {copied ? <Check /> : <Copy />}
     </Button>
