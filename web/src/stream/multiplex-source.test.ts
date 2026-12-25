@@ -121,6 +121,51 @@ it('no shared stream version uses the per-key routes', async () => {
   close()
 })
 
+/** A worker the test speaks for: what each tab asked of it. */
+function stubWorker() {
+  const asked: { type: string; kind?: string; id?: string }[] = []
+  vi.stubGlobal('SharedWorker', class extends EventTarget {
+    port = { onmessage: null, postMessage: (message: { type: string }) => { asked.push(message) } }
+  })
+  return asked
+}
+
+it("follows a project while the page is hidden when all tabs share one connection, and lets a conversation go", async () => {
+  const { cache } = await setup()
+  const asked = stubWorker()
+  const project = subscribeProjectStream(cache, 'p', {})
+  const thread = subscribeThreadStream(cache, 't', {})
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  try {
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(asked.filter(message => message.type === 'unsubscribe')).toEqual([{ type: 'unsubscribe', key: '["thread","t"]' }])
+    // A tab opened in the background learns too.
+    const later = subscribeProjectStream(cache, 'q', {})
+    expect(asked.at(-1)).toMatchObject({ type: 'subscribe', kind: 'project', id: 'q' })
+    later()
+  } finally {
+    visibility.mockRestore()
+    project()
+    thread()
+  }
+})
+
+it('lets a project go too when the hidden page would keep a connection of its own', async () => {
+  const { cache, sockets, ready } = await setup()
+  const close = subscribeProjectStream(cache, 'p', {})
+  await ready()
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  try {
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(sockets[0].closed).toBe(true)
+  } finally {
+    visibility.mockRestore()
+    close()
+  }
+})
+
 it('hidden for 5 s releases the connection', async () => {
   const { cache, sockets, ready } = await setup()
   const close = subscribeThreadStream(cache, 'a', {})

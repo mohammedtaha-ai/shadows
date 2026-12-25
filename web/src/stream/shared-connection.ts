@@ -271,7 +271,11 @@ export class PortClient {
   private receive(message: FromWorker) {
     if (!message || this.keys.size === 0) return
     this.arm()
-    if (message.type === 'alive') return
+    if (message.type === 'alive') {
+      // A hidden tab's own beat is slowed to one a minute; a message still reaches it, so it answers.
+      this.send({ type: 'alive' })
+      return
+    }
     const holders = this.keys.get(message.key)
     if (!holders) return
     if (message.type === 'error') {

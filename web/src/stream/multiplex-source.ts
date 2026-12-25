@@ -15,16 +15,26 @@ import type { EventSourceLike } from './thread-stream'
 interface Transport { subscribe(kind: Kind, id: string, after: number): EventSourceLike }
 interface Slot { listeners: Set<EventTarget>; remove: () => void }
 
-const transports = new WeakMap<QueryClient, Transport>()
+const transports = new WeakMap<QueryClient, Chosen>()
 const keyOf = (kind: Kind, id: string) => JSON.stringify([kind, id])
 
 /** A key's source: on the shared connection when Core announces `streams`, otherwise the
  * key's own route. Never both for one key. */
 export function connectKey(client: QueryClient, kind: Kind, id: string, after: number, legacy: string): EventSourceLike {
   if (!capabilities(client)?.streams) return new EventSource(legacy)
+  return transportOf(client).subscribe(kind, id, after)
+}
+
+function transportOf(client: QueryClient): Chosen {
   let transport = transports.get(client)
   if (!transport) transports.set(client, transport = new Chosen())
-  return transport.subscribe(kind, id, after)
+  return transport
+}
+
+/** Whether a stream may stay open behind a hidden page: only where that takes none of the few connections
+ * the browser allows all its tabs together. */
+export function freeWhileHidden(client: QueryClient): boolean {
+  return capabilities(client)?.streams === true && transportOf(client).free
 }
 
 /** The worker while it runs, this tab's own connection from the first sign that it cannot. */
@@ -46,6 +56,11 @@ class Chosen implements Transport {
     }
     worker.addEventListener('error', giveUp)
     globalThis.addEventListener?.('pagehide', () => this.shared?.bye())
+  }
+
+  /** Every tab's views are on one connection, or there is no other tab. */
+  get free(): boolean {
+    return this.shared !== undefined || desktop.localCore
   }
 
   subscribe(kind: Kind, id: string, after: number): EventSourceLike {

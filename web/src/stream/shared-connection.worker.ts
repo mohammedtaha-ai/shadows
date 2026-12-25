@@ -36,15 +36,26 @@ export class Hub {
 
   private watch(tab: Tab) {
     clearTimeout(tab.timer)
-    tab.timer = setTimeout(() => this.drop(tab), TAB_SILENCE_MS)
+    tab.timer = setTimeout(() => this.rest(tab), TAB_SILENCE_MS)
+  }
+
+  /** A silent tab may only sleep: its views go, it hears that when it wakes, and its next word brings it back. */
+  private rest(tab: Tab) {
+    const keys = [...tab.views.keys()]
+    this.release(tab)
+    for (const key of keys) this.post(tab, { type: 'error', key })
+  }
+
+  private release(tab: Tab) {
+    clearTimeout(tab.timer)
+    this.tabs.delete(tab)
+    for (const remove of tab.views.values()) remove()
+    tab.views.clear()
   }
 
   private drop(tab: Tab) {
-    clearTimeout(tab.timer)
-    this.tabs.delete(tab)
     tab.port.onmessage = null
-    for (const remove of tab.views.values()) remove()
-    tab.views.clear()
+    this.release(tab)
   }
 
   private post(tab: Tab, message: FromWorker) {
@@ -52,7 +63,8 @@ export class Hub {
   }
 
   private receive(tab: Tab, message: ToWorker) {
-    if (!this.tabs.has(tab) || !message) return
+    if (!message) return
+    this.tabs.add(tab)
     this.watch(tab)
     if (message.type === 'bye') return this.drop(tab)
     if (message.type === 'unsubscribe') {

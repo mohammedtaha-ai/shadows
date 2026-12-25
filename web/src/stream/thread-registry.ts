@@ -1,9 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { projectEventsUrl } from '@/api/projects'
 import { subscribeUrl } from '@/api/threads'
-import { connectKey } from './multiplex-source'
+import { connectKey, freeWhileHidden } from './multiplex-source'
 import type { DurableEvent } from './frames'
-import { ThreadStream, type Notice, type StreamState } from './thread-stream'
+import { ThreadStream, type Notice, type PageLike, type StreamState } from './thread-stream'
 
 export interface StreamSubscriber {
   onDurable?: (event: DurableEvent, live: boolean, state: StreamState) => void
@@ -21,6 +21,16 @@ export function onReconnected(listener:()=>void){
 interface Channel {
   stream: ThreadStream
   subscribers: Set<StreamSubscriber>
+}
+
+/** A project is followed behind a hidden page too, where that is free: its tab says what waits, and a person
+ * who works in another window is told there. */
+function alsoHidden(client: QueryClient): PageLike {
+  return {
+    get visibilityState() { return freeWhileHidden(client) ? 'visible' : document.visibilityState },
+    addEventListener: (type, listener) => document.addEventListener(type, listener),
+    removeEventListener: (type, listener) => document.removeEventListener(type, listener),
+  }
 }
 
 // Cache scopes also isolate independent clients representing separate tabs.
@@ -41,6 +51,7 @@ function subscribe(
     // connection needs that same cursor for this key's subscription.
     let after = 0
     const stream = new ThreadStream({
+      ...(kind === 'project' && typeof document !== 'undefined' ? { page: alsoHidden(client) } : {}),
       url: cursor => { after = cursor; return route(cursor) },
       connect: legacy => connectKey(client, kind, id, after, legacy),
       onDurable: event => {

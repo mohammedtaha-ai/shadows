@@ -140,6 +140,47 @@ it('a tab silent for 30 s is dropped', async () => {
   expect(sockets[0].closed).toBe(true)
 })
 
+// A browser slows a hidden tab's own clock to one beat a minute, and stops it when it puts the tab to sleep.
+it("a tab whose clock is slowed keeps its views by answering Core's pings", async () => {
+  const a = tab()
+  const heard = listen(a.client.subscribe('project', 'p', 0))
+  await settle()
+  await ready()
+  // Its beat never goes out again; the messages that reach it do.
+  const send = a.port.postMessage.bind(a.port)
+  let answering = false
+  a.port.postMessage = (message: { type: string }) => { if (message.type !== 'alive' || answering) send(message) }
+  const receive = a.port.onmessage!
+  a.port.onmessage = event => { answering = true; receive.call(a.port, event); answering = false }
+  for (let i = 0; i < 4; i++) {
+    await vi.advanceTimersByTimeAsync(15_000)
+    sockets[0].emit('ping')
+    await settle()
+  }
+  frame(0, puts.at(-1)!.subscriptions[0])
+  await settle()
+  expect(heard).toEqual(['durable:{}'])
+})
+
+it('a tab dropped while it slept is told, and is taken back when it speaks again', async () => {
+  const channel = new MessageChannel()
+  open.push(channel)
+  hub.attach(channel.port1)
+  const told: unknown[] = []
+  channel.port2.onmessage = event => { told.push(event.data) }
+  const ask = { type: 'subscribe', key: '["project","p"]', kind: 'project', id: 'p' }
+  channel.port2.postMessage({ ...ask, after: 0 })
+  await settle()
+  await ready()
+  await vi.advanceTimersByTimeAsync(30_001)
+  await settle()
+  expect(told).toEqual([{ type: 'error', key: ask.key }])
+  channel.port2.postMessage({ ...ask, after: 4 })
+  await settle()
+  await ready(1)
+  expect(puts.at(-1)!.subscriptions.map(s => s.after)).toEqual([4])
+})
+
 it('frames of a stale generation or unknown view are ignored', async () => {
   const a = tab()
   const heard = listen(a.client.subscribe('thread', 't', 0))
