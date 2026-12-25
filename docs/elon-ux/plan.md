@@ -248,12 +248,12 @@ last here* names what changed, each with its place; the last visit is kept in th
 
 The text of a reply is written at a tool call or at the turn's end; a daemon that dies between loses it, though the files stay. Keep the words that are coming in one row of the running operation, written
 over at most every two seconds, taken out in the transaction that writes the entry. The next start turns a row it finds into the agent's entry, marked as cut. Proof: kill the daemon in the middle of a long
-reply; after the start the words are there once, and marked. Migration 0134, after S3, in the same service.
+reply; after the start the words are there once, and marked. Migration 0139, after S3, in the same service.
 
 ### S7. What each project and agent used (Core and web)
 
 Every finished project turn leaves one measured row, as AYLUL's does. By project, by program and model, by what the session is. A subscription has tokens and no price. Turns that gave no numbers are counted
-as such. Migration 0133.
+as such. Migration 0134.
 
 ### R1. Independent review, full gate, trial instance, morning report
 
