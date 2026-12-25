@@ -23,6 +23,7 @@ mod stream;
 mod agreement_journey;
 mod agreement_mcp;
 mod agreement_routes;
+mod aylul_reading;
 mod checks_live;
 mod code_file_routes;
 mod code_lsp;
