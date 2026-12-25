@@ -1,3 +1,4 @@
+import type { BranchNotice } from '@/api/branches'
 // One job: reading the `data:` of each `/api/subscribe` frame into a typed
 // value. The frame shapes are the daemon's (`src/protocol/sse.rs`, described in
 // the OpenAPI document's `/api/subscribe` entry); OpenAPI cannot type them, so
@@ -193,6 +194,12 @@ export function readAttemptNotice(value: unknown): AttemptNotice | null {
 export function readRecheckNotice(value: unknown): RecheckNotice | null {
   if (!isRecord(value) || typeof value.recheck_id !== 'string' || !Array.isArray(value.failed)) return null
   return value as unknown as RecheckNotice
+}
+
+/** Shadows' word that a branch tasks waited for is merged, or null when the card is not one. */
+export function readBranchNotice(value: unknown): BranchNotice | null {
+  if (!isRecord(value) || value.kind !== 'branch_merged' || typeof value.workflow_id !== 'string' || !Array.isArray(value.waiting)) return null
+  return value as unknown as BranchNotice
 }
 
 /** Shadows' word about taking in the project, or null when the card is not one. */

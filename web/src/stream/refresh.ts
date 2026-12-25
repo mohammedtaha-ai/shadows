@@ -11,6 +11,7 @@ import { groupKeys } from '@/api/groups'
 import { invalidateAttemptReads, invalidateExecutorChoices, invalidatePlanUsage, invalidateProjectExecutions, invalidateRecheck, invalidateTaskRun, invalidateWaitingChecks } from '@/api/runs'
 import { invalidateElementRevisions, invalidateProjectState } from '@/api/project-state'
 import { invalidateMockups } from '@/api/mockups'
+import { invalidateBranches } from '@/api/branches'
 import type { DurableEvent } from './frames'
 import { subscribeProjectStream, subscribeThreadStream, type StreamSubscriber } from './thread-registry'
 
@@ -20,6 +21,7 @@ type RefreshTarget =
   | { kind: 'workflows' | 'projects' | 'thread-lists' | 'permissions' | 'groups' | 'executor-choices' }
   | { kind: 'design' | 'agreements' | 'agreement-versions' | 'project-workflows'; projectId: string }
   | { kind: 'project-state' | 'waiting-checks' | 'project-executions' | 'mockups'; projectId: string }
+  | { kind: 'branches' }
   | { kind: 'element-revisions'; projectId: string; elementId: string }
   | { kind: 'entries' | 'operations'; threadId: string }
   | { kind: 'group'; groupId: string }
@@ -65,6 +67,10 @@ export function classifyRefresh(event: RefreshEvent): RefreshTarget[] {
     if (STATE_EVENTS.has(event.kind)) targets.push({ kind: 'project-state', projectId })
     if (event.kind === 'MockupSaved' || event.kind === 'MockupApproved') targets.push({ kind: 'mockups', projectId })
     if (event.kind === 'TaskProgressChanged') targets.push({ kind: 'project-executions', projectId })
+    // A task's progress and the branch's checks move what the branch says; a merge ends what tasks waited for.
+    if (event.kind === 'PlanBranchChanged' || event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
+      targets.push({ kind: 'branches' })
+    }
     if (event.kind === 'TaskProgressChanged' || event.kind === 'RecheckStarted' || event.kind === 'RecheckFinished') {
       targets.push({ kind: 'waiting-checks', projectId })
     }
@@ -123,6 +129,7 @@ export function dispatchRefresh(client: QueryClient, targets: readonly RefreshTa
   for (const target of targets) {
     switch (target.kind) {
       case 'workflows': invalidateWorkflows(client); break
+      case 'branches': invalidateBranches(client); void invalidateExecutorChoices(client); break
       case 'project-workflows': invalidateProjectWorkflows(client, target.projectId); break
       case 'design': invalidateDesign(client, target.projectId); break
       case 'agreements': invalidateAgreements(client, target.projectId); break
@@ -165,7 +172,7 @@ interface RefreshScope { projectId?: string; threadId?: string; plansOnly?: bool
 
 function baseline(scope: RefreshScope): RefreshTarget[] {
   return scope.threadId === undefined
-    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'permissions' }, { kind: 'executor-choices' }]
+    ? [{ kind: 'agreements', projectId: scope.projectId! }, { kind: 'design', projectId: scope.projectId! }, { kind: 'project-workflows', projectId: scope.projectId! }, { kind: 'project-state', projectId: scope.projectId! }, { kind: 'project-executions', projectId: scope.projectId! }, { kind: 'branches' }, { kind: 'permissions' }, { kind: 'executor-choices' }]
     : scope.plansOnly ? [{ kind: 'workflows' }]
     : [{ kind: 'workflows' }, { kind: 'entries', threadId: scope.threadId }, { kind: 'operations', threadId: scope.threadId }]
 }
