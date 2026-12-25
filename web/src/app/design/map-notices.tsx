@@ -7,7 +7,11 @@ import { ErrorLine } from '../error-line'
 import { useMapApproved } from './use-map-approved'
 import { WaitingLink } from './waiting-link'
 
-export function MapNotices({ projectId }: { projectId: string }) {
+export function MapNotices({ projectId, whole }: {
+  projectId: string
+  /** The whole project is shown, not one part: what it lacks belongs here. */
+  whole: boolean
+}) {
   const approved = useMapApproved(projectId)
   const stage = useQuery(stageQuery(projectId))
   const proposals = useQuery(mapProposalsQuery(projectId))
@@ -36,8 +40,8 @@ export function MapNotices({ projectId }: { projectId: string }) {
           <ul className="max-h-24 overflow-y-auto">{stage.data?.drift?.map(d => <li key={d} dir="auto">{d}</li>)}</ul>
         </aside>
       )}
-      {stage.data && stage.data.map_revision > 0 && stage.data.missing.length > 0 && (
-        <p role="status" className={card}>Missing mandatory parts: {stage.data.missing.join(', ')}</p>
+      {whole && stage.data && stage.data.map_revision > 0 && stage.data.missing.length > 0 && (
+        <p role="status" className={card}>The project’s structure also asks for a part of kind <strong className="font-medium">{stage.data.missing.join(', ')}</strong>, and there is none yet.</p>
       )}
       {stage.error && <ErrorLine error={stage.error} />}{proposals.error && <ErrorLine error={proposals.error} />}
     </>

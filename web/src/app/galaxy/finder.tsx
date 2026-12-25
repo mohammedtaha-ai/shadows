@@ -35,7 +35,7 @@ export function Finder({ model, onPick }: { model: Model; onPick: (id: string) =
 
   return (
     <div className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
-      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint-foreground" />
+      <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2 text-faint-foreground" />
       <input
         ref={input} type="search" dir="auto" value={query} placeholder="Find anything…" aria-label="Find in the galaxy"
         role="combobox" aria-expanded={shown} aria-controls={list} aria-autocomplete="list"
