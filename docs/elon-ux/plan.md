@@ -251,6 +251,9 @@ Proved live on 2026-12-25 with a stand-in model: opening an executor as Shadows 
 - **Proved nothing** is a state apart from passed: only a check that could not run was due; a command that exited 0 and ran no test (known runners: `cargo test`, `node --test`,
   `vitest`, `jest`, `go test`, `pytest`, `dotnet test`, `flutter test`, `phpunit`); a check whose `shows` lines are not in its output. The gate still lets work go on where no
   language server exists; it does not say "passed".
+- **A missing language server is not the end of the contract check** (`code-record`, after H1): the symbol index reads the same files in any language, so a promised class, function or
+  method is found or missing by it, and the verdict says which reader answered. Measured on the sample before this work: a verdict of "passed" over a contract check that had not run,
+  after 40 seconds of asking for a server that was not installed.
 - **The commit checked is the commit reported.** HEAD elsewhere: the result says which commit it is about.
 - **A done mark says who made it** (person, Planner, external agent, Shadows, carried) and whether it stands over a check that did not pass. Done with no committed attempt asks a reason.
 - **A done task whose latest recheck did not pass** is `no_longer_holds` in the progress, counted apart. The mark stays.
