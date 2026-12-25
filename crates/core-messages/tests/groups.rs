@@ -26,7 +26,7 @@ async fn needs_you_since_is_the_first_unanswered_call() {
                         sqlx::query(
                             "INSERT INTO message
                              (id, group_id, seq, speaker_json, to_json, kind, body, created_at)
-                             VALUES (?, ?, ?, ?, ?, 'chat', '@mohammed', ?)",
+                             VALUES (?, ?, ?, ?, ?, 'chat', '@person', ?)",
                         )
                         .bind(format!("call-{seq}"))
                         .bind(id.as_str())

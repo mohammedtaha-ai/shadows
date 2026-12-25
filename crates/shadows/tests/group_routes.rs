@@ -32,6 +32,16 @@ async fn world(dir: &Path) -> app::App {
         .ensure_assistant("aylul", "AYLUL", &root)
         .await
         .unwrap();
+    // The name the person gave is what members read and call.
+    let named = shadows_core::PersonPatch {
+        name: Some(Some("Mohammed".into())),
+        ..Default::default()
+    };
+    app.core
+        .person()
+        .update_person("person".into(), named)
+        .await
+        .unwrap();
     app.core
         .providers()
         .create_provider(
@@ -776,7 +786,7 @@ async fn shutdown_is_bounded_while_group_settings_are_unanswered() {
 }
 
 #[tokio::test]
-async fn a_reply_to_mohammed_only_wakes_no_one_and_marks_needs_you() {
+async fn a_reply_to_the_person_only_wakes_no_one_and_marks_needs_you() {
     let tmp = tempfile::tempdir().unwrap();
     let app = world(tmp.path()).await;
     let group = create(&app, "create", "Fixture attention", &["alpha", "beta"]).await;

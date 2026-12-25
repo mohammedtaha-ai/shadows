@@ -560,7 +560,7 @@ impl AppCore {
             code_record.clone(),
             environment.clone(),
         );
-        let messages = Messages::new(storage.clone(), agents.clone());
+        let messages = Messages::new(storage.clone(), agents.clone(), person.clone());
         let project_state = ProjectState::new(
             storage.clone(),
             design.clone(),

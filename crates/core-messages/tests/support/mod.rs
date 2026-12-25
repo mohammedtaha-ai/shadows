@@ -62,7 +62,11 @@ pub async fn fixture() -> Fixture {
             .unwrap();
     }
     let threads = Arc::new(Threads::new(storage.clone(), projects));
-    let messages = Messages::new(storage.clone(), agents.clone());
+    let messages = Messages::new(
+        storage.clone(),
+        agents.clone(),
+        core_person::PersonSettings::new(storage.clone()),
+    );
     Fixture {
         _tmp: tmp,
         storage,

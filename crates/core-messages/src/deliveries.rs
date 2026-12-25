@@ -119,6 +119,7 @@ impl Messages {
                     Err(error) => return Err(error.into()),
                 };
                 let row = delivery.clone();
+                let person = self.person_name().await?;
                 self.storage
                     .write_txn_as(move |conn| {
                         Box::pin(async move {
@@ -135,6 +136,7 @@ impl Messages {
                                 &Store::group(conn, &group).await?,
                                 &history,
                                 row.trigger_seq - row.delivered_seq,
+                                person.as_deref(),
                             );
                             let mode =
                                 shadows_agent::policy::default_mode(shadows_agent::policy::AYLUL)

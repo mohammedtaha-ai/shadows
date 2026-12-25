@@ -18,6 +18,7 @@ test-support = ["core-db/test-support"]
 core-agents = { path = "../core-agents" }
 core-db = { path = "../core-db" }
 core-events = { path = "../core-events" }
+core-person = { path = "../core-person" }
 core-threads = { path = "../core-threads" }
 core-turns = { path = "../core-turns" }
 serde = { workspace = true }

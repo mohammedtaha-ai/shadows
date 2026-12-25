@@ -19,6 +19,7 @@ impl From<shadows_core::MessagesError> for Failure {
             MessagesError::NotFound => StorageError::NotFound("group").into(),
             MessagesError::Storage(error) => error.into(),
             MessagesError::Agent(error) => error.into(),
+            MessagesError::Person(error) => error.into(),
             MessagesError::Thread(error) => error.into(),
             MessagesError::Turn(error) => error.into(),
         }

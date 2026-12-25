@@ -21,8 +21,10 @@ impl Messages {
         if !(1..=6).contains(&slugs.len()) || slugs.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(MessagesError::Invalid("Choose 1 to 6 distinct agents"));
         }
-        if slugs.iter().any(|slug| slug == "mohammed") {
-            return Err(MessagesError::Invalid("The Mohammed mention is reserved"));
+        if slugs.iter().any(|slug| slug == Self::PERSON) {
+            return Err(MessagesError::Invalid(
+                "The mention @person is yours: rename that agent first",
+            ));
         }
         let project = self.agents.assistant_project().await?;
         let command = CommandContext::user(

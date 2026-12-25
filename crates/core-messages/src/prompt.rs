@@ -4,7 +4,13 @@ pub(super) const MAX_MESSAGES: i64 = 200;
 const MAX_CHARS: usize = 32_000;
 
 impl Messages {
-    pub(super) fn delivery_prompt(group: &Group, messages: &[Message], total: i64) -> String {
+    pub(super) fn delivery_prompt(
+        group: &Group,
+        messages: &[Message],
+        total: i64,
+        person: Option<&str>,
+    ) -> String {
+        let person = person.unwrap_or("The person");
         let members = group
             .members
             .iter()
@@ -14,14 +20,15 @@ impl Messages {
         let mut prompt = format!(
             "Group: {}\nMembers: {members}\n\
          Answer in 1-3 sentences. Mention @slug only when you need that member, \
-         or @mohammed when you need Mohammed.\n\n",
+         or @{} when you need the person who runs this group ({person}).\n\n",
             group.name,
+            Self::PERSON,
         );
         let mut remaining = MAX_CHARS.saturating_sub(prompt.chars().count() + 80);
         let mut lines = Vec::new();
         for message in messages.iter().rev() {
             let speaker = match &message.speaker {
-                Speaker::Person => "Mohammed",
+                Speaker::Person => person,
                 Speaker::Agent { slug, .. } => slug,
                 Speaker::Shadows => "Shadows",
             };
@@ -76,7 +83,7 @@ mod tests {
                 created_at: String::new(),
             })
             .collect();
-        let prompt = Messages::delivery_prompt(&group, &messages, 300);
+        let prompt = Messages::delivery_prompt(&group, &messages, 300, None);
         assert!(prompt.contains("[297 earlier messages omitted]"));
         assert!(prompt.contains("line 200"));
         assert!(!prompt.contains("line 197"));

@@ -888,6 +888,7 @@ dependencies = [
  "core-agents",
  "core-db",
  "core-events",
+ "core-person",
  "core-projects",
  "core-providers",
  "core-secrets",
