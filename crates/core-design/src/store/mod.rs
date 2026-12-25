@@ -55,6 +55,22 @@ pub(super) struct WaitingRows {
 }
 
 impl DesignStore {
+    /// Projects with an unanswered row of any of the four kinds, by id. Whether it still
+    /// waits, or is outdated or superseded, is `Design::waiting`'s to say.
+    pub(super) async fn projects_with_open_rows(&self) -> Result<Vec<ProjectId>, DesignError> {
+        let ids: Vec<String> = sqlx::query_scalar(
+            "SELECT project_id FROM design_vision_proposal WHERE status = 'Pending'
+             UNION SELECT project_id FROM design_map_proposal WHERE status = 'Pending'
+             UNION SELECT project_id FROM design_roadmap_proposal WHERE status = 'Pending'
+             UNION SELECT project_id FROM design_decisions
+                    WHERE state = 'proposed' AND withdrawn_at IS NULL
+             ORDER BY 1",
+        )
+        .fetch_all(self.storage.reader())
+        .await?;
+        Ok(ids.into_iter().map(ProjectId::from_recorded).collect())
+    }
+
     pub(super) async fn waiting(&self, project: &ProjectId) -> Result<WaitingRows, DesignError> {
         let mut tx = self.storage.reader().begin().await?;
         Ok(WaitingRows {

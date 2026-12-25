@@ -88,6 +88,8 @@ shapes:
     outcome: OutcomeId
   ProjectLayout:
     map_revision: i64
+    structure: String # The project's structure, by id.
+    kinds: Vec<String> # Every kind of part it has. `holds(kind)` says which one an element belongs in; None where the structure has no such part, so any part may hold it.
     standards_base: i64
     standards_additions: Option<i64>
     parts: Vec<LayoutPart>
@@ -236,6 +238,12 @@ functions:
     layout_in:
       signature: "(conn, project: &ProjectId) -> Result<ProjectLayout, DesignError>"
       rule: The same layout in the caller snapshot; requires a live project and exposes public map/standards version numbers.
+    project_structure:
+      signature: "(&self, project: &ProjectId) -> Result<ProjectStructure, DesignError>"
+      rule: >
+        The version the project uses, a newer one with what it changes, and `does_not_fit`: each
+        thing of the live map and of the project's additions that the structure has no place for.
+        It lists; no part is changed.
     owners:
       signature: "ProjectLayout::owners(&self, path: &str) -> Vec<PathOwner>"
       rule: Deepest folder first, then all matching layer places in map order; segment case folding, nonempty module markers, no absolute or traversal paths.
@@ -279,8 +287,9 @@ functions:
       signature: "(&self, project: &ProjectId) -> Result<MapNeeds, DesignError>"
       # MapNeeds { kinds: [KindNeed { kind, required, waivable, present, layers: [LayerNeed { id, role, required }] }], rules }:
       # MapRules::needs over the live map and the effective standards, read in one snapshot;
-      # each mandatory kind in declared order, waivable as the base catalog says, present by
-      # the same kind match missing_kinds uses, and the rule ids check_shape accepts.
+      # each mandatory kind in declared order, waivable as the project's structure says, present
+      # by the same kind match missing_kinds uses, and the rule ids check_shape accepts. A
+      # structure with no mandatory kind offers every kind it has.
     approve_map_proposal:
       signature: "(&self, command_id: String, project: &ProjectId, proposal: &str) -> Result<DesignChange, DesignError>"
       # Rechecks the whole candidate map against the live map; a refusal writes nothing.
@@ -325,6 +334,10 @@ functions:
       # grant only (GrantScope); status Superseded (a decision superseded, latest only) with
       # withdrawn_at, guarded like decline (InvalidCommand when not pending, DecisionStale);
       # a ProposalWithdrawn event {project_id, kind, id, version} and the command record.
+    projects_with_proposals:
+      signature: "(&self) -> Result<Vec<ProjectId>, DesignError>"
+      # Projects with a Pending proposal or a proposed decision, by id: the ones whose
+      # `waiting` may hold something.
     waiting:
       signature: "(&self, project: &ProjectId) -> Result<Waiting, DesignError>"
       # One project snapshot classifies every proposal and decision revision, the Planner's
@@ -653,12 +666,18 @@ obligations:
     tested_by: [a_newer_first_or_a_replaces_supersedes_the_pending_card, a_part_edit_outdates_the_pending_roadmap_and_a_vision_edit_does_not, a_hand_edit_of_the_outcome_outdates_its_pending_change, tying_a_plan_to_a_part_leaves_a_pending_card_valid]
   - rule: >
       A map card is outdated by a change to a vision item it serves or that item
-      going, a standards change, or (for a change) its part changing; a first map
-      also by any approved map. An edit of another vision item leaves it valid. A
+      going, a change of the project's additions, structure or its version, or (for a
+      change) its part changing; a first map also by any approved map. An edit of another vision item leaves it valid. A
       goal added after a pending first map does not outdate it: the card's unserved
       list is read against the live vision, and approval refuses the goal as
       unserved (STAGE_BLOCKED) with no write.
     tested_by: [a_first_map_stays_valid_after_a_vision_change_it_does_not_serve, a_first_map_is_outdated_by_an_edit_of_an_item_it_serves, a_first_map_is_refused_for_a_goal_added_after_it, a_part_change_is_outdated_by_its_served_item_only]
+  - rule: >
+      A map is held to the structure its project uses, and each proposal and map version
+      records the structure with its version. After a project changes structure, a write is
+      refused only for the parts it changes: what no longer fits elsewhere is listed by
+      project_structure and fixed one part at a time.
+    tested_by: crates/shadows-core/tests/design_parts/structures.rs
   - rule: Part writes before the first approved map refuse atomically; every later part write stores a map version.
     tested_by: a_hand_part_create_before_the_first_map_is_stage_blocked
   - rule: Folder ownership follows containment; every part has one folder.
@@ -862,11 +881,14 @@ tests:
 # Transaction-local read methods owned by Design:
 # stage_line_in(conn, project) -> String renders stage_view_in from the same snapshot.
 # Turns calls it through one shared stage method for normal and steered prompts.
-# Map proposal standards pins are read through Harness::pinned_standards_in.
+# A Planner's proposal is held to what its turn recorded: Harness::invocation_standards_in, then
+# Standards::recorded_in.
 
 modules:
   layout.rs: Accepted layout values and pure path ownership
   store/layout.rs: Snapshot reads of accepted layout
+  structure.rs: What of a project's map no longer fits its structure
+  store/structure.rs: Snapshot read of a project's structure beside its map
   anchors.rs: Planner anchor commands
   store/anchors.rs: Planner anchor persistence
   agreement.rs: Shared HTTP agreement value shapes

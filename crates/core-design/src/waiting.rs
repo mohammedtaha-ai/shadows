@@ -7,6 +7,12 @@ use crate::{
 use std::collections::BTreeMap;
 
 impl Design {
+    /// The projects whose `waiting` may hold something, so a read of every project asks
+    /// only those.
+    pub async fn projects_with_proposals(&self) -> Result<Vec<ProjectId>, DesignError> {
+        self.store.projects_with_open_rows().await
+    }
+
     pub async fn waiting(&self, project: &ProjectId) -> Result<Waiting, DesignError> {
         let rows = self.store.waiting(project).await?;
         let latest: BTreeMap<_, _> = rows

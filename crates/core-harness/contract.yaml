@@ -401,6 +401,9 @@ functions:
     waiting_permissions:
       signature: "(&self) -> Vec<WaitingPermission>"
       note: Current AYLUL and Planner requests sorted by UTC asked_at then request id; a Planner's agent is Planner.
+    waiting_permissions_within:
+      signature: "(&self, bound: Duration) -> (Vec<WaitingPermission>, Vec<ThreadId>)"
+      note: The same requests without waiting past bound for a session being opened or stopped; its conversation is named instead.
     fork_thread:
       signature: "(&self, command_id, source, at) -> Result<PlanningThread, HarnessError>"
       # Replay first, Operations eligibility, Threads fork, then mode copy in one write.
