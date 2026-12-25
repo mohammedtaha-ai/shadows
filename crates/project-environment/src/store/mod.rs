@@ -155,12 +155,13 @@ impl EnvironmentStore {
         project: &ProjectId,
     ) -> Result<(Option<String>, Option<SetupWaits>), StorageError> {
         type Row = [Option<String>; 4];
-        let row: Option<(
+        type SetupRow = (
             Option<String>,
             Option<String>,
             Option<String>,
             Option<String>,
-        )> = sqlx::query_as(
+        );
+        let row: Option<SetupRow> = sqlx::query_as(
             "SELECT setup_done, setup_waits, setup_waits_by, setup_waits_since
              FROM project_environment WHERE project_id = ?",
         )

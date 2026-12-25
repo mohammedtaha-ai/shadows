@@ -207,7 +207,7 @@ impl super::TurnsStore {
                         paths,
                         reason: Some(reason.clone()),
                         noted: true,
-                        written: Some(known).filter(|_| !context.apart),
+                        written: (!context.apart).then_some(known),
                         own,
                         weight,
                         ..Card::default()

@@ -12,7 +12,7 @@ pub struct Waiting {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WaitingItem {
     Vision(crate::VisionProposal),
-    Map(crate::MapProposal),
+    Map(Box<crate::MapProposal>),
     Roadmap(crate::RoadmapProposal),
     Decision(DecisionRecord),
 }

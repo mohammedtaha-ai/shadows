@@ -30,7 +30,7 @@ impl Design {
         }
         for row in rows.map {
             let outcome = proposal_outcome(row.status, row.outdated, row.withdrawn_at.is_some());
-            waiting.push(WaitingItem::Map(row), outcome);
+            waiting.push(WaitingItem::Map(Box::new(row)), outcome);
         }
         for row in rows.roadmap {
             let outcome = proposal_outcome(row.status, row.outdated, row.withdrawn_at.is_some());
