@@ -246,7 +246,7 @@ last here* names what changed, each with its place; the last visit is kept in th
 
 ### R1. Independent review, full gate, trial instance, morning report
 
-The trial instance is one folder, `E:\\tmp\\elon-ux-trial`: the program, the page, a stand-in model and seven planted projects, on ports 4460 to 4462, with its own home, data and local folder. It starts, stops and begins
+The trial instance is one folder, `E:\tmp\elon-ux-trial`: the program, the page, a stand-in model and seven planted projects, on ports 4460 to 4462, with its own home, data and local folder. It starts, stops and begins
 anew by three files, and touches nothing else.
 
 ## Hakim: the method, inside the product
