@@ -13,6 +13,7 @@ import { Findings } from './findings'
 import { HeldNotice } from './held-notice'
 import { LaterTry } from './later-try'
 import { MadeReadyNote } from './made-ready'
+import { offeredOf } from './offered'
 import { reviewMessages } from './review-messages'
 import { useProofs } from './use-proofs'
 import { hasResult, verdictOf } from './verdict'
@@ -82,7 +83,8 @@ function Review({ work }: { work: Work }) {
         {/* While its agent works there is no result to weigh. Half of what was read would put proven lines above one that failed. */}
         {open ? null : record.proofs === 'reading' ? <SkeletonContent label={t('verdict_reading')} />
           : <Findings record={record} task={owner.kind === 'task' ? owner.task : null} prefix={work.prefix} />}
-        <WorkFiles work={work} read={changes} outside={record.outside} />
+        <WorkFiles work={work} read={changes} outside={record.outside}
+          noting={{ offered: offeredOf(work, came, run?.done === true).includes('sendBack'), result: work.result ?? attempt?.commit ?? null }} />
       </>}
     </>
   )

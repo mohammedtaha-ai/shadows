@@ -15,6 +15,7 @@ import { DecisionDialog } from './decision-dialog'
 import { DoneDialog } from './done-dialog'
 import { HeldNotice } from './held-notice'
 import { InYourHands } from './in-your-hands'
+import { NoteCount } from './note-count'
 import { type Action, isUnsettled, isYours, offeredOf } from './offered'
 import { Refusal } from './refusal'
 import { RejectDialog } from './reject-dialog'
@@ -125,12 +126,12 @@ export function WorkActions({ work, checked, verdict, came, newest, done, byRule
             // What its checks say decides whether a done mark is asked about first.
             disabled={judged.pending || (verdict === 'reading' && (action === 'doneFiles' || action === 'doneOnly'))}
             variant={(action === 'accept' || action === 'doneFiles') && clear ? 'default' : action === 'reject' || action === 'remove' ? 'ghost' : 'outline'}
-            aria-expanded={action === 'sendBack' ? writing : undefined} onClick={() => press(action)}>{t(action === 'sendBack' && again ? 'sendAgain' : action === 'takeOver' && own ? 'goOn' : action)}</Button>
+            aria-expanded={action === 'sendBack' ? writing : undefined} onClick={() => press(action)}>{t(action === 'sendBack' && again ? 'sendAgain' : action === 'takeOver' && own ? 'goOn' : action)}{action === 'sendBack' && <NoteCount workId={work.id} />}</Button>
         ))}
       </div>}
       {offered.includes('doneOnly') && <p className="max-w-2xl text-sm text-muted-foreground">{t(byRules ? 'doneRules' : 'doneAbout')}</p>}
       {(work.state === 'undone' || work.state === 'rejected') && work.owner.kind === 'task' && <p className="max-w-2xl text-sm text-muted-foreground">{t('beginAgain')}</p>}
-      {OVER.includes(work.state) && <UnsentWords workId={work.id} home={home} />}
+      {OVER.includes(work.state) && <UnsentWords work={work} home={home} />}
       {judged.error !== null && marking === null && <ErrorLine error={judged.error} />}
       {writing && offered.includes('sendBack') && <SendBack key={first} work={work} first={first}
         onSent={() => {

@@ -5,22 +5,24 @@ import { cn } from 'cn'
 import { ChevronRight } from 'lucide-react'
 import { useId, useState } from 'react'
 import { type Work, type WorkChanges, workDifferenceQuery, type WrittenFile } from '@/api/works'
-import { FileDifferenceView } from '@/app/editor'
 import { SkeletonContent } from '@/components/ui/skeleton'
 import { useMessages } from '@/i18n'
 import { ReadLine } from '../read-line'
 import { FileCount, FileKind, Writers } from './file-facts'
 import { filesMessages } from './files-messages'
+import { NoteCount } from './note-count'
+import { NotedDifference, type Noting } from './noted-difference'
 import { projectPath } from './project-path'
 
 /** Rows drawn before the person asks for the rest. */
 const DRAWN = 40
 
-export function WorkFiles({ work, read, outside }: {
+export function WorkFiles({ work, read, outside, noting }: {
   work: Work
   read: UseQueryResult<WorkChanges, Error>
   /** Files outside what was agreed, as the project's folder names them. */
   outside: readonly string[]
+  noting: Noting
 }) {
   const t = useMessages(filesMessages)
   const [all, setAll] = useState(false)
@@ -32,7 +34,7 @@ export function WorkFiles({ work, read, outside }: {
       {read.isPending ? <SkeletonContent label={t('reading')} /> : <ReadLine read={read} unread={t('unread')} />}
       {read.data !== undefined && files.length === 0 && <p className="text-sm text-muted-foreground">{t(work.state === 'open' ? 'noneYet' : 'none')}</p>}
       {shown.length > 0 && <ul className="divide-y divide-border/70 rounded-xl border border-border bg-card">
-        {shown.map(file => <FileRow key={file.path} work={work} file={file}
+        {shown.map(file => <FileRow key={file.path} work={work} file={file} noting={noting}
           edited={read.data?.uncommitted.includes(file.path) ?? false} outside={outside.includes(projectPath(work.prefix, file.path))} />)}
       </ul>}
       {shown.length < files.length && <button type="button" onClick={() => setAll(true)}
@@ -41,7 +43,7 @@ export function WorkFiles({ work, read, outside }: {
   )
 }
 
-function FileRow({ work, file, edited, outside }: { work: Work; file: WrittenFile; edited: boolean; outside: boolean }) {
+function FileRow({ work, file, noting, edited, outside }: { work: Work; file: WrittenFile; noting: Noting; edited: boolean; outside: boolean }) {
   const t = useMessages(filesMessages)
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -55,20 +57,21 @@ function FileRow({ work, file, edited, outside }: { work: Work; file: WrittenFil
         <FileCount file={file} />
         {outside && <span className="text-xs text-warning">{t('outside')}</span>}
         {edited && <span className="text-xs text-warning">{t('uncommitted')}</span>}
+        <NoteCount workId={work.id} path={file.path} />
         <span className="ms-auto"><Writers writers={file.writers} /></span>
       </button>
-      {open && <div id={id} className="px-3 pb-3"><Difference work={work} path={file.path} /></div>}
+      {open && <div id={id} className="px-3 pb-3"><Difference work={work} path={file.path} noting={noting} /></div>}
     </li>
   )
 }
 
-function Difference({ work, path }: { work: Work; path: string }) {
+function Difference({ work, path, noting }: { work: Work; path: string; noting: Noting }) {
   const t = useMessages(filesMessages)
   const read = useQuery(workDifferenceQuery(work.id, path))
   if (read.isPending) return <SkeletonContent label={t('readingDifference')} />
   return <>
     <ReadLine read={read} unread={t('unreadDifference')} />
-    {read.data?.state === 'unchanged' ? <p className="text-sm text-muted-foreground">{t('same')}</p>
-      : read.data !== undefined && <FileDifferenceView difference={read.data} />}
+    {read.data?.state === 'unchanged' && <p className="text-sm text-muted-foreground">{t('same')}</p>}
+    {read.data !== undefined && <NotedDifference work={work} path={path} difference={read.data} noting={noting} />}
   </>
 }

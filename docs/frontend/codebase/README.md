@@ -817,11 +817,21 @@ it is that folder's `contract.yaml`.
 | `web/src/app/works/judge.test.tsx` | Taking in a result nobody judged, in one visit | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/later-try.test.tsx` | A result that outlives a try that failed after it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/later-try.tsx` | What an agent's last try did to the result from before it | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/line-note.tsx` | One note beneath the lines it is on | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/line-notes.test.tsx` | A note on a line, from the pointer to the agent | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/line-notes.ts` | The notes a person wrote on lines of a work's files | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/list-messages.ts` | Bilingual words for the list of works | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/made-ready.tsx` | That a result is the person's own | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/mode-choice.tsx` | Choosing where agents write for a project or one role | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/name-list.tsx` | The names a sentence points at | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/note-count.tsx` | How many notes wait on a work | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/note-words.ts` | The one text a work goes back to its agent with | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/noted-difference.tsx` | What changed in one file of a work, with the person's notes beneath its lines | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/noted-lines.tsx` | The lines a note is on, for where their file is not in view | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/notes-messages.ts` | Bilingual words for notes on lines | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/notes-to-send.tsx` | The notes that go back with a work, listed where it is sent | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/offered.ts` | What a person can do with a work where it stands | `web/src/app/works/contract.yaml` |
+| `web/src/app/works/placed-notes.ts` | Where the lines of each note stand now | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/overrule.tsx` | Letting a result in over the checks that did not pass on it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/project-path.ts` | A path of the repository as the project's folder names it | `web/src/app/works/contract.yaml` |
 | `web/src/app/works/refusal-messages.ts` | Bilingual words for Core's refusals of a work's command | `web/src/app/works/contract.yaml` |

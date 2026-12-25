@@ -112,6 +112,15 @@ obligations:
       A typed setting stays until it is saved or dropped, and so do the words of "this is ready".
     tested_by: [keeps the words of a send back that failed, still shows the words for its agent when the work came in, keeps what was typed when saving failed, keeps the words when saying it is ready fails]
   - rule: >
+      A note on lines of a work's files stays beside them in this browser until its agent has it. It goes
+      with the words of a send back: its file, the number its lines have now, their text, the note. One
+      whose lines are gone, or could not be read, says so and goes only when the person says so. Where a
+      work cannot go back no note is begun, and the ones there are read and copied.
+    why: >
+      An agent sent to a wrong line changes what was right. A note is the person's words, never a check.
+      The same notes always make the same text, because a send that is tried again is one command by its words.
+    tested_by: [keeps a note beside its line through a reload, "sends the person’s sentence, then each note with its file", sends notes with no sentence over them, says that the lines of a note are gone after a new try, begins no note on a work that cannot go back]
+  - rule: >
       Reject sends without its dependents first and names them from Core's refusal; only a second press
       includes them. Delete names what git does not keep and needs the person's word for exactly those files.
     tested_by: [rejects a work only after saying which others go with it, names what deleting loses for good]

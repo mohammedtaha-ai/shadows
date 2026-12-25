@@ -120,6 +120,16 @@ export function deleteWork(id: string, commandId: string, acceptNotKept: boolean
   }))
 }
 
+/** Core reads no request of this kind that is longer, in bytes. It has no rule of its own on the length of the words. */
+const LONGEST_REQUEST = 2 * 1024 * 1024
+
+/** Whether these words still go into one `sendBackWork`. */
+export function fitsSendBack(words: string): boolean {
+  const request = JSON.stringify({ command_id: '0'.repeat(36), words })
+  // No character of a text takes more than three bytes for each of its units, so most need no counting.
+  return request.length * 3 <= LONGEST_REQUEST || new TextEncoder().encode(request).length <= LONGEST_REQUEST
+}
+
 /** The work is open again, and `words` are the next message its agent gets. */
 export function sendBackWork(id: string, commandId: string, words: string): Promise<Work> {
   return unwrap(client.POST('/api/works/{work}/send-back', { params: { path: { work: id } }, body: { command_id: commandId, words } }))

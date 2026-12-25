@@ -30,6 +30,8 @@ export interface KeptWords {
   readonly choices?: DraftChoices
   /** The command that makes a draft's conversation, once it was asked for. */
   readonly create?: Attempt | null
+  /** What a note is on, as the page that keeps it wrote it: that page checks it when it reads it back. */
+  readonly about?: unknown
 }
 
 export interface Written {
@@ -44,6 +46,7 @@ const THREAD = 'thread:'
 const DRAFT = 'draft:'
 const CARD = 'card:'
 const SETTING = 'setting:'
+const NOTE = 'note:'
 /** The place of a conversation's words. */
 export const threadPlace = (threadId: string) => THREAD + threadId
 /** The place of a draft's words; `about` is JSON that names its project or agent. */
@@ -52,6 +55,10 @@ export const draftPlace = (about: string) => DRAFT + about
 export const cardPlace = (threadId: string, about: string) => `${CARD}${threadId}:${about}`
 /** The place of what a person asks for when they send a work back to its agent. */
 export const workPlace = (workId: string) => `work:${workId}`
+/** The place of the command that sends a work back, from its press until its answer. */
+export const sendingPlace = (workId: string) => `sending:${workId}`
+/** The place of one note on lines of a work's files. Each has its own, so that two windows never write over each other's. */
+export const notePlace = (workId: string, note: string) => `${NOTE}${workId}:${note}`
 /** The place of a person's reason for letting a work in over its checks. */
 export const overrulePlace = (workId: string) => `overrule:${workId}`
 /** The place of what a person says they changed in a work they finish themselves. */
@@ -100,6 +107,7 @@ function parse(raw: string | null): KeptWords | null {
     planId: typeof value.planId === 'string' ? value.planId : undefined,
     choices: readChoices(value.choices),
     create: readAttempt(value.create),
+    about: value.about,
   }
 }
 
@@ -178,6 +186,16 @@ export function forgetProject(projectId: string): void {
 
 /** The conversations this browser keeps words for. */
 export const threadsWithWords = (): string[] => [...new Set([...places(THREAD), ...places(CARD).map(threadOfCard)])]
+
+/** The notes this browser keeps on a work's files, by the ids they were given. */
+export const notesKept = (workId: string): string[] => places(notePlace(workId, ''))
+
+/** Hears that another window wrote or let go of a note on this work's files. */
+export function watchNotes(workId: string, listener: () => void): () => void {
+  const heard = (event: StorageEvent) => { if (event.key === null || event.key.startsWith(PREFIX + notePlace(workId, ''))) listener() }
+  window.addEventListener('storage', heard)
+  return () => window.removeEventListener('storage', heard)
+}
 
 const threadOfCard = (card: string) => card.slice(0, card.indexOf(':'))
 
